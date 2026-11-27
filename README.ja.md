@@ -8,6 +8,8 @@
 
 [最新のOSTF仕様・開発状況](https://github.com/yoh-nak/Open-Song-Timeline-Format)。Studioの対応範囲はこのページの機能一覧で確認できます。
 
+開発版ではDAWproject 1.0の読み込み・書き出しができます。ノートを編集できる形で引き継ぎ、WAV、テンポ・拍子の変更、構成、トラックのパンの変化も一緒に移せます。[DAWprojectの使い方](docs/manual/README.md#dawproject)
+
 **[画像付き操作マニュアル](docs/manual/README.md)** · **[全プラグインの図鑑](docs/plugins/README.md)** · [English manual](docs/manual/en.md)
 
 **公開アルファ2をダウンロード** · [Windows x64 Setup](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Setup.exe) · [Windows Portable](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Portable.zip) · [Mac (Apple Silicon)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_arm64.dmg) · [Mac (Intel)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_x86_64.dmg)

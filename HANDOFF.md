@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — DAWproject arrangement exchange
+
+Branch `codex/dawproject-exchange` starts at `aa90428`. Use File → Import DAWproject or File → Export DAWproject in standalone or hosted Studio. Import creates an unsaved Studio project. WAV stays embedded, and AIFF/FLAC is decoded to WAV. Native save uses the existing validated OSTF 5.2 score and OSTFP session writer. The [user manual](docs/manual/en.md#dawproject-exchange) lists the supported data and size limits.
+
+Windows x64 Release passed the DAWproject round trip and ten OSTFP, OSTF 5.2, legacy score, gallery, take and SVP regression tests. Paper Lantern Replies exported and reopened with nine tracks, 1,914 notes and one audio region. The test saves a native OSTFP and reopens it as a second check. The independent reference test used the project XML in Bitwig's README with a generated stereo WAV matching its audio descriptor. Both this conversion and the native fixtures passed the upstream project and metadata XSDs. The reference WAV rendered with a nonzero signal. No commercial DAW or macOS run has been verified here.
+
+The staged Windows portable opened the exported Paper Lantern Replies through Studio's normal startup path. Its workstation VST3 passed the local host harness. Reproduce with `ctest -C Release -R ostf_dawproject_exchange --output-on-failure`. To check a file from another workstation, run `ostf_studio_ostfp_tests --dawproject-file <absolute-input.dawproject> <new-output.dawproject>`. Validate the two XML members against [Bitwig's reviewed DAWproject revision](https://github.com/bitwig/dawproject/tree/ee4dcdde75940f30e14e55401a26955a58b8322b). Use a new filename for the test output.
+
 ## 2026-11-28 — Guitar, bass and synthesizer front panels
 
 Branch `codex/hardware-rigs-and-synths` builds on main `93cc28e`. Electric Guitar Rig and Bass Rig put compression on the pedal and drive, cabinet, mix and output on the amp. Acoustic Guitar Rig places the resonance controls on the EQ pedal and air and room on the cabinet. FM, Analog and Wavetable Synth display their patch and Tone settings using phase modulation, the low-pass response and an interpolated wavetable respectively.

@@ -929,7 +929,11 @@ static int checkOstf52(const juce::File& fixtures) {
 }
 
 int checkSynthVExport(const juce::File& root, const juce::File& output);
+int dawProjectFileTest(const char*, const char*);
+int dawProjectTests(const char*, const char*);
 int main(int argc, char** argv) {
+    if (argc == 4 && std::string_view(argv[1]) == "--dawproject-file") return dawProjectFileTest(argv[2], argv[3]);
+    if (argc == 4 && std::string_view(argv[1]) == "--dawproject") return dawProjectTests(argv[2], argv[3]);
     if (argc==4 && std::string_view(argv[1])=="--svp")
         return checkSynthVExport(juce::File(argv[2]),juce::File(argv[3]));
     if (argc==3 && std::string_view(argv[1])=="--ostf52") return checkOstf52(juce::File::createFileWithoutCheckingPath(argv[2]));

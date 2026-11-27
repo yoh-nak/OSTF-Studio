@@ -10,6 +10,8 @@ Posts are public. English and Japanese are welcome.
 
 OSTF Studio is a desktop music workstation for arranging, playing and editing Open Song Timeline Format scores.
 
+The development build can open and export DAWproject 1.0 arrangements. Notes stay editable, WAV clips travel with the file, and tempo, meter, section markers and track pan automation follow the arrangement. [DAWproject exchange](docs/manual/en.md#dawproject-exchange)
+
 **[Illustrated user manual](docs/manual/en.md)** · **[Browse all plug-ins with screenshots](docs/plugins/en.md)** · [日本語マニュアル](docs/manual/README.md)
 
 **Download Public Alpha 2** · [Windows x64 Setup](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Setup.exe) · [Windows Portable](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Portable.zip) · [Mac (Apple Silicon)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_arm64.dmg) · [Mac (Intel)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_x86_64.dmg)

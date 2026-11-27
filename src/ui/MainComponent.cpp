@@ -3,6 +3,7 @@
 #include "ui/Notation.h"
 #include "plugins/scale/ScoreExchange.h"
 #include "ui/MainComponent.h"
+#include "ui/DawProject.h"
 #include "ui/InstrumentProgramWatch.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/ExternalAudioEdit.h"
@@ -120,7 +121,7 @@ bool stackTimelineNavigation(int innerWidth, int workspaceHeight) {
 enum MenuCommand { openFile = 1, createProject, showPiano, showMixer, showDevices, showAbout, showPlugins,
                    saveScore, saveProject, showOutputs, addPitched, addDrums, addAudio, removeTrack,
                    exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, studioArrangement, studioLyric, studioVocal, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
-                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportMixAudio, bounceTrackAudio };
+                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject };
 constexpr struct { const char* name; const char* first; const char* second; const char* third; } studioModes[] {
     {"AI Arrangement Studio", "Keep just piano and bass in the verse. Suggest an eight-bar build into the chorus.",
                               "Suggest two bass lines with different rhythms over these chords.",
@@ -1490,7 +1491,8 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
     switch (index) {
         case 0: {
             menu.addItem(createProject, TRANS("New project"));
-            menu.addItem(openFile, TRANS("Open OSTF / OSTFP..."));
+            menu.addItem(openFile, TRANS("Open project..."));
+            menu.addItem(importDawProject, TRANS("Import DAWproject..."), !recordTrack_);
             juce::PopupMenu demos;
             for (std::size_t i = 0; i < std::size(gallery); ++i)
                 demos.addItem(demoMenuBase + static_cast<int>(i), juce::translate(gallery[i].title));
@@ -1500,6 +1502,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             menu.addSeparator();
             menu.addItem(saveScore, TRANS("Save as OSTF..."), canEditTracks());
             menu.addItem(saveProject, TRANS("Save as OSTFP..."), canEditTracks());
+            menu.addItem(exportDawProject, TRANS("Export DAWproject..."), project_ && !recordTrack_);
             menu.addItem(exportMixAudio, TRANS("Export mix as audio..."), canEditTracks() && !recordTrack_ && !rendering_);
             juce::PopupMenu midi;
             midi.addItem(exportMidi0, TRANS("Format 0 - single track"));
@@ -1697,6 +1700,8 @@ void MainComponent::menuItemSelected(int item, int) {
     }
     switch (item) {
         case openFile: inspectOSTF(); break;
+        case importDawProject: inspectOSTF(true); break;
+        case exportDawProject: saveDocument(SaveFormat::dawproject); break;
         case pasteScaleReturn: pasteScaleChanges(juce::SystemClipboard::getTextFromClipboard()); break;
         case createProject:
             juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS("New project"),
@@ -3307,9 +3312,9 @@ void MainComponent::newProject() {
     }
 }
 
-void MainComponent::inspectOSTF() {
-    chooser_ = std::make_unique<juce::FileChooser>(TRANS("Open an OSTF score, OSTFP package, or JSON"), juce::File{},
-                                                   "*.ostfp;*.ostf;*.json");
+void MainComponent::inspectOSTF(bool dawprojectOnly) {
+    chooser_ = std::make_unique<juce::FileChooser>(dawprojectOnly ? TRANS("Import DAWproject...") : TRANS("Open project..."), juce::File{},
+                                                   dawprojectOnly ? "*.dawproject" : "*.ostfp;*.ostf;*.json;*.dawproject");
     chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
         [self = juce::Component::SafePointer<MainComponent>(this)](const juce::FileChooser& chooser) {
             if (self == nullptr) return;
@@ -3319,6 +3324,16 @@ void MainComponent::inspectOSTF() {
 }
 
 void MainComponent::openSongFile(const juce::File& file, std::function<void(bool)> finished) {
+    if (file.hasFileExtension("dawproject") && project_ && (sessionEdited_ || savedScore_ != project_->sourceScore)) {
+        juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS("Import DAWproject..."),
+            TRANS("Open the converted project and discard unsaved changes?"), TRANS("Open project"), TRANS("Cancel"), this,
+            juce::ModalCallbackFunction::create([safe=juce::Component::SafePointer<MainComponent>(this), file, finished, gen=projectGeneration_](int answer) {
+                if (answer && safe && safe->projectGeneration_ == gen)
+                    safe->loadSong([file]{return file.createInputStream();},file.getFileName(),false,{},finished);
+                else if (finished) finished(false);
+            }));
+        return;
+    }
     if (file.hasFileExtension("json")) {
         const bool ok = openDocument(file);
         if (finished) finished(ok);
@@ -3337,13 +3352,20 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         openStream = std::move(openStream), filename, plainScore, sourceFolder, finished] {
         auto input = openStream();
         std::unique_ptr<ostfstudio::OstfpPreview> next;
-        auto result = input ? (plainScore ? ostfstudio::readOstfPreview(*input, next) : ostfstudio::readOstfpPreview(*input, next))
+        const bool exchange = filename.endsWithIgnoreCase(".dawproject");
+        juce::StringArray report;
+        auto result = input ? (exchange ? ostfstudio::readDawProject(*input,filename,next,report) : plainScore ? ostfstudio::readOstfPreview(*input, next) : ostfstudio::readOstfpPreview(*input, next))
                             : juce::Result::fail(TRANS("Could not read: ") + filename);
         juce::MessageManager::callAsync([safe, request, filename, plainScore, sourceFolder, finished,
-                                         result, next = std::move(next)]() mutable {
+                                         result, exchange, report, next = std::move(next)]() mutable {
             if (!safe) return;
             if (safe->songRequest_ != request) { if (finished) finished(false); return; }
-            if (result.wasOk()) safe->adoptProject(std::move(next), filename, plainScore, sourceFolder);
+            if (result.wasOk() && exchange) {
+                safe->openImportedSong(std::move(next));
+                safe->statusLabel_.setText(TRANS("Imported DAWproject") + " / " + filename, juce::dontSendNotification);
+                if (!report.isEmpty()) juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
+                    TRANS("DAWproject conversion"), report.joinIntoString("\n"));
+            } else if (result.wasOk()) safe->adoptProject(std::move(next), filename, plainScore, sourceFolder);
             else {
                 safe->statusLabel_.setText(juce::translate(result.getErrorMessage()), juce::dontSendNotification);
                 safe->loadingOverlay_.dismiss();
@@ -3358,6 +3380,14 @@ bool MainComponent::openDocument(const juce::File& file) {
     if (!input.openedOk()) {
         statusLabel_.setText(TRANS("Could not read: ") + file.getFileName(), juce::dontSendNotification);
         return false;
+    }
+    if (file.hasFileExtension("dawproject")) {
+        std::unique_ptr<ostfstudio::OstfpPreview> converted;
+        juce::StringArray report;
+        auto r=ostfstudio::readDawProject(input,file.getFileName(),converted,report);
+        if (r.wasOk()) openImportedSong(std::move(converted));
+        statusLabel_.setText(r.wasOk() ? TRANS("Imported DAWproject") + " " + report.joinIntoString(" / ") : r.getErrorMessage(), juce::dontSendNotification);
+        return r.wasOk();
     }
     if (!file.hasFileExtension("json")) return openPreview(input, file.getFileName(), file.hasFileExtension("ostf"), file.getParentDirectory());
     juce::var parsed;
@@ -3680,8 +3710,9 @@ void MainComponent::saveDocument(SaveFormat format) {
     const bool xml = format == SaveFormat::musicXml;
     const bool chords = format == SaveFormat::chordPro;
     const bool svp = format == SaveFormat::svpLead || format == SaveFormat::svpChorus || format == SaveFormat::svpAll;
-    const bool exporting = xml || chords || midi || svp;
-    const juce::String extension = svp ? "svp" : xml ? "musicxml" : chords ? "chordpro" : midi ? "mid" : package ? "ostfp" : "ostf";
+    const bool exchange = format == SaveFormat::dawproject;
+    const bool exporting = exchange || xml || chords || midi || svp;
+    const juce::String extension = exchange ? "dawproject" : svp ? "svp" : xml ? "musicxml" : chords ? "chordpro" : midi ? "mid" : package ? "ostfp" : "ostf";
     auto title = juce::File::createLegalFileName(project_->title).trim();
     if (title.isEmpty()) title = "Untitled";
     if (svp) title += format == SaveFormat::svpLead ? "-lead" : format == SaveFormat::svpChorus ? "-chorus" : "-vocals";
@@ -3689,12 +3720,12 @@ void MainComponent::saveDocument(SaveFormat format) {
     const auto start = upgrading
         ? legacySourceFile_.getSiblingFile(legacySourceFile_.getFileNameWithoutExtension() + "-5.0.0." + extension)
         : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(title + "." + extension);
-    const auto dialogTitle = juce::translate(svp ? "Export Synthesizer V (.svp)" : xml ? "Export MusicXML..." : chords ? "Export ChordPro..." : midi ? "Save as MIDI (SMF)" : package ? "Save as OSTFP" : "Save as OSTF")
+    const auto dialogTitle = juce::translate(exchange ? "Export DAWproject..." : svp ? "Export Synthesizer V (.svp)" : xml ? "Export MusicXML..." : chords ? "Export ChordPro..." : midi ? "Save as MIDI (SMF)" : package ? "Save as OSTFP" : "Save as OSTF")
         + (upgrading ? " (OSTF " + project_->sourceVersion + " " + juce::String::charToString(0x2192) + " 5.0.0)" : juce::String{});
     chooser_ = std::make_unique<juce::FileChooser>(dialogTitle, start, chords ? "*.chordpro;*.cho" : "*." + extension);
     chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                               | juce::FileBrowserComponent::warnAboutOverwriting,
-        [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, package, midi, xml, chords, svp, exporting, format,
+        [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, package, midi, xml, chords, svp, exchange, exporting, format,
          extension](const juce::FileChooser& chooser) {
             if (!safe || safe->projectGeneration_ != generation) return;
             const auto file = chooser.getResult();
@@ -3705,10 +3736,13 @@ void MainComponent::saveDocument(SaveFormat format) {
             }
             if (safe->recordTrack_) safe->stopTransport();
             juce::TemporaryFile temporary(file);
+            juce::StringArray report;
             auto result = juce::Result::fail(TRANS("Could not open a temporary file for saving"));
             {
                 juce::FileOutputStream output(temporary.getFile());
-                if (output.openedOk() && svp) {
+                if (output.openedOk() && exchange) {
+                    result = ostfstudio::writeDawProject(*safe->project_,safe->sessionMix(),output,report);
+                } else if (output.openedOk() && svp) {
                     using ostfstudio::SynthVParts;
                     const auto parts = format == SaveFormat::svpLead ? SynthVParts::lead : format == SaveFormat::svpChorus ? SynthVParts::chorus : SynthVParts::all;
                     result = ostfstudio::writeSynthV(*safe->project_, parts, output);
@@ -3740,6 +3774,8 @@ void MainComponent::saveDocument(SaveFormat format) {
                 safe->legacySourceFile_ = juce::File{};
                 safe->updateDocumentLabel();
             }
+            if (result.wasOk() && !report.isEmpty()) juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
+                TRANS("DAWproject conversion"), report.joinIntoString("\n"));
             const auto detail = svp ? TRANS(" / Set the voice and vocal expression in Synthesizer V.") : juce::String{};
             safe->statusLabel_.setText(result.wasOk() ? TRANS("Saved ") + file.getFileName() + detail : juce::translate(result.getErrorMessage()),
                                        juce::dontSendNotification);
@@ -4902,8 +4938,10 @@ bool MainComponent::shouldDropFilesWhenDraggedExternally(const juce::DragAndDrop
 }
 
 bool MainComponent::isInterestedInFileDrag(const juce::StringArray& files) {
-    if (!project_ || recordTrack_ || files.size()!=1) return false;
+    if (recordTrack_ || files.size()!=1) return false;
     const auto file=juce::File::getCurrentWorkingDirectory().getChildFile(files[0]);
+    if (file.hasFileExtension("dawproject")) return true;
+    if (!project_) return false;
     return (file.hasFileExtension("ostf") && file.getFileName().startsWith("studio-scales-"))
         || (workspaceMode_ == WorkspaceMode::arrangement && PluginBrowser::supportsSample(file));
 }
@@ -4950,6 +4988,7 @@ void MainComponent::receiveScaleReturn(const juce::String& baseHash, juce::Input
 void MainComponent::filesDropped(const juce::StringArray& files, int x, int y) {
     if (!isInterestedInFileDrag(files) || chordReviewBlocksSwitch()) return;
     const juce::File file(files[0]);
+    if (file.hasFileExtension("dawproject")) { openSongFile(file); return; }
     if (file.hasFileExtension("ostf") && file.getFileName().startsWith("studio-scales-")) {
         if (!canEditTracks()) return;
         juce::FileInputStream stream(file);

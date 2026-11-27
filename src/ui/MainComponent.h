@@ -190,14 +190,14 @@ private:
     juce::StringArray getMenuBarNames() override;
     juce::PopupMenu getMenuForIndex(int index, const juce::String&) override;
     void menuItemSelected(int item, int topLevelMenuIndex) override;
-    void inspectOSTF();
+    void inspectOSTF(bool dawprojectOnly = false);
     void newProject();
     void adoptProject(std::unique_ptr<ostfstudio::OstfpPreview>, const juce::String&, bool, const juce::File&,
                       const juce::ValueTree& hostState = {});
     bool openPreview(juce::InputStream& input, const juce::String& filename, bool plainScore = false, const juce::File& sourceFolder = {});
     void editSongInformation();
     void updateDocumentLabel();
-    enum class SaveFormat { score, package, midi0, midi1, musicXml, chordPro, svpLead, svpChorus, svpAll };
+    enum class SaveFormat { dawproject, score, package, midi0, midi1, musicXml, chordPro, svpLead, svpChorus, svpAll };
     void saveDocument(SaveFormat);
     juce::PopupMenu timelineMenu() const;
     void selectTrack(std::size_t index, bool keepMixer = false);
