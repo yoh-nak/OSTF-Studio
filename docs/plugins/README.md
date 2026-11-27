@@ -28,4 +28,4 @@
 
 [<img src="../images/plugins/wave-analyzer.png" alt="Wave Analyzer" width="360">](analysis.md)
 
-[Wave Analyzer](analysis.md#wave-analyzer) · [Stem Separator](analysis.md#stem-separator)
+[Wave Analyzer](analysis.md#wave-analyzer) · [Universal Tuner](analysis.md#universal-tuner) · [Stem Separator](analysis.md#stem-separator)

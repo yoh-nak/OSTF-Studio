@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — Universal Tuner
+
+Branch `codex/universal-tuner` starts at `7949b3b`. Universal Tuner is a standalone VST3 insert in the Utilities installer group. It embeds the twelve instrument illustrations and segmented note/octave graphics from the author's Universal Tuner v1.0 Max for Live device. The chromatic detector runs locally. String profiles highlight matching open strings. The reference range is 430.0–450.0 Hz in 0.1 Hz steps. Mute output leaves pitch measurement active. [Illustrated guide](docs/plugins/analysis.en.md#universal-tuner)
+
+Windows x64 Release passed `ostf_tuner_tests` and `ostf_studio_stock_effects`. The pitch test checks ten harmonic-rich signals between 20 and 4,995 Hz at 44.1, 48, 96 and 192 kHz, with a two-cent tolerance. It also covers right-only and opposite-polarity stereo, silence, noise, calibration, state recall, output transparency and mute. The portable Studio FX-chain probe opened, played and reopened the built VST3. The bilingual catalogue covers 42 devices and installer-choice tests passed. Physical instrument input, third-party DAW use and macOS runtime remain unverified.
+
+Build targets `OSTFFxUniversalTuner_VST3` and `ostf_tuner_tests`. To recreate the guide image, give `ostf_tuner_tests` the absolute destination PNG path. The original Max device is not required for building or testing.
+
 ## 2026-11-28 — DAWproject arrangement exchange
 
 Branch `codex/dawproject-exchange` starts at `aa90428`. Use File → Import DAWproject or File → Export DAWproject in standalone or hosted Studio. Import creates an unsaved Studio project. WAV stays embedded, and AIFF/FLAC is decoded to WAV. Native save uses the existing validated OSTF 5.2 score and OSTFP session writer. The [user manual](docs/manual/en.md#dawproject-exchange) lists the supported data and size limits.

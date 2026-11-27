@@ -79,6 +79,7 @@ class InstallerChoices(unittest.TestCase):
         self.assertEqual(groups["OSTF Scale Editor"], "composition")
         self.assertEqual(groups["OSTF Studio"], "composition")
         self.assertEqual(groups["OSTF Wave Analyzer"], "utilities")
+        self.assertEqual(groups["Universal Tuner"], "utilities")
         self.assertEqual(groups["OSTF Stem Separator"], "utilities")
         for p in plugins:
             if p["code"] in {"Osd1", "Osg1", "Ogm1"}:

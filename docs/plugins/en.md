@@ -28,4 +28,4 @@ Browse the bundled VST3s by what you want to do. Each entry shows the editor and
 
 [<img src="../images/plugins/wave-analyzer.png" alt="Wave Analyzer" width="360">](analysis.en.md)
 
-[Wave Analyzer](analysis.en.md#wave-analyzer) · [Stem Separator](analysis.en.md#stem-separator)
+[Wave Analyzer](analysis.en.md#wave-analyzer) · [Universal Tuner](analysis.en.md#universal-tuner) · [Stem Separator](analysis.en.md#stem-separator)

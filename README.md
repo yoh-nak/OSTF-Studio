@@ -202,6 +202,10 @@ Select an audio track to open its waveform below the arrangement. Enable **Loop*
 
 The lower audio editor supports warp markers and semitone edits for detected notes. [Audio editing and export](docs/manual/en.md)
 
+## Universal Tuner (development build)
+
+Insert **Universal Tuner** on a microphone or instrument track to see the note, frequency and cent offset. Its twelve instrument profiles and segmented display come from the original Max for Live device. Mute the output for silent tuning on stage. [Universal Tuner controls and screenshot](docs/plugins/analysis.en.md#universal-tuner)
+
 ## Wave Analyzer (development build)
 
 Insert **Wave Analyzer** on a track or master bus. It shows left and right waveforms, a 4096-sample spectrum, sample peak and RMS, stereo correlation, momentary/short-term/integrated LUFS and maximum 4× interpolated true peak. Hover over the spectrum for frequency and level. Freeze holds the display while measurement continues. Reset meters starts a fresh measurement on the next audio block. The plug-in runs locally and passes its input to the output with zero added latency.

@@ -29,5 +29,6 @@
   {"type":"Harmonizer","name":"OSTF Harmonizer","code":"Of28","category":"Pitch Shift"},
   {"type":"Unmask","name":"OSTF Unmask","code":"Of29","category":"Dynamics"},
   {"type":"EffectRack","name":"OSTF Effect Rack","code":"Oer1","category":"Tools"},
-  {"type":"SuperKnobberReverb","name":"SUPER KNOBBER REVERB","code":"Skr1","category":"Reverb"}
+  {"type":"SuperKnobberReverb","name":"SUPER KNOBBER REVERB","code":"Skr1","category":"Reverb"},
+  {"type":"UniversalTuner","name":"Universal Tuner","code":"Utn1","category":"Analyzer","installerGroup":"utilities"}
 ]

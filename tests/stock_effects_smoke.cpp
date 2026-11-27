@@ -186,7 +186,7 @@ bool checkEffect(juce::AudioPluginInstance& instance, const ostfstudio::StockEff
         }
     }
     if (desc.name == "Stem Separator" || desc.name == "Effect Rack") return difference == 0 && instance.getLatencySamples() == 0 && instance.hasEditor();
-    if (desc.name == "Wave Analyzer") {
+    if (desc.name == "Wave Analyzer" || desc.name == "Universal Tuner") {
         if (difference != 0 || instance.getLatencySamples() != 0 || !instance.hasEditor()) return false;
         auto* span = instance.getParameters()[0];
         span->setValueNotifyingHost(1.f);
