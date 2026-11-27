@@ -1,6 +1,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "EffectControlPanel.h"
+#include "RigEditor.h"
 #include <array>
 #include <cmath>
 #include <vector>
@@ -141,7 +142,15 @@ public:
     const juce::String getProgramName(int) override { return "Default"; }
     void changeProgramName(int, const juce::String&) override {}
     bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override { return new ostfstudio::EffectControlPanel(*this, params, mode == Mode::graphic,ccMap); }
+    juce::AudioProcessorEditor* createEditor() override {
+        using namespace ostfstudio;
+        switch (mode) {
+            case Mode::electric: return new RigEditor(*this, params, ccMap, RigFace::electric);
+            case Mode::acoustic: return new RigEditor(*this, params, ccMap, RigFace::acoustic);
+            case Mode::bass: return new RigEditor(*this, params, ccMap, RigFace::bass);
+            default: return new EffectControlPanel(*this, params, mode == Mode::graphic, ccMap);
+        }
+    }
     bool isBusesLayoutSupported(const BusesLayout& b) const override {
         if (b.inputBuses.size() > 1 && !b.inputBuses[1].isDisabled()
             && b.inputBuses[1] != juce::AudioChannelSet::mono() && b.inputBuses[1] != juce::AudioChannelSet::stereo()) return false;

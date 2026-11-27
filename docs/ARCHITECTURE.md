@@ -209,6 +209,8 @@ The folder toolbar button and the right pane use the same sample browser. File d
 
 Four separately identifiable VST3 instruments share a polyphonic rendering engine. FM uses phase modulation, analog uses band-limited saw oscillators, the drum machine models pitched and noise transients, and wavetable synthesis interpolates harmonic-limited tables. The processor takes MIDI events at sample offsets and captures the active preset per voice. Its VST3 state holds preset, tone and output level. First Light Vector stores program changes in the score and instrument class references in the production session.
 
+The electric, acoustic and bass rigs group their existing VST parameters into pedal and cabinet controls. The FM, analog and wavetable editors render patch and Tone references on the UI thread. The analog graph uses the oscillator engine’s filter coefficient at note onset and a 44.1 kHz reference rate. The wavetable graph samples the same three source frames as the instrument. These views scale inside the host editor and retain the instance’s existing MIDI CC and program-change bindings.
+
 The right pane uses the JUCE directory browser for local audio. Drag payloads capture the selected file path, and internal and operating-system drops share track placement, replacement confirmation and asset limits. Performance numeric entry uses the same score edit, undo and playback paths as drawn points.
 
 ## Score interchange

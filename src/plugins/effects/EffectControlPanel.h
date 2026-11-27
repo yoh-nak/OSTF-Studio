@@ -5,7 +5,7 @@
 #include <vector>
 
 namespace ostfstudio {
-class EffectControlPanel final : public ostfstudio::StudioPluginEditor {
+class EffectControlPanel : public ostfstudio::StudioPluginEditor {
   public:
     EffectControlPanel(juce::AudioProcessor& processor, const std::vector<juce::AudioParameterFloat*>& params, bool graphic,PluginCcMap& map)
         : StudioPluginEditor(processor),ccButton(map) {
@@ -45,11 +45,12 @@ class EffectControlPanel final : public ostfstudio::StudioPluginEditor {
         g.drawText(getAudioProcessor()->getName(), 18, 5, getWidth() - 36, 34, juce::Justification::centredLeft);
     }
 
-  private:
+  protected:
     juce::OwnedArray<juce::Slider> sliders;
     juce::OwnedArray<juce::Label> labels;
-    std::vector<std::unique_ptr<juce::SliderParameterAttachment>> attachments;
     PluginCcButton ccButton;
+  private:
+    std::vector<std::unique_ptr<juce::SliderParameterAttachment>> attachments;
     int columns = 1;
 };
 } // namespace ostfstudio

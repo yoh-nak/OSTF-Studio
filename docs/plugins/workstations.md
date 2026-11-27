@@ -38,21 +38,21 @@ OSTFの旋律と歌詞を歌わせる音源です。普段のDAWでは **Load OS
 
 ## FM Synth
 
-ベルやエレピのように打鍵の輪郭が立つFM音源です。同じ和音で **Glass Keys** と **Bell Cascade** を切り替え、余韻の違いを聴いてみてください。
+プリセットで変調比を選び、**Tone** を動かしてみてください。画面には発音開始時の変調波と、その変調をかけた波形が重なります。
 
-![FM Synthの画面。Glass Keysプリセット、ToneとOutput](../images/plugins/fm-synth.png)
+![FM Synth — Glass Keysの変調波と出力波形、変調比2対1、Toneノブ](../images/plugins/fm-synth.png)
 
 ## Analog Synth
 
-ベースからブラス系までをカバーするアナログ方式のシンセです。**Round Bass** を低い音域で弾き、**Twin Saw** に切り替えると倍音の違いが聴けます。
+木製サイドパネルの内側に、発音開始時のローパス特性を表示します。**Tone** を上げてカーブの折れ曲がりが高域側へ移る様子を見ながら、同じベースラインを弾いてみてください。
 
-![Analog Synthの画面。Round Bassプリセット、ToneとOutput](../images/plugins/analog-synth.png)
+![Analog Synth — Round Bassのローパス特性を示す琥珀色の画面と木製の側板](../images/plugins/analog-synth.png)
 
 ## Wavetable Synth
 
-波形を移り変わらせるパッドや短いスタブ向けの音源です。**Air Pad** で和音を伸ばして **Tone** を動かし、同じ和音を **Digital Stab** で短く刻んでみてください。
+**Tone** を動かすと、積層表示の中で基準位置の波形が明るく浮かびます。**Air Pad** と **Digital Stab** を切り替えて、音の動きも聴き比べてください。
 
-![Wavetable Synthの画面。Air Padプリセット、ToneとOutput](../images/plugins/wavetable-synth.png)
+![Wavetable Synth — Air Padの波形を積み重ねて描画し、基準位置15%を強調した画面](../images/plugins/wavetable-synth.png)
 
 ## Drum Machine
 

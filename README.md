@@ -287,6 +287,8 @@ OSTF Core stores chord voicing snapshots under `harmony.chords[].voicing` and pe
 
 In **File → Demo songs → First Light Vector**, Prism Arpeggio plays the FM synth, Offbeat Sub the analog synth, Drums the drum machine, and Wide Halo Pad the wavetable synth. Each VST3 has four factory presets numbered PC 0–3. Select **Program Change** in a MIDI track's performance lane and use **Enter value…** to set the tick and program number. At bar 49 all four tracks switch to PC 2. Open the pad's Wave Analyzer insert to see the change in its spectrum.
 
+The Windows development build adds hardware-style editors for the three [guitar and bass rigs](docs/plugins/space-and-tone.en.md#electric-guitar-rig) and interactive synthesis displays for [FM, Analog and Wavetable Synth](docs/plugins/workstations.en.md#fm-synth).
+
 Open **Plug-in Browser → Audio files** and choose a local sample folder. Drag a WAV, AIFF, FLAC or MP3 onto an audio track at the desired time. Studio offers to replace the clip on occupied tracks. Compressed audio and AIFF are decoded to PCM WAV for project playback. The current import limit is 16 MiB per asset, mono or stereo.
 
 The information button opens song details. The adjacent note-and-arrows button opens the score and audition transpose/tempo commands. The performance lane's numeric entry accepts note velocity, program, controller, aftertouch, signed pitch bend and mixer pan values. Select one or more notes first when entering velocity.

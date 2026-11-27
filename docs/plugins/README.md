@@ -4,7 +4,7 @@
 
 同梱VST3を用途から探せます。各項目に実際の操作画面と、最初に試す操作を載せました。公開アルファ2は全41本です。公開アルファ1に加えてワークステーション音源 **OSTF Studio**、リードシンセ **SUPER KNOBBER LEAD**、ステレオリバーブ **SUPER KNOBBER REVERB** が使えます。
 
-**41本の操作画面は公開アルファ2のWindows版で撮影しました。** 普段のDAWでStudioの曲全体を扱う場合は、音源トラックにOSTF Studioを読み込み、その中でScale Editorを開きます。リバーブやEQを使う場合は、普段のDAWのFXスロットに直接挿せます。 [他のDAWでの起動手順](../manual/README.md#studio-vst3)
+**ギター／ベースリグ3機種とFM・Analog・Wavetable Synthの画像はWindows開発版です。ほかの35本は公開アルファ2の画面です。** 普段のDAWでStudioの曲全体を扱う場合は、音源トラックにOSTF Studioを読み込み、その中でScale Editorを開きます。リバーブやEQを使う場合は、普段のDAWのFXスロットに直接挿せます。 [他のDAWでの起動手順](../manual/README.md#studio-vst3)
 
 ## [作曲ツールと音源 (10)](workstations.md)
 

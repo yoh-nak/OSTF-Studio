@@ -2,8 +2,10 @@
 #include "StudioInstrument.h"
 #include "../EditorProgramParameter.h"
 #include "../StudioPluginEditor.h"
+#include "../HardwarePanel.h"
 #include <array>
 #include <cmath>
+#include <complex>
 
 namespace ostfstudio {
 namespace {
@@ -70,6 +72,10 @@ struct WaveTables {
     }
 };
 const WaveTables& tables() { static const WaveTables waves; return waves; }
+
+float analogFilterCoefficient(float tone, float colour, float transient, double rate) {
+    return float(std::min(.72, tau*(180.+(800.+5800.*tone)*(colour+.45*transient))/rate));
+}
 
 struct Voice {
     int channel = 0, key = 0, program = 0;
@@ -251,7 +257,7 @@ private:
                     case Engine::Analog: {
                         secondStep = step*(1. + p.motion*.009);
                         const float source = .55f*saw(v.phase,step) + .29f*saw(v.second,secondStep) + .22f*sine(v.phase);
-                        const float cutoff = float(std::min(.72, tau*(180.+(800.+5800.*toneValue)*(p.colour+.45*v.transient))/sampleRate));
+                        const float cutoff = analogFilterCoefficient(toneValue, p.colour, v.transient, sampleRate);
                         v.low += cutoff*(source-v.low-.28f*v.pole);
                         v.pole += cutoff*(v.low-v.pole);
                         value = v.pole;
@@ -290,15 +296,107 @@ private:
     }
 };
 
+class SynthDisplay final : public juce::Component {
+public:
+    explicit SynthDisplay(Engine model) : engine(model) {
+        setComponentID("synthesis-display");
+        setInterceptsMouseClicks(false,false);
+        setAccessible(false);
+    }
+    void update(int program, float value) {
+        if (program == selected && value == tone) return;
+        selected = program;
+        tone = value;
+        repaint();
+    }
+    void paint(juce::Graphics& g) override {
+        using namespace hardware;
+        const auto frame = getLocalBounds().toFloat();
+        const auto accent = phosphor(engine);
+        enamel(g,frame,Colour(0xff060909),Colour(0xff556263),6);
+        auto glass = frame.reduced(3);
+        enamel(g,glass,accent.interpolatedWith(juce::Colours::black,.90f),
+              accent.interpolatedWith(juce::Colours::black,.83f),4);
+        auto content = glass.reduced(13,8);
+        const auto header = content.removeFromTop(21);
+        const auto footer = content.removeFromBottom(17);
+        const auto& patch = banks[int(engine)][selected];
+        const auto title = engine == Engine::FM ? "PHASE MODULATION"
+                         : engine == Engine::Analog ? "LOW-PASS FILTER" : "WAVETABLE";
+        legend(g,title,header,accent,12);
+        legend(g,engine == Engine::FM ? juce::String(patch.motion,2) + " : 1"
+               : engine == Engine::Analog ? juce::String("44.1 kHz") : juce::String("3 FRAMES"),
+               header,accent,11,juce::Justification::centredRight);
+        const auto plot=content.reduced(2,3);
+        g.setColour(accent.withAlpha(.12f));
+        for (int i=0;i<=8;++i) g.drawVerticalLine(int(plot.getX()+plot.getWidth()*i/8),plot.getY(),plot.getBottom());
+        for (int i=0;i<=4;++i) g.drawHorizontalLine(int(plot.getY()+plot.getHeight()*i/4),plot.getX(),plot.getRight());
+        auto trace = [&](auto sample, Colour colour, float weight) {
+            juce::Path path;
+            constexpr int points=240;
+            for (int i=0;i<=points;++i) {
+                const auto pt=sample(float(i)/points);
+                if (i==0) path.startNewSubPath(pt); else path.lineTo(pt);
+            }
+            g.setColour(colour);
+            g.strokePath(path,juce::PathStrokeType(weight,juce::PathStrokeType::curved));
+        };
+        if (engine == Engine::Wavetable) {
+            const auto position=std::clamp(patch.colour+(tone-.5f)*.7f,0.f,1.f);
+            auto wave=[&](float z, Colour colour, float width) {
+                trace([&](float t) { return juce::Point<float>(
+                    plot.getX()+t*plot.getWidth()*.78f+z*plot.getWidth()*.20f,
+                    plot.getY()+plot.getHeight()*(.70f-.45f*z-.22f*tables().read(5,wrap(t),z)));
+                },colour,width);
+            };
+            for (int i=10;i>=0;--i) wave(i*.1f,accent.withAlpha(.25f+.25f*(1.f-i*.1f)),1);
+            wave(position,accent.brighter(.35f),2.6f);
+            legend(g,"FRAME POSITION",footer,accent,10);
+            legend(g,juce::String(juce::roundToInt(position*100))+"%",footer,accent,10,juce::Justification::centredRight);
+        } else if (engine == Engine::Analog) {
+            const double c=analogFilterCoefficient(tone,patch.colour,1.f,44100.);
+            trace([&](float t) {
+                const auto z=std::polar(1.,-tau*40.*std::pow(400.,t)/44100.);
+                const auto pole=1.-(1.-c)*z;
+                const auto magnitude=1.28*c*c/std::abs(pole*pole+.28*c*c*z);
+                const float db=juce::Decibels::gainToDecibels(float(magnitude),-48.f);
+                return juce::Point<float>(plot.getX()+t*plot.getWidth(),
+                    plot.getY()+plot.getHeight()*(.08f+.83f*std::clamp(-db/48.f,0.f,1.f)));
+            },accent,2.6f);
+            legend(g,"40 Hz",footer,accent,10);
+            legend(g,"16 kHz",footer,accent,10,juce::Justification::centredRight);
+        } else {
+            const float index=patch.colour*2.18f*(.25f+tone);
+            trace([&](float t) { return juce::Point<float>(plot.getX()+t*plot.getWidth(),
+                plot.getCentreY() - plot.getHeight()*.36f*sine(2*t*patch.motion)); },accent.withAlpha(.33f),1.2f);
+            trace([&](float t) { return juce::Point<float>(plot.getX()+t*plot.getWidth(),
+                plot.getCentreY() - plot.getHeight()*.40f*sine(2*t+sine(2*t*patch.motion)*index/tau)); },accent,2.6f);
+            legend(g,"MODULATOR / CARRIER",footer,accent,10);
+            legend(g,"NOTE ON",footer,accent,10,juce::Justification::centredRight);
+        }
+    }
+    static juce::Colour phosphor(Engine model) {
+        if (model==Engine::FM) return juce::Colour(0xff84e8de);
+        return model==Engine::Analog ? juce::Colour(0xffedbf76) : juce::Colour(0xffbaafff);
+    }
+private:
+    Engine engine;
+    int selected = 0;
+    float tone = .5f;
+};
+
 class InstrumentEditor final : public ostfstudio::StudioPluginEditor, private juce::Timer {
 public:
-    explicit InstrumentEditor(Instrument& instrument)
-        : StudioPluginEditor(instrument), processor(instrument),ccButton(instrument.ccMap) {
+    InstrumentEditor(Instrument& instrument, Engine model)
+        : StudioPluginEditor(instrument), processor(instrument), engine(model), display(model), ccButton(instrument.ccMap) {
         addAndMakeVisible(ccButton);
         for (int i=0; i<processor.getNumPrograms(); ++i)
             presets.addItem("PC " + juce::String(i) + "   " + processor.getProgramName(i), i+1);
         presets.setTitle("Factory preset");
-        presets.onChange = [this]{processor.chooseProgram(presets.getSelectedId()-1);};
+        presets.onChange = [this] {
+            processor.chooseProgram(presets.getSelectedId()-1);
+            if (engine != Engine::Drums) updateDisplay();
+        };
         addAndMakeVisible(presets);
         for (size_t i=0; i<controls.size(); ++i) {
             auto& param = *static_cast<juce::RangedAudioParameter*>(processor.getParameters()[int(i)]);
@@ -313,10 +411,69 @@ public:
             addAndMakeVisible(control);
             attachments[i] = std::make_unique<juce::SliderParameterAttachment>(param,control);
         }
-        setSize(320, 208);
+        if (engine == Engine::Drums) {
+            setSize(320, 208);
+        } else {
+            addAndMakeVisible(display);
+            controls[0].getProperties().set("consoleHardware",true);
+            controls[0].onValueChange = [this] { updateDisplay(); };
+            setResizable(true,false);
+            setResizeLimits(560,235,940,430);
+            setSize(698,280);
+        }
         timerCallback(); startTimerHz(8);
     }
+    void paint(juce::Graphics& g) override {
+        if (engine==Engine::Drums) { StudioPluginEditor::paint(g); return; }
+        using namespace hardware;
+        const auto chassis=getLocalBounds().toFloat();
+        const auto accent=SynthDisplay::phosphor(engine);
+        const auto metal=engine==Engine::Analog ? Colour(0xff4d4942) :
+                         engine==Engine::FM ? Colour(0xff38444c) : Colour(0xff43445a);
+        enamel(g,chassis,metal,Colour(face.background),7);
+        for (float x : {0.f,chassis.getRight()-12}) {
+            Rect cheek(x,0,12,chassis.getHeight());
+            const bool wood=engine==Engine::Analog;
+            enamel(g,cheek,wood ? Colour(0xffa5754c) : Colour(0xff52585c),
+                   wood ? Colour(0xff654331) : Colour(0xff2a3035),3);
+            if (wood) {
+                g.setColour(Colour(0xff452e21).withAlpha(.50f));
+                for (int k=2;k<12;k+=3) g.drawLine(x+k,3,x+k-1,cheek.getBottom()-3,1);
+            }
+            screw(g,x+6,10); screw(g,x+6,chassis.getBottom()-10);
+        }
+        wordmark(g,28,21,Colour(face.accent));
+        g.setColour(Colour(0xfff0f2eb));
+        g.setFont(juce::FontOptions(30.f,juce::Font::bold));
+        g.drawText(processor.getName().fromLastOccurrenceOf("OSTF ",false,true),
+                   27,30,getWidth()-325,39,juce::Justification::centredLeft);
+        const auto preset=presets.getBounds().toFloat();
+        legend(g,"PATCH",preset.withY(preset.getY()-19).withHeight(17),accent,11);
+        const auto body=surface();
+        enamel(g,body,metal.darker(.28f),metal.darker(.55f),5);
+        g.setColour(accent.withAlpha(.80f));
+        g.fillRect(body.withHeight(2));
+        const auto knobs=controlBank();
+        g.setColour(Colour(0xff0e1519).withAlpha(.52f));
+        g.fillRoundedRectangle(knobs,3);
+    }
     void resized() override {
+        if (engine!=Engine::Drums) {
+            auto right=getLocalBounds().reduced(25,0).withHeight(70);
+            ccButton.setBounds(right.removeFromRight(76).withY(31).withHeight(28));
+            right.removeFromRight(8);
+            presets.setBounds(right.removeFromRight(178).withY(31).withHeight(28));
+            const auto bank=controlBank();
+            display.setBounds(surface().reduced(10).withRight(bank.getX()-8).toNearestInt());
+            auto group=bank.toNearestInt().reduced(5,8);
+            const int half=group.getWidth()/2;
+            for (size_t i=0;i<controls.size();++i) {
+                auto cell=group.removeFromLeft(half);
+                labels[i].setBounds(cell.removeFromTop(23));
+                controls[i].setBounds(cell.reduced(4,2));
+            }
+            return;
+        }
         auto area = getLocalBounds().reduced(10);
         auto top=area.removeFromTop(30);
         ccButton.setBounds(top.removeFromRight(76).reduced(2)); presets.setBounds(top); area.removeFromTop(6);
@@ -327,15 +484,26 @@ public:
         }
     }
 private:
-    void timerCallback() override { presets.setSelectedId(processor.getCurrentProgram()+1,juce::dontSendNotification); }
+    hardware::Rect surface() const { return getLocalBounds().toFloat().reduced(19,0).withTrimmedTop(79).withTrimmedBottom(13); }
+    hardware::Rect controlBank() const {
+        auto body=surface().reduced(10);
+        return body.removeFromRight(std::clamp(body.getWidth()*.30f,170.f,245.f));
+    }
+    void updateDisplay() { display.update(processor.getCurrentProgram(),float(controls[0].getValue())); }
+    void timerCallback() override {
+        presets.setSelectedId(processor.getCurrentProgram()+1,juce::dontSendNotification);
+        if (engine!=Engine::Drums) updateDisplay();
+    }
     Instrument& processor;
+    Engine engine;
+    SynthDisplay display;
     ostfstudio::PluginCcButton ccButton;
     juce::ComboBox presets;
     std::array<juce::Slider,2> controls;
     std::array<juce::Label,2> labels;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>,2> attachments;
 };
-juce::AudioProcessorEditor* Instrument::createEditor() { return new InstrumentEditor(*this); }
+juce::AudioProcessorEditor* Instrument::createEditor() { return new InstrumentEditor(*this,engine); }
 }
 juce::AudioProcessor* makeStudioInstrument(Engine engine, const juce::String& name) {
     return new Instrument(engine, name);

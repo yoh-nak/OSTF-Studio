@@ -140,6 +140,8 @@ OSTF Studio は、楽曲の構造と演奏情報を OSTF 5.0 で扱う Windows�
 
 「ファイル → デモ曲 → First Light Vector」では、アルペジオにFM、ベースにアナログ、ドラムにドラムマシン、パッドにウェーブテーブル音源を使用します。各音源のプリセットはプログラムチェンジの値0〜3で選べます。49小節目で4パートの音色が切り替わります。
 
+Windows開発版では、[ギターとベースの3つのリグ](docs/plugins/space-and-tone.md#electric-guitar-rig)をペダルとアンプの配置で操作できます。[FM・Analog・Wavetable Synth](docs/plugins/workstations.md#fm-synth)には、Toneと音色選択に連動する表示を加えました。
+
 右ペインの「オーディオ素材」でフォルダを開き、WAV・AIFF・FLAC・MP3をオーディオトラックにドラッグできます。ピアノロールでは対象レーンを選び、「数値を入力」からプログラム番号やCC値などを指定できます。
 
 ## ☕ Buy Me a Coffee で開発を応援する

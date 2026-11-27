@@ -38,21 +38,21 @@ For a short phrase, try a vocal part with the English word as its display lyric 
 
 ## FM Synth
 
-An FM instrument for electric keys, bells and plucks. Hold the same chord with **Glass Keys** and **Bell Cascade** to hear how their attacks and decays differ.
+Choose a patch to change the modulation ratio, then turn **Tone**. The display overlays the modulator with the resulting waveform at note onset.
 
-![FM Synth showing Glass Keys preset, Tone and Output](../images/plugins/fm-synth.png)
+![FM Synth — Glass Keys with overlaid modulation and carrier waveforms, a 2-to-1 ratio and a Tone knob](../images/plugins/fm-synth.png)
 
 ## Analog Synth
 
-An analog-style instrument for bass, saw leads and brass. Play a low line with **Round Bass**, then switch to **Twin Saw** to compare their harmonic character.
+Turn **Tone** while playing a bass line. The amber curve shows how the low-pass response at note onset shifts toward higher frequencies.
 
-![Analog Synth showing Round Bass preset, Tone and Output](../images/plugins/analog-synth.png)
+![Analog Synth — wood-sided panel with the amber Round Bass filter response](../images/plugins/analog-synth.png)
 
 ## Wavetable Synth
 
-A wavetable instrument for moving pads and short stabs. Hold a chord with **Air Pad** while changing **Tone**, then play it staccato with **Digital Stab**.
+Turn **Tone** to move the highlighted reference waveform through the table. Compare the movement of **Air Pad** with **Digital Stab**.
 
-![Wavetable Synth showing Air Pad preset, Tone and Output](../images/plugins/wavetable-synth.png)
+![Wavetable Synth — stacked Air Pad waveforms with the reference frame highlighted at 15%](../images/plugins/wavetable-synth.png)
 
 ## Drum Machine
 
