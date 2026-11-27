@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — OSTF Tools host design
+
+Branch `codex/ostf-tools-design` starts at `9c42b36`. The [design proposal in Japanese](docs/OSTF_TOOLS.ja.md) covers multiple tools per track, the Scale Editor compatibility path, separate project edits and live note processing, and future audio clip edits. The supplied Beat Velocity Shaper v1.2 passes incoming MIDI through. Apply rebuilds selected velocities by metric position and Global offsets the existing selection. Six sets of inputs were evaluated with the original classification and value functions, including compound meter, 5/4, 7/8, triplets and a position just before a bar boundary. The proposal records the resulting reference values. This is design work. The new host slots, VST3 and host compatibility tests are pending.
+
 ## 2026-11-28 — Universal Tuner
 
 Branch `codex/universal-tuner` starts at `7949b3b`. Universal Tuner is a standalone VST3 insert in the Utilities installer group. It embeds the twelve instrument illustrations and segmented note/octave graphics from the author's Universal Tuner v1.0 Max for Live device. The chromatic detector runs locally. String profiles highlight matching open strings. The reference range is 430.0–450.0 Hz in 0.1 Hz steps. Mute output leaves pitch measurement active. [Illustrated guide](docs/plugins/analysis.en.md#universal-tuner)
