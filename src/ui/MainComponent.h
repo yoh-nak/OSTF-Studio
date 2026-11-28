@@ -569,7 +569,9 @@ private:
     juce::ComboBox performanceLane_;
     juce::TextButton enterPerformance_ {TRANS("Enter value...")};
     juce::Slider arrangementZoom_, groupHeight_;
+    std::vector<std::vector<ostfstudio::PitchedNote>> audioTheoryNotes_;
     juce::ComboBox trackDisplayMode_;
+    MeterSelector trackMeterMode_;
     struct HeightMenuStyle : juce::LookAndFeel_V4 {
         juce::Font getComboBoxFont(juce::ComboBox&) override { return juce::FontOptions(16.f); }
         juce::Font getPopupMenuFont() override { return juce::FontOptions(16.f); }
@@ -635,7 +637,8 @@ private:
     std::optional<ClipHit> draggingMidi_, dragPreview_;
     juce::int64 midiGrabOffset_ = 0, clipInsertionTick_ = 0;
     bool arrangementClipFocus_ = false;
-    std::optional<ostfstudio::ProjectAudio> copiedAudio_;
+    void setupAudioNoteEditing();
+    std::optional<ostfstudio::ProjectAudio> copiedAudio_, copiedAudioNote_;
     ostfstudio::OstfpPreview::MidiClipCopy copiedMidi_;
     void midiClipMenu(std::size_t track, double bar);
     bool beginMidiResize(std::size_t track, double bar, double tolerance);

@@ -60,6 +60,11 @@ public:
     }
     void paint(juce::Graphics& g) override {
         auto bars = getLocalBounds().toFloat();
+        if (!vertical_ && sourceLabel_.isNotEmpty() && bars.getHeight()>=24) {
+            g.setColour(findColour(juce::ComboBox::backgroundColourId).darker(.44f));
+            g.fillRoundedRectangle(bars,3.f);
+            bars.reduce(4.f,2.f);
+        }
         if ((showVu_ || showBands_) && !vertical_ && bars.getWidth() >= 220 && bars.getHeight() >= 24) {
             auto needles = bars.removeFromRight(std::min(bars.getWidth()*.42f, bars.getHeight()*4.f));
             if (showBands_) ostfstudio::console::drawBandMeter(g, needles, bands_);
@@ -96,6 +101,8 @@ public:
             g.drawText("-24", axis.withX(tick - 12).withWidth(24), juce::Justification::centred);
             g.drawText("0 dBFS", axis, juce::Justification::centredRight);
         }
+        if (!vertical_ && sourceLabel_.isNotEmpty() && bars.getHeight()>16.f)
+            bars=bars.withSizeKeepingCentre(bars.getWidth(),16.f);
         auto left = vertical_ ? bars.removeFromLeft(bars.getWidth() * 0.5f) : bars.removeFromTop(bars.getHeight() * 0.5f);
         for (std::size_t c = 0; c < levels_.size(); ++c) {
             const auto bar = (c == 0 ? left : bars).reduced(vertical_ ? 1.0f : 0.0f, vertical_ ? 0.0f : 0.5f);
@@ -114,11 +121,6 @@ public:
             band(floorDb, -12, juce::Colour(0xff49ce75));
             band(-12, -3, juce::Colour(0xffffd14b));
             band(-3, 0, juce::Colour(0xfff65055));
-            if (!vertical_ && sourceLabel_.isNotEmpty() && rms_[c] > .001f) {
-                const float end = std::clamp((juce::Decibels::gainToDecibels(rms_[c])-floorDb)/-floorDb,0.f,1.f);
-                g.setColour(juce::Colour(0xffb6f8ed));
-                g.fillRect(bar.withTrimmedTop(bar.getHeight()*.64f).withWidth(bar.getWidth()*end));
-            }
             if (held_[c] > floorDb) {
                 const auto pos = std::clamp((held_[c]-floorDb)/-floorDb,0.f,1.f);
                 g.setColour(juce::Colour(0xfff6ecc5));

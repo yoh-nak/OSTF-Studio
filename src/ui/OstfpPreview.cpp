@@ -3942,7 +3942,8 @@ juce::Result writeOstfPreview(const OstfpPreview& project, juce::OutputStream& o
 static void writeImportedProduction(const OstfpPreview& project, const SessionMix& mix, juce::OutputStream& output) {
     const auto& source = *project.importedProduction;
     const bool audioEdited=source.originalAudio!=project.audio;
-    require(source.originalAudio.size()==project.audio.size(),"Cannot rewrite imported audio references");
+    require(source.originalAudio.size()<=project.audio.size() && project.audio.size()<=project.maxAudioRegions,
+            "Cannot remove imported audio references or exceed the region limit");
     const auto score = savedScore(project,true);
     const auto core = parseObject(score);
     const auto view = withProductionRows(core,project.importedProduction);
@@ -3992,24 +3993,75 @@ static void writeImportedProduction(const OstfpPreview& project, const SessionMi
                 auto data=host[0]["data"];
                 auto edits=data.getProperty("clipTiming",object({}));
                 require(data.isObject() && edits.isObject(),"Invalid Studio clip timing settings");
+                std::set<juce::String> boundRegions;
+                const auto renders=session["audioModel"]["renders"];
+                for (int r=0;r<renders.size();++r)
+                    for (const auto* key:{"coveredAudioRegionIds","outputAudioRegionIds"}) {
+                        const auto ids=renders[r][key];
+                        for (int k=0;k<ids.size();++k) boundRegions.insert(ids[k].toString());
+                    }
+                auto regions=session["audioRegions"];
+                require(regions.isArray() && size_t(regions.size())==source.originalAudio.size(),"Unsupported Production region table");
                 for (size_t i=0;i<project.audio.size();++i) {
                     const auto& clip=project.audio[i];
-                    const auto& orig=source.originalAudio[i];
-                    if (clip==orig) continue;
-                    auto check=clip; check.timing=orig.timing; check.durationTicks=orig.durationTicks;
-                    require(check==orig && clip.timing.valid(),"Only timing and pitch of original audio regions can be saved");
-                    auto entry=regionTiming(clip.timing);
+                    const bool added=i>=source.originalAudio.size();
+                    if (!added && clip==source.originalAudio[i]) continue;
+                    require(clip.timing.valid() && clip.durationTicks>0 && clip.startTick>=0 &&
+                            clip.durationTicks<=project.playbackEndTick()-clip.startTick,"Invalid edited region bounds");
+                    juce::var region;
+                    if (added) {
+                        const auto donor=std::find_if(source.originalAudio.begin(),source.originalAudio.end(),[&](const auto& old){
+                            return clip.track==old.track && clip.path==old.path && clip.sha256==old.sha256 &&
+                                clip.embedded==old.embedded && clip.startFrame>=old.startFrame && clip.frameCount>0 &&
+                                clip.startFrame+clip.frameCount<=old.startFrame+old.frameCount;
+                        });
+                        require(donor!=source.originalAudio.end(),"A derived note needs a bound source range");
+                        const auto& parent=regions[int(donor-source.originalAudio.begin())];
+                        region=object({{"id",clip.regionId},{"sourceAssetId",parent["sourceAssetId"]},
+                            {"channelId",parent["channelId"]},{"startTick",clip.startTick},{"durationTicks",clip.durationTicks},
+                            {"sourceStartFrame",clip.startFrame},{"sourceFrameCount",clip.frameCount},{"gainDb",clip.gainDb},
+                            {"mute",clip.muted},{"playbackMode","native"}});
+                        regions.getArray()->add(region);
+                    } else {
+                        const auto& orig=source.originalAudio[i];
+                        auto check=clip; check.timing=orig.timing; check.durationTicks=orig.durationTicks;
+                        check.muted=orig.muted; check.startTick=orig.startTick;
+                        check.fadeInTicks=orig.fadeInTicks; check.fadeOutTicks=orig.fadeOutTicks;
+                        require(check==orig,"Cannot replace an imported audio source");
+                        region=regions[int(i)];
+                        require(region["id"]==clip.regionId,"Imported audio region order changed");
+                        if (clip.muted!=orig.muted) region.getDynamicObject()->setProperty("mute",clip.muted);
+                        if (clip.startTick!=orig.startTick) region.getDynamicObject()->setProperty("startTick",clip.startTick);
+                        if (clip.timing==orig.timing && clip.durationTicks==orig.durationTicks &&
+                            clip.fadeInTicks==orig.fadeInTicks && clip.fadeOutTicks==orig.fadeOutTicks) continue;
+                    }
+                    auto* fields=region.getDynamicObject();
+                    if (clip.fadeInTicks) fields->setProperty("fadeInTicks",clip.fadeInTicks); else fields->removeProperty("fadeInTicks");
+                    if (clip.fadeOutTicks) fields->setProperty("fadeOutTicks",clip.fadeOutTicks); else fields->removeProperty("fadeOutTicks");
+                    const auto& t=clip.timing;
+                    const bool simple=!t.loop && !t.phaseOffset && !t.leadingTicks && !t.sourceLimitTicks &&
+                        t.markers.empty() && (t.cycleTicks==0 || t.cycleTicks==clip.durationTicks);
+                    if (simple && !boundRegions.contains(clip.regionId)) {
+                        fields->setProperty("durationTicks",clip.durationTicks);
+                        fields->setProperty("playbackMode",t.cycleTicks?"fit":"native");
+                        if (t.cycleTicks) fields->setProperty("pitchPolicy",t.preservePitch?"preserve":"followRate");
+                        else fields->removeProperty("pitchPolicy");
+                        if (t.pitches.empty()) { edits.getDynamicObject()->removeProperty(clip.regionId); continue; }
+                    }
+                    auto entry=regionTiming(t);
                     entry.getDynamicObject()->setProperty("durationTicks",clip.durationTicks);
                     edits.getDynamicObject()->setProperty(clip.regionId,entry);
                 }
+                session.getDynamicObject()->setProperty("audioRegions",regions);
                 data.getDynamicObject()->setProperty("clipTiming",edits);
                 session.getDynamicObject()->setProperty("hostExtensions",host);
             }
             binding.getDynamicObject()->setProperty("sha256",hash);
             for(const auto key:{"documentId","revisionId"}) if(binding.hasProperty(key))
                 binding.getDynamicObject()->setProperty(key,core["document"][juce::String(key)=="documentId"?"id":"revisionId"]);
-            production=switchesEdited ? editedScoreBytes(source.productionBytes,session,{"score","hostExtensions","devices"})
-                                   : audioEdited ? editedScoreBytes(source.productionBytes,session,{"score","hostExtensions"})
+            production=switchesEdited && audioEdited ? editedScoreBytes(source.productionBytes,session,{"score","hostExtensions","devices","audioRegions"})
+                                   : switchesEdited ? editedScoreBytes(source.productionBytes,session,{"score","hostExtensions","devices"})
+                                   : audioEdited ? editedScoreBytes(source.productionBytes,session,{"score","hostExtensions","audioRegions"})
                                    : editedScoreBytes(source.productionBytes,session,{"score"});
             companion.getDynamicObject()->setProperty("sha256",juce::SHA256(production).toHexString());
         }

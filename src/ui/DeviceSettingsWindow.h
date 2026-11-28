@@ -10,6 +10,8 @@ public:
     explicit DeviceSettingsWindow(std::function<void(int)> outputsChanged = {}, ostfstudio::HostAudio* host = nullptr);
     struct InputLevels { std::array<float,64> peaks{}, vu{}, rms{}; };
     InputLevels takeInputLevels();
+    void selectInputSpectra(std::uint64_t mask);
+    bool readInputSpectrum(int channel, std::array<float,31>& bands);
     void closeButtonPressed() override;
     bool enableTrackInput(const juce::MidiDeviceInfo&);
     juce::AudioDeviceManager& devices();

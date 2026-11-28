@@ -15,9 +15,9 @@ Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show t
 
 ## Choose the meters while recording or mixing
 
-Choose **View: recording** or **View: mixing** beside the arrangement zoom. In recording view, an expanded audio track shows its input route, input gain, peak hold, RMS and VU. The input meter reads the selected hardware channels after input trim and before track inserts or the fader. A MIDI track shows input activity and meters its instrument output. In mixing view, the expanded track shows its post-fader peaks, RMS and 31 frequency bands. The red mark flags a sample peak at or above 0 dBFS.
+Choose **View: recording** to meter the audio input after trim, or **View: mixing** to meter the channel after its fader. Next to that selector, click **VU** for the analogue needles or **Spectrum** for the 31-band frequency display. Stereo peak bars, peak hold, clipping and the numeric RMS reading remain available in both views. MIDI recording shows input activity and meters the instrument output.
 
-The mixer has its own **Meters: VU / Meters: spectrum** selector above the strips. Track, bus, return and Cue strips each measure their own signal. The master retains its dedicated loudness and phase displays. Meter choices are saved locally. The mini mixer beside each track contains the fader, pan, output and return sends.
+Use **VU / Spectrum** at the upper left of the mixer to change its channel displays independently. These switches affect the display only. The track mixer button opens a compact version of the same channel strip, with the output route, pan, return sends and vertical fader.
 
 ![Track mixer controls for output, vertical fader, pan and return send](../images/track-mixer-module.png)
 
@@ -246,7 +246,9 @@ Choose **File → Demo songs → Four Notes (Audio Pitch A/B)** and play from th
 
 Drag a rectangle around sounds in the pitch grid, Shift-click individual sounds, or use Ctrl/Cmd+A. Up and Down transpose by semitones, Shift+Up/Down by octaves. Clicking a piano key moves the focused sound there and transposes the selection with it. Choose Fit notes, 12, 24 or 48 visible pitches. Each group edit can be undone in one step.
 
-Click the third pitch bar (E4) below the waveform to enable the semitone buttons, or drag the bar vertically to change its pitch. To edit timing, enable Warp, double-click the waveform to add a marker, then drag the marker sideways.
+Drag a note in the lower grid to move or transpose it. Drag either end to stretch it with pitch preservation. The grid, triplets and chord/scale colours use the piano roll settings. Hold **Alt** for unsnapped timing. Moving a shared boundary in a continuous phrase changes both adjoining sounds.
+
+For an independent note, click **Separate into note regions**. Studio mutes the source and places editable regions over it. Select a region and drag its edge to leave a rest or overlap the next sound. Click an outlined neighbouring note to edit its region. Select a separated note and double-click an empty pitch row to play a second copy at that time and pitch. Ctrl/Cmd+C, V and D copy, paste at the cursor and duplicate. Delete silences the focused sound. Undo restores the previous arrangement.
 
 ![Pitch-corrected region in Studio](../images/audio-pitch-study.png)
 
@@ -256,4 +258,4 @@ A new recording opens in waveform view. Use it for intact audio, drum loops and 
 
 For a sustained kick or tom, use the pitch piano roll on its isolated track to tune the tail to the bass. Keep a drum loop in waveform view to adjust its timing.
 
-If the instruments are on separate tracks, select the stem you want to edit. To isolate part of a mix, drop the file into **Stem Separator**, then drag its estimated vocal or bass WAV back to a new track. The pitch editor handles one detected pitch at a time. Overlapping observations are locked. Creating several pitched voices from the same piece of audio is a separate sampler workflow under consideration. [Stem Separator guide](../plugins/analysis.en.md#stem-separator)
+If the instruments are on separate tracks, select the stem you want to edit. To isolate part of a mix, drop the file into **Stem Separator**, then drag its estimated vocal or bass WAV back to a new track. The pitch editor handles one detected pitch at a time. Overlapping pitch observations in a mixed recording are read-only. Independent note regions play the source sample for each voice. [Stem Separator guide](../plugins/analysis.en.md#stem-separator)

@@ -73,27 +73,28 @@ public:
         const auto it = entries_.find(clip.regionId);
         if (it == entries_.end() || area.isEmpty() || lastTick <= firstTick) return;
         const auto& data = *it->second;
-        const auto onset = clock.secondsAt(clip.sourceTick());
+        const auto& timing = preview ? *preview : clip.timing;
+        const auto sourceStart=clip.startTick+timing.leadingTicks;
+        const auto onset = clock.secondsAt(sourceStart);
         const auto seconds = double(sourceFrames(clip, data)) / data.rate;
         if (seconds <= 0) return;
         const auto secondsAt = [&](double tick) {
             const auto n = static_cast<juce::int64>(std::floor(tick));
             return clock.secondsAt(n) + (tick - n) * (clock.secondsAt(n + 1) - clock.secondsAt(n));
         };
-        const auto& timing = preview ? *preview : clip.timing;
         const auto phaseAt = [&](double tick) {
-            return timing.phaseOffset + (timing.cycleTicks ? (tick - clip.sourceTick()) / timing.cycleTicks : (secondsAt(tick) - onset) / seconds);
+            return timing.phaseOffset + (timing.cycleTicks ? (tick - sourceStart) / timing.cycleTicks : (secondsAt(tick) - onset) / seconds);
         };
         const auto tickAt = [&](double phase) {
-            return timing.cycleTicks ? clip.sourceTick() + (phase - timing.phaseOffset) * timing.cycleTicks : clock.tickAt(onset + (phase - timing.phaseOffset) * seconds);
+            return timing.cycleTicks ? sourceStart + (phase - timing.phaseOffset) * timing.cycleTicks : clock.tickAt(onset + (phase - timing.phaseOffset) * seconds);
         };
         const auto xAt = [&](double tick) {
             return area.getX() + juce::roundToInt((tick - firstTick) / (lastTick - firstTick) * area.getWidth());
         };
         double end = timing.loop ? lastTick : std::min(lastTick, tickAt(1));
-        if (!timing.loop && timing.sourceLimitTicks) end = std::min(end, double(clip.sourceTick() + timing.sourceLimitTicks));
+        if (!timing.loop && timing.sourceLimitTicks) end = std::min(end, double(sourceStart + timing.sourceLimitTicks));
         const double offset = clip.startFrame / data.rate;
-        for (double tick = std::max(firstTick, double(clip.sourceTick())); tick < end - 1e-7;) {
+        for (double tick = std::max(firstTick, double(sourceStart)); tick < end - 1e-7;) {
             g.setColour(juce::Colour(0xffa8e7df));
             const double phase = std::max(0.0, phaseAt(tick));
             const double cycle = std::floor(phase + 1e-9);

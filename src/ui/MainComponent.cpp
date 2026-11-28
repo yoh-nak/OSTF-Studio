@@ -460,101 +460,7 @@ private:
     std::optional<int> dragSource_, dragTarget_;
 };
 
-class TrackMixPanel final : public juce::Component, private juce::Timer {
-public:
-    TrackMixPanel(MixerPanel& mixer, std::size_t index, const juce::String& trackName,
-                  std::function<bool()> stillOpen, bool compact, std::function<void()> overlay) {
-        const auto& channel = mixer.channel(index);
-        setTitle(trackName + " " + TRANS("Mixer"));
-        volume_.setTooltip(TRANS("Volume"));
-        pan_.setTooltip(TRANS("Pan"));
-        volume_.setRange(-60.0, 6.0, 0.1);
-        volume_.setTextValueSuffix(" dB");
-        volume_.setValue(channel.volumeDb);
-        volume_.setDoubleClickReturnValue(true, 0.0);
-        pan_.setRange(-100.0, 100.0, 1.0);
-        pan_.setValue(channel.pan * 100.0);
-        pan_.setDoubleClickReturnValue(true, 0.0);
-        pan_.textFromValueFunction = [](double v) {
-            if (v == 0.0) return juce::String("Center");
-            return juce::String(v < 0 ? "L " : "R ") + juce::String(juce::roundToInt(std::abs(v)));
-        };
-        sends_.sync(mixer, index, trackName);
-        sends_.onChange = [&mixer, index, stillOpen](size_t target, float level) {
-            if (stillOpen()) mixer.setSendLevel(index, target, level);
-        };
-        addAndMakeVisible(sends_);
-        output_.addItem(mixer.outputName(0), 1);
-        for (std::size_t i = 0; i < mixer.routing().busCount; ++i)
-            output_.addItem(mixer.numberedOutputName(ostfstudio::busOutput(i)), static_cast<int>(i + 2));
-        output_.setSelectedId(channel.outputBus + 2);
-        for (auto* slider : {&volume_, &pan_}) {
-            slider->setSliderStyle(juce::Slider::LinearHorizontal);
-            slider->setTextBoxStyle(juce::Slider::TextBoxRight, slider == &pan_, 65, 20);
-            addAndMakeVisible(*slider);
-        }
-        pan_.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-        pan_.setTextBoxStyle(juce::Slider::TextBoxRight, true, 65, 20);
-        addAndMakeVisible(output_);
-        output_.setTitle(TRANS("Output"));
-        volume_.onValueChange = [this, &mixer, index, stillOpen] { if (stillOpen()) mixer.setVolumeDb(index, volume_.getValue()); };
-        pan_.onValueChange = [this, &mixer, index, stillOpen] {
-            if (stillOpen()) mixer.setPan(index, static_cast<float>(pan_.getValue() / 100.0));
-        };
-        output_.onChange = [this, &mixer, index, stillOpen] {
-            if (stillOpen()) mixer.setOutputBus(index, output_.getSelectedId() - 2);
-        };
-        volume_.setSliderStyle(juce::Slider::LinearVertical);
-        volume_.setTextBoxStyle(juce::Slider::TextBoxBelow,false,70,20);
-        volume_.getProperties().set("consoleHardware",true);
-        pan_.getProperties().set("consoleHardware",true);
-        addChildComponent(overlay_);
-        overlay_.setVisible(compact);
-        overlay_.onClick=std::move(overlay);
-        refreshMix_=[this,&mixer,index,stillOpen,trackName] {
-            if (!stillOpen()) return;
-            const auto& state=mixer.channel(index);
-            if (!volume_.isMouseButtonDown() && !volume_.hasKeyboardFocus(true)) volume_.setValue(state.volumeDb,juce::dontSendNotification);
-            if (!pan_.isMouseButtonDown()) pan_.setValue(state.pan*100.,juce::dontSendNotification);
-            output_.setSelectedId(state.outputBus+2,juce::dontSendNotification);
-            sends_.sync(mixer,index,trackName);
-        };
-        setSize(252, 228);
-        timerCallback();
-        startTimerHz(10);
-    }
 
-    void resized() override {
-        auto area = getLocalBounds().reduced(10);
-        area.removeFromTop(16);
-        output_.setBounds(area.removeFromTop(32).reduced(1,3));
-        if (overlay_.isVisible()) overlay_.setBounds(area.removeFromBottom(26).removeFromLeft(86).reduced(1));
-        auto fader = area.removeFromRight(70);
-        volume_.setBounds(fader);
-        area.removeFromTop(18);
-        pan_.setBounds(area.removeFromTop(46).reduced(3,1));
-        area.removeFromTop(22);
-        sends_.setBounds(area.removeFromTop(78));
-    }
-    void paint(juce::Graphics& g) override {
-        g.fillAll(juce::Colour(0xff313b40));
-
-        g.setColour(juce::Colour(0xffcddbdd));
-        g.setFont(juce::FontOptions(12.f));
-        g.drawText(TRANS("Output"),output_.getBounds().translated(0,-18).withHeight(18),juce::Justification::centredLeft);
-        g.drawText(TRANS("Pan"),pan_.getBounds().translated(0,-18).withHeight(18),juce::Justification::centredLeft);
-        g.drawText(TRANS("Send level"),sends_.getBounds().translated(0,-22).withHeight(22),juce::Justification::centredLeft);
-    }
-private:
-    void timerCallback() override {
-        if (refreshMix_) refreshMix_();
-    }
-    juce::TextButton overlay_{TRANS("Overlay")};
-    std::function<void()> refreshMix_;
-    juce::Slider volume_, pan_;
-    juce::ComboBox output_;
-    TrackSendKnobs sends_;
-};
 }
 
 MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
@@ -592,6 +498,13 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         resized(); repaint();
     };
     addChildComponent(trackDisplayMode_);
+    trackMeterMode_.setTitle(TRANS("Track meter mode"));
+    trackMeterMode_.setSpectrum(prefs->getBoolValue("trackShowsSpectrum",false));
+    trackMeterMode_.onChange = [this](bool spectrum) {
+        viewPreferences_.getUserSettings()->setValue("trackShowsSpectrum",spectrum);
+        resized();
+    };
+    addChildComponent(trackMeterMode_);
     consoleStyle_.setFinish(finish());
     setLookAndFeel(&consoleStyle_);
     setSize(1100, 690);
@@ -1150,6 +1063,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     const int colourMode = settings ? settings->getIntValue("pianoColourMode", chordNotes) : chordNotes;
     pianoColours_.setSelectedId(std::clamp(colourMode, int(plainNotes), int(chordAndScaleNotes)), juce::dontSendNotification);
     pianoColours_.onChange = [this] {
+        audioEditor_.setPianoOptions(pianoSnap_.getSelectedId(),pianoColours_.getSelectedId());
         if (auto* prefs = viewPreferences_.getUserSettings()) prefs->setValue("pianoColourMode", pianoColours_.getSelectedId());
         if (!theory_ || (!theoryVisible_ && pianoColours_.getSelectedId() == plainNotes)) refreshTheory();
         resized(); repaint();
@@ -1163,6 +1077,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     pianoSnap_.addItem(TRANS("Grid off"), 1);
     pianoSnap_.setSelectedId(16, juce::dontSendNotification);
     pianoSnap_.onChange = [this] {
+        audioEditor_.setPianoOptions(pianoSnap_.getSelectedId(),pianoColours_.getSelectedId());
         pianoGrid_.grid = pianoSnap_.getSelectedId() == 1 ? 1
             : std::max(1.0, pianoGrid_.quarter * 4.0 / pianoSnap_.getSelectedId());
         pianoGrid_.selectionChanged();
@@ -1381,62 +1296,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         viewPreferences_.getUserSettings()->setValue("audioPitchRoll-" + juce::String::toHexString(key.hashCode64()), enabled);
         refreshEditor();
     };
-    audioEditor_.harmonyAt = [this](double tick, int pitch) {
-        juce::StringArray matches;
-        if (!selectedTrack_ || !theory_ || pitch < 0 || pitch > 127) return juce::String{};
-        const auto cell = theory_->firstCell(tick);
-        if (cell >= theory_->cells.size()) return juce::String{};
-        const int chord = theory_->cells[cell].chord;
-        if (chordFitVisible_ && chord >= 0) {
-            const auto& c = theory_->chords[size_t(chord)];
-            matches.add(c.name + " · " + (theory_->contains(c.mask,pitch) ? TRANS("Chord tone") : TRANS("Outside chord")));
-        }
-        if (scaleFitVisible_ && *selectedTrack_ < theoryTracks_.size() && cell < theoryTracks_[*selectedTrack_].size()) {
-            const int scale = theoryTracks_[*selectedTrack_][cell].backgroundScale;
-            if (scale >= 0) {
-                const auto& s = theory_->scales[size_t(scale)];
-                matches.add(s.name + " · " + (theory_->contains(s.mask,pitch) ? TRANS("In scale") : TRANS("Outside scale")));
-            }
-        }
-        return matches.joinIntoString(" / ");
-    };
-    audioEditor_.selectWave = [this] {
-        if (auto* clip = audioEditor_.sourceClip()) {
-            selectedAudioId_=clip->regionId;
-            clipLane_.selected=1.+double(clip->startTick)/project_->ticksPerBar;
-            clipLane_.repaint();
-        }
-    };
-    audioEditor_.onEdit = [this](const ostfstudio::ClipTiming& edit) {
-        auto* clip = selectedTrack_ ? clipOn(*selectedTrack_) : nullptr;
-        if (!clip || recordTrack_ || edit==clip->timing) return;
-        const auto original=clip->timing;
-        auto before=project_->audio;
-        const bool playing = transportActive_;
-        if (playing) stopTransport();
-        const bool warpChanged=edit.cycleTicks!=original.cycleTicks || edit.markers!=original.markers;
-        const auto duration=clip->durationTicks;
-        for (auto& region:project_->audio) {
-            if (&region!=clip) {
-                if (!audioEditor_.linkWarp() || !warpChanged || region.track==clip->track || region.startTick!=clip->startTick
-                        || region.durationTicks!=duration || !waveforms_.available(region)
-                        || std::abs(waveforms_.nativeSeconds(*clip)-waveforms_.nativeSeconds(region))>.00002) continue;
-                auto compare=region.timing; compare.pitches=original.pitches;
-                if (compare!=original) continue;
-            }
-            auto timing=edit;
-            if (&region!=clip) timing.pitches=region.timing.pitches;
-            if (edit.cycleTicks!=original.cycleTicks) {
-                timing.sourceLimitTicks=0;
-                if (!edit.loop && edit.cycleTicks) region.durationTicks=std::clamp<juce::int64>(
-                    edit.leadingTicks+edit.cycleTicks,1,project_->playbackEndTick()-region.startTick);
-            }
-            region.timing=std::move(timing);
-        }
-        rememberAudioEdit(std::move(before),{},warpChanged ? "Edit audio warp" : "Edit audio clip");
-        markSessionEdited();
-        finishNoteEdit(playing);
-    };
+    setupAudioNoteEditing();
     waveforms_.onChange = [this] { repaint(rowOverlay_.getBounds()); audioEditor_.repaint(); };
     verticalScroll_.setAutoHide(false);
     verticalScroll_.setComponentID("arrangement-vertical-scroll");
@@ -3625,7 +3485,7 @@ void MainComponent::timerCallback() {
     if (mixer_.showingAnalysis() && transport_.readMasterSpectrum(bands)) mixer_.setSpectrum(bands);
     const auto mixerSlots = mixer_.visibleSpectrumSlots();
     auto slots = mixerSlots;
-    if (trackDisplayMode_.getSelectedId()==2 && rowOverlay_.isShowing()) {
+    if (trackMeterMode_.isSpectrum() && rowOverlay_.isShowing()) {
         for (size_t i=0; i<trackControls_.size(); ++i) {
             const auto& meter = trackControls_[i]->meter;
             if (meter.isShowing() && meter.getHeight()>=24 && meter.getWidth()>=220 &&
@@ -3826,7 +3686,7 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     draggingMidi_.reset();
     dragPreview_.reset();
     copiedMidi_ = {};
-    copiedAudio_.reset();
+    copiedAudio_.reset(); copiedAudioNote_.reset();
     selectedAudioId_.clear();
     arrangementClipFocus_ = false;
     boundarySelected_ = false;
@@ -4511,7 +4371,7 @@ void MainComponent::editOutput(bool send, std::optional<std::size_t> source, boo
     draggingMidi_.reset();
     dragPreview_.reset();
     copiedMidi_ = {};
-    copiedAudio_.reset();
+    copiedAudio_.reset(); copiedAudioNote_.reset();
     selectedAudioId_.clear();
     arrangementClipFocus_ = false;
     boundarySelected_ = false;
@@ -4597,7 +4457,7 @@ void MainComponent::editTracks(ostfstudio::TrackKind kind, std::optional<std::si
     draggingMidi_.reset();
     dragPreview_.reset();
     copiedMidi_ = {};
-    copiedAudio_.reset();
+    copiedAudio_.reset(); copiedAudioNote_.reset();
     selectedAudioId_.clear();
     arrangementClipFocus_ = false;
     boundarySelected_ = false;
@@ -4921,6 +4781,14 @@ void MainComponent::updateInputMeters() {
     const auto* device = deviceSettings_->midiDevices().getCurrentAudioDevice();
     const auto active = device ? device->getActiveInputChannels() : juce::BigInteger{};
     const auto levels = deviceSettings_->takeInputLevels();
+    std::uint64_t requested=0, available=0;
+    std::array<std::array<float,31>,64> spectra{};
+    auto readBands=[&](int ch) {
+        const auto bit=std::uint64_t{1}<<ch;
+        if (!(requested&bit) && deviceSettings_->readInputSpectrum(ch,spectra[ch])) available|=bit;
+        requested|=bit;
+        return (available&bit)!=0;
+    };
     const auto now = juce::Time::getMillisecondCounterHiRes() * .001;
     for (size_t i = 0; i < trackControls_.size(); ++i) {
         if (project_->trackKinds[i] != ostfstudio::TrackKind::audio) continue;
@@ -4934,11 +4802,25 @@ void MainComponent::updateInputMeters() {
             return {values[ch] * gain, values[ch + width - 1] * gain};
         };
         const auto p = routed(levels.peaks);
+        auto& meter=trackControls_[i]->recordingMeter;
+        if (trackMeterMode_.isSpectrum() && meter.isShowing() && meter.getBounds().intersects(rowOverlay_.getLocalBounds())) {
+            std::array<float,31> bands{};
+            if (ch<0 || ch+width>64) meter.setBands(bands);
+            else {
+                const bool left=readBands(ch), right=readBands(ch+width-1);
+                if (left || right) {
+                    for (size_t b=0;b<bands.size();++b)
+                        bands[b]=gain*std::max(spectra[ch][b],spectra[ch+width-1][b]);
+                    meter.setBands(bands);
+                }
+            }
+        }
         trackControls_[i]->recordingMeter.updateVu(routed(levels.vu));
         trackControls_[i]->recordingMeter.updateRms(routed(levels.rms));
         trackControls_[i]->recordingMeter.update(p, now);
         mixer_.updateInput(i,p,now);
     }
+    deviceSettings_->selectInputSpectra(requested);
 }
 
 void MainComponent::showAudioInput(std::size_t i, juce::Component* anchor) {
@@ -5906,12 +5788,12 @@ void MainComponent::updatePresetLabel(std::size_t index) {
 
 void MainComponent::showTrackMix(std::size_t index) {
     auto& strip = *trackControls_[index];
-    auto content = std::make_unique<TrackMixPanel>(mixer_, index, juce::String::fromUTF8(project_->trackLanes[index].label),
+    auto content = mixer_.channelModule(index,
         [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_] {
             return safe != nullptr && safe->projectGeneration_ == generation;
-        }, strip.size.compact(), [safe=juce::Component::SafePointer<MainComponent>(this),generation=projectGeneration_,index] {
+        }, strip.size.compact() ? std::function<void()>([safe=juce::Component::SafePointer<MainComponent>(this),generation=projectGeneration_,index] {
             if (safe && safe->projectGeneration_==generation) safe->showTrackOverlay(index);
-        });
+        }) : std::function<void()>{});
     juce::CallOutBox::launchAsynchronously(std::move(content), getLocalArea(&strip.mix, strip.mix.getLocalBounds()), this);
 }
 
@@ -7979,6 +7861,7 @@ void MainComponent::refreshTheory() {
         theory_ = std::make_unique<ostfstudio::TheoryGuide>(juce::JSON::parse(project_->sourceScore.toString()),
                                                             project_->playbackEndTick());
     }
+    audioTheoryNotes_.resize(project_->trackKinds.size());
     theoryTracks_.resize(project_->trackKinds.size());
     clipFits_.resize(project_->trackKinds.size());
     regionFits_.assign(project_->trackKinds.size(), {});
@@ -7986,8 +7869,14 @@ void MainComponent::refreshTheory() {
 }
 
 void MainComponent::refreshTrackTheory(std::size_t track) {
-    if (theory_ && track < theoryTracks_.size() && project_->trackKinds[track] == ostfstudio::TrackKind::audio)
-        theoryTracks_[track] = theory_->analyse(track, {}, scaleReference_);
+    if (theory_ && track < theoryTracks_.size() && project_->trackKinds[track] == ostfstudio::TrackKind::audio) {
+        audioEditor_.setProduction(project_->importedProduction);
+        if (audioTheoryNotes_.size()!=project_->trackKinds.size()) audioTheoryNotes_.resize(project_->trackKinds.size());
+        auto& projected=audioTheoryNotes_[track]; projected.clear();
+        for (const auto& clip:project_->audio) if (clip.track==track)
+            audioEditor_.appendAnalysisNotes(clip,projected);
+        theoryTracks_[track]=theory_->analyse(track,projected,scaleReference_,&clipFits_[track],&regionFits_[track]);
+    }
     if (theory_ && track < theoryTracks_.size() && project_->trackKinds[track] == ostfstudio::TrackKind::pitched) {
         theoryTracks_[track] = theory_->analyse(track, project_->pitchedNotes[track], scaleReference_, &clipFits_[track],
                                                 track == project_->chordVoicingTrack ? nullptr : &regionFits_[track]);
@@ -8852,6 +8741,7 @@ void MainComponent::refreshEditor() {
     heightScope_.setVisible(arrangementZoom_.isVisible());
     groupHeight_.setVisible(arrangementZoom_.isVisible());
     trackDisplayMode_.setVisible(arrangementZoom_.isVisible());
+    trackMeterMode_.setVisible(arrangementZoom_.isVisible());
     refreshGroupHeight();
     arrangementScroll_.setVisible((arranging || scoreNotes) && project_ != nullptr);
     pianoInspectorView_.setVisible(piano && pianoGrid_.editable && !steps);
@@ -9007,6 +8897,7 @@ void MainComponent::resized() {
         groupHeight_.setBounds(heights.removeFromLeft(128));
         navigation.reduce(0, 2);
         trackDisplayMode_.setBounds(navigation.removeFromLeft(std::min(140,navigation.getWidth()/3)).reduced(1,0));
+        trackMeterMode_.setBounds(navigation.removeFromLeft(std::min(120,navigation.getWidth()/4)).reduced(1,0));
         arrangementZoomLabel_.setBounds(navigation.removeFromLeft(44));
         arrangementZoom_.setBounds(navigation.removeFromLeft(162));
         arrangementScroll_.setBounds(navigation.withTrimmedLeft(8).reduced(0, 3));
@@ -9148,8 +9039,8 @@ void MainComponent::resized() {
             const bool showInputLevel = audio && recordingView;
             strip.meter.setVisible(visible && !showInputLevel);
             strip.recordingMeter.setVisible(visible && showInputLevel);
-            strip.recordingMeter.setReadout(false,TRANS("INPUT"));
-            strip.meter.setReadout(!recordingView,TRANS("POST"));
+            strip.recordingMeter.setReadout(trackMeterMode_.isSpectrum(),TRANS("INPUT"));
+            strip.meter.setReadout(trackMeterMode_.isSpectrum(),TRANS("POST"));
             strip.inputGain.setVisible(visible && showInputLevel && !strip.size.compact());
             strip.input.setVisible(visible && canArm && recordingView);
             if (visible && canArm) strip.input.setButtonText(strip.size.expanded() ? strip.input.getProperties()["routeLabel"].toString() : "IN");
@@ -9200,14 +9091,20 @@ void MainComponent::resized() {
             inputControls(top);
             strip.effects.button.setBounds(top.removeFromRight(32).reduced(1,0));
             strip.tools.setBounds(top.removeFromRight(31).reduced(1,0));
+            if (tall && !recordingView) {
+                strip.mix.setBounds(top.removeFromRight(28).reduced(1,0));
+                strip.overlay.setBounds(top.removeFromRight(std::min(80,top.getWidth()/2)).reduced(1,0));
+                placeInstrument(top.reduced(2,0));
+                strip.meter.setBounds(header.reduced(4,2));
+                continue;
+            }
             placeInstrument(top.reduced(2,0));
             auto routing = tall ? header.removeFromTop(shortHeader?20:23) : header;
             strip.mix.setBounds(routing.removeFromRight(30).reduced(1,0));
             strip.overlay.setBounds(routing.removeFromRight(std::min(82,routing.getWidth()/3)).reduced(1,0));
             if (showInputLevel) placeInputGain(routing.removeFromRight(std::min(104,routing.getWidth()/3)).reduced(2,1));
             if (tall && canArm && recordingView) strip.input.setBounds(routing.reduced(3,1));
-            auto meterArea = tall && recordingView ? header.reduced(5,2) : routing.reduced(3,1);
-            if (tall && !recordingView) meterArea.setBottom(header.getBottom()-2);
+            auto meterArea = tall ? header.reduced(4,2) : routing.reduced(3,1);
             auto& meter = showInputLevel ? strip.recordingMeter : strip.meter;
             meter.setBounds(meterArea);
         }
@@ -9436,7 +9333,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
     const auto drawClipFits = [&](size_t track,const char* id,ostfstudio::TimelineExtent displaySpan,
                                   juce::Rectangle<int> row,juce::Rectangle<int> bounds,juce::Rectangle<int> caption) {
         if (!id || !theory_ || track>=clipFits_.size() || !(chordFitVisible_ || scaleFitVisible_)
-            || project_->trackKinds[track]!=ostfstudio::TrackKind::pitched) return caption;
+            || project_->trackKinds[track]==ostfstudio::TrackKind::drum) return caption;
         const auto& cells = theory_->cells;
         const auto& fits = theoryTracks_[track];
         const auto barTicks = double(project_->ticksPerBar);
@@ -9797,8 +9694,10 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     g.setColour((missing ? juce::Colour(0xff754842) : trackColour.darker(.58f)));
                     g.fillRoundedRectangle(clip.toFloat(), 3);
                     auto body = clip.reduced(0, 2);
-                    const auto labelArea = missing ? body : body.removeFromTop(std::min(14, body.getHeight() / 3));
+                    auto labelArea = missing ? body : body.removeFromTop(std::min(14, body.getHeight() / 3));
                     if (!missing) {
+                        if (i<clipFits_.size() && clipFits_[i].contains(audio->regionId))
+                            labelArea=drawClipFits(i,audio->regionId.toRawUTF8(),{start,endBar},area.withY(y).withHeight(rowHeight),clip,labelArea);
                         std::optional<ostfstudio::ClipTiming> preview;
                         if (adjusting && !audio->timing.loop && !resizingAudioStart_ && audio->durationTicks > 0
                                 && previewAudioLength_ > audio->durationTicks) {

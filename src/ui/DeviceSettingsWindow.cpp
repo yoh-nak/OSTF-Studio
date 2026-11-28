@@ -1,6 +1,7 @@
 #include "ui/DeviceSettingsWindow.h"
 #include "ui/MidiActivityLamp.h"
 #include "ui/AudioMeters.h"
+#include "ui/MasterSpectrum.h"
 #include "plugins/studio/HostAudio.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -10,6 +11,7 @@ public:
     void audioDeviceAboutToStart(juce::AudioIODevice* device) override {
         const auto mask = device->getActiveInputChannels();
         for (auto& level : envelopes) level.prepare(device->getCurrentSampleRate());
+        for (int i=0;i<64;++i) windows[i].prepare(device->getCurrentSampleRate());
         count = 0;
         for (int i = 0; i < 64; ++i) if (mask[i]) physical[count++] = i;
         clear();
@@ -18,17 +20,24 @@ public:
     void audioDeviceIOCallbackWithContext(const float* const* inputs, int numInputs, float* const* outputs,
                                          int numOutputs, int samples, const juce::AudioIODeviceCallbackContext&) override {
         for (int i = 0; i < numOutputs; ++i) if (outputs[i]) juce::FloatVectorOperations::clear(outputs[i], samples);
+        const auto wanted=visible.load(std::memory_order_relaxed);
         for (int i = 0; i < std::min(count, numInputs); ++i) {
             if (!inputs[i] || samples == 0) continue;
             const auto range = juce::FloatVectorOperations::findMinAndMax(inputs[i], samples);
             const float peak = std::max(std::abs(range.getStart()), std::abs(range.getEnd()));
             const auto ch = physical[i];
+            if (wanted & (std::uint64_t{1}<<ch))
+                for (int n=0;n<samples;++n) windows[ch].push(inputs[i][n],inputs[i][n]);
             vu[ch].store(envelopes[ch].process(inputs[i],samples,1.f), std::memory_order_relaxed);
             rms[ch].store(envelopes[ch].rms(), std::memory_order_relaxed);
             auto& slot = peaks[ch];
             auto old = slot.load();
             while (old < peak && !slot.compare_exchange_weak(old, peak)) {}
         }
+    }
+    std::atomic<std::uint64_t> visible{0};
+    bool read(int channel, std::array<float,31>& bands) {
+        return windows[channel].read(reader,bands);
     }
     DeviceSettingsWindow::InputLevels take() {
         DeviceSettingsWindow::InputLevels result;
@@ -42,6 +51,8 @@ public:
 private:
     void clear() { for (size_t i=0; i<peaks.size(); ++i) { peaks[i]=0; vu[i]=0; rms[i]=0; } }
     std::array<ostfstudio::VolumeUnit,64> envelopes;
+    std::array<SpectrumWindow,64> windows;
+    SpectrumWindow::Reader reader;
     int count = 0;
     std::array<int,64> physical{};
     std::array<std::atomic<float>,64> peaks{}, vu{}, rms{};
@@ -225,6 +236,12 @@ bool DeviceSettingsWindow::enableTrackInput(const juce::MidiDeviceInfo& port) {
     return static_cast<DeviceSettingsContent*>(getContentComponent())->enableTrackInput(port);
 }
 
+void DeviceSettingsWindow::selectInputSpectra(std::uint64_t mask) {
+    static_cast<DeviceSettingsContent*>(getContentComponent())->peaks.visible.store(mask,std::memory_order_relaxed);
+}
+bool DeviceSettingsWindow::readInputSpectrum(int channel, std::array<float,31>& bands) {
+    return juce::isPositiveAndBelow(channel,64) && static_cast<DeviceSettingsContent*>(getContentComponent())->peaks.read(channel,bands);
+}
 DeviceSettingsWindow::InputLevels DeviceSettingsWindow::takeInputLevels() {
     return static_cast<DeviceSettingsContent*>(getContentComponent())->peaks.take();
 }

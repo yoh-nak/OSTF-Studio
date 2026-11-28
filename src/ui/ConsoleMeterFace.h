@@ -94,7 +94,7 @@ inline void drawBandMeter(juce::Graphics& g, juce::Rectangle<float> area, const 
 }
 
 inline void drawMasterDetails(juce::Graphics& g, juce::Rectangle<float> bounds, juce::Rectangle<float> graphs,
-                              const MasterReadout& data, const std::array<float,31>& bands) {
+                              const MasterReadout& data, const std::array<float,31>& bands, bool showSpectrum) {
     drawLcd(g,bounds.toNearestInt());
     auto area = bounds.reduced(7,5);
     const auto mint = lcdInk, dim = juce::Colour(0xffadbfca), amber = juce::Colour(0xffffc47a);
@@ -133,7 +133,7 @@ inline void drawMasterDetails(juce::Graphics& g, juce::Rectangle<float> bounds, 
     drawLcd(g,graphs.toNearestInt());
     area = graphs.reduced(7,5);
     g.setColour(dim); g.drawText("SHORT-TERM   /   60 s",area.removeFromTop(17),juce::Justification::centredLeft);
-    auto plot = area.removeFromTop(area.getHeight() * .44f);
+    auto plot = area.removeFromTop(area.getHeight() * (showSpectrum ? .44f : 1.f));
     auto markings=plot.removeFromLeft(25.f);
     g.setFont(juce::FontOptions(9.f));
     auto y = [&](float level) { return plot.getBottom()-plot.getHeight()*std::clamp((level+60.f)/60.f,0.f,1.f); };
@@ -154,6 +154,7 @@ inline void drawMasterDetails(juce::Graphics& g, juce::Rectangle<float> bounds, 
         connected=true;
     }
     g.setColour(mint); g.strokePath(history,juce::PathStrokeType(1.5f));
+    if (!showSpectrum) return;
     g.setFont(juce::FontOptions(10.f));
     g.setColour(dim); g.drawText("SPECTRUM   /   31 BANDS",area.removeFromTop(17),juce::Justification::centredLeft);
     auto scale=area.removeFromBottom(13);

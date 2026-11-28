@@ -135,6 +135,21 @@ MixerPanel::Strip::Strip(const juce::String& title, const juce::String& group, b
 
 void MixerPanel::Strip::resized() {
     auto area = getLocalBounds().reduced(5, 3);
+    if (compactModule) {
+        area.removeFromTop(4);
+        output.setBounds(area.removeFromTop(32).reduced(5,2));
+        area.removeFromTop(5);
+        if (overlay.isVisible()) overlay.setBounds(area.removeFromBottom(22).reduced(2,0));
+        auto column=area.removeFromLeft(area.getWidth()*3/5);
+        pan.setBounds(column.removeFromTop(66).withTrimmedTop(13));
+        sendViewport.setBounds(column);
+        const int width=std::max(1,column.getWidth()-sendViewport.getScrollBarThickness());
+        const int cell=width/2, height=66;
+        sendRack.setSize(width,((int(sends.size())+1)/2)*height);
+        for (size_t i=0;i<sends.size();++i) sends[i]->setBounds(int(i%2)*cell,int(i/2)*height,cell,height);
+        volume.setBounds(area.reduced(4,1));
+        return;
+    }
     classification.setBounds(area.removeFromTop(15));
     name.setBounds(area.removeFromTop(20).withTrimmedLeft(24).withTrimmedRight(8));
     if (!isMaster) status.setBounds(area.removeFromBottom(17));
@@ -217,14 +232,14 @@ void MixerPanel::updateMeters(const ostfstudio::MeterFrame& frame, double now) {
 }
 
 bool MixerPanel::showingAnalysis() const {
-    return isShowing() && master_ != nullptr;
+    return isShowing() && master_ != nullptr && meterMode_.isSpectrum();
 }
 void MixerPanel::setSpectrum(const std::array<float,31>& bands) {
     if (master_) { master_->bands = bands; master_->repaint(master_->diagnostics); }
 }
 
 void MixerPanel::setSpectrumMode(bool enabled) {
-    meterMode_.setSelectedId(enabled ? 2 : 1, juce::dontSendNotification);
+    meterMode_.setSpectrum(enabled);
     auto apply = [enabled](auto& strip) {
         if (strip && strip->spectrumMode != enabled) {
             strip->spectrumMode = enabled;
@@ -238,7 +253,7 @@ void MixerPanel::setSpectrumMode(bool enabled) {
     apply(master_); apply(cue_);
 }
 std::uint64_t MixerPanel::visibleSpectrumSlots() const {
-    if (!isShowing() || meterMode_.getSelectedId()!=2) return 0;
+    if (!isShowing() || !meterMode_.isSpectrum()) return 0;
     std::uint64_t mask = 0;
     auto include = [&](const auto& strip, const auto& view, size_t slot) {
         if (strip && strip->getBounds().intersects(view.getViewArea())) mask |= std::uint64_t{1} << slot;
@@ -340,7 +355,7 @@ void MixerPanel::Strip::paint(juce::Graphics& g) {
     g.fillRoundedRectangle(2.f,2.f,bounds.getWidth()-4,34.f,3.f);
     g.setColour(colour);
     g.fillRect(4,4,3,30);
-    ViewButton::drawIcon(g,icon,10.f,16.f);
+    if (!compactModule) ViewButton::drawIcon(g,icon,10.f,16.f);
     if (!diagnostics.isEmpty()) {
         auto box = diagnostics.reduced(1, 2).toFloat();
         if (isMaster) {
@@ -359,7 +374,7 @@ void MixerPanel::Strip::paint(juce::Graphics& g) {
             auto waveform = box.removeFromBottom(box.getHeight() * .37f);
             ostfstudio::console::drawPhaseScope(g, box.reduced(2), analysis);
             ostfstudio::console::drawStereoWave(g, waveform.reduced(2), analysis);
-            ostfstudio::console::drawMasterDetails(g, measurements.reduced(2), graphs.reduced(2), analysis, bands);
+            ostfstudio::console::drawMasterDetails(g, measurements.reduced(2), graphs.reduced(2), analysis, bands, spectrumMode);
         } else if (spectrumMode) {
             ostfstudio::console::drawBandMeter(g, box, bands);
         } else {
@@ -376,11 +391,7 @@ void MixerPanel::Strip::paint(juce::Graphics& g) {
 MixerPanel::MixerPanel() {
     addAndMakeVisible(caption_);
     meterMode_.setTitle(TRANS("Mixer meter mode"));
-    meterMode_.addItem(TRANS("Meters: VU"), 1);
-    meterMode_.addItem(TRANS("Meters: spectrum"), 2);
-    meterMode_.setSelectedId(1,juce::dontSendNotification);
-    meterMode_.onChange = [this] {
-        const bool spectrum = meterMode_.getSelectedId()==2;
+    meterMode_.onChange = [this](bool spectrum) {
         setSpectrumMode(spectrum);
         if (spectrumModeChanged) spectrumModeChanged(spectrum);
     };
@@ -655,6 +666,64 @@ void MixerPanel::updateReturnOptions() {
     }
 }
 
+std::unique_ptr<juce::Component> MixerPanel::channelModule(size_t index, std::function<bool()> valid,
+                                                          std::function<void()> overlayAction) {
+    struct Module final : Strip, private juce::Timer {
+        Module(MixerPanel& owner, size_t track, std::function<bool()> guard, std::function<void()> action)
+            : Strip(owner.strips_[track]->name.getText(), "", true), mixer(owner), index(track), valid(std::move(guard)) {
+            compactModule=true;
+            colour=mixer.strips_[index]->colour;
+            setTitle(name.getText()+" "+TRANS("Mixer"));
+            for (auto* child : getChildren()) child->setVisible(false);
+            volume.setVisible(true); pan.setVisible(true); output.setVisible(true); sendViewport.setVisible(true);
+            if (action) { addAndMakeVisible(overlay); overlay.onClick=std::move(action); }
+            volume.onValueChange=[this]{ if (valid()) mixer.setVolumeDb(index,volume.getValue()); };
+            pan.onValueChange=[this]{ if (valid()) mixer.setPan(index,float(pan.getValue()/100.)); };
+            output.onChange=[this]{ if (valid()) mixer.setOutputBus(index,output.getSelectedId()-2); };
+            setSize(220,250);
+            timerCallback();
+            startTimerHz(10);
+        }
+        void timerCallback() override {
+            if (!valid()) { setEnabled(false); stopTimer(); return; }
+            const auto& original=*mixer.strips_[index];
+            if (!volume.isMouseButtonDown() && !volume.hasKeyboardFocus(true))
+                volume.setValue(original.volume.getValue(),juce::dontSendNotification);
+            if (!pan.isMouseButtonDown() && !pan.hasKeyboardFocus(true))
+                pan.setValue(original.pan.getValue(),juce::dontSendNotification);
+            if (output.getNumItems()!=original.output.getNumItems()) {
+                output.clear(juce::dontSendNotification);
+                for (int i=0;i<original.output.getNumItems();++i)
+                    output.addItem(original.output.getItemText(i),original.output.getItemId(i));
+            }
+            for (int i=0;i<output.getNumItems();++i)
+                if (output.getItemText(i)!=original.output.getItemText(i))
+                    output.changeItemText(output.getItemId(i),original.output.getItemText(i));
+            output.setSelectedId(original.output.getSelectedId(),juce::dontSendNotification);
+            const size_t count=mixer.routing().returnCount;
+            const bool layout=sends.size()!=count;
+            sends.resize(count);
+            for (size_t r=0;r<count;++r) {
+                auto& send=sends[r];
+                if (!send) {
+                    send=std::make_unique<Send>();
+                    sendRack.addAndMakeVisible(*send);
+                    send->knob.onValueChange=[this,r]{ if (valid()) mixer.setSendLevel(index,r,float(sends[r]->knob.getValue()/100.)); };
+                }
+                send->name.setText(original.sends[r]->name.getText(),juce::dontSendNotification);
+                send->knob.setTooltip(original.sends[r]->knob.getTooltip());
+                if (!send->knob.isMouseButtonDown() && !send->knob.hasKeyboardFocus(true))
+                    send->knob.setValue(original.sends[r]->knob.getValue(),juce::dontSendNotification);
+            }
+            if (layout) resized();
+        }
+        MixerPanel& mixer;
+        size_t index;
+        std::function<bool()> valid;
+    };
+    return std::make_unique<Module>(*this,index,std::move(valid),std::move(overlayAction));
+}
+
 void MixerPanel::setVolumeDb(std::size_t index, double db) {
     channels_[index].volumeDb = db;
     strips_[index]->volume.setValue(db, juce::dontSendNotification);
@@ -835,9 +904,9 @@ void MixerPanel::resized() {
     auto toolbar = area.removeFromTop(24);
     addReturnButton_.setBounds(toolbar.removeFromRight(94).reduced(1));
     addBusButton_.setBounds(toolbar.removeFromRight(94).reduced(1));
-    meterMode_.setBounds(toolbar.removeFromRight(std::min(160,toolbar.getWidth())).reduced(1));
+    meterMode_.setBounds(toolbar.removeFromLeft(std::min(160,toolbar.getWidth())).reduced(1));
     caption_.setBounds(toolbar);
-    setSpectrumMode(meterMode_.getSelectedId()==2);
+    setSpectrumMode(meterMode_.isSpectrum());
     const int height = std::max(468, area.getHeight() - viewport_.getScrollBarThickness());
     masterViewport_.setBounds(area.removeFromRight(std::min(masterWidth, area.getWidth() * 43 / 100)));
     if (master_) {

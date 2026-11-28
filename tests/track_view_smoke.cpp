@@ -1,5 +1,6 @@
 #include "plugins/tools/TrackTool.h"
 #include "ui/MainComponent.h"
+#include "ui/AudioRegionPlayback.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/PluginRoles.h"
 #include "plugins/scale/ScoreExchange.h"
@@ -2162,6 +2163,89 @@ int checkLiveSession(const juce::File& fixture) {
         if (!changed || changed->timing.pitches.size()!=4) return 32;
         for (const auto& pitch:changed->timing.pitches) if (pitch.semitones!=12) return 33;
         main.undoPianoEdit(false);
+
+        // Exercise the actual resize handle and the same DSP and package reader as playback.
+        range->setSelectedId(1,juce::sendNotificationSync);
+        editor.createComponentSnapshot(editor.getLocalBounds());
+        if (editor.noteBoxes.size()!=4) return 55;
+        const auto note=editor.noteBoxes[1];
+        const auto from=juce::Point<float>(float(note.bounds.getRight()-2),float(note.bounds.getCentreY()));
+        const int dx=std::max(4,note.bounds.getWidth()/2);
+        const auto dragEdge=[&](juce::Point<float> origin,juce::Point<float> finish) {
+            const auto t=juce::Time::getCurrentTime();
+            auto ev=[&](juce::Point<float> p,bool drag) {
+                return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),p,
+                    juce::ModifierKeys::leftButtonModifier,1,0,0,0,0,&editor,&editor,t,origin,t,1,drag);
+            };
+            editor.mouseDown(ev(origin,false)); editor.mouseDrag(ev(finish,true)); editor.mouseUp(ev(finish,true));
+        };
+        const auto empty=juce::Point<float>(float(ruler.getX()+5),float(note.bounds.getCentreY()));
+        dragEdge(empty,empty);
+        dragEdge(from,from.translated(float(dx),0));
+        changed=main.clipOn(track);
+        if (!changed->timing.preservePitch || changed->timing.timelinePhase(.5)<=.54 ||
+            std::abs(changed->timing.timelinePhase(.75)-.75)>1.e-5) return 56;
+        auto roundTrip=[&](bool exportFixture=false) -> std::unique_ptr<ostfstudio::OstfpPreview> {
+            juce::MemoryOutputStream bytes;
+            const auto saved=ostfstudio::writeOstfpPreview(*main.project_,*main.project_->savedMix,bytes);
+            if (saved.failed()) { std::cerr<<saved.getErrorMessage()<<std::endl; return {}; }
+            if (exportFixture) {
+                auto path=juce::SystemStats::getEnvironmentVariable("OSTF_AUDIO_NOTE_ROUNDTRIP",{});
+                if (path.isNotEmpty() && !juce::File(path).replaceWithData(bytes.getData(),bytes.getDataSize())) return {};
+            }
+            juce::MemoryInputStream in(bytes.getData(),bytes.getDataSize(),false);
+            std::unique_ptr<ostfstudio::OstfpPreview> result;
+            if (ostfstudio::readOstfpPreview(in,result).failed()) return {};
+            return result;
+        };
+        auto loaded=roundTrip();
+        if (!loaded || loaded->audio.back().timing!=changed->timing) return 57;
+        ostfstudio::AudioRegionPlayback edited;
+        if (edited.load(loaded->audio.back(),loaded->clock,48000,480000).failed()) return 58;
+        const auto& samples=edited.source->samples;
+        // After lengthening D4, the middle of its added time must still sound D4.
+        const double sampleRate=edited.source->rate;
+        const int centre=juce::roundToInt((.5+changed->timing.timelinePhase(.5))*.5*samples.getNumSamples());
+        const int half=juce::roundToInt(sampleRate*.03125);
+        int crossings=0;
+        for (int n=centre-half+1;n<centre+half;++n)
+            crossings+=samples.getSample(0,n-1)<=0 && samples.getSample(0,n)>0;
+        const double hz=crossings*sampleRate/(2*half);
+        if (std::abs(hz-juce::MidiMessage::getMidiNoteInHertz(62))>18) return 59;
+        main.undoPianoEdit(false);
+        editor.createComponentSnapshot(editor.getLocalBounds());
+        if (!editor.separateNotes.isEnabled()) return 60;
+        editor.separateNotes.onClick();
+        if (main.project_->audio.size()!=7 || !main.project_->audio[2].muted) return 61;
+        editor.createComponentSnapshot(editor.getLocalBounds());
+        if (editor.noteBoxes.size()!=1) return 62;
+        const auto independent=editor.noteBoxes.front();
+        const auto left=juce::Point<float>(float(independent.bounds.getRight()-2),float(independent.bounds.getCentreY()));
+        const auto neighbour=main.project_->audio[4];
+        dragEdge(left,left.translated(float(dx),0));
+        if (main.project_->audio[3].durationTicks<=neighbour.durationTicks ||
+            main.project_->audio[4]!=neighbour) return 63;
+        loaded=roundTrip();
+        if (!loaded || loaded->audio.size()!=7 || !loaded->audio[2].muted ||
+            loaded->audio[3].timing!=main.project_->audio[3].timing ||
+            loaded->audio[3].durationTicks!=main.project_->audio[3].durationTicks ||
+            loaded->audio[3].sha256!=loaded->audio[2].sha256) return 64;
+        editor.createComponentSnapshot(editor.getLocalBounds());
+        const auto root=editor.noteBoxes.front();
+        const auto layer=juce::Point<float>(float(root.bounds.getX()+1),
+            root.bounds.getCentreY()-3.f*editor.rowHeight());
+        const auto t=juce::Time::getCurrentTime();
+        editor.mouseDoubleClick(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),layer,
+            juce::ModifierKeys::leftButtonModifier,1,0,0,0,0,&editor,&editor,t,layer,t,2,false));
+        loaded=roundTrip(true);
+        if (!loaded || loaded->audio.size()!=8) return 65;
+        const auto& voice=loaded->audio.back();
+        if (voice.startTick!=loaded->audio[3].startTick || voice.startFrame!=loaded->audio[3].startFrame ||
+            voice.sha256!=loaded->audio[3].sha256 || voice.timing.pitches.size()!=1 ||
+            voice.timing.pitches.front().semitones!=3) return 66;
+        main.undoPianoEdit(false);
+        main.undoPianoEdit(false);
+        main.undoPianoEdit(false);
         return 0;
     }
     if (fixture.getFileNameWithoutExtension() == "blue-hour-waltz-shared-gm") {
@@ -2588,14 +2672,18 @@ int checkTrackView(const juce::File& fixture) {
         }
     }
     auto* display = findControl<juce::ComboBox>(main,TRANS("Track display mode"));
-    auto* meterMode = findControl<juce::ComboBox>(main,TRANS("Mixer meter mode"));
+    auto* meterMode = findControl<MeterSelector>(main,TRANS("Mixer meter mode"));
     if (!display || !meterMode) return 430;
     display->setSelectedId(1,juce::dontSendNotification);
     auto* console = dynamic_cast<MixerPanel*>(meterMode->getParentComponent());
     if (!console) return 430;
-    console->setSpectrumMode(true);
-    if (meterMode->getSelectedId()!=2 || display->getSelectedId()!=1) return 431;
-    console->setSpectrumMode(false);
+    auto* spectrum=dynamic_cast<juce::Button*>(meterMode->getChildComponent(1));
+    auto* vu=dynamic_cast<juce::Button*>(meterMode->getChildComponent(0));
+    if (!spectrum || !vu) return 430;
+    spectrum->onClick();
+    if (!meterMode->isSpectrum() || display->getSelectedId()!=1) return 431;
+    vu->onClick();
+    if (meterMode->isSpectrum()) return 431;
     if (!click("Add melody track")) return 91;
     auto* melody = findControl<TrackRowSize>(main, tracks->getText() + " " + TRANS("track height"));
     if (!melody || melody->height() != 100) return 92;

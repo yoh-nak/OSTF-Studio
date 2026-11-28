@@ -1,4 +1,5 @@
 #pragma once
+#include "ui/MeterSelector.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "core/MixerState.h"
@@ -56,6 +57,8 @@ public:
     bool showingAnalysis() const;
     void setSpectrum(const std::array<float,31>& bands);
     void setSpectrumMode(bool enabled);
+    std::unique_ptr<juce::Component> channelModule(size_t index, std::function<bool()> valid,
+                                                    std::function<void()> overlay);
     std::function<void(bool)> spectrumModeChanged;
     std::uint64_t visibleSpectrumSlots() const;
     void setChannelBands(size_t slot, const std::array<float,31>& bands);
@@ -95,7 +98,7 @@ private:
         Send();
         void resized() override;
     };
-    struct Strip final : juce::Component {
+    struct Strip : juce::Component {
         Strip(const juce::String& title, const juce::String& group, bool track);
         void resized() override;
         void paint(juce::Graphics& g) override;
@@ -131,7 +134,8 @@ private:
         std::function<void(int)> openSlot;
         void updatePluginButtons();
         std::array<float,31> bands{};
-        bool isMaster = false, spectrumMode = false;
+        bool isMaster = false, spectrumMode = false, compactModule = false;
+        juce::TextButton overlay{TRANS("Overlay")};
         ostfstudio::MasterReadout analysis;
         void mouseDown(const juce::MouseEvent& event) override {
             if (event.mods.isPopupMenu() && contextMenu) contextMenu();
@@ -147,7 +151,7 @@ private:
     int activeOutputCount_ = -1;
     bool listeningOnMain_ = false;
 
-    juce::ComboBox meterMode_;
+    MeterSelector meterMode_;
     juce::Label caption_ {"", ""};
     juce::TextButton addBusButton_ {TRANS("+ Bus")};
     juce::TextButton addReturnButton_ {TRANS("+ Return")};

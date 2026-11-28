@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Independent meters and editable audio notes
+
+Branch `codex/ostf-tools-design`. The arrangement footer and the mixer each have direct VU / Spectrum buttons. The track View setting chooses the tap for recording or mixing. In expanded mix headers the overlay and mixer buttons share the control row, leaving the full lower row for metering. The popup is the full mixer's channel strip configured for routing, sends, pan and fader.
+
+Open Four Notes (Audio Pitch A/B), select the corrected phrase and drag a pitch bar edge. The adjacent source material stretches with it. Choose **Separate into note regions** to move a note without retiming its neighbours or to layer a copy on a new pitch. The C major chord and C Ionian scale in both bars make comparison with the MIDI harmony display reproducible. The original asset and source observations retain their identity. Independent placements use the released Production region fields. Polyphonic source separation is outside this implementation.
+
+Windows x64 Release passed 20 distinct related CTests, including the real external VST3 host, pitch render, track view, note editing, theory, package readers and transport. The pitch demo checks D4 in the extended portion after saving and reopening, then extends one separated note without moving its neighbour and layers another voice a minor third above it. The resulting eight-region file passed the pinned 5.2.0 score, 1.2 manifest and 0.5 Production schemas, SHA-256 references and byte comparisons of both original WAVs. The bypass comparison measured and unmeasured playback across 16,448 frames. All nine demo packages passed the repository verifier. The new local package is `dist/audio-note-editing-windows/Portable` with 58 VST3 bundles and nine demos. The packaged executable passed the same pitch edit test. macOS compilation, physical audio inputs and listening tests on recorded vocals or instruments remain unverified.
+
 ## 2026-11-29 — Recording and mixing meter modes
 
 Branch `codex/ostf-tools-design`. On the arrangement footer choose **View: recording** or **View: mixing**. Audio input metering uses the selected physical channels and input trim, before the channel effects. Mixing shows the post-fader stereo signal. In the mixer, choose **Meters: VU** or **Meters: spectrum** independently. Both choices live in local view preferences. The track mixer button opens a compact fader, pan, destination and sends.

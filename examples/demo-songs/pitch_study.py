@@ -57,6 +57,11 @@ def generate(probe):
     manifest["projectId"] = "four-notes-pitch-study"
     score["timeline"]["sections"] = [dict(id="A", name="Original", start=0, duration=1920),
                                       dict(id="B", name="Pitch edit", start=1920, duration=1920)]
+    tonic = dict(step="C", alter=0)
+    score["harmony"]["chords"] = [dict(id="chord-c", label="C", start=0, duration=3840,
+                                      root=tonic, intervals=[0, 4, 7])]
+    score["harmony"]["scales"] = [dict(id="ionian", label="C Ionian", start=0, duration=3840,
+                                      tonic=tonic, intervals=[0, 2, 4, 5, 7, 9, 11])]
     model = prod["audioModel"]
     model["id"] = "phrase-pitch-study"
     model["objects"] = []
