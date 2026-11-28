@@ -5,8 +5,19 @@
 #include <algorithm>
 
 namespace {
-int browserCategory(const juce::PluginDescription& plugin) {
-    return advertisesTrackTool(plugin) ? 4 : plugin.isInstrument ? 2 : 3;
+enum class Kind { all, instrument, effect, tool };
+
+Kind browserCategory(const juce::PluginDescription& plugin) {
+    return advertisesTrackTool(plugin) ? Kind::tool : plugin.isInstrument ? Kind::instrument : Kind::effect;
+}
+
+juce::String kindLabel(Kind kind) {
+    switch (kind) {
+        case Kind::instrument: return TRANS("Instruments");
+        case Kind::effect: return TRANS("Effects");
+        case Kind::tool: return TRANS("OSTF Tools");
+        default: return TRANS("All plug-ins");
+    }
 }
 
 juce::String displayManufacturer(const juce::PluginDescription& plugin) {
@@ -31,10 +42,11 @@ void writeStatus(const juce::File& file, const juce::String& message, double pro
 
 class Item final : public juce::TreeViewItem {
 public:
-    Item(juce::String label, juce::String id = {}, int category = 0)
+    Item(juce::String label, juce::String id = {}, Kind category = Kind::all)
         : label_(std::move(label)), id_(std::move(id)), category_(category) {}
     bool mightContainSubItems() override { return id_.isEmpty(); }
     juce::String getUniqueName() const override { return id_.isEmpty() ? label_ : id_; }
+    juce::String getTooltip() override { return id_.isEmpty() ? label_ : label_ + " · " + kindLabel(category_); }
     juce::var getDragSourceDescription() override {
         return id_.isEmpty() ? juce::var{} : juce::var("ostf-vst3:" + id_);
     }
@@ -45,12 +57,22 @@ public:
         const int textX = id_.isEmpty() ? 3 : 22;
         if (id_.isNotEmpty()) {
             const float y = static_cast<float>(height) / 2.0f;
-            g.setColour(juce::Colour(category_ == 2 ? 0xff73d8cc : 0xffe7b46c));
-            if (category_ == 4) {
+            g.setColour(juce::Colour(category_ == Kind::instrument ? 0xff73d8cc : 0xffe7b46c));
+            if (category_ == Kind::tool) {
                 g.setColour(juce::Colour(0xff9fbaff));
-                for (float x : {4.0f, 9.0f, 14.0f})
-                    g.fillRoundedRectangle(x, y - 4.0f, 3.0f, 8.0f, 1.0f);
-            } else if (category_ == 2) {
+                juce::Path wrench;
+                wrench.startNewSubPath(16.0f,y-2.0f);
+                wrench.quadraticTo(16.5f,y+2.5f,12.0f,y+2.0f);
+                wrench.lineTo(6.2f,y+7.2f);
+                wrench.quadraticTo(4.0f,y+8.2f,3.4f,y+5.4f);
+                wrench.lineTo(9.0f,y-.6f);
+                wrench.quadraticTo(7.4f,y-5.8f,13.4f,y-6.2f);
+                wrench.lineTo(11.7f,y-3.3f);
+                wrench.lineTo(13.5f,y-1.7f);
+                wrench.lineTo(16.0f,y-3.0f);
+                wrench.closeSubPath();
+                g.fillPath(wrench);
+            } else if (category_ == Kind::instrument) {
                 g.drawRoundedRectangle(3.0f, y - 5.0f, 14.0f, 10.0f, 1.5f, 1.0f);
                 for (float x : {7.0f, 12.0f}) g.fillRect(x, y - 4.5f, 2.0f, 7.0f);
             } else {
@@ -69,7 +91,7 @@ public:
     }
 private:
     juce::String label_, id_;
-    int category_;
+    Kind category_;
 };
 }
 
@@ -96,7 +118,22 @@ PluginBrowser::PluginBrowser() {
     };
     addAndMakeVisible(scanButton_);
     addAndMakeVisible(scanOneButton_);
-    addAndMakeVisible(filter_);
+    constexpr std::array ids{"plugin-type-all","plugin-type-instruments","plugin-type-effects","plugin-type-tools"};
+    for (size_t i=0;i<typeButtons_.size();++i) {
+        auto& button=typeButtons_[i];
+        const auto label=kindLabel(static_cast<Kind>(i));
+        button.setTitle(label);
+        button.setTooltip(label);
+        button.setComponentID(ids[i]);
+        button.setClickingTogglesState(true);
+        button.setRadioGroupId(3272);
+        button.onClick=[this,i]{ if (typeButtons_[i].getToggleState()) refreshTree(); };
+        addAndMakeVisible(button);
+    }
+    typeButtons_[0].setToggleState(true,juce::dontSendNotification);
+    typeButtons_[0].setButtonText(TRANS("All"));
+    typeButtons_[1].setButtonText(TRANS("Inst"));
+    typeButtons_[2].setButtonText("FX");
     addAndMakeVisible(manufacturer_);
     manufacturer_.setComponentID("plugin-manufacturer");
     manufacturer_.setTitle(TRANS("Manufacturer"));
@@ -107,12 +144,6 @@ PluginBrowser::PluginBrowser() {
     search_.setTextToShowWhenEmpty(TRANS("Search by name or manufacturer"),juce::Colours::lightgrey);
     search_.onTextChange = [this] { refreshTree(); };
     search_.onEscapeKey = [this] { search_.clear(); };
-    filter_.addItem(TRANS("All plug-ins"), 1);
-    filter_.addItem(TRANS("Instruments"), 2);
-    filter_.addItem(TRANS("Effects"), 3);
-    filter_.addItem(TRANS("OSTF Tools"), 4);
-    filter_.setSelectedId(1, juce::dontSendNotification);
-    filter_.onChange = [this] { refreshTree(); };
     scanOneButton_.onClick = [this] { choosePlugin(); };
     addAndMakeVisible(status_);
     addChildComponent(progress_);
@@ -163,7 +194,8 @@ void PluginBrowser::resized() {
     auto tabs = area.removeFromTop(28);
     pluginTab_.setBounds(tabs.removeFromLeft(tabs.getWidth()/2).reduced(1,2));
     sampleTab_.setBounds(tabs.reduced(1,2));
-    for (juce::Component* control : std::array<juce::Component*,7>{&scanButton_, &scanOneButton_, &filter_, &manufacturer_, &search_, &status_, &tree_})
+    for (auto& button:typeButtons_) button.setVisible(!showingSamples_);
+    for (juce::Component* control : std::array<juce::Component*,6>{&scanButton_, &scanOneButton_, &manufacturer_, &search_, &status_, &tree_})
         control->setVisible(!showingSamples_);
     progress_.setVisible(!showingSamples_ && scanProcess_ != nullptr);
     folder_.setVisible(showingSamples_);
@@ -176,7 +208,12 @@ void PluginBrowser::resized() {
     auto buttons = area.removeFromTop(24);
     scanOneButton_.setBounds(buttons.removeFromRight(buttons.getWidth() / 2).reduced(2, 0));
     scanButton_.setBounds(buttons.reduced(2, 0));
-    filter_.setBounds(area.removeFromTop(28).reduced(2, 2));
+    auto types=area.removeFromTop(28).reduced(2,2);
+    const bool compact=types.getWidth()<200;
+    typeButtons_[3].setButtonText(compact ? TRANS("Tools") : kindLabel(Kind::tool));
+    const int unit=types.getWidth()/(compact ? 4 : 5);
+    for (size_t i=0;i<typeButtons_.size();++i)
+        typeButtons_[i].setBounds(types.removeFromLeft(i==3 ? types.getWidth() : unit).reduced(1,0));
     manufacturer_.setBounds(area.removeFromTop(28).reduced(2, 2));
     search_.setBounds(area.removeFromTop(27).reduced(2,1));
     status_.setBounds(area.removeFromTop(28));
@@ -381,13 +418,12 @@ void PluginBrowser::refreshTree() {
     const auto index = allMakers.indexOf(selected, true);
     manufacturer_.setSelectedId(index + 2, juce::dontSendNotification);
     auto types = catalog_;
-    const auto filter = filter_.getSelectedId();
     const auto words = juce::StringArray::fromTokens(search_.getText().trim()," \t",{});
     for (int i = types.size(); --i >= 0;) {
         const auto& plugin = types.getReference(i);
         const auto text = plugin.name + " " + displayManufacturer(plugin) + " " + plugin.category;
         if ((index >= 0 && !displayManufacturer(plugin).equalsIgnoreCase(selected))
-            || (filter != 1 && browserCategory(plugin) != filter)
+            || (!typeButtons_[0].getToggleState() && !typeButtons_[size_t(browserCategory(plugin))].getToggleState())
             || std::any_of(words.begin(),words.end(),[&](const auto& word){return !text.containsIgnoreCase(word);}))
             types.remove(i);
     }

@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — OSTF Tools in the plug-in browser
+
+On `codex/ostf-tools-design`, use the browser's All, Inst, FX and OSTF Tools buttons together with search and manufacturer. The narrow layout labels the last button Tools. Tool rows have a blue wrench and expose the device name and kind in their tooltip and accessibility name. The class subcategory `OstfTool` remains the scan hint. Insertion still checks the Studio interface on the live component.
+
+For Windows x64 Release, run `ostf_studio_track_view` (vendor-neutral VST3 fixtures, exclusive roles, vendor plus search) and `ostf_studio_track_tools` (bundled VST3 loading and edits). The manual checker covers both languages. Use `dist/browser-tools-windows/Portable` for the staged Windows build. macOS runtime and third-party DAW interoperation remain unverified. The [tool developer notes](docs/OSTF_TOOLS.ja.md#第三者のdawと同じvst3を使うための識別) distinguish Studio's current interface from the optional discovery prototype reviewed at SDK commit `c6493ac`.
+
 ## 2026-11-28 — Section and take editing for Guitar Voicer and Velocity Shaper
 
 On `codex/ostf-tools-design`, open either tool from its owning track's Tools menu. Select a section and take, or the current piano-roll selection. Preview the difference, audition A/B on the track instrument, and apply in place or to a new unadopted section take. Guitar Voicer targets pitched tracks and searches the original M4L six-string tuning within the selected frets. Optional continuity ranks successive chord shapes by string movement. Velocity Shaper stores section profiles in the tool's OSTFP state, with optional 1-, 2- or 4-beat transitions. Configured adopted sections can be reblended in one undoable edit after changing an earlier profile.

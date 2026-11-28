@@ -2067,6 +2067,23 @@ int checkTrackView(const juce::File& fixture) {
         instrument.isInstrument = true;
         pane->catalog_.add(instrument);
     }
+    juce::PluginDescription tool;
+    tool.pluginFormatName="VST3";
+    tool.manufacturerName="Fixture Audio";
+    tool.name="Phrase Mapper";
+    tool.category="Instrument|OstfTool";
+    tool.isInstrument=true;
+    pane->catalog_.add(tool);
+    auto second=tool;
+    second.name="Beat Mapper";
+    second.manufacturerName="Fixture Instruments";
+    second.category="Fx|OstfTool";
+    second.isInstrument=false;
+    pane->catalog_.add(second);
+    auto fx=second;
+    fx.name="OSTF Tool Echo";
+    fx.category="Fx|OstfToolbox";
+    pane->catalog_.add(fx);
     pane->refreshTree();
     const auto makers = tree->getRootItem()->getNumSubItems();
     auto* vendor = dynamic_cast<juce::ComboBox*>(pane->findChildWithID("plugin-manufacturer"));
@@ -2079,6 +2096,31 @@ int checkTrackView(const juce::File& fixture) {
     if (tree->getRootItem()->getNumSubItems()!=1) return 367;
     vendor->setSelectedId(1,juce::sendNotificationSync);
     if (tree->getRootItem()->getNumSubItems()!=makers) return 364;
+    auto selectKind=[&](const char* id) {
+        auto* button=dynamic_cast<juce::TextButton*>(pane->findChildWithID(id));
+        if (!button || !button->isVisible() || button->getWidth()<=0) return false;
+        button->setToggleState(true,juce::sendNotificationSync);
+        return true;
+    };
+    auto visibleKinds=[&] {
+        juce::StringArray ids;
+        auto* root=tree->getRootItem();
+        for (int i=0;i<root->getNumSubItems();++i) {
+            auto* group=root->getSubItem(i);
+            for (int j=0;j<group->getNumSubItems();++j) ids.add(group->getSubItem(j)->getUniqueName());
+        }
+        return ids;
+    };
+    if (!selectKind("plugin-type-tools") || visibleKinds()!=juce::StringArray{tool.createIdentifierString(),second.createIdentifierString()}) return 518;
+    if (tree->getRootItem()->getSubItem(0)->getSubItem(0)->getTooltip()!=tool.name+" · "+TRANS("OSTF Tools")) return 513;
+    vendor->setSelectedId(2,juce::sendNotificationSync);
+    search->setText("mapper",false); search->onTextChange();
+    if (visibleKinds()!=juce::StringArray{tool.createIdentifierString()}) return 514;
+    vendor->setSelectedId(1,juce::sendNotificationSync);
+    search->setText({},false); search->onTextChange();
+    if (!selectKind("plugin-type-effects") || visibleKinds()!=juce::StringArray{fx.createIdentifierString()}) return 515;
+    if (!selectKind("plugin-type-instruments") || visibleKinds().size()!=2 || visibleKinds().contains(tool.createIdentifierString())) return 516;
+    if (!selectKind("plugin-type-all") || visibleKinds().size()!=5) return 517;
     const auto* imported = audioEditor->sourceClip();
     if (!imported || imported->localFile != sample || imported->durationTicks <= 0) return 54;
     auto* loopButton = dynamic_cast<juce::Button*>(audioEditor->findChildWithID("audio-loop"));

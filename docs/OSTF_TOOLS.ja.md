@@ -102,6 +102,10 @@ StudioのAUTOは、イベントのソース位置における拍子と小節頭�
 
 ## 第三者のDAWと同じVST3を使うための識別
 
+**現在のStudioで試す場合**　VST3クラスのサブカテゴリーに、大小文字を含めて `OstfTool` を追加する。JUCEで音声エフェクトとして公開する例は `VST3_CATEGORIES Fx Tools OstfTool`。Studioのブラウザーはこのトークンを持つクラスにスパナを表示し、「OSTFツール」で絞り込める。メーカー名や製品名は自由。挿入時にStudioは実際のプロセッサーの `IComponent` にStudio固有の `trackToolId` を照会し、使用可能な能力とトラックを確認する。カテゴリーだけを宣言したクラスは一覧に出ても装着できない。[Studioのインターフェース](../src/plugins/tools/TrackTool.h)・[Velocity Shaperの実装例](../src/plugins/tools/VelocityShaper.cpp)
+
+**別のホストとも共通化する場合**　公式6.0の任意仕様「OSTF Tools」には、VST3コンポーネントの共通IID、対応リビジョン、操作・対象・必須ホスト機能を宣言する発見契約のドラフトがある。開発者はC++ヘッダーと最小の試験プラグインを参照できる。Studio固有の編集接続とこのドラフトは異なる段階にあり、ドラフトだけを実装した第三者製VST3の装着・編集は今後の相互運用試験の対象。ブラウザーの表示を変えるための楽譜スキーマ改定は不要。[公式ドラフト](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/c6493acac1fac43d5a8d2fd74a1490cd17238cd9/spec/6.0/OSTF_TOOLS_DRAFT.ja.md)・[C++ヘッダー](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/c6493acac1fac43d5a8d2fd74a1490cd17238cd9/sdk/cpp/include/ostf/tools_vst3_draft.hpp)・[最小VST3の例](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/c6493acac1fac43d5a8d2fd74a1490cd17238cd9/sdk/cpp/tests/tools_vst3_fixture.cpp)
+
 提案する適合区分は「OSTFの曲を読める」と「OSTFツールをホストできる」の2つ。ファイルのみを扱うアプリは前者を実装できる。後者は公開する共通の操作と、そのDAWが対応するプラグイン形式との接続方法を実装する。音源を1個にすることや画面上の枠名はStudioのUI方針に属する。
 
 1. スキャン時に、ホストが各VST3クラスのコンポーネントへ `FUnknown::queryInterface` で「OSTFツール識別インターフェース」の共通IIDを照会する。VST3のクラスIDは個々の製品を識別し、このIIDは全メーカーが共有する契約を識別する。対応製品名の列挙は不要。スキャン結果はキャッシュできるが、挿入時にも実際のインスタンスで再確認する。[VST3のインターフェース照会](https://github.com/steinbergmedia/vst3_pluginterfaces/blob/master/base/funknown.h)
@@ -128,4 +132,4 @@ StudioのAUTOは、イベントのソース位置における拍子と小節頭�
 2. Velocity Shaperの演奏モードを追加し、MIDI入力、アレンジ、ライブセッション、オフライン書き出しで同じ拍位置の結果が一致することを確認する。外部ホストでは「対応DAW → OSTF Studio VST3 → 対象トラックのOSTFツール」が最初の対応経路。編集対象はそのStudioの曲。外部DAWのピアノロールを直接編集する機能は別のホスト連携になる。
 3. 同じトラックで2ツールと1音源が共存すること、編集・Undo後の両画面の同期、テイクの独立、古い差分の拒否、Studioを2個起動した際の分離、欠落プラグインを含む再保存、旧Scale Editor曲の再生を確認する。将来オーディオ編集を加える際は、ワープ済みクリップ上の選択範囲と元録音の位置対応を追加の採用条件にする。
 
-ホスト・ツール間の契約は早期にOSTF公式リポジトリへ任意仕様のドラフトとして提案し、Studioを最初の実装にする。独立したホストでの往復・互換性を確認してから、第三者向けSDKの契約を固定する。現段階で確認したのはM4Lの計算と現行コード、各社の公開資料。複数ツール枠およびVelocity Shaper VST3の実装・実機検証は今後の段階にある。
+Windows開発版では複数ツール枠、Scale Editor、Velocity Shaper、Guitar Voicerを検証済み。次の相互運用試験では公式ドラフトの試験VST3をStudioで発見し、共通操作を交渉する。その後、独立したホストで編集確定・Undo・保存後の読み戻しを確認し、第三者向けSDKの契約を固定する。

@@ -1,5 +1,8 @@
 language: Japanese
 "OSTF Tools" = "OSTFツール"
+"All" = "すべて"
+"Inst" = "音源"
+"Tools" = "ツール"
 "Add OSTF tool" = "OSTFツールを追加"
 "Add or open OSTF track tools" = "このトラックのOSTFツールを追加・編集"
 "Scan VST3 in the plug-in browser" = "プラグインブラウザーでVST3をスキャンしてください"
