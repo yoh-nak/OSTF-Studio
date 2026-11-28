@@ -1,0 +1,166 @@
+#include "BeatVelocity.h"
+#include "TrackTool.h"
+#include "../StudioPluginEditor.h"
+#include <juce_audio_processors/juce_audio_processors.h>
+
+namespace {
+using namespace ostfstudio::tools;
+struct Control { const char* id; const char* label; int low,high,initial; };
+constexpr Control controls[]{
+    {"primary","Downbeat",1,127,120},{"secondary","Strong beat",1,127,105},{"weak","Weak beat",1,127,85},
+    {"offbeat","Offbeat",1,127,75},{"early","First 16th",1,127,66},{"late","Last 16th",1,127,62},
+    {"triplet","Triplet",1,127,72},{"other","Off grid",1,127,70},{"base","Centre",1,127,64},
+    {"contrast","Contrast %",0,200,100},{"minimum","Minimum",1,127,1},{"maximum","Maximum",1,127,127}
+};
+const juce::StringArray modes{"Full","Beats only"}, timings{"Strict","Normal","Human","Loose"},
+    meters{"Auto","4/4","3/4","6/8","9/8","12/8","5/4","7/8"};
+constexpr int signatures[][2]={{0,0},{4,4},{3,4},{6,8},{9,8},{12,8},{5,4},{7,8}};
+class Processor final : public juce::AudioProcessor, public juce::VST3ClientExtensions {
+public:
+    using State=juce::AudioProcessorValueTreeState;
+    Processor() : AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true)
+        .withOutput("Output",juce::AudioChannelSet::stereo(),true)), state(*this,nullptr,"BeatVelocity",parameters()) {}
+    static State::ParameterLayout parameters() {
+        State::ParameterLayout p;
+        for (const auto& c:controls) p.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{c.id,1},c.label,c.low,c.high,c.initial));
+        auto choice=[&](const char* id,const juce::StringArray& options,int initial) {
+            p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{id,1},id,options,initial));
+        };
+        choice("Mode",modes,0); choice("Timing",timings,1); choice("Meter",meters,0);
+        return p;
+    }
+    State state;
+    Host host{};
+    void attachTool(const Host* h) { host=h ? *h : Host{}; }
+    juce::VST3ClientExtensions* getVST3ClientExtensions() override { return this; }
+    int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
+        if (std::memcmp(id,trackToolId,16)) return juce::VST3ClientExtensions::queryIAudioProcessor(id,out);
+        if (!out) return Steinberg::kInvalidArgument;
+        *out=static_cast<TrackTool*>(new Connection<Processor,selectedVelocity>(*this));
+        return Steinberg::kResultOk;
+    }
+    struct Request { BeatVelocity curve; int meter=0, delta=0; };
+    static int PLUGIN_API mapped(const void* context,double time,int n,int d,int current) {
+        const auto& r=*static_cast<const Request*>(context);
+        if (r.delta) return BeatVelocity::offset(current,r.delta);
+        if (r.meter) { n=signatures[r.meter][0]; d=signatures[r.meter][1]; }
+        return r.curve.apply(time,n,d,current);
+    }
+    bool apply(Steinberg::uint64 revision,int delta=0) {
+        Request r;
+        const auto value=[&](const char* id){return juce::roundToInt(state.getRawParameterValue(id)->load());};
+        for (size_t i=0;i<8;++i) r.curve.accents[i]=value(controls[i].id);
+        r.curve.base=value("base"); r.curve.contrast=value("contrast");
+        r.curve.minimum=value("minimum"); r.curve.maximum=value("maximum");
+        constexpr int tolerance[]{4,10,18,25};
+        r.curve.tolerance=tolerance[value("Timing")]; r.curve.beatsOnly=value("Mode")==1;
+        r.meter=value("Meter"); r.delta=delta;
+        return host.apply && host.apply(host.context,revision,&r,mapped);
+    }
+    const juce::String getName() const override { return "OSTF Velocity Shaper"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return true; }
+    bool isMidiEffect() const override { return false; }
+    bool hasEditor() const override { return true; }
+    juce::AudioProcessorEditor* createEditor() override;
+    void prepareToPlay(double,int) override {}
+    void releaseResources() override {}
+    void processBlock(juce::AudioBuffer<float>&,juce::MidiBuffer&) override {}
+    double getTailLengthSeconds() const override { return 0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram(int) override {}
+    const juce::String getProgramName(int) override { return {}; }
+    void changeProgramName(int,const juce::String&) override {}
+    void getStateInformation(juce::MemoryBlock& out) override {
+        if (auto xml=state.copyState().createXml()) copyXmlToBinary(*xml,out);
+    }
+    void setStateInformation(const void* bytes,int count) override {
+        if (auto xml=getXmlFromBinary(bytes,count); xml && xml->hasTagName("BeatVelocity")) state.replaceState(juce::ValueTree::fromXml(*xml));
+    }
+};
+class Editor final : public ostfstudio::StudioPluginEditor, private juce::Timer {
+public:
+    explicit Editor(Processor& p) : StudioPluginEditor(p), proc(p) {
+        title.setText("OSTF Velocity Shaper",juce::dontSendNotification);
+        title.setFont(juce::FontOptions(20.f,juce::Font::bold));
+        for (auto* label:{&title,&status}) addAndMakeVisible(*label);
+        for (size_t i=0;i<std::size(controls);++i) {
+            const auto& c=controls[i];
+            auto& slider=sliders[i];
+            slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+            slider.setTextBoxStyle(juce::Slider::TextBoxBelow,false,54,19);
+            labels[i].setText(c.label,juce::dontSendNotification);
+            labels[i].setJustificationType(juce::Justification::centred);
+            addAndMakeVisible(labels[i]); addAndMakeVisible(slider);
+            knobs.push_back(std::make_unique<Processor::State::SliderAttachment>(proc.state,c.id,slider));
+        }
+        int i=0;
+        for (const auto* options:{&modes,&timings,&meters}) {
+            auto& box=choices[size_t(i)];
+            const char* id=i==0?"Mode":i==1?"Timing":"Meter";
+            auto& label=choiceLabels[size_t(i)];
+            label.setText(id,juce::dontSendNotification); addAndMakeVisible(label);
+            box.addItemList(*options,1); box.setTitle(id); addAndMakeVisible(box);
+            bindings.push_back(std::make_unique<Processor::State::ComboBoxAttachment>(proc.state,id,box));
+            ++i;
+        }
+        delta.setRange(-126,126,1); delta.setValue(0);
+        delta.setTextBoxStyle(juce::Slider::TextBoxRight,false,46,22);
+        delta.setTitle("Global velocity offset");
+        offsetLabel.setText("Offset",juce::dontSendNotification); addAndMakeVisible(offsetLabel);
+        offset.setButtonText("Apply offset"); apply.setButtonText("Apply beat accents");
+        delta.setComponentID("offset"); apply.setComponentID("apply-beats"); offset.setComponentID("apply-offset");
+        delta.onValueChange=[this]{timerCallback();};
+        addAndMakeVisible(delta); addAndMakeVisible(offset); addAndMakeVisible(apply);
+        offset.onClick=[this]{ if (proc.apply(revision,int(delta.getValue()))) delta.setValue(0); timerCallback(); };
+        apply.onClick=[this]{proc.apply(revision); timerCallback();};
+        setResizable(true,true); setResizeLimits(510,425,1050,820); setSize(640,460);
+        startTimerHz(5); timerCallback();
+    }
+    void resized() override {
+        auto area=getLocalBounds().reduced(14);
+        title.setBounds(area.removeFromTop(34));
+        auto options=area.removeFromTop(49);
+        for (size_t i=0;i<choices.size();++i) {
+            auto cell=options.removeFromLeft(area.getWidth()/3).reduced(2);
+            choiceLabels[i].setBounds(cell.removeFromTop(18));
+            choices[i].setBounds(cell);
+        }
+        auto bottom=area.removeFromBottom(64);
+        status.setBounds(bottom.removeFromTop(28));
+        apply.setBounds(bottom.removeFromRight(148).reduced(2)); offset.setBounds(bottom.removeFromRight(102).reduced(2));
+        offsetLabel.setBounds(bottom.removeFromLeft(45));
+        delta.setBounds(bottom.reduced(4));
+        const int height=area.getHeight()/3;
+        for (int row=0;row<3;++row) {
+            auto band=area.removeFromTop(height);
+            for (int col=0;col<4;++col) {
+                auto cell=band.removeFromLeft(area.getWidth()/4).reduced(2);
+                labels[size_t(row*4+col)].setBounds(cell.removeFromTop(20));
+                sliders[size_t(row*4+col)].setBounds(cell);
+            }
+        }
+    }
+private:
+    Processor& proc;
+    Steinberg::uint64 revision=0;
+    std::array<juce::Label,12> labels;
+    std::array<juce::Slider,12> sliders;
+    std::array<juce::ComboBox,3> choices;
+    std::array<juce::Label,3> choiceLabels;
+    std::vector<std::unique_ptr<Processor::State::SliderAttachment>> knobs;
+    std::vector<std::unique_ptr<Processor::State::ComboBoxAttachment>> bindings;
+    juce::Label title,status,offsetLabel;
+    juce::Slider delta;
+    juce::TextButton offset,apply;
+    void timerCallback() override {
+        const int count=proc.host.selection ? proc.host.selection(proc.host.context,&revision) : 0;
+        status.setText(!proc.host.selection ? "Open in an OSTF Tools track slot" :
+            count==0 ? "Select notes in this track's piano roll" : juce::String(count)+" selected notes",juce::dontSendNotification);
+        apply.setEnabled(count>0); offset.setEnabled(count>0 && delta.getValue()!=0);
+    }
+};
+juce::AudioProcessorEditor* Processor::createEditor() { return new Editor(*this); }
+}
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new Processor(); }

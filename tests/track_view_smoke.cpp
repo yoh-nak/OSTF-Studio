@@ -785,7 +785,87 @@ private:
         }
         return 0;
     }
+    int checkTools() {
+        auto typeFor=[&](juce::String name) -> std::optional<juce::PluginDescription> {
+            juce::OwnedArray<juce::PluginDescription> found;
+            studio.pluginFormats_.getFormat(0)->findAllTypesForFile(found,file.getSiblingFile(name+".vst3").getFullPathName());
+            if (found.size()==1) return *found[0];
+            return {};
+        };
+        auto scale=typeFor("OSTF Scale Editor"), velocity=typeFor("OSTF Velocity Shaper"), synth=typeFor("OSTF FM Synth");
+        if (!scale || !velocity || !synth) return 31;
+        studio.editTracks(ostfstudio::TrackKind::pitched);
+        studio.selectTrack(0);
+        auto& row=*studio.trackControls_.front();
+        juce::String error;
+        row.instance=studio.pluginFormats_.createPluginInstance(*synth,48000,256,error);
+        auto* original=row.instance.get();
+        if (!original) return 32;
+        row.playableInstrument=true;
+        studio.addTool(0,*synth);
+        if (!row.toolSlots.empty()) return 33;
+        studio.loadTrackPlugin(0,*velocity);
+        studio.loadTrackPlugin(0,*scale);
+        if (row.instance.get()!=original || row.toolSlots.size()!=2 || !row.toolSlots[1]->preview
+            || !row.toolSlots[0]->editor || !row.toolSlots[1]->editor) return 34;
+        const auto quarter=studio.project_->ppq;
+        studio.applyNoteGesture({{ostfstudio::NoteEdit::insert,{0,quarter,60,83}},
+                                 {ostfstudio::NoteEdit::insert,{quarter,2*quarter,65,64}}});
+        auto& grid=studio.pianoGrid_;
+        if (grid.notes.size()<2) return 35;
+        grid.selection={grid.notes.front().id};
+        const auto before=studio.project_->sourceScore;
+        const auto id=studio.project_->trackIds[0];
+        uint64_t revision=0;
+        if (studio.toolVelocity(id,revision,{})!=1) return 36;
+        grid.selection={grid.notes.back().id};
+        auto accent=[](double,int,int,int){return 120;};
+        if (studio.toolVelocity(id,revision,accent)!=0 || studio.project_->sourceScore!=before) return 37;
+        studio.toolVelocity(id,revision,{});
+        if (studio.toolVelocity(id,revision,accent)!=1 || grid.notes.back().velocity!=120 || grid.notes.front().velocity!=83) return 38;
+        studio.undoPianoEdit(false);
+        if (studio.project_->sourceScore!=before) return 39;
+        auto* parameter=row.toolSlots[0]->plugin->getParameters().getFirst();
+        const auto savedValue=parameter->getValueForText("51");
+        parameter->setValueNotifyingHost(savedValue);
+        auto mix=studio.sessionMix();
+        juce::MemoryOutputStream package;
+        if (ostfstudio::writeOstfpPreview(*studio.project_,mix,package).failed()) return 40;
+        juce::MemoryInputStream input(package.getData(),package.getDataSize(),false);
+        std::unique_ptr<ostfstudio::OstfpPreview> recovered;
+        if (ostfstudio::readOstfpPreview(input,recovered).failed() || !recovered->savedMix) return 41;
+        const auto stored=recovered->savedMix->trackTools.find(id);
+        if (stored==recovered->savedMix->trackTools.end() || stored->second.size()!=2 ||
+            stored->second[0]["name"]!="OSTF Velocity Shaper" || stored->second[1]["name"]!="OSTF Scale Editor"
+            || stored->second[0]["state"].toString().isEmpty()) return 42;
+        studio.stopTransport();
+        row.toolSlots.clear();
+        studio.restoreTools(0,stored->second);
+        if (row.toolSlots.size()!=2 || row.toolSlots[0]->plugin || row.toolSlots[1]->plugin) return 43;
+        if (file.getParentDirectory()==juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory()) {
+            const auto& catalog=studio.ensurePluginBrowser().types();
+            for (const auto& required:{*scale,*velocity}) {
+                if (std::none_of(catalog.begin(),catalog.end(),[&](const auto& type) {
+                    return type.name==required.name && advertisesTrackTool(type);
+                })) return 46;
+            }
+            studio.openTool(0,*row.toolSlots[0]);
+        } else {
+            studio.addTool(0,*velocity,row.toolSlots[0].get());
+        }
+        if (!row.toolSlots[0]->plugin || row.instance.get()!=original) return 44;
+        const auto restoredValue=row.toolSlots[0]->plugin->getParameters().getFirst()->getValue();
+        if (std::abs(restoredValue-savedValue)>1.e-5f) {
+            std::cerr<<"Restored "<<row.toolSlots[0]->plugin->getParameters().getFirst()->getName(32)
+                <<" at "<<restoredValue<<" (saved "<<savedValue<<")\n";
+            return 45;
+        }
+        return 0;
+    }
     void timerCallback() override {
+        if (file.getFileNameWithoutExtension() == "OSTF Velocity Shaper") {
+            stopTimer(); finished(checkTools()); return;
+        }
         if (file.getFileNameWithoutExtension() == "OSTF Scale Editor") {
             stopTimer();
             juce::OwnedArray<juce::PluginDescription> types;

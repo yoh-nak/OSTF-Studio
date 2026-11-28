@@ -16,11 +16,19 @@ MIDIトラックに挿し、曲全体を鳴らす、歌詞を歌わせる、ま�
 
 ## OSTF Scale Editor
 
+開発版ではMIDIトラックの **Tools → OSTF Scale Editor** から追加し、そのトラックの音色で試聴できます。音源枠に挿した旧プロジェクトでは、保存した試聴音源を引き続き使用します。
+
 公開アルファ2では、**OSTF Studio内の音源トラック**に **OSTF Scale Editor** をセットします。他のDAWでは、先に **OSTF Studio (VST3)** を立ち上げ、その中で曲を開きます。左ペインでコードを選び、候補を試聴して **スケールを設定** を押すと、左のコードに確定したスケール名とチェックが付きます。書き込み先が **和声** ならStudioのグローバルスケールレーンに、トラックならそのトラックのスケール指定に反映されます。曲はStudioまたは親DAWで保存します。
 
 ヘッダーで試聴する構成を選んで **構成を試聴** を押します。**全曲を試聴** は曲頭から始まります。再生中のスケール名を見ながら、確定したスケールや未設定範囲の候補を聴けます。試聴音源はヘッダーで選びます。 [スケールの設定と試聴](../manual/README.md#scale-assignment)
 
 ![OSTF Scale Editorの画面。構成の選択、コード一覧とスケール比較](../images/plugins/ostf-scale-editor.png)
+
+## OSTF Velocity Shaper
+
+ピアノロールでノートを選び、同じトラックの **Tools → OSTF Velocity Shaper** を開きます。**Apply beat accents** は拍の位置に合わせて強弱を設定します。**Beats only** を選ぶと拍の途中にあるノートの強さを保てます。元の強弱を保って音量感をそろえたいときは、下のスライダーで差分を選び **Apply offset** を押します。どちらもStudioの「元に戻す」1回で取り消せます。
+
+![OSTF Velocity Shaperの拍別の強弱設定と選択ノートへの適用ボタン](../images/plugins/ostf-velocity-shaper.png)
 
 ## GM Sound Module
 

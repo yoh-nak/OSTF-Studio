@@ -2,6 +2,7 @@
 #include "ScaleDocument.h"
 #include "FlowView.h"
 #include "ScoreExchange.h"
+#include "../tools/TrackTool.h"
 #include "InstrumentRack.h"
 #include "InstrumentPicker.h"
 #include "ScaleAssets.h"
@@ -103,7 +104,18 @@ public:
             return Steinberg::kResultOk;
         }
     };
+    bool toolMode = false;
+    void attachTool(const ostfstudio::tools::Host* host) {
+        toolMode = host != nullptr;
+        rack.trackAudition.store(toolMode);
+        if (toolMode) { rack.setPreviewMidiOut(true); rack.setMidiThru(false); }
+        sendChangeMessage();
+    }
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
+        if (out && !std::memcmp(id,ostfstudio::tools::trackToolId,16)) {
+            *out=static_cast<ostfstudio::tools::TrackTool*>(new ostfstudio::tools::Connection<Processor,ostfstudio::tools::scaleAudition>(*this));
+            return Steinberg::kResultOk;
+        }
         if (!out) return Steinberg::kInvalidArgument;
         if (std::memcmp(id,projectScalesId,16)) return juce::VST3ClientExtensions::queryIAudioProcessor(id,out);
         *out = static_cast<ProjectScales*>(new Input(*this));
@@ -123,8 +135,10 @@ public:
         xml.setAttribute("editorHeight",lastEditorSize.y);
         if (workspaceSettings.isObject())
             xml.createNewChildElement("View")->addTextElement(juce::JSON::toString(workspaceSettings,true));
-        if (unavailableInstrument) xml.addChildElement(new juce::XmlElement(*unavailableInstrument));
-        else rack.save(xml);
+        if (!toolMode) {
+            if (unavailableInstrument) xml.addChildElement(new juce::XmlElement(*unavailableInstrument));
+            else rack.save(xml);
+        }
         copyXmlToBinary(xml,dest);
     }
     void setStateInformation(const void* data,int size) override {
@@ -146,9 +160,9 @@ public:
                 workspaceSettings=juce::JSON::parse(view->getAllSubText());
             else if (auto* legacy=xml->getChildByName("Workspace"))
                 workspaceSettings=juce::JSON::parse(legacy->getAllSubText())["settings"];
-            rack.setPreviewMidiOut(xml->getBoolAttribute("previewMidiOut",false));
-            rack.setMidiThru(xml->getBoolAttribute("midiThru",false));
-            const auto restored=rack.restore(xml->getChildByName("Instrument"));
+            rack.setPreviewMidiOut(toolMode || xml->getBoolAttribute("previewMidiOut",false));
+            rack.setMidiThru(!toolMode && xml->getBoolAttribute("midiThru",false));
+            const auto restored=rack.restore(toolMode ? nullptr : xml->getChildByName("Instrument"));
             rackError=restored.getErrorMessage();
             unavailableInstrument.reset();
             if (restored.failed()) {
@@ -449,6 +463,10 @@ public:
         for (auto* control : std::initializer_list<juce::Component*>{&song,&language,&autoSet,&undo,&redo,&loadInstrument,&showInstrument,
                 &testSound,&previewMidiOut,&midiThru,&status})
             control->setVisible(!full);
+        if (proc.toolMode) {
+            for (auto* control : std::initializer_list<juce::Component*>{&loadInstrument,&showInstrument,&previewMidiOut,&midiThru})
+                control->setVisible(false);
+        }
         disconnected.setBounds(getLocalBounds());
         setEnabled(proc.connected.load());
         disconnected.setVisible(!proc.connected.load());
@@ -800,9 +818,9 @@ private:
     void handleHostAction(const juce::var& request) {
         const auto action=request["action"].toString();
         const auto value=request["value"];
-        if (action=="instrument" && showInstrument.isEnabled()) showInstrument.onClick();
+        if (action=="instrument" && !proc.toolMode && showInstrument.isEnabled()) showInstrument.onClick();
         else if (action=="test") testSound.onClick();
-        else if ((action=="preview" || action=="thru") && value.isBool()) {
+        else if (!proc.toolMode && (action=="preview" || action=="thru") && value.isBool()) {
             auto& button=action=="preview" ? previewMidiOut : midiThru;
             button.setToggleState(bool(value),juce::dontSendNotification);
             button.onClick();
@@ -826,6 +844,7 @@ private:
         if (flags!=shownHostFlags || languageChoice!=shownLanguageChoice) {
             juce::var state(new juce::DynamicObject());
             auto& fields=*state.getDynamicObject();
+            fields.setProperty("tool",proc.toolMode);
             fields.setProperty("instrument",showInstrument.isEnabled());
             fields.setProperty("preview",route!=0);
             fields.setProperty("thru",proc.rack.midiThruEnabled());
@@ -846,7 +865,7 @@ private:
         if (route!=shownMidiRoute || instrumentName!=shownInstrument) {
             juce::var destination(new juce::DynamicObject());
             destination.getDynamicObject()->setProperty("external",route!=0);
-            destination.getDynamicObject()->setProperty("instrument",instrumentName);
+            destination.getDynamicObject()->setProperty("instrument",proc.toolMode ? words("Track instrument","トラックの音源") : instrumentName);
             workspace->emitEventIfBrowserIsVisible("ostfScaleMidiRoute",destination);
             shownMidiRoute=route;
             shownInstrument=instrumentName;

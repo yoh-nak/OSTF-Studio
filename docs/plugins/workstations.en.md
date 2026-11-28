@@ -16,11 +16,19 @@ The complete workstation on a stereo instrument track. Choose **OSTF Studio (VST
 
 ## OSTF Scale Editor
 
+In the development build, choose **Tools → OSTF Scale Editor** on the MIDI track whose instrument you want to hear. Older projects that used Scale Editor in the instrument slot retain their saved audition instrument.
+
 In Public Alpha 2, load **OSTF Scale Editor** on an instrument track **inside OSTF Studio**. In another DAW, load **OSTF Studio (VST3)** first and open the project there. Choose a chord in the left pane, audition candidates, then choose **Set scale**. The check mark and scale name show the assignment for the selected target. **Harmony** updates Studio’s global scale lane. A pitched track receives its own scale direction. Save the project in Studio or in the DAW containing it.
 
 Select the section in the header and click **Play section**, or choose **Play song** to start at the beginning. The header names the sounding scale. Choose your audition instrument there to hear saved assignments or suggestions for an unassigned range. [Assign and audition scales](../manual/en.md#scale-assignment)
 
 ![OSTF Scale Editor showing section selector, chord list and scale comparison](../images/plugins/ostf-scale-editor.png)
+
+## OSTF Velocity Shaper
+
+Select notes in the piano roll and choose **Tools → OSTF Velocity Shaper** on the same MIDI track. **Apply beat accents** assigns velocities according to each onset's position in the meter. **Beats only** keeps offbeat notes at their original velocity. For a uniform change that preserves existing accents, adjust the offset and click **Apply offset**. Each application is one Studio Undo step.
+
+![OSTF Velocity Shaper beat accents and selection controls](../images/plugins/ostf-velocity-shaper.png)
 
 ## GM Sound Module
 

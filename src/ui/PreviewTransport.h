@@ -43,6 +43,8 @@ public:
         bool playSource = true;
         bool auditionToMaster = false;
         juce::StringArray onlyClips;
+        // Preview sources paired with their MIDI channel on this destination.
+        std::vector<std::pair<juce::AudioProcessor*,int>> toolPreviews;
     };
     static bool supportsInstrument(const juce::AudioPluginInstance& instrument);
     static bool supportsInsert(const juce::AudioPluginInstance& effect);
@@ -212,7 +214,8 @@ private:
     juce::AudioBuffer<float> pluginAudio_, keyScratch_;
     std::array<juce::AudioBuffer<float>,maxTracks> dryTracks_;
     std::array<juce::MidiBuffer,maxTracks> insertPatches_;
-    juce::MidiBuffer pluginMidi_, patchMidi_;
+    juce::MidiBuffer pluginMidi_, patchMidi_, toolMidi_;
+    juce::AudioBuffer<float> toolAudio_;
     Inserts inserts_ {};
     std::array<juce::AudioBuffer<float>, outputCount> stems_;
     juce::AudioBuffer<float> cueBus_;

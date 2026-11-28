@@ -259,6 +259,20 @@ private:
     void applyTrackColour(size_t track,int choice);
     void showTrackColourMenu(size_t track, juce::Component* anchor);
     void showTrackPluginMenu(std::size_t index);
+    struct ToolSlot {
+        juce::String key,name,state;
+        bool preview=false, enabled=true;
+        std::function<int(uint64_t&,const std::function<int(double,int,int,int)>&)> velocity;
+        std::unique_ptr<juce::AudioPluginInstance> plugin;
+        std::unique_ptr<juce::DocumentWindow> editor;
+    };
+    void showToolMenu(std::size_t);
+    void openTool(std::size_t,ToolSlot&);
+    void addTool(std::size_t,const juce::PluginDescription&,ToolSlot* existing=nullptr);
+    juce::var saveTools(std::size_t) const;
+    void restoreTools(std::size_t,const juce::var&);
+    int toolVelocity(const juce::String&,uint64_t&,const std::function<int(double,int,int,int)>&);
+    void openToolWindow(std::size_t,ToolSlot&);
     int nextSharedChannel(std::size_t owner) const;
     bool hasSharedParts(std::size_t owner) const;
     void detachSharedPart(std::size_t);
@@ -419,6 +433,8 @@ private:
         juce::TextButton routingMenu {juce::String::charToString(0x25be)};
         juce::TextButton mix {TRANS("Mix")};
         EffectChain effects;
+        juce::TextButton tools{"Tools"};
+        std::vector<std::unique_ptr<ToolSlot>> toolSlots;
         juce::Label preset;
         juce::File pluginPath, candidatePath;
         std::unique_ptr<juce::AudioPluginInstance> instance;

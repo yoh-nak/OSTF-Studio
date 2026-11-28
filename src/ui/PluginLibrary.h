@@ -58,7 +58,7 @@ inline void registerBundledVst3(juce::KnownPluginList& library, const juce::Stri
         juce::OwnedArray<juce::PluginDescription> found;
         const auto cached = library.getTypeForFile(bundle.getFullPathName());
         const bool oldName = cached && cached->name.startsWith("OSTF ")
-            && cached->name != "OSTF Scale Editor" && cached->name != "OSTF Formant Singer";
+            && !advertisesTrackTool(*cached) && cached->name != "OSTF Formant Singer";
         library.scanAndAddFile(bundle.getFullPathName(), !oldName, found, format);
 #if JUCE_WINDOWS
         if (!library.getTypeForFile(bundle.getFullPathName())) continue;

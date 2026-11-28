@@ -6,7 +6,7 @@
 
 namespace {
 int browserCategory(const juce::PluginDescription& plugin) {
-    return plugin.isInstrument ? 2 : 3;
+    return advertisesTrackTool(plugin) ? 4 : plugin.isInstrument ? 2 : 3;
 }
 
 juce::String displayManufacturer(const juce::PluginDescription& plugin) {
@@ -110,6 +110,7 @@ PluginBrowser::PluginBrowser() {
     filter_.addItem(TRANS("All plug-ins"), 1);
     filter_.addItem(TRANS("Instruments"), 2);
     filter_.addItem(TRANS("Effects"), 3);
+    filter_.addItem(TRANS("OSTF Tools"), 4);
     filter_.setSelectedId(1, juce::dontSendNotification);
     filter_.onChange = [this] { refreshTree(); };
     scanOneButton_.onClick = [this] { choosePlugin(); };

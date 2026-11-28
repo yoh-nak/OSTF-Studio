@@ -1,5 +1,16 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — Track tools and Velocity Shaper
+
+On `codex/ostf-tools-design`, MIDI track strips expose a **Tools** menu alongside the instrument and audio effects. Search or drag a bundled tool from the VST3 browser. Multiple instances can be opened, bypassed, removed and saved in OSTFP. Scale Editor sends auditions through the owning track, with a reference tone available on an empty instrument track. Existing instrument-slot projects retain the nested audition instrument. [Tool controls and screenshot](docs/plugins/workstations.en.md#ostf-velocity-shaper)
+
+The Velocity Shaper VST3 ports the supplied Beat Velocity Shaper v1.2 metric classification and offset calculation. Select piano-roll notes on the owning track. Applying a result checks the active take, selection and score history and creates one undo step. Offset is applied explicitly so an adjustment of its slider creates one edit. Both tools use a private Studio VST3 interface until the OSTF SDK publishes its native binding. Third-party host interoperability, macOS runtime and physical MIDI output require separate verification.
+
+Windows x64 Release verification uses `ostf_velocity_tool_tests`, `ostf_studio_track_tools` and `ostf_scale_project_connection` in the GUI build. The Studio probe loads FM Synth and both VST3 tools, checks selection, Undo and OSTFP recall. The Scale Editor probe checks emitted note-on/off, the receiving FM synth's audio and fallback audio. Installer-choice checks cover both tools' dependency on Studio. To regenerate the pictured editor, run `ostf_velocity_tool_tests --image <absolute PNG path>`.
+
+
+The 14 related Windows CTests passed together, including external-host playback, piano edits, both Scale Editor workspace tests and the tool chain test. The staged Windows portable executable found both tool classes in its own browser catalogue and reopened Velocity Shaper with downbeat velocity 51 after an OSTFP round trip. All five installer-choice tests passed and the illustrated guide checker found 43 devices in each language.
+
 ## 2026-11-28 — OSTF Tools host design
 
 Branch `codex/ostf-tools-design` starts at `9c42b36`. The [design proposal in Japanese](docs/OSTF_TOOLS.ja.md) covers multiple tools per track, the Scale Editor compatibility path, separate project edits and live note processing, and future audio clip edits. The supplied Beat Velocity Shaper v1.2 passes incoming MIDI through. Apply rebuilds selected velocities by metric position and Global offsets the existing selection. Six sets of inputs were evaluated with the original classification and value functions, including compound meter, 5/4, 7/8, triplets and a position just before a bar boundary. The proposal records the resulting reference values. This is design work. The new host slots, VST3 and host compatibility tests are pending.

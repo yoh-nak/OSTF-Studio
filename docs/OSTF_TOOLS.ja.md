@@ -1,6 +1,12 @@
 # OSTFツールとVelocity Shaperの設計案
 
-状態は提案段階。対象はOSTF Studio単体版と、他のDAWに読み込んだStudio VST3の内部。最初の2機種を **OSTF Scale Editor** と **OSTF Velocity Shaper** とする。
+## 開発版で使える操作
+
+MIDIトラックの **Tools** を押して **OSTF Scale Editor** または **OSTF Velocity Shaper** を追加する。同じトラックに両方を置ける。Scale Editorの試聴はトラックの音源へ流れ、音源のないトラックでは基準音を使用する。以前のプロジェクトで音源枠に保存したScale Editorは従来の設定で開く。
+
+Velocity Shaperは、取り付けたトラックのピアノロールで選んだ音符を編集する。**Apply beat accents** は各音符の位置に応じて強さを設定し、**Apply offset** は各音符の現在値に指定した差分を加える。適用後はStudioでUndoできる。複数のツールの順序、バイパス、設定はOSTFPのStudio制作セッションに保存する。
+
+以下は設計時の提案とM4Lの照合記録。実装した編集用VST3接続はStudioの暫定版で、正式なOSTF 6.0のネイティブ接続仕様への対応、第三者製DAWとの適合検証、再生時だけのベロシティ変換は今後の項目。
 
 ## トラックでの使い方
 

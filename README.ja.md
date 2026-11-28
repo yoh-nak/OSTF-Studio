@@ -8,6 +8,8 @@
 
 [最新のOSTF仕様・開発状況](https://github.com/yoh-nak/Open-Song-Timeline-Format)。Studioの対応範囲はこのページの機能一覧で確認できます。
 
+開発版ではMIDIトラックの **Tools** に複数の編集ツールを追加できます。**OSTF Scale Editor** はそのトラックの音源でスケールを試聴します。**OSTF Velocity Shaper** はピアノロールで選択したノートの強弱を拍の位置に合わせて設定します。[ツールの使い方](docs/plugins/workstations.md#ostf-velocity-shaper)
+
 開発版ではDAWproject 1.0の読み込み・書き出しができます。ノートを編集できる形で引き継ぎ、WAV、テンポ・拍子の変更、構成、トラックのパンの変化も一緒に移せます。[DAWprojectの使い方](docs/manual/README.md#dawproject)
 
 開発版に **Universal Tuner** を追加しました。マイクやギターのトラックに挿すと、演奏中の音名、周波数、音程のずれを確認できます。Max for Live版の楽器イラストと液晶表示を引き継いでいます。[画面と使い方](docs/plugins/analysis.md#universal-tuner)

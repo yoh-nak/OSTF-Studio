@@ -2255,9 +2255,11 @@ void MainComponent::itemDragMove(const SourceDetails& details) {
     const auto plugin = pluginBrowser_ && id.startsWith("ostf-vst3:") ? pluginBrowser_->find(id.substring(10)) : std::nullopt;
     const bool inMixer = plugin && mixer_.isVisible() && mixer_.getBounds().contains(details.localPosition);
     const auto p = mixer_.getLocalPoint(this,details.localPosition);
-    const auto output = plugin && !plugin->isInstrument ? (inMixer ? mixer_.dropTargetAt(p,true) : outputDropTrack(details.localPosition)) : std::nullopt;
+    const bool tool = plugin && advertisesTrackTool(*plugin);
+    const auto output = plugin && !plugin->isInstrument && !tool ? (inMixer ? mixer_.dropTargetAt(p,true) : outputDropTrack(details.localPosition)) : std::nullopt;
     auto track = inMixer ? mixer_.dropTargetAt(p,false) : pluginDropTrack(details.localPosition);
-    if (plugin && track && (trackControls_[*track]->loading || (plugin->isInstrument && project_->trackKinds[*track]==ostfstudio::TrackKind::audio))) track.reset();
+    if (plugin && track && (trackControls_[*track]->loading || (tool && *track>=project_->sourceTrackCount())
+        || ((tool || plugin->isInstrument) && project_->trackKinds[*track]==ostfstudio::TrackKind::audio))) track.reset();
     mixer_.highlightDrop(inMixer ? track : std::nullopt,inMixer ? output : std::nullopt);
     if (id.startsWith("ostf-media:") && track && !juce::File(id.fromFirstOccurrenceOf(":", false, false)).hasFileExtension("mid;midi;ostf;ostfp")
         && project_->trackKinds[*track] != ostfstudio::TrackKind::audio) track.reset();
@@ -2334,7 +2336,7 @@ void MainComponent::itemDropped(const SourceDetails& details) {
     const auto p = mixer_.getLocalPoint(this,details.localPosition);
     const bool inMixer = mixer_.isVisible() && mixer_.getBounds().contains(details.localPosition);
     if (const auto output = inMixer ? mixer_.dropTargetAt(p,true) : outputDropTrack(details.localPosition); output && id.startsWith("ostf-vst3:")) {
-        if (const auto plugin = pluginBrowser_->find(id.substring(10)); plugin && !plugin->isInstrument)
+        if (const auto plugin = pluginBrowser_->find(id.substring(10)); plugin && !plugin->isInstrument && !advertisesTrackTool(*plugin))
             appendEffect(true, *output, *plugin);
         return;
     }
@@ -2344,7 +2346,8 @@ void MainComponent::itemDropped(const SourceDetails& details) {
     if (!plugin) return;
     if (plugin->isInstrument && project_->trackKinds[*track] == ostfstudio::TrackKind::audio) return;
     if (!inMixer) selectTrack(*track);
-    if (plugin->isInstrument) loadTrackPlugin(*track, *plugin);
+    if (advertisesTrackTool(*plugin)) addTool(*track,*plugin);
+    else if (plugin->isInstrument) loadTrackPlugin(*track, *plugin);
     else appendEffect(false, *track, *plugin);
 }
 
@@ -2660,6 +2663,7 @@ MainComponent::~MainComponent() {
     attachPadInput(false);
     stopTimer();
     transport_.stop();
+    for (auto& track:trackControls_) track->toolSlots.clear();
     setLookAndFeel(nullptr);
 }
 
@@ -2855,6 +2859,14 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
     std::vector<PreviewTransport::TrackSetup> tracks;
     tracks.reserve(trackControls_.size());
     std::vector<juce::String> unavailable;
+    std::map<size_t,std::vector<std::pair<juce::AudioProcessor*,int>>> previews;
+    for (size_t i=0;i<trackControls_.size();++i) {
+        const auto& source=*trackControls_[i];
+        const auto dest=midiOutputs_.contains(project_->trackIds[int(i)]) ? i : source.outputTrack.value_or(i);
+        for (const auto& slot:source.toolSlots)
+            if (slot->preview && slot->plugin && slot->editor && slot->editor->isVisible())
+                previews[dest].emplace_back(slot->plugin.get(),source.midiChannel);
+    }
     for (std::size_t i = 0; i < trackControls_.size(); ++i) {
         const auto& track = *trackControls_[i];
         const auto destination = track.outputTrack.value_or(i);
@@ -2867,13 +2879,14 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
             if(auto* dev=devices.getCurrentAudioDevice()) route.monitorInput=input.bufferIndex(dev->getActiveInputChannels(),route.monitorWidth);
             route.monitorGain=juce::Decibels::decibelsToGain(float(input.gainDb));
         }
-        const bool previewEditor = track.editor && track.editor->isVisible() && track.instance && track.instance->getName()=="OSTF Scale Editor";
+        if (auto it=previews.find(i); it!=previews.end()) route.toolPreviews=std::move(it->second);
+        const bool previewEditor = !route.toolPreviews.empty() || (track.editor && track.editor->isVisible() && track.instance && track.instance->getName()=="OSTF Scale Editor");
         route.auditionToMaster = monitorOnly && previewEditor && (!inputTrack || i != monitorDest);
         if (monitorOnly && (!inputTrack || i != monitorDest) && !previewEditor) route.instrument = nullptr;
         if (const auto out = midiOutputs_.find(project_->trackIds[int(i)]); out != midiOutputs_.end()) {
             route.outputTrack.reset();
             route.instrument = nullptr;
-            if (!monitorOnly || (inputTrack && i == monitorDest)) {
+            if (!monitorOnly || previewEditor || (inputTrack && i == monitorDest)) {
                 auto& port = openPorts[out->second.identifier];
                 if (!port) port = openTrackOutput(devices, out->second.identifier);
                 if (!port) {
@@ -3534,6 +3547,8 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
                 ids.add(saved->insertIds[i]);
             restoreEffects(true, i, ids);
         }
+        for (size_t i=0;i<trackControls_.size();++i)
+            if (auto it=saved->trackTools.find(project_->trackIds[int(i)]);it!=saved->trackTools.end()) restoreTools(i,it->second);
         for (std::size_t i = 0; i < std::min(trackControls_.size(), saved->trackEffects.size()); ++i)
             restoreEffects(false, i, saved->trackEffects[i]);
     }
@@ -3608,6 +3623,8 @@ ostfstudio::SessionMix MainComponent::sessionMix() {
     mix.captureChannels = captureChannels_;
     mix.audioInputs = audioInputs_;
     for (const auto kind : project_->trackKinds) mix.audioTracks.push_back(kind == ostfstudio::TrackKind::audio);
+    for (size_t i=0;i<trackControls_.size();++i) if (!trackControls_[i]->toolSlots.empty())
+        mix.trackTools.emplace(project_->trackIds[int(i)],saveTools(i));
     mix.trackEffects.resize(trackControls_.size());
     for (std::size_t i = 0; i < trackControls_.size(); ++i)
         saveChain(trackControls_[i]->effects, mix.trackEffects[i], false, i);
@@ -4254,6 +4271,8 @@ void MainComponent::editTracks(ostfstudio::TrackKind kind, std::optional<std::si
         } else if (!remove && track.outputTrack && *track.outputTrack >= project_->sourceTrackCount() - 1) {
             ++*track.outputTrack;
         }
+        track.toolSlots=std::move(old.toolSlots);
+        track.tools.setButtonText("Tools "+juce::String(int(track.toolSlots.size())));
         track.effects.slots = std::move(old.effects.slots);
         updateEffectButton(track.effects);
         track.plugin.setButtonText(old.plugin.getButtonText());
@@ -4291,6 +4310,7 @@ void MainComponent::editTracks(ostfstudio::TrackKind kind, std::optional<std::si
             src.instance->getStateInformation(state);
             loadTrackPlugin(dest, src.instance->getPluginDescription(), true, std::move(state));
         }
+        restoreTools(dest,saveTools(*duplicate));
         copyEffectChain(false, *duplicate, dest);
     }
     refreshScaleEditors();
@@ -4603,6 +4623,10 @@ void MainComponent::rebuildTrackControls() {
         controls->routingMenu.setTooltip(TRANS("View or disconnect shared MIDI parts"));
         controls->routingMenu.onClick = [this, i] { showTrackPluginMenu(i); };
         rowOverlay_.addChildComponent(controls->routingMenu);
+        controls->tools.setComponentID("track-tools-"+juce::String(int(i)));
+        controls->tools.setTooltip(TRANS("Add or open OSTF track tools"));
+        controls->tools.onClick=[this,i]{if (selectedTrack_!=i) selectTrack(i);showToolMenu(i);};
+        rowOverlay_.addChildComponent(controls->tools);
         controls->mix.setTooltip(TRANS("Track volume, pan, sends and routing"));
         controls->mix.onClick = [this, i] { showTrackMix(i); };
         controls->preset.setFont(juce::FontOptions(10.0f));
@@ -5223,6 +5247,7 @@ void MainComponent::discoverTrackPlugin(std::size_t index) {
 void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescription& description, bool restoring, juce::MemoryBlock state) {
     auto& strip = *trackControls_[index];
     if (strip.loading) return;
+    if (!restoring && advertisesTrackTool(description)) { addTool(index,description); return; }
     if (isOstfGenerator(description) || isOstfArranger(description) || isStudioWorkstation(description)) {
         statusLabel_.setText(TRANS("This preview plug-in has been retired. Choose another instrument."), juce::dontSendNotification);
         return;
@@ -5998,7 +6023,7 @@ bool MainComponent::applyScaleEdit(std::size_t generation,const char* base,const
     return true;
 }
 void MainComponent::connectScaleEditor(juce::AudioPluginInstance& instance) {
-    if (!project_ || instance.getName() != "OSTF Scale Editor") return;
+    if (!project_) return;
     auto* vst = instance.getVST3Client();
     auto* component = vst ? vst->getIComponentPtr() : nullptr;
     if (!component) return;
@@ -6019,9 +6044,28 @@ void MainComponent::connectScaleEditor(juce::AudioPluginInstance& instance) {
         legacy->release();
     }
 }
+void MainComponent::openToolWindow(std::size_t index,ToolSlot& slot) {
+    if (!slot.editor) {
+        std::unique_ptr<juce::AudioProcessorEditor> editor(slot.plugin->createEditorAndMakeActive());
+        if (!editor) return;
+        auto window=std::make_unique<PluginWindow>(slot.name+" / "+juce::String::fromUTF8(project_->trackLanes[index].label));
+        window->attachEditor(std::move(editor));
+        window->centreWithSize(window->getWidth(),window->getHeight());
+        if (slot.preview) window->onClosed=[this] { if (!transportActive_) stopTransport(); };
+        slot.editor=std::move(window);
+    }
+    showStudioWindow(*slot.editor,*this);
+    if (slot.preview && !recordTrack_) {
+        const bool playing=transportActive_;
+        if (playing || monitorActive_) stopTransport();
+        if (playing) startTransport(false);
+        else { monitorPending_=true; startTimerHz(24); }
+    }
+}
 bool MainComponent::scaleEditorMonitoring() const {
     return std::any_of(trackControls_.begin(),trackControls_.end(),[](const auto& track) {
-        return track->editor && track->editor->isVisible() && track->instance && track->instance->getName()=="OSTF Scale Editor";
+        return (track->editor && track->editor->isVisible() && track->instance && track->instance->getName()=="OSTF Scale Editor") ||
+            std::any_of(track->toolSlots.begin(),track->toolSlots.end(),[](const auto& slot){return slot->preview && slot->editor && slot->editor->isVisible();});
     });
 }
 void MainComponent::refreshScaleEditors() {
@@ -6032,6 +6076,7 @@ void MainComponent::refreshScaleEditors() {
     };
     for (const auto& track : trackControls_) {
         if (track->instance) connectScaleEditor(*track->instance);
+        for (const auto& slot:track->toolSlots) if (slot->preview && slot->plugin) connectScaleEditor(*slot->plugin);
         update(track->effects);
     }
     for (const auto& output : outputControls_) update(output.effects);
@@ -6052,7 +6097,7 @@ void MainComponent::openEffectEditor(bool output, std::size_t index, std::size_t
 
 void MainComponent::appendEffect(bool output, std::size_t index, const juce::PluginDescription& description) {
     auto& chain = effectChain(output, index);
-    if (chain.loading || chain.slots.size() >= ostfstudio::SessionMix::maxEffects || description.isInstrument) return;
+    if (chain.loading || chain.slots.size() >= ostfstudio::SessionMix::maxEffects || description.isInstrument || advertisesTrackTool(description)) return;
     chain.slots.emplace_back();
     loadEffect(output, index, chain.slots.size() - 1, description);
 }
@@ -8346,6 +8391,7 @@ void MainComponent::resized() {
             strip.sends.setVisible(visible && !strip.size.compact());
             strip.cue.setVisible(visible);
             strip.arm.setVisible(visible && canArm);
+            strip.tools.setVisible(visible && midi);
             const bool audio = canArm && !midi;
             strip.recordingMeter.setVisible(visible && audio);
             strip.inputGain.setVisible(visible && audio && !strip.size.compact());
@@ -8380,6 +8426,7 @@ void MainComponent::resized() {
                 strip.solo.setBounds(header.removeFromLeft(29).reduced(2, 0));
                 inputControls(header);
                 strip.effects.button.setBounds(header.removeFromRight(48).reduced(2, 0));
+                if (midi) strip.tools.setBounds(header.removeFromRight(50).reduced(1,0));
                 if (midi && (project_->isGlobalNoteTrack(i) || project_->lyricTrackIds.contains(project_->trackIds[int(i)]))) {
                     strip.plugin.setVisible(true);
                     strip.plugin.setBounds(header.removeFromRight(std::min(130, header.getWidth()*3/4)).reduced(1,0));
@@ -8395,6 +8442,7 @@ void MainComponent::resized() {
                 strip.solo.setBounds(top.removeFromLeft(29).reduced(2, 1));
                 inputControls(top);
                 strip.effects.button.setBounds(top.removeFromRight(50).reduced(2, 1));
+                if (midi) strip.tools.setBounds(top.removeFromRight(56).reduced(1,1));
                 placeInstrument(top.reduced(2, 1));
                 // Align controls to the top of a tall clip, keeping the signal path together at every width.
                 const int sendHeight=header.getWidth()<530 ? 48 : 36;
@@ -8427,6 +8475,7 @@ void MainComponent::resized() {
             strip.solo.setBounds(top.removeFromLeft(27).reduced(1, 0));
             inputControls(top);
             strip.effects.button.setBounds(top.removeFromRight(44).reduced(1, 0));
+            if (midi) strip.tools.setBounds(top.removeFromRight(52).reduced(1,0));
             placeInstrument(top.reduced(2, 0));
             strip.volume.setBounds(row.removeFromLeft(85).reduced(2, 0));
             strip.pan.setBounds(row.removeFromLeft(std::min(34, row.getHeight() + 4)).reduced(1, 0));

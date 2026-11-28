@@ -6,7 +6,9 @@ Browse the bundled VST3s by what you want to do. Each entry shows the editor and
 
 **The three guitar and bass rigs and the FM, Analog and Wavetable synths are shown in the Windows development build. The other 35 screenshots show Public Alpha 2.** To edit a Studio song inside another DAW, load OSTF Studio on an instrument track and open Scale Editor inside it. To use a single effect such as an EQ or reverb, insert it directly in your DAW’s effect slot. [Set up the workstation in another DAW](../manual/en.md#studio-vst3)
 
-## [Composition and instruments (10)](workstations.en.md)
+## [Composition and instruments (11)](workstations.en.md)
+
+[OSTF Velocity Shaper](workstations.en.md#ostf-velocity-shaper) edits selected notes in the development build.
 
 [<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.en.md)
 

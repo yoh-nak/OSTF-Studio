@@ -10,6 +10,8 @@ Posts are public. English and Japanese are welcome.
 
 OSTF Studio is a desktop music workstation for arranging, playing and editing Open Song Timeline Format scores.
 
+In the development build, open **Tools** on a MIDI track to add Scale Editor and Velocity Shaper alongside its instrument. Audition scales through the track, or apply beat accents to selected notes and undo the change in Studio. [Track tool controls](docs/plugins/workstations.en.md#ostf-velocity-shaper)
+
 The development build can open and export DAWproject 1.0 arrangements. Notes stay editable, WAV clips travel with the file, and tempo, meter, section markers and track pan automation follow the arrangement. [DAWproject exchange](docs/manual/en.md#dawproject-exchange)
 
 **[Illustrated user manual](docs/manual/en.md)** · **[Browse all plug-ins with screenshots](docs/plugins/en.md)** · [日本語マニュアル](docs/manual/README.md)

@@ -265,7 +265,7 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
     for (std::size_t i = 0; i < instruments_.size(); ++i) instruments_[i].timeline.swapWith(timelines[i]);
     playbackRoutes_.assign(tracks.begin(),tracks.end());
     playbackShift_ = semitones;
-    for (const auto& setup : tracks) if (setup.external) outputChannels = std::max(outputChannels, 2);
+    for (const auto& setup : tracks) if (setup.external || !setup.toolPreviews.empty()) outputChannels = std::max(outputChannels, 2);
     for (const auto& setup : tracks)
         if (setup.instrument && !setup.outputTrack && !setup.external)
             outputChannels = std::max({outputChannels, setup.instrument->getTotalNumInputChannels(),
@@ -281,6 +281,12 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
         cueBus_.setSize(2, blockSize);
         pluginMidi_.ensureSize(1024 * 1024);
         patchMidi_.ensureSize(1024 * 1024);
+        toolMidi_.ensureSize(32768);
+        toolAudio_.setSize(2,blockSize);
+        for (const auto& route : tracks) for (const auto& preview : route.toolPreviews) {
+            preview.first->setRateAndBufferSizeDetails(sampleRate_,blockSize);
+            preview.first->prepareToPlay(sampleRate_,blockSize);
+        }
         for (std::size_t track = 0; track < std::min(tracks.size(), instruments_.size()); ++track) {
             const auto& setup = tracks[track];
             auto& slot = instruments_[track];
@@ -835,6 +841,10 @@ std::vector<ostfstudio::PitchedNote> PreviewTransport::stop(Cursor* stoppedAt) {
             if (pressed_[key] >= 0) closeRecordedNote(key, elapsed_.load());
     }
     recording_ = false;
+    for (const auto& route : playbackRoutes_) for (const auto& preview : route.toolPreviews) {
+        preview.first->reset();
+        preview.first->releaseResources();
+    }
     playbackRoutes_.clear();
     monitorTrack_.reset();
     sample_ = 0;
@@ -962,7 +972,7 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
         const auto& chain = inserts_[outputCount + track];
         const auto* route=track<playbackRoutes_.size()?&playbackRoutes_[track]:nullptr;
         const bool hardware=route && route->monitorInput>=0 && (route->monitorWidth==1 || route->monitorWidth==2);
-        if (!hardware && !slot.external && !slot.instance && slot.regions.empty() && std::none_of(chain.begin(), chain.end(), [](auto* fx) { return fx != nullptr; })) continue;
+        if (!hardware && !slot.external && !slot.instance && (!route || route->toolPreviews.empty()) && slot.regions.empty() && std::none_of(chain.begin(), chain.end(), [](auto* fx) { return fx != nullptr; })) continue;
         const auto channelCount = slot.instance ? std::max({2, slot.instance->getTotalNumInputChannels(),
                                                             slot.instance->getTotalNumOutputChannels()}) : 2;
         if (channelCount < 1 || channelCount > pluginAudio_.getNumChannels()) continue;
@@ -997,6 +1007,21 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
                 queuedLiveMessages_ = 0;
             }
         }
+        block.clear();
+        if (route) for (const auto& [tool, channel] : route->toolPreviews) {
+            toolMidi_.clear();
+            juce::AudioBuffer<float> scratch(toolAudio_.getArrayOfWritePointers(),2,count);
+            scratch.clear();
+            tool->processBlock(scratch,toolMidi_);
+            if (!slot.instance && !slot.external)
+                for (int ch=0;ch<2;++ch) block.addFrom(ch,0,scratch,ch,0,count);
+            for (const auto event : toolMidi_) {
+                auto note=event.getMessage();
+                if (!note.isNoteOnOrOff()) continue;
+                note.setChannel(channel);
+                pluginMidi_.addEvent(note,event.samplePosition);
+            }
+        }
         if (slot.external) {
             patchMidi_.clear();
             if (gains_[track].audible) {
@@ -1024,7 +1049,6 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
                     patches.addEvent(msg, event.samplePosition);
             }
         }
-        block.clear();
         if (slot.instance) {
             juce::AudioBuffer<float> pluginBlock(block.getArrayOfWritePointers(),
                 std::max(slot.instance->getTotalNumInputChannels(), slot.instance->getTotalNumOutputChannels()), count);

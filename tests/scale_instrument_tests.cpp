@@ -2,6 +2,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <iostream>
 #include "ScaleProjectHost.h"
+#include "../src/plugins/tools/TrackTool.h"
 
 juce::AudioProcessor* createScaleEditorWithPreferences(const juce::File&);
 
@@ -45,6 +46,60 @@ static bool testMidiThruBus(juce::AudioProcessor& plugin,juce::AudioProcessor& r
     const bool downstreamPlayed=block.getMagnitude(0,35)==0.f && peak>.001f;
     receiver.releaseResources();
     return passed && downstreamPlayed;
+}
+
+static bool testTrackAudition(juce::AudioProcessor& receiver,const juce::String& score) {
+    using namespace ostfstudio::tools;
+    std::unique_ptr<juce::AudioProcessor> tool(createTestFilter());
+    auto project=Steinberg::owned(new ScaleProjectHost(*tool));
+    if (!project->publish(score)) return false;
+    void* raw=nullptr;
+    if (tool->getVST3ClientExtensions()->queryIAudioProcessor(trackToolId,&raw)!=Steinberg::kResultOk || !raw) return false;
+    auto connection=Steinberg::owned(static_cast<TrackTool*>(raw));
+    if (connection->capabilities()!=scaleAudition) return false;
+    Host host;
+    connection->attach(&host);
+    juce::XmlElement oldState("ScaleEditor");
+    oldState.setAttribute("previewMidiOut",false);
+    oldState.setAttribute("midiThru",true);
+    oldState.createNewChildElement("Instrument");
+    juce::MemoryBlock bytes;
+    juce::AudioProcessor::copyXmlToBinary(oldState,bytes);
+    tool->setStateInformation(bytes.getData(),int(bytes.getSize()));
+    tool->getStateInformation(bytes);
+    const auto saved=juce::AudioProcessor::getXmlFromBinary(bytes.getData(),int(bytes.getSize()));
+    if (!saved || !saved->getBoolAttribute("previewMidiOut") || saved->getBoolAttribute("midiThru")
+        || saved->getChildByName("Instrument")) return false;
+    tool->setRateAndBufferSizeDetails(48000,256); tool->prepareToPlay(48000,256);
+    receiver.setRateAndBufferSizeDetails(48000,256); receiver.prepareToPlay(48000,256);
+    std::unique_ptr<juce::AudioProcessorEditor> editor(tool->createEditorAndMakeActive());
+    juce::TextButton* test=nullptr;
+    for (auto* child:editor->getChildren()) {
+        if (auto* button=dynamic_cast<juce::TextButton*>(child)) {
+            if (button->getButtonText()=="Instruments..." && button->isVisible()) return false;
+            if (button->getButtonText()=="Test sound") test=button;
+        }
+    }
+    if (!test) return false;
+    test->onClick();
+    juce::AudioBuffer<float> reference(2,256), instrument(2,256);
+    juce::MidiBuffer midi;
+    int starts=0, stops=0;
+    float trackPeak=0, referencePeak=0;
+    for (int at=0;at<25000;at+=256) {
+        midi.clear(); reference.clear(); instrument.clear();
+        tool->processBlock(reference,midi);
+        for (const auto event:midi) {
+            auto message=event.getMessage();
+            if (message.getNoteNumber()!=60) return false;
+            starts+=message.isNoteOn(); stops+=message.isNoteOff();
+        }
+        receiver.processBlock(instrument,midi);
+        referencePeak=std::max(referencePeak,reference.getMagnitude(0,256));
+        trackPeak=std::max(trackPeak,instrument.getMagnitude(0,256));
+    }
+    editor.reset(); receiver.releaseResources(); tool->releaseResources();
+    return starts==1 && stops==1 && referencePeak>.001f && trackPeak>.001f;
 }
 
 static bool testKeyboardAndPreview(juce::AudioProcessor& processor,juce::AudioProcessorEditor& editor,
@@ -283,6 +338,7 @@ int main(int argc,char** argv) {
         if (!receiver || !testMidiThruBus(*plugin,*receiver)) {
             std::cerr<<"Packaged VST3 MIDI thru to FM Synth failed: "<<error<<'\n';return 77;
         }
+        if (!testTrackAudition(*receiver,fixture)) {std::cerr<<"Track audition routing failed\n";return 98;}
         return 0;
     }
     const bool auditionOnly=argc==4 && juce::String(argv[3])=="--audition";

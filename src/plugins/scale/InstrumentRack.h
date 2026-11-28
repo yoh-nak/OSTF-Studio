@@ -117,6 +117,7 @@ public:
             return juce::Result::fail("Unable to restore the hosted instrument.");
         return install(type,bytes);
     }
+    std::atomic<bool> trackAudition{false};
     std::atomic<int> assignedPositionMs{0};
     std::atomic<bool> playingAssigned{false};
     void audition(const juce::var& notes, bool localOnly=false, int assignedDurationMs=0) {
@@ -164,7 +165,7 @@ public:
             for(int k=0;k<128;++k) if(sounding[size_t(k)]) previous.addEvent(juce::MidiMessage::noteOff(previewChannel,k),0);
             sounding={}; flush=false;
         }
-        lastExternal=external.load() && !auditionLocally;
+        lastExternal=trackAudition.load() || (external.load() && !auditionLocally);
         auto& destination=lastExternal ? previewOut : midi;
         const int count=audio.getNumSamples();
         while(cursor<sequence.size()) {
@@ -184,6 +185,7 @@ public:
         if(assignedEndSample && elapsed>=assignedEndSample) {
             assignedEndSample=0; playingAssigned.store(false);
         }
+        if (trackAudition.load()) midi.addEvents(previewOut,0,-1,0);
         if(child) {
             child->setPlayHead(owner.getPlayHead());
             const int channels=std::max(child->getTotalNumInputChannels(),child->getTotalNumOutputChannels());

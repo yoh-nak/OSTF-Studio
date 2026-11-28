@@ -100,6 +100,7 @@ struct SessionMix {
     }
     static juce::String instrumentSlot(std::size_t track) { return "instrument-" + juce::String(int(track) + 1); }
     juce::StringArray trackOrder;
+    std::map<juce::String,juce::var> trackTools; // Studio production extension, keyed by source track ID.
     struct MidiRoute { int channel = 1; std::optional<std::size_t> destination; };
     std::vector<ChannelMix> tracks;
     std::vector<MidiRoute> midiRoutes;

@@ -3,6 +3,10 @@
 #include "core/MidiGeneratorPattern.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
+// A scan hint only. Insertion also queries the live component interface.
+inline bool advertisesTrackTool(const juce::PluginDescription& plugin) {
+    return plugin.pluginFormatName == "VST3" && juce::StringArray::fromTokens(plugin.category,"|",{}).contains("OstfTool");
+}
 inline bool isOstfGenerator(const juce::PluginDescription& plugin) {
     return plugin.pluginFormatName == "VST3" && plugin.name == ostfstudio::midiGeneratorName
         && (plugin.manufacturerName == "OSTF Studio" || plugin.manufacturerName == "OSTF");

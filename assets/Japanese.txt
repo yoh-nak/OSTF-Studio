@@ -1,4 +1,9 @@
 language: Japanese
+"OSTF Tools" = "OSTFツール"
+"Add OSTF tool" = "OSTFツールを追加"
+"Add or open OSTF track tools" = "このトラックのOSTFツールを追加・編集"
+"Scan VST3 in the plug-in browser" = "プラグインブラウザーでVST3をスキャンしてください"
+"This VST3 does not support the track tool interface." = "このVST3はトラックのOSTFツールに対応していません。"
 "Warp" = "ワープ"
 "Link aligned stems" = "整列したステムのワープをリンク"
 "Apply warp changes to aligned clips on other tracks with the same length and warp map" = "同じ位置・長さ・ワープ設定の他トラックのクリップにもワープを適用します"

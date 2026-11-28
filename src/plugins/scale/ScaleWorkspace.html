@@ -557,6 +557,7 @@ body.sidebar-resizing,body.sidebar-resizing * {cursor:col-resize!important;user-
 #auditionMessage{color:var(--accent);overflow-wrap:anywhere}
 #hostTools button:disabled{opacity:.62;cursor:default}
 #studioInstrumentPicker{max-width:min(100%,340px);overflow:hidden;text-overflow:ellipsis}
+body.track-tool #studioInstrumentPicker,body.track-tool #hostInstrumentEditor,body.track-tool #hostAudition{display:none}
 #hostLanguage{padding:4px 6px;gap:8px}
 #hostLanguage label{cursor:pointer;display:inline-flex;gap:3px;align-items:center}
 #hostLanguage input{margin:0;accent-color:var(--accent)}
@@ -2748,7 +2749,7 @@ function showStudioInput(){
   key.classList.toggle('input-held',Boolean(studioHeldNotes&(1<<(Number(key.dataset.pitch)%12))));
  }
  const instrument=studioInstrument||languageText('Reference tone','基準音');
- studioPreviewRoute=studioExternal?languageText('Host MIDI output · Ch 1','ホストMIDI出力 · Ch 1'):instrument;
+ studioPreviewRoute=document.body.classList.contains('track-tool')?languageText('Track instrument','トラックの音源'):studioExternal?languageText('Host MIDI output · Ch 1','ホストMIDI出力 · Ch 1'):instrument;
  const picker=$('studioInstrumentPicker');
  picker.querySelector('.tool-value').textContent=instrument;
  picker.setAttribute('aria-description',languageText('Choose the audition instrument. Current sound: ','試聴音源を選びます。使用中の音源：')+instrument);
@@ -3725,6 +3726,7 @@ if(window.__JUCE__?.backend){
   if(!host.assignedScope&&!$('stopAssigned').disabled)
    auditionStatus(languageText('Scale audition ended.','スケールの試聴が終了しました。'));
   assignedControls(host.assignedScope);
+  document.body.classList.toggle('track-tool',Boolean(host.tool));
   $('hostInstrumentEditor').disabled=!host.instrument;
   $('hostPreviewOut').checked=host.preview;
   $('hostThru').checked=host.thru;

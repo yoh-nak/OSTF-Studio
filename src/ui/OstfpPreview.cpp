@@ -1012,6 +1012,8 @@ juce::var productionMix(const juce::var& score, const SessionMix& mix, const Pan
             for (const auto& id : mix.trackEffects[index]) fx.add(id);
             local.getDynamicObject()->setProperty("effects", fx);
         }
+        if (const auto tools=mix.trackTools.find(id); tools!=mix.trackTools.end())
+            local.getDynamicObject()->setProperty("tools",tools->second);
         if (isVoicing) voicingRoute = local;
         else routes.add(std::move(local));
     }
@@ -1228,6 +1230,7 @@ SessionMix readMix(const juce::var& score, const juce::var& production, PanAutom
         require(i >= 0 && midiChannel >= 1 && midiChannel <= 16, "Invalid OSTFP MIDI route");
         const auto index = static_cast<std::size_t>(i);
         readEffects(route["effects"], mix.trackEffects[index]);
+        if (route["tools"].isArray()) mix.trackTools[route["trackId"].toString()] = route["tools"];
         mix.audioTracks[index] = static_cast<bool>(route["audioTrack"]);
         if (mix.audioTracks[index]) {
             auto first = integer(route.getProperty("inputFirstChannel", -1));
