@@ -242,6 +242,20 @@ int checkPianoEdits(const juce::File& fixture) {
         };
         if (batch.size() != 4 || onset("mid") != 20 || onset("unison") != 20 || onset("high") != 39
             || onset("short") != 41 || onset("other") != -1) return 70;
+        {
+            PianoNoteGrid phrase;
+            phrase.editable = true;
+            phrase.quarter = 120;
+            phrase.notes = {{0,20,60,84,true,"a",false,"clip"}, {0,24,64,71,true,"b",false,"clip"},
+                            {72,90,60,78,true,"unselected",false,"clip"}, {120,148,67,80,true,"last",false,"clip"},
+                            {48,64,59,80,true,"other",false,"another-clip"}};
+            phrase.selection = {"a","b","last","other"};
+            std::vector<NoteEdit> result;
+            phrase.commit = [&](const auto& edits) { result = edits; };
+            phrase.connectSelection();
+            if (result.size()!=2 || result[0].note.id!="a" || result[0].note.endTick!=72
+                || result[1].note.id!="b" || result[1].note.endTick!=120 || phrase.selection.size()!=4) return 137;
+        }
         editor.strumSelection(PianoNoteGrid::Stroke::highFirst, 12);
         if (onset("high") != -1 || onset("mid") != 6 || onset("low") != 12) return 71;
         editor.percussion = true;

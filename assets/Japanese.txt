@@ -1424,3 +1424,6 @@ countries: jp
 "This variation crosses a clip boundary. Use a gap or generate another variation." = "変奏案がクリップの境界をまたいでいます。空き区間への配置を選ぶか、別の案を生成してください。"
 "Placed at the cursor." = "カーソル位置に変奏案を配置しました。"
 "New take created. The adopted take is unchanged." = "同じ位置に別テイクを作成しました。採用中のテイクはそのままです。"
+
+"Legato" = "レガート"
+"Connect selected notes within the same clip, up to four quarter notes apart." = "同じクリップ内で、四分音符4つ分以内の選択ノートをつなぎます。"

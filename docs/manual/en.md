@@ -155,6 +155,10 @@ Open **Mixer** to see the track instruments, inserts, sends, output routing and 
 
 ![Studio mixer with the track faders, sends and output meters](../images/mixer.png)
 
+**Windows development build.** The arrangement shows a knob and number for each configured return. Match the number to the mixer return strip to see its name and the send percentage. Each mixer track has separate full-width input and output selectors. MIDI Capture sits below the routes on MIDI tracks.
+
+![Full-width input and output selectors, with MIDI Capture below](../images/mixer-routing.png)
+
 Open **Details** beside the song information strip to edit the song and its credits. Print preview lets you select which of the stored credits to display.
 
 ![Song information and credit settings](../images/song-settings.png)

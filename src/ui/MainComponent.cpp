@@ -453,7 +453,7 @@ public:
         addAndMakeVisible(sends_);
         output_.addItem(mixer.outputName(0), 1);
         for (std::size_t i = 0; i < mixer.routing().busCount; ++i)
-            output_.addItem(mixer.outputName(ostfstudio::busOutput(i)), static_cast<int>(i + 2));
+            output_.addItem(mixer.numberedOutputName(ostfstudio::busOutput(i)), static_cast<int>(i + 2));
         output_.setSelectedId(channel.outputBus + 2);
         for (auto* slider : {&volume_, &pan_}) {
             slider->setSliderStyle(juce::Slider::LinearHorizontal);
@@ -9145,7 +9145,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
             ViewButton::drawIcon(g,i == 0 ? ViewButton::Icon::outputs : ostfstudio::isReturnOutput(i) ? ViewButton::Icon::send : ViewButton::Icon::bus,
                                  float(row.getX()+5),float(row.getY()+3));
-            g.drawFittedText(mixer_.outputName(i), row.withTrimmedLeft(24).withWidth(trackNameWidth-24).withHeight(std::min(34, row.getHeight())).reduced(5, 0),
+            g.drawFittedText(mixer_.numberedOutputName(i), row.withTrimmedLeft(24).withWidth(trackNameWidth-24).withHeight(std::min(34, row.getHeight())).reduced(5, 0),
                              juce::Justification::centredLeft, 1);
             g.setColour(juce::Colour(muted));
             g.drawFittedText(i == 0 ? mixer_.masterDestination() : TRANS("To Master"), row.withTrimmedLeft(trackHeaderWidth).reduced(8, 0),

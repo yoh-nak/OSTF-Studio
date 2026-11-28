@@ -15,6 +15,12 @@ int main() {
     namespace pat=ostfstudio::tools::pattern;
     check(pat::chord(60,{1,1,0})==std::vector<int>({51,55}), "minor first inversion under a held root");
     check(pat::chord(124,{0,0,0}).empty(), "chord respects MIDI pitch ceiling");
+    std::vector<pat::ArpStep> steps;
+    check(pat::arpeggiate(100,580,3,480,{2,4,50},8,steps) && steps.size()==4
+        && steps[0].voice==0 && steps[2].voice==2 && steps[3].voice==1 && steps.back().end==520, "gated up-down arpeggio");
+    check(pat::arpeggiate(100,210,3,480,{1,4,80},8,steps) && steps.empty(), "short chord preserved");
+    check(!pat::arpeggiate(0,2000,2,480,{0,4,85},2,steps), "arpeggio edit budget");
+    check(pat::legatoEnd(40,90,520,480,{1,4,0})==472 && pat::legatoEnd(40,90,2500,480,{0,4,0})==90, "legato gate and gap limit");
     const auto hits=pat::rhythm(1440,2880,{12,5,64});
     check(hits.size()==5 && hits.front().at==1440 && hits.back().end<=2880 &&
           hits.front().velocity>hits.back().velocity, "five pulses in a three-beat bar");

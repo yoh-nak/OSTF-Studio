@@ -12,6 +12,12 @@ constexpr auto capability = chordNotes;
 #elif OSTF_RhythmGenerator
 constexpr auto kind = pattern::Kind::rhythm;
 constexpr auto capability = rhythmNotes;
+#elif OSTF_Arpeggiator
+constexpr auto kind = pattern::Kind::arpeggio;
+constexpr auto capability = arpeggioNotes;
+#elif OSTF_Legato
+constexpr auto kind = pattern::Kind::legato;
+constexpr auto capability = legatoNotes;
 #else
 constexpr auto kind = pattern::Kind::quantize;
 constexpr auto capability = quantizeNotes;
@@ -54,6 +60,14 @@ public:
       setup(0, toolText("Hits per bar", "小節内の打数"), 1, values.choice,
             values.amount);
       setup(1, toolText("MIDI pitch", "MIDI音高"), 0, 127, values.extra);
+    } else if constexpr (kind == pattern::Kind::arpeggio) {
+      choices.setItems({{0, toolText("Up", "上行")}, {1, toolText("Down", "下行")},
+                        {2, toolText("Up / Down", "往復")}});
+      setup(0, toolText("Steps per quarter", "四分音符の分割数"), 1, 8, values.amount);
+      setup(1, toolText("Gate (%)", "ゲート（%）"), 5, 100, values.extra);
+    } else if constexpr (kind == pattern::Kind::legato) {
+      choices.setItems({{0, "100%"}, {1, "90%"}, {2, "75%"}});
+      setup(0, toolText("Max gap (quarters)", "最大間隔（四分音符）"), 1, 16, values.amount);
     } else {
       choices.setItems(
           {{0, "1/4"}, {1, "1/8"}, {2, "1/16"}, {3, "1/8 T"}, {4, "1/16 T"}});
@@ -176,16 +190,24 @@ public:
     } else {
       g.setColour(Colour(0xffb9cbd2));
       g.drawFittedText(
-          kind == pattern::Kind::rhythm
-              ? toolText("Place the cursor in the destination bar.",
-                         "配置する小節にカーソルを置いてください。")
-              : toolText("Select notes in the track’s piano roll.",
-                         "トラックのピアノロールでノートを選んでください。"),
+          emptyMessage(),
           area, Justification::centred, 2);
     }
   }
 
 private:
+  String emptyMessage() const {
+    if (snapshot.hasProperty("error")) return snapshot["error"].toString();
+    if constexpr (kind == pattern::Kind::rhythm)
+      return toolText("This bar already contains the requested hits.", "この小節には指定した打点があります。");
+    if (int(snapshot["selected"]) == 0)
+      return toolText("Select notes in the piano roll, then read the selection.", "ピアノロールでノートを選び、「選択を取得」を押してください。");
+    if constexpr (kind == pattern::Kind::arpeggio)
+      return toolText("Select simultaneous notes long enough for a full cycle.", "1巡できる長さの和音を選択してください。");
+    if constexpr (kind == pattern::Kind::legato)
+      return toolText("Select consecutive notes in one clip within the maximum gap.", "同じクリップで最大間隔以内に続くノートを選択してください。");
+    return toolText("The selection already matches these settings.", "選択したノートはすでにこの設定に一致しています。");
+  }
   PatternProcessor &proc;
   pattern::Settings values = pattern::defaults(kind);
   var snapshot;

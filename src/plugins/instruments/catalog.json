@@ -25,6 +25,8 @@
   {"type":"ChordTrigger","name":"OSTF Chord Trigger","code":"Ocg1","installerGroup":"composition","requiresStudio":true},
   {"type":"RhythmGenerator","name":"OSTF Rhythm Generator","code":"Org1","installerGroup":"composition","requiresStudio":true},
   {"type":"Quantize","name":"OSTF Quantize","code":"Oqz1","installerGroup":"composition","requiresStudio":true},
+  {"type":"Arpeggiator","name":"OSTF Arpeggiator","code":"Oap1","installerGroup":"composition","requiresStudio":true},
+  {"type":"Legato","name":"OSTF Legato","code":"Olg1","installerGroup":"composition","requiresStudio":true},
   {"type":"MotifExpander","name":"OSTF Motif Expander","code":"Ome1","installerGroup":"composition","requiresStudio":true},
   {"type":"NoteSplit","name":"OSTF Note Split","code":"Ons1","installerGroup":"composition","requiresStudio":true},
   {"type":"GuitarVoicer","name":"OSTF Guitar Voicer","code":"Ogv1","installerGroup":"composition","requiresStudio":true},

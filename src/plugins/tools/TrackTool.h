@@ -28,7 +28,8 @@ inline constexpr Steinberg::TUID sectionToolId = INLINE_UID(0xe9ce6ae1,0x9aa94dd
 inline constexpr unsigned guitarNotes=4;
 inline constexpr unsigned splitNotes=8, globalScope=16, audioScope=32, motifNotes=64, voicingScope=128;
 inline constexpr unsigned chordNotes=256, rhythmNotes=512, quantizeNotes=1024;
-inline constexpr unsigned patternTools=chordNotes|rhythmNotes|quantizeNotes;
+inline constexpr unsigned arpeggioNotes=2048, legatoNotes=4096;
+inline constexpr unsigned patternTools=chordNotes|rhythmNotes|quantizeNotes|arpeggioNotes|legatoNotes;
 using SectionReply=void (PLUGIN_API *)(void*,const char*);
 struct SectionHost {
     void* context{};

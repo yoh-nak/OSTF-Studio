@@ -7,7 +7,7 @@
 
 namespace ostfstudio::tools::pattern {
 using Tick = std::int64_t;
-enum class Kind { chord, rhythm, quantize };
+enum class Kind { chord, rhythm, quantize, arpeggio, legato };
 struct Settings {
   int choice, amount, extra;
 };
@@ -16,6 +16,8 @@ constexpr Settings defaults(Kind kind) {
     return {0, 0, 0};
   if (kind == Kind::rhythm)
     return {16, 5, 60};
+  if (kind == Kind::arpeggio) return {0, 4, 85};
+  if (kind == Kind::legato) return {0, 4, 0};
   return {2, 100, 0};
 }
 inline bool valid(Kind kind, Settings s) {
@@ -25,6 +27,11 @@ inline bool valid(Kind kind, Settings s) {
   if (kind == Kind::rhythm)
     return s.choice >= 1 && s.choice <= 32 && s.amount >= 1 &&
            s.amount <= s.choice && s.extra >= 0 && s.extra <= 127;
+  if (kind == Kind::arpeggio)
+    return s.choice >= 0 && s.choice <= 2 && s.amount >= 1 && s.amount <= 8 &&
+           s.extra >= 5 && s.extra <= 100;
+  if (kind == Kind::legato)
+    return s.choice >= 0 && s.choice < 3 && s.amount >= 1 && s.amount <= 16 && s.extra == 0;
   return s.choice >= 0 && s.choice < 5 && s.amount >= 0 && s.amount <= 100 &&
          s.extra >= 0 && s.extra <= 50;
 }
@@ -63,6 +70,39 @@ inline std::vector<Pulse> rhythm(Tick start, Tick end, Settings s) {
   }
   return result;
 }
+// Gate the distance to the next selected onset. Keep rests beyond the chosen span.
+inline Tick legatoEnd(Tick start, Tick end, Tick next, int ppq, Settings s) {
+  constexpr int gate[] = {100, 90, 75};
+  const Tick gap = next - start;
+  if (gap <= 0 || gap > Tick(ppq) * s.amount) return end;
+  return start + std::max<Tick>(1, std::llround(double(gap) * gate[s.choice] / 100.));
+}
+
+struct ArpStep { int voice; Tick start, end; };
+// The first cycle must fit. This preserves every source voice in short chords.
+inline bool arpeggiate(Tick start, Tick end, int voices, int ppq, Settings s,
+                       size_t budget, std::vector<ArpStep>& steps) {
+  steps.clear();
+  if (voices < 2 || ppq < 1 || end <= start) return true;
+  const double width = std::max(1., double(ppq) / s.amount);
+  const auto boundary = [&](Tick i) { return start + Tick(std::llround(i * width)); };
+  if (boundary(voices - 1) >= end) return true;
+  for (Tick i = 0; boundary(i) < end; ++i) {
+    if (steps.size() >= budget) return false;
+    const auto at = boundary(i);
+    const auto span = std::min(end, boundary(i + 1)) - at;
+    int voice = int(i % voices);
+    if (s.choice == 1) voice = voices - 1 - voice;
+    if (s.choice == 2) {
+      const int period = 2 * (voices - 1);
+      const int phase = int(i % period);
+      voice = std::min(phase, period - phase);
+    }
+    steps.push_back({voice, at, at + std::max<Tick>(1, std::llround(double(span) * s.extra / 100.))});
+  }
+  return true;
+}
+
 // Rational positions prevent triplet drift with odd PPQ. Swing only delays the
 // odd subdivisions. Compare adjacent grid points after applying swing.
 inline Tick quantize(Tick at, Tick barStart, Tick barEnd, int ppq, Settings s) {

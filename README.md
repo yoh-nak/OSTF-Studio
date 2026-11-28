@@ -22,7 +22,7 @@ The release includes the standalone workstation and 41 VST3s. Choose Portable to
 
 ## In the development build
 
-The illustrated manual shows how to open a track’s wrench, reshape selected notes and audition a variation while keeping the original take. The gallery covers all 52 devices in the Windows development build. Use the track wrench to generate a bar of rhythm, turn roots into chords or quantize a performance. [Try the ORGAN drawbars](docs/plugins/workstations.en.md#super-knobber-organ). Set section dynamics and fine-tune a single bar in Velocity Shaper, or play the 119 factory sounds in [SUPER KNOBBER PIANO](docs/plugins/workstations.en.md#super-knobber-piano). [Try the track tools](docs/manual/en.md#track-tools) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+The illustrated manual shows how to open a track’s wrench, reshape selected notes and audition a variation while keeping the original take. The gallery covers all 54 devices in the Windows development build. Use the track wrench to generate a bar of rhythm, turn roots into chords, quantize a performance or arpeggiate a held chord. Use Legato in the piano roll to connect a phrase. [Try the ORGAN drawbars](docs/plugins/workstations.en.md#super-knobber-organ). Set section dynamics and fine-tune a single bar in Velocity Shaper, or play the 119 factory sounds in [SUPER KNOBBER PIANO](docs/plugins/workstations.en.md#super-knobber-piano). [Try the track tools](docs/manual/en.md#track-tools) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
 
 ## Feedback
 
@@ -102,7 +102,7 @@ Choose **OSTF Instrument Rack** as the track sound, then **+ Instrument layer** 
 
 Arm a MIDI track with R, play, and use Capture MIDI on its mixer strip or input menu. Stopped performances start at the edit cursor. During playback notes use the arrangement position. The IN selector is shared by the mixer and track header. Drop an instrument or effect from the browser onto the channel strip. The output selectors on Master and Cue offer physical channels and device settings.
 
-The transport, prompt guide and current vocal lyrics use black inset displays. Source track headers group the fader, pan and input controls above eight send slots. On narrow expanded headers the sends wrap when there is room for two rows. Each assigned return enables its corresponding send in the header and mixer.
+The transport, prompt guide and current vocal lyrics use black inset displays. Source track headers group the fader, pan and input controls above a compact row of numbered sends. Each assigned return enables its corresponding send in the header and mixer.
 
 **Paper Lantern Replies** displays its English lyrics in English and uses note-aligned katakana for the singer. Japanese verse text retains its original spelling.
 
@@ -118,7 +118,7 @@ The lead sheet and part score offer an A4 print preview with page navigation, ad
 
 Japanese long-vowel marks within one unit extend the vowel recording. With English dictionary input, the Japanese bank uses a closed sound and a short release for B, D and G. Connected recorded vowels align their glottal pulses as the voice changes syllable.
 
-The mixer pins the master on the far right. Independent white markers hold left and right peaks for 1.5 seconds. The headphone switch lights when Cue is active in the track header and mixer. Chord Voicing opens at 100 px and defaults to muted when the project has no saved voicing mix. Each source track has a pan knob and an independent named send knob for every return in both the expanded track header and the mixer. Buses and returns each support one to eight strips. Its two VU needles show the post-fader left and right signals, with a phase scope underneath. Source strips show one needle for mono and two for stereo. Bus, return and Cue meters follow their own signals. The master shows loudness, true peak, spectrum and phase alongside its stereo VUs. Click Instrument to open the instrument editor. Click FX to reopen the selected insert, or use its arrow to select another insert. A steady sine at −18 dBFS reads 0 VU.
+The mixer pins the master on the far right. Independent white markers hold left and right peaks for 1.5 seconds. The headphone switch lights when Cue is active in the track header and mixer. Chord Voicing opens at 100 px and defaults to muted when the project has no saved voicing mix. Each source track has a pan knob and one numbered send per configured return. The mixer shows each destination name and its editable send percentage. Buses and returns each support one to eight strips. Its two VU needles show the post-fader left and right signals, with a phase scope underneath. Source strips show one needle for mono and two for stereo. Bus, return and Cue meters follow their own signals. The master shows loudness, true peak, spectrum and phase alongside its stereo VUs. Click Instrument to open the instrument editor. Click FX to reopen the selected insert, or use its arrow to select another insert. A steady sine at −18 dBFS reads 0 VU.
 
 During playback and seeking, each vocal part shows the current chord’s written lyric beside its lyric lanes. The pronunciation lane follows individual notes.
 

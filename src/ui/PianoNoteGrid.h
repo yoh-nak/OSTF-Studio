@@ -1,5 +1,6 @@
 #pragma once
 #include "ui/TimelinePan.h"
+#include "plugins/tools/MidiPattern.h"
 
 #include "ui/OstfpPreview.h"
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -71,6 +72,44 @@ public:
             const double position = to > from ? double(note.startTick - from) / (to - from) : 0.0;
             note.velocity = std::clamp(juce::roundToInt(first + (last - first) * position), 1, 127);
         });
+    }
+
+    std::vector<Edit> legatoChanges(ostfstudio::tools::pattern::Settings settings) const {
+        std::vector<Edit> result;
+        if (!editable || percussion) return result;
+        std::map<juce::String, std::set<juce::int64>> onsets;
+        std::map<std::pair<juce::String,int>, std::set<juce::int64>> retriggers;
+        for (const auto& n : notes) {
+            retriggers[{n.clipId,n.pitch}].insert(n.startTick);
+            if (selection.contains(n.id) && acceptsOnset(n.startTick))
+                onsets[n.clipId].insert(n.startTick);
+        }
+        for (auto n : notes) {
+            if (!selection.contains(n.id) || !acceptsOnset(n.startTick) || n.fixedTrigger) continue;
+            const auto& starts = onsets.at(n.clipId);
+            const auto next = starts.upper_bound(n.startTick);
+            if (next == starts.end()) continue;
+            const auto end = ostfstudio::tools::pattern::legatoEnd(n.startTick, n.endTick, *next, int(quarter), settings);
+            if (end == n.endTick) continue;
+            const auto& samePitch = retriggers.at({n.clipId,n.pitch});
+            const auto retrigger = samePitch.upper_bound(n.startTick);
+            const auto limit = retrigger == samePitch.end() ? end : std::min<juce::int64>(end, *retrigger);
+            if (limit != n.endTick) {
+                n.endTick = limit;
+                result.push_back({Edit::change, n});
+            }
+        }
+        return result;
+    }
+    void connectSelection() {
+        if (!commit) return;
+        const auto changes = legatoChanges(ostfstudio::tools::pattern::defaults(ostfstudio::tools::pattern::Kind::legato));
+        if (changes.empty()) return;
+        const auto selected = selection;
+        commit(changes);
+        selection = selected;
+        if (selectionChanged) selectionChanged();
+        repaint();
     }
 
     void splitIntoTriplets() {

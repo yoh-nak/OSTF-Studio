@@ -28,6 +28,17 @@ struct Fixture {
     if (capability == rhythmNotes) {
       for (auto pulse : pattern::rhythm(0, 1920, settings))
         add(pulse.at, pulse.end, settings.extra, pulse.at);
+    } else if (capability == arpeggioNotes) {
+      std::vector<pattern::ArpStep> steps;
+      pattern::arpeggiate(0, 1920, 3, 480, settings, 8192, steps);
+      constexpr int pitches[]{60,64,67};
+      for (const auto& step : steps) add(step.start,step.end,pitches[step.voice],0);
+    } else if (capability == legatoNotes) {
+      constexpr int pitches[]{60,62,64,67};
+      for (int i=0;i<4;++i) {
+        const auto at=i*480;
+        add(at,pattern::legatoEnd(at,at+120,at+480,480,settings),pitches[i],at);
+      }
     } else {
       constexpr int roots[]{60, 65, 67, 62};
       for (int i = 0; i < 4; ++i) {

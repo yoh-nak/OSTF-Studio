@@ -483,9 +483,13 @@ private:
         studio.vocalLane_.entrance.onClick();
         if (studio.cursorTick_ != project.pitchedNotes[lead].front().startTick || studio.cursorTick_/project.ticksPerBar != 4) return 5;
         const auto* slots=studio.trackControls_[lead]->sends.getViewedComponent();
-        if (!slots || slots->getNumChildComponents()!=int(ostfstudio::maxMixerReturns)) return 28;
+        if (!slots || slots->getNumChildComponents()!=int(studio.mixer_.returnCount())) return 28;
         for(int i=0;i<slots->getNumChildComponents();++i)
-            if(slots->getChildComponent(i)->isEnabled() != (size_t(i)<studio.mixer_.returnCount())) return 28;
+            {
+                auto* slot = slots->getChildComponent(i);
+                auto* number = dynamic_cast<juce::Label*>(slot->findChildWithID("sendNumber"));
+                if (!number || number->getText() != juce::String(i + 1)) return 28;
+            }
         const auto previewDir=juce::SystemStats::getEnvironmentVariable("OSTF_TRACK_HEADER_PREVIEWS",{});
         if(previewDir.isNotEmpty()) {
             const auto audio=std::find(project.trackKinds.begin(),project.trackKinds.end(),ostfstudio::TrackKind::audio);
@@ -1029,11 +1033,17 @@ private:
                 <<" at "<<restoredValue<<" (saved "<<savedValue<<")\n";
             return 45;
         }
-        for (const auto* device:{"OSTF Chord Trigger","OSTF Rhythm Generator","OSTF Quantize"}) {
+        for (const auto* device:{"OSTF Chord Trigger","OSTF Rhythm Generator","OSTF Quantize","OSTF Arpeggiator","OSTF Legato"}) {
             const juce::String name=device;
             const bool rhythm=name.endsWith("Generator"), quantize=name.endsWith("Quantize");
             const auto type=typeFor(name);
             if (!type) return 201;
+            const bool arp=name.endsWith("Arpeggiator"), legato=name.endsWith("Legato");
+            if (arp) studio.applyNoteGesture({{ostfstudio::NoteEdit::insert,{0,quarter,67,79}}});
+            if (legato) {
+                auto shorter=grid.notes.front(); shorter.endTick=shorter.startTick+quarter/2;
+                studio.applyNoteGesture({{ostfstudio::NoteEdit::change,shorter}});
+            }
             if (quantize) {
                 auto shifted=grid.notes.front();
                 shifted.startTick+=quarter/10; shifted.endTick+=quarter/10;
@@ -1046,9 +1056,9 @@ private:
             if (row.toolSlots.size()!=3 || !row.toolSlots.back()->sectionRequest) return 202;
             auto& slot=*row.toolSlots.back();
             auto request=juce::JSON::parse(R"({"action":"patternPreview","section":"selected"})");
-            request.getDynamicObject()->setProperty("settings",juce::JSON::parse(rhythm?"[16,5,62]":quantize?"[2,100,0]":"[1,0,0]"));
+            request.getDynamicObject()->setProperty("settings",juce::JSON::parse(rhythm?"[16,5,62]":arp?"[0,4,88]":legato?"[0,4,0]":quantize?"[2,100,0]":"[1,0,0]"));
             const auto preview=slot.sectionRequest(request);
-            if (int(preview["count"])!=(rhythm?5:quantize?1:4) || saved!=studio.project_->sourceScore) {
+            if (int(preview["count"])!=(rhythm?5:(quantize || legato)?1:4) || saved!=studio.project_->sourceScore) {
                 std::cerr<<name<<" preview: "<<juce::JSON::toString(preview);return 203;
             }
             request.getDynamicObject()->setProperty("action","patternApply");
@@ -1061,7 +1071,7 @@ private:
             studio.undoPianoEdit(false);
             if (saved!=studio.project_->sourceScore) return 209;
             row.toolSlots.pop_back();
-            if (quantize) studio.undoPianoEdit(false);
+            if (quantize || arp || legato) studio.undoPianoEdit(false);
         }
         auto splitter=typeFor("OSTF Note Split");
         if (!splitter) return 120;
@@ -2280,6 +2290,17 @@ int checkTrackView(const juce::File& fixture) {
     auto* mixIn = findControl<juce::TextButton>(main,tracks->getText()+" mixer input");
     auto* capture = findControl<juce::TextButton>(main,tracks->getText()+" capture MIDI");
     if (!mixIn || !mixIn->getButtonText().startsWith("IN") || !capture || capture->isEnabled()) return 260;
+    auto* mixOut = findControl<juce::ComboBox>(main, tracks->getText() + " output");
+    if (!mixOut || mixIn->getWidth() < 200 || mixIn->getHeight() < 26
+        || mixOut->getBounds().getX() != mixIn->getX() || mixOut->getWidth() != mixIn->getWidth()
+        || mixOut->getHeight() != mixIn->getHeight() || capture->getY() < mixOut->getBottom()) return 260;
+    if (const auto path=juce::SystemStats::getEnvironmentVariable("OSTF_MIXER_ROUTE_PNG",{}); path.isNotEmpty()) {
+        auto* strip=mixIn->getParentComponent();
+        const auto crop=strip->getLocalBounds().withBottom(capture->getBottom()+4);
+        juce::FileOutputStream out{juce::File(path)};
+        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+            || !juce::PNGImageFormat().writeImageToStream(strip->createComponentSnapshot(crop,true,1.5f),out)) return 260;
+    }
     {
         ostfstudio::MidiPerformanceBuffer recent;
         recent.push({1.,-1,1,60,1,85}); recent.push({1.25,-1,1,60,1,0});
@@ -2498,7 +2519,7 @@ int checkTrackView(const juce::File& fixture) {
     if (!firstAudio || !copiedAudio || copiedAudio->getY() - firstAudio->getY() != copiedAudio->height()) return 108;
     for (int i = audioToggles.size(); --i >= 0;) model.menuItemSelected(audioToggles[i], 1);
     if (!click("Add bus track") || !click("Add return track")) return 36;
-    const auto* busC = findControl<TrackRowSize>(main, "Bus C track height");
+    const auto* busC = findControl<TrackRowSize>(main, "Bus 3 track height");
     const auto* return2 = findControl<TrackRowSize>(main, "Return 2 track height");
     if (!busC || !busC->isVisible() || !return2 || !return2->isVisible()) return 37;
     auto& desktop = juce::Desktop::getInstance();
@@ -2753,8 +2774,8 @@ int checkTrackView(const juce::File& fixture) {
     master->mouseDrag(pointer(*master, 55));
     if (!master->expanded() || !guitar->expanded()) return 10;
 
-    auto* busA = findControl<TrackRowSize>(main, "Bus A track height");
-    auto* busB = findControl<TrackRowSize>(main, "Bus B track height");
+    auto* busA = findControl<TrackRowSize>(main, "Bus 1 track height");
+    auto* busB = findControl<TrackRowSize>(main, "Bus 2 track height");
     auto* drums = findControl<TrackRowSize>(main, "Drums track height");
     if (!busA || !busB || !drums || !choose(TRANS("Output tracks"))) return 19;
     if (height->getTextFromValue(height->getValue()) != TRANS("Mixed")) return 20;

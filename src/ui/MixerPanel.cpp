@@ -145,7 +145,7 @@ void MixerPanel::Strip::resized() {
     updatePluginButtons();
     selectEffect.setBounds(slots.removeFromRight(28));
     effect.setBounds(slots);
-    if (hardware.isVisible()) hardware.setBounds(area.removeFromTop(22).reduced(0,1));
+    if (hardware.isVisible()) hardware.setBounds(area.removeFromTop(32).reduced(1, 2));
     if (isMaster) {
         auto outputSection = area.removeFromRight(std::clamp(area.getWidth()/5,82,112));
         auto faderColumn = outputSection.withTrimmedRight(40);
@@ -158,18 +158,20 @@ void MixerPanel::Strip::resized() {
         return;
     }
     if (isTrack) {
-        if (input.isVisible()) {
-            auto row = area.removeFromTop(22).reduced(0,1);
-            if (capture.isVisible()) capture.setBounds(row.removeFromRight(83).withTrimmedLeft(2));
-            if (lamp.isVisible()) lamp.setBounds(row.removeFromLeft(14));
-            if (inputGain.isVisible()) {
-                auto trim = area.removeFromTop(34);
-                inputGain.setBounds(trim.removeFromLeft(98));
-                inputMeter.setBounds(trim.reduced(4,10));
-            }
-            input.setBounds(row);
+        // Give both routes the full strip width, even when MIDI capture is available.
+        auto routeRow = [&area] { return area.removeFromTop(32).reduced(1, 2); };
+        if (input.isVisible()) input.setBounds(routeRow());
+        output.setBounds(routeRow());
+        if (capture.isVisible()) {
+            auto row = area.removeFromTop(25).reduced(1, 1);
+            lamp.setBounds(row.removeFromLeft(18));
+            capture.setBounds(row);
         }
-        output.setBounds(area.removeFromTop(21).reduced(0, 1));
+        if (inputGain.isVisible()) {
+            auto trim = area.removeFromTop(34);
+            inputGain.setBounds(trim.removeFromLeft(98));
+            inputMeter.setBounds(trim.reduced(4, 10));
+        }
         auto switches = area.removeFromBottom(21);
         mute.setBounds(switches.removeFromLeft(switches.getWidth() / (arm.isVisible() ? 4 : 3)));
         solo.setBounds(switches.removeFromLeft(switches.getWidth() / (arm.isVisible() ? 3 : 2)));
@@ -487,7 +489,7 @@ void MixerPanel::setTracks(const ostfstudio::OstfpPreview& project) {
 }
 
 juce::String MixerPanel::busName(std::size_t index) {
-    return TRANS("Bus ") + juce::String::charToString(static_cast<juce::juce_wchar>('A' + index));
+    return TRANS("Bus ") + juce::String(int(index + 1));
 }
 
 juce::String MixerPanel::outputName(std::size_t slot) const {
@@ -495,6 +497,15 @@ juce::String MixerPanel::outputName(std::size_t slot) const {
     if (slot == 0) return TRANS("Master");
     if (ostfstudio::isReturnOutput(slot)) return TRANS("Return ") + juce::String(static_cast<int>(ostfstudio::outputReturnIndex(slot) + 1));
     return busName(ostfstudio::outputBusIndex(slot));
+}
+
+juce::String MixerPanel::numberedOutputName(std::size_t slot) const {
+    const auto name = outputName(slot);
+    if (slot == 0 || outputNames_[slot].isEmpty()) return name;
+    const auto number = ostfstudio::isReturnOutput(slot)
+        ? TRANS("Return ") + juce::String(int(ostfstudio::outputReturnIndex(slot) + 1))
+        : busName(ostfstudio::outputBusIndex(slot));
+    return name == number ? name : number + " / " + name;
 }
 
 void MixerPanel::renameOutput(std::size_t slot, const juce::String& name) {
@@ -505,12 +516,18 @@ void MixerPanel::renameOutput(std::size_t slot, const juce::String& name) {
     auto* strip = slot == 0 ? master_.get() : send ? returns_[ostfstudio::outputReturnIndex(slot)].get()
                                                   : buses_[ostfstudio::outputBusIndex(slot)].get();
     strip->name.setText(label, juce::dontSendNotification);
+    if (slot != 0) {
+        const auto number = send ? TRANS("Return ") + juce::String(int(ostfstudio::outputReturnIndex(slot) + 1))
+                                 : busName(ostfstudio::outputBusIndex(slot));
+        const auto group = send ? TRANS("RETURN") : TRANS("BUS");
+        strip->classification.setText(label == number ? group : number, juce::dontSendNotification);
+    }
     if (send) { updateReturnOptions(); return; }
     for (auto& track : strips_) {
         auto& selector = track->output;
         const auto id = slot == 0 ? 1 : static_cast<int>(ostfstudio::outputBusIndex(slot) + 2);
         const bool selected = selector.getSelectedId() == id;
-        selector.changeItemText(id, TRANS("Out: ") + label);
+        selector.changeItemText(id, TRANS("Out: ") + numberedOutputName(slot));
         if (selected) selector.setSelectedId(id, juce::dontSendNotification);
     }
 }
@@ -571,7 +588,9 @@ void MixerPanel::updateReturnOptions() {
             const auto label = TRANS("Send: ") + destination;
             send->setEnabled(active);
             send->setAlpha(active ? 1.0f : 0.42f);
-            send->name.setText(destination, juce::dontSendNotification);
+            const auto numbered = active && outputNames_[ostfstudio::returnOutput(r)].isNotEmpty()
+                ? juce::String(int(r + 1)) + " " + destination : destination;
+            send->name.setText(numbered, juce::dontSendNotification);
             send->name.setTooltip(label);
             send->knob.setName(strip.name.getText() + " / " + label);
             send->knob.setTitle(send->knob.getName());

@@ -192,3 +192,19 @@ MIDIまたはドラムトラックで、作りたい小節にカーソルを置�
 **GM / Core → GM 017 Drawbar Organ** を選び、16′と8′のドローバーを手前に引いて低い倍音を加えます。和音を伸ばしたまま **Rotary Mix** と **Rotary Speed** を動かし、ロック、教会、リードの各プリセットとも聴き比べられます。元のv1.0から40分類・242音色を収録した3音ポリの音源です。エフェクト、MIDI CC割り当て、2倍オーバーサンプリングの操作はLEADと共通です。
 
 ![SUPER KNOBBER ORGAN](../images/plugins/super-knobber-organ.png)
+
+## OSTF Arpeggiator
+
+**Windows開発版**
+
+同じクリップで同時に鳴る音を選びます。上行・下行・往復から方向を選び、四分音符の分割数とゲートを設定して「適用」を押します。一番短い音の終わりまでパターンが繰り返されます。1巡できない短い和音や歌詞の付いた和音はそのまま残ります。
+
+![OSTF Arpeggiator](../images/plugins/ostf-arpeggiator.png)
+
+## OSTF Legato
+
+**Windows開発版**
+
+フレーズを選び、次の音までの長さを100%、90%、75%から選びます。つなぐ間隔の上限は四分音符単位です。各クリップで最後に選んだ音は元の長さを保ちます。100%・四分音符4つ分までなら、ピアノロールの「レガート」でも同じ編集ができます。
+
+![OSTF Legato](../images/plugins/ostf-legato.png)

@@ -190,3 +190,19 @@ Select pitched or drum notes and choose a straight or triplet grid. **Strength**
 Select **GM / Core → GM 017 Drawbar Organ**. Pull the 16-foot and 8-foot drawbars toward you to bring out the lower harmonics, then raise Rotary Mix and change Rotary Speed while holding a chord. Compare the rock, church and reed programs. The v1.0 factory bank contains 242 programs in 40 categories. The three-voice instrument shares LEAD’s effects, MIDI CC Learn and 2× quality switch.
 
 ![SUPER KNOBBER ORGAN](../images/plugins/super-knobber-organ.png)
+
+## OSTF Arpeggiator
+
+**Windows development preview**
+
+Select simultaneous notes in one clip. Choose Up, Down or Up / Down, set the number of steps per quarter and the gate, then press Apply. The pattern repeats until the shortest selected note ends. Chords too short for one pass and chords with lyrics are skipped.
+
+![OSTF Arpeggiator](../images/plugins/ostf-arpeggiator.png)
+
+## OSTF Legato
+
+**Windows development preview**
+
+Select a phrase, choose 100%, 90% or 75%, then set the largest interval to connect in quarter notes. The last selected onset in each clip keeps its release. For a quick 100% connection with a four-quarter limit, press Legato in the piano-roll inspector.
+
+![OSTF Legato](../images/plugins/ostf-legato.png)

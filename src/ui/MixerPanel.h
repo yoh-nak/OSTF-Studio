@@ -16,6 +16,7 @@ public:
     void addBus();
     void setAddOutputAvailability(bool canAddBus, bool canAddReturn);
     juce::String outputName(std::size_t slot) const;
+    juce::String numberedOutputName(std::size_t slot) const;
     void renameOutput(std::size_t slot, const juce::String& name);
     static juce::String busName(std::size_t index);
     void setTracks(const ostfstudio::OstfpPreview& project);

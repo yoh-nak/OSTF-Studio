@@ -63,6 +63,11 @@ public:
         };
         addAndMakeVisible(pencil);
         addAndMakeVisible(triplets);
+        addAndMakeVisible(legato);
+        legato.setButtonText(TRANS("Legato"));
+        legato.setComponentID("legato-selection");
+        legato.setTooltip(TRANS("Connect selected notes within the same clip, up to four quarter notes apart."));
+        legato.onClick = [&grid] { grid.connectSelection(); };
         addAndMakeVisible(direction);
         addAndMakeVisible(strum);
         quantize.onClick = [this, &grid] { grid.quantizeSelection(int(strength.getValue())); };
@@ -75,6 +80,7 @@ public:
         quantize.setEnabled(hasGrid && selected > 0);
         shape.setEnabled(selected > 0);
         triplets.setEnabled(selected > 0);
+        legato.setEnabled(!grid_.percussion && selected > 1);
         strum.setEnabled(!grid_.percussion && selected > 1);
     }
     void paint(juce::Graphics& g) override {
@@ -124,8 +130,8 @@ public:
         triplets.setBounds(area.removeFromTop(28).reduced(1, 2));
         direction.setBounds(left.removeFromTop(28).reduced(1, 2));
         strum.setBounds(area.removeFromTop(28).reduced(1, 2));
-        auto spreadRow = left.getUnion(area);
-        sliderRow(spreadRow, spreadLabel, spread);
+        sliderRow(left, spreadLabel, spread);
+        legato.setBounds(area.removeFromTop(28).reduced(1, 2));
     }
     void adjustFromController(int index, double value, bool relative) {
         std::array<juce::Slider*, 4> knobs{&start, &end, &strength, &spread};
@@ -139,7 +145,7 @@ private:
     juce::ComboBox direction;
     juce::Slider spread;
     juce::Label spreadLabel;
-    juce::TextButton triplets, strum;
+    juce::TextButton triplets, strum, legato;
     juce::ComboBox snap;
     juce::Slider strength, start, end;
     juce::Label strengthLabel, startLabel, endLabel;

@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — Mixer routing and phrase editing
+
+Branch `codex/ostf-tools-design`. In the Windows development build, each track mixer strip gives the input and output selector a full-width 28 px control. MIDI capture and audio input gain have their own rows. Arrangement send knobs show the configured return numbers. The mixer retains destination names and percentages. Buses and returns are numbered by routing slot, including after a custom name is restored. Mix settings and score serialization are unchanged.
+
+Select notes in one pitched track’s editing take to use OSTF Arpeggiator or OSTF Legato. Arpeggiator repeats complete chords up to the shortest source release. It preserves the original event IDs on the first cycle and skips chords linked to lyrics. Legato adjusts releases toward the next selected onset in the same clip, bounds the gap in quarters, and respects earlier retriggers. The inspector’s Legato action uses the same 100% gate and four-quarter limit. All five pattern editors give target-specific feedback when there are no edits to apply. The devices reuse Studio’s private section-tool operations and the existing discovery interface.
+
+The current Windows package is `dist/mixer-midi-windows/Portable` (54 VST3s, eight demos). The executable and updated VST3 binaries were checked against the Release build. Windows validation passed both Ninja core tests, five installer checks, the bilingual catalogue, and ten Release CTests covering the two host modes, track view, theory guide, piano edits, track tools and five editor fixtures. The staged executable passed both the track tools and vocal-track smoke checks, including the 400/487/760 px header layouts. The manual screenshot was captured with `OSTF_MIXER_ROUTE_PNG` in the track-view smoke test. Use the existing Visual Studio build tree `build-win-plugins` with its original generator for this checkout. macOS compilation and physical MIDI/audio hardware have not been verified for this change.
+
 ## 2026-11-28 — MIDI editing tools and SUPER KNOBBER ORGAN
 
 Branch `codex/ostf-tools-design`. Open the wrench on a pitched track for Chord Trigger, Rhythm Generator and Quantize. Drum tracks accept Rhythm Generator and Quantize. The generator addresses kit slots by ID and can fill an empty cursor bar. The other two tools act on the piano-roll selection. The preview and apply paths share the same plan, selection/take stamp and score undo history. These tools edit the score on Apply. They use Studio’s existing private section-tool extension.
