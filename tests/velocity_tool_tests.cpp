@@ -1,5 +1,7 @@
 #include "../src/plugins/tools/TrackTool.h"
 #include "../src/plugins/tools/BeatVelocity.h"
+#include "../src/plugins/tools/SectionPlan.h"
+#include "../src/plugins/tools/VelocityGraph.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <iostream>
 
@@ -39,10 +41,91 @@ bool referencePatterns() {
     b.beatsOnly=true; b.contrast=0; b.minimum=80; b.maximum=45;
     return b.apply(.5,4,4,24)==24 && b.apply(0,4,4,24)==64 && BeatVelocity::offset(125,8)==127 && BeatVelocity::offset(8,-10)==1;
 }
+
+struct ScoreFixture {
+    juce::Array<juce::var> notes,applied;
+    juce::String section,take;
+    ScoreFixture() {
+        for (int i=0;i<24;++i)
+            notes.add(toolObject({{"id","note-"+juce::String(i)},{"start",i*240},{"pitch",60+i%7},
+                {"velocity",65+(i*17)%36},{"quarters",i*.5},{"beatsIn",i*.5},{"n",4},{"d",4}}));
+    }
+    juce::var answer(const juce::var& r) {
+        if (r["action"]=="targets") {
+            const auto options=juce::Array<juce::var>{toolObject({{"id","comp/A"},{"name","Take 1"},{"active",true}}),
+                toolObject({{"id","comp/B"},{"name","Take 2"},{"editing",true}})};
+            return toolObject({{"track","Electric Piano"},{"preferred","chord/c2"},{"sections",juce::Array<juce::var>{}},
+                {"ranges",juce::Array<juce::var>{toolObject({{"id","track"},{"name","Entire MIDI track"},{"takes",options}}),
+                    toolObject({{"id","chord/c2"},{"name","2:1  Am9"},{"takes",options}})}}});
+        }
+        if (r["action"]=="read") return toolObject({{"stamp","v1"},{"notes",notes},{"pianoTake","Take 2"}});
+        if (r["action"]=="apply") {
+            section=r["section"].toString();take=r["take"].toString();applied=*r["changes"].getArray();
+            for (auto& change:applied) for (auto& n:notes) if (n["id"]==change["id"])
+                n.getDynamicObject()->setProperty("velocity",change["value"]);
+        }
+        return toolObject({{"ok",true}});
+    }
+};
+int scopedEditor(int argc,char** argv) {
+    ScoreFixture fixture;
+    std::unique_ptr<juce::AudioProcessor> plugin(createPluginFilter());
+    void* raw=nullptr;
+    if (plugin->getVST3ClientExtensions()->queryIAudioProcessor(sectionToolId,&raw)!=Steinberg::kResultOk) return 12;
+    SectionHost host{&fixture,[](void* ctx,const char* json,void* recipient,SectionReply reply) {
+        const auto result=static_cast<ScoreFixture*>(ctx)->answer(juce::JSON::parse(json));
+        reply(recipient,juce::JSON::toString(result,true).toRawUTF8());
+    }};
+    auto* scoped=static_cast<SectionTool*>(raw);
+    scoped->attach(&host);scoped->release();
+    std::unique_ptr<juce::AudioProcessorEditor> editor(plugin->createEditorIfNeeded());
+    juce::Component* panel=nullptr;
+    for (auto* child:editor->getChildren()) if (child->findChildWithID("velocity-graph")) panel=child;
+    if (!panel) return 13;
+    auto* graph=dynamic_cast<VelocityGraph*>(panel->findChildWithID("velocity-graph"));
+    auto* shape=dynamic_cast<juce::ComboBox*>(panel->findChildWithID("section-shape"));
+    auto* target=dynamic_cast<juce::ComboBox*>(panel->findChildWithID("section-target"));
+    auto* take=dynamic_cast<juce::ComboBox*>(panel->findChildWithID("target-take"));
+    auto* apply=dynamic_cast<juce::TextButton*>(panel->findChildWithID("apply-plan"));
+    auto* preview=dynamic_cast<juce::TextButton*>(panel->findChildWithID("preview-plan"));
+    auto* offset=dynamic_cast<juce::Slider*>(editor->findChildWithID("offset"));
+    if (!graph || !shape || !target || !take || !apply || !preview || !offset || !apply->isEnabled()
+        || graph->selectedNotes().size()!=24 || target->getText()!="2:1  Am9" || take->getSelectedId()!=2) return 14;
+    const juce::Point<float> point{33.f,45.f};
+    const auto now=juce::Time::getCurrentTime();
+    const juce::MouseEvent pointer{juce::Desktop::getInstance().getMainMouseSource(),point,{},1,0,0,0,0,graph,graph,now,point,now,1,false};
+    graph->mouseMove(pointer);
+    if (!graph->getTooltip().endsWith("65 → 120")) return 15;
+    auto* downbeat=dynamic_cast<juce::Slider*>(editor->findChildWithID("primary"));
+    if (!downbeat) return 19;
+    downbeat->setValue(103,juce::sendNotificationSync);
+    graph->mouseMove(pointer);
+    if (!graph->getTooltip().endsWith("65 → 103") || int(fixture.notes[0]["velocity"])!=65) return 20;
+    downbeat->setValue(120,juce::sendNotificationSync);
+    if (argc==3 && juce::String(argv[1])=="--image") {
+        juce::FileOutputStream output(juce::File(juce::String::fromUTF8(argv[2])));
+        if (!output.openedOk() || !output.setPosition(0) || output.truncate().failed()
+            || !juce::PNGImageFormat().writeImageToStream(editor->createComponentSnapshot(editor->getLocalBounds()),output)) return 11;
+    }
+    shape->setSelectedId(6,juce::sendNotificationSync);
+    offset->setValue(-10,juce::sendNotificationSync);
+    graph->mouseDown(pointer); graph->mouseUp(pointer); preview->onClick(); graph->mouseMove(pointer);
+    if (!graph->limited() || !graph->getTooltip().endsWith("65 → 55") || int(fixture.notes[0]["velocity"])!=65) return 16;
+    apply->onClick();
+    if (fixture.section!="chord/c2" || fixture.take!="comp/B" || fixture.applied.size()!=1
+        || int(fixture.notes[0]["velocity"])!=55 || int(fixture.notes[1]["velocity"])!=82) return 17;
+    graph->mouseDoubleClick(pointer);
+    target->setSelectedId(3,juce::sendNotificationSync);
+    if (target->getText()!="Entire MIDI track" || graph->selectedNotes().size()!=24) return 18;
+    target->setSelectedId(1,juce::sendNotificationSync);
+    if (take->isEnabled() || take->getText()!="Take 2") return 21;
+    return 0;
+}
 }
 int main(int argc,char** argv) {
     if (!referencePatterns()) return 1;
     juce::ScopedJuceInitialiser_GUI gui;
+    if (const int result=scopedEditor(argc,argv)) return result;
     Selection selection;
     auto h=selection.host();
     std::unique_ptr<juce::AudioProcessor> plugin(createPluginFilter());
@@ -51,26 +134,11 @@ int main(int argc,char** argv) {
     auto* tool=static_cast<TrackTool*>(raw);
     if (tool->capabilities()!=selectedVelocity) return 3;
     tool->attach(&h); tool->release();
-    // Verify the private section interface for normal test runs as well as screenshots.
-    {
-        if (plugin->getVST3ClientExtensions()->queryIAudioProcessor(sectionToolId,&raw)!=Steinberg::kResultOk) return 12;
-        auto* scoped=static_cast<SectionTool*>(raw);
-        SectionHost host{nullptr,[](void*,const char*,void* recipient,SectionReply reply) {
-            reply(recipient,R"({"sections":[{"id":"section/chorus","name":"Chorus","current":true,"takes":[{"id":"take/1","name":"Take 1","active":true}]}]})");
-        }};
-        scoped->attach(&host); scoped->release();
-    }
     std::unique_ptr<juce::AudioProcessorEditor> editor(plugin->createEditorIfNeeded());
     auto* apply=dynamic_cast<juce::TextButton*>(editor->findChildWithID("apply-beats"));
     auto* offset=dynamic_cast<juce::TextButton*>(editor->findChildWithID("apply-offset"));
     auto* delta=dynamic_cast<juce::Slider*>(editor->findChildWithID("offset"));
     if (!apply || !apply->isEnabled() || !offset || !delta) return 4;
-    if (editor->getHeight()<550) {std::cerr<<"Missing section target controls, height "<<editor->getHeight();return 13;}
-    if (argc==3 && juce::String(argv[1])=="--image") {
-        juce::FileOutputStream output(juce::File(juce::String::fromUTF8(argv[2])));
-        if (!output.openedOk() || !output.setPosition(0) || output.truncate().failed()
-            || !juce::PNGImageFormat().writeImageToStream(editor->createComponentSnapshot(editor->getLocalBounds()),output)) return 11;
-    }
     apply->onClick();
     if (selection.values[0]!=120 || selection.values[1]!=75) return 5;
     delta->setValue(-10,juce::sendNotificationSync); offset->onClick();

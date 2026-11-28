@@ -8,7 +8,7 @@
 
 [最新のOSTF仕様・開発状況](https://github.com/yoh-nak/Open-Song-Timeline-Format)。Studioの対応範囲はこのページの機能一覧で確認できます。
 
-開発版ではMIDIトラックの **Tools** からスケールの試聴、構成ごとの強弱設定、ギターのボイシング編集ができます。Velocity ShaperとGuitar Voicerでは、元の演奏と編集案を聴き比べて別テイクに保存できます。[ツールの使い方](docs/plugins/workstations.md#ostf-velocity-shaper)
+開発版ではMIDIトラックの **Tools** からスケールの試聴、ベロシティの編集、ギターのボイシング編集ができます。Velocity Shaperでは対象のノート、コード、構成、トラック全体とテイクを選び、グラフで強弱を確かめてから適用できます。[ツールの使い方](docs/plugins/workstations.md#ostf-velocity-shaper)
 
 開発版ではDAWproject 1.0の読み込み・書き出しができます。ノートを編集できる形で引き継ぎ、WAV、テンポ・拍子の変更、構成、トラックのパンの変化も一緒に移せます。[DAWprojectの使い方](docs/manual/README.md#dawproject)
 

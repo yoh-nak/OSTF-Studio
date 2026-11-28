@@ -1,6 +1,7 @@
 #pragma once
 #include "SectionPlan.h"
 #include "TrackTool.h"
+#include "VelocityGraph.h"
 #include "../../ui/StudioLanguage.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -14,14 +15,17 @@ inline juce::String toolText(const char* en,const char* ja) {
 }
 class SectionToolPanel final : public juce::Component {
 public:
-    SectionToolPanel(SectionHost& connection,SectionSettings& saved,bool isGuitar)
-        : host(connection),store(saved),guitar(isGuitar) {
+    using VelocityMapper=std::function<NotePlan(const juce::var&,bool)>;
+    SectionToolPanel(SectionHost& connection,SectionSettings& saved,bool isGuitar,VelocityMapper mapper={})
+        : host(connection),store(saved),guitar(isGuitar),customVelocity(std::move(mapper)) {
         for (auto* c:std::initializer_list<juce::Component*>{&target,&take,&first,&second,&refresh,&preview,&listen,&original,&stop,&apply,&fork,&status})
             addAndMakeVisible(c);
         target.setComponentID("section-target"); take.setComponentID("target-take");
         first.setComponentID("section-shape"); second.setComponentID("section-transition");
         preview.setComponentID("preview-plan"); apply.setComponentID("apply-plan");
-        refresh.setButtonText(toolText("Refresh","更新")); refresh.onClick=[this]{loadTargets(true);};
+        refresh.setButtonText(guitar?toolText("Refresh","更新"):toolText("Use selection","選択を取得"));
+        refresh.setTooltip(toolText("Read the current target and take from Studio.","Studioの現在の選択範囲とテイクを読み直します。"));
+        refresh.onClick=[this]{loadTargets(guitar);};
         preview.setButtonText(toolText("Preview edits","変更を確認")); preview.onClick=[this]{prepare();};
         original.setButtonText(toolText("Listen A","元を試聴")); listen.setButtonText(toolText("Listen B","案を試聴"));
         original.onClick=[this]{run("listen",true);}; listen.onClick=[this]{run("listen",false);};
@@ -36,6 +40,16 @@ public:
         } else {
             first.addItemList({toolText("Original dynamics","元の強弱"),toolText("Gentle","穏やか"),
                 toolText("Beat accents","強拍を強調"),toolText("Lift","全体を強める")},1);
+            if (customVelocity) {
+                first.addItem(toolText("Beat controls","拍別パラメーター"),5);
+                first.addItem(toolText("Velocity offset","オフセット"),6);
+            }
+            graph.beforeLabel=toolText("Before","変更前"); graph.afterLabel=toolText("After","変更後");
+            graph.emptyLabel=toolText("No notes in target","対象のノートがありません");
+            graph.orderLabel=toolText("Onset order · drag notes / double-click for all","発音順・ドラッグで音符を限定／ダブルクリックで全音符");
+            graph.setComponentID("velocity-graph");
+            graph.selectionChanged=[this]{if (!allBoundaries() && snapshot["notes"].isArray()) calculate();};
+            addAndMakeVisible(graph);
             second.addItemList({toolText("Immediate","即時切替"),toolText("Blend · 1 beat","自動移行・1拍"),
                 toolText("Blend · 2 beats","自動移行・2拍"),toolText("Blend · 4 beats","自動移行・4拍")},1);
         }
@@ -43,12 +57,21 @@ public:
             voiceLeading.setButtonText(toolText("Link positions","前の和音に寄せる"));
             voiceLeading.onClick=[this]{invalidate();}; addAndMakeVisible(voiceLeading);
         }
-        first.onChange=second.onChange=[this]{invalidate();};
+        first.onChange=second.onChange=[this]{
+            if (guitar) invalidate();
+            else if (snapshot["notes"].isArray()) calculate();
+            else prepare();
+        };
         loadTargets(false);
     }
     std::optional<StringPitches> visibleVoicing() const { return snapshot.isObject()?plan.firstVoicing:std::nullopt; }
     int lowFret() const {return first.getSelectedId()-1;}
     int highFret() const {return second.getSelectedId();}
+    int velocityMode() const {return allBoundaries()?0:first.getSelectedId();}
+    bool pianoSelection() const {return sectionId()=="selected";}
+    void refreshVelocity() {if (!guitar) prepare();}
+    void parametersChanged() {if (!guitar && velocityMode()>=5 && snapshot["notes"].isArray()) calculate();}
+    juce::String ownerName() const {return trackName;}
     void resized() override {
         auto area=getLocalBounds();
         auto row=area.removeFromTop(30);
@@ -59,18 +82,22 @@ public:
         row=area.removeFromTop(32);
         const int width=row.getWidth()/6;
         for (auto* b:{&preview,&original,&listen,&stop,&apply,&fork}) b->setBounds(row.removeFromLeft(width).reduced(2));
-        status.setBounds(area);
+        status.setBounds(area.removeFromTop(26));
+        if (!guitar) graph.setBounds(area.reduced(2));
     }
 private:
     SectionHost& host;
     SectionSettings& store;
     juce::var settings;
     bool guitar;
+    VelocityMapper customVelocity;
+    VelocityGraph graph;
     juce::ComboBox target,take,first,second;
     juce::TextButton refresh,preview,listen,original,stop,apply,fork;
     juce::Label status;
     juce::ToggleButton voiceLeading;
-    juce::var sections, snapshot;
+    juce::var sections,ranges,snapshot;
+    juce::String trackName;
     NotePlan plan;
     bool allBoundaries() const {return !guitar && target.getSelectedId()==sections.size()+2;}
     juce::String sectionId() const {
@@ -79,6 +106,8 @@ private:
     }
     juce::var selectedSection() const {
         const int index=target.getSelectedId()-2;
+        const int extra=index-sections.size()-1;
+        if (juce::isPositiveAndBelow(extra,ranges.size())) return ranges[extra];
         return juce::isPositiveAndBelow(index,sections.size())?sections[index]:juce::var{};
     }
     juce::String takeId() const {
@@ -98,8 +127,9 @@ private:
         status.setText(s,juce::dontSendNotification); status.setTooltip(s);
         if (auto* parent=getParentComponent()) parent->repaint();
     }
-    void invalidate() {
+    void invalidate(bool clearGraph=true) {
         snapshot=juce::var{}; plan=NotePlan{}; apply.setEnabled(false); fork.setEnabled(false); listen.setEnabled(false); original.setEnabled(false);
+        if (!guitar && clearGraph) graph.setNotes({});
         const bool valid=host.request && target.getSelectedId()>0 && (!guitar || first.getSelectedId()-1<second.getSelectedId());
         preview.setEnabled(valid);
         message(!host.request ? toolText("Open in the track's OSTF Tools slot.","トラックのOSTFツール枠で開いてください。") :
@@ -109,18 +139,32 @@ private:
     void loadTargets(bool retain) {
         const auto old=retain?sectionId():juce::String{}, oldTake=retain?takeId():juce::String{};
         const auto result=send(toolObject({{"action","targets"}}));
-        sections=result["sections"];
+        sections=result["sections"]; ranges=result["ranges"]; trackName=result["track"].toString();
+        const auto desired=old.isEmpty()?result["preferred"].toString():old;
         target.clear(juce::dontSendNotification);
         target.addItem(toolText("Piano roll · selected notes","ピアノロール・選択ノート"),1);
         int chosen=1;
         for (int i=0;i<sections.size();++i) {
             const auto s=sections[i];
             target.addItem(juce::String(i+1)+" · "+s["name"].toString(),i+2);
-            if (old.isEmpty() ? bool(s["current"]) || (i==0 && chosen==1) : old==s["id"].toString()) chosen=i+2;
+            if (desired.isEmpty() ? bool(s["current"]) || (i==0 && chosen==1) : desired==s["id"].toString()) chosen=i+2;
         }
         if (!guitar && sections.size()>1) {
             target.addItem(toolText("All configured section transitions","設定済みの構成間をなじませる"),sections.size()+2);
             if (old=="boundaries") chosen=sections.size()+2;
+        }
+        if (!guitar) {
+            juce::PopupMenu chordMenu,takeMenu;
+            for (int i=0;i<ranges.size();++i) {
+                const int item=sections.size()+3+i;
+                auto r=ranges[i]; const auto id=r["id"].toString();
+                if (id.startsWith("chord/")) chordMenu.addItem(item,r["name"].toString());
+                else if (id.startsWith("group/")) takeMenu.addItem(item,r["name"].toString());
+                else target.addItem(r["name"].toString(),item);
+                if (id==desired) chosen=item;
+            }
+            if (chordMenu.getNumItems()) target.getRootMenu()->addSubMenu(toolText("Chord","コード"),chordMenu);
+            if (takeMenu.getNumItems()) target.getRootMenu()->addSubMenu(toolText("Take lanes","テイク区間"),takeMenu);
         }
         target.setSelectedId(chosen,juce::dontSendNotification);
         setTakes(oldTake);
@@ -129,24 +173,27 @@ private:
     void setTakes(const juce::String& preferred) {
         take.clear(juce::dontSendNotification);
         const auto options=selectedSection()["takes"];
-        int chosen=1;
+        int chosen=1,editing=0;
         for (int i=0;i<options.size();++i) {
             const auto t=options[i]; bool active=bool(t["active"]);
             take.addItem(t["name"].toString()+(active?toolText(" (adopted)","（採用）"):""),i+1);
             if (preferred.isEmpty()?active:preferred==t["id"].toString()) chosen=i+1;
+            if (bool(t["editing"])) editing=i+1;
         }
         if (!options.size()) take.addItem(allBoundaries()?toolText("Adopted takes","採用テイク"):toolText("Piano roll take","表示中のテイク"),1);
-        take.setSelectedId(chosen,juce::dontSendNotification); take.setEnabled(options.size()>1);
+        take.setSelectedId(preferred.isEmpty() && editing?editing:chosen,juce::dontSendNotification); take.setEnabled(options.size()>1);
         restoreSettings();
     }
     void restoreSettings() {
         settings=store.read();
         auto s=settings.getProperty(key(sectionId(),takeId()),{});
-        first.setSelectedId(int(s.getProperty("first",guitar?1:3)),juce::dontSendNotification);
+        const bool section=target.getSelectedId()>=2 && target.getSelectedId()<sections.size()+2;
+        first.setSelectedId(int(s.getProperty("first",guitar?1:!section && customVelocity?5:3)),juce::dontSendNotification);
         second.setSelectedId(int(s.getProperty("second",guitar?7:2)),juce::dontSendNotification);
         voiceLeading.setToggleState(bool(s["connected"]),juce::dontSendNotification);
         first.setVisible(!allBoundaries()); second.setVisible(!allBoundaries());
-        second.setEnabled(guitar || sectionId()!="selected"); invalidate();
+        second.setEnabled(guitar || section); invalidate();
+        if (!guitar && host.request) prepare();
     }
     void prepareBoundaries() {
         juce::Array<juce::var> jobs,notes;
@@ -156,7 +203,7 @@ private:
                 if (!bool(t["active"])) continue;
                 const auto takeKey=t["id"].toString();
                 const auto preset=settings.getProperty(key(id,takeKey),{});
-                if (!preset.isObject() || int(preset["second"])<2) continue;
+                if (!preset.isObject() || int(preset["first"])>4 || int(preset["second"])<2) continue;
                 auto r=send(toolObject({{"action","read"},{"section",id},{"take",takeKey}}));
                 if (r.hasProperty("error")) {message(r["error"].toString());return;}
                 if (r["previous"].toString().isEmpty()) continue;
@@ -166,7 +213,8 @@ private:
                 juce::Array<juce::var> entrance;
                 for (auto n:*r["notes"].getArray()) if (double(n["beatsIn"])<duration) entrance.add(n);
                 if (entrance.isEmpty()) continue;
-                auto part=shapeSection(entrance,int(preset["first"]),int(prev.getProperty("first",1)),duration,settings["baseline"]);
+                const int priorShape=int(prev.getProperty("first",1));
+                auto part=shapeSection(entrance,int(preset["first"]),priorShape>4?1:priorShape,duration,settings["baseline"]);
                 jobs.add(toolObject({{"action","boundary"},{"section",id},{"take",takeKey},{"stamp",r["stamp"]},{"changes",part.changes}}));
                 plan.changes.addArray(part.changes); notes.addArray(entrance);
                 for (const auto& prop:part.originals.getDynamicObject()->getProperties())
@@ -174,27 +222,46 @@ private:
             }
         }
         snapshot=toolObject({{"plans",jobs},{"notes",notes}});
+        graph.setNotes(notes); graph.setChanges(plan.changes);
         message(juce::String(jobs.size())+toolText(" transitions · "," 箇所の移行・")+juce::String(plan.changes.size())+toolText(" edits"," 変更"));
         listen.setEnabled(!jobs.isEmpty()); original.setEnabled(!jobs.isEmpty()); apply.setEnabled(!plan.changes.isEmpty());
     }
     void prepare() {
         settings=store.read();
-        invalidate();
+        invalidate(false);
+        graph.setInterceptsMouseClicks(!allBoundaries(),false);
         if (allBoundaries()) {prepareBoundaries();return;}
         snapshot=send(toolObject({{"action","read"},{"section",sectionId()},{"take",takeId()}}));
-        if (!snapshot["notes"].isArray()) {message(snapshot["error"].toString());return;}
-        auto notes=snapshot["notes"];
+        if (!snapshot["notes"].isArray()) {graph.setNotes({});message(snapshot["error"].toString());return;}
+        if (!guitar && !graph.setNotes(snapshot["notes"],true)) {
+            invalidate(); message(toolText("Notes changed. Preview and select the range again.","ノートが変わりました。もう一度プレビューして範囲を選んでください。"));return;
+        }
+        calculate();
+    }
+    void calculate() {
+        if (!guitar && pianoSelection()) {
+            const auto label=snapshot["pianoTake"].toString();
+            take.changeItemText(1,label.isEmpty()?toolText("Piano roll take","表示中のテイク"):label);
+            take.setSelectedId(1,juce::dontSendNotification);
+        }
+        auto notes=guitar?snapshot["notes"]:juce::var(graph.selectedNotes());
         if (guitar) plan=voiceChords(notes,first.getSelectedId()-1,second.getSelectedId(),voiceLeading.getToggleState(),snapshot["precedingPitches"]);
+        else if (first.getSelectedId()>=5 && customVelocity) plan=customVelocity(notes,first.getSelectedId()==6);
         else {
             const auto prior=settings.getProperty(key(snapshot["previous"].toString(),snapshot["previousTake"].toString()),{});
             constexpr int durations[]{0,0,1,2,4};
-            plan=shapeSection(notes,first.getSelectedId(),int(prior.getProperty("first",1)),
+            const int priorShape=int(prior.getProperty("first",1));
+            plan=shapeSection(notes,first.getSelectedId(),priorShape>4?1:priorShape,
                  sectionId()=="selected" || snapshot["previous"].toString().isEmpty()?0:durations[second.getSelectedId()],settings["baseline"]);
+        }
+        if (!guitar) {
+            graph.setChanges(plan.changes);
+            second.setEnabled(sectionId().startsWith("section/") && first.getSelectedId()<=4);
         }
         juce::String summary=juce::String(notes.size())+toolText(" notes · "," 音符・")+juce::String(plan.changes.size())+toolText(" edits"," 変更");
         if (guitar) summary+="   "+juce::String(plan.groups)+toolText(" chords, "," 和音、")+juce::String(plan.skipped)+toolText(" skipped   "," 対象外   ")+plan.detail;
         message(summary);
-        apply.setEnabled(notes.size()>0 && (!guitar || !plan.changes.isEmpty()));
+        apply.setEnabled(!plan.changes.isEmpty() || (!guitar && notes.size()>0 && first.getSelectedId()<=4));
         fork.setEnabled(apply.isEnabled() && bool(snapshot["canFork"]));
         original.setEnabled(notes.size()>0); listen.setEnabled(notes.size()>0);
     }
@@ -216,12 +283,12 @@ private:
         const auto source=settings.getProperty(key(sectionId(),takeId()),{});
         if (source.isObject() && reply["sourceTake"].toString().isNotEmpty())
             settings.getDynamicObject()->setProperty(key(sectionId(),reply["sourceTake"].toString()),source);
-        if (!allBoundaries()) settings.getDynamicObject()->setProperty(key(sectionId(),dest),toolObject({{"first",first.getSelectedId()},
+        if (!allBoundaries() && (guitar || !graph.limited())) settings.getDynamicObject()->setProperty(key(sectionId(),dest),toolObject({{"first",first.getSelectedId()},
             {"second",second.getSelectedId()},{"connected",voiceLeading.getToggleState()}}));
         if (!guitar) {
             auto base=settings["baseline"];
             if (!base.isObject()) base=toolObject({});
-            if (action!="fork") for (const auto& n:*snapshot["notes"].getArray()) base.getDynamicObject()->removeProperty(n["id"].toString());
+            if (action!="fork") for (const auto& n:graph.selectedNotes()) base.getDynamicObject()->removeProperty(n["id"].toString());
             for (const auto& p:plan.originals.getDynamicObject()->getProperties()) {
                 const auto id=action=="fork"?reply["copiedIds"].getProperty(p.name,{}).toString():p.name.toString();
                 if (id.isNotEmpty()) base.getDynamicObject()->setProperty(id,p.value);
@@ -231,7 +298,14 @@ private:
         store.replace(settings);
         send(toolObject({{"action","settingsChanged"}}));
         if (action=="fork") {loadTargets(true); setTakes(dest);}
-        invalidate(); message(toolText("Applied to ","適用先　")+target.getText()+" / "+take.getText());
+        if (guitar || allBoundaries()) invalidate();
+        else {
+            const auto response=send(toolObject({{"action","read"},{"section",sectionId()},{"take",takeId()}}));
+            if (response["notes"].isArray() && graph.setNotes(response["notes"],true)) {
+                snapshot=response; calculate();
+            } else invalidate();
+        }
+        message(toolText("Applied to ","適用先　")+target.getText()+" / "+take.getText());
     }
 };
 }

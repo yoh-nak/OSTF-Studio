@@ -88,29 +88,76 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
         return fields({{"ok",true}});
     }
     const bool selected=key=="selected";
+    juce::Range<juce::int64> range;
+    const auto whole=juce::Range<juce::int64>(0,project_->playbackEndTick());
     const PreviewTransport::LiveSection* section=nullptr;
     juce::String previous,previousTake;
     const PreviewTransport::LiveSection* preceding=nullptr;
     juce::Array<juce::var> choices;
+    juce::Array<juce::var> ranges;
+    juce::String preferred;
+    const auto shown=command=="targets" && selectedTrack_==track ? takeRange() : juce::Range<juce::int64>{};
+    auto describe=[&](const juce::String& id,const juce::String& label,juce::Range<juce::int64> span) {
+        juce::Array<juce::var> options;
+        const int editing=shown.contains(span) ? editingTake(track,shown) : 0;
+        for (const auto& t:toolTakes(*project_,track,span)) {
+            bool picked=editing && t.number==editing;
+            if (workspaceMode_==WorkspaceMode::live && t.comp) {
+                const auto pick=auditionComps_.find(t.comp->group);
+                picked=pick!=auditionComps_.end() && pick->second==t.comp->comp;
+            }
+            options.add(fields({{"id",t.key},{"name",t.label},{"active",t.active},{"editing",picked}}));
+        }
+        return fields({{"id",id},{"name",label},{"takes",options}});
+    };
     const auto sections=LiveSections::sourceSections(*project_);
     for (const auto& s:sections) {
         const auto sectionKey="section/"+s.id;
         if (command=="targets") {
-            juce::Array<juce::var> options;
-            for (const auto& t:toolTakes(*project_,track,s.ticks))
-                options.add(fields({{"id",t.key},{"name",t.label},{"active",t.active}}));
-            choices.add(fields({{"id",sectionKey},{"name",s.name},{"takes",options},
-                {"current",workspaceMode_==WorkspaceMode::live ? live_.range()==s.ticks : s.ticks.contains(cursorTick_)}}));
+            auto entry=describe(sectionKey,s.name,s.ticks);
+            entry.getDynamicObject()->setProperty("current",workspaceMode_==WorkspaceMode::live ? live_.range()==s.ticks : s.ticks.contains(cursorTick_));
+            choices.add(entry);
         }
         if (sectionKey==key) {section=&s; break;}
         previous=sectionKey;
         preceding=&s;
     }
-    if (command=="targets") return fields({{"sections",choices},{"track",juce::String::fromUTF8(project_->trackLanes[track].label)}});
-    if (!selected && !section) return failure(TRANS("This section has changed. Refresh the target."));
+    if (section) range=section->ticks;
+    if (!guitar && (command=="targets" || key=="track" || key.startsWith("chord/") || key.startsWith("group/"))) {
+        auto add=[&](const juce::String& id,const juce::String& label,juce::Range<juce::int64> ticks) {
+            if (ticks.isEmpty()) return;
+            if (command=="targets") ranges.add(describe(id,label,ticks));
+            if (key==id) range=ticks;
+        };
+        add("track",TRANS("Entire MIDI track"),whole);
+        if (command=="targets" || key.startsWith("chord/")) {
+            const auto score=juce::JSON::parse(project_->sourceScore.toString());
+            const auto chords=score["harmony"]["chords"];
+            if (const auto* list=chords.getArray()) for (auto& chord:*list) {
+                const juce::int64 at=chord["start"], duration=chord["duration"];
+                const auto id="chord/"+chord["id"].toString();
+                if (command!="targets" && key!=id) continue;
+                const auto ticks=whole.getIntersectionWith({at,at+duration});
+                const auto meter=activeMeter(project_->meters,double(at),{0,project_->meterBeats,project_->beatUnit});
+                const double beat=1.+double(at-project_->measureStart(project_->measureNumber(at)))*meter.denominator/(4.*project_->ppq);
+                const auto beatText=beat==std::floor(beat)?juce::String(int(beat)):juce::String(beat,2);
+                const auto place=juce::String(project_->measureNumber(at))+":"+beatText;
+                add(id,place+"  "+chord["label"].toString(),ticks);
+                if (selectedGlobal_==TimelineLane::chord && ticks.contains(selectedGlobalTick_)) preferred=id;
+            }
+        }
+        std::set<juce::String> groups;
+        for (const auto& c:project_->compChoices) if (c.track==trackId && groups.insert(c.group).second)
+            add("group/"+c.group,TRANS("Take range")+" · "+TRANS("Bar")+" "+juce::String(project_->measureNumber(c.ticks.getStart())),c.ticks);
+    }
+    if (command=="targets") {
+        if (!guitar && preferred.isEmpty() && selectedTrack_==track && pianoGrid_.editable && !pianoGrid_.selection.isEmpty()) preferred="selected";
+        return fields({{"sections",choices},{"ranges",ranges},{"preferred",preferred},{"track",juce::String::fromUTF8(project_->trackLanes[track].label)}});
+    }
+    if (!selected && range.isEmpty()) return failure(TRANS("This section has changed. Refresh the target."));
     if (selected && (selectedTrack_!=track || !pianoGrid_.editable)) return failure(TRANS("Select notes on the owning track."));
 
-    const auto range=selected ? takeRange() : section->ticks;
+    if (selected) range=takeRange();
     ToolTake target;
     if (!selected) {
         const auto options=toolTakes(*project_,track,range);
@@ -156,6 +203,14 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
     }
     const auto stamp=juce::String::toHexString(static_cast<juce::int64>(token));
     if (command=="read") {
+        juce::StringArray pianoTakes;
+        if (selected && !guitar) for (const auto& [id,note]:included) {
+            const auto comp=std::find_if(song.compChoices.begin(),song.compChoices.end(),[&](const ScoreCompChoice& c) {
+                return c.track==trackId && c.active && c.ticks.contains(note.startTick);
+            });
+            pianoTakes.addIfNotAlreadyThere(comp!=song.compChoices.end()?comp->label:"Take "+juce::String(owners.takeOf(id)));
+            if (pianoTakes.size()>1) break;
+        }
         if (preceding && section && preceding->ticks.getEnd()==section->ticks.getStart()) {
             for (const auto& option:toolTakes(*project_,track,preceding->ticks))
                 if (option.active) previousTake=option.key;
@@ -173,12 +228,13 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
             }
             if (ambiguous) priorChord.clear();
         }
-        return fields({{"notes",notes},{"stamp",stamp},{"previous",selected?juce::String{}:previous},{"previousTake",previousTake},
+        return fields({{"notes",notes},{"stamp",stamp},{"pianoTake",pianoTakes.size()>1?TRANS("Multiple takes"):pianoTakes.joinIntoString("")},
+                       {"previous",selected?juce::String{}:previous},{"previousTake",previousTake},
                        {"precedingPitches",priorChord},
-                       {"canFork",!selected && project_->supportsScoreTakes() && owners.count==1 && target.key!="active" &&
+                       {"canFork",section!=nullptr && project_->supportsScoreTakes() && owners.count==1 && target.key!="active" &&
                             (!target.comp || (target.comp->ticks==range && target.comp->comp.isNotEmpty()))}});
     }
-    const bool boundary=command=="boundary" && boundaryEdits && !selected && target.active && !guitar;
+    const bool boundary=command=="boundary" && boundaryEdits && section && target.active && !guitar;
     if (!boundary && command!="apply" && command!="listen" && command!="fork") return failure(TRANS("Unknown tool action."));
     if (request["stamp"].toString()!=stamp) return failure(TRANS("The target has changed. Preview again."));
     const auto* changes=request["changes"].getArray();
@@ -232,7 +288,7 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
     if (!edits.empty() || command=="fork") {
         if (!project_->addedClips.empty()) return failure(TRANS("Save recorded clips before editing with a tool."));
         if (command=="fork") {
-            if (selected || owners.count!=1 || !project_->supportsScoreTakes() || target.key=="active")
+            if (!section || owners.count!=1 || !project_->supportsScoreTakes() || target.key=="active")
                 return failure(TRANS("Select one section and take to copy."));
             // Build the copy and its edit on a temporary score. Publish both in one undo step.
             std::unique_ptr<OstfpPreview> trial;

@@ -53,7 +53,7 @@ public:
         if (r.meter) { n=signatures[r.meter][0]; d=signatures[r.meter][1]; }
         return r.curve.apply(time,n,d,current);
     }
-    bool apply(Steinberg::uint64 revision,int delta=0) {
+    Request currentSettings(int delta=0) const {
         Request r;
         const auto value=[&](const char* id){return juce::roundToInt(state.getRawParameterValue(id)->load());};
         for (size_t i=0;i<8;++i) r.curve.accents[i]=value(controls[i].id);
@@ -62,6 +62,10 @@ public:
         constexpr int tolerance[]{4,10,18,25};
         r.curve.tolerance=tolerance[value("Timing")]; r.curve.beatsOnly=value("Mode")==1;
         r.meter=value("Meter"); r.delta=delta;
+        return r;
+    }
+    bool apply(Steinberg::uint64 revision,int delta=0) {
+        const auto r=currentSettings(delta);
         return host.apply && host.apply(host.context,revision,&r,mapped);
     }
     const juce::String getName() const override { return "OSTF Velocity Shaper"; }
@@ -102,12 +106,14 @@ public:
         for (size_t i=0;i<std::size(controls);++i) {
             const auto& c=controls[i];
             auto& slider=sliders[i];
+            slider.setComponentID(c.id);
             slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
             slider.setTextBoxStyle(juce::Slider::TextBoxBelow,false,54,19);
             labels[i].setText(c.label,juce::dontSendNotification);
             labels[i].setJustificationType(juce::Justification::centred);
             addAndMakeVisible(labels[i]); addAndMakeVisible(slider);
             knobs.push_back(std::make_unique<Processor::State::SliderAttachment>(proc.state,c.id,slider));
+            slider.onValueChange=[this]{if (section) section->parametersChanged();};
         }
         int i=0;
         for (const auto* options:{&modes,&timings,&meters}) {
@@ -117,6 +123,7 @@ public:
             label.setText(id,juce::dontSendNotification); addAndMakeVisible(label);
             box.addItemList(*options,1); box.setTitle(id); addAndMakeVisible(box);
             bindings.push_back(std::make_unique<Processor::State::ComboBoxAttachment>(proc.state,id,box));
+            box.onChange=[this]{if (section) section->parametersChanged();};
             ++i;
         }
         delta.setRange(-126,126,1); delta.setValue(0);
@@ -130,21 +137,35 @@ public:
         offset.onClick=[this]{ if (proc.apply(revision,int(delta.getValue()))) delta.setValue(0); timerCallback(); };
         apply.onClick=[this]{proc.apply(revision); timerCallback();};
         if (p.sectionHost.request) {
-            section=std::make_unique<SectionToolPanel>(p.sectionHost,p.sectionSettings,false);
+            section=std::make_unique<SectionToolPanel>(p.sectionHost,p.sectionSettings,false,[this](const juce::var& notes,bool useOffset) {
+                NotePlan plan;
+                const auto settings=proc.currentSettings();
+                const int amount=juce::roundToInt(delta.getValue());
+                for (const auto& n:*notes.getArray()) {
+                    const int before=n["velocity"];
+                    const auto after=useOffset ? BeatVelocity::offset(before,amount)
+                        : Processor::mapped(&settings,double(n["quarters"]),int(n["n"]),int(n["d"]),before);
+                    if (after!=before) plan.change(n,after);
+                }
+                return plan;
+            });
             addAndMakeVisible(*section);
-            manualTitle.setText(toolText("Piano roll · beat settings for selected notes","ピアノロール・選択ノートの拍別設定"),juce::dontSendNotification);
+            if (section->ownerName().isNotEmpty())
+                title.setText("OSTF Velocity Shaper   /   "+section->ownerName(),juce::dontSendNotification);
+            manualTitle.setText(toolText("Beat controls","拍別パラメーター"),juce::dontSendNotification);
             manualTitle.setFont(juce::FontOptions(15.f,juce::Font::bold));
             addAndMakeVisible(manualTitle);
+            for (auto* c:std::initializer_list<juce::Component*>{&apply,&offset,&status}) c->setVisible(false);
         }
-        const int extra=section?154:0;
-        setResizable(true,true); setResizeLimits(510,425+extra,1050,820); setSize(640,460+extra);
-        startTimerHz(5); timerCallback();
+        const int extra=section?230:0;
+        setResizable(true,true); setResizeLimits(510,425+extra,1050,900); setSize(640,460+extra);
+        startTimerHz(8); timerCallback();
     }
     void resized() override {
         auto area=getLocalBounds().reduced(14);
         title.setBounds(area.removeFromTop(34));
         if (section) {
-            section->setBounds(area.removeFromTop(130));
+            section->setBounds(area.removeFromTop(230));
             manualTitle.setBounds(area.removeFromTop(24));
         }
         auto options=area.removeFromTop(49);
@@ -153,9 +174,11 @@ public:
             choiceLabels[i].setBounds(cell.removeFromTop(18));
             choices[i].setBounds(cell);
         }
-        auto bottom=area.removeFromBottom(64);
-        status.setBounds(bottom.removeFromTop(28));
-        apply.setBounds(bottom.removeFromRight(148).reduced(2)); offset.setBounds(bottom.removeFromRight(102).reduced(2));
+        auto bottom=area.removeFromBottom(section?32:64);
+        if (!section) {
+            status.setBounds(bottom.removeFromTop(28));
+            apply.setBounds(bottom.removeFromRight(148).reduced(2)); offset.setBounds(bottom.removeFromRight(102).reduced(2));
+        }
         offsetLabel.setBounds(bottom.removeFromLeft(45));
         delta.setBounds(bottom.reduced(4));
         const int height=area.getHeight()/3;
@@ -181,7 +204,25 @@ private:
     juce::Label title,status,offsetLabel,manualTitle;
     juce::Slider delta;
     juce::TextButton offset,apply;
+    std::array<float,std::size(controls)+4> lastParameters{};
     void timerCallback() override {
+        if (section) {
+            if (section->pianoSelection() && proc.host.selection) {
+                Steinberg::uint64 token=0;
+                proc.host.selection(proc.host.context,&token);
+                if (token!=revision) {revision=token; section->refreshVelocity();}
+            }
+            const int mode=section->velocityMode();
+            for (auto& knob:sliders) knob.setEnabled(mode==5);
+            for (auto& box:choices) box.setEnabled(mode==5);
+            delta.setEnabled(mode==6);
+            std::array<float,std::size(controls)+4> values{};
+            size_t i=0;
+            for (const auto* param:proc.getParameters()) values[i++]=param->getValue();
+            values.back()=float(delta.getValue());
+            if (values!=lastParameters) {lastParameters=values;section->parametersChanged();}
+            return;
+        }
         const int count=proc.host.selection ? proc.host.selection(proc.host.context,&revision) : 0;
         status.setText(!proc.host.selection ? "Open in an OSTF Tools track slot" :
             count==0 ? "Select notes in this track's piano roll" : juce::String(count)+" selected notes",juce::dontSendNotification);

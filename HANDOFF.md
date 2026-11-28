@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — Velocity Shaper scopes and preview
+
+On `codex/ostf-tools-design`, Velocity Shaper reads the owning MIDI track’s piano selection, one chord occurrence, a section, a comp range or the entire track. The take selector can target an alternate without adopting it. Beat controls and offset share their proposed changes with the graph, A/B audition and Apply. A graph selection restricts writes to those note IDs. Use **Use selection** to pick up a new Studio selection. See the [illustrated guide](docs/plugins/workstations.en.md#ostf-velocity-shaper).
+
+Windows x64 Release passed six CTests covering the plug-in editor, section plans, track tools, the track view, piano edits and the external VST3 host. The staged `dist/velocity-scope-windows/Portable` also passed `--plugin-focus-smoke` against its own Velocity Shaper bundle. The illustrated guide checker verified 44 devices per language. macOS runtime and physical MIDI equipment require separate verification.
+
 ## 2026-11-28 — OSTF Tools in the plug-in browser
 
 On `codex/ostf-tools-design`, use the browser's All, Inst, FX and OSTF Tools buttons together with search and manufacturer. The narrow layout labels the last button Tools. Tool rows have a blue wrench and expose the device name and kind in their tooltip and accessibility name. The class subcategory `OstfTool` remains the scan hint. Insertion still checks the Studio interface on the live component.

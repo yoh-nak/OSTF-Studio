@@ -32,9 +32,11 @@ After editing sections out of order, choose **All configured section transitions
 
 Click **Preview edits** to inspect the count, then **Listen A** or **Listen B** through the track's local instrument. **Apply** writes the target. **To new take** copies a supported whole section in OSTF 5.1 or 5.2 and writes the result there. The original stays adopted until you choose a different take in Studio.
 
-Select notes in the piano roll and choose **Tools → OSTF Velocity Shaper** on the same MIDI track. **Apply beat accents** assigns velocities according to each onset's position in the meter. **Beats only** keeps offbeat notes at their original velocity. For a uniform change that preserves existing accents, adjust the offset and click **Apply offset**. Each application is one Studio Undo step.
+Choose **Piano roll · selected notes**, one **Chord** by bar and beat, a section, a take range or **Entire MIDI track**. The take selector shows the available performances for that range. A whole track spanning multiple comp regions uses the adopted performance. Choose one take range to edit an alternate. Piano-roll selection uses the notes in the displayed take.
 
-![OSTF Velocity Shaper beat accents and selection controls](../images/plugins/ostf-velocity-shaper.png)
+In **Beat controls**, adjust downbeats, offbeats, contrast or limits. **Velocity offset** adds a fixed amount to the current values. The graph updates before you apply. Each grey mark shows the played velocity and each green bar shows the proposed velocity, in onset order. Hover for exact values. Dense columns show the peak. Click or drag across the graph to restrict the edit to individual notes, or double-click to include the whole target again. **Apply** writes the previewed changes in one Studio Undo step.
+
+![Velocity Shaper comparing played and proposed velocities on a chord in Take 2](../images/plugins/ostf-velocity-shaper.png)
 
 ## OSTF Guitar Voicer
 

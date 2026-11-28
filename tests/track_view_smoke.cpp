@@ -795,9 +795,14 @@ private:
             section->setProperty("start",start); section->setProperty("duration",bar); return juce::var(section);
         };
         score["timeline"].getDynamicObject()->setProperty("sections",juce::Array<juce::var>{makeSection("verse",0),makeSection("chorus",bar)});
+        auto chord1=juce::JSON::parse(R"({"id":"c1","start":0,"label":"C","root":{"step":"C","alter":0},"intervals":[0,4,7]})");
+        chord1.getDynamicObject()->setProperty("duration",bar);
+        auto chord2=chord1.clone();
+        chord2.getDynamicObject()->setProperty("id","c2"); chord2.getDynamicObject()->setProperty("start",bar);
+        score["harmony"].getDynamicObject()->setProperty("chords",juce::Array<juce::var>{chord1,chord2});
         const auto data=juce::JSON::toString(score);
         juce::MemoryInputStream input(data.toRawUTF8(),data.getNumBytesAsUTF8(),false);
-        if (!studio.openPreview(input,{},true)) return 50;
+        if (!studio.openPreview(input,{},true)) {std::cerr<<studio.statusLabel_.getText();return 50;}
         studio.editTracks(ostfstudio::TrackKind::pitched);
         studio.selectTrack(0);
         std::vector<ostfstudio::NoteEdit> edits;
@@ -861,13 +866,48 @@ private:
         obj->setProperty("changes",juce::Array<juce::var>{edit});
         if (!bool(invoke(request)["ok"])) return 58;
         for (const auto& n:studio.project_->pitchedNotes[0]) if (n.pitch==50 || n.pitch==48 || n.pitch==55) return 59;
-        studio.undoPianoEdit(false); studio.undoPianoEdit(false);
-        if (studio.project_->sourceScore!=original) return 60;
         types.clear();
         studio.pluginFormats_.getFormat(0)->findAllTypesForFile(types,file.getSiblingFile("OSTF Velocity Shaper.vst3").getFullPathName());
         if (types.size()!=1) return 61;
         studio.loadTrackPlugin(0,*types[0]);
         auto& velocities=slots.back()->sectionRequest;
+        studio.selectedGlobal_=ostfstudio::TimelineLane::chord; studio.selectedGlobalTick_=bar;
+        const auto available=velocities(juce::JSON::parse(R"({"action":"targets"})"));
+        if (available["preferred"]!="chord/c2") return 71;
+        juce::String group;
+        for (auto& r:*available["ranges"].getArray())
+            if (r["id"].toString().startsWith("group/")) for (auto& t:*r["takes"].getArray())
+                if (t["id"]==fork["newTake"]) group=r["id"].toString();
+        auto readTarget=[&](juce::String key,juce::var take) {
+            auto job=juce::JSON::parse(R"({"action":"read"})");
+            job.getDynamicObject()->setProperty("section",key);job.getDynamicObject()->setProperty("take",take);
+            return velocities(job);
+        };
+        if (group.isEmpty() || readTarget(group,fork["newTake"])["notes"].size()!=4
+            || readTarget("track","active")["notes"].size()!=6) return 72;
+        auto targetNotes=readTarget("chord/c2",fork["newTake"]);
+        if (targetNotes["notes"].size()!=4) return 73;
+        auto applyOne=juce::JSON::parse(R"({"action":"apply","section":"chord/c2","changes":[{"value":37}]})");
+        applyOne.getDynamicObject()->setProperty("take",fork["newTake"]);
+        applyOne.getDynamicObject()->setProperty("stamp",targetNotes["stamp"]);
+        applyOne["changes"][0].getDynamicObject()->setProperty("id",id);
+        const auto beforeVelocity=studio.project_->sourceScore;
+        if (!velocities(applyOne).hasProperty("error") || studio.project_->sourceScore!=beforeVelocity) return 74;
+        applyOne["changes"][0].getDynamicObject()->setProperty("id",targetNotes["notes"][0]["id"]);
+        if (!bool(velocities(applyOne)["ok"]) || !velocities(applyOne).hasProperty("error")) return 75;
+        const auto updated=readTarget(group,fork["newTake"]);
+        int count=0;
+        for (const auto& note:*updated["notes"].getArray()) if (int(note["velocity"])==37) ++count;
+        if (count!=1) return 76;
+        for (const auto& note:studio.project_->pitchedNotes[0]) if (note.velocity!=80) return 77;
+        studio.undoPianoEdit(false);
+        if (studio.project_->sourceScore!=beforeVelocity) return 78;
+        studio.undoPianoEdit(false); studio.undoPianoEdit(false);
+        if (studio.project_->sourceScore!=original) return 60;
+        const auto aNotes=readTarget("chord/c1","take/1"),bNotes=readTarget("chord/c2","take/1");
+        if (aNotes["notes"].size()!=3 || bNotes["notes"].size()!=3 || readTarget("track","take/1")["notes"].size()!=6
+            || int(aNotes["notes"][0]["start"])!=0 || int(bNotes["notes"][0]["start"])!=bar) return 79;
+        studio.selectedGlobal_.reset();
         auto batch=juce::JSON::parse(R"({"action":"boundaries","mode":"apply"})");
         juce::Array<juce::var> plans;
         for (const auto* section:{"section/verse","section/chorus"}) {
@@ -889,7 +929,30 @@ private:
         for (const auto& n:studio.project_->pitchedNotes[0]) shaped+=n.velocity==94;
         if (shaped!=2) return 65;
         studio.undoPianoEdit(false);
-        return studio.project_->sourceScore==original ? 0 : 66;
+        if (studio.project_->sourceScore!=original) return 66;
+        juce::MemoryBlock beforeTake;
+        juce::StringArray takeIds;
+        const auto span=studio.takeRange();
+        const auto at=span.getStart();
+        if (studio.project_->addMidiTake(0,beforeTake).failed()
+            || studio.project_->editNotes(0,{{ostfstudio::NoteEdit::insert,{at,at+120,72,90}}},
+                                          beforeTake,takeIds,span,2).failed()) return 80;
+        studio.editTakes_[{studio.project_->trackIds[0],at}]=2;
+        studio.refreshPianoNotes();
+        studio.pianoGrid_.selection={takeIds[0]};
+        const auto selected=readTarget("selected",{});
+        if (selected["notes"].size()!=1 || selected["notes"][0]["id"]!=takeIds[0] || selected["pianoTake"]!="Take 2") return 81;
+        auto selectedEdit=applyOne.clone();
+        selectedEdit.getDynamicObject()->setProperty("take","");
+        selectedEdit.getDynamicObject()->setProperty("section","selected");
+        selectedEdit.getDynamicObject()->setProperty("stamp",selected["stamp"]);
+        selectedEdit["changes"][0].getDynamicObject()->setProperty("id",takeIds[0]);
+        const auto unshapedTake=studio.project_->sourceScore;
+        if (!bool(velocities(selectedEdit)["ok"])) return 82;
+        for (auto& note:studio.project_->pitchedNotes[0])
+            if (note.id==takeIds[0] ? note.velocity!=37 || note.enabled : note.velocity!=80) return 83;
+        studio.undoPianoEdit(false);
+        return studio.project_->sourceScore==unshapedTake ? 0 : 84;
     }
     int checkTools() {
         auto typeFor=[&](juce::String name) -> std::optional<juce::PluginDescription> {
