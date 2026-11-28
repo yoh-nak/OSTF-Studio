@@ -8,6 +8,7 @@
 #include "ui/MediaImport.h"
 #include <BinaryData.h>
 #include <iostream>
+#include <cstring>
 #if JUCE_WINDOWS
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -2089,7 +2090,50 @@ int checkLiveSession(const juce::File& fixture) {
         while (!main.waveforms_.thumbnailReady(*clip) && juce::Time::getMillisecondCounterHiRes()<deadline)
             juce::Thread::sleep(10);
         if (!main.waveforms_.thumbnailReady(*clip)) return 29;
+        // Read live spectra while rendering the same source through a bus, return and Cue.
+        // Byte comparison catches changes to either channel, including sample alignment.
+        const size_t track = *main.selectedTrack_;
+        const auto bus = PreviewTransport::maxTracks + ostfstudio::busOutput(0);
+        const auto send = PreviewTransport::maxTracks + ostfstudio::returnOutput(0);
+        const auto cue = PreviewTransport::cueSpectrumSlot;
+        auto reference = std::make_unique<PreviewTransport>();
+        auto measured = std::make_unique<PreviewTransport>();
+        measured->enableChannelSpectra();
+        const auto mask = (std::uint64_t{1}<<track) | (std::uint64_t{1}<<bus)
+                        | (std::uint64_t{1}<<send) | (std::uint64_t{1}<<cue);
+        std::vector<PreviewTransport::TrackSetup> tracks(main.project_->trackLanes.size());
+        constexpr int block = 257;
+        for (auto* transport : {reference.get(),measured.get()}) {
+            if (transport->preparePlayback(*main.project_,tracks,{},48000,block).failed()) return 50;
+            ostfstudio::ChannelMix channel;
+            channel.outputBus=0; channel.returnSends[0]=.25f; channel.pan=.3f; channel.cue=true;
+            for (size_t i=0;i<tracks.size();++i) transport->setChannelMix(i,channel,i==track,0);
+            transport->setOutputMix({});
+            transport->seekToTick(clip->startTick);
+        }
+        juce::AudioBuffer<float> a(2,block), b(2,block);
+        std::uint64_t heard = 0;
+        for (int n=0;n<64;++n) {
+            measured->setSpectrumMask(n>=16 && n<56 ? mask : 0);
+            reference->renderBlock(a.getArrayOfWritePointers(),2,block);
+            measured->renderBlock(b.getArrayOfWritePointers(),2,block);
+            for (int ch=0;ch<2;++ch)
+                if (std::memcmp(a.getReadPointer(ch),b.getReadPointer(ch),block*sizeof(float))!=0) return 51;
+            for (auto slot : {track,bus,send,cue}) {
+                std::array<float,31> bands{};
+                if (measured->readChannelSpectrum(slot,bands) && *std::max_element(bands.begin(),bands.end())>.0001f)
+                    heard |= std::uint64_t{1}<<slot;
+            }
+        }
+        if (heard!=mask || measured->takeMeters().rms[track][0]<=0.f) return 52;
+        const auto savedMode = main.trackDisplayMode_.getSelectedId();
+        main.trackDisplayMode_.setSelectedId(1,juce::dontSendNotification); main.resized();
+        auto& strip = *main.trackControls_[track];
+        if (!strip.recordingMeter.isVisible() || strip.meter.isVisible() || !strip.inputGain.isVisible()) return 53;
+        main.trackDisplayMode_.setSelectedId(2,juce::dontSendNotification); main.resized();
+        if (strip.recordingMeter.isVisible() || !strip.meter.isVisible() || strip.inputGain.isVisible()) return 54;
         if (!capture("OSTF_AUDIO_PITCH_DEMO_PNG")) return 23;
+        main.trackDisplayMode_.setSelectedId(savedMode,juce::dontSendNotification); main.resized();
         auto& editor = main.audioEditor_;
         auto* pitchMode = dynamic_cast<juce::Button*>(editor.findChildWithID("audio-pitch-view"));
         if (!pitchMode || !pitchMode->getToggleState()) return 25;
@@ -2131,7 +2175,7 @@ int checkLiveSession(const juce::File& fixture) {
         main.showTrackMix(track);
         auto* box=dynamic_cast<juce::CallOutBox*>(juce::Component::getCurrentlyModalComponent());
         auto* panel=box ? box->getChildComponent(0) : nullptr;
-        if (!panel) return 40;
+        if (!panel || panel->getHeight()>260) return 40;
         const auto children=panel->getChildren();
         if (std::none_of(children.begin(),children.end(),[](const auto* item) {
                 auto* slider=dynamic_cast<const juce::Slider*>(item);
@@ -2160,6 +2204,15 @@ int checkLiveSession(const juce::File& fixture) {
         main.undoPianoEdit(false);
         if (!main.project_->compChoices.front().active) return 20;
         if (guitarDemo) {
+            main.selectedGlobal_ = ostfstudio::TimelineLane::chord;
+            main.selectedGlobalTick_ = 0;
+            const auto boundary = main.nextGlobalBoundary();
+            const auto score = main.project_->sourceScore.toString();
+            main.editGlobalBoundary(false);
+            if (!boundary || !main.boundarySelected_ || main.selectedGlobalTick_!=*boundary ||
+                main.project_->sourceScore.toString()!=score) return 55;
+            juce::PopupMenu::dismissAllActiveMenus();
+            main.selectedGlobal_.reset(); main.boundarySelected_=false;
             const auto track=size_t(demoTrack);
             auto& slots=main.toolChain(track).toolSlots;
             const auto first=slots.size();
@@ -2534,6 +2587,15 @@ int checkTrackView(const juce::File& fixture) {
             icons.add(button->getBounds());
         }
     }
+    auto* display = findControl<juce::ComboBox>(main,TRANS("Track display mode"));
+    auto* meterMode = findControl<juce::ComboBox>(main,TRANS("Mixer meter mode"));
+    if (!display || !meterMode) return 430;
+    display->setSelectedId(1,juce::dontSendNotification);
+    auto* console = dynamic_cast<MixerPanel*>(meterMode->getParentComponent());
+    if (!console) return 430;
+    console->setSpectrumMode(true);
+    if (meterMode->getSelectedId()!=2 || display->getSelectedId()!=1) return 431;
+    console->setSpectrumMode(false);
     if (!click("Add melody track")) return 91;
     auto* melody = findControl<TrackRowSize>(main, tracks->getText() + " " + TRANS("track height"));
     if (!melody || melody->height() != 100) return 92;

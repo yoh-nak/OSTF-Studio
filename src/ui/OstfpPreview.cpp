@@ -236,7 +236,7 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
     out->documentId = score["document"]["id"].toString();
     out->durationTicks = duration;
     for (const auto lane : {TimelineLane::section, TimelineLane::chord, TimelineLane::key,
-                            TimelineLane::meter, TimelineLane::scale}) {
+                            TimelineLane::meter, TimelineLane::scale, TimelineLane::tempo}) {
         const auto source = globalSource(lane);
         const auto events = score[source.group][source.events];
         auto& edges = out->globalEdges[lane];

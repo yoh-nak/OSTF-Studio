@@ -1,5 +1,6 @@
 #include "ui/MixerPanel.h"
 #include "ui/ConsoleMeterFace.h"
+#include "ui/PreviewTransport.h"
 #include "ui/ConsoleLookAndFeel.h"
 #include <algorithm>
 #include <numeric>
@@ -222,6 +223,45 @@ void MixerPanel::setSpectrum(const std::array<float,31>& bands) {
     if (master_) { master_->bands = bands; master_->repaint(master_->diagnostics); }
 }
 
+void MixerPanel::setSpectrumMode(bool enabled) {
+    meterMode_.setSelectedId(enabled ? 2 : 1, juce::dontSendNotification);
+    auto apply = [enabled](auto& strip) {
+        if (strip && strip->spectrumMode != enabled) {
+            strip->spectrumMode = enabled;
+            if (!strip->isMaster) strip->bands = {};
+            strip->repaint(strip->diagnostics);
+        }
+    };
+    for (auto& strip : strips_) apply(strip);
+    for (auto& strip : buses_) apply(strip);
+    for (auto& strip : returns_) apply(strip);
+    apply(master_); apply(cue_);
+}
+std::uint64_t MixerPanel::visibleSpectrumSlots() const {
+    if (!isShowing() || meterMode_.getSelectedId()!=2) return 0;
+    std::uint64_t mask = 0;
+    auto include = [&](const auto& strip, const auto& view, size_t slot) {
+        if (strip && strip->getBounds().intersects(view.getViewArea())) mask |= std::uint64_t{1} << slot;
+    };
+    for (size_t i=0; i<strips_.size(); ++i) include(strips_[i],viewport_,i);
+    for (size_t i=0; i<buses_.size(); ++i) include(buses_[i],outputViewport_,PreviewTransport::maxTracks+ostfstudio::busOutput(i));
+    for (size_t i=0; i<returns_.size(); ++i) include(returns_[i],outputViewport_,PreviewTransport::maxTracks+ostfstudio::returnOutput(i));
+    include(cue_,outputViewport_,PreviewTransport::cueSpectrumSlot);
+    return mask;
+}
+void MixerPanel::setChannelBands(size_t slot, const std::array<float,31>& bands) {
+    Strip* strip = nullptr;
+    if (slot < strips_.size()) strip = strips_[slot].get();
+    else if (slot == PreviewTransport::cueSpectrumSlot) strip = cue_.get();
+    else if (slot > PreviewTransport::maxTracks && slot < PreviewTransport::cueSpectrumSlot) {
+        const auto output = slot - PreviewTransport::maxTracks;
+        if (routing_.hasOutput(output))
+            strip = ostfstudio::isReturnOutput(output) ? returns_[output - ostfstudio::returnOutput(0)].get()
+                                                       : buses_[ostfstudio::outputBusIndex(output)].get();
+    }
+    if (strip) { strip->bands = bands; strip->repaint(strip->diagnostics); }
+}
+
 void MixerPanel::setStripPlugins(bool output, size_t index, int channels, std::vector<PluginEntry> entries) {
     Strip* strip = nullptr;
     if (!output && index < strips_.size()) strip = strips_[index].get();
@@ -279,7 +319,7 @@ void MixerPanel::setRecordState(std::size_t track, bool armed, bool enabled) {
 
 void MixerPanel::clearMeters() {
     auto clear = [](Strip& strip) {
-        strip.meter.clear(); strip.vu = {}; strip.repaint();
+        strip.meter.clear(); strip.vu = {}; strip.bands = {}; strip.repaint();
     };
     for (auto& strip : strips_) clear(*strip);
     for (auto& strip : buses_) clear(*strip);
@@ -304,20 +344,24 @@ void MixerPanel::Strip::paint(juce::Graphics& g) {
     if (!diagnostics.isEmpty()) {
         auto box = diagnostics.reduced(1, 2).toFloat();
         if (isMaster) {
-            auto graphs = box.removeFromBottom(std::min(230.f, box.getHeight() * .40f));
+            const auto graphHeight = spectrumMode ? std::min(350.f,box.getHeight()*.56f)
+                                                  : std::min(230.f,box.getHeight()*.40f);
+            auto graphs = box.removeFromBottom(graphHeight);
             auto measurements = box.removeFromBottom(std::min(118.f, box.getHeight() * .52f));
-            auto needles = box.removeFromLeft(box.getWidth() * .50f);
-            if (needles.getHeight() >= needles.getWidth() * .54f) {
-                auto left = needles.removeFromTop(needles.getHeight() * .5f);
-                ostfstudio::console::drawVu(g, left.reduced(2), analysis.vu[0], "L   VU");
-                ostfstudio::console::drawVu(g, needles.reduced(2), analysis.vu[1], "R   VU");
-            } else {
-                ostfstudio::console::drawChannelVu(g, needles.reduced(2), analysis.vu, 2, "VU");
+            if (!spectrumMode) {
+                auto needles = box.removeFromLeft(box.getWidth() * .50f);
+                if (needles.getHeight() >= needles.getWidth() * .54f) {
+                    auto left = needles.removeFromTop(needles.getHeight() * .5f);
+                    ostfstudio::console::drawVu(g, left.reduced(2), analysis.vu[0], "L   VU");
+                    ostfstudio::console::drawVu(g, needles.reduced(2), analysis.vu[1], "R   VU");
+                } else ostfstudio::console::drawChannelVu(g, needles.reduced(2), analysis.vu, 2, "VU");
             }
             auto waveform = box.removeFromBottom(box.getHeight() * .37f);
             ostfstudio::console::drawPhaseScope(g, box.reduced(2), analysis);
             ostfstudio::console::drawStereoWave(g, waveform.reduced(2), analysis);
             ostfstudio::console::drawMasterDetails(g, measurements.reduced(2), graphs.reduced(2), analysis, bands);
+        } else if (spectrumMode) {
+            ostfstudio::console::drawBandMeter(g, box, bands);
         } else {
             ostfstudio::console::drawChannelVu(g, box, vu, meterChannels, "VU");
         }
@@ -331,6 +375,16 @@ void MixerPanel::Strip::paint(juce::Graphics& g) {
 
 MixerPanel::MixerPanel() {
     addAndMakeVisible(caption_);
+    meterMode_.setTitle(TRANS("Mixer meter mode"));
+    meterMode_.addItem(TRANS("Meters: VU"), 1);
+    meterMode_.addItem(TRANS("Meters: spectrum"), 2);
+    meterMode_.setSelectedId(1,juce::dontSendNotification);
+    meterMode_.onChange = [this] {
+        const bool spectrum = meterMode_.getSelectedId()==2;
+        setSpectrumMode(spectrum);
+        if (spectrumModeChanged) spectrumModeChanged(spectrum);
+    };
+    addAndMakeVisible(meterMode_);
     addAndMakeVisible(addBusButton_);
     addAndMakeVisible(addReturnButton_);
     addAndMakeVisible(masterViewport_);
@@ -781,7 +835,9 @@ void MixerPanel::resized() {
     auto toolbar = area.removeFromTop(24);
     addReturnButton_.setBounds(toolbar.removeFromRight(94).reduced(1));
     addBusButton_.setBounds(toolbar.removeFromRight(94).reduced(1));
+    meterMode_.setBounds(toolbar.removeFromRight(std::min(160,toolbar.getWidth())).reduced(1));
     caption_.setBounds(toolbar);
+    setSpectrumMode(meterMode_.getSelectedId()==2);
     const int height = std::max(468, area.getHeight() - viewport_.getScrollBarThickness());
     masterViewport_.setBounds(area.removeFromRight(std::min(masterWidth, area.getWidth() * 43 / 100)));
     if (master_) {

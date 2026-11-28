@@ -22,7 +22,7 @@ The release includes the standalone workstation and 41 VST3s. On Windows x64, ch
 
 ## In the development build
 
-In **Copper Mile**, click the headphones on a guitar take to loop it with the band. Click again to stop. Use **Adopt take** to keep that performance. Each expanded track has an **Overlay** selector for MIDI expression and mixer levels.
+In **Copper Mile**, click the headphones on a guitar take to loop it with the band. Click again to stop. Use **Adopt take** to keep that performance. Each expanded track has an **Overlay** selector for MIDI expression and mixer levels. Choose **View: recording** to watch an audio input or **View: mixing** to see post-fader peaks, RMS and spectrum. The mixer has a separate VU / spectrum selector.
 
 Select **Lead Vocal** in *Paper Lantern Replies* and turn on **Overlay vocal parts** in the piano roll to see how the backing line moves against the melody. **Enter pronunciation** lets you type one note at a time. [Vocal editing guide](docs/manual/en.md#edit-a-vocal-line-against-another-part)
 
@@ -130,7 +130,7 @@ The lead sheet and part score offer an A4 print preview with page navigation, ad
 
 Japanese long-vowel marks within one unit extend the vowel recording. With English dictionary input, the Japanese bank uses a closed sound and a short release for B, D and G. Connected recorded vowels align their glottal pulses as the voice changes syllable.
 
-The mixer pins the master on the far right. Independent white markers hold left and right peaks for 1.5 seconds. The headphone switch lights when Cue is active in the track header and mixer. Chord Voicing opens at 100 px and defaults to muted when the project has no saved voicing mix. Each source track has a pan knob and one numbered send per configured return. The mixer shows each destination name and its editable send percentage. Buses and returns each support one to eight strips. Its two VU needles show the post-fader left and right signals, with a phase scope underneath. Source strips show one needle for mono and two for stereo. Bus, return and Cue meters follow their own signals. The master shows loudness, true peak, spectrum and phase alongside its stereo VUs. Click Instrument to open the instrument editor. Click FX to reopen the selected insert, or use its arrow to select another insert. A steady sine at −18 dBFS reads 0 VU.
+The mixer pins the master on the far right. Independent white markers hold left and right peaks for 1.5 seconds. The headphone switch lights when Cue is active in the track header and mixer. Chord Voicing opens at 100 px and defaults to muted when the project has no saved voicing mix. Open a source track’s mixer button for pan, output and one numbered send per configured return. The mixer shows each destination name and its editable send percentage. Buses and returns each support one to eight strips. Its two VU needles show the post-fader left and right signals, with a phase scope underneath. Source strips show one needle for mono and two for stereo. Bus, return and Cue meters follow their own signals. The master shows loudness, true peak, spectrum and phase alongside its stereo VUs. Click Instrument to open the instrument editor. Click FX to reopen the selected insert, or use its arrow to select another insert. A steady sine at −18 dBFS reads 0 VU.
 
 During playback and seeking, each vocal part shows the current chord’s written lyric beside its lyric lanes. The pronunciation lane follows individual notes.
 

@@ -74,6 +74,25 @@ inline void drawChannelVu(juce::Graphics& g, juce::Rectangle<float> bounds, Ster
     drawVu(g,bounds.reduced(1,0),levels[1],"R   " + label);
 }
 
+inline void drawBandMeter(juce::Graphics& g, juce::Rectangle<float> area, const std::array<float,31>& bands) {
+    if (area.isEmpty()) return;
+    drawLcd(g,area.toNearestInt());
+    area.reduce(4,2);
+    if (area.getHeight() > 19) {
+        auto labels = area.removeFromBottom(11);
+        g.setColour(juce::Colour(0xffb5cacf));
+        g.setFont(juce::FontOptions(10.f));
+        g.drawText("20 Hz",labels,juce::Justification::centredLeft);
+        g.drawText("20 kHz",labels,juce::Justification::centredRight);
+    }
+    const float step = area.getWidth() / bands.size();
+    g.setColour(lcdInk);
+    for (size_t i=0; i<bands.size(); ++i) {
+        const float h = area.getHeight() * std::clamp((juce::Decibels::gainToDecibels(bands[i],-72.f)+72.f)/72.f,0.f,1.f);
+        if (h>0) g.fillRect(area.getX()+i*step,area.getBottom()-h,std::max(1.f,step-1),h);
+    }
+}
+
 inline void drawMasterDetails(juce::Graphics& g, juce::Rectangle<float> bounds, juce::Rectangle<float> graphs,
                               const MasterReadout& data, const std::array<float,31>& bands) {
     drawLcd(g,bounds.toNearestInt());

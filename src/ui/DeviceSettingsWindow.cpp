@@ -1,5 +1,6 @@
 #include "ui/DeviceSettingsWindow.h"
 #include "ui/MidiActivityLamp.h"
+#include "ui/AudioMeters.h"
 #include "plugins/studio/HostAudio.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -8,6 +9,7 @@ class AudioInputPeaks final : public juce::AudioIODeviceCallback {
 public:
     void audioDeviceAboutToStart(juce::AudioIODevice* device) override {
         const auto mask = device->getActiveInputChannels();
+        for (auto& level : envelopes) level.prepare(device->getCurrentSampleRate());
         count = 0;
         for (int i = 0; i < 64; ++i) if (mask[i]) physical[count++] = i;
         clear();
@@ -20,21 +22,29 @@ public:
             if (!inputs[i] || samples == 0) continue;
             const auto range = juce::FloatVectorOperations::findMinAndMax(inputs[i], samples);
             const float peak = std::max(std::abs(range.getStart()), std::abs(range.getEnd()));
-            auto& slot = peaks[physical[i]];
+            const auto ch = physical[i];
+            vu[ch].store(envelopes[ch].process(inputs[i],samples,1.f), std::memory_order_relaxed);
+            rms[ch].store(envelopes[ch].rms(), std::memory_order_relaxed);
+            auto& slot = peaks[ch];
             auto old = slot.load();
             while (old < peak && !slot.compare_exchange_weak(old, peak)) {}
         }
     }
-    std::array<float, 64> take() {
-        std::array<float, 64> result{};
-        for (size_t i = 0; i < peaks.size(); ++i) result[i] = peaks[i].exchange(0);
+    DeviceSettingsWindow::InputLevels take() {
+        DeviceSettingsWindow::InputLevels result;
+        for (size_t i = 0; i < peaks.size(); ++i) {
+            result.peaks[i] = peaks[i].exchange(0);
+            result.vu[i] = vu[i].load(std::memory_order_relaxed);
+            result.rms[i] = rms[i].load(std::memory_order_relaxed);
+        }
         return result;
     }
 private:
-    void clear() { for (auto& p : peaks) p.store(0); }
+    void clear() { for (size_t i=0; i<peaks.size(); ++i) { peaks[i]=0; vu[i]=0; rms[i]=0; } }
+    std::array<ostfstudio::VolumeUnit,64> envelopes;
     int count = 0;
     std::array<int,64> physical{};
-    std::array<std::atomic<float>,64> peaks{};
+    std::array<std::atomic<float>,64> peaks{}, vu{}, rms{};
 };
 
 class DeviceSettingsContent final : public juce::Component, private juce::ChangeListener, private juce::MidiInputCallback, private juce::AsyncUpdater {
@@ -215,6 +225,6 @@ bool DeviceSettingsWindow::enableTrackInput(const juce::MidiDeviceInfo& port) {
     return static_cast<DeviceSettingsContent*>(getContentComponent())->enableTrackInput(port);
 }
 
-std::array<float,64> DeviceSettingsWindow::takeInputPeaks() {
+DeviceSettingsWindow::InputLevels DeviceSettingsWindow::takeInputLevels() {
     return static_cast<DeviceSettingsContent*>(getContentComponent())->peaks.take();
 }

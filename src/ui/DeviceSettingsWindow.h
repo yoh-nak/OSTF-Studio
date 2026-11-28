@@ -8,7 +8,8 @@ namespace ostfstudio { struct HostAudio; }
 class DeviceSettingsWindow final : public juce::DocumentWindow {
 public:
     explicit DeviceSettingsWindow(std::function<void(int)> outputsChanged = {}, ostfstudio::HostAudio* host = nullptr);
-    std::array<float,64> takeInputPeaks();
+    struct InputLevels { std::array<float,64> peaks{}, vu{}, rms{}; };
+    InputLevels takeInputLevels();
     void closeButtonPressed() override;
     bool enableTrackInput(const juce::MidiDeviceInfo&);
     juce::AudioDeviceManager& devices();

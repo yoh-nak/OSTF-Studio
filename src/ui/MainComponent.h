@@ -162,7 +162,7 @@ private:
     int chordReviewHeight() const { return chordReview_.isVisible() ? chordReview_.preferredHeight(getWorkspace().getHeight()) : 0; }
     enum class ClipTool { select, split, join };
     ClipTool clipTool_ = ClipTool::select;
-    bool joinKeepsRight_ = false;
+    std::optional<juce::int64> nextGlobalBoundary() const;
     ViewButton splitTool_{ViewButton::Icon::scissors}, joinTool_{ViewButton::Icon::join};
     void placeResult(ImportResultRow&, std::optional<std::size_t> track, juce::int64 tick, bool replace,
                      std::shared_ptr<const ostfstudio::OstfpPreview> dropped = {}, bool review = false);
@@ -569,6 +569,7 @@ private:
     juce::ComboBox performanceLane_;
     juce::TextButton enterPerformance_ {TRANS("Enter value...")};
     juce::Slider arrangementZoom_, groupHeight_;
+    juce::ComboBox trackDisplayMode_;
     struct HeightMenuStyle : juce::LookAndFeel_V4 {
         juce::Font getComboBoxFont(juce::ComboBox&) override { return juce::FontOptions(16.f); }
         juce::Font getPopupMenuFont() override { return juce::FontOptions(16.f); }

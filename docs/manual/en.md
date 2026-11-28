@@ -13,9 +13,13 @@ Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show t
 
 ![Entering a lead vocal reading with the backing vocal overlaid in the piano roll](../images/vocal-piano-edit.png)
 
-Expanded track headers show stereo peak levels with peak hold and paired VU needles. Peaks reveal short transients. VU needles follow the sustained level, with 0 VU calibrated to a −18 dBFS sine. Open the mixer button for a vertical channel fader, pan, sends, output routing and live meters.
+## Choose the meters while recording or mixing
 
-![A single mixer channel with stereo VU, peak meters, vertical fader, pan and return send](../images/track-mixer-module.png)
+Choose **View: recording** or **View: mixing** beside the arrangement zoom. In recording view, an expanded audio track shows its input route, input gain, peak hold, RMS and VU. The input meter reads the selected hardware channels after input trim and before track inserts or the fader. A MIDI track shows input activity and meters its instrument output. In mixing view, the expanded track shows its post-fader peaks, RMS and 31 frequency bands. The red mark flags a sample peak at or above 0 dBFS.
+
+The mixer has its own **Meters: VU / Meters: spectrum** selector above the strips. Track, bus, return and Cue strips each measure their own signal. The master retains its dedicated loudness and phase displays. Meter choices are saved locally. The mini mixer beside each track contains the fader, pan, output and return sends.
+
+![Track mixer controls for output, vertical fader, pan and return send](../images/track-mixer-module.png)
 
 ## Edit recorded MIDI expression
 
@@ -54,7 +58,7 @@ The plug-in follows the host’s play, stop and time position. Studio reads temp
 
 Split a section, chord, key, scale or meter interval to expose a triangular handle. Drag it with the pointer or scissors tool. Sections and meters snap to bars, keys to beats, and chords and scales to half beats.
 
-Right-click a boundary, or select it and press Delete. Choose **Keep earlier value** or **Keep later value**. For example, keeping the later value at a 4/4 to 3/4 boundary extends 3/4 into the preceding interval. Notes retain their tick positions and lengths. Audio placement and tempo events stay in place. The musical bar and beat count changes. Undo restores the boundary. Pasting into an existing section, chord, key, scale or meter interval replaces its value and keeps its two edges.
+Use **Remove boundary / join clips** beside the scissors, right-click a boundary, or select it and press Delete. Clicking inside a global interval with the tool highlights its following boundary. All three gestures ask which side to keep. Choose **Keep earlier value** or **Keep later value**. For example, keeping the later value at a 4/4 to 3/4 boundary extends 3/4 into the preceding interval. Notes retain their tick positions and lengths. Audio placement and tempo events stay in place. The musical bar and beat count changes. Undo restores the boundary. Pasting into an existing section, chord, key, scale or meter interval replaces its value and keeps its two edges.
 
 <a name="scale-assignment"></a>
 

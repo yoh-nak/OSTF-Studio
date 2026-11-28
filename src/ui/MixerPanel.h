@@ -55,6 +55,10 @@ public:
     void setHardwareOutputLabels(juce::String master, juce::String cue, bool cueActive);
     bool showingAnalysis() const;
     void setSpectrum(const std::array<float,31>& bands);
+    void setSpectrumMode(bool enabled);
+    std::function<void(bool)> spectrumModeChanged;
+    std::uint64_t visibleSpectrumSlots() const;
+    void setChannelBands(size_t slot, const std::array<float,31>& bands);
     void setRecordState(std::size_t track, bool armed, bool enabled);
     std::function<void(std::size_t, bool)> recordArmChanged;
     size_t trackCount() const { return channels_.size(); }
@@ -127,7 +131,7 @@ private:
         std::function<void(int)> openSlot;
         void updatePluginButtons();
         std::array<float,31> bands{};
-        bool isMaster = false;
+        bool isMaster = false, spectrumMode = false;
         ostfstudio::MasterReadout analysis;
         void mouseDown(const juce::MouseEvent& event) override {
             if (event.mods.isPopupMenu() && contextMenu) contextMenu();
@@ -143,6 +147,7 @@ private:
     int activeOutputCount_ = -1;
     bool listeningOnMain_ = false;
 
+    juce::ComboBox meterMode_;
     juce::Label caption_ {"", ""};
     juce::TextButton addBusButton_ {TRANS("+ Bus")};
     juce::TextButton addReturnButton_ {TRANS("+ Return")};

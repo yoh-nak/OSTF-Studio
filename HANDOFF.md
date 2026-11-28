@@ -1,5 +1,16 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Recording and mixing meter modes
+
+Branch `codex/ostf-tools-design`. On the arrangement footer choose **View: recording** or **View: mixing**. Audio input metering uses the selected physical channels and input trim, before the channel effects. Mixing shows the post-fader stereo signal. In the mixer, choose **Meters: VU** or **Meters: spectrum** independently. Both choices live in local view preferences. The track mixer button opens a compact fader, pan, destination and sends.
+
+The scissors' neighboring tool and the global-lane context menu ask which side of a boundary to keep. Clicking inside a global interval first selects its following shared boundary. MIDI and audio clips retain their existing join behavior. Clipboard paste preserves the destination interval's edges.
+
+`ostf_studio_pitch_demo` renders the same pitched audio twice in 257-sample blocks at 48 kHz. The measured path reads track, bus, return and Cue spectra while capture is switched on and off. It checks for nonzero measurements and compares each stereo output block byte for byte. Master and channel captures share the existing windowed FFT on the message thread. Track viewing and analysis do not add score fields or changes to the OSTF Tool discovery API.
+
+Windows Release passed 17 related CTests, including the hosted Studio VST3, reverb export, global timeline, 5.2 and historical readers, mixer and pitched audio. The stereo null comparison covered 16,448 frames. Updated four native screenshots and checked both languages and links in 26 guides. The local package is `dist/record-mix-meters-windows/Portable` (58 VST3s, nine demos). The executable and both rebuilt plug-in bundles match their build artifacts by SHA-256. macOS and physical-interface input levels have not been verified.
+
+
 ## 2026-11-29 — Audition takes and compare track parameters
 
 Branch `codex/ostf-tools-design`. Open Copper Mile and click the headphones on either guitar take. The transport loops that interval with the current mix. Switching takes inside the interval retains the musical position. Clicking the lit button or Stop ends the audition. The comp projection is temporary. Use Adopt take to commit. Take rows follow track height and use each output clip's notes, controller events and harmony fit. The project-wide fit uses the adopted score.

@@ -463,14 +463,9 @@ private:
 class TrackMixPanel final : public juce::Component, private juce::Timer {
 public:
     TrackMixPanel(MixerPanel& mixer, std::size_t index, const juce::String& trackName,
-                  const juce::String& preset, LevelMeter& source, juce::Colour colour, std::function<bool()> stillOpen, std::function<void()> overlay)
-        : source_(&source), colour_(colour) {
+                  std::function<bool()> stillOpen, bool compact, std::function<void()> overlay) {
         const auto& channel = mixer.channel(index);
-        title_.setText(trackName, juce::dontSendNotification);
-        title_.setFont(juce::FontOptions(16.0f, juce::Font::bold));
-        preset_.setText(preset, juce::dontSendNotification);
-        preset_.setTooltip(preset);
-        preset_.setColour(juce::Label::textColourId, juce::Colour(muted));
+        setTitle(trackName + " " + TRANS("Mixer"));
         volume_.setTooltip(TRANS("Volume"));
         pan_.setTooltip(TRANS("Pan"));
         volume_.setRange(-60.0, 6.0, 0.1);
@@ -500,9 +495,8 @@ public:
         }
         pan_.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
         pan_.setTextBoxStyle(juce::Slider::TextBoxRight, true, 65, 20);
-        for (auto* item : {static_cast<juce::Component*>(&title_), static_cast<juce::Component*>(&preset_),
-                          static_cast<juce::Component*>(&output_)})
-            addAndMakeVisible(*item);
+        addAndMakeVisible(output_);
+        output_.setTitle(TRANS("Output"));
         volume_.onValueChange = [this, &mixer, index, stillOpen] { if (stillOpen()) mixer.setVolumeDb(index, volume_.getValue()); };
         pan_.onValueChange = [this, &mixer, index, stillOpen] {
             if (stillOpen()) mixer.setPan(index, static_cast<float>(pan_.getValue() / 100.0));
@@ -514,40 +508,28 @@ public:
         volume_.setTextBoxStyle(juce::Slider::TextBoxBelow,false,70,20);
         volume_.getProperties().set("consoleHardware",true);
         pan_.getProperties().set("consoleHardware",true);
-        addAndMakeVisible(peaks_);
-        for (auto* button:{&mute_,&solo_,&overlay_}) addAndMakeVisible(button);
-        mute_.setClickingTogglesState(true); solo_.setClickingTogglesState(true);
-        mute_.setTooltip(TRANS("Mute")); solo_.setTooltip(TRANS("Solo"));
-        mute_.onClick=[this,&mixer,index,stillOpen]{ if (stillOpen()) mixer.setMuted(index,mute_.getToggleState()); };
-        solo_.onClick=[this,&mixer,index,stillOpen]{ if (stillOpen()) mixer.setSoloed(index,solo_.getToggleState()); };
+        addChildComponent(overlay_);
+        overlay_.setVisible(compact);
         overlay_.onClick=std::move(overlay);
         refreshMix_=[this,&mixer,index,stillOpen,trackName] {
             if (!stillOpen()) return;
             const auto& state=mixer.channel(index);
             if (!volume_.isMouseButtonDown() && !volume_.hasKeyboardFocus(true)) volume_.setValue(state.volumeDb,juce::dontSendNotification);
             if (!pan_.isMouseButtonDown()) pan_.setValue(state.pan*100.,juce::dontSendNotification);
-            mute_.setToggleState(state.muted,juce::dontSendNotification);
-            solo_.setToggleState(state.soloed,juce::dontSendNotification);
             output_.setSelectedId(state.outputBus+2,juce::dontSendNotification);
             sends_.sync(mixer,index,trackName);
         };
-        setSize(268, 370);
+        setSize(252, 228);
         timerCallback();
-        startTimerHz(20);
+        startTimerHz(10);
     }
 
     void resized() override {
         auto area = getLocalBounds().reduced(10);
-        title_.setBounds(area.removeFromTop(24).reduced(6,0));
-        preset_.setBounds(area.removeFromTop(18).reduced(6,0));
-        vuArea_ = area.removeFromTop(54).toFloat();
+        area.removeFromTop(16);
         output_.setBounds(area.removeFromTop(32).reduced(1,3));
-        auto switches=area.removeFromBottom(26);
-        mute_.setBounds(switches.removeFromLeft(36).reduced(1));
-        solo_.setBounds(switches.removeFromLeft(36).reduced(1));
-        overlay_.setBounds(switches.removeFromRight(88).reduced(1));
-        auto fader = area.removeFromRight(92);
-        peaks_.setBounds(fader.removeFromRight(31).withTrimmedBottom(23).reduced(0,3));
+        if (overlay_.isVisible()) overlay_.setBounds(area.removeFromBottom(26).removeFromLeft(86).reduced(1));
+        auto fader = area.removeFromRight(70);
         volume_.setBounds(fader);
         area.removeFromTop(18);
         pan_.setBounds(area.removeFromTop(46).reduced(3,1));
@@ -556,27 +538,19 @@ public:
     }
     void paint(juce::Graphics& g) override {
         g.fillAll(juce::Colour(0xff313b40));
-        g.setColour(colour_.darker(.65f));
-        g.fillRoundedRectangle(getLocalBounds().reduced(9).withHeight(43).toFloat(),3);
-        ostfstudio::console::drawChannelVu(g,vuArea_,source_ ? source_->vu() : ostfstudio::StereoPeak{},2,"VU");
+
         g.setColour(juce::Colour(0xffcddbdd));
         g.setFont(juce::FontOptions(12.f));
+        g.drawText(TRANS("Output"),output_.getBounds().translated(0,-18).withHeight(18),juce::Justification::centredLeft);
         g.drawText(TRANS("Pan"),pan_.getBounds().translated(0,-18).withHeight(18),juce::Justification::centredLeft);
         g.drawText(TRANS("Send level"),sends_.getBounds().translated(0,-22).withHeight(22),juce::Justification::centredLeft);
     }
 private:
     void timerCallback() override {
         if (refreshMix_) refreshMix_();
-        peaks_.update(source_ ? source_->peak() : ostfstudio::StereoPeak{},juce::Time::getMillisecondCounterHiRes()*.001);
-        repaint(vuArea_.toNearestInt());
     }
-    juce::Component::SafePointer<LevelMeter> source_;
-    juce::Colour colour_;
-    juce::Rectangle<float> vuArea_;
-    LevelMeter peaks_{true};
-    juce::TextButton mute_{"M"}, solo_{"S"}, overlay_{TRANS("Overlay")};
+    juce::TextButton overlay_{TRANS("Overlay")};
     std::function<void()> refreshMix_;
-    juce::Label title_, preset_;
     juce::Slider volume_, pan_;
     juce::ComboBox output_;
     TrackSendKnobs sends_;
@@ -599,11 +573,25 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
             config->getIntValue("timelineLanes", 0xff) | laneBit(TimelineLane::displayLyrics) | laneBit(TimelineLane::pronunciation)));
         pianoInspector_.theme = ostfstudio::console::themeForKey(config->getValue("workspaceTheme"));
         parameterFraction_ = config->getDoubleValue("parameterLaneRatio", 0);
-        joinKeepsRight_ = config->getBoolValue("globalJoinKeepsRight", false);
         theoryVisible_ = config->getBoolValue("theoryGuide", false);
         chordFitVisible_ = config->getBoolValue("showChordFit", true);
         scaleFitVisible_ = config->getBoolValue("showScaleFit", true);
     }
+    transport_.enableChannelSpectra();
+    auto* prefs = viewPreferences_.getUserSettings();
+    mixer_.setSpectrumMode(prefs->getBoolValue("mixerShowsSpectrum",false));
+    mixer_.spectrumModeChanged = [this](bool spectrum) {
+        viewPreferences_.getUserSettings()->setValue("mixerShowsSpectrum",spectrum);
+    };
+    trackDisplayMode_.setTitle(TRANS("Track display mode"));
+    trackDisplayMode_.addItem(TRANS("View: recording"),1);
+    trackDisplayMode_.addItem(TRANS("View: mixing"),2);
+    trackDisplayMode_.setSelectedId(prefs->getBoolValue("recordingTrackDisplay",false) ? 1 : 2,juce::dontSendNotification);
+    trackDisplayMode_.onChange = [this] {
+        viewPreferences_.getUserSettings()->setValue("recordingTrackDisplay",trackDisplayMode_.getSelectedId()==1);
+        resized(); repaint();
+    };
+    addChildComponent(trackDisplayMode_);
     consoleStyle_.setFinish(finish());
     setLookAndFeel(&consoleStyle_);
     setSize(1100, 690);
@@ -804,7 +792,8 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     addView(busAdd_, "Add bus track", addBus);
     addView(returnAdd_, "Add return track", addReturn);
     addView(splitTool_, "Scissors: split at click", 0);
-    addView(joinTool_, "Join with next clip", 0);
+    addView(joinTool_, "Remove boundary / join clips", 0);
+    joinTool_.setTooltip(TRANS("Global lanes: choose the value to keep. Track clips: join with the next clip."));
     splitTool_.setToggleable(true);
     joinTool_.setToggleable(true);
     auto chooseTool = [this](ClipTool tool) {
@@ -3626,6 +3615,7 @@ void MainComponent::timerCallback() {
     const auto frame = transport_.takeMeters();
     for (std::size_t i = 0; i < std::min(trackControls_.size(), frame.tracks.size()); ++i) {
         trackControls_[i]->meter.updateVu(frame.vu[i]);
+        trackControls_[i]->meter.updateRms(frame.rms[i]);
         trackControls_[i]->meter.update(frame.tracks[i], now);
     }
     for (std::size_t i = 0; i < outputControls_.size(); ++i)
@@ -3633,6 +3623,22 @@ void MainComponent::timerCallback() {
     mixer_.updateMeters(frame, now);
     std::array<float,31> bands;
     if (mixer_.showingAnalysis() && transport_.readMasterSpectrum(bands)) mixer_.setSpectrum(bands);
+    const auto mixerSlots = mixer_.visibleSpectrumSlots();
+    auto slots = mixerSlots;
+    if (trackDisplayMode_.getSelectedId()==2 && rowOverlay_.isShowing()) {
+        for (size_t i=0; i<trackControls_.size(); ++i) {
+            const auto& meter = trackControls_[i]->meter;
+            if (meter.isShowing() && meter.getHeight()>=24 && meter.getWidth()>=220 &&
+                meter.getBounds().intersects(rowOverlay_.getLocalBounds())) slots |= std::uint64_t{1} << i;
+        }
+    }
+    transport_.setSpectrumMask(slots);
+    for (size_t i=0; i<=PreviewTransport::cueSpectrumSlot; ++i) {
+        const auto bit = std::uint64_t{1} << i;
+        if (!(slots & bit) || !transport_.readChannelSpectrum(i,bands)) continue;
+        if (i < trackControls_.size()) trackControls_[i]->meter.setBands(bands);
+        if (mixerSlots & bit) mixer_.setChannelBands(i,bands);
+    }
 }
 
 void MainComponent::newProject() {
@@ -4914,7 +4920,7 @@ void MainComponent::updateInputMeters() {
     if (!deviceSettings_ || !project_) return;
     const auto* device = deviceSettings_->midiDevices().getCurrentAudioDevice();
     const auto active = device ? device->getActiveInputChannels() : juce::BigInteger{};
-    const auto peaks = deviceSettings_->takeInputPeaks();
+    const auto levels = deviceSettings_->takeInputLevels();
     const auto now = juce::Time::getMillisecondCounterHiRes() * .001;
     for (size_t i = 0; i < trackControls_.size(); ++i) {
         if (project_->trackKinds[i] != ostfstudio::TrackKind::audio) continue;
@@ -4923,8 +4929,13 @@ void MainComponent::updateInputMeters() {
         const auto& route = audioInputs_[id];
         int ch = route.physical(active, width);
         const float gain = juce::Decibels::decibelsToGain(float(route.gainDb));
-        ostfstudio::StereoPeak p{};
-        if (ch >= 0) p = {peaks[ch] * gain, peaks[ch + width - 1] * gain};
+        auto routed = [&](const auto& values) -> ostfstudio::StereoPeak {
+            if (ch < 0 || ch + width > int(values.size())) return {};
+            return {values[ch] * gain, values[ch + width - 1] * gain};
+        };
+        const auto p = routed(levels.peaks);
+        trackControls_[i]->recordingMeter.updateVu(routed(levels.vu));
+        trackControls_[i]->recordingMeter.updateRms(routed(levels.rms));
         trackControls_[i]->recordingMeter.update(p, now);
         mixer_.updateInput(i,p,now);
     }
@@ -5894,12 +5905,11 @@ void MainComponent::updatePresetLabel(std::size_t index) {
 }
 
 void MainComponent::showTrackMix(std::size_t index) {
-    updatePresetLabel(index);
     auto& strip = *trackControls_[index];
     auto content = std::make_unique<TrackMixPanel>(mixer_, index, juce::String::fromUTF8(project_->trackLanes[index].label),
-        strip.preset.getText(), strip.meter, juce::Colour(project_->trackColour(index)), [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_] {
+        [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_] {
             return safe != nullptr && safe->projectGeneration_ == generation;
-        }, [safe=juce::Component::SafePointer<MainComponent>(this),generation=projectGeneration_,index] {
+        }, strip.size.compact(), [safe=juce::Component::SafePointer<MainComponent>(this),generation=projectGeneration_,index] {
             if (safe && safe->projectGeneration_==generation) safe->showTrackOverlay(index);
         });
     juce::CallOutBox::launchAsynchronously(std::move(content), getLocalArea(&strip.mix, strip.mix.getLocalBounds()), this);
@@ -7201,9 +7211,18 @@ void MainComponent::editGlobalBoundary(bool split) {
     if (!project_ || !selectedGlobal_ || recordTrack_) return;
     if (chordReviewBlocksSwitch()) return;
     juce::Array<juce::var> removed, added;
-    const auto tick = split ? snapLaneTick(*selectedGlobal_, selectedGlobalTick_) : selectedGlobalTick_;
+    if (!split) {
+        if (const auto edge = nextGlobalBoundary()) {
+            selectedGlobalTick_ = *edge;
+            boundarySelected_ = true;
+            repaint();
+            chooseBoundaryValue();
+        } else statusLabel_.setText(TRANS("No following boundary in this lane."), juce::dontSendNotification);
+        return;
+    }
+    const auto tick = snapLaneTick(*selectedGlobal_, selectedGlobalTick_);
     auto result = ostfstudio::globalBoundaryEdit(juce::JSON::parse(project_->sourceScore.toString()), *selectedGlobal_,
-        tick, project_->durationTicks, split, joinKeepsRight_, removed, added);
+        tick, project_->durationTicks, true, false, removed, added);
     if (result.failed()) statusLabel_.setText(juce::translate(result.getErrorMessage()), juce::dontSendNotification);
     else {
         const auto lane = *selectedGlobal_;
@@ -7422,16 +7441,31 @@ std::optional<juce::int64> MainComponent::globalBoundaryAt(TimelineLane lane, in
     return closest;
 }
 
+std::optional<juce::int64> MainComponent::nextGlobalBoundary() const {
+    if (!project_ || !selectedGlobal_) return {};
+    const auto it = project_->globalEdges.find(*selectedGlobal_);
+    if (it == project_->globalEdges.end()) return {};
+    const auto next = std::upper_bound(it->second.begin(), it->second.end(), selectedGlobalTick_);
+    if (next == it->second.end()) return {};
+    const auto source = ostfstudio::globalSource(*selectedGlobal_);
+    if (source.span && *selectedGlobal_ != TimelineLane::scale) {
+        const auto event = ostfstudio::globalEventAt(juce::JSON::parse(project_->sourceScore.toString()), *selectedGlobal_, selectedGlobalTick_);
+        if (!event.isObject() || juce::int64(event["start"]) + juce::int64(event["duration"]) != *next) return {};
+    }
+    return *next;
+}
+
 void MainComponent::chooseBoundaryValue() {
     if (!project_ || !selectedGlobal_ || recordTrack_ || chordReviewBlocksSwitch()) return;
     const auto lane = *selectedGlobal_;
     const auto at = selectedGlobalTick_;
     juce::PopupMenu menu;
-    menu.addSectionHeader(TRANS("Remove boundary"));
+    const auto meter = ostfstudio::activeMeter(project_->meters,double(at),{0,project_->meterBeats,project_->beatUnit});
+    menu.addSectionHeader(TRANS("Remove boundary") + "   " + TransportPanel::musicalPosition(*project_,at,meter));
     if (lane == TimelineLane::meter) menu.addSectionHeader(TRANS("Note positions and lengths stay at their original ticks."));
     auto choiceLabel = [&](juce::String action, juce::int64 position) {
         const auto value = project_->contextAt(lane, position);
-        return value.isEmpty() ? action : action + "   " + value;
+        return action + "   " + (value.isEmpty() ? juce::String::charToString(0x2014) : value);
     };
     menu.addItem(1, choiceLabel(TRANS("Keep earlier value"), at - 1));
     menu.addItem(2, choiceLabel(TRANS("Keep later value"), at));
@@ -7552,11 +7586,7 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
             juce::PopupMenu bars;
             for (int n : {1,2,4,8,16}) bars.addItem(100+n,juce::String(n)+" "+TRANS("bars"));
             menu.addSubMenu(TRANS("Insert bars before this bar"),bars,!recordTrack_ && !livePerformanceActive_);
-            menu.addItem(6, TRANS("Join with next interval"));
-            juce::PopupMenu policy;
-            policy.addItem(7, TRANS("Keep earlier value"), true, !joinKeepsRight_);
-            policy.addItem(8, TRANS("Keep later value"), true, joinKeepsRight_);
-            menu.addSubMenu(TRANS("Value after joining"), policy);
+            menu.addItem(6, TRANS("Remove following boundary..."), nextGlobalBoundary().has_value() && !recordTrack_);
             menu.addItem(4, TRANS("Paste"), copiedLane_ == lane);
             const auto generation = projectGeneration_;
             menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(this),
@@ -7565,10 +7595,7 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
                                    {
                                        if (choice>100) safe->insertTimelineBars(safe->selectedGlobalTick_,choice-100);
                                        else if (choice == 5 || choice == 6) safe->editGlobalBoundary(choice == 5);
-                                       else if (choice == 7 || choice == 8) {
-                                           safe->joinKeepsRight_ = choice == 8;
-                                           safe->viewPreferences_.getUserSettings()->setValue("globalJoinKeepsRight", safe->joinKeepsRight_);
-                                       } else safe->globalCommand(choice);
+                                       else safe->globalCommand(choice);
                                    }
                                });
         }
@@ -7652,7 +7679,12 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
                     if (i == project_->chordVoicingTrack) {
                         selectedGlobal_ = TimelineLane::chord;
                         selectedGlobalTick_ = clipInsertionTick_;
-                        editGlobalBoundary(clipTool_ == ClipTool::split);
+                        if (const auto edge=globalBoundaryAt(*selectedGlobal_,event.x); clipTool_==ClipTool::join && edge) {
+                            selectedGlobalTick_=*edge;
+                            boundarySelected_=true;
+                            repaint();
+                            chooseBoundaryValue();
+                        } else editGlobalBoundary(clipTool_==ClipTool::split);
                     } else if (auto clip = clipAt(i, clipInsertionTick_))
                         clipCommand(clipTool_ == ClipTool::split ? ClipOp::split : ClipOp::join, clip, i, clipInsertionTick_);
                     return;
@@ -8819,6 +8851,7 @@ void MainComponent::refreshEditor() {
     heightLabel_.setVisible(arrangementZoom_.isVisible());
     heightScope_.setVisible(arrangementZoom_.isVisible());
     groupHeight_.setVisible(arrangementZoom_.isVisible());
+    trackDisplayMode_.setVisible(arrangementZoom_.isVisible());
     refreshGroupHeight();
     arrangementScroll_.setVisible((arranging || scoreNotes) && project_ != nullptr);
     pianoInspectorView_.setVisible(piano && pianoGrid_.editable && !steps);
@@ -8973,6 +9006,7 @@ void MainComponent::resized() {
         heightScope_.setBounds(heights.removeFromLeft(182));
         groupHeight_.setBounds(heights.removeFromLeft(128));
         navigation.reduce(0, 2);
+        trackDisplayMode_.setBounds(navigation.removeFromLeft(std::min(140,navigation.getWidth()/3)).reduced(1,0));
         arrangementZoomLabel_.setBounds(navigation.removeFromLeft(44));
         arrangementZoom_.setBounds(navigation.removeFromLeft(162));
         arrangementScroll_.setBounds(navigation.withTrimmedLeft(8).reduced(0, 3));
@@ -9110,11 +9144,16 @@ void MainComponent::resized() {
             strip.arm.setVisible(visible && canArm);
             strip.tools.setVisible(visible);
             const bool audio = canArm && !midi;
-            strip.recordingMeter.setVisible(visible && audio);
-            strip.inputGain.setVisible(visible && audio && !strip.size.compact());
-            strip.input.setVisible(visible && canArm);
+            const bool recordingView = trackDisplayMode_.getSelectedId()==1;
+            const bool showInputLevel = audio && recordingView;
+            strip.meter.setVisible(visible && !showInputLevel);
+            strip.recordingMeter.setVisible(visible && showInputLevel);
+            strip.recordingMeter.setReadout(false,TRANS("INPUT"));
+            strip.meter.setReadout(!recordingView,TRANS("POST"));
+            strip.inputGain.setVisible(visible && showInputLevel && !strip.size.compact());
+            strip.input.setVisible(visible && canArm && recordingView);
             if (visible && canArm) strip.input.setButtonText(strip.size.expanded() ? strip.input.getProperties()["routeLabel"].toString() : "IN");
-            strip.inputLamp.setVisible(visible && midi);
+            strip.inputLamp.setVisible(visible && midi && recordingView);
             strip.arm.setEnabled(!recordTrack_);
             mixer_.setRecordState(i, strip.arm.getToggleState(), !recordTrack_);
             strip.input.setEnabled(!recordTrack_);
@@ -9125,10 +9164,10 @@ void MainComponent::resized() {
                 };
                 if (canArm) strip.arm.setBounds(switchBounds());
                 strip.cue.setBounds(switchBounds());
-                if (midi) {
+                if (midi && recordingView) {
                     strip.inputLamp.setBounds(row.removeFromLeft(14));
                 }
-                if (canArm && !strip.size.expanded()) strip.input.setBounds(row.removeFromLeft(28).reduced(1, 0));
+                if (canArm && recordingView && !strip.size.expanded()) strip.input.setBounds(row.removeFromLeft(28).reduced(1, 0));
             };
             const auto placeInputGain = [&](juce::Rectangle<int> gain) {
                 const auto textBox=gain.getWidth()>=85 ? juce::Slider::TextBoxRight : juce::Slider::NoTextBox;
@@ -9149,8 +9188,8 @@ void MainComponent::resized() {
                     strip.plugin.setVisible(true);
                     strip.plugin.setBounds(header.removeFromRight(std::min(130, header.getWidth()*3/4)).reduced(1,0));
                 }
-                if (audio) strip.recordingMeter.setBounds(header.removeFromLeft(header.getWidth()/2).reduced(3, 3));
-                strip.meter.setBounds(header.reduced(8, 0).withSizeKeepingCentre(header.getWidth() - 16, 9));
+                auto& meter = showInputLevel ? strip.recordingMeter : strip.meter;
+                meter.setBounds(header.reduced(4, 2));
                 continue;
             }
             const bool tall = strip.size.expanded();
@@ -9165,13 +9204,12 @@ void MainComponent::resized() {
             auto routing = tall ? header.removeFromTop(shortHeader?20:23) : header;
             strip.mix.setBounds(routing.removeFromRight(30).reduced(1,0));
             strip.overlay.setBounds(routing.removeFromRight(std::min(82,routing.getWidth()/3)).reduced(1,0));
-            if (audio) {
-                placeInputGain(routing.removeFromRight(std::min(104,routing.getWidth()/3)).reduced(2,1));
-                strip.recordingMeter.setBounds(routing.removeFromRight(std::min(78,routing.getWidth()/4)).reduced(3,5));
-            }
-            if (tall && canArm) strip.input.setBounds(routing.reduced(3,1));
-            auto meterArea = tall ? header.reduced(6,2) : routing.reduced(5,2);
-            strip.meter.setBounds(meterArea.withHeight(std::min(38,meterArea.getHeight())));
+            if (showInputLevel) placeInputGain(routing.removeFromRight(std::min(104,routing.getWidth()/3)).reduced(2,1));
+            if (tall && canArm && recordingView) strip.input.setBounds(routing.reduced(3,1));
+            auto meterArea = tall && recordingView ? header.reduced(5,2) : routing.reduced(3,1);
+            if (tall && !recordingView) meterArea.setBottom(header.getBottom()-2);
+            auto& meter = showInputLevel ? strip.recordingMeter : strip.meter;
+            meter.setBounds(meterArea);
         }
         y += arrangementHeadingHeight;
         for (std::size_t ordinal = 0; ordinal < outputs; ++ordinal) {

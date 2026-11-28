@@ -33,13 +33,24 @@ public:
         }
         if (changed) repaint();
     }
+    void setReadout(bool spectrum, const juce::String& source) {
+        if (showBands_ != spectrum || sourceLabel_ != source) {
+            showBands_ = spectrum; sourceLabel_ = source; repaint();
+        }
+    }
+    void setBands(const std::array<float,31>& bands) {
+        if (bands_ != bands) { bands_ = bands; repaint(); }
+    }
+    void updateRms(ostfstudio::StereoPeak rms) {
+        if (rms_ != rms) { rms_ = rms; if (isShowing()) repaint(); }
+    }
     void updateVu(ostfstudio::StereoPeak vu) {
         if (!showVu_ || vu_ != vu) { showVu_ = true; vu_ = vu; repaint(); }
     }
     ostfstudio::StereoPeak vu() const { return vu_; }
     ostfstudio::StereoPeak peak() const { return peak_; }
     void clear() {
-        vu_ = {}; peak_ = {};
+        vu_ = {}; peak_ = {}; rms_ = {}; bands_ = {};
         levels_.fill(floorDb);
         held_.fill(floorDb);
         holdUntil_.fill(0.);
@@ -49,10 +60,21 @@ public:
     }
     void paint(juce::Graphics& g) override {
         auto bars = getLocalBounds().toFloat();
-        if (showVu_ && !vertical_ && bars.getWidth() >= 220 && bars.getHeight() >= 24) {
+        if ((showVu_ || showBands_) && !vertical_ && bars.getWidth() >= 220 && bars.getHeight() >= 24) {
             auto needles = bars.removeFromRight(std::min(bars.getWidth()*.42f, bars.getHeight()*4.f));
-            ostfstudio::console::drawChannelVu(g, needles, vu_, 2, "VU");
+            if (showBands_) ostfstudio::console::drawBandMeter(g, needles, bands_);
+            else ostfstudio::console::drawChannelVu(g, needles, vu_, 2, "VU");
             bars.removeFromRight(5);
+        }
+        if (!vertical_ && sourceLabel_.isNotEmpty() && bars.getWidth() >= 210 && bars.getHeight() >= 29) {
+            auto readout = bars.removeFromTop(12);
+            auto level = [](float x) {
+                return x > .001f ? juce::String(juce::Decibels::gainToDecibels(x),1) : juce::String("-") + juce::String::charToString(0x221e);
+            };
+            g.setColour(juce::Colour(0xffd6e7e8));
+            g.setFont(juce::FontOptions(10.5f));
+            g.drawText(sourceLabel_ + "   PK " + level(std::max(peak_[0],peak_[1])) + "   RMS "
+                + level(std::max(rms_[0],rms_[1])) + " dBFS",readout,juce::Justification::centredLeft);
         }
         const bool scale = vertical_ && bars.getWidth() >= 34 && bars.getHeight() >= 65;
         auto legend = scale ? bars.removeFromLeft(20.0f) : juce::Rectangle<float>{};
@@ -92,6 +114,11 @@ public:
             band(floorDb, -12, juce::Colour(0xff49ce75));
             band(-12, -3, juce::Colour(0xffffd14b));
             band(-3, 0, juce::Colour(0xfff65055));
+            if (!vertical_ && sourceLabel_.isNotEmpty() && rms_[c] > .001f) {
+                const float end = std::clamp((juce::Decibels::gainToDecibels(rms_[c])-floorDb)/-floorDb,0.f,1.f);
+                g.setColour(juce::Colour(0xffb6f8ed));
+                g.fillRect(bar.withTrimmedTop(bar.getHeight()*.64f).withWidth(bar.getWidth()*end));
+            }
             if (held_[c] > floorDb) {
                 const auto pos = std::clamp((held_[c]-floorDb)/-floorDb,0.f,1.f);
                 g.setColour(juce::Colour(0xfff6ecc5));
@@ -106,7 +133,10 @@ public:
     }
 private:
     static constexpr float floorDb = -60.0f;
-    bool showVu_ = false;
+    bool showVu_ = false, showBands_ = false;
+    juce::String sourceLabel_;
+    std::array<float,31> bands_{};
+    ostfstudio::StereoPeak rms_{};
     ostfstudio::StereoPeak vu_{}, peak_{};
     const bool vertical_;
     ostfstudio::StereoPeak levels_{floorDb, floorDb};

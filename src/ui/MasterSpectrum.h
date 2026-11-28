@@ -2,10 +2,14 @@
 #include "plugins/effects/AnalyzerSpectrum.h"
 
 // The callback fills a stereo window. FFTs and band reduction run on the GUI
-// thread only when the master detail page is visible.
-class MasterSpectrum {
+// thread, sharing one FFT and scratch buffer between the displayed channels.
+class SpectrumWindow {
 public:
     using Window = std::array<std::array<float,ostfstudio::analyzer::fftSize>,2>;
+    struct Reader {
+        Window working{};
+        ostfstudio::analyzer::Spectrum spectrum;
+    };
     void prepare(double sampleRate) {
         const juce::SpinLock::ScopedLockType guard(lock);
         rate = sampleRate; write = 0; fresh = false;
@@ -17,7 +21,8 @@ public:
         const juce::SpinLock::ScopedTryLockType guard(lock);
         if (guard.isLocked()) { published=input; fresh=true; }
     }
-    bool read(std::array<float,31>& bands) {
+    bool read(Reader& reader, std::array<float,31>& bands) {
+        auto& [working, spectrum] = reader;
         double sr;
         {
             const juce::SpinLock::ScopedLockType guard(lock);
@@ -46,9 +51,16 @@ public:
     }
 private:
     juce::SpinLock lock;
-    Window input{},published{},working{};
-    ostfstudio::analyzer::Spectrum spectrum;
+    Window input{},published{};
     int write=0;
     double rate=48000;
     bool fresh=false;
+};
+
+// A plug-in with a single consumer can own the FFT alongside its capture window.
+class MasterSpectrum final : public SpectrumWindow {
+public:
+    bool read(std::array<float,31>& bands) { return SpectrumWindow::read(reader_, bands); }
+private:
+    Reader reader_;
 };

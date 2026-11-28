@@ -79,8 +79,9 @@ public:
                 g.drawEllipse(x+1,y+10,6,6,1.6f); g.drawEllipse(x+10,y+10,6,6,1.6f);
                 line(5,11,16,1); line(12,11,2,1); break;
             case Icon::join:
-                line(1,2,1,15); line(18,2,18,15); line(2,9,8,9); line(5,6,8,9); line(5,12,8,9);
-                line(17,9,11,9); line(14,6,11,9); line(14,12,11,9); break;
+                g.drawRoundedRectangle(x+1,y+3,17,11,2,1.5f);
+                line(9,3,9,6); line(9,11,9,14);
+                line(6,8.5f,13,8.5f); break;
             case Icon::headphones: {
                 juce::Path band;
                 band.startNewSubPath(x+3,y+12);

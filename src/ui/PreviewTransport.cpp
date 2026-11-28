@@ -10,8 +10,30 @@
 #include <utility>
 #include "../plugins/instruments/SingingScore.h"
 
-PreviewTransport::PreviewTransport() : masterSpectrum_(std::make_unique<MasterSpectrum>()) {}
-bool PreviewTransport::readMasterSpectrum(std::array<float,31>& bands) { return masterSpectrum_->read(bands); }
+struct PreviewSpectra {
+    SpectrumWindow master;
+    SpectrumWindow::Reader reader;
+    using Channels = std::array<SpectrumWindow, PreviewTransport::cueSpectrumSlot + 1>;
+    std::unique_ptr<Channels> channels;
+};
+static_assert(PreviewTransport::cueSpectrumSlot < 64);
+PreviewTransport::PreviewTransport() : spectra_(std::make_unique<PreviewSpectra>()) {}
+void PreviewTransport::enableChannelSpectra() {
+    if (!spectra_->channels) spectra_->channels = std::make_unique<PreviewSpectra::Channels>();
+}
+bool PreviewTransport::readMasterSpectrum(std::array<float,31>& bands) {
+    return spectra_->master.read(spectra_->reader, bands);
+}
+bool PreviewTransport::readChannelSpectrum(size_t slot, std::array<float,31>& bands) {
+    return spectra_->channels && slot < spectra_->channels->size() && (*spectra_->channels)[slot].read(spectra_->reader, bands);
+}
+void PreviewTransport::captureSpectrum(size_t slot, const juce::AudioBuffer<float>& block, int count, float leftGain, float rightGain) {
+    if (!(spectrumMask_.load(std::memory_order_relaxed) & (std::uint64_t{1} << slot)) || !spectra_->channels) return;
+    auto& window = (*spectra_->channels)[slot];
+    const auto* left = block.getReadPointer(0);
+    const auto* right = block.getReadPointer(1);
+    for (int i = 0; i < count; ++i) window.push(left[i]*leftGain, right[i]*rightGain);
+}
 PreviewTransport::~PreviewTransport() { stop(); }
 
 namespace {
@@ -202,7 +224,8 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
     for (auto& pair : outputVu_) for (auto& channel : pair) channel.prepare(sampleRate);
     for (auto& channel : cueVu_) channel.prepare(sampleRate);
     masterMeters_.prepare(sampleRate, 2);
-    masterSpectrum_->prepare(sampleRate);
+    spectra_->master.prepare(sampleRate);
+    if (spectra_->channels) for (auto& window : *spectra_->channels) window.prepare(sampleRate);
     historyCountdown_ = std::max(1, juce::roundToInt(sampleRate * .5));
     liveVu_ = {};
     for (auto& meter : masterVu_) meter.prepare(sampleRate);
@@ -960,12 +983,15 @@ void PreviewTransport::mixRenderedTrack(size_t track, juce::AudioBuffer<float>& 
             for (int ch = 0; ch < 2; ++ch) block.getWritePointer(ch)[i] *= ostfstudio::stereoBalance(pan, ch == 1);
         }
     }
+    ostfstudio::StereoPeak tapGains{};
     auto& trackVu = liveVu_.vu[track];
     for (int channel = 0; channel < 2; ++channel) {
         const auto balance = automated ? 1.f : ostfstudio::stereoBalance(basePan, channel == 1);
         const auto gain = mix.level.load() * balance;
+        tapGains[channel] = gain;
         const auto* data = block.getReadPointer(channel);
         trackVu[channel] = vu_[track][size_t(channel)].process(data, count, gain);
+        liveVu_.rms[track][channel] = vu_[track][size_t(channel)].rms();
         trackMeters_[track].publish(channel, block.getMagnitude(channel, 0, count) * gain);
         stems_[static_cast<std::size_t>(mix.bus.load())].addFrom(channel, 0, data, count, gain);
         for (std::size_t r = 0; r < mix.sends.size(); ++r) {
@@ -975,6 +1001,7 @@ void PreviewTransport::mixRenderedTrack(size_t track, juce::AudioBuffer<float>& 
         if (cueGain != 0.0f)
             cueBus_.addFrom(channel, 0, data, count, cueGain * balance);
     }
+    captureSpectrum(track, block, count, tapGains[0], tapGains[1]);
 }
 
 void PreviewTransport::renderInstruments(float* const* output, int channels, int count, int first, int end, bool listenToCue) {
@@ -1108,6 +1135,7 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
     for (std::size_t i = 1; i < stems_.size(); ++i) {
         const auto gain = outputGains_[i].load();
         processEffects(inserts_[i], stems_[i], count);
+        captureSpectrum(maxTracks + i, stems_[i], audible, gain, gain);
         for (int c = 0; c < 2; ++c) {
             liveVu_.outputVu[i][c] = outputVu_[i][c].process(stems_[i].getReadPointer(c), audible, gain);
             if (gain == 0.f) continue;
@@ -1122,7 +1150,7 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
     for (int i = 0; i < audible; ++i) {
         const float l = left[i] * masterGain, r = right[i] * masterGain;
         masterMeters_.push(l,r);
-        masterSpectrum_->push(l,r);
+        spectra_->master.push(l,r);
         if (--historyCountdown_ <= 0) {
             historyCountdown_ = std::max(1, juce::roundToInt(sampleRate_ * .5));
             scopeFrame_.shortHistory[scopeFrame_.historyWrite] = float(masterMeters_.values.shortTerm);
@@ -1135,6 +1163,7 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
             phaseDecimation_ = std::max(1, int(sampleRate_ / 6000));
         }
     }
+    captureSpectrum(cueSpectrumSlot, cueBus_, audible, 1.f, 1.f);
     scopeFrame_.levels = masterMeters_.values;
     for (int c = 0; c < 2; ++c)
         liveVu_.cueVu[c] = cueVu_[c].process(cueBus_.getReadPointer(c), audible, 1.f);

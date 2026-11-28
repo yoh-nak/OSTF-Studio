@@ -12,7 +12,7 @@
 #include <atomic>
 #include <mutex>
 
-class MasterSpectrum;
+struct PreviewSpectra;
 
 class PreviewTransport final : private juce::AudioIODeviceCallback, private juce::MidiInputCallback,
                                private juce::AudioPlayHead {
@@ -50,6 +50,11 @@ public:
     static bool supportsInstrument(const juce::AudioPluginInstance& instrument);
     static bool supportsInsert(const juce::AudioPluginInstance& effect);
     PreviewTransport();
+    // Meter taps only read the rendered buffers. Allocate on the control thread before playback.
+    void enableChannelSpectra();
+    void setSpectrumMask(std::uint64_t mask) noexcept { spectrumMask_.store(mask, std::memory_order_relaxed); }
+    bool readChannelSpectrum(size_t slot, std::array<float,31>& bands);
+    static constexpr size_t cueSpectrumSlot = maxTracks + outputCount;
     bool readMasterSpectrum(std::array<float,31>& bands);
     ~PreviewTransport() override;
     struct LiveSection {
@@ -196,7 +201,9 @@ private:
     std::array<ostfstudio::VolumeUnit, 2> cueVu_;
     ostfstudio::analyzer::Meters masterMeters_;
     int historyCountdown_ = 0;
-    std::unique_ptr<MasterSpectrum> masterSpectrum_;
+    std::unique_ptr<PreviewSpectra> spectra_;
+    std::atomic<std::uint64_t> spectrumMask_{0};
+    void captureSpectrum(size_t slot, const juce::AudioBuffer<float>&, int count, float leftGain, float rightGain);
     std::array<ostfstudio::VolumeUnit, 2> masterVu_;
     ostfstudio::MasterReadout scopeFrame_, publishedMaster_;
     juce::SpinLock masterPublishLock_;

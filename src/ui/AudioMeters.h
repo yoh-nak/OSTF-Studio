@@ -30,13 +30,18 @@ private:
 // Average-responding VU envelope. A steady sine at -18 dBFS reads 0 VU.
 class VolumeUnit {
 public:
-    void prepare(double rate) { coefficient = float(-std::expm1(-std::log(100.0) / (.300 * rate))); state = 0; }
+    void prepare(double rate) { coefficient = float(-std::expm1(-std::log(100.0) / (.300 * rate))); state = power = 0; }
     float process(const float* samples, int count, float gain) noexcept {
-        for (int i = 0; i < count; ++i) state += coefficient * (std::abs(samples[i] * gain) - state);
+        for (int i = 0; i < count; ++i) {
+            const float value = samples[i] * gain;
+            state += coefficient * (std::abs(value) - state);
+            power += coefficient * (value * value - power);
+        }
         return state * 12.47728f; // pi/2 times 10^(18/20)
     }
+    float rms() const noexcept { return std::sqrt(std::max(0.f, power)); }
 private:
-    float coefficient = 1, state = 0;
+    float coefficient = 1, state = 0, power = 0;
 };
 
 struct MasterReadout {
@@ -48,7 +53,7 @@ struct MasterReadout {
     std::array<StereoPeak, 96> scope{};
 };
 struct MixerVuLevels {
-    std::array<StereoPeak, 16> vu{};
+    std::array<StereoPeak, 16> vu{}, rms{};
     std::array<StereoPeak,mixerOutputCapacity> outputVu{};
     StereoPeak cueVu{};
 };
