@@ -1,5 +1,6 @@
 #include "../src/plugins/tools/NoteSplitPlan.h"
 #include "../src/plugins/tools/SectionPlan.h"
+#include "../src/plugins/tools/MotifPlan.h"
 #include "../src/plugins/tools/TrackTool.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <iostream>
@@ -7,6 +8,18 @@ using namespace ostfstudio::tools;
 
 int main(int argc,char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
+    juce::Array<juce::var> motif;
+    for(int i=0;i<6;++i) motif.add(toolObject({{"at",i*96},{"length",96},{"pitch",60+i},{"velocity",80}}));
+    juce::Random random(47);
+    for(int style=0;style<=5;++style) for(int similarity:{20,70,95}) {
+        auto variation=varyMotif(motif,576,96,style,similarity,random);
+        if(!validMotif(variation,6,576) || int(motif[0]["pitch"])!=60) return 40;
+    }
+    auto invalid=juce::var(motif).clone();
+    invalid[0].getDynamicObject()->setProperty("length",std::numeric_limits<juce::int64>::max());
+    if(validMotif(invalid,6,576) || validMotif(motif,5,576)) return 41;
+    invalid[0].getDynamicObject()->setProperty("length",1.5);
+    if(validMotif(invalid,6,576)) return 42;
     auto notes=juce::Array<juce::var>{};
     for(int i=0;i<3;++i) notes.add(toolObject({{"id",juce::String(i)},{"start",i*120},{"end",3840-i*120},{"velocity",75},{"pitch",60+i*4}}));
     auto source=toolObject({{"ppq",480},{"notes",notes},{"stamp","selection"},

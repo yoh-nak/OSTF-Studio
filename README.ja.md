@@ -1,5 +1,7 @@
 # OSTF Studio
 
+[OSTF Motif Expander](docs/plugins/workstations.md#ostf-motif-expander) で、ピアノロールの選択音から変奏を作れます。元の演奏と聴き比べ、同じ位置の別テイクに残せます。Studioで接続したAIにも変奏案を依頼できます。
+
 Windows開発版ではグローバルとオーディオトラックにも対応Toolsを挿せます。Velocity ShaperとGuitar Voicerは構成名のタブで切り替えられます。複数の選択音を刻む操作は [OSTF Note Split](docs/plugins/workstations.md#ostf-note-split) を参照してください。
 
 [![Buy Me a CoffeeでOSTF Studioの開発を応援する](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)

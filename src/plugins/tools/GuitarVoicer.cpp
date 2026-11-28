@@ -16,7 +16,7 @@ public:
         addAndMakeVisible(panel);
         setResizable(true,true); setResizeLimits(650,410,1400,960); setSize(860,490);startTimerHz(5);
     }
-    void resized() override {panel.setBounds(getLocalBounds().reduced(14).removeFromBottom(234));}
+    void resized() override {panel.setBounds(getLocalBounds().reduced(14).removeFromBottom(panel.controlsHeight()));}
     void paint(juce::Graphics& g) override {
         StudioPluginEditor::paint(g);
         g.setColour(juce::Colour(0xffe1edea)); g.setFont(juce::FontOptions(21.f,juce::Font::bold));
@@ -60,6 +60,7 @@ private:
     SectionToolPanel panel;
     Steinberg::uint64 revision=0;
     void timerCallback() override {
+        if (panel.getHeight()!=panel.controlsHeight()) {resized();repaint();}
         if (!panel.pianoSelection() || !proc.selectionHost.selection) return;
         Steinberg::uint64 next=0;
         proc.selectionHost.selection(proc.selectionHost.context,&next);

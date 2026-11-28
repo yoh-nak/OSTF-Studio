@@ -1,5 +1,7 @@
 # OSTF Studio
 
+[OSTF Motif Expander](docs/plugins/workstations.en.md#ostf-motif-expander) turns selected piano-roll notes into variations, with local generation or Studio’s AI connection. Audition a candidate and keep it as a new take at the original position.
+
 In the Windows development build, global and audio track Tools slots accept compatible devices. Velocity Shaper and Guitar Voicer use section tabs. [OSTF Note Split](docs/plugins/workstations.en.md#ostf-note-split) previews and splits selected MIDI notes.
 
 [![Support OSTF Studio on Buy Me a Coffee](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)

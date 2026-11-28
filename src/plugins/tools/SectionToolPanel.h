@@ -104,16 +104,25 @@ public:
     void refreshSelectedGuitar() {if (guitar && pianoSelection()) prepare();}
     void parametersChanged() {if (!guitar && velocityMode()>=5 && snapshot["notes"].isArray()) calculate();}
     juce::String ownerName() const {return trackName;}
+    int controlsHeight() const {
+        return 36+(places.isVisible()?35:0)+32+(guitar || shapeTabs.isVisible()?36:0)
+            +(guitar || transitions.isVisible()?34:0)+32+26;
+    }
     void resized() override {
         auto area=getLocalBounds();
         auto row=area.removeFromTop(36);
         refresh.setBounds(row.removeFromRight(90).reduced(2));scopes.setBounds(row);
         if(places.isVisible()) places.setBounds(area.removeFromTop(35));
         takeTabs.setBounds(area.removeFromTop(32));
-        row=area.removeFromTop(36);if(guitar) voiceLeading.setBounds(row.removeFromRight(156).reduced(2));
-        shapeTabs.setBounds(row);
-        row=area.removeFromTop(34);
-        if(guitar){fretLabel.setBounds(row.removeFromLeft(145));frets.setBounds(row);}else transitions.setBounds(row);
+        if (guitar || shapeTabs.isVisible()) {
+            row=area.removeFromTop(36);
+            if(guitar) voiceLeading.setBounds(row.removeFromRight(156).reduced(2));
+            shapeTabs.setBounds(row);
+        }
+        if (guitar || transitions.isVisible()) {
+            row=area.removeFromTop(34);
+            if(guitar){fretLabel.setBounds(row.removeFromLeft(145));frets.setBounds(row);}else transitions.setBounds(row);
+        }
         row=area.removeFromTop(32);
         const int width=row.getWidth()/6;
         for (auto* b:{&preview,&original,&listen,&stop,&apply,&fork}) b->setBounds(row.removeFromLeft(width).reduced(2));

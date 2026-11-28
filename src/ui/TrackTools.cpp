@@ -1,5 +1,7 @@
 #include "ui/MainComponent.h"
 #include "ui/PluginRoles.h"
+#include "ui/MotifSession.h"
+#include "plugins/tools/MotifDiscovery.h"
 #include "plugins/tools/TrackTool.h"
 #include <pluginterfaces/vst/ivstcomponent.h>
 
@@ -32,23 +34,30 @@ void MainComponent::restoreTools(std::size_t track,const juce::var& data) {
     }
     strip.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(strip.toolSlots.size())));
 }
+juce::String MainComponent::toolOwnerId(std::size_t track) const {
+    if (track==globalToolOwner || !project_) return {};
+    if (project_->chordVoicingTrack==track) return "studio-chord-voicing";
+    return project_->trackIds[int(track)];
+}
 void MainComponent::showToolMenu(std::size_t track) {
-    if (!project_ || (track!=globalToolOwner && track>=project_->sourceTrackCount()) || recordTrack_) return;
+    if (!project_ || (track!=globalToolOwner && track>=trackControls_.size()) || recordTrack_) return;
     auto& strip=toolChain(track);
     juce::PopupMenu menu;
     juce::Array<juce::PluginDescription> candidates;
     for (const auto& type : ensurePluginBrowser().types()) {
         if (!advertisesTrackTool(type)) continue;
         const auto categories=juce::StringArray::fromTokens(type.category,"|",{});
+        if (project_->chordVoicingTrack==track && !categories.contains("OstfVoicing")) continue;
+        if (categories.contains("OstfPitched") && (track==globalToolOwner || project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) continue;
         if (track==globalToolOwner && !categories.contains("OstfGlobal")) continue;
         if (track!=globalToolOwner && project_->trackKinds[track]==ostfstudio::TrackKind::audio && !categories.contains("OstfAudio")) continue;
         candidates.add(type);
     }
     const auto generation=projectGeneration_;
-    const auto id=track==globalToolOwner?juce::String{}:project_->trackIds[int(track)];
+    const auto id=toolOwnerId(track);
     auto current=[safe=juce::Component::SafePointer<MainComponent>(this),generation,track,id]() -> MainComponent* {
         if (!safe || !safe->project_ || safe->projectGeneration_!=generation || safe->recordTrack_
-            || (track!=globalToolOwner && (track>=safe->project_->sourceTrackCount() || safe->project_->trackIds[int(track)]!=id))) return nullptr;
+            || (track!=globalToolOwner && (track>=safe->trackControls_.size() || safe->toolOwnerId(track)!=id))) return nullptr;
         return safe.getComponent();
     };
     for (const auto& ptr:strip.toolSlots) {
@@ -102,10 +111,10 @@ void MainComponent::openTool(std::size_t track,ToolSlot& slot) {
     statusLabel_.setText(TRANS("Missing VST3") + " / " + slot.name,juce::dontSendNotification);
 }
 void MainComponent::addTool(std::size_t track,const juce::PluginDescription& type,ToolSlot* existing) {
-    if (!project_ || (track!=globalToolOwner && track>=project_->sourceTrackCount()) || recordTrack_) return;
+    if (!project_ || (track!=globalToolOwner && track>=trackControls_.size()) || recordTrack_) return;
     const bool global=track==globalToolOwner;
     const bool audio=!global && project_->trackKinds[track]==ostfstudio::TrackKind::audio;
-    const auto owner=global?juce::String{}:project_->trackIds[int(track)];
+    const auto owner=toolOwnerId(track);
     juce::String error;
     auto plugin=pluginFormats_.createPluginInstance(type,44100,512,error);
     auto* client=plugin ? plugin->getVST3Client() : nullptr;
@@ -118,8 +127,28 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     }
     auto* connection=static_cast<TrackTool*>(raw);
     const auto flags=connection->capabilities();
-    if (global ? !(flags & globalScope) : audio ? !(flags & audioScope) :
-        !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes)) || ((flags & guitarNotes) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
+    if (flags & motifNotes) {
+        std::string bytes;
+        bool usable=false;
+        if (draft::readToolDescription(*component,bytes)==Steinberg::kResultOk) {
+            const auto descriptor=juce::JSON::parse(juce::String::fromUTF8(bytes.data(),int(bytes.size())));
+            const auto* revisions=descriptor["revisions"].getArray();
+            const auto* ops=descriptor["operations"].getArray();
+            if (revisions && revisions->contains(1) && ops) for (const auto& op:*ops) {
+                const auto* features=op["requiredHostFeatures"].getArray();
+                if (op["operation"]==juce::String(motifOperation) && op["target"]=="note-selection" && features &&
+                    std::all_of(features->begin(),features->end(),[](const auto& f){return f=="edit-transaction" || f=="org.ostf.studio.section-tool";}))
+                    usable=true;
+            }
+        }
+        if (!usable) {
+            connection->release();
+            statusLabel_.setText(TRANS("Unsupported OSTF tool contract."),juce::dontSendNotification);
+            return;
+        }
+    }
+    if (global ? !(flags & globalScope) : project_->chordVoicingTrack==track ? !(flags & voicingScope) : audio ? !(flags & audioScope) :
+        !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes|motifNotes)) || ((flags & (guitarNotes|motifNotes)) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
         connection->release();
         statusLabel_.setText(TRANS("This tool does not support this target."),juce::dontSendNotification);
         return;
@@ -152,7 +181,9 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     raw=nullptr;
     if (component->queryInterface(sectionToolId,&raw)==Steinberg::kResultOk && raw) {
         auto* scoped=static_cast<SectionTool*>(raw);
-        slot.sectionRequest=[safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,flags](const juce::var& request) {
+        auto motif=(flags & motifNotes)?std::make_shared<MotifSession>():nullptr;
+        slot.sectionRequest=[motif,safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,flags](const juce::var& request) {
+            if (safe && motif) return safe->motifToolRequest(id,audition,motif,request);
             return safe ? safe->sectionToolRequest(id,audition,flags,request) : juce::var{};
         };
         SectionHost sectionHost{&slot,[](void* ctx,const char* data,void* recipient,SectionReply reply) {
@@ -174,7 +205,7 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     openToolWindow(track,slot);
 }
 int MainComponent::toolVelocity(const juce::String& trackId,uint64_t& revision,const std::function<int(double,int,int,int)>& map) {
-    if (!project_ || !selectedTrack_ || project_->trackIds[int(*selectedTrack_)]!=trackId ||
+    if (!project_ || !selectedTrack_ || *selectedTrack_>=project_->sourceTrackCount() || project_->trackIds[int(*selectedTrack_)]!=trackId ||
         !pianoGrid_.editable || recordTrack_ || pianoGrid_.selection.isEmpty() || !canEditTracks()) return 0;
     const auto scope=takeRange();
     uint64_t token=historyRevision_;

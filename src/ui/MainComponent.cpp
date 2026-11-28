@@ -210,6 +210,25 @@ public:
         : DocumentWindow(name, juce::Colour(panel), DocumentWindow::closeButton, false) {
         setUsingNativeTitleBar(true);
     }
+    void attachAi(std::function<void(juce::Component*)> open,const juce::String& state) {
+        updateAi(state);
+        ai.onClick=[this,open=std::move(open)] { open(&ai); };
+        addAndMakeVisible(ai);
+    }
+    void updateAi(const juce::String& state) {
+        ai.setButtonText(state==TRANS("ChatGPT disconnected")?TRANS("Connect AI"):state);
+        ai.setTooltip(state);ai.setTitle(ai.getButtonText());
+    }
+    juce::BorderSize<int> getContentComponentBorder() const override {
+        auto border=DocumentWindow::getContentComponentBorder();
+        if (ai.isVisible() && ai.getParentComponent()==this) border.setTop(border.getTop()+28);
+        return border;
+    }
+    void resized() override {
+        DocumentWindow::resized();
+        if (ai.getParentComponent()==this)
+            ai.setBounds(getWidth()-184,DocumentWindow::getContentComponentBorder().getTop()+2,180,24);
+    }
     ~PluginWindow() override { setConstrainer(nullptr); }
     void attachEditor(std::unique_ptr<juce::AudioProcessorEditor> editor) {
         const bool flexible = editor->isResizable();
@@ -224,6 +243,7 @@ public:
         if (onClosed) onClosed();
     }
 private:
+    juce::TextButton ai;
     struct EditorLimits final : juce::BorderedComponentBoundsConstrainer {
         explicit EditorLimits(PluginWindow& w) : window(w) {}
         juce::ComponentBoundsConstrainer* getWrappedConstrainer() const override {
@@ -1180,7 +1200,8 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     globalTools_.tools.setButtonText(TRANS("Global Tools"));
     globalTools_.tools.setComponentID("global-tools");
     globalTools_.tools.onClick=[this]{showToolMenu(globalToolOwner);};
-    rowOverlay_.addChildComponent(globalTools_.tools);
+    promptGuide_.setToolButton(globalTools_.tools);
+    globalTools_.tools.setTooltip(TRANS("Global Tools"));
     studioModeIndex_ = std::clamp(viewPreferences_.getUserSettings()->getIntValue("aiStudioMode", 1), 1, int(std::size(studioModes))) - 1;
     updatePromptGuide();
     addAndMakeVisible(aiButton_);
@@ -2346,6 +2367,16 @@ void MainComponent::itemDropped(const SourceDetails& details) {
         if (const auto plugin=pluginBrowser_->find(id.substring(10)); plugin && advertisesTrackTool(*plugin))
             addTool(globalToolOwner,*plugin);
         return;
+    }
+    if (id.startsWith("ostf-vst3:") && project_ && project_->chordVoicingTrack) {
+        const auto i=*project_->chordVoicingTrack;
+        if (i<trackControls_.size()) {
+            auto& button=trackControls_[i]->tools;
+            if (button.isShowing() && button.getLocalBounds().contains(button.getLocalPoint(this,details.localPosition))) {
+                if (const auto plugin=pluginBrowser_->find(id.substring(10));plugin && advertisesTrackTool(*plugin)) addTool(i,*plugin);
+                return;
+            }
+        }
     }
     const auto p = mixer_.getLocalPoint(this,details.localPosition);
     const bool inMixer = mixer_.isVisible() && mixer_.getBounds().contains(details.localPosition);
@@ -3574,7 +3605,7 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
             restoreEffects(true, i, ids);
         }
         for (size_t i=0;i<trackControls_.size();++i)
-            if (auto it=saved->trackTools.find(project_->trackIds[int(i)]);it!=saved->trackTools.end()) restoreTools(i,it->second);
+            if (auto it=saved->trackTools.find(toolOwnerId(i));it!=saved->trackTools.end()) restoreTools(i,it->second);
         for (std::size_t i = 0; i < std::min(trackControls_.size(), saved->trackEffects.size()); ++i)
             restoreEffects(false, i, saved->trackEffects[i]);
     }
@@ -3651,7 +3682,7 @@ ostfstudio::SessionMix MainComponent::sessionMix() {
     mix.audioInputs = audioInputs_;
     for (const auto kind : project_->trackKinds) mix.audioTracks.push_back(kind == ostfstudio::TrackKind::audio);
     for (size_t i=0;i<trackControls_.size();++i) if (!trackControls_[i]->toolSlots.empty())
-        mix.trackTools.emplace(project_->trackIds[int(i)],saveTools(i));
+        mix.trackTools.emplace(toolOwnerId(i),saveTools(i));
     mix.trackEffects.resize(trackControls_.size());
     for (std::size_t i = 0; i < trackControls_.size(); ++i)
         saveChain(trackControls_[i]->effects, mix.trackEffects[i], false, i);
@@ -5879,6 +5910,9 @@ void MainComponent::displayAiState(const juce::String& state, juce::uint32 colou
     aiButton_.setColour(juce::TextButton::buttonColourId, juce::Colour(colour));
     aiButton_.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
     aiButton_.setTitle(state);
+    const auto sync=[&](const ToolChain& chain){for (auto& slot:chain.toolSlots) if (auto* w=dynamic_cast<PluginWindow*>(slot->editor.get())) w->updateAi(state);};
+    sync(globalTools_);
+    for (const auto& row:trackControls_) sync(*row);
 }
 
 void MainComponent::updateAiConnection(AccountAction action) {
@@ -5986,7 +6020,7 @@ void MainComponent::refreshAiModels() {
     });
 }
 
-void MainComponent::aiConnectionMenu() {
+void MainComponent::aiConnectionMenu(juce::Component* anchor) {
     if (!aiButton_.isEnabled()) return;
     if (signInPending_) {
         signInUrl_.launchInDefaultBrowser();
@@ -5999,7 +6033,7 @@ void MainComponent::aiConnectionMenu() {
     juce::PopupMenu menu;
     menu.addItem(1, TRANS("Sign in again..."));
     menu.addItem(2, TRANS("Disconnect from Studio"));
-    menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&aiButton_),
+    menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(anchor?anchor:&aiButton_),
                        [safe = juce::Component::SafePointer<MainComponent>(this)](int action) {
                            if (!safe) return;
                            if (action == 1) safe->updateAiConnection(AccountAction::login);
@@ -6076,10 +6110,11 @@ void MainComponent::openToolWindow(std::size_t index,ToolSlot& slot) {
         std::unique_ptr<juce::AudioProcessorEditor> editor(slot.plugin->createEditorAndMakeActive());
         if (!editor) return;
         auto window=std::make_unique<PluginWindow>(slot.name+" / "+(index==globalToolOwner?TRANS("Global Tools"):juce::String::fromUTF8(project_->trackLanes[index].label)));
+        window->attachAi([this](juce::Component* anchor){aiConnectionMenu(anchor);},aiButton_.getButtonText());
         window->attachEditor(std::move(editor));
         window->centreWithSize(window->getWidth(),window->getHeight());
         if (slot.preview) window->onClosed=[this] { if (!transportActive_) stopTransport(); };
-        else if (index!=globalToolOwner) window->onClosed=[this,key=CellKey{project_->trackIds[int(index)],slot.auditionId}] { cellPlayers_.erase(key); };
+        else if (index!=globalToolOwner) window->onClosed=[this,key=CellKey{toolOwnerId(index),slot.auditionId}] { cellPlayers_.erase(key); };
         slot.editor=std::move(window);
     }
     showStudioWindow(*slot.editor,*this);
@@ -8390,9 +8425,7 @@ void MainComponent::resized() {
         promptGuide_.setBounds(0, 0, guideWidth, guideHeight);
         promptGuide_.setVisible(guideWidth > 0 && guideHeight >= 44);
         promptGuide_.toFront(false);
-        globalTools_.tools.setBounds(5,std::max(0,guideHeight-29),std::min(122,std::max(0,guideWidth-10)),25);
         globalTools_.tools.setVisible(guideWidth>=70 && guideHeight>=44);
-        globalTools_.tools.toFront(false);
 
         const bool besideTransport = topBasicsHeight() == 0;
         basics_.setBounds(besideTransport
@@ -8435,7 +8468,7 @@ void MainComponent::resized() {
             strip.sends.setVisible(visible && !strip.size.compact());
             strip.cue.setVisible(visible);
             strip.arm.setVisible(visible && canArm);
-            strip.tools.setVisible(visible && canArm);
+            strip.tools.setVisible(visible);
             const bool audio = canArm && !midi;
             strip.recordingMeter.setVisible(visible && audio);
             strip.inputGain.setVisible(visible && audio && !strip.size.compact());
@@ -8469,8 +8502,8 @@ void MainComponent::resized() {
                 strip.mute.setBounds(header.removeFromLeft(29).reduced(2, 0));
                 strip.solo.setBounds(header.removeFromLeft(29).reduced(2, 0));
                 inputControls(header);
-                strip.effects.button.setBounds(header.removeFromRight(48).reduced(2, 0));
-                if (canArm) strip.tools.setBounds(header.removeFromRight(50).reduced(1,0));
+                strip.effects.button.setBounds(header.removeFromRight(32).reduced(2, 0));
+                strip.tools.setBounds(header.removeFromRight(31).reduced(1,0));
                 if (midi && (project_->isGlobalNoteTrack(i) || project_->lyricTrackIds.contains(project_->trackIds[int(i)]))) {
                     strip.plugin.setVisible(true);
                     strip.plugin.setBounds(header.removeFromRight(std::min(130, header.getWidth()*3/4)).reduced(1,0));
@@ -8485,8 +8518,8 @@ void MainComponent::resized() {
                 strip.mute.setBounds(top.removeFromLeft(29).reduced(2, 1));
                 strip.solo.setBounds(top.removeFromLeft(29).reduced(2, 1));
                 inputControls(top);
-                strip.effects.button.setBounds(top.removeFromRight(50).reduced(2, 1));
-                if (canArm) strip.tools.setBounds(top.removeFromRight(56).reduced(1,1));
+                strip.effects.button.setBounds(top.removeFromRight(32).reduced(2, 1));
+                strip.tools.setBounds(top.removeFromRight(31).reduced(1,1));
                 placeInstrument(top.reduced(2, 1));
                 // Align controls to the top of a tall clip, keeping the signal path together at every width.
                 const int sendHeight=header.getWidth()<530 ? 48 : 36;
@@ -8500,7 +8533,7 @@ void MainComponent::resized() {
                 const int dial = std::min(38,pan.getHeight());
                 strip.pan.setBounds(pan.removeFromRight(dial).withSizeKeepingCentre(dial,dial));
                 auto inputArea=levelAndInput.withSizeKeepingCentre(levelAndInput.getWidth(),std::min(24,levelAndInput.getHeight()));
-                strip.mix.setBounds(inputArea.removeFromRight(45).reduced(1,1));
+                strip.mix.setBounds(inputArea.removeFromRight(30).reduced(1,1));
                 if (canArm) {
                     if (audio) {
                         auto gain=inputArea.removeFromRight(std::min(108,inputArea.getWidth()/2)).reduced(2,0);
@@ -8518,12 +8551,12 @@ void MainComponent::resized() {
             strip.mute.setBounds(top.removeFromLeft(27).reduced(1, 0));
             strip.solo.setBounds(top.removeFromLeft(27).reduced(1, 0));
             inputControls(top);
-            strip.effects.button.setBounds(top.removeFromRight(44).reduced(1, 0));
-            if (canArm) strip.tools.setBounds(top.removeFromRight(52).reduced(1,0));
+            strip.effects.button.setBounds(top.removeFromRight(32).reduced(1, 0));
+            strip.tools.setBounds(top.removeFromRight(31).reduced(1,0));
             placeInstrument(top.reduced(2, 0));
             strip.volume.setBounds(row.removeFromLeft(85).reduced(2, 0));
             strip.pan.setBounds(row.removeFromLeft(std::min(34, row.getHeight() + 4)).reduced(1, 0));
-            strip.mix.setBounds(row.removeFromRight(44).reduced(1, 0));
+            strip.mix.setBounds(row.removeFromRight(30).reduced(1, 0));
             strip.sends.setBounds(row.removeFromLeft(audio ? row.getWidth()/2 : row.getWidth()));
             if (audio) {
                 strip.preset.setBounds({});

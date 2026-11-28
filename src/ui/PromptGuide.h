@@ -31,6 +31,9 @@ public:
         heading_.setInterceptsMouseClicks(false, false);
     }
 
+    void setToolButton(juce::Button& button) {
+        tool_=&button; addAndMakeVisible(button); resized();
+    }
     void setExamples(const juce::String& mode, const juce::String& first, const juce::String& second, const juce::String& third) {
         heading_.setText(TRANS("Prompt guide") + "  /  " + mode, juce::dontSendNotification);
         prompts_ = juce::StringArray{first, second, third};
@@ -54,9 +57,10 @@ public:
         auto area = getLocalBounds().reduced(9, 4);
         const bool compact = area.getWidth() < 190;
         auto heading = area.removeFromTop(22);
-        auto navigation = compact ? area.removeFromBottom(20) : heading.removeFromRight(56);
+        auto navigation = compact ? area.removeFromBottom(20) : heading.removeFromRight(tool_?82:56);
         next_.setBounds(navigation.removeFromRight(26));
         previous_.setBounds(navigation.removeFromRight(26));
+        if (tool_) tool_->setBounds(navigation.removeFromRight(26));
         heading_.setBounds(heading);
         examples_.setBounds(area.reduced(5, 2));
     }
@@ -80,6 +84,7 @@ private:
         if (!isShowing()) return;
         if (examples_.getHighlightedRegion().isEmpty()) advance(1);
     }
+    juce::Component::SafePointer<juce::Button> tool_;
     juce::StringArray prompts_;
     int index_ = 0;
     juce::TextButton previous_ {juce::String::charToString(0x2039)}, next_ {juce::String::charToString(0x203a)};

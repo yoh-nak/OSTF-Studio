@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — Motif Expander and SDK discovery
+
+Branch `codex/ostf-tools-design`. Motif Expander captures one MIDI selection and take, offers local and AI variations, and previews them before writing. The default destination is a new native comp at the original location. Empty-space placement uses the current destination track and cursor and checks the chosen comp output when inside a native group. Tool windows share Studio's AI account. A pitch-bearing voicing projection now accepts compatible Tools under its stable mixer owner. The global wrench lives beside prompt navigation.
+
+Use the incremental Windows build. Build `OSTFStudio`, `OSTFStudioPlugin_VST3`, `OSTFToolMotifExpander_VST3`, `ostf_motif_editor_tests`, `ostf_scale_instrument_tests` and the other bundled OSTF Tools before running `ostf_studio_track_tools`. The fixture exercises the SDK discovery call and the host smoke exercises selection, AI proposals, fork, gap placement, undo and voicing-slot persistence. The upstream header is pinned under `third_party/ostf-tools-sdk`; consult its README when updating. A live provider account and external DAW remain separate device checks.
+
+Windows x64 Release built the standalone workstation, the hosted workstation and the bundled tools. The core, external-host, track-view, track-tools, Scale instrument and project connection, section-tool, velocity, note-split and motif-editor tests passed. Five installer-choice tests passed. The staged `dist/motif-tools-windows/Portable` contains 46 VST3 bundles; running its own workstation with `--plugin-focus-smoke` and its sibling Velocity Shaper returned zero. The host check rendered non-silent original and candidate audio, validated accepted and malformed fixture-provider replies, verified the adopted comp and gap insertion, and rejected a captured proposal after undo. macOS, live account generation and a listening comparison in a commercial DAW were not exercised in this change.
+
 ## 2026-11-28 — Global and audio tools, section tabs and Note Split
 
 On `codex/ostf-tools-design`, global and audio slots discover compatible VST3s by scope and check their runtime capabilities. Scale Editor can occupy either scope. Velocity Shaper and Guitar Voicer use named section and take tabs. The piano roll identifies selected notes with a contrasting outline and check mark when space permits. OSTF Note Split operates on the owning track's piano-roll selection, previews even, bar-gradient and continuous subdivision, and commits a revision-checked batch with one Undo. The generated notes preserve the source pitch or drum slot. See the [illustrated tools guide](docs/plugins/workstations.en.md#ostf-note-split).

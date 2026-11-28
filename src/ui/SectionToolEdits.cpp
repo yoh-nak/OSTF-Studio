@@ -45,11 +45,12 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
     if (!project_ || !canEditTracks() || recordTrack_) return failure(TRANS("Finish recording or loading before editing notes."));
     const int index=project_->trackIds.indexOf(trackId);
     const bool global=trackId.isEmpty() && (flags & tools::globalScope);
-    if (!global && (index<0 || size_t(index)>=project_->sourceTrackCount())) return failure(TRANS("Track not found."));
-    const bool audio=!global && project_->trackKinds[size_t(index)]==TrackKind::audio;
-    if (command=="context") return fields({{"scope",global?"global":audio?"audio":"midi"},{"track",trackId}});
+    const bool voicing=trackId=="studio-chord-voicing" && project_->chordVoicingTrack.has_value() && (flags & tools::voicingScope);
+    if (!voicing && !global && (index<0 || size_t(index)>=project_->sourceTrackCount())) return failure(TRANS("Track not found."));
+    const bool audio=!voicing && !global && project_->trackKinds[size_t(index)]==TrackKind::audio;
+    if (command=="context") return fields({{"scope",global?"global":voicing?"voicing":audio?"audio":"midi"},{"track",trackId}});
     if (command=="settingsChanged") {markSessionEdited(); return fields({{"ok",true}});}
-    if (global || audio) return failure(TRANS("This tool does not support this target."));
+    if (global || audio || voicing) return failure(TRANS("This tool does not support this target."));
     const size_t track=size_t(index);
     const bool guitar=(flags & tools::guitarNotes)!=0;
     const bool splitter=(flags & tools::splitNotes)!=0;

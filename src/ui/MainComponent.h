@@ -15,6 +15,7 @@
 #include "ui/PreviewTransport.h"
 #include "ui/AudioExport.h"
 #include "ui/ViewButton.h"
+#include "ui/StripButton.h"
 #include "ui/ArrangementRuler.h"
 #include "ui/AudioClipEditor.h"
 #include "ui/TempoEditor.h"
@@ -39,6 +40,7 @@
 #include "ui/TheoryGuide.h"
 
 
+struct MotifSession;
 class MainComponent final : public juce::Component, public juce::TooltipClient, public juce::DragAndDropContainer,
                             public juce::FileDragAndDropTarget, public juce::DragAndDropTarget, private juce::MenuBarModel, private juce::MidiInputCallback, private juce::Timer, private juce::ScrollBar::Listener {
 public:
@@ -268,6 +270,7 @@ private:
         std::unique_ptr<juce::AudioPluginInstance> plugin;
         std::unique_ptr<juce::DocumentWindow> editor;
     };
+    juce::String toolOwnerId(std::size_t) const;
     void showToolMenu(std::size_t);
     void openTool(std::size_t,ToolSlot&);
     void addTool(std::size_t,const juce::PluginDescription&,ToolSlot* existing=nullptr);
@@ -276,6 +279,7 @@ private:
     int toolVelocity(const juce::String&,uint64_t&,const std::function<int(double,int,int,int)>&);
     juce::var sectionToolRequest(const juce::String& track,const juce::String& auditionId,unsigned flags,const juce::var&,
                                  std::vector<ostfstudio::NoteEdit>* boundaryEdits=nullptr);
+    juce::var motifToolRequest(const juce::String&,const juce::String&,const std::shared_ptr<MotifSession>&,const juce::var&);
     void openToolWindow(std::size_t,ToolSlot&);
     int nextSharedChannel(std::size_t owner) const;
     bool hasSharedParts(std::size_t owner) const;
@@ -317,7 +321,7 @@ private:
         std::unique_ptr<juce::DocumentWindow> editor;
     };
     struct EffectChain {
-        juce::TextButton button {"FX"};
+        StripButton button {StripButton::effects,"FX"};
         std::vector<EffectSlot> slots;
         std::size_t loading = 0;
     };
@@ -423,7 +427,7 @@ private:
     void trimHistory();
     uint64_t historyRevision_ = 0;
     struct ToolChain {
-        juce::TextButton tools{"Tools"};
+        StripButton tools{StripButton::tools,TRANS("Tools")};
         std::vector<std::unique_ptr<ToolSlot>> toolSlots;
     };
     static constexpr size_t globalToolOwner=std::numeric_limits<size_t>::max();
@@ -440,9 +444,9 @@ private:
         juce::TextButton solo {"S"};
         juce::Slider volume, pan;
         TrackSendKnobs sends;
-        juce::TextButton plugin {TRANS("Instrument")};
+        StripButton plugin {StripButton::instrument,TRANS("Instrument")};
         juce::TextButton routingMenu {juce::String::charToString(0x25be)};
-        juce::TextButton mix {TRANS("Mix")};
+        StripButton mix {StripButton::mix,TRANS("Mix")};
         EffectChain effects;
         juce::Label preset;
         juce::File pluginPath, candidatePath;
@@ -568,7 +572,7 @@ private:
     ArrangementRuler ruler_, pianoRuler_;
     ostfstudio::ProjectAudio* clipOn(std::size_t track) const;
     void placeWav(const juce::File&, std::size_t track, juce::int64 tick, bool replace);
-    void aiConnectionMenu();
+    void aiConnectionMenu(juce::Component* anchor=nullptr);
     void displayAiState(const juce::String&, juce::uint32);
     juce::String aiModel_;
     PromptGuide promptGuide_;

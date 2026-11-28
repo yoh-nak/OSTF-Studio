@@ -11,6 +11,7 @@ Build a cross-platform, AI-native OSTF-based DAW. OSTF is the canonical musical 
 - Read `HANDOFF.md` when resuming development. Update it in the same change as significant implementations, fixes or validation results. Keep branch context, platform verification and unresolved work reproducible from a fresh clone.
 
 ## Do not fabricate OSTF standard details
+- For host and plug-in integration, check the official SDK and API examples for reusable interfaces and fixtures before defining a Studio extension. Pin the upstream revision and include its license when adopting code. Identify the host features needed to execute a tool separately from its VST3 discovery contract.
 - For every format change, consult the current default branch, STATUS.json, registry and releases in the [official OSTF repository](https://github.com/yoh-nak/Open-Song-Timeline-Format). Check the released specification, schemas and examples for the particular file version. Record the reviewed revision and test fixtures when adding support. Keep historical readers and their pinned schemas reproducible. A draft or SDK milestone alone does not enable a new writer.
 - The official spec governs exact key names, normative package structure, hash links, vocal, production and distributed profiles. No guessed fields.
 - .ostf score must remain portable and DAW-independent. Hardware IDs/credentials stay in local settings, not the score.

@@ -3441,7 +3441,15 @@ juce::Result OstfpPreview::editNotes(std::size_t index, const std::vector<NoteEd
                 if (number>1) takeState.owners[event["id"].toString()]=number;
                 if (!fresh && takeState.suppressed.contains(n.id)) event.getDynamicObject()->setProperty("enabled",true);
             }
-            if (fresh || crossing) clip = editableClip(clips, n.startTick, ticksPerBar, playbackEndTick(), !compChoices.empty(), newClipRange);
+            if (fresh && editableComp.isNotEmpty() && n.clipId.isNotEmpty()) {
+                bool owned=false;
+                for (const auto& group:array(score["takeGroups"])) if (group["trackId"]==track["id"])
+                    for (const auto& comp:array(group["comps"])) if (comp["id"]==editableComp)
+                        for (const auto& id:array(comp["outputClipIds"])) owned|=id==n.clipId;
+                for (const auto& candidate:array(clips)) if (candidate["id"]==n.clipId) clip=candidate;
+                require(owned && clip.isObject() && n.startTick>=integer(clip["start"]) &&
+                        n.endTick<=integer(clip["start"])+integer(clip["duration"]),"Select a gap inside one comp output clip.");
+            } else if (fresh || crossing) clip = editableClip(clips, n.startTick, ticksPerBar, playbackEndTick(), !compChoices.empty(), newClipRange);
             if (fresh && track["midi"]["mode"].isString() && track["midi"]["mode"] != "singleChannel")
                 event.getDynamicObject()->setProperty("channel", sourceMidiChannels[index]);
             arrayProperty(clip, "notes").getArray()->add(event);

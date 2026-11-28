@@ -56,7 +56,7 @@ static bool testTrackAudition(juce::AudioProcessor& receiver,const juce::String&
     void* raw=nullptr;
     if (tool->getVST3ClientExtensions()->queryIAudioProcessor(trackToolId,&raw)!=Steinberg::kResultOk || !raw) return false;
     auto connection=Steinberg::owned(static_cast<TrackTool*>(raw));
-    if (connection->capabilities()!=(scaleAudition|globalScope|audioScope)) return false;
+    if (connection->capabilities()!=(scaleAudition|globalScope|audioScope|voicingScope)) return false;
     Host host;
     connection->attach(&host);
     juce::XmlElement oldState("ScaleEditor");

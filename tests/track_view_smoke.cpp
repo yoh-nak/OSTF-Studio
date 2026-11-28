@@ -1048,6 +1048,82 @@ private:
         if (!bool(ask(query)["ok"]) || grid.notes.size()!=4 || grid.selection.size()!=4) return 124;
         studio.undoPianoEdit(false);
         if (studio.project_->sourceScore!=beforeSplit) return 125;
+        auto motif=typeFor("OSTF Motif Expander");
+        if (!motif) return 140;
+        studio.addTool(0,*motif);
+        if (row.toolSlots.size()!=4) {std::cerr<<studio.statusLabel_.getText();return 141;}
+        auto& motifSlot=*row.toolSlots.back();
+        auto call=[&](const char* action) {
+            auto request=juce::JSON::parse(R"({"mode":1,"similarity":70})");
+            request.getDynamicObject()->setProperty("action",action);
+            return motifSlot.sectionRequest(request);
+        };
+        grid.selection={grid.notes.front().id,grid.notes.back().id};
+        if (call("capture")["source"].size()!=2 || call("generate")["idea"].size()!=2) return 142;
+        struct MotifProvider final : ostfstudio::AnalysisProvider {
+            juce::var proposal;
+            juce::String name() const override {return "Motif fixture";}
+            bool connected() const override {return true;}
+            juce::Result connect(const ostfstudio::SignInLink&) const override {return juce::Result::ok();}
+            juce::Result disconnect() const override {return juce::Result::ok();}
+            juce::Result request(const juce::String& prompt,const juce::String& schema,const juce::File& file,juce::var& result) const override {
+                if (!prompt.contains("similarityPercent") || prompt.contains("clipId") || schema.isEmpty() || file!=juce::File{})
+                    return juce::Result::fail("Unexpected motif request");
+                result=proposal.clone();return juce::Result::ok();
+            }
+        };
+        auto provider=std::make_shared<MotifProvider>();
+        auto savedConnection=studio.activeAi_;
+        studio.activeAi_=provider;
+        provider->proposal=juce::JSON::parse(R"({"notes":[]})");
+        auto aiResult=[&] {
+            auto state=call("ai");
+            for (int i=0;i<400 && bool(state["pending"]);++i) {juce::Thread::sleep(5);state=call("status");}
+            return state;
+        };
+        const auto rejected=aiResult();
+        if (bool(rejected["pending"]) || rejected["message"].toString().isEmpty()) return 150;
+        auto source=call("status")["source"].clone();
+        source[0].getDynamicObject()->setProperty("pitch",61);
+        provider->proposal.getDynamicObject()->setProperty("notes",source);
+        auto accepted=aiResult();
+        studio.activeAi_=savedConnection;
+        if (bool(accepted["pending"]) || accepted["message"].toString().isNotEmpty() ||
+            int(accepted["idea"][0]["pitch"])!=61 || studio.project_->sourceScore!=beforeSplit) return 151;
+        for (auto action:{"original","listen"}) {
+            const auto sounding=call(action);
+            if (sounding.hasProperty("error")) {std::cerr<<sounding["error"].toString();return 160;}
+            juce::AudioBuffer<float> buffer(2,4096);buffer.clear();testAudio.render(buffer,{},testAudio.rate);
+            if (buffer.getMagnitude(0,buffer.getNumSamples())<=1.e-6f) return 161;
+            call("stop");
+        }
+        studio.cursorTick_=0;
+        if (!call("place").hasProperty("error") || studio.project_->sourceScore!=beforeSplit) return 143;
+        const auto savedTake=call("fork");
+        const auto& comps=studio.project_->compChoices;
+        if (savedTake.hasProperty("error") || std::count_if(comps.begin(),comps.end(),[](const auto& c){return c.comp.isNotEmpty();})!=2) {
+            std::cerr<<savedTake["error"].toString();return 144;
+        }
+        if (!comps[0].active || comps[1].active) return 145;
+        const auto forkedScore=studio.project_->sourceScore;
+        studio.cursorTick_=2*quarter;
+        const auto placedInComp=call("place");
+        if (placedInComp.hasProperty("error") || forkedScore==studio.project_->sourceScore) {
+            std::cerr<<placedInComp["error"].toString();return 158;
+        }
+        studio.undoPianoEdit(false);
+        if (studio.project_->sourceScore!=forkedScore) return 159;
+        studio.undoPianoEdit(false);
+        if (studio.project_->sourceScore!=beforeSplit || !call("fork").hasProperty("error")) return 146;
+        grid.selection={grid.notes.front().id,grid.notes.back().id};
+        if (call("capture")["source"].size()!=2 || call("generate")["idea"].size()!=2) return 147;
+        studio.cursorTick_=quarter*4;
+        const auto placed=call("place");
+        if (placed.hasProperty("error") || studio.project_->pitchedNotes[0].size()!=4) {
+            std::cerr<<placed["error"].toString();return 148;
+        }
+        studio.undoPianoEdit(false);
+        if (studio.project_->sourceScore!=beforeSplit) return 149;
         // Exercise global and audio placement in a separate session from the MIDI edit history.
         studio.newProject();
         studio.editTracks(ostfstudio::TrackKind::audio);
@@ -1071,6 +1147,23 @@ private:
         if (ostfstudio::readOstfpPreview(scopedInput,recovered).failed() || !recovered->savedMix
             || recovered->savedMix->globalTools.size()!=1
             || recovered->savedMix->trackTools.at(studio.project_->trackIds[int(audio)]).size()!=1) return 132;
+        auto voiced=juce::JSON::parse(juce::String::fromUTF8(BinaryData::NewProject_ostf,BinaryData::NewProject_ostfSize));
+        const auto chord=juce::JSON::parse(R"({"id":"c1","start":0,"duration":3840,"label":"C","root":{"step":"C","alter":0},"intervals":[0,4,7],"voicing":{"pitches":[60,64,67]}})");
+        voiced["harmony"].getDynamicObject()->setProperty("chords",juce::Array<juce::var>{chord});
+        auto voicedJson=juce::JSON::toString(voiced);
+        juce::MemoryInputStream voicedInput(voicedJson.toRawUTF8(),voicedJson.getNumBytesAsUTF8(),false);
+        if (!studio.openPreview(voicedInput,{},true) || !studio.project_->chordVoicingTrack) return 152;
+        const auto voicing=*studio.project_->chordVoicingTrack;
+        if (!studio.trackControls_[voicing]->tools.isVisible()) return 153;
+        studio.addTool(voicing,*motif);
+        if (!studio.trackControls_[voicing]->toolSlots.empty()) return 154;
+        studio.addTool(voicing,*scale);
+        if (studio.trackControls_[voicing]->toolSlots.size()!=1) return 155;
+        juce::MemoryOutputStream voicingPack;
+        if (ostfstudio::writeOstfpPreview(*studio.project_,studio.sessionMix(),voicingPack).failed()) return 156;
+        juce::MemoryInputStream vin(voicingPack.getData(),voicingPack.getDataSize(),false);
+        if (ostfstudio::readOstfpPreview(vin,recovered).failed() || !recovered->savedMix ||
+            recovered->savedMix->trackTools.count("studio-chord-voicing")!=1) return 157;
         return checkSectionTools();
     }
     void timerCallback() override {

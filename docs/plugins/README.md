@@ -6,7 +6,9 @@
 
 **ギター／ベースリグ3機種とFM・Analog・Wavetable Synthの画像はWindows開発版です。ほかの35本は公開アルファ2の画面です。** 普段のDAWでStudioの曲全体を扱う場合は、音源トラックにOSTF Studioを読み込み、その中でScale Editorを開きます。リバーブやEQを使う場合は、普段のDAWのFXスロットに直接挿せます。 [他のDAWでの起動手順](../manual/README.md#studio-vst3)
 
-## [作曲ツールと音源 (13)](workstations.md)
+## [作曲ツールと音源 (14)](workstations.md)
+
+[OSTF Motif Expander](workstations.md#ostf-motif-expander) で選択したフレーズの変奏を試聴し、別テイクに保存できます。
 
 [OSTF Note Split](workstations.md#ostf-note-split) で、選択した音符を均等割りや加速する連打にできます。
 

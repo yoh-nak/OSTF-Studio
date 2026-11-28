@@ -42,10 +42,12 @@ public:
         auto header=area.removeFromTop(34);apply.setBounds(header.removeFromRight(146));title.setBounds(header);
         area.removeFromTop(8);modes.setBounds(area.removeFromTop(34));status.setBounds(area.removeFromTop(25));
         graph=area.removeFromTop(std::clamp(area.getHeight()/3,70,142)).reduced(2);
-        lock.setBounds(area.removeFromTop(32));
+        if (lock.isVisible()) lock.setBounds(area.removeFromTop(32));
         int idx=0;auto row=area;
-        const int height=area.getHeight()/5;
-        for(int i=1;i<S::count;++i) if(i!=S::lock) {
+        int visible=0;
+        for(int i=1;i<S::count;++i) if(i!=S::lock && controls[i].isVisible()) ++visible;
+        const int height=area.getHeight()/std::max(1,(visible+2)/3);
+        for(int i=1;i<S::count;++i) if(i!=S::lock && controls[i].isVisible()) {
             if(idx%3==0) row=area.removeFromTop(height);
             auto cell=row.removeFromLeft((getWidth()-32)/3).reduced(4,1);
             labels[i].setBounds(cell.removeFromTop(16));controls[i].setBounds(cell);++idx;
@@ -85,12 +87,13 @@ private:
     void refresh(){snapshot=send(toolObject({{"action","read"},{"section","selected"}}));update(false);}
     void update(bool persist=true) {
         if(persist) {proc.settings.replace(settings.encode());send(toolObject({{"action","settingsChanged"}}));}
-        modes.select(settings.v[S::mode]);lock.select(settings.v[S::lock]);lock.setEnabled(settings.v[S::mode]==2);
+        modes.select(settings.v[S::mode]);lock.select(settings.v[S::lock]);lock.setVisible(settings.v[S::mode]==2);
         for(int i=S::last;i<=S::speedCurve;++i) {
             bool on=settings.v[S::mode]!=0 && (i!=S::cycle || settings.v[S::mode]==1);
             if((i==S::speed || i==S::speedCurve) && settings.v[S::mode]==2 && settings.v[S::lock]) on=false;
-            controls[i].setEnabled(on);labels[i].setEnabled(on);
+            controls[i].setVisible(on);labels[i].setVisible(on);
         }
+        resized();
         plan=splitPlan(snapshot,settings);
         status.setText(plan.overflow?toolText("Reduce the selection or density.","選択範囲か密度を減らしてください。"):
             plan.groups.empty()?toolText("Select one or more notes in this track’s piano roll.","このトラックのピアノロールでノートを1音以上選んでください。"):
