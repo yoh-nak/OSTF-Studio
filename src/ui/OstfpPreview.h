@@ -214,7 +214,11 @@ struct ImportedProduction {
 struct OstfpPreview {
     std::shared_ptr<const ImportedProduction> importedProduction;
     std::vector<ScoreCompChoice> compChoices;
-    juce::Result addScoreTake(size_t track,juce::Range<juce::int64>,juce::MemoryBlock& before);
+    struct TakeCopy {
+        juce::String sourceComp, newComp;
+        std::map<juce::String,juce::String> noteIds;
+    };
+    juce::Result addScoreTake(size_t track,juce::Range<juce::int64>,juce::MemoryBlock& before,TakeCopy* copy=nullptr);
     juce::Result compPlayback(const std::vector<ScoreCompChoice>&, std::unique_ptr<OstfpPreview>&) const;
     juce::Result selectScoreComps(const std::vector<ScoreCompChoice>&, juce::MemoryBlock& before);
     juce::Result selectScoreComp(const ScoreCompChoice& choice, juce::MemoryBlock& before);
@@ -333,7 +337,8 @@ struct OstfpPreview {
     bool addSessionClip(std::size_t track, juce::String name, std::vector<PitchedNote> notes);
     juce::Result restoreReviewedNotes(std::size_t track, const ReviewNoteOrigins&, juce::MemoryBlock& before);
     juce::Result editNotes(std::size_t track, const std::vector<NoteEdit>& edits, juce::MemoryBlock& before,
-                           juce::StringArray& resultingIds, juce::Range<juce::int64> newClipRange = {}, int editingTake = 0);
+                           juce::StringArray& resultingIds, juce::Range<juce::int64> newClipRange = {}, int editingTake = 0,
+                           const juce::String& editableComp = {});
     juce::Result setPatchAt(std::size_t track, juce::int64 tick, int channel, std::array<int,3> values,
                             juce::MemoryBlock& before, bool sharedPart = false, bool programOnly = false);
     juce::Result editController(std::size_t track, const MidiControl&, const juce::String& id, juce::int64 tick,

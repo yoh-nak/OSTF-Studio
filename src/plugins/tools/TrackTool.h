@@ -17,20 +17,37 @@ struct Host {
     bool (PLUGIN_API *apply)(void*, Steinberg::uint64 revision, const void*, MapVelocity){};
 };
 struct TrackTool : Steinberg::FUnknown {
+    using Callbacks=Host;
+    static const char* interfaceId() { return trackToolId; }
     virtual unsigned PLUGIN_API capabilities() = 0;
     virtual void PLUGIN_API attach(const Host*) = 0;
 };
-template<class Processor, unsigned capabilitiesMask>
-class Connection final : public TrackTool {
+// Separate private interface so previously shipped components keep their ABI.
+// UTF-8 requests and replies are borrowed only during the synchronous call.
+inline constexpr Steinberg::TUID sectionToolId = INLINE_UID(0xe9ce6ae1,0x9aa94dd4,0xb762d7bd,0x95d24c2c);
+inline constexpr unsigned guitarNotes=4;
+using SectionReply=void (PLUGIN_API *)(void*,const char*);
+struct SectionHost {
+    void* context{};
+    void (PLUGIN_API *request)(void*,const char*,void*,SectionReply){};
+};
+struct SectionTool : Steinberg::FUnknown {
+    using Callbacks=SectionHost;
+    static const char* interfaceId() { return sectionToolId; }
+    virtual unsigned PLUGIN_API capabilities() = 0;
+    virtual void PLUGIN_API attach(const SectionHost*) = 0;
+};
+template<class Processor, unsigned capabilitiesMask,class Interface=TrackTool>
+class Connection final : public Interface {
 public:
     explicit Connection(Processor& p) : processor(p) {}
     unsigned PLUGIN_API capabilities() override { return capabilitiesMask; }
-    void PLUGIN_API attach(const Host* host) override { processor.attachTool(host); }
+    void PLUGIN_API attach(const typename Interface::Callbacks* host) override { processor.attachTool(host); }
     Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID id, void** out) override {
         if (!out) return Steinberg::kInvalidArgument;
         *out = nullptr;
-        if (std::memcmp(id, trackToolId, 16) && std::memcmp(id, Steinberg::FUnknown_iid, 16)) return Steinberg::kNoInterface;
-        *out = static_cast<TrackTool*>(this);
+        if (std::memcmp(id, Interface::interfaceId(), 16) && std::memcmp(id, Steinberg::FUnknown_iid, 16)) return Steinberg::kNoInterface;
+        *out = static_cast<Interface*>(this);
         addRef();
         return Steinberg::kResultOk;
     }

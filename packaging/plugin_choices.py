@@ -19,7 +19,7 @@ GROUPS = {
 def display_name(plugin):
     if plugin["code"] == "Osd1":
         return "OSTF Studio (VST3)"
-    if plugin["code"] in {"Ose1", "Osg1", "Ovs1"}:
+    if plugin["code"] in {"Ose1", "Osg1", "Ovs1", "Ogv1"}:
         return plugin["name"]
     return plugin["name"].removeprefix("OSTF ")
 

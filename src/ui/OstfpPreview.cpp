@@ -750,7 +750,7 @@ juce::MemoryBlock jsonBytes(const juce::var& value) {
 
 // Mirror edits to a whole-take output into its independent source. More complex
 // maps can switch between their saved outputs without rewriting their source data.
-bool syncCompNotes(const juce::var& previous, juce::var edited) {
+bool syncCompNotes(const juce::var& previous, juce::var edited,const juce::String& editableComp) {
     if (!previous["takeGroups"].isArray()) return false;
     bool changed=false;
     for (const auto& group : array(edited["takeGroups"])) {
@@ -780,7 +780,7 @@ bool syncCompNotes(const juce::var& previous, juce::var edited) {
                 region=r;
             }
             const auto src=region["clipId"].toString();
-            require(group["activeCompId"]==comp["id"] && region.isObject() && uses[src]==1,
+            require((group["activeCompId"]==comp["id"] || comp["id"]==editableComp) && region.isObject() && uses[src]==1,
                 "This operation would invalidate an authored comp map.");
             auto source=clips.at(src);
             require(source["start"]==out["start"] && source["duration"]==out["duration"] && !source.hasProperty("vocalPerformances"),
@@ -819,10 +819,10 @@ bool syncCompNotes(const juce::var& previous, juce::var edited) {
     return changed;
 }
 juce::MemoryBlock editedScoreBytes(const juce::MemoryBlock& original, const juce::var& edited,
-                                   std::initializer_list<std::string_view> fields) {
+                                   std::initializer_list<std::string_view> fields,const juce::String& editableComp={}) {
     bool updateMap=false;
     if (edited["takeGroups"].size() && std::find(fields.begin(),fields.end(),"tracks")!=fields.end() && std::find(fields.begin(),fields.end(),"takeGroups")==fields.end())
-        updateMap=syncCompNotes(parseObject(original),edited);
+        updateMap=syncCompNotes(parseObject(original),edited,editableComp);
     const auto changes = jsonBytes(edited);
     auto bytes = applyScoreFields({static_cast<const char*>(original.getData()), original.getSize()},
                                         {static_cast<const char*>(changes.getData()), changes.getSize()}, fields);
@@ -3219,7 +3219,7 @@ void appendWholeTake(juce::var group, juce::var clips, juce::Range<juce::int64> 
 }
 }
 
-juce::Result OstfpPreview::addScoreTake(size_t trackIndex, juce::Range<juce::int64> ticks, juce::MemoryBlock& before) try {
+juce::Result OstfpPreview::addScoreTake(size_t trackIndex, juce::Range<juce::int64> ticks, juce::MemoryBlock& before,TakeCopy* copy) try {
     require(trackIndex<sourceTrackCount() && trackKinds[trackIndex]!=TrackKind::audio && !ticks.isEmpty(),"Select a MIDI track and section.");
     const auto base=savedScore(*this,true);
     auto score=parseObject(base);
@@ -3264,7 +3264,36 @@ juce::Result OstfpPreview::addScoreTake(size_t trackIndex, juce::Range<juce::int
             group.getDynamicObject()->setProperty("sectionId",s["id"]);
         appendWholeTake(group,clips,ticks,first,true); groups.getArray()->add(group);
     }
-    auto second=blank(); clips.getArray()->add(second); appendWholeTake(group,clips,ticks,{second},false);
+    std::vector<juce::var> newOutputs;
+    if (copy) {
+        require(takes(trackIndex).count==1,"Copy Studio legacy takes using the track take controls.");
+        const auto sourceId=copy->sourceComp.isEmpty()?group["activeCompId"].toString():copy->sourceComp;
+        juce::var comp;
+        for (const auto& c:array(group["comps"])) if (c["id"]==sourceId) comp=c;
+        require(comp.isObject(),"Select a sounding performance to copy.");
+        for (const auto& ref:array(comp["outputClipIds"])) {
+            juce::var clone;
+            for (const auto& c:array(clips)) if (c["id"]==ref) clone=c.clone();
+            require(clone.isObject() && !clone.hasProperty("vocalPerformances") && !clone.hasProperty("clipChoices"),
+                    "This clip requires an authored performance map.");
+            for (const auto& property:clone.getDynamicObject()->getProperties())
+                require(juce::StringArray{"id","name","start","duration","notes","midiEvents","enabled"}.contains(property.name.toString()),
+                        "This clip has additional data that requires an authored take map.");
+            clone.getDynamicObject()->setProperty("id","clip-"+juce::Uuid().toString());
+            for (const auto* field:{"notes","midiEvents"}) if (auto* events=clone[field].getArray())
+                for (auto event:*events) {
+                    const auto old=event["id"].toString(), fresh="event-"+juce::Uuid().toString();
+                    require(!vocalNotes.contains(old),"Linked vocal notes require an authored take map.");
+                    event.getDynamicObject()->setProperty("id",fresh);
+                    if (juce::String(field)=="notes") copy->noteIds.emplace(old,fresh);
+                }
+            newOutputs.push_back(clone);
+        }
+    }
+    if (newOutputs.empty()) newOutputs.push_back(blank());
+    for (auto c:newOutputs) clips.getArray()->add(c);
+    appendWholeTake(group,clips,ticks,newOutputs,false);
+    if (copy) copy->newComp=group["comps"][group["comps"].size()-1]["id"].toString();
     reviseDocument(score,base,"take-"+juce::Uuid().toString());
     const auto bytes=editedScoreBytes(base,score,{"takeGroups","tracks","document"});
     validateVersion(score["version"].toString(),bytes);
@@ -3359,7 +3388,7 @@ juce::Result OstfpPreview::adoptMidiTakes(const std::vector<TakeSelection>& choi
 
 juce::Result OstfpPreview::editNotes(std::size_t index, const std::vector<NoteEdit>& edits,
                                      juce::MemoryBlock& before, juce::StringArray& resultingIds,
-                                     juce::Range<juce::int64> newClipRange,int editingTake) try {
+                                     juce::Range<juce::int64> newClipRange,int editingTake,const juce::String& editableComp) try {
     require(index < sourceTrackCount() && trackKinds[index] != TrackKind::audio && !edits.empty(), "Select a MIDI track.");
     before = savedScore(*this);
     auto score = parseObject(before);
@@ -3439,7 +3468,7 @@ juce::Result OstfpPreview::editNotes(std::size_t index, const std::vector<NoteEd
     if (!deleted.empty()) require(!referencesNote(score, deleted), "This note is linked to lyrics or other score data.");
     if (takeState.count>1) writeTrackTakes(score,track,takeState);
     reviseDocument(score, before, "studio-" + juce::Uuid().toString());
-    auto data = editedScoreBytes(before, score, {"tracks", "soundSlots", "drumKits", "document",StudioMidiTakes::extension});
+    auto data = editedScoreBytes(before, score, {"tracks", "soundSlots", "drumKits", "document",StudioMidiTakes::extension},editableComp);
     const auto result = restoreNoteScore(data);
     if (result.wasOk()) resultingIds = std::move(ids);
     return result;

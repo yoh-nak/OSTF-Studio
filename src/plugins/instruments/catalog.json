@@ -22,6 +22,7 @@
   {"type":"Singer","name":"OSTF Formant Singer","code":"Osg1"},
   {"type":"ScaleEditor","name":"OSTF Scale Editor","code":"Ose1","installerGroup":"composition","requiresStudio":true},
   {"type":"VelocityShaper","name":"OSTF Velocity Shaper","code":"Ovs1","installerGroup":"composition","requiresStudio":true},
+  {"type":"GuitarVoicer","name":"OSTF Guitar Voicer","code":"Ogv1","installerGroup":"composition","requiresStudio":true},
   {"type":"InstrumentRack","name":"OSTF Instrument Rack","code":"Oir1"},
   {"type":"SuperKnobberLead","name":"SUPER KNOBBER LEAD","code":"Skl1"}
 ]

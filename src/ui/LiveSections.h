@@ -27,14 +27,8 @@ public:
     }
     ~LiveSections() override {list.setModel(nullptr);}
     juce::Range<juce::int64> range() const {return selected>=0 && selected<int(sections.size())?sections[size_t(selected)].ticks:juce::Range<juce::int64>{};}
-    void bind(const ostfstudio::OstfpPreview& song, bool sameSong) {
-        std::map<juce::String,int> previous;
-        juce::String selectedId;
-        if (sameSong && !sections.empty()) {
-            selectedId = sections[size_t(selected)].id;
-            for (const auto& section : sections) previous[section.id] = section.repeats;
-        }
-        sections.clear(); playing=-1;
+    static std::vector<PreviewTransport::LiveSection> sourceSections(const ostfstudio::OstfpPreview& song) {
+        std::vector<PreviewTransport::LiveSection> sections;
         const auto score=juce::JSON::parse(song.sourceScore.toString());
         if(auto* items=score["timeline"]["sections"].getArray())
             for(const auto& s:*items){
@@ -49,6 +43,16 @@ public:
         for(size_t i=1;i<sections.size();++i) sections[i-1].ticks.setEnd(std::min(sections[i-1].ticks.getEnd(),sections[i].ticks.getStart()));
         std::erase_if(sections,[](const auto& s){return s.ticks.isEmpty();});
         if(sections.empty()) sections.push_back({{},song.title,{0,song.playbackEndTick()},1});
+        return sections;
+    }
+    void bind(const ostfstudio::OstfpPreview& song, bool sameSong) {
+        std::map<juce::String,int> previous;
+        juce::String selectedId;
+        if (sameSong && !sections.empty()) {
+            selectedId = sections[size_t(selected)].id;
+            for (const auto& section : sections) previous[section.id] = section.repeats;
+        }
+        sections=sourceSections(song); playing=-1;
         barDetails.clear();
         const auto bar = std::max<juce::int64>(1, song.ticksPerBar);
         for (const auto& section : sections) {

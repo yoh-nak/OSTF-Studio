@@ -26,9 +26,23 @@ Select the section in the header and click **Play section**, or choose **Play so
 
 ## OSTF Velocity Shaper
 
+Open the tool on a MIDI track, then choose a section, take and shape. Gentle, Beat accents and Lift apply offsets to the played velocities. Choose an immediate switch or a blend over 1, 2 or 4 beats. Apply sections in song order to blend from the preceding adopted take's shape. An unconfigured predecessor uses the original dynamics. Reapplying the same shape preserves the previously calculated velocities.
+
+After editing sections out of order, choose **All configured section transitions** in the target list to recompute just the entrances of adopted takes in one edit.
+
+Click **Preview edits** to inspect the count, then **Listen A** or **Listen B** through the track's local instrument. **Apply** writes the target. **To new take** copies a supported whole section in OSTF 5.1 or 5.2 and writes the result there. The original stays adopted until you choose a different take in Studio.
+
 Select notes in the piano roll and choose **Tools → OSTF Velocity Shaper** on the same MIDI track. **Apply beat accents** assigns velocities according to each onset's position in the meter. **Beats only** keeps offbeat notes at their original velocity. For a uniform change that preserves existing accents, adjust the offset and click **Apply offset**. Each application is one Studio Undo step.
 
 ![OSTF Velocity Shaper beat accents and selection controls](../images/plugins/ostf-velocity-shaper.png)
+
+## OSTF Guitar Voicer
+
+Open **Tools → OSTF Guitar Voicer** on a pitched MIDI track. Select a section and take, set a fret range and preview. The fretboard shows the first voicing, from low E at the bottom to high E at the top. **Link positions** also considers the preceding chord when choosing a fingering. The target can be changed to the current piano-roll note selection.
+
+The tool voices groups of 3–6 simultaneous notes from the same clip containing at least three pitch classes. Each string receives one chord tone in standard tuning. Existing gates and velocities are retained, and additional voices inherit those of the upper source note. Single notes, arpeggios and unplayable groups are counted as skipped. Audition and apply use the same section controls as Velocity Shaper.
+
+![Guitar Voicer showing the first chord across six strings](../images/plugins/ostf-guitar-voicer.png)
 
 ## GM Sound Module
 

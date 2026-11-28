@@ -1862,8 +1862,12 @@ int physicalChoice(juce::PropertiesFile& prefs, const juce::AudioIODevice& devic
 void MainComponent::refreshHardwareOutputs() {
     if (!deviceSettings_) return;
     auto* device = deviceSettings_->midiDevices().getCurrentAudioDevice();
+    auto setPairs=[this](int master,int cue) {
+        transport_.setOutputPairs(master,cue);
+        for (auto& [key,player]:cellPlayers_) player->transport.setOutputPairs(master,cue);
+    };
     if (!device || !device->isOpen()) {
-        transport_.setOutputPairs(-1,-1);
+        setPairs(-1,-1);
         mixer_.setHardwareOutputLabels(TRANS("No audio output"),TRANS("No audio output"),false);
         return;
     }
@@ -1877,7 +1881,7 @@ void MainComponent::refreshHardwareOutputs() {
         if (it!=pairs.end() && (!bus || buffers[0]!=it->buffer)) { buffers[bus] = it->buffer; labels[bus] = it->label; }
         else labels[bus] = first<0 ? TRANS("Off") : TRANS("Output inactive");
     }
-    transport_.setOutputPairs(buffers[0],buffers[1]);
+    setPairs(buffers[0],buffers[1]);
     mixer_.setHardwareOutputLabels(labels[0],labels[1],buffers[1]>=0);
 }
 void MainComponent::chooseHardwareOutput(bool cue, juce::Component* anchor) {
@@ -2415,6 +2419,7 @@ void MainComponent::updateTransportMix() {
     for (std::size_t i = 0; i < trackControls_.size(); ++i)
         transport_.setChannelMix(i, mixer_.channel(i), mixer_.isAudible(i), mixer_.routing().cueDb);
     transport_.setOutputMix(mixer_.routing());
+    for (auto& [key,player]:cellPlayers_) player->transport.setOutputMix(mixer_.routing());
 }
 
 void MainComponent::openController(bool show) {
@@ -6052,6 +6057,7 @@ void MainComponent::openToolWindow(std::size_t index,ToolSlot& slot) {
         window->attachEditor(std::move(editor));
         window->centreWithSize(window->getWidth(),window->getHeight());
         if (slot.preview) window->onClosed=[this] { if (!transportActive_) stopTransport(); };
+        else window->onClosed=[this,key=CellKey{project_->trackIds[int(index)],slot.auditionId}] { cellPlayers_.erase(key); };
         slot.editor=std::move(window);
     }
     showStudioWindow(*slot.editor,*this);
@@ -6243,9 +6249,22 @@ void MainComponent::toggleCellPlayer(size_t track,int row,bool restart) {
     const auto& section=live_.sections[size_t(row)];
     const CellKey key{project_->trackIds[int(track)],section.id};
     if (cellPlayers_.erase(key) && !restart) {liveMatrix_.refreshVisibleRows();return;}
+    std::unique_ptr<ostfstudio::OstfpPreview> score;
+    const auto comps=cueCompChoices(section.ticks,int(track));
+    if (std::any_of(comps.begin(),comps.end(),[](const auto& pick){return !pick.active;})) {
+        if (const auto r=project_->compPlayback(comps,score); r.failed()) {
+            statusLabel_.setText(r.getErrorMessage(),juce::dontSendNotification); return;
+        }
+    }
+    const auto result=startCellPlayer(track,section,key,std::move(score),editingTake(track,section.ticks),loopingCells_.contains(key));
+    if (result.failed()) statusLabel_.setText(result.getErrorMessage(),juce::dontSendNotification);
+}
+
+juce::Result MainComponent::startCellPlayer(size_t track,const PreviewTransport::LiveSection& section,const CellKey& key,
+                                            std::unique_ptr<ostfstudio::OstfpPreview> score,int take,bool loop) {
     auto& devices=ensureDeviceSettings().devices();
     auto* device=devices.getCurrentAudioDevice();
-    if (!device) {statusLabel_.setText(TRANS("Select an audio output"),juce::dontSendNotification);return;}
+    if (!device) return juce::Result::fail(TRANS("Select an audio output"));
     auto player=std::make_unique<CellPlayer>();
     auto& controls=*trackControls_[track];
     auto& host=*trackControls_[controls.outputTrack.value_or(track)];
@@ -6267,12 +6286,12 @@ void MainComponent::toggleCellPlayer(size_t track,int row,bool restart) {
     };
     if (project_->trackKinds[track]!=ostfstudio::TrackKind::audio) {
         if (!host.instance || !host.playableInstrument || midiOutputs_.contains(key.first)) {
-            statusLabel_.setText(TRANS("Choose a local instrument to audition this cell"),juce::dontSendNotification);return;
+            return juce::Result::fail(TRANS("Choose a local instrument to audition this cell"));
         }
         const auto destination=controls.outputTrack.value_or(track);
         part.outputTrack=controls.outputTrack;
         routes[destination].instrument=copyPlugin(*host.instance);
-        if (!routes[destination].instrument) {statusLabel_.setText(error,juce::dontSendNotification);return;}
+        if (!routes[destination].instrument) return juce::Result::fail(error);
     }
     PreviewTransport::Inserts inserts{};
     const auto destination=controls.outputTrack.value_or(track);
@@ -6280,26 +6299,24 @@ void MainComponent::toggleCellPlayer(size_t track,int row,bool restart) {
         inserts.bypass.emplace(routes[destination].instrument, host.instrumentPower.bypassed);
     for (size_t i=0;i<host.effects.slots.size();++i) if (auto* fx=host.effects.slots[i].effect.get()) {
         auto* copy=copyPlugin(*fx);
-        if (!copy) {statusLabel_.setText(error,juce::dontSendNotification);return;}
+        if (!copy) return juce::Result::fail(error);
         inserts[PreviewTransport::outputCount+destination][i]=copy;
         inserts.bypass.emplace(copy, host.effects.slots[i].power.bypassed);
     }
     PreviewTransport::TakeOptions options;
     options.sections={section};
     options.sections.front().repeats=1;
-    if(loopingCells_.contains(key)) options.cycle=section.ticks;
-    if(int n=editingTake(track,section.ticks)) options.auditions.push_back({track,section.ticks,n});
+    if (loop) options.cycle=section.ticks;
+    if (take) options.auditions.push_back({track,section.ticks,take});
+    player->transport.setOutputMix(mixer_.routing());
     player->transport.setChannelMix(destination,mixer_.channel(track),true,mixer_.routing().cueDb);
-    const auto comps = cueCompChoices(section.ticks, int(track));
-    if (std::any_of(comps.begin(), comps.end(), [](const auto& pick) { return !pick.active; })) {
-        if (auto r = project_->compPlayback(comps, player->score); r.failed()) {
-            statusLabel_.setText(r.getErrorMessage(),juce::dontSendNotification); return;
-        }
-    }
+    player->score=std::move(score);
     auto result=player->transport.start(devices,player->score ? *player->score : *project_,false,routes,inserts,section.ticks.getStart(),auditionShift_,auditionRate_,{},&options);
-    if(result.failed()) {statusLabel_.setText(result.getErrorMessage(),juce::dontSendNotification);return;}
+    if (result.failed()) return result;
     cellPlayers_[key]=std::move(player);
+    refreshHardwareOutputs();
     liveMatrix_.refreshVisibleRows();
+    return result;
 }
 
 void MainComponent::refreshStagedCues() {

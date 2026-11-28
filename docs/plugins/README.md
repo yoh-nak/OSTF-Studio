@@ -6,9 +6,9 @@
 
 **ギター／ベースリグ3機種とFM・Analog・Wavetable Synthの画像はWindows開発版です。ほかの35本は公開アルファ2の画面です。** 普段のDAWでStudioの曲全体を扱う場合は、音源トラックにOSTF Studioを読み込み、その中でScale Editorを開きます。リバーブやEQを使う場合は、普段のDAWのFXスロットに直接挿せます。 [他のDAWでの起動手順](../manual/README.md#studio-vst3)
 
-## [作曲ツールと音源 (11)](workstations.md)
+## [作曲ツールと音源 (12)](workstations.md)
 
-開発版では [OSTF Velocity Shaper](workstations.md#ostf-velocity-shaper) で選択したノートの強弱を編集できます。
+構成ごとの強弱とギターボイシングを編集できます。[OSTF Velocity Shaper](workstations.md#ostf-velocity-shaper)・[OSTF Guitar Voicer](workstations.md#ostf-guitar-voicer)
 
 [<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.md)
 

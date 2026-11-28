@@ -164,7 +164,7 @@ if (OSTF_STUDIO_BUILD_GUI)
     target_compile_definitions(OSTFStudioPlugin PRIVATE OSTF_STUDIO_HOSTED=1)
     target_sources(OSTFStudio PRIVATE src/app/Main.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp
         tests/notation_smoke.cpp tests/transport_smoke.cpp tests/piano_edit_smoke.cpp tests/theory_guide_smoke.cpp)
-    set_property(SOURCE src/ui/MainComponent.cpp src/ui/TrackTools.cpp tests/stock_effects_smoke.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${ostf_vst_sdk}")
+    set_property(SOURCE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/SectionToolEdits.cpp tests/stock_effects_smoke.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${ostf_vst_sdk}")
     if (WIN32)
         target_compile_definitions(OSTFStudio PRIVATE JUCE_ASIO=$<BOOL:${OSTF_STUDIO_ENABLE_ASIO}>)
     elseif (APPLE)
@@ -186,7 +186,7 @@ if (OSTF_STUDIO_BUILD_GUI)
     target_include_directories(ostf_studio_version PRIVATE src)
     foreach(studio_target IN ITEMS OSTFStudio OSTFStudioPlugin)
         juce_generate_juce_header(${studio_target})
-        target_sources(${studio_target} PRIVATE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/SystemUsageMeter.cpp src/ui/ArrangementClipEdits.cpp src/ui/ChordReview.cpp src/ui/OstfpPreview.cpp
+        target_sources(${studio_target} PRIVATE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/SectionToolEdits.cpp src/ui/SystemUsageMeter.cpp src/ui/ArrangementClipEdits.cpp src/ui/ChordReview.cpp src/ui/OstfpPreview.cpp
             src/ui/DeviceSettingsWindow.cpp src/ui/MixerPanel.cpp src/ui/PluginBrowser.cpp src/ui/PreviewTransport.cpp
             src/ui/SongMidi.cpp src/ui/StudioLanguage.cpp src/ui/Notation.cpp src/ui/ScoreView.cpp src/ui/ScorePdfPages.cpp src/ui/MediaImport.cpp src/ui/ScoreImportData.cpp src/ui/DawProject.cpp src/ui/StemTranscription.cpp src/ui/MusicXmlImport.cpp
             src/ui/TheoryGuide.cpp src/ui/SynthVExport.cpp src/ui/AudioExport.cpp src/ui/RenderAudio.cpp)

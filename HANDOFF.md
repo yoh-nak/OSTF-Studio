@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — Section and take editing for Guitar Voicer and Velocity Shaper
+
+On `codex/ostf-tools-design`, open either tool from its owning track's Tools menu. Select a section and take, or the current piano-roll selection. Preview the difference, audition A/B on the track instrument, and apply in place or to a new unadopted section take. Guitar Voicer targets pitched tracks and searches the original M4L six-string tuning within the selected frets. Optional continuity ranks successive chord shapes by string movement. Velocity Shaper stores section profiles in the tool's OSTFP state, with optional 1-, 2- or 4-beat transitions. Configured adopted sections can be reblended in one undoable edit after changing an earlier profile.
+
+The independent section preview now initializes master and bus gains and follows Studio's selected hardware output. The scoped query and validated edit paths can also accept a future proposal generator. The optional VST3 interface is private to Studio; the implementation adds no canonical OSTF fields. AI suggestion generation and physical-device and macOS verification remain open. The Windows regression targets are `ostf_section_tool_tests`, `ostf_velocity_tool_tests` and `ostf_studio_track_tools`. See [tool design](docs/OSTF_TOOLS.ja.md) and the [illustrated controls](docs/plugins/workstations.en.md#ostf-guitar-voicer).
+
+Windows x64 Release passed all 11 related CTests covering OSTFP, the external host, track instruments, piano edits, Scale Editor, and both section tools. All five installer-choice checks passed; the guide checker validated 44 devices in each language. The portable probe in `dist/section-tools-windows/Portable` passed using its packaged Studio executable, FM Synth and tool bundles. The probe renders both alternatives to stereo buffers, checks their difference, then edits an unadopted take and undoes the changes. The portable's three changed VST3 binaries and executable matched their build outputs by SHA-256.
+
 ## 2026-11-28 — Track tools and Velocity Shaper
 
 On `codex/ostf-tools-design`, MIDI track strips expose a **Tools** menu alongside the instrument and audio effects. Search or drag a bundled tool from the VST3 browser. Multiple instances can be opened, bypassed, removed and saved in OSTFP. Scale Editor sends auditions through the owning track, with a reference tone available on an empty instrument track. Existing instrument-slot projects retain the nested audition instrument. [Tool controls and screenshot](docs/plugins/workstations.en.md#ostf-velocity-shaper)

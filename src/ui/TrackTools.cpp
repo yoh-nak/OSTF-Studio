@@ -61,6 +61,7 @@ void MainComponent::showToolMenu(std::size_t track) {
             if (!locate()) return;
             auto& m=*current();
             if (slot->enabled && slot->plugin) {
+                m.cellPlayers_.erase({m.project_->trackIds[int(track)],slot->auditionId});
                 if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
                 juce::MemoryBlock state;
                 slot->plugin->getStateInformation(state);
@@ -74,6 +75,7 @@ void MainComponent::showToolMenu(std::size_t track) {
             if (!locate()) return;
             auto& m=*current();
             if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
+            m.cellPlayers_.erase({m.project_->trackIds[int(track)],slot->auditionId});
             auto& row=*m.trackControls_[track];
             std::erase_if(row.toolSlots,[slot](const auto& s){return s.get()==slot;});
             row.tools.setButtonText("Tools "+juce::String(int(row.toolSlots.size())));
@@ -111,7 +113,12 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     }
     auto* connection=static_cast<TrackTool*>(raw);
     const auto flags=connection->capabilities();
-    if (!(flags & (scaleAudition|selectedVelocity))) {connection->release();return;}
+    if (!(flags & (scaleAudition|selectedVelocity|guitarNotes)) ||
+        ((flags & guitarNotes) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
+        connection->release();
+        statusLabel_.setText(TRANS("Choose a pitched MIDI track for this tool."),juce::dontSendNotification);
+        return;
+    }
     auto& row=*trackControls_[track];
     auto fresh=existing ? nullptr : std::make_unique<ToolSlot>();
     auto& slot=existing ? *existing : *fresh;
@@ -137,6 +144,20 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     };
     connection->attach(&host);
     connection->release();
+    raw=nullptr;
+    if (component->queryInterface(sectionToolId,&raw)==Steinberg::kResultOk && raw) {
+        auto* scoped=static_cast<SectionTool*>(raw);
+        slot.sectionRequest=[safe=juce::Component::SafePointer<MainComponent>(this),id=project_->trackIds[int(track)],audition=slot.auditionId,flags](const juce::var& request) {
+            return safe ? safe->sectionToolRequest(id,audition,flags,request) : juce::var{};
+        };
+        SectionHost sectionHost{&slot,[](void* ctx,const char* data,void* recipient,SectionReply reply) {
+            const auto result=static_cast<ToolSlot*>(ctx)->sectionRequest(juce::JSON::parse(juce::String::fromUTF8(data)));
+            const auto json=juce::JSON::toString(result,true);
+            reply(recipient,json.toRawUTF8());
+        }};
+        scoped->attach(&sectionHost);
+        scoped->release();
+    }
     juce::MemoryBlock bytes;
     if (slot.state.isNotEmpty() && bytes.fromBase64Encoding(slot.state))
         plugin->setStateInformation(bytes.getData(),int(bytes.getSize()));

@@ -2,6 +2,7 @@
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/PluginRoles.h"
 #include "plugins/scale/ScoreExchange.h"
+#include "plugins/studio/HostAudio.h"
 #include "ui/SongMidi.h"
 #include "ui/MediaImport.h"
 #include <BinaryData.h>
@@ -665,7 +666,7 @@ std::unique_ptr<juce::Timer> startVocalTrackCheck(const juce::File& song,const j
 class PluginFocusProbe final : public juce::Timer {
 public:
     PluginFocusProbe(const juce::File& bundle, std::function<void(int)> done)
-        : file(bundle), finished(std::move(done)) {
+        : file(bundle), finished(std::move(done)), studio(bundle.getFileNameWithoutExtension()=="OSTF Velocity Shaper"?&testAudio:nullptr) {
         studio.setBounds(-10000, -10000, 1440, 900);
 #if JUCE_MAC
         if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
@@ -785,6 +786,111 @@ private:
         }
         return 0;
     }
+    int checkSectionTools() {
+        auto score=juce::JSON::parse(juce::String::fromUTF8(BinaryData::NewProject_ostf,BinaryData::NewProject_ostfSize));
+        const int bar=int(score["ppq"])*4;
+        auto makeSection=[&](juce::String id,int start) {
+            auto* section=new juce::DynamicObject;
+            section->setProperty("id",id); section->setProperty("name",id);
+            section->setProperty("start",start); section->setProperty("duration",bar); return juce::var(section);
+        };
+        score["timeline"].getDynamicObject()->setProperty("sections",juce::Array<juce::var>{makeSection("verse",0),makeSection("chorus",bar)});
+        const auto data=juce::JSON::toString(score);
+        juce::MemoryInputStream input(data.toRawUTF8(),data.getNumBytesAsUTF8(),false);
+        if (!studio.openPreview(input,{},true)) return 50;
+        studio.editTracks(ostfstudio::TrackKind::pitched);
+        studio.selectTrack(0);
+        std::vector<ostfstudio::NoteEdit> edits;
+        for (int at:{0,bar}) for (int p:{60,64,67}) edits.push_back({ostfstudio::NoteEdit::insert,{at,at+120,p,80}});
+        studio.applyNoteGesture(edits);
+        juce::OwnedArray<juce::PluginDescription> types;
+        studio.pluginFormats_.getFormat(0)->findAllTypesForFile(types,file.getSiblingFile("OSTF Guitar Voicer.vst3").getFullPathName());
+        if (types.size()!=1 || !advertisesTrackTool(*types[0])) return 51;
+        studio.loadTrackPlugin(0,*types[0]);
+        auto& slots=studio.trackControls_[0]->toolSlots;
+        if (slots.size()!=1 || !slots[0]->sectionRequest || !slots[0]->editor) return 52;
+        auto& invoke=slots[0]->sectionRequest;
+        auto request=juce::JSON::parse(R"({"action":"read","section":"section/chorus","take":"take/1"})");
+        auto read=invoke(request);
+        if (read["notes"].size()!=3 || read["previous"]!="section/verse") {std::cerr<<juce::JSON::toString(read);return 53;}
+        auto* obj=request.getDynamicObject();
+        const auto original=studio.project_->sourceScore;
+        auto id=read["notes"][0]["id"];
+        auto edit=juce::JSON::parse(R"({"value":48})");
+        edit.getDynamicObject()->setProperty("id",id);
+        auto extra=edit.clone(); extra.getDynamicObject()->setProperty("extra",true);
+        extra.getDynamicObject()->setProperty("value",55);
+        types.clear();
+        studio.pluginFormats_.getFormat(0)->findAllTypesForFile(types,file.getSiblingFile("OSTF FM Synth.vst3").getFullPathName());
+        if (types.size()!=1) return 67;
+        auto& row=*studio.trackControls_[0];
+        juce::String error;
+        row.instance=studio.pluginFormats_.createPluginInstance(*types[0],testAudio.rate,testAudio.block,error);
+        if (!row.instance) return 68;
+        row.playableInstrument=true;
+        obj->setProperty("action","listen"); obj->setProperty("stamp",read["stamp"]);
+        auto render=[&](juce::Array<juce::var> changes,juce::AudioBuffer<float>& audio) {
+            obj->setProperty("changes",changes);
+            const auto result=invoke(request);
+            if (!bool(result["ok"])) {std::cerr<<result["error"].toString();return false;}
+            auto& transport=studio.cellPlayers_.begin()->second->transport;
+            const auto start=transport.positionTick();
+            testAudio.render(audio,{},testAudio.rate);
+            if (audio.getMagnitude(0,audio.getNumSamples())>1.e-6f) return true;
+            std::cerr<<"Silent section audition ("<<changes.size()<<" edits), ticks "<<start<<" to "<<transport.positionTick()
+                <<", running "<<transport.isRunning()<<", DAW callback "<<(testAudio.callback!=nullptr)<<"\n";
+            return false;
+        };
+        juce::AudioBuffer<float> a(2,8192),b(2,8192);
+        if (!render({},a) || !render({edit,extra},b)) return 69;
+        for (int ch=0;ch<b.getNumChannels();++ch) b.addFrom(ch,0,a,ch,0,a.getNumSamples(),-1.f);
+        if (b.getMagnitude(0,b.getNumSamples())<=1.e-5f || studio.project_->sourceScore!=original) return 70;
+        invoke(juce::JSON::parse(R"({"action":"stop"})"));
+        obj->setProperty("action","fork"); obj->setProperty("stamp","stale");
+        if (!invoke(request).hasProperty("error") || original!=studio.project_->sourceScore) return 54;
+        obj->setProperty("stamp",read["stamp"]);
+        auto fork=invoke(request);
+        if (!bool(fork["ok"])) {std::cerr<<fork["error"].toString()<<'\n';return 55;}
+        if (studio.project_->pitchedNotes[0].size()!=6 || studio.project_->compChoices.size()!=3) return 56;
+        obj->setProperty("action","read"); obj->setProperty("take",fork["newTake"]);
+        auto alternate=invoke(request);
+        if (alternate["notes"].size()!=4 || !fork["copiedIds"].hasProperty(id.toString())) return 57;
+        obj->setProperty("stamp",alternate["stamp"]); obj->setProperty("action","apply");
+        edit.getDynamicObject()->setProperty("id",fork["copiedIds"].getProperty(id.toString(),{}));
+        edit.getDynamicObject()->setProperty("value",50);
+        obj->setProperty("changes",juce::Array<juce::var>{edit});
+        if (!bool(invoke(request)["ok"])) return 58;
+        for (const auto& n:studio.project_->pitchedNotes[0]) if (n.pitch==50 || n.pitch==48 || n.pitch==55) return 59;
+        studio.undoPianoEdit(false); studio.undoPianoEdit(false);
+        if (studio.project_->sourceScore!=original) return 60;
+        types.clear();
+        studio.pluginFormats_.getFormat(0)->findAllTypesForFile(types,file.getSiblingFile("OSTF Velocity Shaper.vst3").getFullPathName());
+        if (types.size()!=1) return 61;
+        studio.loadTrackPlugin(0,*types[0]);
+        auto& velocities=slots.back()->sectionRequest;
+        auto batch=juce::JSON::parse(R"({"action":"boundaries","mode":"apply"})");
+        juce::Array<juce::var> plans;
+        for (const auto* section:{"section/verse","section/chorus"}) {
+            auto job=juce::JSON::parse(R"({"action":"read","take":"take/1"})");
+            job.getDynamicObject()->setProperty("section",section);
+            auto result=velocities(job);
+            if (result["notes"].size()!=3) return 62;
+            auto change=juce::JSON::parse(R"({"value":94})");
+            change.getDynamicObject()->setProperty("id",result["notes"][0]["id"]);
+            job.getDynamicObject()->setProperty("changes",juce::Array<juce::var>{change});
+            job.getDynamicObject()->setProperty("action","boundary");
+            job.getDynamicObject()->setProperty("stamp",result["stamp"]); plans.add(job);
+        }
+        batch.getDynamicObject()->setProperty("plans",plans);
+        auto stale=batch.clone(); stale["plans"][1].getDynamicObject()->setProperty("stamp","stale");
+        if (!velocities(stale).hasProperty("error") || studio.project_->sourceScore!=original) return 63;
+        if (!bool(velocities(batch)["ok"])) return 64;
+        int shaped=0;
+        for (const auto& n:studio.project_->pitchedNotes[0]) shaped+=n.velocity==94;
+        if (shaped!=2) return 65;
+        studio.undoPianoEdit(false);
+        return studio.project_->sourceScore==original ? 0 : 66;
+    }
     int checkTools() {
         auto typeFor=[&](juce::String name) -> std::optional<juce::PluginDescription> {
             juce::OwnedArray<juce::PluginDescription> found;
@@ -860,7 +966,7 @@ private:
                 <<" at "<<restoredValue<<" (saved "<<savedValue<<")\n";
             return 45;
         }
-        return 0;
+        return checkSectionTools();
     }
     void timerCallback() override {
         if (file.getFileNameWithoutExtension() == "OSTF Velocity Shaper") {
@@ -891,6 +997,7 @@ private:
     }
     juce::File file;
     std::function<void(int)> finished;
+    ostfstudio::HostAudio testAudio;
     MainComponent studio;
     juce::Component::SafePointer<juce::DocumentWindow> editor;
     int tick = 0;

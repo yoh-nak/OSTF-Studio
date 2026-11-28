@@ -51,11 +51,21 @@ int main(int argc,char** argv) {
     auto* tool=static_cast<TrackTool*>(raw);
     if (tool->capabilities()!=selectedVelocity) return 3;
     tool->attach(&h); tool->release();
+    // Verify the private section interface for normal test runs as well as screenshots.
+    {
+        if (plugin->getVST3ClientExtensions()->queryIAudioProcessor(sectionToolId,&raw)!=Steinberg::kResultOk) return 12;
+        auto* scoped=static_cast<SectionTool*>(raw);
+        SectionHost host{nullptr,[](void*,const char*,void* recipient,SectionReply reply) {
+            reply(recipient,R"({"sections":[{"id":"section/chorus","name":"Chorus","current":true,"takes":[{"id":"take/1","name":"Take 1","active":true}]}]})");
+        }};
+        scoped->attach(&host); scoped->release();
+    }
     std::unique_ptr<juce::AudioProcessorEditor> editor(plugin->createEditorIfNeeded());
     auto* apply=dynamic_cast<juce::TextButton*>(editor->findChildWithID("apply-beats"));
     auto* offset=dynamic_cast<juce::TextButton*>(editor->findChildWithID("apply-offset"));
     auto* delta=dynamic_cast<juce::Slider*>(editor->findChildWithID("offset"));
     if (!apply || !apply->isEnabled() || !offset || !delta) return 4;
+    if (editor->getHeight()<550) {std::cerr<<"Missing section target controls, height "<<editor->getHeight();return 13;}
     if (argc==3 && juce::String(argv[1])=="--image") {
         juce::FileOutputStream output(juce::File(juce::String::fromUTF8(argv[2])));
         if (!output.openedOk() || !output.setPosition(0) || output.truncate().failed()

@@ -261,8 +261,10 @@ private:
     void showTrackPluginMenu(std::size_t index);
     struct ToolSlot {
         juce::String key,name,state;
+        juce::String auditionId=juce::Uuid().toString();
         bool preview=false, enabled=true;
         std::function<int(uint64_t&,const std::function<int(double,int,int,int)>&)> velocity;
+        std::function<juce::var(const juce::var&)> sectionRequest;
         std::unique_ptr<juce::AudioPluginInstance> plugin;
         std::unique_ptr<juce::DocumentWindow> editor;
     };
@@ -272,6 +274,8 @@ private:
     juce::var saveTools(std::size_t) const;
     void restoreTools(std::size_t,const juce::var&);
     int toolVelocity(const juce::String&,uint64_t&,const std::function<int(double,int,int,int)>&);
+    juce::var sectionToolRequest(const juce::String& track,const juce::String& auditionId,unsigned flags,const juce::var&,
+                                 std::vector<ostfstudio::NoteEdit>* boundaryEdits=nullptr);
     void openToolWindow(std::size_t,ToolSlot&);
     int nextSharedChannel(std::size_t owner) const;
     bool hasSharedParts(std::size_t owner) const;
@@ -488,6 +492,8 @@ private:
     std::map<CellKey,std::unique_ptr<CellPlayer>> cellPlayers_;
     std::set<CellKey> loopingCells_;
     void toggleCellPlayer(size_t track,int row,bool restart=false);
+    juce::Result startCellPlayer(size_t track,const PreviewTransport::LiveSection&,const CellKey&,
+                                 std::unique_ptr<ostfstudio::OstfpPreview>,int take,bool loop);
     juce::TextButton takeButton_{TRANS("Takes")};
     juce::Range<juce::int64> takeRange() const;
     int editingTake(size_t,juce::Range<juce::int64>) const;

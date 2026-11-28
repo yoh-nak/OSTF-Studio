@@ -1,5 +1,5 @@
 #include "BeatVelocity.h"
-#include "TrackTool.h"
+#include "SectionToolPanel.h"
 #include "../StudioPluginEditor.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -31,9 +31,16 @@ public:
     }
     State state;
     Host host{};
+    SectionHost sectionHost{};
+    SectionSettings sectionSettings;
+    void attachTool(const SectionHost* h) { sectionHost=h?*h:SectionHost{}; }
     void attachTool(const Host* h) { host=h ? *h : Host{}; }
     juce::VST3ClientExtensions* getVST3ClientExtensions() override { return this; }
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
+        if (!std::memcmp(id,sectionToolId,16) && out) {
+            *out=static_cast<SectionTool*>(new Connection<Processor,selectedVelocity,SectionTool>(*this));
+            return Steinberg::kResultOk;
+        }
         if (std::memcmp(id,trackToolId,16)) return juce::VST3ClientExtensions::queryIAudioProcessor(id,out);
         if (!out) return Steinberg::kInvalidArgument;
         *out=static_cast<TrackTool*>(new Connection<Processor,selectedVelocity>(*this));
@@ -73,10 +80,17 @@ public:
     const juce::String getProgramName(int) override { return {}; }
     void changeProgramName(int,const juce::String&) override {}
     void getStateInformation(juce::MemoryBlock& out) override {
-        if (auto xml=state.copyState().createXml()) copyXmlToBinary(*xml,out);
+        auto tree=state.copyState();
+        auto sections=sectionSettings.read();
+        if (sections.isObject()) tree.setProperty("sectionSettings",juce::JSON::toString(sections,true),nullptr);
+        if (auto xml=tree.createXml()) copyXmlToBinary(*xml,out);
     }
     void setStateInformation(const void* bytes,int count) override {
-        if (auto xml=getXmlFromBinary(bytes,count); xml && xml->hasTagName("BeatVelocity")) state.replaceState(juce::ValueTree::fromXml(*xml));
+        if (auto xml=getXmlFromBinary(bytes,count); xml && xml->hasTagName("BeatVelocity")) {
+            auto tree=juce::ValueTree::fromXml(*xml);
+            sectionSettings.replace(juce::JSON::parse(tree.getProperty("sectionSettings").toString()));
+            tree.removeProperty("sectionSettings",nullptr); state.replaceState(tree);
+        }
     }
 };
 class Editor final : public ostfstudio::StudioPluginEditor, private juce::Timer {
@@ -115,12 +129,24 @@ public:
         addAndMakeVisible(delta); addAndMakeVisible(offset); addAndMakeVisible(apply);
         offset.onClick=[this]{ if (proc.apply(revision,int(delta.getValue()))) delta.setValue(0); timerCallback(); };
         apply.onClick=[this]{proc.apply(revision); timerCallback();};
-        setResizable(true,true); setResizeLimits(510,425,1050,820); setSize(640,460);
+        if (p.sectionHost.request) {
+            section=std::make_unique<SectionToolPanel>(p.sectionHost,p.sectionSettings,false);
+            addAndMakeVisible(*section);
+            manualTitle.setText(toolText("Piano roll · beat settings for selected notes","ピアノロール・選択ノートの拍別設定"),juce::dontSendNotification);
+            manualTitle.setFont(juce::FontOptions(15.f,juce::Font::bold));
+            addAndMakeVisible(manualTitle);
+        }
+        const int extra=section?154:0;
+        setResizable(true,true); setResizeLimits(510,425+extra,1050,820); setSize(640,460+extra);
         startTimerHz(5); timerCallback();
     }
     void resized() override {
         auto area=getLocalBounds().reduced(14);
         title.setBounds(area.removeFromTop(34));
+        if (section) {
+            section->setBounds(area.removeFromTop(130));
+            manualTitle.setBounds(area.removeFromTop(24));
+        }
         auto options=area.removeFromTop(49);
         for (size_t i=0;i<choices.size();++i) {
             auto cell=options.removeFromLeft(area.getWidth()/3).reduced(2);
@@ -144,6 +170,7 @@ public:
     }
 private:
     Processor& proc;
+    std::unique_ptr<SectionToolPanel> section;
     Steinberg::uint64 revision=0;
     std::array<juce::Label,12> labels;
     std::array<juce::Slider,12> sliders;
@@ -151,7 +178,7 @@ private:
     std::array<juce::Label,3> choiceLabels;
     std::vector<std::unique_ptr<Processor::State::SliderAttachment>> knobs;
     std::vector<std::unique_ptr<Processor::State::ComboBoxAttachment>> bindings;
-    juce::Label title,status,offsetLabel;
+    juce::Label title,status,offsetLabel,manualTitle;
     juce::Slider delta;
     juce::TextButton offset,apply;
     void timerCallback() override {
