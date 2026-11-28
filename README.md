@@ -28,7 +28,7 @@ Drag rack units to reorder effects, audition twelve drum voices from the pads, o
 
 The Windows development build includes a [piano expression demo](docs/manual/en.md#edit-recorded-midi-expression) and a [manager for individual VST3 plug-ins](docs/manual/en.md#add-or-remove-windows-plug-ins-individually).
 
-Compare the two opening guitar takes in **Copper Mile**, or play **SUPER KNOBBER GUITAR** from a MIDI keyboard. [Try the takes](docs/manual/en.md#compare-takes-in-live-session) · [Guitar instrument](docs/plugins/workstations.en.md#super-knobber-guitar)
+Hear the Japanese lead vocal and compare the two opening arrangement guitar takes in **Copper Mile**, or play **SUPER KNOBBER GUITAR** from a MIDI keyboard. [Try the takes](docs/manual/en.md#compare-takes-in-live-session) · [Guitar instrument](docs/plugins/workstations.en.md#super-knobber-guitar)
 
 [Reorder the FX rack](docs/manual/en.md#fx-rack) · [Shape the dynamics of a phrase](docs/manual/en.md#velocity) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
 

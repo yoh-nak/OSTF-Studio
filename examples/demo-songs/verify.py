@@ -90,6 +90,10 @@ def verify(path, spec, schemas, catalog):
         score = json.loads(score_bytes)
         schemas["score"].validate(score)
         if path.stem == "copper-mile":
+            voice = next(t for t in score["tracks"] if t["id"] == score["song"]["primaryMelodyTrackId"])
+            assert voice["role"] == "vocal" and score["takeGroups"][0]["trackId"] != voice["id"]
+            sung = {n["id"] for c in voice["clips"] for n in c["notes"]}
+            assert sung and sung == {n for a in score["lyrics"]["alignments"] for n in a["noteIds"]}
             verify_opening_takes(score, "lead", ["Original riff", "Octave accents"])
         if path.stem == "paper-lantern-replies":
             verify_opening_takes(score, "keys", ["Warm chords", "Short octave lifts"])
@@ -183,7 +187,7 @@ def verify(path, spec, schemas, catalog):
             assigned_synths = {"arp": "OSTF FM Synth", "sub": "OSTF Analog Synth", "drums": "OSTF Drum Machine", "pad": "OSTF Wavetable Synth"}
             palette = {"blue-hour-waltz":{"vibes":"FM Synth"}, "relay-circuit":{"arp":"FM Synth","sub":"Analog Synth","drums":"Drum Machine","chord":"Wavetable Synth","atmos":"Wavetable Synth"},
                        "paper-lantern-replies":{"keys":"FM Synth","answer":"FM Synth","strings":"Wavetable Synth"},
-                       "copper-mile":{"organ":"FM Synth"}, "offset-bridges":{"strings":"Wavetable Synth","pulse":"FM Synth"},
+                       "copper-mile":{"organ":"FM Synth","voice-track":"Formant Singer"}, "offset-bridges":{"strings":"Wavetable Synth","pulse":"FM Synth"},
                        "neon-platforms":{"keys":"FM Synth","pad":"Wavetable Synth","drums":"Drum Machine"}}
             name = palette.get(path.stem,{}).get(c["trackId"])
             expected = assigned_synths.get(c["trackId"]) if path.stem == "first-light-vector" else ("OSTF "+name if name else None)

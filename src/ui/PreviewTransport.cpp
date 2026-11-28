@@ -1,4 +1,5 @@
 #include "ui/PreviewTransport.h"
+#include "ui/MidiPerformanceEvent.h"
 #include "plugins/studio/HostAudio.h"
 #include "ui/MasterSpectrum.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -251,7 +252,8 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
         if (audio.track >= instruments_.size() || (audio.track<tracks.size() && (!tracks[audio.track].playSource ||
             (!tracks[audio.track].onlyClips.isEmpty() && !tracks[audio.track].onlyClips.contains(audio.regionId))))) continue;
         auto& region = instruments_[audio.track].regions.emplace_back();
-        if (auto r = region.load(audio, clock_, sampleRate_, int(lastSample_), &sources); r.failed()) return r;
+        const bool sourcePitch = audio.track < tracks.size() && tracks[audio.track].auditionSourcePitch;
+        if (auto r = region.load(audio, clock_, sampleRate_, int(lastSample_), &sources, sourcePitch); r.failed()) return r;
         outputChannels = 2;
     }
     for (auto& slot : instruments_) slot.panEnvelope = {};
@@ -323,6 +325,9 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
     }
     pressed_.fill(-1);
     recorded_.clear();
+    recordedControls_.clear();
+    controlsOverflow_ = false;
+    recordMode_ = RecordMode::notesAndExpression;
     sample_ = 0;
     recording_ = false;
     running_ = true;
@@ -522,7 +527,8 @@ juce::Result PreviewTransport::extendLiveSong(const ostfstudio::OstfpPreview& pr
     ostfstudio::AudioRegionPlayback::SourceCache sources;
     for (const auto& audio : project.audio) if (audio.track < regions.size()) {
         auto& region = regions[audio.track].emplace_back();
-        if (auto result = region.load(audio,*nextClock,sampleRate_,int(frames),&sources); result.failed()) return result;
+        const bool sourcePitch = audio.track < playbackRoutes_.size() && playbackRoutes_[audio.track].auditionSourcePitch;
+        if (auto result = region.load(audio,*nextClock,sampleRate_,int(frames),&sources,sourcePitch); result.failed()) return result;
     }
     auto meters = project.meters;
     auto beats = beatSamples_;
@@ -803,7 +809,7 @@ void PreviewTransport::seekToTick(juce::int64 tick) {
     }
 }
 
-std::vector<ostfstudio::PitchedNote> PreviewTransport::stop(Cursor* stoppedAt) {
+std::vector<ostfstudio::PitchedNote> PreviewTransport::stop(Cursor* stoppedAt, juce::Array<juce::var>* controls) {
     running_ = false;
     if (devices_) {
         if (monitorTrack_ || (!captured_.getNumChannels() && recording_)) devices_->removeMidiInputDeviceCallback({}, this);
@@ -841,6 +847,18 @@ std::vector<ostfstudio::PitchedNote> PreviewTransport::stop(Cursor* stoppedAt) {
             if (pressed_[key] >= 0) closeRecordedNote(key, elapsed_.load());
     }
     recording_ = false;
+    if (controls) {
+        std::stable_sort(recordedControls_.begin(), recordedControls_.end(), [](const auto& a, const auto& b) { return a.tick < b.tick; });
+        for (const auto& captured : recordedControls_) {
+            auto value = ostfstudio::performanceEvent(captured.message);
+            if (auto* event = value.getDynamicObject()) {
+                event->setProperty("start", captured.tick);
+                event->setProperty("channel", captured.message.getChannel());
+                controls->add(std::move(value));
+            }
+        }
+    }
+    recordedControls_.clear();
     for (const auto& route : playbackRoutes_) for (const auto& preview : route.toolPreviews) {
         preview.first->reset();
         preview.first->releaseResources();
@@ -1354,8 +1372,22 @@ void PreviewTransport::inputNote(const juce::MidiMessage &message) {
         liveMessages_.addEvent(routed, 0);
         ++queuedLiveMessages_;
     }
-    if (!recording_ || !note) return;
+    if (!recording_) return;
     const auto elapsed = elapsed_.load();
+    if (!note) {
+        if (recordMode_ == RecordMode::notesOnly || message.isProgramChange()
+            || (message.isController() && message.getControllerNumber() >= 120)) return;
+        const std::scoped_lock lock(recordingMutex_);
+        auto pos = takeStart_ + elapsed;
+        if (!loopSamples_.isEmpty() && pos >= loopSamples_.getEnd())
+            pos = loopSamples_.getStart() + (pos - loopSamples_.getEnd()) % loopSamples_.getLength();
+        if (pos >= lastSample_) return;
+        if (recordedControls_.size() >= 60000) { controlsOverflow_ = true; return; }
+        const auto tick = std::min<juce::int64>(scoreTicks_ - 1, std::llround(clock_.tickAt(pos / sampleRate_)));
+        recordedControls_.push_back({tick, message});
+        return;
+    }
+    if (recordMode_ == RecordMode::expressionOnly) return;
     const auto key = (message.getChannel() - 1) * 128 + message.getNoteNumber();
     const std::scoped_lock lock(recordingMutex_);
     auto& start = pressed_[static_cast<std::size_t>(key)];
@@ -1392,6 +1424,8 @@ void PreviewTransport::closeRecordedNote(size_t key, juce::int64 elapsed) {
 
 juce::Result PreviewTransport::prepareTake(const TakeOptions& options) {
     jassert(!devices_);
+    recordMode_ = options.recordMode;
+    if (recording_ && (monitorTrack_ || !options.inputChannels) && recordMode_ != RecordMode::notesOnly) recordedControls_.reserve(60000);
     takeStart_ = sample_.load();
     controlPort_ = options.controlPort;
     midiInput_ = options.midiInput;

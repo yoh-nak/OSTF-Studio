@@ -171,8 +171,13 @@ void readCompChoices(const juce::var& score, OstfpPreview& project) {
                 }
             }
             require(next==range.getEnd(),"Incomplete comp map.");
-            for (const auto& ref : array(comp["outputClipIds"])) claim(ref,active==compId);
-            project.compChoices.push_back({id,compId,track,range,active==compId,comp.getProperty("name",compId).toString()});
+            juce::StringArray outputs;
+            for (const auto& ref : array(comp["outputClipIds"])) {
+                claim(ref, active == compId);
+                outputs.add(ref.toString());
+            }
+            project.compChoices.push_back({id, compId, track, range, active == compId,
+                                           comp.getProperty("name", compId).toString(), std::move(outputs)});
         }
         require(active.isEmpty() || comps.contains(active),"Unknown active comp.");
         const auto policy = group["liveSelection"]["mode"].toString();
@@ -226,6 +231,8 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
     out->importedProduction = imported;
     out->sourceVersion = score["version"].toString();
     readCompChoices(score,*out);
+    for (const auto& choice : out->compChoices)
+        for (const auto& id : choice.outputClipIds) out->compOutputNotes.try_emplace(id);
     out->documentId = score["document"]["id"].toString();
     out->durationTicks = duration;
     for (const auto lane : {TimelineLane::section, TimelineLane::chord, TimelineLane::key,
@@ -530,7 +537,9 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
         if (clips.isVoid()) continue;
         size_t ordinal = 0;
         for (const auto& clip : array(clips)) {
-            if (!bool(clip.getProperty("enabled", true))) continue;
+            const bool clipEnabled = bool(clip.getProperty("enabled", true));
+            auto preview = out->compOutputNotes.find(clip["id"].toString());
+            if (!clipEnabled && preview == out->compOutputNotes.end()) continue;
             const auto clipStart = integer(clip["start"]);
             const auto events = clip["notes"];
             if (events.isArray()) for (const auto& event : array(events)) {
@@ -552,10 +561,13 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
                 PitchedNote note {clipStart + local, clipStart + local + length, static_cast<int>(pitch), velocity,
                                   event["enabled"].isVoid() || static_cast<bool>(event["enabled"]), event["id"].toString(),
                                   event["pitchRole"].toString() == "fixedTrigger", clip["id"].toString(), slot};
+                if (preview != out->compOutputNotes.end() && pitch >= 0 && note.enabled) preview->second.push_back(note);
+                if (!clipEnabled) continue;
                 if (pitched && out->vocalNotes.contains(note.id)) out->lyricTrackIds.addIfNotAlreadyThere(track["id"].toString());
                 if (!pitched) allHits.push_back(note);
                 if (pitch >= 0) (pitched ? notes : drums).push_back(note);
             }
+            if (!clipEnabled) continue;
             const auto midi = clip["midiEvents"];
             if (midi.isArray()) for (const auto& event : array(midi)) {
                 ++ordinal;
@@ -787,7 +799,33 @@ bool syncCompNotes(const juce::var& previous, juce::var edited,const juce::Strin
                     "This comp requires coordinated source performance edits.");
             auto unedited=out.clone();
             unedited.getDynamicObject()->setProperty("notes",old.at(key)["notes"]);
-            require(juce::JSON::toString(unedited)==juce::JSON::toString(old.at(key)),"Edit only the notes of this whole take.");
+            const auto previousEvents = old.at(key)["midiEvents"];
+            if (juce::JSON::toString(previousEvents) != juce::JSON::toString(out["midiEvents"])) {
+                // A controller overdub adds events to both materialisations, each with its own IDs.
+                std::map<juce::String,juce::String> remaining;
+                for (int i = 0; i < previousEvents.size(); ++i)
+                    remaining.emplace(previousEvents[i]["id"].toString(), juce::JSON::toString(previousEvents[i]));
+                auto sourceEvents = source.getProperty("midiEvents",juce::Array<juce::var>{}).clone();
+                for (const auto& event : array(out["midiEvents"])) {
+                    auto oldEvent = remaining.find(event["id"].toString());
+                    if (oldEvent != remaining.end()) {
+                        require(juce::JSON::toString(event) == oldEvent->second, "Changing existing take controllers requires a source event map.");
+                        remaining.erase(oldEvent);
+                    } else {
+                        auto copy = event.clone();
+                        copy.getDynamicObject()->setProperty("id","midi-" + juce::Uuid().toString());
+                        sourceEvents.getArray()->add(copy);
+                    }
+                }
+                require(remaining.empty(), "Removing take controllers requires a source event map.");
+                std::stable_sort(sourceEvents.getArray()->begin(), sourceEvents.getArray()->end(), [](const auto& a, const auto& b) {
+                    return integer(a["start"]) < integer(b["start"]);
+                });
+                source.getDynamicObject()->setProperty("midiEvents", sourceEvents);
+                if (old.at(key).hasProperty("midiEvents")) unedited.getDynamicObject()->setProperty("midiEvents",previousEvents);
+                else unedited.getDynamicObject()->removeProperty("midiEvents");
+            }
+            require(juce::JSON::toString(unedited)==juce::JSON::toString(old.at(key)),"Only notes and controller overdubs can be edited in this whole take.");
             std::set<juce::String> oldOutputIds, oldSourceIds;
             for (int i=0;i<old.at(key)["notes"].size();++i) oldOutputIds.insert(old.at(key)["notes"][i]["id"].toString());
             for (int i=0;i<source["notes"].size();++i) oldSourceIds.insert(source["notes"][i]["id"].toString());
@@ -3545,6 +3583,7 @@ juce::Result OstfpPreview::addRecordedClip(size_t index, juce::Range<juce::int64
                                          const std::vector<PitchedNote>& notes, juce::MemoryBlock& before, const juce::String& name,
                                          const juce::Array<juce::var>& midiEvents,int editingTake) try {
     require(index < sourceTrackCount() && trackKinds[index] != TrackKind::audio && (!notes.empty() || !midiEvents.isEmpty()), "No MIDI notes captured");
+    require(midiEvents.isEmpty() || sourceVersion != "3.5.0", "This score version cannot store clip MIDI controller events.");
     before = savedScore(*this);
     auto score = parseObject(before);
     const bool drum = trackKinds[index] == TrackKind::drum;
@@ -3585,6 +3624,49 @@ juce::Result OstfpPreview::addRecordedClip(size_t index, juce::Range<juce::int64
     }
     if (!controls.isEmpty()) clip.getDynamicObject()->setProperty("midiEvents", controls);
     auto trackClips=arrayProperty(track, "clips");
+    // A controller pass across adopted comps follows their audible output clips.
+    // Creating a notes-empty take here would silence the guitar when adopted.
+    const bool overlapsTake = std::any_of(compChoices.begin(), compChoices.end(), [&](const auto& choice) {
+        return choice.track == trackIds[int(index)] && choice.ticks.intersects(range);
+    });
+    if (notes.empty() && !controls.isEmpty() && overlapsTake) {
+        juce::Array<juce::var> changed;
+        for (const auto& control : controls) {
+            const auto tick = range.getStart() + integer(control["start"]);
+            juce::var destination;
+            juce::Range<juce::int64> gap(0, playbackEndTick());
+            for (const auto& choice : compChoices) {
+                if (!choice.active || choice.track != trackIds[int(index)]) continue;
+                if (tick < choice.ticks.getStart()) gap.setEnd(std::min(gap.getEnd(),choice.ticks.getStart()));
+                else if (tick >= choice.ticks.getEnd()) gap.setStart(std::max(gap.getStart(),choice.ticks.getEnd()));
+                else {
+                    for (const auto& c : array(trackClips)) {
+                        const auto start = integer(c["start"]);
+                        if (choice.outputClipIds.contains(c["id"].toString()) && start <= tick && tick < start + integer(c["duration"])) {
+                            destination = c;
+                            break;
+                        }
+                    }
+                    require(destination.isObject(), "Adopt a sounding take before recording expression here.");
+                    break;
+                }
+            }
+            if (!destination.isObject()) {
+                const auto bar = tick / ticksPerBar * ticksPerBar;
+                destination = editableClip(trackClips,tick,ticksPerBar,playbackEndTick(),true,gap.getIntersectionWith({bar,bar+ticksPerBar}));
+            }
+            auto event = control.clone();
+            event.getDynamicObject()->setProperty("start",tick-integer(destination["start"]));
+            arrayProperty(destination,"midiEvents").getArray()->add(event);
+            changed.addIfNotAlreadyThere(destination);
+        }
+        for (auto dest : changed) {
+            auto events = arrayProperty(dest,"midiEvents");
+            std::stable_sort(events.getArray()->begin(), events.getArray()->end(), [](const auto& a,const auto& b){return integer(a["start"])<integer(b["start"]);});
+        }
+        reviseDocument(score,before,"record-"+juce::Uuid().toString());
+        return restoreNoteScore(editedScoreBytes(before,score,{"tracks","document"}));
+    }
     trackClips.getArray()->add(clip);
     if(score["takeGroups"].isArray()) for(auto group:array(score["takeGroups"])) {
         if(group["trackId"]!=track["id"]) continue;

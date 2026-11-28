@@ -12,7 +12,7 @@ OSTF Studio向けの楽曲7曲（共有音源版を含む8ファイル）と、�
 | [Blue Hour Waltz](blue-hour-waltz.ostfp) · ジャズワルツ | 2:55 · 128小節 · 7 | ピアノイントロ、テーマ、ピアノとホーンのコーラス、4小節単位のセクション、テーマ回帰。3拍のウォーキングベースとライド、ブラシのスロット、固定とオープンの演奏プランを収録。 |
 | [Relay Circuit](relay-circuit.ostfp) · テクノ | 3:00 · 96小節 · 8 | DJイントロ、グルーヴ、ブレイク、ビルド、2回のドロップ、DJアウトロ。サブベース、コードスタブ、金属的なシーケンス、パッドが区間ごとに入れ替わります。 |
 | [Paper Lantern Replies](paper-lantern-replies.ostfp) · R&B | 2:52 · 56小節 · 9 | 5小節目から日本語のリードが入ります。1番と2番のヴァースは日本語、プレコーラスとサビは英語です。主唱194音とコーラス10音を、それぞれのOSTF Formant Singerで歌います。 |
-| [Copper Mile](copper-mile.ostfp) · ロック | 2:12 · 64小節 · 6 | 最初の4小節でOverdrive Leadの「Original riff」と「Octave accents」を切り替えられます。パワーコードの刻み、クリーンギターとオルガン、リードギターのソロを聴き比べられます。 |
+| [Copper Mile](copper-mile.ostfp) · ロック | 2:12 · 64小節 · 7 | ヴァースとリフレインでは日本語の歌詞をリードボーカルが歌います。最初の4小節でOverdrive Leadの「Original riff」と「Octave accents」を切り替えられます。パワーコードの刻み、クリーンギターとオルガン、リードギターのソロを聴き比べられます。 |
 | [First Light Vector](first-light-vector.ostfp) · トランス | 2:47 · 96小節 · 7 | 四つ打ちキックと裏拍のサブベースに16分アルペジオを重ね、ブレイクからドロップへ展開します。8小節目の3拍目から「Transition Sweep」をソロにすると、1小節のワープを3回聴き比べられます。 |
 | [Offset Bridges](offset-bridges.ostfp) · プログレッシブ・ロック | 80小節 · 8 | 7/8のテーマを2+2+3と3+2+2のアクセントで展開します。ギターの掛け合いにオルガン、ウェーブテーブルの弦、ロックドラムを重ねます。 |
 

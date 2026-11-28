@@ -1277,6 +1277,40 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     };
     audioEditor_.sourceClip = [this] { return selectedTrack_ ? clipOn(*selectedTrack_) : nullptr; };
     audioEditor_.clock = [this]() -> const ostfstudio::TempoMap& { return auditionClock_ ? *auditionClock_ : project_->clock; };
+    audioEditor_.onSourcePitch = [this](bool dry) {
+        if (!selectedTrack_ || !project_ || recordTrack_) return;
+        const auto id = project_->trackIds[int(*selectedTrack_)];
+        const bool playing = transportActive_;
+        if (playing) stopTransport();
+        if (dry) sourcePitchAuditions_.insert(id); else sourcePitchAuditions_.erase(id);
+        refreshEditor();
+        if (playing) startTransport(false);
+    };
+    audioEditor_.onPitchView = [this](bool enabled) {
+        if (!selectedTrack_ || !project_) return;
+        const auto key = project_->documentId + "/" + project_->trackIds[int(*selectedTrack_)];
+        viewPreferences_.getUserSettings()->setValue("audioPitchRoll-" + juce::String::toHexString(key.hashCode64()), enabled);
+        refreshEditor();
+    };
+    audioEditor_.harmonyAt = [this](double tick, int pitch) {
+        juce::StringArray matches;
+        if (!selectedTrack_ || !theory_ || pitch < 0 || pitch > 127) return juce::String{};
+        const auto cell = theory_->firstCell(tick);
+        if (cell >= theory_->cells.size()) return juce::String{};
+        const int chord = theory_->cells[cell].chord;
+        if (chordFitVisible_ && chord >= 0) {
+            const auto& c = theory_->chords[size_t(chord)];
+            matches.add(c.name + " · " + (theory_->contains(c.mask,pitch) ? TRANS("Chord tone") : TRANS("Outside chord")));
+        }
+        if (scaleFitVisible_ && *selectedTrack_ < theoryTracks_.size() && cell < theoryTracks_[*selectedTrack_].size()) {
+            const int scale = theoryTracks_[*selectedTrack_][cell].backgroundScale;
+            if (scale >= 0) {
+                const auto& s = theory_->scales[size_t(scale)];
+                matches.add(s.name + " · " + (theory_->contains(s.mask,pitch) ? TRANS("In scale") : TRANS("Outside scale")));
+            }
+        }
+        return matches.joinIntoString(" / ");
+    };
     audioEditor_.selectWave = [this] {
         if (auto* clip = audioEditor_.sourceClip()) {
             selectedAudioId_=clip->regionId;
@@ -2960,6 +2994,7 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         tracks.push_back({track.outputTrack, track.playableInstrument ? track.instance.get() : nullptr, track.midiChannel});
         auto& route = tracks.back();
         const auto id=project_->trackIds[int(i)];
+        route.auditionSourcePitch = sourcePitchAuditions_.contains(id);
         if(liveAudio && isArmed(id) && project_->trackKinds[i]==ostfstudio::TrackKind::audio) {
             const auto input=audioInputs_[id];
             route.monitorWidth=captureChannels_.contains(id)?captureChannels_[id]:1;
@@ -3007,6 +3042,8 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         if ((!monitorOnly || tracks[i].instrument || tracks[i].monitorInput>=0 || (inputTrack && i == monitorDest)) && !tracks[i].external) copyEffects(trackControls_[i]->effects, inserts[PreviewTransport::outputCount + i]);
     auto start = cursorTick_ >= project_->playbackEndTick() ? 0 : std::max<juce::int64>(0, cursorTick_);
     PreviewTransport::TakeOptions take;
+    if (inputTrack) take.recordMode = static_cast<PreviewTransport::RecordMode>(midiRecordModes_[project_->trackIds[int(*inputTrack)]]);
+    if (project_->sourceVersion == "3.5.0") take.recordMode = PreviewTransport::RecordMode::notesOnly;
     take.cycle = drumSteps_.looping() ? drumSteps_.loopRange() : (cycleButton_.getToggleState() && !drumSteps_.isVisible()
         ? editorCycle_ : juce::Range<juce::int64>{});
     take.controlPort = mackiePort_;
@@ -3099,7 +3136,8 @@ void MainComponent::stopTransport() {
         return;
     }
     PreviewTransport::Cursor parked{};
-    auto recorded = transport_.stop(&parked);
+    juce::Array<juce::var> controls;
+    auto recorded = transport_.stop(&parked, &controls);
     if (recordTrack_ && project_) {
         const auto count = static_cast<int>(recorded.size());
         bool added = false;
@@ -3129,9 +3167,14 @@ void MainComponent::stopTransport() {
                 added = true;
             } else failure = TRANS("No audio captured");
         }
-        if (!audio && !recorded.empty()) {
+        if (!audio && (!recorded.empty() || !controls.isEmpty())) {
             juce::MemoryBlock before;
-            auto result = project_->addRecordedClip(*recordTrack_, transport_.recordedRange(), recorded, before,"Recorded MIDI",{},recordingTake_);
+            auto range = transport_.recordedRange();
+            for (const auto& event : controls) {
+                const juce::int64 tick = event["start"];
+                range = range.getUnionWith({tick,tick+1});
+            }
+            auto result = project_->addRecordedClip(*recordTrack_, range, recorded, before,"Recorded MIDI",controls,recordingTake_);
             if (result.wasOk()) {added=true;rememberScoreEdit(std::move(before),"Record MIDI");}
             else failure=result.getErrorMessage();
         }
@@ -3141,7 +3184,7 @@ void MainComponent::stopTransport() {
         transportActive_ = false;
         selectTrack(finishedTrack);
         if (added) { trackEditorOpen_ = mixerSelected_ = false; refreshEditor(); }
-        statusLabel_.setText(added && audio ? TRANS("Audio clip recorded") : added ? juce::String(count) + TRANS(" MIDI notes captured")
+        statusLabel_.setText(added && audio ? TRANS("Audio clip recorded") : added ? juce::String(count) + TRANS(" MIDI notes captured") + " / " + juce::String(controls.size()) + " " + TRANS("expression events") + (transport_.controlBufferFull() ? " (" + TRANS("capture limit reached") + ")" : juce::String{})
                                    : (failure.isEmpty() ? TRANS("No MIDI notes captured") : juce::translate(failure)),
                              juce::dontSendNotification);
     } else {
@@ -3529,6 +3572,9 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     cellPlayers_.clear();loopingCells_.clear();
     audioArms_.clear();
     midiRoutes_.clear();
+    midiOverlays_.clear();
+    midiRecordModes_.clear();
+    sourcePitchAuditions_.clear();
     midiOutputs_.clear();
     monitorPending_ = false;
     midiDocument_ = filename.isNotEmpty() && sourceFolder != juce::File{} ? sourceFolder.getChildFile(filename).getFullPathName() : juce::String{};
@@ -3536,9 +3582,13 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
         auto stored = viewPreferences_.getUserSettings()->getXmlValue("midiRoutes" + juce::String::toHexString(midiDocument_.hashCode64()));
         if (stored) for (auto* row : stored->getChildWithTagNameIterator("OUTPUT"))
             midiOutputs_[row->getStringAttribute("track")] = {row->getStringAttribute("name"), row->getStringAttribute("port")};
-        if (stored) for (auto* row : stored->getChildWithTagNameIterator("INPUT"))
+        if (stored) for (auto* row : stored->getChildWithTagNameIterator("INPUT")) {
+            const auto id = row->getStringAttribute("track");
+            if (row->hasAttribute("overlay")) midiOverlays_[id] = row->getStringAttribute("overlay");
+            midiRecordModes_[id] = std::clamp(row->getIntAttribute("recordMode"), 0, 2);
             midiRoutes_[row->getStringAttribute("track")] = {row->getStringAttribute("port"), row->getStringAttribute("name"),
                 std::clamp(row->getIntAttribute("channel"), 0, 16), row->getBoolAttribute("enabled", true)};
+        }
     }
     captureChannels_.clear();
     audioInputs_.clear();
@@ -4466,6 +4516,8 @@ void MainComponent::saveMidiRoutes() {
         item->setAttribute("name", route.name);
         item->setAttribute("channel", route.channel);
         item->setAttribute("enabled", route.enabled);
+        if (midiOverlays_.contains(id)) item->setAttribute("overlay", midiOverlays_.at(id));
+        if (midiRecordModes_.contains(id)) item->setAttribute("recordMode", midiRecordModes_.at(id));
     }
     viewPreferences_.getUserSettings()->setValue("midiRoutes" + juce::String::toHexString(midiDocument_.hashCode64()), &routes);
 }
@@ -4606,13 +4658,43 @@ void MainComponent::showTrackInput(std::size_t i, juce::Component* anchor) {
     channels.addItem(10, TRANS("All channels"), true, route.channel == 0);
     for (int ch = 1; ch <= 16; ++ch) channels.addItem(10 + ch, "Ch " + juce::String(ch), true, route.channel == ch);
     menu.addSubMenu(TRANS("MIDI channel"), channels);
+    juce::StringArray overlays{"Off", "Velocity"};
+    if (i < automationLanes_.size()) for (const auto index : automationLanes_[i])
+        overlays.addIfNotAlreadyThere(project_->performanceCurves[i][index].label);
+    juce::PopupMenu overlayMenu, recordMenu;
+    const auto displayed = displayedMidiOverlay(i);
+    for (int n=0; n<overlays.size(); ++n)
+        overlayMenu.addItem(10000+n, juce::translate(overlays[n]), true, overlays[n] == (displayed.isEmpty() ? "Off" : displayed));
+    const juce::StringArray modes{TRANS("Notes and expression"), TRANS("Notes only"), TRANS("Expression only")};
+    const bool expressionSupported = project_->sourceVersion != "3.5.0";
+    for (int n=0; n<modes.size(); ++n)
+        recordMenu.addItem(1000+n, modes[n], expressionSupported || n==1, (expressionSupported ? midiRecordModes_[id] : 1)==n);
+    if (displayed.isNotEmpty() && displayed != "Off") {
+        overlayMenu.addSeparator();
+        overlayMenu.addItem(5, TRANS("Open in piano roll"));
+    }
+    menu.addSubMenu(TRANS("Overlay on MIDI clips"), overlayMenu);
+    menu.addSubMenu(TRANS("Record MIDI performance"), recordMenu);
     bool havePerformance;
     { const juce::SpinLock::ScopedLockType lock(surfaceLock_); havePerformance = captureMonitor_==i && midiPerformance_.hasNotes(); }
     menu.addItem(4,TRANS("Capture MIDI"),armedId_==id && route.enabled && havePerformance);
     menu.addItem(3, TRANS("Audio / MIDI Devices..."));
     menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(anchor),
-        [safe = juce::Component::SafePointer<MainComponent>(this), ports, id, generation = projectGeneration_](int item) {
+        [safe = juce::Component::SafePointer<MainComponent>(this), ports, id, overlays, generation = projectGeneration_](int item) {
             if (!safe || item == 0 || safe->recordTrack_ || safe->projectGeneration_ != generation) return;
+            if (item == 5) {
+                const int track = safe->project_->trackIds.indexOf(id);
+                if (track >= 0) safe->openRecordedController(size_t(track),safe->displayedMidiOverlay(size_t(track)));
+                return;
+            }
+            if (item >= 10000 && item < 10000+overlays.size()) {
+                safe->midiOverlays_[id] = overlays[item-10000];
+                safe->saveMidiRoutes(); safe->repaint(); return;
+            }
+            if (item >= 1000 && item <= 1002) {
+                safe->midiRecordModes_[id] = item-1000;
+                safe->saveMidiRoutes(); return;
+            }
             if (item == 3) { safe->menuItemSelected(showDevices, 4); return; }
             if (item == 4) { const int track=safe->project_->trackIds.indexOf(id); if (track>=0) safe->captureArmedMidi(size_t(track)); return; }
             auto& target = safe->midiRoutes_[id];
@@ -6409,6 +6491,7 @@ juce::Result MainComponent::startCellPlayer(size_t track,const PreviewTransport:
     for (auto& route:routes) route.playSource=false;
     auto& part=routes[track];
     part.playSource=true;
+    part.auditionSourcePitch = sourcePitchAuditions_.contains(project_->trackIds[int(track)]);
     part.midiChannel=controls.midiChannel;
     juce::String error;
     const auto copyPlugin=[&](juce::AudioPluginInstance& source) -> juce::AudioPluginInstance* {
@@ -7089,16 +7172,6 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
     pendingMidiDrag_.reset();
     const bool wasLaneEditor = selectedGlobal_ && (selectedGlobal_ == TimelineLane::tempo || GlobalLaneEditor::supports(*selectedGlobal_));
     if (!rowOverlay_.isVisible() || !rowOverlay_.getBounds().contains(event.getPosition())) return;
-    if (event.mods.isLeftButtonDown() && event.y >= rowOverlay_.getY() + timelineRowHeight()) {
-        for (size_t i = 0; i < automationLanes_.size() && i < trackRows_.size(); ++i) {
-            if (trackRows_[i].isEmpty()) continue;
-            const int offset = event.y - trackRows_[i].getBottom() - TrackRowSize::grip - takeLanes_[i].rows * takeLaneHeight;
-            if (offset >= 0 && offset < automationHeight(i)) {
-                openRecordedController(i, project_->performanceCurves[i][automationLanes_[i][size_t(offset / automationLaneHeight)]].label);
-                return;
-            }
-        }
-    }
     if (event.y >= rowOverlay_.getY()+timelineRowHeight() && event.x >= rowOverlay_.getX()+trackHeaderWidth) {
         for (size_t i=0;i<takeLanes_.size() && i<trackRows_.size();++i) {
             if (trackRows_[i].isEmpty()) continue;
@@ -7111,7 +7184,22 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
                 if (selectedTrack_ != i) return;
                 if (event.mods.isShiftDown() && event.mods.isLeftButtonDown())
                     changeScoreTake(i, choice.ticks, &choice);
-                else showTakes(i,choice.ticks,nullptr);
+                else if (event.mods.isPopupMenu()) {
+                    juce::PopupMenu menu;
+                    menu.addItem(1, TRANS("Adopt take"), !choice.active);
+                    menu.addItem(2, TRANS("Move to top of alternatives"));
+                    menu.showMenuAsync(juce::PopupMenu::Options{}, [safe=juce::Component::SafePointer<MainComponent>(this), choice, i, gen=projectGeneration_](int item) {
+                        if (!safe || safe->projectGeneration_ != gen || !item) return;
+                        if (item == 1) { safe->changeScoreTake(i, choice.ticks, &choice); return; }
+                        const auto key = safe->takeOrderKey(choice.group);
+                        auto* prefs = safe->viewPreferences_.getUserSettings();
+                        auto order = juce::StringArray::fromLines(prefs->getValue(key));
+                        order.removeString(choice.comp);
+                        order.insert(0, choice.comp);
+                        prefs->setValue(key, order.joinIntoString("\n"));
+                        safe->resized(); safe->repaint();
+                    });
+                } else showTakes(i,choice.ticks,nullptr);
                 return;
             }
             return;
@@ -7558,6 +7646,8 @@ void MainComponent::refreshTheory() {
 }
 
 void MainComponent::refreshTrackTheory(std::size_t track) {
+    if (theory_ && track < theoryTracks_.size() && project_->trackKinds[track] == ostfstudio::TrackKind::audio)
+        theoryTracks_[track] = theory_->analyse(track, {}, scaleReference_);
     if (theory_ && track < theoryTracks_.size() && project_->trackKinds[track] == ostfstudio::TrackKind::pitched)
         theoryTracks_[track] = theory_->analyse(track, project_->pitchedNotes[track], scaleReference_, &clipFits_[track],
                                                 track == project_->chordVoicingTrack ? nullptr : &regionFits_[track]);
@@ -7995,8 +8085,16 @@ void MainComponent::updateDrumLoop() {
     if (!range.isEmpty() && !range.contains(transport_.positionTick())) transport_.seekToTick(range.getStart());
 }
 
-int MainComponent::automationHeight(size_t track) const {
-    return track < automationLanes_.size() ? int(automationLanes_[track].size()) * automationLaneHeight : 0;
+juce::String MainComponent::takeOrderKey(const juce::String& group) const {
+    return "takeOrder-" + juce::String::toHexString((project_->documentId + "/" + group).hashCode64());
+}
+
+juce::String MainComponent::displayedMidiOverlay(size_t track) const {
+    const auto choice = midiOverlays_.find(project_->trackIds[int(track)]);
+    if (choice != midiOverlays_.end()) return choice->second;
+    if (track < automationLanes_.size() && !automationLanes_[track].empty())
+        return project_->performanceCurves[track][automationLanes_[track].front()].label;
+    return {};
 }
 
 void MainComponent::openRecordedController(size_t track, juce::String label) {
@@ -8009,7 +8107,7 @@ void MainComponent::openRecordedController(size_t track, juce::String label) {
     performanceLane_.setSelectedId(index + 1, juce::sendNotificationSync);
     if (track < trackRows_.size() && !trackRows_[track].isEmpty()) {
         const auto row = trackRows_[track];
-        revealRow(row.withHeight(row.getHeight() + TrackRowSize::grip + takeLanes_[track].rows * takeLaneHeight + automationHeight(track)));
+        revealRow(row.withHeight(row.getHeight() + TrackRowSize::grip + takeLanes_[track].rows * takeLaneHeight));
     }
 }
 
@@ -8243,7 +8341,16 @@ void MainComponent::refreshEditor() {
     const bool audio = editing && !tempo && !musical && selectedTrack_ && project_->trackKinds[*selectedTrack_] == ostfstudio::TrackKind::audio;
     audioEditor_.setVisible(audio);
     if (audio) {
-        audioEditor_.bind(project_->ppq, project_->ticksPerBar, project_->bars.firstBar, !recordTrack_.has_value(), project_->importedProduction);
+        const auto key = project_->documentId + "/" + project_->trackIds[int(*selectedTrack_)];
+        const auto pref = "audioPitchRoll-" + juce::String::toHexString(key.hashCode64());
+        const auto* settings = viewPreferences_.getUserSettings();
+        std::optional<bool> mode;
+        if (settings->containsKey(pref)) mode = settings->getBoolValue(pref);
+        const bool editedPitch = std::any_of(project_->audio.begin(), project_->audio.end(), [&](const auto& clip) {
+            return clip.track == *selectedTrack_ && !clip.timing.pitches.empty();
+        });
+        audioEditor_.bind(project_->ppq, project_->ticksPerBar, project_->bars.firstBar, !recordTrack_.has_value(), project_->importedProduction, mode,
+                          sourcePitchAuditions_.contains(project_->trackIds[int(*selectedTrack_)]), editedPitch);
         const auto it = captureChannels_.find(project_->trackIds[int(*selectedTrack_)]);
         audioEditor_.channels.setSelectedId(it == captureChannels_.end() ? 1 : it->second, juce::dontSendNotification);
     }
@@ -8539,21 +8646,44 @@ void MainComponent::resized() {
         for (size_t i = 0; i < std::min(automationLanes_.size(), project_->performanceCurves.size()); ++i) {
             const auto& curves = project_->performanceCurves[i];
             for (size_t j = 0; j < curves.size(); ++j)
-                if (curves[j].enabled && curves[j].control.type == "controlChange" && curves[j].points.size() > 1)
+                if (curves[j].enabled && curves[j].control.type.isNotEmpty() && curves[j].control.type != "programChange" && !curves[j].points.empty())
                     automationLanes_[i].push_back(j);
         }
         takeLanes_.assign(trackControls_.size(), {});
-        std::map<std::pair<int,juce::String>,int> groupRows;
+        std::map<std::pair<int,juce::String>,std::vector<ostfstudio::ScoreCompChoice>> groups;
         for (const auto& comp:project_->compChoices) {
             const int track=project_->trackIds.indexOf(comp.track);
             if (comp.comp.isEmpty() || !juce::isPositiveAndBelow(track,int(takeLanes_.size()))) continue;
-            auto& lanes=takeLanes_[size_t(track)];
-            const int row=groupRows[{track,comp.group}]++;
-            lanes.choices.push_back({comp,row});
-            lanes.rows=std::max(lanes.rows,row+1);
+            groups[{track,comp.group}].push_back(comp);
+        }
+        for (auto& [key, choices] : groups) {
+            const auto priority = juce::StringArray::fromLines(viewPreferences_.getUserSettings()->getValue(takeOrderKey(key.second)));
+            auto rank = [&](const auto& c) {
+                if (c.active) return -1;
+                const int n = priority.indexOf(c.comp);
+                return n >= 0 ? n : priority.size();
+            };
+            std::stable_sort(choices.begin(), choices.end(), [&](const auto& a, const auto& b) { return rank(a) < rank(b); });
+            auto& lanes = takeLanes_[size_t(key.first)];
+            for (int row = 0; row < int(choices.size()); ++row) lanes.choices.push_back({choices[size_t(row)], row});
+            lanes.rows = std::max(lanes.rows, int(choices.size()));
+        }
+        for (size_t i=0; i<takeLanes_.size(); ++i) {
+            auto& lanes = takeLanes_[i];
+            auto include = [&](const auto& notes) {
+                for (const auto& n : notes) if (n.enabled) {
+                    lanes.low = std::min(lanes.low,n.pitch);
+                    lanes.high = std::max(lanes.high,n.pitch);
+                }
+            };
+            include(project_->trackKinds[i] == ostfstudio::TrackKind::drum ? project_->drumNotes[i] : project_->pitchedNotes[i]);
+            for (const auto& lane : lanes.choices) for (const auto& id : lane.choice.outputClipIds) {
+                const auto found = project_->compOutputNotes.find(id);
+                if (found != project_->compOutputNotes.end()) include(found->second);
+            }
         }
         visitArrangementRows(*project_, order, [&](const char*) { contentHeight += arrangementHeadingHeight; },
-            [&](size_t i) { contentHeight += partLyricHeight(i) + trackControls_[i]->size.height() + takeLanes_[i].rows*takeLaneHeight + automationHeight(i); });
+            [&](size_t i) { contentHeight += partLyricHeight(i) + trackControls_[i]->size.height() + takeLanes_[i].rows*takeLaneHeight; });
         for (std::size_t i = 0; i < outputs; ++i) contentHeight += outputControls_[mixer_.routing().outputAt(i)].size.height();
         const auto viewportHeight = std::max(0, arrangement.getHeight());
         verticalScroll_.setRangeLimits(0, std::max(viewportHeight, contentHeight), juce::dontSendNotification);
@@ -8603,7 +8733,7 @@ void MainComponent::resized() {
             const int height = trackControls_[i]->size.height();
             y += partLyricHeight(i);
             trackRows_[i] = {arrangement.getX(), y, arrangement.getWidth(), height - TrackRowSize::grip};
-            y += height + takeLanes_[i].rows*takeLaneHeight + automationHeight(i);
+            y += height + takeLanes_[i].rows*takeLaneHeight;
         });
         auto placeGrip = [this](TrackRowSize& size, juce::Rectangle<int> bounds) {
             bounds = rowOverlay_.getLocalArea(this, bounds);
@@ -9099,6 +9229,22 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
         g.drawRect(rowOverlay_.getBounds().withTop(top).withBottom(std::clamp(y,top,rowOverlay_.getBottom())),2);
     }
     auto drawTrack = [&](std::size_t i) {
+        const auto drawNotePreview = [&](juce::Rectangle<int> timeline, const std::vector<ostfstudio::PitchedNote>& notes) {
+            if (notes.empty() || timeline.isEmpty()) return;
+            const auto& lanes = takeLanes_[i];
+            const auto body = timeline.withTrimmedTop(19).withTrimmedBottom(4);
+            const auto bar = [&](juce::int64 tick) { return 1.0 + double(tick)/project_->ticksPerBar; };
+            const auto row = area.withY(timeline.getY()).withHeight(timeline.getHeight());
+            g.setColour(juce::Colour(0xffb3ebdc));
+            for (const auto& n : notes) {
+                if (!n.enabled) continue;
+                const auto rect = clipBounds({bar(n.startTick), bar(n.endTick)}, row).getIntersection(timeline);
+                if (rect.isEmpty()) continue;
+                const int yNote = lanes.high <= lanes.low ? body.getCentreY()
+                    : body.getY() + (lanes.high-n.pitch)*(body.getHeight()-2)/(lanes.high-lanes.low);
+                g.fillRect(rect.getX(), yNote, std::max(1, rect.getWidth()-1), 2);
+            }
+        };
         if (project_) {
             if (i >= trackRows_.size()) return;
             if (const auto part = project_->partLyricLanes.find(i); part != project_->partLyricLanes.end()) {
@@ -9127,41 +9273,6 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             y = trackRows_[i].getY();
             rowHeight = trackRows_[i].getHeight();
             const int takeHeight=i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight:0;
-            if (automationHeight(i) > 0) {
-                int top = trackRows_[i].getBottom() + TrackRowSize::grip + takeHeight;
-                for (const auto index : automationLanes_[i]) {
-                    const auto& curve = project_->performanceCurves[i][index];
-                    const auto lane = area.withY(top).withHeight(automationLaneHeight - 1);
-                    const auto caption = labels.withY(top).withHeight(lane.getHeight());
-                    top += automationLaneHeight;
-                    if (lane.getBottom() < g.getClipBounds().getY() || lane.getY() >= g.getClipBounds().getBottom()) continue;
-                    g.setColour(juce::Colour(0xff1c343b));
-                    g.fillRect(caption); g.fillRect(lane);
-                    g.setColour(juce::Colour(0xff91e3cf));
-                    g.setFont(juce::FontOptions(13.f));
-                    g.drawText(curve.label + (curve.control.number == 11 ? "  " + TRANS("Expression") : juce::String{}),
-                               caption.reduced(12, 0), juce::Justification::centredRight);
-                    const auto firstTick = (visible.start - 1) * project_->ticksPerBar;
-                    auto point = std::lower_bound(curve.points.begin(), curve.points.end(), firstTick,
-                        [](const auto& p, double tick) { return p.tick < tick; });
-                    if (point != curve.points.begin()) --point;
-                    int x = lane.getX(), level = 0;
-                    bool started = false;
-                    for (; point != curve.points.end(); ++point) {
-                        const double bar = 1. + double(point->tick) / project_->ticksPerBar;
-                        if (bar >= visible.end) break;
-                        const int next = std::max(lane.getX(), positionX(bar, lane));
-                        const int yValue = lane.getBottom() - 4 - juce::roundToInt(point->value * (lane.getHeight() - 8));
-                        if (started) {
-                            g.drawHorizontalLine(level, float(x), float(next));
-                            g.drawLine(float(next), float(level), float(next), float(yValue));
-                        }
-                        if (bar >= visible.start) g.fillRect(next, yValue - 1, 2, 3);
-                        x = next; level = yValue; started = true;
-                    }
-                    if (started) g.drawHorizontalLine(level, float(x), float(lane.getRight()));
-                }
-            }
             if (takeHeight) {
                 const int top=trackRows_[i].getBottom()+TrackRowSize::grip;
                 for (const auto& lane:takeLanes_[i].choices) {
@@ -9173,11 +9284,15 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     g.fillRoundedRectangle(clip.toFloat(),3);
                     g.setColour(juce::Colours::white);
                     g.setFont(juce::FontOptions(13.f));
-                    g.drawText(lane.choice.label+(lane.choice.active?"  "+TRANS("Adopted"):juce::String{}),clip.reduced(5,0),juce::Justification::centredLeft);
+                    g.drawText(lane.choice.label+(lane.choice.active?"  "+TRANS("Adopted"):juce::String{}),clip.reduced(5,0).withHeight(17),juce::Justification::centredLeft);
+                    for (const auto& id : lane.choice.outputClipIds) {
+                        const auto found = project_->compOutputNotes.find(id);
+                        if (found != project_->compOutputNotes.end()) drawNotePreview(clip, found->second);
+                    }
                 }
             }
             if (!trackRows_[i].intersects(g.getClipBounds())) {
-                y += trackControls_[i]->size.height()+takeHeight+automationHeight(i);
+                y += trackControls_[i]->size.height()+takeHeight;
                 return;
             }
         }
@@ -9201,23 +9316,43 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                 auto panLabel = panRect.withX(panRect.getX()-36).withWidth(35);
                 g.setFont(juce::FontOptions(12.f,juce::Font::bold));
                 g.drawText(TRANS("Pan"),panLabel,juce::Justification::centredRight);
-                const auto& notes = project_->trackKinds[i] == ostfstudio::TrackKind::drum
-                                  ? project_->drumNotes[i] : project_->pitchedNotes[i];
-                if (!notes.empty() && project_->ticksPerBar > 0) {
-                    const auto pitches = std::minmax_element(notes.begin(), notes.end(),
-                        [](const auto& a, const auto& b) { return a.pitch < b.pitch; });
-                    const auto low = pitches.first->pitch, high = pitches.second->pitch;
-                    const int top = y + 22, space = std::max(1, rowHeight - 28);
-                    const auto timeline = trackRows_[i].withTrimmedLeft(trackHeaderWidth);
-                    g.setColour(juce::Colour(0xffb3ebdc));
-                    for (const auto& note : notes) {
-                        if (note.endTick <= (visible.start - 1) * project_->ticksPerBar
-                            || note.startTick >= (visible.end - 1) * project_->ticksPerBar) continue;
-                        const auto noteRect = clipBounds({1.0 + static_cast<double>(note.startTick) / project_->ticksPerBar,
-                                                          1.0 + static_cast<double>(note.endTick) / project_->ticksPerBar}, timeline);
-                        const int noteY = top + (high == low ? space / 2 : space * (high - note.pitch) / (high - low));
-                        g.fillRect(noteRect.getX(), noteY, std::max(1, noteRect.getWidth() - 1), 2);
+                drawNotePreview(trackRows_[i].withTrimmedLeft(trackHeaderWidth), project_->trackKinds[i] == ostfstudio::TrackKind::drum ? project_->drumNotes[i] : project_->pitchedNotes[i]);
+            }
+            if (project_->trackKinds[i] != ostfstudio::TrackKind::audio && rowHeight >= 38) {
+                const auto overlay = displayedMidiOverlay(i);
+                const auto plot = area.withY(y + 18).withHeight(rowHeight - 22).reduced(1, 2);
+                const auto x = [&](juce::int64 tick) { return positionX(1.0 + double(tick) / project_->ticksPerBar, area); };
+                const auto level = [&](double value) { return float(plot.getBottom()-1) - float(value)*(plot.getHeight()-1); };
+                juce::Graphics::ScopedSaveState state(g);
+                g.reduceClipRegion(plot);
+                g.setColour(juce::Colour(0xffffcc74).withAlpha(.9f));
+                if (overlay == "Velocity") {
+                    const auto& notes = project_->trackKinds[i] == ostfstudio::TrackKind::drum ? project_->drumNotes[i] : project_->pitchedNotes[i];
+                    for (const auto& n : notes) if (n.enabled && plot.contains(x(n.startTick), plot.getY()))
+                        g.drawVerticalLine(x(n.startTick), level(n.velocity.value_or(96)/127.), float(plot.getBottom()));
+                } else if (i < automationLanes_.size()) {
+                    for (const auto index : automationLanes_[i]) {
+                        const auto& curve = project_->performanceCurves[i][index];
+                        if (curve.label != overlay) continue;
+                        auto it = std::lower_bound(curve.points.begin(), curve.points.end(), (visible.start-1)*project_->ticksPerBar,
+                            [](const auto& point, double tick) { return point.tick < tick; });
+                        if (it != curve.points.begin()) --it;
+                        for (; it != curve.points.end() && x(it->tick) < plot.getRight(); ++it) {
+                            const auto next = std::next(it);
+                            const int at = x(it->tick);
+                            const float v = level(it->value);
+                            const int end = next == curve.points.end() ? plot.getRight() : std::min(plot.getRight(), x(next->tick));
+                            g.drawHorizontalLine(juce::roundToInt(v), float(std::max(at, plot.getX())), float(end));
+                            if (next != curve.points.end() && end < plot.getRight()) g.drawLine(float(end),v,float(end),level(next->value));
+                            g.fillEllipse(float(at)-2, v-2, 4.f, 4.f);
+                        }
                     }
+                }
+                if (overlay.isNotEmpty() && overlay != "Off") {
+                    g.setFont(juce::FontOptions(12.f));
+                    auto badge = plot.withHeight(16).withWidth(std::min(plot.getWidth(), 12 + juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), overlay)));
+                    g.setColour(juce::Colour(0xe3233038)); g.fillRoundedRectangle(badge.toFloat(), 3.f);
+                    g.setColour(juce::Colour(0xffffcc74)); g.drawText(juce::translate(overlay), badge, juce::Justification::centred);
                 }
             }
             for (const auto& item : project_->audio) {
@@ -9282,7 +9417,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                 g.drawRoundedRectangle(hit.toFloat().reduced(1.5f), 4.0f, 2.5f);
             }
         }
-        y += project_ ? trackControls_[i]->size.height()+(i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight:0)+automationHeight(i) : laneHeight;
+        y += project_ ? trackControls_[i]->size.height()+(i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight:0) : laneHeight;
     };
     if (project_) {
         visitArrangementRows(*project_, displayedTrackOrder(), heading, drawTrack);

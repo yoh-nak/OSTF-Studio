@@ -25,9 +25,10 @@ struct AudioRegionPlayback {
     float wavGain = 1;
     juce::int64 regionStart=0,regionDuration=0,fadeIn=0,fadeOut=0;
 
-    juce::Result load(const ProjectAudio& audio, const TempoMap& clock, double rate, int lastSample, SourceCache* cache = nullptr) {
+    juce::Result load(const ProjectAudio& audio, const TempoMap& clock, double rate, int lastSample, SourceCache* cache = nullptr, bool auditionSourcePitch = false) {
         if (!audio.timing.valid()) return juce::Result::fail("Invalid WAV timing");
         wavTiming = audio.timing;
+        if (auditionSourcePitch) wavTiming.pitches.clear();
         regionStart=audio.startTick; regionDuration=audio.durationTicks;
         fadeIn=audio.fadeInTicks; fadeOut=audio.fadeOutTicks;
         wavStartTick = audio.sourceTick();

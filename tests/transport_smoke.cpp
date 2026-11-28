@@ -76,7 +76,8 @@ bool checkPerformanceAudio() {
     PreviewTransport::Inserts inserts{};
     inserts[PreviewTransport::outputCount][0] = &fx1;
     inserts[PreviewTransport::outputCount][1] = &fx2;
-    PreviewTransport engine;
+    auto engineOwner = std::make_unique<PreviewTransport>();
+    auto& engine = *engineOwner;
     const std::array<PreviewTransport::TrackSetup, 1> routes{{{{}, &probe, 10}}};
     if (engine.preparePlayback(song, routes, inserts, 960, 96).failed()) return false;
     engine.setChannelMix(0, {}, true, 0);
@@ -88,7 +89,8 @@ bool checkPerformanceAudio() {
         return false;
     {
         PerformanceProbe clipVoice;
-        PreviewTransport audition;
+        auto auditionOwner = std::make_unique<PreviewTransport>();
+        auto& audition = *auditionOwner;
         const std::array<PreviewTransport::TrackSetup,1> solo{{{{},&clipVoice,1}}};
         const auto songPosition=engine.positionTick();
         if(audition.preparePlayback(song,solo,{},960,96).failed()) return false;
@@ -103,7 +105,8 @@ bool checkPerformanceAudio() {
     }
     {
         PerformanceProbe sectionInstrument;
-        PreviewTransport live;
+        auto liveOwner = std::make_unique<PreviewTransport>();
+        auto& live = *liveOwner;
         const std::array<PreviewTransport::TrackSetup,1> sectionRoutes{{{{},&sectionInstrument,1}}};
         if(live.preparePlayback(song,sectionRoutes,{},960,96).failed())return false;
         if(live.setLiveSections({{"skip","Skip",{0,1},0},{"a","A",{1,62},2},{"b","B",{62,122},3}}).failed())return false;
@@ -170,7 +173,8 @@ bool checkPerformanceAudio() {
         live.stop(); song.bars.endBar=2;
     }
     {
-        PreviewTransport inputMonitor;
+        auto inputMonitorOwner = std::make_unique<PreviewTransport>();
+        auto& inputMonitor = *inputMonitorOwner;
         PreviewTransport::TrackSetup guitar;
         guitar.monitorInput=1; guitar.monitorWidth=1;
         const std::array inputs{guitar};
@@ -200,7 +204,8 @@ bool checkPerformanceAudio() {
         shared.programChanges[0].push_back({0, 4, 2});
         shared.programChanges[1].push_back({0, 33, 1});
         PerformanceProbe rack, unusedLocal;
-        PreviewTransport playback;
+        auto playbackOwner = std::make_unique<PreviewTransport>();
+        auto& playback = *playbackOwner;
         const std::array<PreviewTransport::TrackSetup, 2> parts{{{{}, &rack, 1}, {0, &unusedLocal, 2}}};
         if (playback.preparePlayback(shared, parts, {}, 960, 96).failed()) return false;
         playback.renderBlock(audio.getArrayOfWritePointers(), 2, 96);
@@ -219,7 +224,8 @@ bool checkPerformanceAudio() {
     }
     {
         PerformanceProbe padInstrument;
-        PreviewTransport capture;
+        auto captureOwner = std::make_unique<PreviewTransport>();
+        auto& capture = *captureOwner;
         const std::array<PreviewTransport::TrackSetup, 1> drumRoutes{{{{}, &padInstrument, 10}}};
         song.trackKinds = {TrackKind::drum};
         song.slotsByTrack = {{{"kick", "Kick", 36}}};
@@ -255,7 +261,8 @@ bool checkPerformanceAudio() {
         auto port = std::make_shared<PreviewTransport::MidiDestination>();
         port->send = [&](const juce::MidiBuffer& b, double, double) { hardware.addEvents(b, 0, -1, 0); };
         port->clearPending = [] {};
-        PreviewTransport monitor;
+        auto monitorOwner = std::make_unique<PreviewTransport>();
+        auto& monitor = *monitorOwner;
         PreviewTransport::Inserts chain{};
         chain[PreviewTransport::outputCount][0] = &insert;
         std::array<PreviewTransport::TrackSetup,1> live{{{{}, &local, 3}}};
@@ -295,8 +302,25 @@ bool checkPerformanceAudio() {
         song.pitchedNotes[0].clear();
         song.trackKinds = {TrackKind::drum};
     }
+    for (auto mode : {PreviewTransport::RecordMode::notesAndExpression, PreviewTransport::RecordMode::notesOnly,
+                      PreviewTransport::RecordMode::expressionOnly}) {
+        auto capture = std::make_unique<PreviewTransport>();
+        if (capture->preparePlayback(song, {}, {}, 960, 96).failed()) return false;
+        capture->prepareRecording(song, {}, {});
+        PreviewTransport::TakeOptions options;
+        options.recordMode = mode;
+        if (capture->prepareTake(options).failed()) return false;
+        capture->inputNote(juce::MidiMessage::noteOn(1, 60, juce::uint8(90)));
+        capture->inputNote(juce::MidiMessage::controllerEvent(1, 11, 80));
+        capture->renderBlock(audio.getArrayOfWritePointers(), 2, 24);
+        juce::Array<juce::var> controls;
+        const auto notes = capture->stop(nullptr, &controls);
+        if (notes.size() != size_t(mode != PreviewTransport::RecordMode::expressionOnly)
+            || controls.size() != int(mode != PreviewTransport::RecordMode::notesOnly)) return false;
+    }
     for (int channels : {0, 1, 2}) {
-        PreviewTransport capture;
+        auto captureOwner = std::make_unique<PreviewTransport>();
+        auto& capture = *captureOwner;
         if (capture.preparePlayback(song, {}, {}, 960, 96).failed()) return false;
         capture.seekToTick(52);
         capture.setLoop({32, 96});
@@ -336,7 +360,17 @@ bool checkPerformanceAudio() {
         capture.inputNote(juce::MidiMessage::noteOn(1, 60, juce::uint8(88)));
         capture.renderBlock(audio.getArrayOfWritePointers(), 2, 96, input.getArrayOfReadPointers(), input.getNumChannels());
         if (capture.positionTick() != 84) return false;
-        const auto notes = capture.stop();
+        capture.inputNote(juce::MidiMessage::controllerEvent(2,11,77));
+        capture.inputNote(juce::MidiMessage::channelPressureChange(2,65));
+        capture.inputNote(juce::MidiMessage::aftertouchChange(2,60,47));
+        capture.inputNote(juce::MidiMessage::pitchWheel(2,8213));
+        capture.inputNote(juce::MidiMessage::allNotesOff(2));
+        juce::Array<juce::var> controls;
+        const auto notes = capture.stop(nullptr, &controls);
+        if (!channels && (controls.size()!=4 || controls[0]["type"]!="controlChange" || int(controls[0]["value"])!=77
+            || int(controls[0]["start"])!=84 || controls[1]["type"]!="channelPressure" || int(controls[2]["pitch"])!=60
+            || int(controls[3]["channel"])!=2 || int(controls[3]["value14"])!=8213)) return false;
+        if (channels && !controls.isEmpty()) return false;
         if (capture.recordedRange() != juce::Range<juce::int64>(32, 96)) return false;
         if (!channels) {
             if (notes.size() != 2 || notes[0].pitch != 60 || notes[0].startTick != 52 || notes[0].endTick != 96
@@ -355,7 +389,8 @@ bool checkPerformanceAudio() {
         }
     }
     {
-        PreviewTransport duo;
+        auto duoOwner = std::make_unique<PreviewTransport>();
+        auto& duo = *duoOwner;
         const std::array<PreviewTransport::TrackSetup,1> inputRoute{};
         song.trackKinds[0]=TrackKind::pitched;
         if (duo.preparePlayback(song,inputRoute,{},960,96).failed()) return false;
@@ -452,7 +487,8 @@ bool checkWaveform(const juce::File& directory) {
             return false;
         }
         bool ready = false;
-        for (int attempt = 0; !ready && attempt < 150; ++attempt) {
+        const auto deadline = juce::Time::getMillisecondCounterHiRes() + 10000;
+        while (!ready && juce::Time::getMillisecondCounterHiRes() < deadline) {
             juce::Image image(juce::Image::ARGB, 128, 48, true, juce::SoftwareImageType{});
             { juce::Graphics g(image); waveforms.draw(g, image.getBounds(), region, clock, 960, 2880); }
             // Sound begins at tick 1920 (x64) and the source ends at 2400 (x96).
@@ -464,7 +500,11 @@ bool checkWaveform(const juce::File& directory) {
             }
             if (!ready) juce::Thread::sleep(10);
         }
-        if (!ready) { std::cerr << "Missing left-channel waveform\n"; return false; }
+        if (!ready) {
+            std::cerr << "Missing left-channel waveform (" << (embedded ? "embedded" : "file")
+                      << ", loaded=" << waveforms.thumbnailReady(region) << ")\n";
+            return false;
+        }
         juce::Image zoom(juce::Image::ARGB, 128, 48, true, juce::SoftwareImageType{});
         { juce::Graphics g(zoom); waveforms.draw(g, zoom.getBounds(), region, clock, 1920, 2400); }
         if (zoom.getPixelAt(24, 6).getAlpha() == 0) { std::cerr << "Missing zoomed pulse\n"; return false; }
@@ -484,7 +524,8 @@ bool checkWaveform(const juce::File& directory) {
     song.programChanges.resize(1); song.performanceCurves.resize(1);
     song.audio.push_back(region);
     const std::array<PreviewTransport::TrackSetup, 1> tracks{};
-    PreviewTransport engine;
+    auto engineOwner = std::make_unique<PreviewTransport>();
+    auto& engine = *engineOwner;
     juce::AudioBuffer<float> block(2, 32);
     auto run = [&](const ClipTiming& timing) {
         song.audio.front().timing = timing;
@@ -675,7 +716,8 @@ int checkTransport(const juce::File& fixture, const juce::File& dir) {
     if (song->applySongDetails(infoDraft, music, previous).failed() || previous != rampBytes
         || song->clock.bpmAt(0) != 105 || song->title != infoDraft.title) return 57;
     if (song->restoreNoteScore(preRamp).failed()) return 58;
-    PreviewTransport engine;
+    auto engineOwner = std::make_unique<PreviewTransport>();
+    auto& engine = *engineOwner;
     juce::AudioBuffer<float> buffer(2, 400);
     if (engine.preparePlayback(*song, {}, {}, 8000, 400, 2, .5).failed()) return 43;
     for (int i = 0; i < 60; ++i) engine.renderBlock(buffer.getArrayOfWritePointers(), 2, 400);

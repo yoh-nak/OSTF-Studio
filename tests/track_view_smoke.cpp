@@ -2031,7 +2031,27 @@ int checkLiveSession(const juce::File& fixture) {
         while (!main.waveforms_.thumbnailReady(*clip) && juce::Time::getMillisecondCounterHiRes()<deadline)
             juce::Thread::sleep(10);
         if (!main.waveforms_.thumbnailReady(*clip)) return 29;
-        return capture("OSTF_AUDIO_PITCH_DEMO_PNG") ? 0 : 23;
+        if (!capture("OSTF_AUDIO_PITCH_DEMO_PNG")) return 23;
+        auto& editor = main.audioEditor_;
+        auto* pitchMode = dynamic_cast<juce::Button*>(editor.findChildWithID("audio-pitch-view"));
+        if (!pitchMode || !pitchMode->getToggleState()) return 25;
+        const auto image = editor.createComponentSnapshot(editor.getLocalBounds());
+        const auto ruler = editor.recordRuler.getBounds();
+        const auto bars = editor.recordRuler.visibleBars();
+        const double bar = 1.0 + (clip->startTick + main.project_->ppq*2.5)/main.project_->ticksPerBar;
+        const auto pos = juce::Point<float>(float(ruler.getX()+(bar-bars.getStart())*ruler.getWidth()/bars.getLength()),
+                                            float(ruler.getBottom()+12));
+        auto event = [&](int delta) {
+            auto t = juce::Time::getCurrentTime();
+            return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), pos.translated(0,float(delta)),
+                juce::ModifierKeys::leftButtonModifier,1,0,0,0,0,&editor,&editor,t,pos,t,1,delta!=0);
+        };
+        editor.mouseDown(event(0));
+        editor.mouseDrag(event(-40)); editor.mouseUp(event(-40));
+        const auto* changed = main.clipOn(*main.selectedTrack_);
+        if (!changed || changed->timing.pitches.size()!=1 || changed->timing.pitches.front().semitones<=0) return 26;
+        main.undoPianoEdit(false);
+        return 0;
     }
     if (fixture.getFileNameWithoutExtension() == "blue-hour-waltz-shared-gm") {
         const auto track = size_t(main.project_->trackIds.indexOf("keys"));
@@ -2052,7 +2072,12 @@ int checkLiveSession(const juce::File& fixture) {
         if (!capture("OSTF_OPENING_TAKES_PNG")) return 10;
         const auto alternative = main.project_->compChoices.at(1);
         main.changeScoreTake(size_t(demoTrack), alternative.ticks, &alternative);
-        if (!main.project_->compChoices.at(1).active) return 19;
+        const auto& lanes = main.takeLanes_.at(size_t(demoTrack));
+        if (!main.project_->compChoices.at(1).active || lanes.rows != 2 || !lanes.choices.front().choice.active
+            || lanes.choices.front().choice.comp != alternative.comp) return 19;
+        for (const auto& lane : lanes.choices) {
+            if (lane.choice.outputClipIds.isEmpty() || main.project_->compOutputNotes.at(lane.choice.outputClipIds[0]).empty()) return 24;
+        }
         main.undoPianoEdit(false);
         if (!main.project_->compChoices.front().active) return 20;
     }

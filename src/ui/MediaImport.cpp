@@ -1,4 +1,5 @@
 #include "ui/MediaImport.h"
+#include "ui/MidiPerformanceEvent.h"
 #include "ui/StemTranscription.h"
 #include "ui/LocalStemAnalysis.h"
 #include "ui/AudioScoreNotes.h"
@@ -47,13 +48,7 @@ juce::Result readMidi(const juce::File& source, ImportSong& song, List& chords) 
             }
             if (msg.isMetaEvent() && msg.getMetaEventType() == 6 && name == "OSTF Stem Separator Chords")
                 chordMarkers[at] = msg.getTextFromTextMetaEvent();
-            juce::var control;
-            if (msg.isProgramChange()) control = obj({{"type","programChange"}, {"program",msg.getProgramChangeNumber()}});
-            else if (msg.isController() && msg.getControllerNumber() < 120)
-                control = obj({{"type","controlChange"}, {"controller",msg.getControllerNumber()}, {"value",msg.getControllerValue()}});
-            else if (msg.isPitchWheel()) control = obj({{"type","pitchBend"}, {"value14",msg.getPitchWheelValue()}});
-            else if (msg.isChannelPressure()) control = obj({{"type","channelPressure"}, {"value",msg.getChannelPressureValue()}});
-            else if (msg.isAftertouch()) control = obj({{"type","polyPressure"}, {"pitch",msg.getNoteNumber()}, {"value",msg.getAfterTouchValue()}});
+            auto control = performanceEvent(msg);
             if (auto* data = control.getDynamicObject()) {
                 if (++midiEventCount > 60000) return fail("Too many MIDI events.");
                 data->setProperty("id", "event-" + juce::String(midiEventCount));

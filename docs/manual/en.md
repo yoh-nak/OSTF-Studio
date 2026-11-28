@@ -6,11 +6,11 @@ Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show t
 
 ## Edit recorded MIDI expression
 
-Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in the Windows development build. The first eight bars are a piano introduction in 3/4. **Acoustic Piano Comp** plays 24 expression changes on MIDI channel 2. The steps below the track show where CC11 changes. The dots below the piano roll represent the same events.
+Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in the Windows development build. The first eight bars are a piano introduction in 3/4. **Acoustic Piano Comp** plays 24 expression changes on MIDI channel 2. The amber steps over the MIDI clips show where CC11 changes. The dots below the piano roll represent the same events.
 
-![Recorded CC11 below the piano track and in the piano-roll editor](../images/cc-expression.png)
+![Recorded CC11 over the piano clips and in the piano-roll editor](../images/cc-expression.png)
 
-Click a recorded CC lane to open its editor. Drag a dot to move it, click empty space to add a point, or right-click a dot to remove it. Hold Shift to move between grid lines. Drag the divider above the dots upward for a taller editor. A controller with two or more events in enabled clips has its own track lane. The performance picker also lists individual events.
+Open the track’s **IN → Overlay on MIDI clips** menu to choose velocity, a recorded CC, aftertouch or pitch bend. Choose **Open in piano roll** to edit the displayed values. The separate **Record MIDI performance** menu controls what an armed track writes during recording. Choose **Expression only** to add a controller pass over existing notes. Track fader and mixer pan automation remain separate.
 
 In the piano roll, select a phrase and press **Ctrl+D** (Windows) or **Cmd+D** (Mac) to repeat it after its last note. The copy keeps the original spacing and velocities. In Arrangement, **Shift-click a take** to adopt it directly. Undo restores the previous take.
 
@@ -143,7 +143,7 @@ In the drum step editor, drag across the bar ruler to mark the range. Drag the l
 
 ### Compare takes in Live Session
 
-**Try the Windows development build.** Open **File → Demo songs → Copper Mile**. In **Riff Intro**, the **Overdrive Lead** track has two lanes. Click a lane and open **Adopt take** to switch between **Original riff** and **Octave accents**. The latter lifts selected notes an octave and uses shorter releases.
+**Try the Windows development build.** Open **File → Demo songs → Copper Mile**. In **Riff Intro**, the **Overdrive Lead** track has two lanes. Click a lane and open **Adopt take** to switch between **Original riff** and **Octave accents**. The latter lifts selected notes an octave and uses shorter releases. The adopted take appears first. Both lanes show their notes on the same pitch scale. Right-click an alternative and choose **Move to top of alternatives** to keep it close. The guitar belongs to the arrangement. The Lead Vocal sings the Japanese lyrics from the verse.
 
 In Live Session, find **Riff Intro × Overdrive Lead**. **T1/2** means the first of two performances. Hover for the name, use **Audition take** to pick the alternative and press the cell’s play button to listen. **Adopt take** commits the choice to the arrangement. The opening Warm Electric Piano part in **Paper Lantern Replies** offers the same comparison with chords.
 
@@ -228,3 +228,11 @@ Choose **File → Demo songs → Four Notes (Audio Pitch A/B)** and play from th
 Click the third pitch bar (E4) below the waveform to enable the semitone buttons, or drag the bar vertically to change its pitch. To edit timing, enable Warp, double-click the waveform to add a marker, then drag the marker sideways.
 
 ![Pitch-corrected region in Studio](../images/audio-pitch-study.png)
+
+### Waveform and pitch editing
+
+A new recording opens in waveform view. Use it for intact audio, drum loops and timing edits. Turn on **Pitch piano roll** for a single voice or bass. Drag a detected sound in the waveform or its pitch row vertically. The outline shows its original row. Hover over a pitch block to see the chord and scale at that time when the score supplies them. Turn on **Audition source pitch** to hear the track before the current pitch edits. The comparison is local to playback. The saved edits and audio export use the edited pitches. Previously rendered audio already contains its printed pitch.
+
+For a sustained kick or tom, use the pitch piano roll on its isolated track to tune the tail to the bass. Keep a drum loop in waveform view to adjust its timing.
+
+If the instruments are on separate tracks, select the stem you want to edit. To isolate part of a mix, drop the file into **Stem Separator**, then drag its estimated vocal or bass WAV back to a new track. The pitch editor handles one detected pitch at a time. Overlapping observations are locked. Creating several pitched voices from the same piece of audio is a separate sampler workflow under consideration. [Stem Separator guide](../plugins/analysis.en.md#stem-separator)

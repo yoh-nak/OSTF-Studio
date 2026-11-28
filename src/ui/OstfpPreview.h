@@ -200,6 +200,7 @@ struct ScoreCompChoice {
     juce::Range<juce::int64> ticks;
     bool active;
     juce::String label;
+    juce::StringArray outputClipIds;
 };
 // Original Production-only channels have no Core track owner. These rows are
 // projected for monitoring; their IDs and audio never become authored Core tracks.
@@ -215,6 +216,8 @@ struct ImportedProduction {
 struct OstfpPreview {
     std::shared_ptr<const ImportedProduction> importedProduction;
     std::vector<ScoreCompChoice> compChoices;
+    // Includes silent alternatives for display. Playback and editing use the active track notes.
+    std::map<juce::String, std::vector<PitchedNote>> compOutputNotes;
     struct TakeCopy {
         juce::String sourceComp, newComp;
         std::map<juce::String,juce::String> noteIds;

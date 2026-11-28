@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Arrangement takes, recorded expression and pitched audio
+
+Branch `codex/ostf-tools-design`. Copper Mile has a Japanese lead vocal on the Formant Singer and two guitar arrangements in the intro. The adopted guitar take is first. The other take keeps its full note preview. Right-click an alternative to move it to the front of the alternatives. Take display order and the selected expression overlay are local viewing preferences. Adoption remains a score edit.
+
+In Blue Hour Waltz, use the MIDI track's input button to choose the velocity, CC, pressure or pitch-bend overlay and recording mode. The capture mode and overlay are independent. Controller-only passes in a whole-take comp write to its adopted output and its independent source with distinct event IDs. They preserve the guitar notes and the other take. Complex maps without an unambiguous source remain protected. Recording uses existing clip MIDI events. The 3.5 reader retains note-only recording.
+
+Four Notes opens on the rendered second clip with its authored pitches. On a raw single-voice recording, enable the pitch piano roll to analyse the audio. Drag either the waveform segment or its note block vertically. Live source-pitch audition keeps timing edits. The editor can identify chord and scale membership under the pointer when the project supplies that context. For drums, use waveform timing. To change an individual part in a mixed recording, use its stem. Sampler-style harmonisation and automatic source separation on import remain future work. This change introduces no new OSTF or OSTFP fields.
+
+The demo generator, nine-package validation and the bilingual guide checker (58 devices per language) passed. Twelve Windows Release CTests passed, covering the native comp, external Studio VST3 host, score 5.2, gallery, recorded input, CC, pitch demo, pitch render, guitar takes, live session, track view and piano edits. Build targets were OSTFStudio, OSTFStudioPlugin_VST3 and ostf_studio_ostfp_tests in build-win-plugins. The executable, Studio VST3 and all nine demos in dist/takes-expression-pitch-windows/Portable were hash-checked against the build and source. The folder includes 58 VST3 bundles. The captures in `docs/images/copper-mile-takes.png`, `cc-expression.png` and `audio-pitch-study.png` come from Studio on Windows. MIDI hardware input, listening on a physical audio interface and macOS remain unverified.
+
 ## 2026-11-29 — Practice Drummer, Transpose and the Four Notes audio demo
 
 Branch **codex/ostf-tools-design**. PracticeDrummer_v1.0.amxd SHA-256 is `22e30a186edae58066445859d90df34d3a8fe5a7a702abec0e7b9a0125bdf7f8`. The port reuses the source groove, fill and practice routines and 96-preset bank. Assign a track instrument, then open the wrench. Tempo and time signatures come from the host. Transpose adds fifth and octave presets plus semitone adjustment. The piano roll also supports direct fifth transposition. The MIDI pattern tools can audition their proposals before writing.

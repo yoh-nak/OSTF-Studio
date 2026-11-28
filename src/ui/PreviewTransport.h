@@ -45,6 +45,7 @@ public:
         juce::StringArray onlyClips;
         // Preview sources paired with their MIDI channel on this destination.
         std::vector<std::pair<juce::AudioProcessor*,int>> toolPreviews;
+        bool auditionSourcePitch = false;
     };
     static bool supportsInstrument(const juce::AudioPluginInstance& instrument);
     static bool supportsInsert(const juce::AudioPluginInstance& effect);
@@ -90,7 +91,9 @@ public:
         int first, width;
         double gainDb;
     };
+    enum class RecordMode { notesAndExpression, notesOnly, expressionOnly };
     struct TakeOptions {
+        RecordMode recordMode = RecordMode::notesAndExpression;
         std::vector<CaptureInput> audioTracks;
         std::vector<Cue> cues;
         std::vector<LiveSection> sections;
@@ -121,7 +124,7 @@ public:
     void inputNote(const juce::MidiMessage &message);
     void inputFromDevice(const juce::MidiMessage&, const juce::String& port = {});
     struct Cursor { juce::int64 tick; double seconds; };
-    std::vector<ostfstudio::PitchedNote> stop(Cursor* stoppedAt = nullptr);
+    std::vector<ostfstudio::PitchedNote> stop(Cursor* stoppedAt = nullptr, juce::Array<juce::var>* controls = nullptr);
     juce::Result updateLoopNotes(const ostfstudio::OstfpPreview&, std::span<const ostfstudio::TakeSelection> auditions = {}, unsigned revision = 0);
     unsigned soundingTakeRevision() const {return soundingRevision_.load();}
     void setLoop(juce::Range<juce::int64> ticks);
@@ -276,4 +279,11 @@ private:
     std::array<juce::int64, 16 * 128> pressed_ {};
     std::array<int, 16 * 128> pressedVelocity_ {};
     std::vector<ostfstudio::PitchedNote> recorded_;
+    struct CapturedControl { juce::int64 tick; juce::MidiMessage message; };
+    std::vector<CapturedControl> recordedControls_;
+    RecordMode recordMode_ = RecordMode::notesAndExpression;
+    bool controlsOverflow_ = false;
+public:
+    bool controlBufferFull() const { return controlsOverflow_; }
+private:
 };

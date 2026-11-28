@@ -18,7 +18,12 @@
       },
       "mode": "minor",
       "label": "E minor"
-    }
+    },
+    "primaryMelodyTrackId": "voice-track",
+    "melodyTrackIds": [
+      "voice-track"
+    ],
+    "primaryLyricDocumentId": "copper-text"
   },
   "timeline": {
     "sections": [
@@ -359,7 +364,7 @@
         "id": "chord-11",
         "label": "D",
         "start": 38400,
-        "duration": 1920,
+        "duration": 3840,
         "root": {
           "step": "D",
           "alter": 0
@@ -385,8 +390,8 @@
       {
         "id": "chord-12",
         "label": "A",
-        "start": 40320,
-        "duration": 5760,
+        "start": 42240,
+        "duration": 3840,
         "root": {
           "step": "A",
           "alter": 0
@@ -473,7 +478,7 @@
         "id": "chord-15",
         "label": "D",
         "start": 53760,
-        "duration": 1920,
+        "duration": 3840,
         "root": {
           "step": "D",
           "alter": 0
@@ -499,8 +504,8 @@
       {
         "id": "chord-16",
         "label": "A",
-        "start": 55680,
-        "duration": 5760,
+        "start": 57600,
+        "duration": 3840,
         "root": {
           "step": "A",
           "alter": 0
@@ -692,7 +697,7 @@
         "id": "chord-23",
         "label": "Cadd9",
         "start": 84480,
-        "duration": 1920,
+        "duration": 3840,
         "root": {
           "step": "C",
           "alter": 0
@@ -721,8 +726,8 @@
       {
         "id": "chord-24",
         "label": "Em",
-        "start": 86400,
-        "duration": 5760,
+        "start": 88320,
+        "duration": 3840,
         "root": {
           "step": "E",
           "alter": 0
@@ -911,7 +916,7 @@
         "id": "chord-31",
         "label": "D",
         "start": 115200,
-        "duration": 1920,
+        "duration": 3840,
         "root": {
           "step": "D",
           "alter": 0
@@ -937,8 +942,8 @@
       {
         "id": "chord-32",
         "label": "A",
-        "start": 117120,
-        "duration": 5760,
+        "start": 119040,
+        "duration": 3840,
         "root": {
           "step": "A",
           "alter": 0
@@ -1655,7 +1660,7 @@
         "id": "chord-59",
         "label": "Cadd9",
         "start": 222720,
-        "duration": 1920,
+        "duration": 3840,
         "root": {
           "step": "C",
           "alter": 0
@@ -1684,8 +1689,8 @@
       {
         "id": "chord-60",
         "label": "Em",
-        "start": 224640,
-        "duration": 5760,
+        "start": 226560,
+        "duration": 3840,
         "root": {
           "step": "E",
           "alter": 0
@@ -1826,7 +1831,7 @@
     {
       "id": "lead",
       "name": "Overdrive Lead",
-      "role": "lead",
+      "role": "countermelody",
       "trackType": "melodic",
       "clips": [
         {
@@ -2065,7 +2070,7 @@
               "id": "part-3-hook-3-3-3",
               "start": 9600,
               "duration": 1344,
-              "pitch": 73,
+              "pitch": 74,
               "velocity": 99,
               "releaseVelocity": 48
             },
@@ -2289,7 +2294,7 @@
               "id": "part-4-hook-7-2-7",
               "start": 24960,
               "duration": 576,
-              "pitch": 76,
+              "pitch": 74,
               "velocity": 93,
               "releaseVelocity": 48
             },
@@ -2297,7 +2302,7 @@
               "id": "part-4-hook-7-3-7",
               "start": 25680,
               "duration": 192,
-              "pitch": 71,
+              "pitch": 72,
               "velocity": 85,
               "releaseVelocity": 48
             },
@@ -2561,7 +2566,7 @@
               "id": "part-5-hook-3-3-7",
               "start": 24960,
               "duration": 1344,
-              "pitch": 73,
+              "pitch": 74,
               "velocity": 97,
               "releaseVelocity": 48
             },
@@ -3659,7 +3664,7 @@
               "id": "part-8-hook-7-2-15",
               "start": 55680,
               "duration": 576,
-              "pitch": 76,
+              "pitch": 74,
               "velocity": 96,
               "releaseVelocity": 48
             },
@@ -3667,7 +3672,7 @@
               "id": "part-8-hook-7-3-15",
               "start": 56400,
               "duration": 192,
-              "pitch": 71,
+              "pitch": 72,
               "velocity": 88,
               "releaseVelocity": 48
             },
@@ -5416,7 +5421,7 @@
               "id": "part-2-g2-3-0-7",
               "start": 25440,
               "duration": 384,
-              "pitch": 49,
+              "pitch": 50,
               "velocity": 67
             },
             {
@@ -5430,14 +5435,14 @@
               "id": "part-2-g2-3-2-7",
               "start": 25460,
               "duration": 364,
-              "pitch": 61,
+              "pitch": 62,
               "velocity": 67
             },
             {
               "id": "part-2-g2-4-0-7",
               "start": 25920,
               "duration": 624,
-              "pitch": 49,
+              "pitch": 50,
               "velocity": 67
             },
             {
@@ -5451,7 +5456,7 @@
               "id": "part-2-g2-4-2-7",
               "start": 25940,
               "duration": 604,
-              "pitch": 61,
+              "pitch": 62,
               "velocity": 67
             },
             {
@@ -5991,7 +5996,7 @@
               "id": "part-4-g6-2-0-7",
               "start": 24960,
               "duration": 1680,
-              "pitch": 47,
+              "pitch": 48,
               "velocity": 77
             },
             {
@@ -6005,7 +6010,7 @@
               "id": "part-4-g6-2-2-7",
               "start": 24980,
               "duration": 1660,
-              "pitch": 59,
+              "pitch": 60,
               "velocity": 77
             },
             {
@@ -6776,7 +6781,7 @@
               "id": "part-5-g2-3-0-7",
               "start": 25440,
               "duration": 384,
-              "pitch": 49,
+              "pitch": 50,
               "velocity": 69
             },
             {
@@ -6790,14 +6795,14 @@
               "id": "part-5-g2-3-2-7",
               "start": 25460,
               "duration": 364,
-              "pitch": 61,
+              "pitch": 62,
               "velocity": 69
             },
             {
               "id": "part-5-g2-4-0-7",
               "start": 25920,
               "duration": 624,
-              "pitch": 49,
+              "pitch": 50,
               "velocity": 69
             },
             {
@@ -6811,7 +6816,7 @@
               "id": "part-5-g2-4-2-7",
               "start": 25940,
               "duration": 604,
-              "pitch": 61,
+              "pitch": 62,
               "velocity": 69
             },
             {
@@ -8535,7 +8540,7 @@
               "id": "part-8-g6-2-0-15",
               "start": 55680,
               "duration": 1680,
-              "pitch": 47,
+              "pitch": 48,
               "velocity": 80
             },
             {
@@ -8549,7 +8554,7 @@
               "id": "part-8-g6-2-2-15",
               "start": 55700,
               "duration": 1660,
-              "pitch": 59,
+              "pitch": 60,
               "velocity": 80
             },
             {
@@ -9212,7 +9217,7 @@
               "id": "part-2-pick-3-4-7",
               "start": 24960,
               "duration": 816,
-              "pitch": 37,
+              "pitch": 38,
               "velocity": 84,
               "releaseVelocity": 48
             },
@@ -9220,7 +9225,7 @@
               "id": "part-2-pick-3-5-7",
               "start": 25920,
               "duration": 432,
-              "pitch": 49,
+              "pitch": 50,
               "velocity": 76,
               "releaseVelocity": 48
             },
@@ -9421,7 +9426,7 @@
               "id": "part-3-pick-3-4-3",
               "start": 9600,
               "duration": 816,
-              "pitch": 37,
+              "pitch": 38,
               "velocity": 88,
               "releaseVelocity": 48
             },
@@ -9429,7 +9434,7 @@
               "id": "part-3-pick-3-5-3",
               "start": 10560,
               "duration": 432,
-              "pitch": 49,
+              "pitch": 50,
               "velocity": 80,
               "releaseVelocity": 48
             },
@@ -9813,7 +9818,7 @@
               "id": "part-4-pick-7-4-7",
               "start": 24960,
               "duration": 816,
-              "pitch": 35,
+              "pitch": 36,
               "velocity": 94,
               "releaseVelocity": 48
             },
@@ -9821,7 +9826,7 @@
               "id": "part-4-pick-7-5-7",
               "start": 25920,
               "duration": 432,
-              "pitch": 47,
+              "pitch": 48,
               "velocity": 86,
               "releaseVelocity": 48
             },
@@ -10205,7 +10210,7 @@
               "id": "part-5-pick-3-4-7",
               "start": 24960,
               "duration": 816,
-              "pitch": 37,
+              "pitch": 38,
               "velocity": 86,
               "releaseVelocity": 48
             },
@@ -10213,7 +10218,7 @@
               "id": "part-5-pick-3-5-7",
               "start": 25920,
               "duration": 432,
-              "pitch": 49,
+              "pitch": 50,
               "velocity": 78,
               "releaseVelocity": 48
             },
@@ -11573,7 +11578,7 @@
               "id": "part-8-pick-7-4-15",
               "start": 55680,
               "duration": 816,
-              "pitch": 35,
+              "pitch": 36,
               "velocity": 97,
               "releaseVelocity": 48
             },
@@ -11581,7 +11586,7 @@
               "id": "part-8-pick-7-5-15",
               "start": 56640,
               "duration": 432,
-              "pitch": 47,
+              "pitch": 48,
               "velocity": 89,
               "releaseVelocity": 48
             },
@@ -17138,43 +17143,22 @@
             {
               "id": "part-3-organ-7",
               "start": 7680,
-              "duration": 1920,
+              "duration": 3680,
               "pitch": 69,
               "velocity": 56
             },
             {
               "id": "part-3-organ-8",
               "start": 7680,
-              "duration": 1920,
+              "duration": 3680,
               "pitch": 86,
               "velocity": 59
             },
             {
               "id": "part-3-organ-9",
               "start": 7680,
-              "duration": 1920,
+              "duration": 3680,
               "pitch": 78,
-              "velocity": 65
-            },
-            {
-              "id": "part-3-organ-7-change",
-              "start": 9600,
-              "duration": 1760,
-              "pitch": 69,
-              "velocity": 56
-            },
-            {
-              "id": "part-3-organ-8-change",
-              "start": 9600,
-              "duration": 1760,
-              "pitch": 85,
-              "velocity": 59
-            },
-            {
-              "id": "part-3-organ-9-change",
-              "start": 9600,
-              "duration": 1760,
-              "pitch": 76,
               "velocity": 65
             },
             {
@@ -17344,42 +17328,21 @@
             {
               "id": "part-4-organ-19",
               "start": 23040,
-              "duration": 1920,
+              "duration": 3680,
               "pitch": 74,
               "velocity": 62
             },
             {
               "id": "part-4-organ-20",
               "start": 23040,
-              "duration": 1920,
+              "duration": 3680,
               "pitch": 88,
               "velocity": 65
             },
             {
               "id": "part-4-organ-21",
               "start": 23040,
-              "duration": 1920,
-              "pitch": 79,
-              "velocity": 71
-            },
-            {
-              "id": "part-4-organ-19-change",
-              "start": 24960,
-              "duration": 1760,
-              "pitch": 76,
-              "velocity": 62
-            },
-            {
-              "id": "part-4-organ-20-change",
-              "start": 24960,
-              "duration": 1760,
-              "pitch": 88,
-              "velocity": 65
-            },
-            {
-              "id": "part-4-organ-21-change",
-              "start": 24960,
-              "duration": 1760,
+              "duration": 3680,
               "pitch": 79,
               "velocity": 71
             },
@@ -18019,42 +17982,21 @@
             {
               "id": "part-8-organ-43",
               "start": 53760,
-              "duration": 1920,
+              "duration": 3680,
               "pitch": 74,
               "velocity": 65
             },
             {
               "id": "part-8-organ-44",
               "start": 53760,
-              "duration": 1920,
+              "duration": 3680,
               "pitch": 88,
               "velocity": 68
             },
             {
               "id": "part-8-organ-45",
               "start": 53760,
-              "duration": 1920,
-              "pitch": 79,
-              "velocity": 74
-            },
-            {
-              "id": "part-8-organ-43-change",
-              "start": 55680,
-              "duration": 1760,
-              "pitch": 76,
-              "velocity": 65
-            },
-            {
-              "id": "part-8-organ-44-change",
-              "start": 55680,
-              "duration": 1760,
-              "pitch": 88,
-              "velocity": 68
-            },
-            {
-              "id": "part-8-organ-45-change",
-              "start": 55680,
-              "duration": 1760,
+              "duration": 3680,
               "pitch": 79,
               "velocity": 74
             },
@@ -18455,6 +18397,949 @@
         "mode": "singleChannel",
         "channel": 6
       }
+    },
+    {
+      "id": "voice-track",
+      "name": "Lead Vocal",
+      "role": "vocal",
+      "trackType": "melodic",
+      "clips": [
+        {
+          "id": "vocal-part-2",
+          "name": "Verse",
+          "start": 15360,
+          "duration": 30720,
+          "notes": [
+            {
+              "id": "vocal-part-2-line-0-0",
+              "start": 480,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-2-line-0-1",
+              "start": 1440,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-2-line-0-2",
+              "start": 2400,
+              "duration": 1360,
+              "pitch": 67,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-2-line-0-3",
+              "start": 3840,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-2-line-0-4",
+              "start": 4800,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-2-line-0-5",
+              "start": 5760,
+              "duration": 1360,
+              "pitch": 62,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-2-line-1-0",
+              "start": 8160,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-2-line-1-1",
+              "start": 9120,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-2-line-1-2",
+              "start": 10080,
+              "duration": 1360,
+              "pitch": 66,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-2-line-1-3",
+              "start": 11520,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-2-line-1-4",
+              "start": 12480,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-2-line-1-5",
+              "start": 13440,
+              "duration": 1360,
+              "pitch": 61,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-2-line-2-0",
+              "start": 15840,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-2-line-2-1",
+              "start": 16800,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-2-line-2-2",
+              "start": 17760,
+              "duration": 1360,
+              "pitch": 67,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-2-line-2-3",
+              "start": 19200,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-2-line-2-4",
+              "start": 20160,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-2-line-2-5",
+              "start": 21120,
+              "duration": 1360,
+              "pitch": 62,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-2-line-3-0",
+              "start": 23520,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-2-line-3-1",
+              "start": 24480,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-2-line-3-2",
+              "start": 25440,
+              "duration": 1360,
+              "pitch": 66,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-2-line-3-3",
+              "start": 26880,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-2-line-3-4",
+              "start": 27840,
+              "duration": 2320,
+              "pitch": 64,
+              "velocity": 76
+            }
+          ],
+          "midiEvents": [
+            {
+              "id": "voice-track-program",
+              "type": "programChange",
+              "start": 0,
+              "channel": 7,
+              "program": 0
+            }
+          ]
+        },
+        {
+          "id": "vocal-part-3",
+          "name": "Lift",
+          "start": 46080,
+          "duration": 15360,
+          "notes": [
+            {
+              "id": "vocal-part-3-line-0-0",
+              "start": 480,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-3-line-0-1",
+              "start": 1440,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-3-line-0-2",
+              "start": 2400,
+              "duration": 1360,
+              "pitch": 67,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-3-line-0-3",
+              "start": 3840,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-3-line-0-4",
+              "start": 4800,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-3-line-0-5",
+              "start": 5760,
+              "duration": 1360,
+              "pitch": 62,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-3-line-1-0",
+              "start": 8160,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-3-line-1-1",
+              "start": 9120,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-3-line-1-2",
+              "start": 10080,
+              "duration": 1360,
+              "pitch": 66,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-3-line-1-3",
+              "start": 11520,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-3-line-1-4",
+              "start": 12480,
+              "duration": 2320,
+              "pitch": 64,
+              "velocity": 76
+            }
+          ]
+        },
+        {
+          "id": "vocal-part-4",
+          "name": "Refrain",
+          "start": 61440,
+          "duration": 30720,
+          "notes": [
+            {
+              "id": "vocal-part-4-line-0-0",
+              "start": 0,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-4-line-0-1",
+              "start": 960,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-4-line-0-2",
+              "start": 1920,
+              "duration": 1360,
+              "pitch": 71,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-4-line-0-3",
+              "start": 3360,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-4-line-0-4",
+              "start": 3840,
+              "duration": 1360,
+              "pitch": 69,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-4-line-0-5",
+              "start": 5280,
+              "duration": 1840,
+              "pitch": 66,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-4-line-1-0",
+              "start": 7680,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-4-line-1-1",
+              "start": 8640,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-4-line-1-2",
+              "start": 9600,
+              "duration": 1360,
+              "pitch": 72,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-4-line-1-3",
+              "start": 11040,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-4-line-1-4",
+              "start": 11520,
+              "duration": 1360,
+              "pitch": 71,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-4-line-1-5",
+              "start": 12960,
+              "duration": 1840,
+              "pitch": 67,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-4-line-2-0",
+              "start": 15360,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-4-line-2-1",
+              "start": 16320,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-4-line-2-2",
+              "start": 17280,
+              "duration": 1360,
+              "pitch": 71,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-4-line-2-3",
+              "start": 18720,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-4-line-2-4",
+              "start": 19200,
+              "duration": 1360,
+              "pitch": 69,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-4-line-2-5",
+              "start": 20640,
+              "duration": 1840,
+              "pitch": 66,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-4-line-3-0",
+              "start": 23040,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-4-line-3-1",
+              "start": 24000,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-4-line-3-2",
+              "start": 24960,
+              "duration": 1360,
+              "pitch": 72,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-4-line-3-3",
+              "start": 26400,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-4-line-3-4",
+              "start": 26880,
+              "duration": 3280,
+              "pitch": 71,
+              "velocity": 88
+            }
+          ]
+        },
+        {
+          "id": "vocal-part-5",
+          "name": "Verse 2",
+          "start": 92160,
+          "duration": 30720,
+          "notes": [
+            {
+              "id": "vocal-part-5-line-0-0",
+              "start": 480,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-5-line-0-1",
+              "start": 1440,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-5-line-0-2",
+              "start": 2400,
+              "duration": 1360,
+              "pitch": 67,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-5-line-0-3",
+              "start": 3840,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-5-line-0-4",
+              "start": 4800,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-5-line-0-5",
+              "start": 5760,
+              "duration": 1360,
+              "pitch": 62,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-5-line-1-0",
+              "start": 8160,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-5-line-1-1",
+              "start": 9120,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-5-line-1-2",
+              "start": 10080,
+              "duration": 1360,
+              "pitch": 66,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-5-line-1-3",
+              "start": 11520,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-5-line-1-4",
+              "start": 12480,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-5-line-1-5",
+              "start": 13440,
+              "duration": 1360,
+              "pitch": 61,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-5-line-2-0",
+              "start": 15840,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-5-line-2-1",
+              "start": 16800,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-5-line-2-2",
+              "start": 17760,
+              "duration": 1360,
+              "pitch": 67,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-5-line-2-3",
+              "start": 19200,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-5-line-2-4",
+              "start": 20160,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-5-line-2-5",
+              "start": 21120,
+              "duration": 1360,
+              "pitch": 62,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-5-line-3-0",
+              "start": 23520,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-5-line-3-1",
+              "start": 24480,
+              "duration": 880,
+              "pitch": 62,
+              "velocity": 76
+            },
+            {
+              "id": "vocal-part-5-line-3-2",
+              "start": 25440,
+              "duration": 1360,
+              "pitch": 66,
+              "velocity": 74
+            },
+            {
+              "id": "vocal-part-5-line-3-3",
+              "start": 26880,
+              "duration": 880,
+              "pitch": 64,
+              "velocity": 79
+            },
+            {
+              "id": "vocal-part-5-line-3-4",
+              "start": 27840,
+              "duration": 2320,
+              "pitch": 64,
+              "velocity": 76
+            }
+          ]
+        },
+        {
+          "id": "vocal-part-8",
+          "name": "Final Refrain",
+          "start": 168960,
+          "duration": 61440,
+          "notes": [
+            {
+              "id": "vocal-part-8-line-0-0",
+              "start": 0,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-0-1",
+              "start": 960,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-0-2",
+              "start": 1920,
+              "duration": 1360,
+              "pitch": 71,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-0-3",
+              "start": 3360,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-0-4",
+              "start": 3840,
+              "duration": 1360,
+              "pitch": 69,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-0-5",
+              "start": 5280,
+              "duration": 1840,
+              "pitch": 66,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-1-0",
+              "start": 7680,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-1-1",
+              "start": 8640,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-1-2",
+              "start": 9600,
+              "duration": 1360,
+              "pitch": 72,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-1-3",
+              "start": 11040,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-1-4",
+              "start": 11520,
+              "duration": 1360,
+              "pitch": 71,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-1-5",
+              "start": 12960,
+              "duration": 1840,
+              "pitch": 67,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-2-0",
+              "start": 15360,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-2-1",
+              "start": 16320,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-2-2",
+              "start": 17280,
+              "duration": 1360,
+              "pitch": 71,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-2-3",
+              "start": 18720,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-2-4",
+              "start": 19200,
+              "duration": 1360,
+              "pitch": 69,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-2-5",
+              "start": 20640,
+              "duration": 1840,
+              "pitch": 66,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-3-0",
+              "start": 23040,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-3-1",
+              "start": 24000,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-3-2",
+              "start": 24960,
+              "duration": 1360,
+              "pitch": 72,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-3-3",
+              "start": 26400,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-3-4",
+              "start": 26880,
+              "duration": 3280,
+              "pitch": 71,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-4-0",
+              "start": 30720,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-4-1",
+              "start": 31680,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-4-2",
+              "start": 32640,
+              "duration": 1360,
+              "pitch": 71,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-4-3",
+              "start": 34080,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-4-4",
+              "start": 34560,
+              "duration": 1360,
+              "pitch": 69,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-4-5",
+              "start": 36000,
+              "duration": 1840,
+              "pitch": 66,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-5-0",
+              "start": 38400,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-5-1",
+              "start": 39360,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-5-2",
+              "start": 40320,
+              "duration": 1360,
+              "pitch": 72,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-5-3",
+              "start": 41760,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-5-4",
+              "start": 42240,
+              "duration": 1360,
+              "pitch": 71,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-5-5",
+              "start": 43680,
+              "duration": 1840,
+              "pitch": 67,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-6-0",
+              "start": 46080,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-6-1",
+              "start": 47040,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-6-2",
+              "start": 48000,
+              "duration": 1360,
+              "pitch": 71,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-6-3",
+              "start": 49440,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-6-4",
+              "start": 49920,
+              "duration": 1360,
+              "pitch": 69,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-6-5",
+              "start": 51360,
+              "duration": 1840,
+              "pitch": 66,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-7-0",
+              "start": 53760,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-7-1",
+              "start": 54720,
+              "duration": 880,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "vocal-part-8-line-7-2",
+              "start": 55680,
+              "duration": 1360,
+              "pitch": 72,
+              "velocity": 86
+            },
+            {
+              "id": "vocal-part-8-line-7-3",
+              "start": 57120,
+              "duration": 400,
+              "pitch": 67,
+              "velocity": 91
+            },
+            {
+              "id": "vocal-part-8-line-7-4",
+              "start": 57600,
+              "duration": 3280,
+              "pitch": 71,
+              "velocity": 88
+            }
+          ]
+        }
+      ],
+      "midi": {
+        "mode": "singleChannel",
+        "channel": 7
+      }
     }
   ],
   "soundSlots": [
@@ -18508,10 +19393,2322 @@
     }
   ],
   "lyrics": {
-    "documents": [],
-    "phrases": [],
-    "units": [],
-    "alignments": []
+    "documents": [
+      {
+        "id": "copper-text",
+        "title": "Copper Mile"
+      }
+    ],
+    "voices": [
+      {
+        "id": "singer",
+        "role": "lead",
+        "trackId": "voice-track",
+        "documentId": "copper-text"
+      }
+    ],
+    "phrases": [
+      {
+        "id": "vocal-part-2-line-0",
+        "documentId": "copper-text",
+        "text": "錆びたレール",
+        "start": 15360,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-2-line-1",
+        "documentId": "copper-text",
+        "text": "靴を鳴らす",
+        "start": 23040,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-2-line-2",
+        "documentId": "copper-text",
+        "text": "橋の向こう",
+        "start": 30720,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-2-line-3",
+        "documentId": "copper-text",
+        "text": "風が呼ぶ",
+        "start": 38400,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-3-line-0",
+        "documentId": "copper-text",
+        "text": "橋の向こう",
+        "start": 46080,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-3-line-1",
+        "documentId": "copper-text",
+        "text": "風が呼ぶ",
+        "start": 53760,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-4-line-0",
+        "documentId": "copper-text",
+        "text": "声を上げて",
+        "start": 61440,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-4-line-1",
+        "documentId": "copper-text",
+        "text": "光を追え",
+        "start": 69120,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-4-line-2",
+        "documentId": "copper-text",
+        "text": "道は続く",
+        "start": 76800,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-4-line-3",
+        "documentId": "copper-text",
+        "text": "走り出せ",
+        "start": 84480,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-5-line-0",
+        "documentId": "copper-text",
+        "text": "夜の坂を",
+        "start": 92160,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-5-line-1",
+        "documentId": "copper-text",
+        "text": "君と登る",
+        "start": 99840,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-5-line-2",
+        "documentId": "copper-text",
+        "text": "赤い空に",
+        "start": 107520,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-5-line-3",
+        "documentId": "copper-text",
+        "text": "朝が来る",
+        "start": 115200,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-8-line-0",
+        "documentId": "copper-text",
+        "text": "声を上げて",
+        "start": 168960,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-8-line-1",
+        "documentId": "copper-text",
+        "text": "光を追え",
+        "start": 176640,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-8-line-2",
+        "documentId": "copper-text",
+        "text": "道は続く",
+        "start": 184320,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-8-line-3",
+        "documentId": "copper-text",
+        "text": "走り出せ",
+        "start": 192000,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-8-line-4",
+        "documentId": "copper-text",
+        "text": "声を上げて",
+        "start": 199680,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-8-line-5",
+        "documentId": "copper-text",
+        "text": "光を追え",
+        "start": 207360,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-8-line-6",
+        "documentId": "copper-text",
+        "text": "道は続く",
+        "start": 215040,
+        "duration": 7680
+      },
+      {
+        "id": "vocal-part-8-line-7",
+        "documentId": "copper-text",
+        "text": "走り出せ",
+        "start": 222720,
+        "duration": 7680
+      }
+    ],
+    "units": [
+      {
+        "id": "vocal-part-2-line-0-0-unit",
+        "phraseId": "vocal-part-2-line-0",
+        "text": "さ",
+        "start": 15840,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-0-1-unit",
+        "phraseId": "vocal-part-2-line-0",
+        "text": "び",
+        "start": 16800,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-0-2-unit",
+        "phraseId": "vocal-part-2-line-0",
+        "text": "た",
+        "start": 17760,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-2-line-0-3-unit",
+        "phraseId": "vocal-part-2-line-0",
+        "text": "れ",
+        "start": 19200,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-0-4-unit",
+        "phraseId": "vocal-part-2-line-0",
+        "text": "え",
+        "start": 20160,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-0-5-unit",
+        "phraseId": "vocal-part-2-line-0",
+        "text": "る",
+        "start": 21120,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-2-line-1-0-unit",
+        "phraseId": "vocal-part-2-line-1",
+        "text": "く",
+        "start": 23520,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-1-1-unit",
+        "phraseId": "vocal-part-2-line-1",
+        "text": "つ",
+        "start": 24480,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-1-2-unit",
+        "phraseId": "vocal-part-2-line-1",
+        "text": "お",
+        "start": 25440,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-2-line-1-3-unit",
+        "phraseId": "vocal-part-2-line-1",
+        "text": "な",
+        "start": 26880,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-1-4-unit",
+        "phraseId": "vocal-part-2-line-1",
+        "text": "ら",
+        "start": 27840,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-1-5-unit",
+        "phraseId": "vocal-part-2-line-1",
+        "text": "す",
+        "start": 28800,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-2-line-2-0-unit",
+        "phraseId": "vocal-part-2-line-2",
+        "text": "は",
+        "start": 31200,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-2-1-unit",
+        "phraseId": "vocal-part-2-line-2",
+        "text": "し",
+        "start": 32160,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-2-2-unit",
+        "phraseId": "vocal-part-2-line-2",
+        "text": "の",
+        "start": 33120,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-2-line-2-3-unit",
+        "phraseId": "vocal-part-2-line-2",
+        "text": "む",
+        "start": 34560,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-2-4-unit",
+        "phraseId": "vocal-part-2-line-2",
+        "text": "こ",
+        "start": 35520,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-2-5-unit",
+        "phraseId": "vocal-part-2-line-2",
+        "text": "う",
+        "start": 36480,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-2-line-3-0-unit",
+        "phraseId": "vocal-part-2-line-3",
+        "text": "か",
+        "start": 38880,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-3-1-unit",
+        "phraseId": "vocal-part-2-line-3",
+        "text": "ぜ",
+        "start": 39840,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-3-2-unit",
+        "phraseId": "vocal-part-2-line-3",
+        "text": "が",
+        "start": 40800,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-2-line-3-3-unit",
+        "phraseId": "vocal-part-2-line-3",
+        "text": "よ",
+        "start": 42240,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-2-line-3-4-unit",
+        "phraseId": "vocal-part-2-line-3",
+        "text": "ぶ",
+        "start": 43200,
+        "duration": 2320
+      },
+      {
+        "id": "vocal-part-3-line-0-0-unit",
+        "phraseId": "vocal-part-3-line-0",
+        "text": "は",
+        "start": 46560,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-3-line-0-1-unit",
+        "phraseId": "vocal-part-3-line-0",
+        "text": "し",
+        "start": 47520,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-3-line-0-2-unit",
+        "phraseId": "vocal-part-3-line-0",
+        "text": "の",
+        "start": 48480,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-3-line-0-3-unit",
+        "phraseId": "vocal-part-3-line-0",
+        "text": "む",
+        "start": 49920,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-3-line-0-4-unit",
+        "phraseId": "vocal-part-3-line-0",
+        "text": "こ",
+        "start": 50880,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-3-line-0-5-unit",
+        "phraseId": "vocal-part-3-line-0",
+        "text": "う",
+        "start": 51840,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-3-line-1-0-unit",
+        "phraseId": "vocal-part-3-line-1",
+        "text": "か",
+        "start": 54240,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-3-line-1-1-unit",
+        "phraseId": "vocal-part-3-line-1",
+        "text": "ぜ",
+        "start": 55200,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-3-line-1-2-unit",
+        "phraseId": "vocal-part-3-line-1",
+        "text": "が",
+        "start": 56160,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-3-line-1-3-unit",
+        "phraseId": "vocal-part-3-line-1",
+        "text": "よ",
+        "start": 57600,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-3-line-1-4-unit",
+        "phraseId": "vocal-part-3-line-1",
+        "text": "ぶ",
+        "start": 58560,
+        "duration": 2320
+      },
+      {
+        "id": "vocal-part-4-line-0-0-unit",
+        "phraseId": "vocal-part-4-line-0",
+        "text": "こ",
+        "start": 61440,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-4-line-0-1-unit",
+        "phraseId": "vocal-part-4-line-0",
+        "text": "え",
+        "start": 62400,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-4-line-0-2-unit",
+        "phraseId": "vocal-part-4-line-0",
+        "text": "お",
+        "start": 63360,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-4-line-0-3-unit",
+        "phraseId": "vocal-part-4-line-0",
+        "text": "あ",
+        "start": 64800,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-4-line-0-4-unit",
+        "phraseId": "vocal-part-4-line-0",
+        "text": "げ",
+        "start": 65280,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-4-line-0-5-unit",
+        "phraseId": "vocal-part-4-line-0",
+        "text": "て",
+        "start": 66720,
+        "duration": 1840
+      },
+      {
+        "id": "vocal-part-4-line-1-0-unit",
+        "phraseId": "vocal-part-4-line-1",
+        "text": "ひ",
+        "start": 69120,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-4-line-1-1-unit",
+        "phraseId": "vocal-part-4-line-1",
+        "text": "か",
+        "start": 70080,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-4-line-1-2-unit",
+        "phraseId": "vocal-part-4-line-1",
+        "text": "り",
+        "start": 71040,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-4-line-1-3-unit",
+        "phraseId": "vocal-part-4-line-1",
+        "text": "お",
+        "start": 72480,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-4-line-1-4-unit",
+        "phraseId": "vocal-part-4-line-1",
+        "text": "お",
+        "start": 72960,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-4-line-1-5-unit",
+        "phraseId": "vocal-part-4-line-1",
+        "text": "え",
+        "start": 74400,
+        "duration": 1840
+      },
+      {
+        "id": "vocal-part-4-line-2-0-unit",
+        "phraseId": "vocal-part-4-line-2",
+        "text": "み",
+        "start": 76800,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-4-line-2-1-unit",
+        "phraseId": "vocal-part-4-line-2",
+        "text": "ち",
+        "start": 77760,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-4-line-2-2-unit",
+        "phraseId": "vocal-part-4-line-2",
+        "text": "は",
+        "start": 78720,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-4-line-2-3-unit",
+        "phraseId": "vocal-part-4-line-2",
+        "text": "つ",
+        "start": 80160,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-4-line-2-4-unit",
+        "phraseId": "vocal-part-4-line-2",
+        "text": "づ",
+        "start": 80640,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-4-line-2-5-unit",
+        "phraseId": "vocal-part-4-line-2",
+        "text": "く",
+        "start": 82080,
+        "duration": 1840
+      },
+      {
+        "id": "vocal-part-4-line-3-0-unit",
+        "phraseId": "vocal-part-4-line-3",
+        "text": "は",
+        "start": 84480,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-4-line-3-1-unit",
+        "phraseId": "vocal-part-4-line-3",
+        "text": "し",
+        "start": 85440,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-4-line-3-2-unit",
+        "phraseId": "vocal-part-4-line-3",
+        "text": "り",
+        "start": 86400,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-4-line-3-3-unit",
+        "phraseId": "vocal-part-4-line-3",
+        "text": "だ",
+        "start": 87840,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-4-line-3-4-unit",
+        "phraseId": "vocal-part-4-line-3",
+        "text": "せ",
+        "start": 88320,
+        "duration": 3280
+      },
+      {
+        "id": "vocal-part-5-line-0-0-unit",
+        "phraseId": "vocal-part-5-line-0",
+        "text": "よ",
+        "start": 92640,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-0-1-unit",
+        "phraseId": "vocal-part-5-line-0",
+        "text": "る",
+        "start": 93600,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-0-2-unit",
+        "phraseId": "vocal-part-5-line-0",
+        "text": "の",
+        "start": 94560,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-5-line-0-3-unit",
+        "phraseId": "vocal-part-5-line-0",
+        "text": "さ",
+        "start": 96000,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-0-4-unit",
+        "phraseId": "vocal-part-5-line-0",
+        "text": "か",
+        "start": 96960,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-0-5-unit",
+        "phraseId": "vocal-part-5-line-0",
+        "text": "お",
+        "start": 97920,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-5-line-1-0-unit",
+        "phraseId": "vocal-part-5-line-1",
+        "text": "き",
+        "start": 100320,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-1-1-unit",
+        "phraseId": "vocal-part-5-line-1",
+        "text": "み",
+        "start": 101280,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-1-2-unit",
+        "phraseId": "vocal-part-5-line-1",
+        "text": "と",
+        "start": 102240,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-5-line-1-3-unit",
+        "phraseId": "vocal-part-5-line-1",
+        "text": "の",
+        "start": 103680,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-1-4-unit",
+        "phraseId": "vocal-part-5-line-1",
+        "text": "ぼ",
+        "start": 104640,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-1-5-unit",
+        "phraseId": "vocal-part-5-line-1",
+        "text": "る",
+        "start": 105600,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-5-line-2-0-unit",
+        "phraseId": "vocal-part-5-line-2",
+        "text": "あ",
+        "start": 108000,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-2-1-unit",
+        "phraseId": "vocal-part-5-line-2",
+        "text": "か",
+        "start": 108960,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-2-2-unit",
+        "phraseId": "vocal-part-5-line-2",
+        "text": "い",
+        "start": 109920,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-5-line-2-3-unit",
+        "phraseId": "vocal-part-5-line-2",
+        "text": "そ",
+        "start": 111360,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-2-4-unit",
+        "phraseId": "vocal-part-5-line-2",
+        "text": "ら",
+        "start": 112320,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-2-5-unit",
+        "phraseId": "vocal-part-5-line-2",
+        "text": "に",
+        "start": 113280,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-5-line-3-0-unit",
+        "phraseId": "vocal-part-5-line-3",
+        "text": "あ",
+        "start": 115680,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-3-1-unit",
+        "phraseId": "vocal-part-5-line-3",
+        "text": "さ",
+        "start": 116640,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-3-2-unit",
+        "phraseId": "vocal-part-5-line-3",
+        "text": "が",
+        "start": 117600,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-5-line-3-3-unit",
+        "phraseId": "vocal-part-5-line-3",
+        "text": "く",
+        "start": 119040,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-5-line-3-4-unit",
+        "phraseId": "vocal-part-5-line-3",
+        "text": "る",
+        "start": 120000,
+        "duration": 2320
+      },
+      {
+        "id": "vocal-part-8-line-0-0-unit",
+        "phraseId": "vocal-part-8-line-0",
+        "text": "こ",
+        "start": 168960,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-0-1-unit",
+        "phraseId": "vocal-part-8-line-0",
+        "text": "え",
+        "start": 169920,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-0-2-unit",
+        "phraseId": "vocal-part-8-line-0",
+        "text": "お",
+        "start": 170880,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-0-3-unit",
+        "phraseId": "vocal-part-8-line-0",
+        "text": "あ",
+        "start": 172320,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-8-line-0-4-unit",
+        "phraseId": "vocal-part-8-line-0",
+        "text": "げ",
+        "start": 172800,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-0-5-unit",
+        "phraseId": "vocal-part-8-line-0",
+        "text": "て",
+        "start": 174240,
+        "duration": 1840
+      },
+      {
+        "id": "vocal-part-8-line-1-0-unit",
+        "phraseId": "vocal-part-8-line-1",
+        "text": "ひ",
+        "start": 176640,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-1-1-unit",
+        "phraseId": "vocal-part-8-line-1",
+        "text": "か",
+        "start": 177600,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-1-2-unit",
+        "phraseId": "vocal-part-8-line-1",
+        "text": "り",
+        "start": 178560,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-1-3-unit",
+        "phraseId": "vocal-part-8-line-1",
+        "text": "お",
+        "start": 180000,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-8-line-1-4-unit",
+        "phraseId": "vocal-part-8-line-1",
+        "text": "お",
+        "start": 180480,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-1-5-unit",
+        "phraseId": "vocal-part-8-line-1",
+        "text": "え",
+        "start": 181920,
+        "duration": 1840
+      },
+      {
+        "id": "vocal-part-8-line-2-0-unit",
+        "phraseId": "vocal-part-8-line-2",
+        "text": "み",
+        "start": 184320,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-2-1-unit",
+        "phraseId": "vocal-part-8-line-2",
+        "text": "ち",
+        "start": 185280,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-2-2-unit",
+        "phraseId": "vocal-part-8-line-2",
+        "text": "は",
+        "start": 186240,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-2-3-unit",
+        "phraseId": "vocal-part-8-line-2",
+        "text": "つ",
+        "start": 187680,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-8-line-2-4-unit",
+        "phraseId": "vocal-part-8-line-2",
+        "text": "づ",
+        "start": 188160,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-2-5-unit",
+        "phraseId": "vocal-part-8-line-2",
+        "text": "く",
+        "start": 189600,
+        "duration": 1840
+      },
+      {
+        "id": "vocal-part-8-line-3-0-unit",
+        "phraseId": "vocal-part-8-line-3",
+        "text": "は",
+        "start": 192000,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-3-1-unit",
+        "phraseId": "vocal-part-8-line-3",
+        "text": "し",
+        "start": 192960,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-3-2-unit",
+        "phraseId": "vocal-part-8-line-3",
+        "text": "り",
+        "start": 193920,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-3-3-unit",
+        "phraseId": "vocal-part-8-line-3",
+        "text": "だ",
+        "start": 195360,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-8-line-3-4-unit",
+        "phraseId": "vocal-part-8-line-3",
+        "text": "せ",
+        "start": 195840,
+        "duration": 3280
+      },
+      {
+        "id": "vocal-part-8-line-4-0-unit",
+        "phraseId": "vocal-part-8-line-4",
+        "text": "こ",
+        "start": 199680,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-4-1-unit",
+        "phraseId": "vocal-part-8-line-4",
+        "text": "え",
+        "start": 200640,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-4-2-unit",
+        "phraseId": "vocal-part-8-line-4",
+        "text": "お",
+        "start": 201600,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-4-3-unit",
+        "phraseId": "vocal-part-8-line-4",
+        "text": "あ",
+        "start": 203040,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-8-line-4-4-unit",
+        "phraseId": "vocal-part-8-line-4",
+        "text": "げ",
+        "start": 203520,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-4-5-unit",
+        "phraseId": "vocal-part-8-line-4",
+        "text": "て",
+        "start": 204960,
+        "duration": 1840
+      },
+      {
+        "id": "vocal-part-8-line-5-0-unit",
+        "phraseId": "vocal-part-8-line-5",
+        "text": "ひ",
+        "start": 207360,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-5-1-unit",
+        "phraseId": "vocal-part-8-line-5",
+        "text": "か",
+        "start": 208320,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-5-2-unit",
+        "phraseId": "vocal-part-8-line-5",
+        "text": "り",
+        "start": 209280,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-5-3-unit",
+        "phraseId": "vocal-part-8-line-5",
+        "text": "お",
+        "start": 210720,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-8-line-5-4-unit",
+        "phraseId": "vocal-part-8-line-5",
+        "text": "お",
+        "start": 211200,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-5-5-unit",
+        "phraseId": "vocal-part-8-line-5",
+        "text": "え",
+        "start": 212640,
+        "duration": 1840
+      },
+      {
+        "id": "vocal-part-8-line-6-0-unit",
+        "phraseId": "vocal-part-8-line-6",
+        "text": "み",
+        "start": 215040,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-6-1-unit",
+        "phraseId": "vocal-part-8-line-6",
+        "text": "ち",
+        "start": 216000,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-6-2-unit",
+        "phraseId": "vocal-part-8-line-6",
+        "text": "は",
+        "start": 216960,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-6-3-unit",
+        "phraseId": "vocal-part-8-line-6",
+        "text": "つ",
+        "start": 218400,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-8-line-6-4-unit",
+        "phraseId": "vocal-part-8-line-6",
+        "text": "づ",
+        "start": 218880,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-6-5-unit",
+        "phraseId": "vocal-part-8-line-6",
+        "text": "く",
+        "start": 220320,
+        "duration": 1840
+      },
+      {
+        "id": "vocal-part-8-line-7-0-unit",
+        "phraseId": "vocal-part-8-line-7",
+        "text": "は",
+        "start": 222720,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-7-1-unit",
+        "phraseId": "vocal-part-8-line-7",
+        "text": "し",
+        "start": 223680,
+        "duration": 880
+      },
+      {
+        "id": "vocal-part-8-line-7-2-unit",
+        "phraseId": "vocal-part-8-line-7",
+        "text": "り",
+        "start": 224640,
+        "duration": 1360
+      },
+      {
+        "id": "vocal-part-8-line-7-3-unit",
+        "phraseId": "vocal-part-8-line-7",
+        "text": "だ",
+        "start": 226080,
+        "duration": 400
+      },
+      {
+        "id": "vocal-part-8-line-7-4-unit",
+        "phraseId": "vocal-part-8-line-7",
+        "text": "せ",
+        "start": 226560,
+        "duration": 3280
+      }
+    ],
+    "alignments": [
+      {
+        "id": "vocal-part-2-line-0-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-0-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-0-0"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-0-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-0-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-0-1"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-0-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-0-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-0-2"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-0-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-0-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-0-3"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-0-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-0-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-0-4"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-0-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-0-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-0-5"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-1-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-1-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-1-0"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-1-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-1-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-1-1"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-1-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-1-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-1-2"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-1-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-1-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-1-3"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-1-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-1-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-1-4"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-1-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-1-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-1-5"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-2-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-2-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-2-0"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-2-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-2-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-2-1"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-2-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-2-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-2-2"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-2-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-2-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-2-3"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-2-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-2-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-2-4"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-2-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-2-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-2-5"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-3-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-3-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-3-0"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-3-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-3-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-3-1"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-3-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-3-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-3-2"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-3-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-3-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-3-3"
+        ]
+      },
+      {
+        "id": "vocal-part-2-line-3-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-2-line-3-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-2-line-3-4"
+        ]
+      },
+      {
+        "id": "vocal-part-3-line-0-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-3-line-0-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-3-line-0-0"
+        ]
+      },
+      {
+        "id": "vocal-part-3-line-0-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-3-line-0-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-3-line-0-1"
+        ]
+      },
+      {
+        "id": "vocal-part-3-line-0-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-3-line-0-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-3-line-0-2"
+        ]
+      },
+      {
+        "id": "vocal-part-3-line-0-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-3-line-0-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-3-line-0-3"
+        ]
+      },
+      {
+        "id": "vocal-part-3-line-0-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-3-line-0-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-3-line-0-4"
+        ]
+      },
+      {
+        "id": "vocal-part-3-line-0-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-3-line-0-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-3-line-0-5"
+        ]
+      },
+      {
+        "id": "vocal-part-3-line-1-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-3-line-1-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-3-line-1-0"
+        ]
+      },
+      {
+        "id": "vocal-part-3-line-1-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-3-line-1-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-3-line-1-1"
+        ]
+      },
+      {
+        "id": "vocal-part-3-line-1-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-3-line-1-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-3-line-1-2"
+        ]
+      },
+      {
+        "id": "vocal-part-3-line-1-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-3-line-1-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-3-line-1-3"
+        ]
+      },
+      {
+        "id": "vocal-part-3-line-1-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-3-line-1-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-3-line-1-4"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-0-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-0-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-0-0"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-0-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-0-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-0-1"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-0-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-0-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-0-2"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-0-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-0-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-0-3"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-0-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-0-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-0-4"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-0-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-0-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-0-5"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-1-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-1-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-1-0"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-1-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-1-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-1-1"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-1-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-1-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-1-2"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-1-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-1-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-1-3"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-1-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-1-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-1-4"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-1-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-1-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-1-5"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-2-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-2-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-2-0"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-2-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-2-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-2-1"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-2-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-2-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-2-2"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-2-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-2-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-2-3"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-2-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-2-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-2-4"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-2-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-2-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-2-5"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-3-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-3-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-3-0"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-3-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-3-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-3-1"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-3-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-3-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-3-2"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-3-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-3-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-3-3"
+        ]
+      },
+      {
+        "id": "vocal-part-4-line-3-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-4-line-3-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-4-line-3-4"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-0-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-0-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-0-0"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-0-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-0-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-0-1"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-0-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-0-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-0-2"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-0-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-0-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-0-3"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-0-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-0-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-0-4"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-0-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-0-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-0-5"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-1-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-1-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-1-0"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-1-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-1-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-1-1"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-1-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-1-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-1-2"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-1-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-1-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-1-3"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-1-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-1-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-1-4"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-1-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-1-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-1-5"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-2-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-2-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-2-0"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-2-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-2-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-2-1"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-2-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-2-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-2-2"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-2-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-2-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-2-3"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-2-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-2-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-2-4"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-2-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-2-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-2-5"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-3-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-3-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-3-0"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-3-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-3-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-3-1"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-3-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-3-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-3-2"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-3-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-3-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-3-3"
+        ]
+      },
+      {
+        "id": "vocal-part-5-line-3-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-5-line-3-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-5-line-3-4"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-0-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-0-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-0-0"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-0-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-0-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-0-1"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-0-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-0-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-0-2"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-0-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-0-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-0-3"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-0-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-0-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-0-4"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-0-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-0-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-0-5"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-1-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-1-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-1-0"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-1-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-1-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-1-1"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-1-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-1-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-1-2"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-1-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-1-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-1-3"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-1-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-1-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-1-4"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-1-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-1-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-1-5"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-2-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-2-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-2-0"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-2-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-2-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-2-1"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-2-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-2-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-2-2"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-2-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-2-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-2-3"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-2-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-2-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-2-4"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-2-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-2-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-2-5"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-3-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-3-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-3-0"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-3-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-3-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-3-1"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-3-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-3-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-3-2"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-3-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-3-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-3-3"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-3-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-3-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-3-4"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-4-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-4-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-4-0"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-4-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-4-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-4-1"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-4-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-4-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-4-2"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-4-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-4-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-4-3"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-4-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-4-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-4-4"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-4-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-4-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-4-5"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-5-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-5-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-5-0"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-5-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-5-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-5-1"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-5-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-5-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-5-2"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-5-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-5-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-5-3"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-5-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-5-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-5-4"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-5-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-5-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-5-5"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-6-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-6-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-6-0"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-6-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-6-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-6-1"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-6-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-6-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-6-2"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-6-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-6-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-6-3"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-6-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-6-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-6-4"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-6-5-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-6-5-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-6-5"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-7-0-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-7-0-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-7-0"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-7-1-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-7-1-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-7-1"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-7-2-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-7-2-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-7-2"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-7-3-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-7-3-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-7-3"
+        ]
+      },
+      {
+        "id": "vocal-part-8-line-7-4-align",
+        "voiceId": "singer",
+        "unitIds": [
+          "vocal-part-8-line-7-4-unit"
+        ],
+        "noteIds": [
+          "vocal-part-8-line-7-4"
+        ]
+      }
+    ]
   },
   "resources": [],
   "performancePlans": [],
@@ -18923,6 +22120,32 @@
                 "enabled": true
               }
             ]
+          },
+          {
+            "id": "track-7",
+            "kind": "track",
+            "audioChannels": 2,
+            "gainDb": -4,
+            "pan": 0,
+            "mute": false,
+            "solo": false,
+            "soloSafe": false,
+            "deviceIds": [
+              "instrument-7",
+              "track-7-deesser",
+              "track-7-compressor"
+            ],
+            "trackId": "voice-track",
+            "outputChannelId": "master",
+            "sends": [
+              {
+                "id": "send-7-room",
+                "targetChannelId": "return-1",
+                "gainDb": -22,
+                "preFader": false,
+                "enabled": true
+              }
+            ]
           }
         ],
         "devices": [
@@ -19145,6 +22368,45 @@
               "pluginId": "ABCDEF019182FAEB4F7374664F663235",
               "vendor": "OSTF Studio",
               "name": "OSTF Electric Guitar Rig"
+            }
+          },
+          {
+            "id": "instrument-7",
+            "role": "instrument",
+            "enabled": true,
+            "bypass": false,
+            "onUnavailable": "reportAndPreserve",
+            "plugin": {
+              "format": "vst3",
+              "pluginId": "ABCDEF019182FAEB4F7374664F736731",
+              "name": "OSTF Formant Singer",
+              "vendor": "OSTF Studio"
+            }
+          },
+          {
+            "id": "track-7-deesser",
+            "role": "effect",
+            "enabled": true,
+            "bypass": false,
+            "onUnavailable": "reportAndPreserve",
+            "plugin": {
+              "format": "vst3",
+              "pluginId": "ABCDEF019182FAEB4F7374664F663139",
+              "vendor": "OSTF Studio",
+              "name": "OSTF De-Esser"
+            }
+          },
+          {
+            "id": "track-7-compressor",
+            "role": "effect",
+            "enabled": true,
+            "bypass": false,
+            "onUnavailable": "reportAndPreserve",
+            "plugin": {
+              "format": "vst3",
+              "pluginId": "ABCDEF019182FAEB4F7374664F663034",
+              "vendor": "OSTF Studio",
+              "name": "OSTF Compressor"
             }
           }
         ],
@@ -19658,6 +22920,86 @@
               {
                 "atTick": 0,
                 "value": 0.56
+              }
+            ]
+          },
+          {
+            "id": "track-7-deesser-p-range",
+            "target": {
+              "kind": "device",
+              "deviceId": "track-7-deesser",
+              "parameterId": "108280125"
+            },
+            "valueType": "number",
+            "interpolation": "step",
+            "points": [
+              {
+                "atTick": 0,
+                "value": 0.22
+              }
+            ]
+          },
+          {
+            "id": "track-7-deesser-p-threshold",
+            "target": {
+              "kind": "device",
+              "deviceId": "track-7-deesser",
+              "parameterId": "602006635"
+            },
+            "valueType": "number",
+            "interpolation": "step",
+            "points": [
+              {
+                "atTick": 0,
+                "value": 0.61
+              }
+            ]
+          },
+          {
+            "id": "track-7-compressor-p-control1",
+            "target": {
+              "kind": "device",
+              "deviceId": "track-7-compressor",
+              "parameterId": "1580549748"
+            },
+            "valueType": "number",
+            "interpolation": "step",
+            "points": [
+              {
+                "atTick": 0,
+                "value": 0.6
+              }
+            ]
+          },
+          {
+            "id": "track-7-compressor-p-control2",
+            "target": {
+              "kind": "device",
+              "deviceId": "track-7-compressor",
+              "parameterId": "1580549749"
+            },
+            "valueType": "number",
+            "interpolation": "step",
+            "points": [
+              {
+                "atTick": 0,
+                "value": 0.11
+              }
+            ]
+          },
+          {
+            "id": "track-7-compressor-p-control3",
+            "target": {
+              "kind": "device",
+              "deviceId": "track-7-compressor",
+              "parameterId": "1580549750"
+            },
+            "valueType": "number",
+            "interpolation": "step",
+            "points": [
+              {
+                "atTick": 0,
+                "value": 0.15
               }
             ]
           }

@@ -766,18 +766,68 @@ def copper_mile():
         bass_root = 42 if bar == 5 else low
         bass.append([(0, bass_root, .85, 94), (1, bass_root, .4, 80), (1.5, bass_root + 7, .4, 86),
                      (2, bass_root, .85, 91), (3, bass_root + 12, .45, 83), (3.5, bass_root + 7, .4, 76)])
-    song["tracks"] = [track("lead", "Overdrive Lead", "lead", bars[-1], phrase("hook", bars, melody)),
+    song["tracks"] = [track("lead", "Overdrive Lead", "countermelody", bars[-1], phrase("hook", bars, melody)),
                       track("rhythm", "Power Chords", "rhythm", bars[-1], guitar),
                       track("bass", "Pick Bass", "bassline", bars[-1], phrase("pick", bars, bass)), drum_track(song, bars)]
     verse, refrain = list(range(4)), list(range(4, 8))
     full = "lead rhythm bass drums organ guitar"
-    return arrangement(song, [
+    arrangement(song, [
         ("Riff Intro", verse, "lead rhythm drums", -6), ("Verse", verse * 2, "rhythm bass drums guitar", -7),
         ("Lift", [6, 6, 2, 3], "lead bass drums organ", -3), ("Refrain", refrain * 2, full, 3),
         ("Verse 2", verse * 2, "lead rhythm bass drums", -5), ("Guitar Solo", verse + refrain, full, 5),
         ("Half-time Break", [6, 6, 0, 3], "bass organ guitar", -9), ("Final Refrain", refrain * 4, full, 6),
         ("Tag", [4, 5, 6, 7], "lead rhythm bass drums", -3)],
         [("organ", "Hammond Bed", "texture", "pad"), ("guitar", "Clean Guitar Answer", "countermelody", "counter")])
+
+
+    # The singer carries the lyric melody; the guitar keeps its own comp group.
+    voice = {"id": "voice-track", "name": "Lead Vocal", "role": "vocal", "trackType": "melodic", "clips": []}
+    song["tracks"].append(voice)
+    song["song"].update(primaryMelodyTrackId="voice-track", melodyTrackIds=["voice-track"],
+                        primaryLyricDocumentId="copper-text")
+    lyrics = {"documents": [{"id": "copper-text", "title": "Copper Mile"}],
+              "voices": [{"id": "singer", "role": "lead", "trackId": "voice-track", "documentId": "copper-text"}],
+              "phrases": [], "units": [], "alignments": []}
+    song["lyrics"] = lyrics
+    verse_lines = [("錆びたレール", "さ び た れ え る"), ("靴を鳴らす", "く つ お な ら す"),
+                   ("橋の向こう", "は し の む こ う"), ("風が呼ぶ", "か ぜ が よ ぶ")]
+    second_verse = [("夜の坂を", "よ る の さ か お"), ("君と登る", "き み と の ぼ る"),
+                    ("赤い空に", "あ か い そ ら に"), ("朝が来る", "あ さ が く る")]
+    chorus = [("声を上げて", "こ え お あ げ て"), ("光を追え", "ひ か り お お え"),
+              ("道は続く", "み ち は つ づ く"), ("走り出せ", "は し り だ せ")]
+    for section in song["timeline"]["sections"]:
+        name = section["name"]
+        lines = {"Verse": verse_lines, "Verse 2": second_verse, "Lift": verse_lines[2:],
+                 "Refrain": chorus, "Final Refrain": chorus}.get(name)
+        if not lines:
+            continue
+        clip = {"id": "vocal-" + section["id"], "name": name, "start": section["start"],
+                "duration": section["duration"], "notes": []}
+        voice["clips"].append(clip)
+        refrain = "Refrain" in name
+        for line in range(section["duration"] // (8 * PPQ)):
+            printed, reading = lines[line % len(lines)]
+            base = line * 8 * PPQ
+            phrase_id = f"{clip['id']}-line-{line}"
+            lyrics["phrases"].append({"id": phrase_id, "documentId": "copper-text", "text": printed,
+                                      "start": clip["start"] + base, "duration": 8 * PPQ})
+            syllables = reading.split()
+            beats = (0, 1, 2, 3.5, 4, 5.5) if refrain else (.5, 1.5, 2.5, 4, 5, 6)
+            for j, syllable in enumerate(syllables):
+                onset = base + round(beats[j] * PPQ)
+                absolute = clip["start"] + onset
+                length = round(((beats[j+1] if j+1 < len(syllables) else 7.5) - beats[j]) * PPQ) - PPQ // 12
+                chord = song["harmony"]["chords"][absolute // (4 * PPQ)]
+                target = (67 if refrain else 62) + (0, 2, 4, 2, 4, 0)[j]
+                pitches = {p % 12 for p in chord["voicing"]["pitches"]}
+                pitch = min((p for p in range(57, 76) if p % 12 in pitches), key=lambda p: abs(p-target))
+                nid = f"{phrase_id}-{j}"
+                clip["notes"].append(note(nid, onset, length, pitch, (88 if refrain else 76) + (3, 0, -2)[j % 3]))
+                lyrics["units"].append({"id": nid+"-unit", "phraseId": phrase_id, "text": syllable,
+                                        "start": absolute, "duration": length})
+                lyrics["alignments"].append({"id": nid+"-align", "voiceId": "singer",
+                                             "unitIds": [nid+"-unit"], "noteIds": [nid]})
+    return song
 
 
 def first_light_vector():
@@ -1079,7 +1129,7 @@ def production_session(song, cues, shared_gm=False):
         "Neon Platforms": {"keys": ("FM", 3), "pad": ("Wavetable", 1), "drums": ("Drums", 1)},
         "Relay Circuit": {"arp": ("FM", 1), "sub": ("Analog", 1), "drums": ("Drums", 3), "chord": ("Wavetable", 3), "atmos": ("Wavetable", 2)},
         "Offset Bridges": {"strings": ("Wavetable", 1), "pulse": ("FM", 1)},
-        "Copper Mile": { "organ": ("FM", 3)},
+        "Copper Mile": {"organ": ("FM", 3), "voice-track": ("Singer", 0)},
     }
     if not shared_gm:
         for part, (engine, patch) in palettes.get(song["song"]["title"], {}).items():

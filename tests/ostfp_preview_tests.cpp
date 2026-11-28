@@ -121,7 +121,7 @@ static int checkGallery(const juce::File& directory) {
         {"relay-circuit.ostfp", 96, 12, 128.0},
         {"paper-lantern-replies.ostfp", 56, 9, 78.0},
         {"offset-bridges.ostfp", 80, 8, 0.0},
-        {"copper-mile.ostfp", 64, 6, 0.0},
+        {"copper-mile.ostfp", 64, 7, 0.0},
         {"first-light-vector.ostfp", 96, 11, 138.0},
     };
     for (const auto& expected : cases) {
@@ -328,6 +328,32 @@ static int checkGallery(const juce::File& directory) {
                 || project->restoreNoteScore(before).failed() || project->vocalNotes.at(id).text != original.text) return 90;
         }
         if (std::string_view(expected.file) == "copper-mile.ostfp") {
+            const auto guitar = size_t(project->trackIds.indexOf("lead"));
+            const auto noteCount = project->pitchedNotes[guitar].size();
+            const auto originalChoices = project->compChoices.size();
+            juce::MemoryBlock beforePass;
+            juce::Array<juce::var> expression;
+            expression.add(juce::JSON::parse(R"({"start":8,"type":"controlChange","controller":11,"value":88})"));
+            const auto overdub = project->addRecordedClip(guitar,{0,96},{},beforePass,"Controller pass",expression);
+            if (overdub.failed() || originalChoices < 2 || project->compChoices.size()!=originalChoices
+                || !project->compChoices.front().active || project->pitchedNotes[guitar].size()!=noteCount) {
+                std::cerr << "Guitar expression overdub: " << overdub.getErrorMessage() << ", choices "
+                          << originalChoices << " -> " << project->compChoices.size() << ", notes "
+                          << noteCount << " -> " << project->pitchedNotes[guitar].size() << '\n';
+                return 104;
+            }
+            const auto score = juce::JSON::parse(project->sourceScore.toString());
+            const auto clips = score["tracks"][int(guitar)]["clips"];
+            std::set<juce::String> recordedIds;
+            for (const auto& clip : *clips.getArray()) {
+                if (const auto* events = clip["midiEvents"].getArray()) for (const auto& event : *events)
+                    if (event["type"] == "controlChange" && int(event["controller"]) == 11 && int(event["start"]) == 8)
+                        recordedIds.insert(event["id"].toString());
+            }
+            if (recordedIds.size() != 2) return 106;
+            const auto& curves=project->performanceCurves[guitar];
+            if (std::none_of(curves.begin(),curves.end(),[](const auto& curve){return curve.control.number==11
+                    && !curve.points.empty() && curve.points.front().tick==8;}) || project->restoreNoteScore(beforePass).failed()) return 105;
             const auto& env = project->panAutomation.at("lead");
             if (project->contextAt(ostfstudio::TimelineLane::meter,153600) != "2/2"
                 || project->clock.bpmAt(153600) != 104 || project->clock.bpmAt(168960) != 116
@@ -353,7 +379,10 @@ static int checkGallery(const juce::File& directory) {
                     || old->pitchedNotes[1].empty() || !old->isGlobalNoteTrack(*old->chordVoicingTrack)) return 1;
             }
             const auto& voicing = project->pitchedNotes[index];
-            if (!project->isGlobalNoteTrack(index) || !project->isGlobalNoteTrack(0)
+            const bool copper = std::string_view(expected.file) == "copper-mile.ostfp";
+            const int melody = copper ? project->trackIds.indexOf("voice-track") : 0;
+            if (melody < 0 || !project->isGlobalNoteTrack(size_t(melody)) || (copper && project->isGlobalNoteTrack(0))
+                || !project->isGlobalNoteTrack(index)
                 || voicing.empty() || voicing.front().startTick != 0 || !voicing.front().velocity
                 || !juce::String(project->trackLanes[index].regions.front().label).containsAnyOf("ABCDEFG")
                 || project->addSessionClip(index, "Should not become a Core track", {{0, 120, 60, 80}})) return 1;
@@ -423,7 +452,7 @@ static int checkGallery(const juce::File& directory) {
                         || plugin.isObject() != (track == owner) || fromScore->savedMix->instruments[track].isObject() != (track == owner)) return 1;
                     if (track != owner) continue;
                 }
-                if (std::string_view(expected.file) == "paper-lantern-replies.ostfp" &&
+                if ((file == "paper-lantern-replies.ostfp" || file == "copper-mile.ostfp") &&
                     (project->trackIds[int(track)] == "voice-track" || project->trackIds[int(track)] == "backing"))
                     expectedInstrument = "OSTF Formant Singer";
                 if (plugin["format"] != "vst3" || plugin["name"].toString() != expectedInstrument || events.empty()
@@ -911,6 +940,12 @@ static int checkOstf52(const juce::File& fixtures) {
             const auto firstHz=hzAt(.30),lastHz=hzAt(.80);
             std::cout<<"Warped region: "<<length<<" frames, pitched / unchanged intervals: "<<firstHz<<" / "<<lastHz<<" Hz\n";
             if (std::abs(firstHz-base*std::exp2(3./12))>12 || std::abs(lastHz-base)>12) return 33;
+            AudioRegionPlayback original;
+            if (original.load(audible,project->clock,48000,96000,nullptr,true).failed()) return 41;
+            sound.clear();
+            original.mixInto(sound,length,original.wavStart,1.,48000,project->clock);
+            if (std::abs(hzAt(.30)-base)>12 || original.wavEnd!=play.wavEnd || original.wavStart!=play.wavStart
+                || audible.timing.pitches.size()!=1) return 42;
             auto info=project->songInformation();
             info.title="Edited score with original audio";
             if (project->applySongInformation(info).failed()) return 19;
