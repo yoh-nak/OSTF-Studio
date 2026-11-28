@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
         return result.wasOk() && song.baseHash == digest(source)
             && song.score["harmony"]["scales"].size() == juce::JSON::parse(edited)["harmony"]["scales"].size() ? 0 : 18;
     }
-    if (argc != 2) return 1;
+    if (argc != 3) return 1;
     Document doc;
     const auto input = juce::File(juce::String::fromUTF8(argv[1])).loadFileAsString();
     if (doc.load(input).failed() || catalog().size() != 24) return 2;
@@ -75,9 +75,11 @@ int main(int argc, char** argv) {
     if (workspace.exportForStudio(copy.getFile().getParentDirectory(),returned).failed()) return 19;
     juce::ScopeGuard cleanup([&]{returned.deleteFile();});
     if (!returned.getFileName().startsWith("studio-scales-"+digest(input)+"-") || returned.loadFileAsString()!=workspace.text) return 20;
-    for (const auto* version : {"5.0.0","5.1.0"}) {
-        auto source = original.clone();
-        source.getDynamicObject()->setProperty("version",version);
+    // Exercise local directions on a score authored for each pinned schema.
+    const auto legacy = juce::JSON::parse(juce::File(juce::String::fromUTF8(argv[2])));
+    if (legacy["version"].toString() != "5.0.0" || original["version"].toString() != "5.1.0") return 21;
+    for (const auto& fixture : {legacy, original}) {
+        auto source = fixture.clone();
         const auto fixed = juce::JSON::parse(R"({"id":"keep-direction","start":0,"duration":960,"type":"improvisation","parameters":{"pitchSource":{"type":"songScale"},"adherence":"preferred"}})");
         source["tracks"][0].getDynamicObject()->setProperty("directions",juce::Array<juce::var>{fixed});
         const auto start = juce::JSON::toString(source);

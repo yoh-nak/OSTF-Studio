@@ -485,9 +485,20 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     }
     transport_.enableChannelSpectra();
     auto* prefs = viewPreferences_.getUserSettings();
-    mixer_.setSpectrumMode(prefs->getBoolValue("mixerShowsSpectrum",false));
-    mixer_.spectrumModeChanged = [this](bool spectrum) {
-        viewPreferences_.getUserSettings()->setValue("mixerShowsSpectrum",spectrum);
+    auto channelMode=[&](const char* key,const char* legacy) {
+        const auto previous=prefs->getBoolValue(legacy,true) ? MeterSelector::Mode::spectrum : MeterSelector::Mode::vu;
+        return ostfstudio::console::channelAnalyzer(prefs->getIntValue(key,int(previous)));
+    };
+    mixer_.setChannelAnalyzer(channelMode("mixerAnalyzerMode","mixerShowsSpectrum"));
+    mixer_.analyzerChanged = [this](MeterSelector::Mode mode) {
+        viewPreferences_.getUserSettings()->setValue("mixerAnalyzerMode",int(mode));
+    };
+    mixer_.masterAnalyzer().configure(prefs->getIntValue("masterAnalyzerView",MasterAnalyzer::overview),
+                                      prefs->getIntValue("masterLoudnessReference",-18));
+    mixer_.masterAnalyzer().onSettings=[this](int view,int reference) {
+        auto* settings=viewPreferences_.getUserSettings();
+        settings->setValue("masterAnalyzerView",view);
+        settings->setValue("masterLoudnessReference",reference);
     };
     trackDisplayMode_.setTitle(TRANS("Track display mode"));
     trackDisplayMode_.addItem(TRANS("View: recording"),1);
@@ -499,9 +510,9 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     };
     addChildComponent(trackDisplayMode_);
     trackMeterMode_.setTitle(TRANS("Track meter mode"));
-    trackMeterMode_.setSpectrum(prefs->getBoolValue("trackShowsSpectrum",false));
-    trackMeterMode_.onChange = [this](bool spectrum) {
-        viewPreferences_.getUserSettings()->setValue("trackShowsSpectrum",spectrum);
+    trackMeterMode_.setMode(channelMode("trackAnalyzerMode","trackShowsSpectrum"));
+    trackMeterMode_.onChange = [this](MeterSelector::Mode mode) {
+        viewPreferences_.getUserSettings()->setValue("trackAnalyzerMode",int(mode));
         resized();
     };
     addChildComponent(trackMeterMode_);
@@ -3474,6 +3485,12 @@ void MainComponent::timerCallback() {
     nextMeterUpdate_ = now + 1.0 / meterRefreshHz_ - .003;
     const auto frame = transport_.takeMeters();
     for (std::size_t i = 0; i < std::min(trackControls_.size(), frame.tracks.size()); ++i) {
+        const auto owner=trackControls_[i]->outputTrack;
+        if (owner && *owner<frame.noteOnChannels.size()) {
+            const auto channels=frame.noteOnChannels[*owner];
+            trackControls_[i]->meter.updateNoteActivity(channels,now);
+            mixer_.updateNoteActivity(i,channels,now);
+        }
         trackControls_[i]->meter.updateVu(frame.vu[i]);
         trackControls_[i]->meter.updateRms(frame.rms[i]);
         trackControls_[i]->meter.update(frame.tracks[i], now);
@@ -3485,7 +3502,7 @@ void MainComponent::timerCallback() {
     if (mixer_.showingAnalysis() && transport_.readMasterSpectrum(bands)) mixer_.setSpectrum(bands);
     const auto mixerSlots = mixer_.visibleSpectrumSlots();
     auto slots = mixerSlots;
-    if (trackMeterMode_.isSpectrum() && rowOverlay_.isShowing()) {
+    if (trackMeterMode_.needsBands() && rowOverlay_.isShowing()) {
         for (size_t i=0; i<trackControls_.size(); ++i) {
             const auto& meter = trackControls_[i]->meter;
             if (meter.isShowing() && meter.getHeight()>=24 && meter.getWidth()>=220 &&
@@ -4803,7 +4820,7 @@ void MainComponent::updateInputMeters() {
         };
         const auto p = routed(levels.peaks);
         auto& meter=trackControls_[i]->recordingMeter;
-        if (trackMeterMode_.isSpectrum() && meter.isShowing() && meter.getBounds().intersects(rowOverlay_.getLocalBounds())) {
+        if (trackMeterMode_.needsBands() && meter.isShowing() && meter.getBounds().intersects(rowOverlay_.getLocalBounds())) {
             std::array<float,31> bands{};
             if (ch<0 || ch+width>64) meter.setBands(bands);
             else {
@@ -5751,6 +5768,11 @@ void MainComponent::updatePresetLabel(std::size_t index) {
     auto& strip = *trackControls_[index];
     juce::String label;
     const auto owner = strip.outputTrack.value_or(index);
+    const bool sharedMeter=strip.outputTrack && owner<project_->trackLanes.size() &&
+        !midiOutputs_.contains(project_->trackIds[int(index)]);
+    const auto audioOwner=sharedMeter ? juce::String::fromUTF8(project_->trackLanes[owner].label) : juce::String{};
+    strip.meter.setSharedDestination(audioOwner,strip.midiChannel);
+    mixer_.setMeterRoute(index,audioOwner,strip.midiChannel);
     const auto sharedButtonText = [&] {
         const auto& host = *trackControls_[owner];
         const auto name = host.instance ? host.instance->getName() : host.instrumentAssignment["name"].toString();
@@ -8897,7 +8919,7 @@ void MainComponent::resized() {
         groupHeight_.setBounds(heights.removeFromLeft(128));
         navigation.reduce(0, 2);
         trackDisplayMode_.setBounds(navigation.removeFromLeft(std::min(140,navigation.getWidth()/3)).reduced(1,0));
-        trackMeterMode_.setBounds(navigation.removeFromLeft(std::min(120,navigation.getWidth()/4)).reduced(1,0));
+        trackMeterMode_.setBounds(navigation.removeFromLeft(std::min(205,navigation.getWidth()/3)).reduced(1,0));
         arrangementZoomLabel_.setBounds(navigation.removeFromLeft(44));
         arrangementZoom_.setBounds(navigation.removeFromLeft(162));
         arrangementScroll_.setBounds(navigation.withTrimmedLeft(8).reduced(0, 3));
@@ -9039,8 +9061,8 @@ void MainComponent::resized() {
             const bool showInputLevel = audio && recordingView;
             strip.meter.setVisible(visible && !showInputLevel);
             strip.recordingMeter.setVisible(visible && showInputLevel);
-            strip.recordingMeter.setReadout(trackMeterMode_.isSpectrum(),TRANS("INPUT"));
-            strip.meter.setReadout(trackMeterMode_.isSpectrum(),TRANS("POST"));
+            strip.recordingMeter.setReadout(trackMeterMode_.selected(),TRANS("INPUT"));
+            strip.meter.setReadout(trackMeterMode_.selected(),TRANS("POST"));
             strip.inputGain.setVisible(visible && showInputLevel && !strip.size.compact());
             strip.input.setVisible(visible && canArm && recordingView);
             if (visible && canArm) strip.input.setButtonText(strip.size.expanded() ? strip.input.getProperties()["routeLabel"].toString() : "IN");

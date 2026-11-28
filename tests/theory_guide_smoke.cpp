@@ -284,13 +284,31 @@ int checkTheoryGuide(const juce::File& demo) {
             || main.findColour(ostfstudio::console::LookAndFeel::accentColourId) != juce::Colour(finish.accent)) return 47;
     }
     const auto preview = juce::SystemStats::getEnvironmentVariable("OSTF_CONSOLE_MIXER_PNG", {});
-    if (preview.isNotEmpty()) {
+    {
         MixerPanel mixer;
         mixer.setLookAndFeel(&main.getLookAndFeel());
         mixer.setTracks(*project);
         if (project->savedMix) mixer.restore(*project->savedMix);
         while (mixer.returnCount() < ostfstudio::maxMixerReturns) mixer.addReturn();
         mixer.setSize(2260, 680);
+        auto module=mixer.channelModule(keys,[]{return true;},[]{});
+        module->setLookAndFeel(&main.getLookAndFeel());
+        juce::Viewport* sendView=nullptr;
+        for (auto* c:module->getChildren()) if (auto* vp=dynamic_cast<juce::Viewport*>(c)) sendView=vp;
+        if (!sendView || !sendView->getViewedComponent()) return 170;
+        auto& rack=*sendView->getViewedComponent();
+        if (rack.getNumChildComponents()!=8) return 171;
+        juce::RectangleList<int> occupied;
+        for (int i=0;i<8;++i) {
+            auto* cell=rack.getChildComponent(i);
+            if (!sendView->getViewArea().contains(cell->getBounds()) || occupied.intersectsRectangle(cell->getBounds())) return 172;
+            occupied.add(cell->getBounds());
+            juce::Slider* control=nullptr;
+            for (auto* child:cell->getChildren()) if (auto* knob=dynamic_cast<juce::Slider*>(child)) control=knob;
+            if (!control || control->getHeight()<32) return 173;
+            control->setValue(8.*(i+1),juce::sendNotificationSync);
+            if (std::abs(mixer.channel(keys).returnSends[size_t(i)]-.08*(i+1))>.0001) return 174;
+        }
         ostfstudio::MeterFrame signal;
         signal.master.vu = {.78f,1.10f};
         signal.master.levels.momentary = -16.2;
@@ -298,6 +316,7 @@ int checkTheoryGuide(const juce::File& demo) {
         signal.master.levels.integrated = -18.6;
         signal.master.levels.rms = {.16f,.18f};
         signal.master.levels.peak = {.64f,.78f};
+        signal.master.levels.currentTruePeak = {.66f,.80f};
         signal.master.levels.maxTruePeak = {.83f,.86f};
         signal.master.levels.correlation = .72;
         signal.master.levels.hasCorrelation = true;
@@ -317,10 +336,42 @@ int checkTheoryGuide(const juce::File& demo) {
         mixer.updateMeters(signal, 1.);
         signal.outputs[0] = {.09f, .14f};
         mixer.updateMeters(signal, 1.65);
-        juce::FileOutputStream out{juce::File(preview)};
-        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
-            || !juce::PNGImageFormat().writeImageToStream(mixer.createComponentSnapshot(mixer.getLocalBounds(), true, 1.25f), out))
-            return 48;
+        auto capture=[](juce::Component& c,const juce::String& path) {
+            if(path.isEmpty()) return true;
+            juce::FileOutputStream out{juce::File(path)};
+            return out.openedOk() && out.setPosition(0) && out.truncate().wasOk()
+                && juce::PNGImageFormat().writeImageToStream(c.createComponentSnapshot(c.getLocalBounds(),true,1.25f),out);
+        };
+        auto& master=mixer.masterAnalyzer();
+        if (master.view()!=MasterAnalyzer::overview || !master.needsBands()) return 175;
+        mixer.setChannelAnalyzer(MeterSelector::Mode::vu);
+        if (!master.needsBands() || !capture(mixer,preview)) return 176;
+        master.configure(MasterAnalyzer::frequency,-23);
+        for (int t=0;t<105;++t) {
+            auto measured=spectrum;
+            for(size_t k=0;k<measured.size();++k) measured[k]*=float(.55+.44*std::cos(.11*t+.47*k));
+            mixer.setSpectrum(measured);
+        }
+        auto file=[](const char* key){return juce::SystemStats::getEnvironmentVariable(key,{});};
+        if (!capture(master,file("OSTF_MASTER_SPECTRUM_PNG")) || !capture(*module,file("OSTF_SENDS_8_PNG"))) return 177;
+        auto* freeze=dynamic_cast<juce::Button*>(master.findChildWithID("master-analysis-freeze"));
+        if (!freeze) return 178;
+        freeze->setToggleState(true,juce::sendNotificationSync);
+        if (master.needsBands()) return 179;
+        auto before=master.createComponentSnapshot(master.getLocalBounds());
+        mixer.setSpectrum({}); mixer.updateMeters({},2.);
+        auto after=master.createComponentSnapshot(master.getLocalBounds());
+        for (int y=32;y<before.getHeight();++y) for(int x=0;x<before.getWidth();++x)
+            if(before.getPixelAt(x,y)!=after.getPixelAt(x,y)) return 180;
+        freeze->setToggleState(false,juce::sendNotificationSync);
+        auto* pages=dynamic_cast<juce::ComboBox*>(master.findChildWithID("master-analysis-view"));
+        if (!pages) return 181;
+        pages->setSelectedId(MasterAnalyzer::loudness,juce::sendNotificationSync);
+        if(master.needsBands() || master.reference()!=-23) return 182;
+        mixer.updateMeters(signal,2.5);
+        if (!capture(master,file("OSTF_MASTER_LOUDNESS_PNG"))) return 183;
+        pages->setSelectedId(MasterAnalyzer::stereo,juce::sendNotificationSync);
+        if (!capture(master,file("OSTF_MASTER_STEREO_PNG"))) return 184;
     }
     if (!set("Show Theory Guide", false)) return 16;
     colours->setSelectedId(2, juce::sendNotificationSync);

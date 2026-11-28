@@ -516,7 +516,18 @@ int checkNotation(const juce::File& fixture, const juce::File& dir) {
             editor.mouseExit(move);
             if (editor.getTooltip().contains(" Hz")) return 128;
             editor.createComponentSnapshot(editor.getLocalBounds());
-            const juce::Point<float> note{300,169},up{300,154};
+            // Locate the editable note under the cursor. Pitch rows resize with the editor and pitch range.
+            juce::Range<int> noteRow;
+            for (int y = int(point.y); y < editor.getHeight(); ++y) {
+                editor.mouseMove(move.withNewPosition(juce::Point<float>{point.x, float(y)}));
+                if (editor.getMouseCursor() == juce::MouseCursor::DraggingHandCursor) {
+                    if (noteRow.isEmpty()) noteRow = {y, y + 1};
+                    else noteRow.setEnd(y + 1);
+                } else if (!noteRow.isEmpty()) break;
+            }
+            if (noteRow.isEmpty()) return 130;
+            const juce::Point<float> note{point.x, 0.5f * float(noteRow.getStart() + noteRow.getEnd())};
+            const auto up = note.translated(0.f, -float(noteRow.getLength() + 1));
             const juce::MouseEvent down{move.source,note,juce::ModifierKeys::leftButtonModifier,0,0,0,0,0,&editor,&editor,now,note,now,1,false};
             const juce::MouseEvent drag{move.source,up,juce::ModifierKeys::leftButtonModifier,0,0,0,0,0,&editor,&editor,now,note,now,1,true};
             ostfstudio::ClipTiming changed;

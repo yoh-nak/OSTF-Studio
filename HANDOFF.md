@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Shared GM metering, master analysis and eight sends
+
+Branch `codex/ostf-tools-design`. Open `Demo Songs/blue-hour-waltz-shared-gm.ostfp` and play from bar 9. Ride and Brushes sends channel 10 note-ons to the GM instance on Acoustic Piano Comp. The sender indicates MIDI activity and names the audio return. The owner meters the combined stereo output. The Room return meters its own send mix.
+
+The arrangement and mixer remember their channel views independently and default to Spectrum. Master Overview, Spectrum, Loudness and Stereo image are separate from both. The master reference and page use local preferences. The spectral peak trace can be cleared, and Freeze pauses visible measurements. Audio capture and project serialization use the existing interfaces. With eight returns the compact mixer has two rows of four send controls. The regular channel strip has four rows of two.
+
+The geometry, independent analyzer pages and freeze checks are in `ostf_studio_theory_guide`. The shared-instrument delivery mask is exercised by `ostf_studio_transport`. The shared GM fixture is covered by `ostf_studio_cc_demo`; `ostf_studio_pitch_demo` also compares audio samples while toggling the analyzer tap. See the English and Japanese user manuals for screenshots. The written-notation UI regression locates the editable pitch row through the cursor before dragging it up one semitone, so it follows the editor’s current row height.
+
+Windows x64 Release verification: all 75 registered CTests passed across the run and targeted retries. Recompiling the UI dependencies resolved a mixed-object crash in the track-view test. The Scale Editor regression uses the genuine 5.0.0 Lantern Walk and 5.1.0 Paper Lantern Replies fixtures. Both illustrated guides and links across 26 guides passed the repository checker. The Windows portable at `dist/master-analysis-windows/Portable` contains 58 VST3s and nine demos. Its executable opened the packaged shared-GM demo and its Studio VST3 passed the external-host test. SHA-256 executable `8c1812990aaa5231bead8de9afb4c37c3f01620947be602aed7446cdd001188d`, Studio VST3 binary `f98257f1ac0b8c2b03a7297c53856bbf7af7ce59216cf17942bbfc48cb74475a`. macOS builds and physical audio-device listening were not exercised in this run.
+
 ## 2026-11-29 — Independent meters and editable audio notes
 
 Branch `codex/ostf-tools-design`. The arrangement footer and the mixer each have direct VU / Spectrum buttons. The track View setting chooses the tap for recording or mixing. In expanded mix headers the overlay and mixer buttons share the control row, leaving the full lower row for metering. The popup is the full mixer's channel strip configured for routing, sends, pan and fader.

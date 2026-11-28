@@ -209,6 +209,8 @@ bool checkPerformanceAudio() {
         const std::array<PreviewTransport::TrackSetup, 2> parts{{{{}, &rack, 1}, {0, &unusedLocal, 2}}};
         if (playback.preparePlayback(shared, parts, {}, 960, 96).failed()) return false;
         playback.renderBlock(audio.getArrayOfWritePointers(), 2, 96);
+        const auto meters=playback.takeMeters();
+        if (meters.noteOnChannels[0]!=3 || meters.noteOnChannels[1]!=0 || playback.takeMeters().noteOnChannels[0]!=0) return false;
         bool piano = false, bass = false, patch = false, ownerPatch = false;
         for (const auto entry : rack.received) {
             const auto message = entry.getMessage();

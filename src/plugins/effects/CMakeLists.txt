@@ -221,7 +221,9 @@ target_link_libraries(ostf_console_editor_tests PRIVATE ostf_effect_dsp juce::ju
 add_test(NAME ostf_console_editor_tests COMMAND ostf_console_editor_tests)
 add_executable(ostf_scale_editor_tests ../../../tests/scale_editor_tests.cpp)
 target_link_libraries(ostf_scale_editor_tests PRIVATE ostf_scale_document ostf_effect_dsp juce::juce_recommended_config_flags)
-add_test(NAME ostf_scale_editor_tests COMMAND ostf_scale_editor_tests "${PROJECT_SOURCE_DIR}/examples/demo-songs/paper-lantern-replies.ostf")
+add_test(NAME ostf_scale_editor_tests COMMAND ostf_scale_editor_tests
+    "${PROJECT_SOURCE_DIR}/examples/demo-songs/paper-lantern-replies.ostf"
+    "${PROJECT_SOURCE_DIR}/examples/score-interchange/lantern-walk-from-pdf.ostf")
 set(stock_names "${stock_names}" PARENT_SCOPE)
 add_executable(ostf_reverb_export_tests ../../../tests/reverb_export_tests.cpp ../../ui/AudioExport.cpp)
 target_compile_definitions(ostf_reverb_export_tests PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)

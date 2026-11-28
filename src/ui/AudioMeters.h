@@ -59,6 +59,7 @@ struct MixerVuLevels {
 };
 struct MeterFrame : MixerVuLevels {
     MasterReadout master;
+    std::array<unsigned,16> noteOnChannels{}; // Bits 0..15 on each instrument input since the last UI read.
     std::array<StereoPeak, 16> tracks{};
     std::array<StereoPeak, mixerOutputCapacity> outputs{};
     StereoPeak cue{};

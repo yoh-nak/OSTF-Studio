@@ -22,7 +22,7 @@ The release includes the standalone workstation and 41 VST3s. On Windows x64, ch
 
 ## In the development build
 
-In **Copper Mile**, click the headphones on a guitar take to loop it with the band. Click again to stop. Use **Adopt take** to keep that performance. Each expanded track has an **Overlay** selector for MIDI expression and mixer levels. Choose recording or mixing to monitor the input or output. Click **VU / Spectrum** beside that switch or above the mixer strips. In the audio piano roll, drag either end of a note to stretch it, or separate the phrase into note regions to leave rests and layer voices. [Audio editing guide](docs/manual/en.md#practice-pitch)
+In **Copper Mile**, click the headphones on a guitar take to loop it with the band. Click again to stop. Use **Adopt take** to keep that performance. Each expanded track has an **Overlay** selector for MIDI expression and mixer levels. Choose recording or mixing to monitor the input or output. The channel display opens on **Spectrum** with **VU** and **Spectrogram** alongside it. The master has its own spectrum, loudness and stereo views. Shared-instrument MIDI tracks identify the channel carrying their audio. In the audio piano roll, drag either end of a note to stretch it, or separate the phrase into note regions to leave rests and layer voices. [Audio editing guide](docs/manual/en.md#practice-pitch)
 
 Select **Lead Vocal** in *Paper Lantern Replies* and turn on **Overlay vocal parts** in the piano roll to see how the backing line moves against the melody. **Enter pronunciation** lets you type one note at a time. [Vocal editing guide](docs/manual/en.md#edit-a-vocal-line-against-another-part)
 

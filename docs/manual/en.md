@@ -15,11 +15,21 @@ Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show t
 
 ## Choose the meters while recording or mixing
 
-Choose **View: recording** to meter the audio input after trim, or **View: mixing** to meter the channel after its fader. Next to that selector, click **VU** for the analogue needles or **Spectrum** for the 31-band frequency display. Stereo peak bars, peak hold, clipping and the numeric RMS reading remain available in both views. MIDI recording shows input activity and meters the instrument output.
+Choose **View: recording** to meter the audio input after trim, or **View: mixing** to meter the output after the track fader. **Spectrum** opens by default. Choose **Spectrogram** to see how the frequency balance changes over time, or **VU** for analogue needles. The peak bars show brief transients in all three views. The arrangement and mixer remember their choices separately.
 
-Use **VU / Spectrum** at the upper left of the mixer to change its channel displays independently. These switches affect the display only. The track mixer button opens a compact version of the same channel strip, with the output route, pan, return sends and vertical fader.
+In **Blue Hour Waltz (Shared GM)**, seven MIDI parts drive one instrument. On **Ride and Brushes**, the lamp beside **MIDI Ch 10** flashes on a note-on, and the arrow points to **Acoustic Piano Comp**, where the combined stereo output is metered. Start at bar 9 to hear the drums enter. The **Room** return shows the audio it receives from sends. To see the audio spectrum of each instrument separately, open [Blue Hour Waltz with individual instruments](../../examples/demo-songs/blue-hour-waltz.ostfp).
 
-![Track mixer controls for output, vertical fader, pan and return send](../images/track-mixer-module.png)
+Open the mixer button on a track for its output, pan, sends and fader. With eight returns the popup fits all eight send controls in two rows.
+
+![All eight return sends in the compact channel strip](../images/eight-sends.png)
+
+### Read the master
+
+Use the selector inside the master strip to change its display independently of the other channels. **Overview** brings the readings together. **Spectrum** shows the current balance and its peak-hold trace above a scrolling spectrogram. The newest readings enter at the bottom. **Loudness** shows momentary, short-term and integrated LUFS and the last minute of short-term readings. Pick a reference to see how far the integrated level is from it. **Stereo** shows phase, left/right waveforms and mid/side levels. Freeze holds the display while playback continues.
+
+![Master spectrum, peak hold and frequency history with a test signal](../images/master-spectrum.png)
+![Master loudness history and reference with a test signal](../images/master-loudness.png)
+![Master stereo display with a test signal](../images/master-stereo.png)
 
 ## Edit recorded MIDI expression
 

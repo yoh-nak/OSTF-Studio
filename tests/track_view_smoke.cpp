@@ -2681,9 +2681,9 @@ int checkTrackView(const juce::File& fixture) {
     auto* vu=dynamic_cast<juce::Button*>(meterMode->getChildComponent(0));
     if (!spectrum || !vu) return 430;
     spectrum->onClick();
-    if (!meterMode->isSpectrum() || display->getSelectedId()!=1) return 431;
+    if (meterMode->selected()!=MeterSelector::Mode::spectrum || display->getSelectedId()!=1) return 431;
     vu->onClick();
-    if (meterMode->isSpectrum()) return 431;
+    if (meterMode->selected()!=MeterSelector::Mode::vu) return 431;
     if (!click("Add melody track")) return 91;
     auto* melody = findControl<TrackRowSize>(main, tracks->getText() + " " + TRANS("track height"));
     if (!melody || melody->height() != 100) return 92;

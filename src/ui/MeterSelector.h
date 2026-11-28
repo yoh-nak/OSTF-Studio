@@ -1,32 +1,40 @@
 #pragma once
-#include <juce_gui_basics/juce_gui_basics.h>
+#include "ui/AnalyzerViews.h"
 
 class MeterSelector final : public juce::Component {
 public:
+    using Mode=ostfstudio::console::ChannelAnalyzer;
     MeterSelector() {
-        vu.setConnectedEdges(juce::Button::ConnectedOnRight);
-        spectrum.setConnectedEdges(juce::Button::ConnectedOnLeft);
-        for (auto* button : {&vu, &spectrum}) {
+        for (auto* button : {&vu,&spectrum,&history}) {
             addAndMakeVisible(button);
-            button->setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff23675e));
-            button->onClick = [this, button] {
-                setSpectrum(button == &spectrum);
-                if (onChange) onChange(isSpectrum());
+            button->setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xff23675e));
+            button->onClick=[this,button] {
+                setMode(button==&vu ? Mode::vu : button==&spectrum ? Mode::spectrum : Mode::spectrogram);
+                if (onChange) onChange(mode);
             };
         }
-        setSpectrum(false);
+        vu.setConnectedEdges(juce::Button::ConnectedOnRight);
+        spectrum.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+        history.setConnectedEdges(juce::Button::ConnectedOnLeft);
+        history.setTooltip(TRANS("Spectrogram: newest frequencies at the bottom"));
+        setMode(Mode::spectrum);
     }
-    bool isSpectrum() const { return spectrum.getToggleState(); }
-    void setSpectrum(bool enabled) {
-        vu.setToggleState(!enabled, juce::dontSendNotification);
-        spectrum.setToggleState(enabled, juce::dontSendNotification);
+    Mode selected() const { return mode; }
+    bool needsBands() const { return mode!=Mode::vu; }
+    void setMode(Mode selected) {
+        mode=selected;
+        vu.setToggleState(mode==Mode::vu,juce::dontSendNotification);
+        spectrum.setToggleState(mode==Mode::spectrum,juce::dontSendNotification);
+        history.setToggleState(mode==Mode::spectrogram,juce::dontSendNotification);
     }
     void resized() override {
-        auto area = getLocalBounds();
-        vu.setBounds(area.removeFromLeft(area.getWidth()/3));
-        spectrum.setBounds(area);
+        auto area=getLocalBounds();
+        vu.setBounds(area.removeFromLeft(area.getWidth()/5));
+        spectrum.setBounds(area.removeFromLeft(area.getWidth()/2));
+        history.setBounds(area);
     }
-    std::function<void(bool)> onChange;
+    std::function<void(Mode)> onChange;
 private:
-    juce::TextButton vu{"VU"}, spectrum{TRANS("Spectrum")};
+    Mode mode=Mode::spectrum;
+    juce::TextButton vu{"VU"},spectrum{TRANS("Spectrum")},history{TRANS("Spectrogram")};
 };

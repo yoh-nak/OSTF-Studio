@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/ConsoleMeterFace.h"
+#include "ui/AnalyzerViews.h"
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -33,13 +34,14 @@ public:
         }
         if (changed) repaint();
     }
-    void setReadout(bool spectrum, const juce::String& source) {
-        if (showBands_ != spectrum || sourceLabel_ != source) {
-            showBands_ = spectrum; sourceLabel_ = source; repaint();
+    void setReadout(ostfstudio::console::ChannelAnalyzer mode, const juce::String& source) {
+        if (mode_ != mode || sourceLabel_ != source) {
+            history_.clear(); bands_={}; mode_ = mode; sourceLabel_ = source; repaint();
         }
     }
     void setBands(const std::array<float,31>& bands) {
-        if (bands_ != bands) { bands_ = bands; repaint(); }
+        if (mode_==ostfstudio::console::ChannelAnalyzer::spectrogram) history_.push(bands);
+        if (bands_ != bands || mode_==ostfstudio::console::ChannelAnalyzer::spectrogram) { bands_ = bands; repaint(); }
     }
     void updateRms(ostfstudio::StereoPeak rms) {
         if (rms_ != rms) { rms_ = rms; if (isShowing()) repaint(); }
@@ -49,8 +51,35 @@ public:
     }
     ostfstudio::StereoPeak vu() const { return vu_; }
     ostfstudio::StereoPeak peak() const { return peak_; }
+    bool setSharedDestination(const juce::String& owner,int channel) {
+        if (owner==audioOwner_ && channel==midiChannel_) return false;
+        audioOwner_=owner; midiChannel_=channel; lit_=false; litUntil_=0; repaint();
+        return true;
+    }
+    bool updateNoteActivity(unsigned noteOns,double now) {
+        if (audioOwner_.isEmpty() || midiChannel_<1 || midiChannel_>16) return false;
+        if (noteOns & (1u<<(midiChannel_-1))) litUntil_=now+.18;
+        const bool lit=now<litUntil_;
+        if (lit_==lit) return false;
+        lit_=lit; repaint(); return true;
+    }
+    bool drawSharedDestination(juce::Graphics& g,juce::Rectangle<float> box) const {
+        if (audioOwner_.isEmpty() || std::max(peak_[0],peak_[1])>.0000631f) return false;
+        ostfstudio::console::drawLcd(g,box.toNearestInt());
+        auto area=box.reduced(6,3);
+        auto head=area.removeFromTop(area.getHeight()*.5f);
+        auto light=head.removeFromLeft(13);
+        g.setColour(lit_?juce::Colour(0xffffc476):juce::Colour(0xff486168));
+        g.fillEllipse(light.withSizeKeepingCentre(6,6));
+        g.setColour(juce::Colour(0xffb6cbd1));g.setFont(juce::FontOptions(11.f,juce::Font::bold));
+        g.drawText("MIDI   Ch "+juce::String(midiChannel_),head,juce::Justification::centredLeft);
+        g.setColour(ostfstudio::console::lcdInk);
+        g.drawText(juce::String::charToString(0x2192)+" "+audioOwner_,area,juce::Justification::centredLeft);
+        return true;
+    }
     void clear() {
-        vu_ = {}; peak_ = {}; rms_ = {}; bands_ = {};
+        lit_=false; litUntil_=0;
+        vu_ = {}; peak_ = {}; rms_ = {}; bands_ = {}; history_.clear();
         levels_.fill(floorDb);
         held_.fill(floorDb);
         holdUntil_.fill(0.);
@@ -65,10 +94,13 @@ public:
             g.fillRoundedRectangle(bars,3.f);
             bars.reduce(4.f,2.f);
         }
-        if ((showVu_ || showBands_) && !vertical_ && bars.getWidth() >= 220 && bars.getHeight() >= 24) {
+        if ((showVu_ || sourceLabel_.isNotEmpty()) && !vertical_ && bars.getWidth() >= 220 && bars.getHeight() >= 24) {
             auto needles = bars.removeFromRight(std::min(bars.getWidth()*.42f, bars.getHeight()*4.f));
-            if (showBands_) ostfstudio::console::drawBandMeter(g, needles, bands_);
-            else ostfstudio::console::drawChannelVu(g, needles, vu_, 2, "VU");
+            if (!drawSharedDestination(g,needles)) {
+                if (mode_==ostfstudio::console::ChannelAnalyzer::spectrogram) history_.draw(g,needles);
+                else if (mode_==ostfstudio::console::ChannelAnalyzer::spectrum) ostfstudio::console::drawSpectrumPlot(g,needles,bands_);
+                else ostfstudio::console::drawChannelVu(g, needles, vu_, 2, "VU");
+            }
             bars.removeFromRight(5);
         }
         if (!vertical_ && sourceLabel_.isNotEmpty() && bars.getWidth() >= 210 && bars.getHeight() >= 29) {
@@ -135,8 +167,13 @@ public:
     }
 private:
     static constexpr float floorDb = -60.0f;
-    bool showVu_ = false, showBands_ = false;
-    juce::String sourceLabel_;
+    bool showVu_ = false;
+    ostfstudio::console::ChannelAnalyzer mode_=ostfstudio::console::ChannelAnalyzer::vu;
+    ostfstudio::console::SpectralHistory history_;
+    juce::String sourceLabel_, audioOwner_;
+    int midiChannel_=0;
+    bool lit_=false;
+    double litUntil_=0.;
     std::array<float,31> bands_{};
     ostfstudio::StereoPeak rms_{};
     ostfstudio::StereoPeak vu_{}, peak_{};

@@ -1,5 +1,6 @@
 #pragma once
 #include "ui/MeterSelector.h"
+#include "ui/MasterAnalyzer.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "core/MixerState.h"
@@ -25,6 +26,8 @@ public:
     void resized() override;
     void updateMeters(const ostfstudio::MeterFrame& frame, double now);
     void clearMeters();
+    void setMeterRoute(size_t track,const juce::String& owner,int channel);
+    void updateNoteActivity(size_t track,unsigned channels,double now);
     static ViewButton::Icon trackIcon(const ostfstudio::OstfpPreview&,size_t);
     void setTrackColour(size_t i, juce::Colour colour) {
         if (i < strips_.size() && strips_[i]->colour != colour) { strips_[i]->colour = colour; strips_[i]->repaint(); }
@@ -56,10 +59,11 @@ public:
     void setHardwareOutputLabels(juce::String master, juce::String cue, bool cueActive);
     bool showingAnalysis() const;
     void setSpectrum(const std::array<float,31>& bands);
-    void setSpectrumMode(bool enabled);
+    void setChannelAnalyzer(MeterSelector::Mode);
+    MasterAnalyzer& masterAnalyzer() { return masterAnalyzer_; }
     std::unique_ptr<juce::Component> channelModule(size_t index, std::function<bool()> valid,
                                                     std::function<void()> overlay);
-    std::function<void(bool)> spectrumModeChanged;
+    std::function<void(MeterSelector::Mode)> analyzerChanged;
     std::uint64_t visibleSpectrumSlots() const;
     void setChannelBands(size_t slot, const std::array<float,31>& bands);
     void setRecordState(std::size_t track, bool armed, bool enabled);
@@ -134,9 +138,11 @@ private:
         std::function<void(int)> openSlot;
         void updatePluginButtons();
         std::array<float,31> bands{};
-        bool isMaster = false, spectrumMode = false, compactModule = false;
+        bool isMaster = false, compactModule = false;
+        MeterSelector::Mode analyzerMode=MeterSelector::Mode::spectrum;
+        ostfstudio::console::SpectralHistory history;
+        MasterAnalyzer* masterDisplay=nullptr;
         juce::TextButton overlay{TRANS("Overlay")};
-        ostfstudio::MasterReadout analysis;
         void mouseDown(const juce::MouseEvent& event) override {
             if (event.mods.isPopupMenu() && contextMenu) contextMenu();
         }
@@ -152,6 +158,7 @@ private:
     bool listeningOnMain_ = false;
 
     MeterSelector meterMode_;
+    MasterAnalyzer masterAnalyzer_;
     juce::Label caption_ {"", ""};
     juce::TextButton addBusButton_ {TRANS("+ Bus")};
     juce::TextButton addReturnButton_ {TRANS("+ Return")};
