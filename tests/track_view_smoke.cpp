@@ -688,12 +688,28 @@ private:
         if (types.size() != 1) return 1;
         auto& chain = studio.effectChain(true, 0);
         juce::String error;
+        chain.slots.reserve(2);
         auto& slot = chain.slots.emplace_back();
         slot.effect = studio.pluginFormats_.createPluginInstance(*types[0], 48000, 256, error);
         if (!slot.effect) return 2;
+        const auto capture=juce::SystemStats::getEnvironmentVariable("OSTF_EFFECT_RACK_PNG",{});
+        if (capture.isNotEmpty()) {
+            juce::OwnedArray<juce::PluginDescription> others;
+            studio.pluginFormats_.getFormat(0)->findAllTypesForFile(others,file.getSiblingFile("OSTF Compressor.vst3").getFullPathName());
+            if (others.size()!=1) return 6;
+            auto& second=chain.slots.emplace_back();
+            second.effect=studio.pluginFormats_.createPluginInstance(*others[0],48000,256,error);
+            if (!second.effect) return 7;
+        }
         studio.showEffects(true, 0);
         auto* box = dynamic_cast<juce::CallOutBox*>(juce::Component::getCurrentlyModalComponent());
         if (!box || !box->getChildComponent(0)) return 3;
+        if (capture.isNotEmpty()) {
+            auto& panel=*box->getChildComponent(0);
+            juce::MemoryOutputStream png;
+            if (!juce::PNGImageFormat{}.writeImageToStream(panel.createComponentSnapshot(panel.getLocalBounds()),png) ||
+                !juce::File(capture).replaceWithData(png.getData(),png.getDataSize())) return 8;
+        }
         for (auto* child : box->getChildComponent(0)->getChildren()) {
             auto* edit = dynamic_cast<juce::TextButton*>(child);
             if (!edit || edit->getButtonText() != TRANS("Edit") || !edit->isShowing()) continue;
@@ -1073,6 +1089,32 @@ private:
             row.toolSlots.pop_back();
             if (quantize || arp || legato) studio.undoPianoEdit(false);
         }
+        auto range=typeFor("OSTF Velocity Range");
+        if (!range) return 280;
+        studio.addTool(0,*range);
+        if (row.toolSlots.size()!=3 || !row.toolSlots.back()->sectionRequest) return 281;
+        {
+            auto& tool=*row.toolSlots.back();
+            auto quiet=grid.notes.front(), loud=grid.notes.back();
+            quiet.velocity=30; loud.velocity=125;
+            studio.applyNoteGesture({{ostfstudio::NoteEdit::change,quiet},{ostfstudio::NoteEdit::change,loud}});
+            grid.selection={grid.notes.front().id,grid.notes.back().id};
+            const auto beforeRange=studio.project_->sourceScore;
+            auto request=juce::JSON::parse(R"({"action":"previewVelocityProposal"})");
+            auto preview=tool.sectionRequest(request);
+            if (int(preview["count"])!=2 || beforeRange!=studio.project_->sourceScore) return 282;
+            request.getDynamicObject()->setProperty("action","applyVelocityProposal");
+            request.getDynamicObject()->setProperty("stamp",preview["stamp"]);
+            grid.selection={grid.notes.front().id};
+            if (!tool.sectionRequest(request).hasProperty("error") || beforeRange!=studio.project_->sourceScore) return 283;
+            grid.selection={grid.notes.front().id,grid.notes.back().id};
+            if (tool.sectionRequest(request).hasProperty("error")) return 284;
+            if (grid.notes.front().velocity!=48 || grid.notes.back().velocity!=112) return 285;
+            studio.undoPianoEdit(false);
+            if (studio.project_->sourceScore!=beforeRange) return 286;
+            studio.undoPianoEdit(false);
+        }
+        row.toolSlots.pop_back();
         auto splitter=typeFor("OSTF Note Split");
         if (!splitter) return 120;
         studio.addTool(0,*splitter);

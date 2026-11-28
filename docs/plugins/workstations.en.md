@@ -121,6 +121,8 @@ Turn **Tone** to move the highlighted reference waveform through the table. Comp
 
 ## Drum Machine
 
+Click a voice pad to audition it. The same pad lights on the matching MIDI note number. Choose a kit in the header and use the output fader to match levels.
+
 A drum instrument that maps MIDI notes to percussion voices. Play the same beat with **Studio Kit** and **Tight Machine** to compare the length and tone of the hits.
 
 ![Drum Machine showing Studio Kit preset and level fader](../images/plugins/drum-machine.png)
@@ -161,6 +163,8 @@ Choose **GM → GM 001 Acoustic Grand Piano**. Play a three-note chord, hold the
 
 ## OSTF Chord Trigger
 
+The chord choices also include suspended second, diminished and augmented triads.
+
 **Windows development preview**
 
 Select the root notes in the piano roll, open Chord Trigger from the track wrench and choose Major, Minor, Sus4, 7, Maj7 or m7. Set an inversion, check the additional pitches, then press **Apply**. The roots retain their timing and velocity. Existing pitches at the same onset are skipped.
@@ -168,6 +172,8 @@ Select the root notes in the piano roll, open Chord Trigger from the track wrenc
 ![OSTF Chord Trigger](../images/plugins/ostf-chord-trigger.png)
 
 ## OSTF Rhythm Generator
+
+Use Rotate to shift the hits and first accent around the bar while retaining the pulse count.
 
 **Windows development preview**
 
@@ -198,6 +204,12 @@ Select **GM / Core → GM 017 Drawbar Organ**. Pull the 16-foot and 8-foot drawb
 Select simultaneous notes in one clip. Choose Up, Down or Up / Down, set the number of steps per quarter and the gate, then press Apply. The pattern repeats until the shortest selected note ends. Chords too short for one pass and chords with lyrics are skipped.
 
 ![OSTF Arpeggiator](../images/plugins/ostf-arpeggiator.png)
+
+## OSTF Velocity Range
+
+**Windows development preview** · Select notes in the piano roll and open this tool from the track wrench. Read the selection, set the floor and ceiling, and check how many notes will change. Quiet notes rise to the floor, loud notes fall to the ceiling, and notes in between keep their original dynamics. Both limits can meet at one fixed velocity. Notes with inherited velocity keep that inheritance.
+
+![OSTF Velocity Range](../images/plugins/ostf-velocity-range.png)
 
 ## OSTF Legato
 

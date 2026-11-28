@@ -22,7 +22,9 @@ The release includes the standalone workstation and 41 VST3s. Choose Portable to
 
 ## In the development build
 
-The illustrated manual shows how to open a track’s wrench, reshape selected notes and audition a variation while keeping the original take. The gallery covers all 54 devices in the Windows development build. Use the track wrench to generate a bar of rhythm, turn roots into chords, quantize a performance or arpeggiate a held chord. Use Legato in the piano roll to connect a phrase. [Try the ORGAN drawbars](docs/plugins/workstations.en.md#super-knobber-organ). Set section dynamics and fine-tune a single bar in Velocity Shaper, or play the 119 factory sounds in [SUPER KNOBBER PIANO](docs/plugins/workstations.en.md#super-knobber-piano). [Try the track tools](docs/manual/en.md#track-tools) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+The illustrated manual shows how to open a track’s wrench, reshape selected notes and audition a variation while keeping the original take. The gallery covers all 55 devices in the Windows development build. Use the track wrench to generate a bar of rhythm, turn roots into chords, quantize a performance or arpeggiate a held chord. Use Legato in the piano roll to connect a phrase. [Try the ORGAN drawbars](docs/plugins/workstations.en.md#super-knobber-organ). Set section dynamics and fine-tune a single bar in Velocity Shaper, or play the 119 factory sounds in [SUPER KNOBBER PIANO](docs/plugins/workstations.en.md#super-knobber-piano). [Try the track tools](docs/manual/en.md#track-tools) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+
+The Windows development build adds a rack-style FX chain, 12 playable Drum Machine pads and [Velocity Range](docs/plugins/workstations.en.md#ostf-velocity-range) for limiting the dynamics of selected notes.
 
 ## Feedback
 

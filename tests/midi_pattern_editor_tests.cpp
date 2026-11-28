@@ -15,7 +15,7 @@ struct Fixture {
           request["section"] == "selected" && request["stamp"] == "fixture";
     DynamicObject::Ptr response = new DynamicObject();
     auto s = request["settings"];
-    pattern::Settings settings{int(s[0]), int(s[1]), int(s[2])};
+    pattern::Settings settings{int(s[0]), int(s[1]), int(s[2]),s.size()>3 ? int(s[3]) : 0};
     Array<var> notes;
     auto add = [&](int64 at, int64 end, int pitch, int64 before) {
       DynamicObject::Ptr note = new DynamicObject();

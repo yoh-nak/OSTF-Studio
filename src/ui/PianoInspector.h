@@ -63,6 +63,10 @@ public:
         };
         addAndMakeVisible(pencil);
         addAndMakeVisible(triplets);
+        addAndMakeVisible(fixed);
+        fixed.setButtonText(TRANS("Fixed"));
+        fixed.setTooltip(TRANS("Set all selected notes to the start velocity."));
+        fixed.onClick=[this] { const int v=int(start.getValue()); grid_.shapeVelocity(v,v); };
         addAndMakeVisible(legato);
         legato.setButtonText(TRANS("Legato"));
         legato.setComponentID("legato-selection");
@@ -79,6 +83,7 @@ public:
     void updateActions(bool hasGrid, int selected) {
         quantize.setEnabled(hasGrid && selected > 0);
         shape.setEnabled(selected > 0);
+        fixed.setEnabled(selected > 0);
         triplets.setEnabled(selected > 0);
         legato.setEnabled(!grid_.percussion && selected > 1);
         strum.setEnabled(!grid_.percussion && selected > 1);
@@ -125,7 +130,9 @@ public:
         sliderRow(area, startLabel, start);
         sliderRow(area, endLabel, end);
         quantize.setBounds(left.removeFromTop(28).reduced(1, 2));
-        shape.setBounds(area.removeFromTop(28).reduced(1, 2));
+        auto velocityRow = area.removeFromTop(28).reduced(1, 2);
+        fixed.setBounds(velocityRow.removeFromRight(juce::jmin(62,velocityRow.getWidth()/3)));
+        shape.setBounds(velocityRow.withTrimmedRight(2));
         pencil.setBounds(left.removeFromTop(28).reduced(1, 2));
         triplets.setBounds(area.removeFromTop(28).reduced(1, 2));
         direction.setBounds(left.removeFromTop(28).reduced(1, 2));
@@ -149,7 +156,7 @@ private:
     juce::ComboBox snap;
     juce::Slider strength, start, end;
     juce::Label strengthLabel, startLabel, endLabel;
-    juce::TextButton quantize, shape;
+    juce::TextButton quantize, shape, fixed;
 };
 
 class EditorDivider final : public juce::Component, public juce::SettableTooltipClient {

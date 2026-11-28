@@ -41,6 +41,7 @@ public:
     auto saved = proc.settings.read();
     if (saved.isArray() && saved.size() >= 3) {
       pattern::Settings decoded{int(saved[0]), int(saved[1]), int(saved[2])};
+      if constexpr (kind == pattern::Kind::rhythm) if (saved.size()>4) decoded.rotation=int(saved[4]);
       if (pattern::valid(kind, decoded))
         values = decoded;
       if (saved.size() > 3)
@@ -52,7 +53,7 @@ public:
                         {2, "Sus4"},
                         {3, "7"},
                         {4, "Maj7"},
-                        {5, "m7"}});
+                        {5, "m7"}, {6, "Sus2"}, {7, "Dim"}, {8, "Aug"}});
       setup(0, toolText("Inversion", "転回形"), 0, 2, values.amount);
     } else if constexpr (kind == pattern::Kind::rhythm) {
       choices.setItems(
@@ -60,6 +61,7 @@ public:
       setup(0, toolText("Hits per bar", "小節内の打数"), 1, values.choice,
             values.amount);
       setup(1, toolText("MIDI pitch", "MIDI音高"), 0, 127, values.extra);
+      setup(2, toolText("Rotate (steps)", "開始位置をずらす（ステップ）"), 0, values.choice-1, values.rotation);
     } else if constexpr (kind == pattern::Kind::arpeggio) {
       choices.setItems({{0, toolText("Up", "上行")}, {1, toolText("Down", "下行")},
                         {2, toolText("Up / Down", "往復")}});
@@ -87,6 +89,9 @@ public:
     choices.changed = [this](int choice) {
       values.choice = choice;
       if constexpr (kind == pattern::Kind::rhythm) {
+        values.rotation %= choice;
+        sliders[2].setRange(0,choice-1,1);
+        sliders[2].setValue(values.rotation,dontSendNotification);
         values.amount = std::min(values.amount, choice);
         sliders[0].setRange(1, choice, 1);
         sliders[0].setValue(values.amount, dontSendNotification);
@@ -121,7 +126,7 @@ public:
     area.removeFromTop(5);
     choices.setBounds(area.removeFromTop(32));
     area.removeFromTop(6);
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < 3; ++i)
       if (labels[i].isVisible()) {
         auto row = area.removeFromTop(32);
         labels[i].setBounds(row.removeFromLeft(135));
@@ -214,8 +219,8 @@ private:
   ComboBox kit;
   StringArray soundIds;
   String selectedSound;
-  Label title, status, labels[2];
-  Slider sliders[2];
+  Label title, status, labels[3];
+  Slider sliders[3];
   ToolTabs choices;
   TextButton refresh, apply;
   Rectangle<int> graph;
@@ -230,12 +235,17 @@ private:
     slider.setSliderStyle(Slider::LinearHorizontal);
     slider.setTextBoxStyle(Slider::TextBoxRight, false, 52, 23);
     slider.onValueChange = [this, i] {
-      (i == 0 ? values.amount : values.extra) = int(sliders[i].getValue());
+      const int value=int(sliders[i].getValue());
+      if (i==0) values.amount=value;
+      else if (i==1) values.extra=value;
+      else values.rotation=value;
       changed();
     };
   }
   var encode() const {
-    return Array<var>{values.choice, values.amount, values.extra};
+    Array<var> result{values.choice, values.amount, values.extra};
+    if constexpr (kind==pattern::Kind::rhythm) if (values.rotation) result.add(values.rotation);
+    return result;
   }
   var request(const String &action) {
     if (!proc.host.request)
@@ -258,8 +268,9 @@ private:
     return reply;
   }
   void changed() {
-    proc.settings.replace(
-        Array<var>{values.choice, values.amount, values.extra, selectedSound});
+    Array<var> state{values.choice,values.amount,values.extra,selectedSound};
+    if constexpr (kind==pattern::Kind::rhythm) state.add(values.rotation);
+    proc.settings.replace(state);
     request("settingsChanged");
     preview();
   }

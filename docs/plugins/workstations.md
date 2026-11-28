@@ -123,6 +123,8 @@ OSTFの旋律と歌詞を歌わせる音源です。普段のDAWでは **Load OS
 
 ## Drum Machine
 
+パッドを押すと、その音色を試聴できます。同じ番号のMIDIノートを受信したときもパッドが点灯します。ヘッダーでキットを選び、出力フェーダーで音量を合わせます。
+
 MIDIノートをキック、スネア、ハイハットなどに割り当てるドラム音源です。同じパターンを **Studio Kit** と **Tight Machine** で再生し、キットによる減衰の違いを比べられます。
 
 ![Drum Machineの画面。Studio Kitプリセットと出力フェーダー](../images/plugins/drum-machine.png)
@@ -163,6 +165,8 @@ M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏で�
 
 ## OSTF Chord Trigger
 
+Sus2、Dim、Augもルートから展開できます。
+
 **Windows開発版**
 
 ピアノロールでルート音を選び、トラックのスパナから開きます。長三和音・短三和音・Sus4・7・Maj7・m7から和音を選び、必要に応じて転回形を指定します。追加する音高を確認し、**適用**を押します。各ルートの発音位置、長さ、強さを引き継ぎます。同じ位置にある同音は重ねません。
@@ -170,6 +174,8 @@ M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏で�
 ![OSTF Chord Trigger](../images/plugins/ostf-chord-trigger.png)
 
 ## OSTF Rhythm Generator
+
+開始位置をステップ単位でずらすと、打数を保ったまま打点とアクセントを小節内で回転できます。
 
 **Windows開発版**
 
@@ -200,6 +206,12 @@ MIDIまたはドラムトラックで、作りたい小節にカーソルを置�
 同じクリップで同時に鳴る音を選びます。上行・下行・往復から方向を選び、四分音符の分割数とゲートを設定して「適用」を押します。一番短い音の終わりまでパターンが繰り返されます。1巡できない短い和音や歌詞の付いた和音はそのまま残ります。
 
 ![OSTF Arpeggiator](../images/plugins/ostf-arpeggiator.png)
+
+## OSTF Velocity Range
+
+**Windows開発版** · ピアノロールでノートを選び、対象トラックのスパナから開きます。「選択を取得」で対象を読み、下限と上限を調整して変更音符数を確認します。弱すぎる音は下限まで、強すぎる音は上限まで動き、範囲に収まっている音は元の強弱で鳴ります。上下を同じ値にすると固定できます。ベロシティーを継承しているノートは継承を維持します。
+
+![OSTF Velocity Range](../images/plugins/ostf-velocity-range.png)
 
 ## OSTF Legato
 

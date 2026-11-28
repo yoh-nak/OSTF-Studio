@@ -1427,3 +1427,8 @@ countries: jp
 
 "Legato" = "レガート"
 "Connect selected notes within the same clip, up to four quarter notes apart." = "同じクリップ内で、四分音符4つ分以内の選択ノートをつなぎます。"
+"Fixed" = "固定"
+"Set all selected notes to the start velocity." = "選択ノートのベロシティーを開始値にそろえます。"
+"Select notes in the piano roll." = "ピアノロールでノートを選択してください。"
+"Cannot read velocity proposal. Try a smaller selection." = "ベロシティーの変更案を取得できません。選択範囲を小さくして試してください。"
+"Invalid velocity proposal." = "ベロシティーの変更案を検証できませんでした。"

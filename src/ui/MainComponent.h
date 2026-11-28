@@ -1,4 +1,5 @@
 #pragma once
+namespace Steinberg::Vst { class IComponent; }
 #include "ui/ControlTargetButton.h"
 #include "ui/ConsoleLookAndFeel.h"
 #include "ui/EditorClipLane.h"
@@ -278,6 +279,7 @@ private:
     void addTool(std::size_t,const juce::PluginDescription&,ToolSlot* existing=nullptr);
     juce::var saveTools(std::size_t) const;
     void restoreTools(std::size_t,const juce::var&);
+    juce::var runVelocityProposal(const juce::String&, Steinberg::Vst::IComponent&, const juce::var&);
     int toolVelocity(const juce::String&,uint64_t&,const std::function<int(double,int,int,int)>&);
     juce::var sectionToolRequest(const juce::String& track,const juce::String& auditionId,unsigned flags,const juce::var&,
                                  std::vector<ostfstudio::NoteEdit>* boundaryEdits=nullptr);

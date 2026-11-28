@@ -88,6 +88,12 @@ struct Voice {
     std::uint32_t seed = 1;
 };
 
+struct DrumVoice { const char* name; int note; };
+constexpr std::array<DrumVoice,12> drumPads{{
+    {"Kick",36}, {"Snare",38}, {"Clap",39}, {"Rim",37}, {"Closed hat",42}, {"Open hat",46},
+    {"Low tom",41}, {"Mid tom",45}, {"High tom",50}, {"Cowbell",56}, {"Crash",49}, {"Ride",51}
+}};
+
 class Instrument final : public juce::AudioProcessor {
 public:
     ostfstudio::PluginCcMap ccMap{*this};
@@ -136,11 +142,21 @@ public:
     }
     void prepareToPlay(double rate, int) override { sampleRate = std::max(1., rate); reset(); }
     void releaseResources() override { reset(); }
-    void reset() override { voices.fill({}); channels.fill({}); }
+    void reset() override {
+        voices.fill({}); channels.fill({});
+        pendingPads.store(0); litPads.store(0);
+    }
+    void triggerPad(size_t index) { pendingPads.fetch_or(1u << index); }
+    unsigned takePadActivity() { return litPads.exchange(0); }
     void processBlock(juce::AudioBuffer<float>& out, juce::MidiBuffer& midi) override {
         juce::ScopedNoDenormals noDenormals;
         ccMap.process(midi);
         out.clear();
+        if (engine == Engine::Drums && out.getNumSamples() > 0) {
+            const auto hits = pendingPads.exchange(0);
+            if (hits) for (size_t i=0; i<drumPads.size(); ++i)
+                if (hits & (1u << i)) start(10, drumPads[i].note, .86f);
+        }
         int from = 0;
         for (auto packet : midi) {
             const int next = std::clamp(packet.samplePosition, from, out.getNumSamples());
@@ -161,8 +177,13 @@ private:
     juce::AudioParameterFloat *tone, *level;
     std::array<Voice, 32> voices {};
     std::array<Channel,16> channels {};
+    std::atomic<unsigned> pendingPads{0}, litPads{0};
     double sampleRate = 44100;
     void start(int ch, int key, float velocity) {
+        if (engine == Engine::Drums) {
+            for (size_t i=0; i<drumPads.size(); ++i)
+                if (drumPads[i].note == key) { litPads.fetch_or(1u << i); break; }
+        }
         auto slot = std::find_if(voices.begin(), voices.end(), [](const auto& v){return !v.channel;});
         if (slot == voices.end()) slot = std::min_element(voices.begin(), voices.end(), [](const auto& a, const auto& b){
             return a.amplitude*a.envelope < b.amplitude*b.envelope;
@@ -385,6 +406,30 @@ private:
     float tone = .5f;
 };
 
+class VoicePad final : public juce::TextButton {
+public:
+    size_t index = 0;
+    bool playing = false;
+    void paintButton(juce::Graphics& g, bool hovered, bool down) override {
+        using namespace hardware;
+        constexpr juce::uint32 colours[]{0xffdc7761,0xffe7a95e,0xffdec97f,0xffded9bb};
+        const auto colour=Colour(colours[index/3]);
+        auto r=getLocalBounds().toFloat().reduced(2);
+        enamel(g,r,Colour(0xff17191a),Colour(0xff080a0b),4);
+        auto cap=r.reduced(2).withTrimmedBottom(down?1.f:4.f);
+        enamel(g,cap,colour.brighter(hovered?.22f:.06f),colour.darker(.15f),3);
+        auto face=cap.reduced(4,2);
+        auto id=face.removeFromTop(16);
+        legend(g,juce::String(drumPads[index].note),id,Colour(0xff493c36),11);
+        g.setColour(playing || down ? Colour(0xfffff1ce) : Colour(0xff6a5546));
+        g.fillEllipse(id.getRight()-8,id.getY()+4,6,6);
+        legend(g,getButtonText(),face,Colour(0xff282522),12,juce::Justification::centred);
+        if (hasKeyboardFocus(false)) {
+            g.setColour(juce::Colours::white); g.drawRoundedRectangle(r.reduced(1),4,2);
+        }
+    }
+};
+
 class InstrumentEditor final : public ostfstudio::StudioPluginEditor, private juce::Timer {
 public:
     InstrumentEditor(Instrument& instrument, Engine model)
@@ -412,7 +457,20 @@ public:
             attachments[i] = std::make_unique<juce::SliderParameterAttachment>(param,control);
         }
         if (engine == Engine::Drums) {
-            setSize(320, 208);
+            for (size_t i=0;i<pads.size();++i) {
+                auto& pad=pads[i];
+                pad.index=i; pad.setButtonText(drumPads[i].name);
+                pad.setTooltip("Play " + juce::String(drumPads[i].name) + " / MIDI " + juce::String(drumPads[i].note));
+                pad.setTitle(pad.getTooltip());
+                pad.setComponentID("drum-voice-" + juce::String(drumPads[i].note));
+                pad.setTriggeredOnMouseDown(true);
+                pad.onClick=[this,i] { processor.triggerPad(i); };
+                addAndMakeVisible(pad);
+            }
+            controls[0].getProperties().set("consoleHardware",true);
+            setResizable(true,false);
+            setResizeLimits(660,265,1080,500);
+            setSize(760,305);
         } else {
             addAndMakeVisible(display);
             controls[0].getProperties().set("consoleHardware",true);
@@ -424,7 +482,20 @@ public:
         timerCallback(); startTimerHz(8);
     }
     void paint(juce::Graphics& g) override {
-        if (engine==Engine::Drums) { StudioPluginEditor::paint(g); return; }
+        if (engine==Engine::Drums) {
+            using namespace hardware;
+            const auto r=getLocalBounds().toFloat();
+            enamel(g,r,Colour(0xff494947),Colour(0xff282b2b),6);
+            wordmark(g,22,17,Colour(0xffe3c9a5));
+            legend(g,"Drum Machine",{20,26,r.getWidth()-330,38},Colour(0xfffcdfb8),29);
+            auto kit=presets.getBounds().toFloat();
+            legend(g,"KIT",kit.translated(0,-19).withHeight(17),Colour(0xffe4c298),11);
+            g.setColour(Colour(0xffed9562)); g.fillRect(17,68,getWidth()-34,3);
+            auto keys=pads.front().getBounds().toFloat();
+            legend(g,"VOICE TRIGGERS",{keys.getX()+2,75,200,22},Colour(0xffead0aa),12);
+            for (float x : {8.f,r.getRight()-8}) for (float y : {9.f,r.getBottom()-9}) screw(g,x,y);
+            return;
+        }
         using namespace hardware;
         const auto chassis=getLocalBounds().toFloat();
         const auto accent=SynthDisplay::phosphor(engine);
@@ -474,13 +545,22 @@ public:
             }
             return;
         }
-        auto area = getLocalBounds().reduced(10);
-        auto top=area.removeFromTop(30);
-        ccButton.setBounds(top.removeFromRight(76).reduced(2)); presets.setBounds(top); area.removeFromTop(6);
-        for (int i=0; i<2; ++i) {
-            auto strip = area.removeFromLeft(area.getWidth()/(2-i)).reduced(8,0);
-            labels[size_t(i)].setBounds(strip.removeFromTop(22));
-            controls[size_t(i)].setBounds(strip);
+        auto top=getLocalBounds().reduced(18,0).withHeight(68);
+        ccButton.setBounds(top.removeFromRight(76).withY(29).withHeight(28));
+        top.removeFromRight(6);
+        presets.setBounds(top.removeFromRight(164).withY(29).withHeight(28));
+        auto area=getLocalBounds().reduced(17,10).withTrimmedTop(88);
+        auto bank=area.removeFromLeft(151);
+        for (size_t i=0;i<controls.size();++i) {
+            auto cell=bank.removeFromLeft(75).reduced(2);
+            labels[i].setBounds(cell.removeFromTop(24));
+            controls[i].setBounds(cell);
+        }
+        area.removeFromLeft(8);
+        for (int i=0;i<int(pads.size());++i) {
+            const auto x=area.getX()+area.getWidth()*(i%6)/6;
+            const auto right=area.getX()+area.getWidth()*(i%6+1)/6;
+            pads[size_t(i)].setBounds(x,area.getY()+area.getHeight()*(i/6)/2,right-x,area.getHeight()/2);
         }
     }
 private:
@@ -492,8 +572,14 @@ private:
     void updateDisplay() { display.update(processor.getCurrentProgram(),float(controls[0].getValue())); }
     void timerCallback() override {
         presets.setSelectedId(processor.getCurrentProgram()+1,juce::dontSendNotification);
-        if (engine!=Engine::Drums) updateDisplay();
+        if (engine!=Engine::Drums) { updateDisplay(); return; }
+        const auto hits=processor.takePadActivity();
+        for (size_t i=0;i<pads.size();++i) {
+            const bool lit=(hits & (1u<<i)) != 0;
+            if (pads[i].playing!=lit) { pads[i].playing=lit; pads[i].repaint(); }
+        }
     }
+    std::array<VoicePad,drumPads.size()> pads;
     Instrument& processor;
     Engine engine;
     SynthDisplay display;

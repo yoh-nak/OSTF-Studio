@@ -1,5 +1,6 @@
 #pragma once
 #include "../StudioPluginEditor.h"
+#include "../HardwarePanel.h"
 #include "../PluginCcMap.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <vector>
@@ -14,7 +15,10 @@ class EffectControlPanel : public ostfstudio::StudioPluginEditor {
             auto* slider = sliders.add(new juce::Slider);
             slider->setName(p->getName(64));
             slider->setTitle(slider->getName());
-            slider->setSliderStyle(graphic ? juce::Slider::LinearVertical : juce::Slider::RotaryHorizontalVerticalDrag);
+            const auto name = slider->getName();
+            const bool fader = graphic || name.containsIgnoreCase("dB") || name.containsIgnoreCase("wet") || name.containsIgnoreCase("mix");
+            slider->getProperties().set("consoleHardware", true);
+            slider->setSliderStyle(fader ? juce::Slider::LinearVertical : juce::Slider::RotaryHorizontalVerticalDrag);
             slider->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 74, 20);
             addAndMakeVisible(slider);
             auto* label = labels.add(new juce::Label({}, slider->getName()));
@@ -23,11 +27,11 @@ class EffectControlPanel : public ostfstudio::StudioPluginEditor {
             attachments.push_back(std::make_unique<juce::SliderParameterAttachment>(*p, *slider));
         }
         columns = graphic ? 10 : (params.size() >= 12 ? 6 : std::min(5, sliders.size()));
-        setSize(30 + columns * 110, 58 + ((sliders.size() + columns - 1) / columns) * (graphic ? 185 : 112));
+        setSize(std::max(380, 36 + columns * 108), 58 + ((sliders.size() + columns - 1) / columns) * (graphic ? 185 : 112));
     }
     void resized() override {
         ccButton.setBounds(getWidth()-94,8,82,28);
-        auto area = getLocalBounds().reduced(12, 8).withTrimmedTop(40);
+        auto area = getLocalBounds().reduced(18, 8).withTrimmedTop(40);
         const int rows = (sliders.size() + columns - 1) / columns;
         for (int i = 0; i < sliders.size(); ++i) {
             auto cell = juce::Rectangle<int>(area.getX() + area.getWidth() * (i % columns) / columns,
@@ -39,10 +43,12 @@ class EffectControlPanel : public ostfstudio::StudioPluginEditor {
         }
     }
     void paint(juce::Graphics& g) override {
-        StudioPluginEditor::paint(g);
+        hardware::rackFace(g, getLocalBounds().toFloat(), juce::Colour(face.panel));
+        g.setColour(juce::Colour(face.accent));
+        g.fillRect(21, 13, 3, 18);
         g.setColour(juce::Colours::white);
         g.setFont(juce::FontOptions(21.f, juce::Font::bold));
-        g.drawText(getAudioProcessor()->getName(), 18, 5, getWidth() - 36, 34, juce::Justification::centredLeft);
+        g.drawText(getAudioProcessor()->getName(), 32, 5, getWidth() - 132, 34, juce::Justification::centredLeft);
     }
 
   protected:

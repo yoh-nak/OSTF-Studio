@@ -45,6 +45,12 @@ Open the Studio application, choose your audio output under **Settings**, then c
 
 In the development build, select **Plug-ins → OSTF Tools** to show devices marked with a blue wrench. In a narrow browser the button reads **Tools**. You can also choose a manufacturer or enter a search term, then drag the tool onto a compatible MIDI track.
 
+### Effect rack
+
+Open **FX** on a track to see its signal path from top to bottom. Drag a slot by the left grip to move it. Bypassing a slot lights its amber indicator and changes the button label. A processor with a sidechain input has a key selector on its rack unit.
+
+![Effect chain rack](../images/effect-chain-rack.png)
+
 <a name="track-tools"></a>
 
 ### Try a phrase in a different take (Windows development build)

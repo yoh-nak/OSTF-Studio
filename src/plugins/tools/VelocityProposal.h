@@ -12,9 +12,16 @@ struct VelocityOffset final : juce::AudioProcessorValueTreeState::Listener {
     std::atomic<int> value{0};
     void parameterChanged(const juce::String&,float v) override { value.store(juce::roundToInt(v)); }
 };
+struct VelocityCurve {
+    int offset=0, floor=1, ceiling=127;
+    int apply(int velocity) const { return std::clamp(velocity+offset, floor, ceiling); }
+};
+
 class VelocityProposal final : public velocityDraft::IToolDiscovery, public velocityDraft::IVelocityProposal {
 public:
-    explicit VelocityProposal(std::shared_ptr<const VelocityOffset> value) : setting(std::move(value)) {}
+    explicit VelocityProposal(std::shared_ptr<const VelocityOffset> value)
+        : curve([value=std::move(value)] { return VelocityCurve{value->value.load(),1,127}; }) {}
+    explicit VelocityProposal(std::function<VelocityCurve()> current) : curve(std::move(current)) {}
     Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID id,void** out) override {
         using namespace Steinberg;
         if (!out) return kInvalidArgument;
@@ -42,7 +49,7 @@ public:
             !juce::CharPointer_UTF8::isValidString(input,int(length))) return Steinberg::kInvalidArgument;
         if (!size || (!out && capacity!=0)) return Steinberg::kInvalidArgument;
         const std::string_view bytes(input,length);
-        const int amount=out && sizedInput==bytes?sizedOffset:setting->value.load();
+        const auto transform=out && sizedInput==bytes?sizedCurve:curve();
         const auto selection=juce::JSON::parse(juce::String::fromUTF8(input,int(length)));
         if (!selection.isArray()) return Steinberg::kInvalidArgument;
         juce::Array<juce::var> changes;
@@ -54,20 +61,20 @@ public:
                 !row.hasProperty("before")) return Steinberg::kInvalidArgument;
             if (value.isVoid()) continue; // The host owns the inherited velocity.
             if (!value.isInt() || int(value)<1 || int(value)>127) return Steinberg::kInvalidArgument;
-            const int after=std::clamp(int(value)+amount,1,127);
+            const int after=transform.apply(int(value));
             if (after!=int(value)) changes.add(toolObject({{"noteId",id},{"before",value},{"after",after}}));
         }
         const auto result=velocityDraft::writeToolDescription(juce::JSON::toString(changes,true).toStdString(),out,capacity,size);
         if (result==Steinberg::kResultOk) {
-            if (!out) {sizedInput=bytes;sizedOffset=amount;}
+            if (!out) {sizedInput=bytes;sizedCurve=transform;}
             else sizedInput.clear();
         }
         return result;
     }
 private:
-    std::shared_ptr<const VelocityOffset> setting;
+    std::function<VelocityCurve()> curve;
     std::string sizedInput;
-    int sizedOffset=0;
+    VelocityCurve sizedCurve;
     std::atomic<Steinberg::uint32> refs{1};
 };
 }

@@ -20,6 +20,12 @@ int main() {
         && steps[0].voice==0 && steps[2].voice==2 && steps[3].voice==1 && steps.back().end==520, "gated up-down arpeggio");
     check(pat::arpeggiate(100,210,3,480,{1,4,80},8,steps) && steps.empty(), "short chord preserved");
     check(!pat::arpeggiate(0,2000,2,480,{0,4,85},2,steps), "arpeggio edit budget");
+    auto rotated=pat::rhythm(0,1920,{8,3,60,2});
+    check(rotated.size()==3 && rotated[0].at==0 && rotated[1].at==480 && rotated[1].velocity==106 &&
+          !pat::valid(pat::Kind::rhythm,{8,3,60,8}), "rotate pulses and their downbeat accent together");
+    check(pat::chord(60,{6,0,0}) == std::vector<int>({62,67}) &&
+          pat::chord(60,{7,0,0}) == std::vector<int>({63,66}) &&
+          pat::chord(60,{8,0,0}) == std::vector<int>({64,68}), "sus2, diminished and augmented generators");
     check(pat::legatoEnd(40,90,520,480,{1,4,0})==472 && pat::legatoEnd(40,90,2500,480,{0,4,0})==90, "legato gate and gap limit");
     const auto hits=pat::rhythm(1440,2880,{12,5,64});
     check(hits.size()==5 && hits.front().at==1440 && hits.back().end<=2880 &&

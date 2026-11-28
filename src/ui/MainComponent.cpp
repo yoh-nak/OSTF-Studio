@@ -3,6 +3,7 @@
 #include "ui/Notation.h"
 #include "plugins/scale/ScoreExchange.h"
 #include "ui/MainComponent.h"
+#include "plugins/HardwarePanel.h"
 #include "ui/DawProject.h"
 #include "ui/InstrumentProgramWatch.h"
 #include "ui/GlobalTimelineEdit.h"
@@ -314,8 +315,9 @@ public:
         direction_.setBounds(area.removeFromTop(22));
         for (int i = 0; i < count_; ++i) {
             auto& row = rows_[static_cast<std::size_t>(i)];
-            auto line = area.removeFromTop(rowHeight).reduced(0, 2);
-            row.handle.setBounds(line.removeFromLeft(40).reduced(1, 0));
+            auto line = area.removeFromTop(rowHeight).reduced(19, 8);
+            row.handle.setBounds(line.removeFromLeft(30).reduced(1, 0));
+            line.removeFromLeft(13);
             row.bypass.setBounds(line.removeFromLeft(76).reduced(1, 0));
             row.remove.setBounds(line.removeFromRight(60).reduced(1, 0));
             row.open.setBounds(line.removeFromRight(48).reduced(1, 0));
@@ -328,6 +330,19 @@ public:
     }
 
     void paint(juce::Graphics& g) override {
+        g.fillAll(juce::Colour(0xff151b1d));
+        for (int i = 0; i < count_; ++i) {
+            const auto& row = rows_[i];
+            const auto rack = juce::Rectangle<float>(12.f, 59.f + i * rowHeight,
+                                                      float(getWidth() - 24), float(rowHeight - 2));
+            ostfstudio::hardware::rackFace(g, rack, juce::Colour(0xff384246));
+            const auto light = row.bypass.getToggleState() ? juce::Colour(0xffffb652) : juce::Colour(0xff8be0c4);
+            const float x = float(row.bypass.getX() - 11), y = rack.getCentreY() - 3;
+            g.setColour(juce::Colour(0xff161c1e));
+            g.fillEllipse(x-1,y-1,8,8);
+            g.setColour(light);
+            g.fillEllipse(x,y,6,6);
+        }
         if (!dragTarget_ || dragTarget_ == dragSource_) return;
         const auto& handle = rows_[static_cast<std::size_t>(*dragTarget_)].handle;
         const auto y = *dragTarget_ < *dragSource_ ? handle.getY() - 1 : handle.getBottom() + 1;
@@ -347,16 +362,19 @@ private:
 
     void refresh() {
         const auto state = read_();
-        count_ = static_cast<int>(state.entries.size());
+        bool layoutChanged=false;
+        count_ = static_cast<int>(std::min(rows_.size(),state.entries.size()));
         for (int i = 0; i < static_cast<int>(rows_.size()); ++i) {
             auto& row = rows_[static_cast<std::size_t>(i)];
             const bool visible = i < count_;
-            for (auto* component : row.components()) component->setVisible(visible);
+            const bool hasKey = visible && state.entries[size_t(i)].key.isNotEmpty();
+            layoutChanged |= row.key.isVisible()!=hasKey;
+            for (auto* component : row.components()) component->setVisible(component==&row.key ? hasKey : visible);
             if (!visible) continue;
             const auto& entry = state.entries[static_cast<std::size_t>(i)];
             row.name.setText(juce::String(i + 1) + ". " + entry.name, juce::dontSendNotification);
             row.name.setTooltip(entry.name);
-            row.key.setVisible(entry.key.isNotEmpty());
+            if (row.bypass.getToggleState() != entry.bypassed) repaint();
             row.bypass.setEnabled(!state.busy);
             row.bypass.setToggleState(entry.bypassed, juce::dontSendNotification);
             row.bypass.setButtonText(entry.bypassed ? TRANS("Bypassed") : TRANS("Bypass"));
@@ -371,6 +389,7 @@ private:
             dragTarget_.reset();
             setSize(600, 102 + count_ * rowHeight);
         }
+        if (layoutChanged) resized();
         add_.setEnabled(!state.busy && state.entries.size() < rows_.size());
     }
 
@@ -401,7 +420,7 @@ private:
 
     void mouseDrag(const juce::MouseEvent& event) override {
         if (!dragSource_ || event.getDistanceFromDragStart() < 4 || count_ < 2) return;
-        const auto y = event.getEventRelativeTo(this).y - rows_.front().handle.getY();
+        const auto y = event.getEventRelativeTo(this).y - (rows_.front().handle.getY()-8);
         dragTarget_ = juce::jlimit(0, count_ - 1, y / rowHeight);
         repaint();
     }
@@ -413,7 +432,7 @@ private:
         repaint();
     }
 
-    static constexpr int rowHeight = 30;
+    static constexpr int rowHeight = 44;
     std::function<State()> read_;
     std::function<void(int, int)> move_;
     std::array<Row, ostfstudio::SessionMix::maxEffects> rows_;

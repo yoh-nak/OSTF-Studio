@@ -183,8 +183,10 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     if (component->queryInterface(sectionToolId,&raw)==Steinberg::kResultOk && raw) {
         auto* scoped=static_cast<SectionTool*>(raw);
         auto motif=(flags & motifNotes)?std::make_shared<MotifSession>():nullptr;
-        slot.sectionRequest=[motif,velocityReply=std::shared_ptr<MotifAiReply>{},safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,flags](const juce::var& request) mutable {
+        slot.sectionRequest=[component,motif,velocityReply=std::shared_ptr<MotifAiReply>{},safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,flags](const juce::var& request) mutable {
             if (safe && motif) return safe->motifToolRequest(id,audition,motif,request);
+            if (safe && (flags & selectedVelocity) && (request["action"]=="previewVelocityProposal" || request["action"]=="applyVelocityProposal"))
+                return safe->runVelocityProposal(id,*component,request);
             if (safe && (flags & selectedVelocity) && request["action"]=="velocityAI") {
                 const auto instruction=request["prompt"].toString().trim();
                 if (!safe->activeAi_ || instruction.isEmpty() || instruction.length()>2000)
@@ -243,6 +245,69 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     row.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
     openToolWindow(track,slot);
 }
+juce::var MainComponent::runVelocityProposal(const juce::String& owner, Steinberg::Vst::IComponent& component,const juce::var& request) {
+    using namespace ostfstudio::tools;
+    auto error=[](juce::String message){return toolObject({{"error",message}});};
+    std::string descriptor;
+    if (draft::readToolDescription(component,descriptor)!=Steinberg::kResultOk)
+        return error(TRANS("Unsupported OSTF tool contract."));
+    const auto contract=juce::JSON::parse(juce::String::fromUTF8(descriptor.data(),int(descriptor.size())));
+    const auto* revisions=contract["revisions"].getArray();
+    const auto* operations=contract["operations"].getArray();
+    if (!revisions || !revisions->contains(1) || !operations ||
+        !std::any_of(operations->begin(),operations->end(),[](const auto& op) {
+            const auto* required=op["requiredHostFeatures"].getArray();
+            return op["operation"]=="edit-note-velocity" && op["target"]=="note-selection" && required &&
+                std::all_of(required->begin(),required->end(),[](const auto& f){return f=="edit-transaction";});
+        })) return error(TRANS("Unsupported OSTF tool contract."));
+    uint64_t revision=0;
+    if (!toolVelocity(owner,revision,{})) return error(TRANS("Select notes in the piano roll."));
+    std::map<juce::String,ostfstudio::PitchedNote> selected;
+    juce::Array<juce::var> input;
+    for (const auto& note:pianoGrid_.notes) {
+        if (!pianoGrid_.selection.contains(note.id) || !pianoGrid_.acceptsOnset(note.startTick)) continue;
+        selected.emplace(note.id,note);
+        input.add(toolObject({{"noteId",note.id},{"before",note.velocity ? juce::var(*note.velocity) : juce::var{}}}));
+    }
+    std::string bytes;
+    if (draft::readVelocityProposal(component,juce::JSON::toString(input,true).toStdString(),bytes)!=Steinberg::kResultOk)
+        return error(TRANS("Cannot read velocity proposal. Try a smaller selection."));
+    if (bytes.find(char(0))!=std::string::npos || !juce::CharPointer_UTF8::isValidString(bytes.data(),int(bytes.size())))
+        return error(TRANS("Invalid velocity proposal."));
+    const auto changes=juce::JSON::parse(juce::String::fromUTF8(bytes.data(),int(bytes.size())));
+    if (!changes.isArray()) return error(TRANS("Invalid velocity proposal."));
+    std::vector<ostfstudio::NoteEdit> edits;
+    for (const auto& row:*changes.getArray()) {
+        const auto* object=row.getDynamicObject();
+        if (!object || object->getProperties().size()!=3) return error(TRANS("Invalid velocity proposal."));
+        auto it=selected.find(row["noteId"].toString());
+        if (it==selected.end() || !row["noteId"].isString() || !row.hasProperty("before") ||
+            (it->second.velocity ? !row["before"].isInt() || int(row["before"])!=*it->second.velocity : !row["before"].isVoid()) ||
+            !row["after"].isInt() || int(row["after"])<1 || int(row["after"])>127) return error(TRANS("Invalid velocity proposal."));
+        auto note=it->second;
+        selected.erase(it);
+        if (note.velocity==int(row["after"])) continue;
+        note.velocity=int(row["after"]);
+        edits.push_back({ostfstudio::NoteEdit::change,std::move(note)});
+    }
+    const auto stamp=juce::String::toHexString(juce::int64(revision))+"-"+juce::String::toHexString(juce::String::fromUTF8(bytes.data(),int(bytes.size())).hashCode64());
+    if (request["action"]=="applyVelocityProposal") {
+        uint64_t current=0;
+        if (!toolVelocity(owner,current,{}) || current!=revision || request["stamp"].toString()!=stamp)
+            return error(TRANS("The target has changed. Preview again."));
+        if (!edits.empty()) {
+            const auto previous=historyRevision_;
+            const auto selection=pianoGrid_.selection;
+            applyNoteGesture(edits);
+            if (previous==historyRevision_) return error(TRANS("Invalid note edit."));
+            pianoGrid_.selection=selection;
+            if (pianoGrid_.selectionChanged) pianoGrid_.selectionChanged();
+            pianoGrid_.repaint();
+        }
+    }
+    return toolObject({{"count",int(edits.size())},{"stamp",stamp}});
+}
+
 int MainComponent::toolVelocity(const juce::String& trackId,uint64_t& revision,const std::function<int(double,int,int,int)>& map) {
     if (!project_ || !selectedTrack_ || *selectedTrack_>=project_->sourceTrackCount() || project_->trackIds[int(*selectedTrack_)]!=trackId ||
         !pianoGrid_.editable || recordTrack_ || pianoGrid_.selection.isEmpty() || !canEditTracks()) return 0;

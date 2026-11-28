@@ -49,7 +49,22 @@ static bool checkHardwarePanel(juce::AudioProcessor& processor, int expectedCont
         }
         if (!cc || count!=expectedControls) return false;
     }
-    if (expectedControls == 2) {
+    if (editor->findChildWithID("drum-voice-36")) {
+        processor.setPlayConfigDetails(0,2,48000,512);
+        processor.prepareToPlay(48000,512);
+        juce::AudioBuffer<float> buffer(2,512);
+        juce::MidiBuffer midi;
+        processor.processBlock(buffer,midi);
+        if (buffer.getMagnitude(0,0,512)!=0) return false;
+        for (const int key : {36,38,39,37,42,46,41,45,50,56,49,51}) {
+            auto* pad=dynamic_cast<juce::TextButton*>(editor->findChildWithID("drum-voice-"+juce::String(key)));
+            if (!pad || pad->getBounds().isEmpty()) return false;
+            processor.reset();
+            pad->onClick();
+            processor.processBlock(buffer,midi);
+            if (buffer.getMagnitude(0,0,512)<.001f || !midi.isEmpty()) return false;
+        }
+    } else if (expectedControls == 2) {
         auto* display = editor->findChildWithID("synthesis-display");
         if (!display) return false;
         const auto before = display->createComponentSnapshot(display->getLocalBounds());
@@ -94,8 +109,10 @@ int main(int argc, char** argv) {
     }
     const juce::PropertiesFile settings(ostfstudio::viewSettingsOptions());
     const auto& finish=finishFor(themeForKey(settings.getValue("workspaceTheme")));
+    const juce::File imageDir = argc==3 && juce::String(argv[1])=="--hardware-images"
+        ? juce::File::getCurrentWorkingDirectory().getChildFile(argv[2]) : juce::File{};
     for (const auto* type : {"Reverb", "Chorus", "EQ", "Compressor", "Limiter", "Phaser", "Flanger", "Distortion", "Amp"}) {
-        const auto title = juce::String("OSTF ") + type;
+        const auto title = juce::String(type)=="Amp" ? juce::String("Guitar Amp") : juce::String(type);
         std::unique_ptr<juce::AudioProcessor> processor(makeStudioEffect(type, title.toRawUTF8()));
         std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditorIfNeeded());
         if (!editor) return 1;
@@ -108,7 +125,7 @@ int main(int argc, char** argv) {
             if (!slider) continue;
             auto* param = dynamic_cast<juce::RangedAudioParameter*>(processor->getParameters()[index++]);
             if (!param || slider->getName() != param->getName(64) || !slider->isTextBoxEditable()) return 2;
-            const bool fader = slider->getName() == "Wet %" || slider->getName() == "Ceiling dB" || slider->getName() == "Threshold dB";
+            const bool fader = slider->getName() == "Wet %" || slider->getName().endsWith(" dB");
             if (slider->getSliderStyle() != (fader ? juce::Slider::LinearVertical : juce::Slider::RotaryHorizontalVerticalDrag)) return 3;
             param->setValueNotifyingHost(.33f);
             if (std::abs(slider->getValue() - param->convertFrom0to1(.33f)) > .01f) return 4;
@@ -123,6 +140,28 @@ int main(int argc, char** argv) {
             param->setValueNotifyingHost(param->getDefaultValue());
         }
         if (index != 3) return 6;
+        if (imageDir.isDirectory() || juce::String(type)=="EQ") {
+            processor->setRateAndBufferSizeDetails(48000,256); processor->prepareToPlay(48000,256);
+            juce::AudioBuffer<float> tone(2,256); juce::MidiBuffer midi;
+            for (int block=0;block<40;++block) {
+                for (int i=0;i<256;++i) for (int ch=0;ch<2;++ch)
+                    tone.setSample(ch,i,float((ch ? .30 : .45)*std::sin((block*256+i)*.054)));
+                processor->processBlock(tone,midi);
+            }
+            juce::Thread::sleep(60);
+            juce::Timer::callPendingTimersSynchronously();
+            juce::MemoryOutputStream png;
+            const auto slug=juce::String(type)=="Amp" ? juce::String("guitar-amp") : juce::String(type).toLowerCase();
+            const auto shot=editor->createComponentSnapshot(editor->getLocalBounds());
+            if (juce::String(type)=="EQ") {
+                int lit=0;
+                for (int x=24;x<75;++x) for (int y=80;y<shot.getHeight()-30;++y)
+                    if (shot.getPixelAt(x,y)==juce::Colour(0xff73d6aa)) ++lit;
+                if (lit<20) {std::cerr<<"No measured signal on EQ output meters"; return 15;}
+            }
+            if (imageDir.isDirectory() && (!juce::PNGImageFormat{}.writeImageToStream(shot,png) ||
+                !imageDir.getChildFile(slug+".png").replaceWithData(png.getData(),png.getDataSize()))) return 13;
+        }
         if (argc == 2 && juce::String(type) == "Chorus") {
             juce::FileOutputStream stream(juce::File::getCurrentWorkingDirectory().getChildFile(argv[1]));
             if (!stream.openedOk() || !stream.setPosition(0) || stream.truncate().failed()
@@ -130,8 +169,20 @@ int main(int argc, char** argv) {
                 return 7;
         }
     }
-    const juce::File imageDir = argc==3 && juce::String(argv[1])=="--hardware-images"
-        ? juce::File::getCurrentWorkingDirectory().getChildFile(argv[2]) : juce::File{};
+    if (imageDir.isDirectory()) {
+        for (auto [type,name] : {std::pair{"EightBandEQ","8-Band EQ"},{"DynamicEQ","Dynamic EQ"},
+                {"MultibandCompressor","Multiband Compressor"},{"BusCompressor","Bus Compressor"},
+                {"MultibandBusCompressor","Multiband Bus Compressor"},{"Gate","Gate"},{"Delay","Delay"},
+                {"DeEsser","De-Esser"},{"Filter","Filter"},{"HighPass","High-Pass Filter"},{"LowPass","Low-Pass Filter"},
+                {"GraphicEQ","Graphic EQ"},{"ParametricEQ","Parametric EQ"}}) {
+            const auto label=juce::String(name);
+            std::unique_ptr<juce::AudioProcessor> processor(makeStudioEffect(type,label.toRawUTF8()));
+            std::unique_ptr<juce::AudioProcessorEditor> editor(processor->createEditorIfNeeded());
+            juce::MemoryOutputStream png;
+            if (!juce::PNGImageFormat{}.writeImageToStream(editor->createComponentSnapshot(editor->getLocalBounds()),png) ||
+                !imageDir.getChildFile(label.toLowerCase().replace(" ","-")+".png").replaceWithData(png.getData(),png.getDataSize())) return 14;
+        }
+    }
     for (auto [key, name] : {std::pair{"ElectricRig","Electric Guitar Rig"}, {"AcousticRig","Acoustic Guitar Rig"},
                              {"BassRig","Bass Rig"}}) {
         std::unique_ptr<juce::AudioProcessor> rig(makeStudioEffect(key,name));
@@ -139,7 +190,7 @@ int main(int argc, char** argv) {
     }
     using ostfstudio::Engine;
     for (auto [engine, name] : {std::pair{Engine::FM,"FM Synth"}, {Engine::Analog,"Analog Synth"},
-                                {Engine::Wavetable,"Wavetable Synth"}}) {
+                                {Engine::Wavetable,"Wavetable Synth"},{Engine::Drums,"Drum Machine"}}) {
         std::unique_ptr<juce::AudioProcessor> synth(ostfstudio::makeStudioInstrument(engine,name));
         if (!checkHardwarePanel(*synth,2,imageDir)) { std::cerr << name << " panel failed\n"; return 12; }
     }

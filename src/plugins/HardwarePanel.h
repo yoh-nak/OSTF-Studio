@@ -18,6 +18,18 @@ inline void screw(juce::Graphics& g, float x, float y) {
     g.drawLine(x - 1.5f, y + 1, x + 1.5f, y - 1, 1.2f);
 }
 
+inline void rackFace(juce::Graphics& g, Rect r, Colour face) {
+    enamel(g, r, face.brighter(.13f), face.darker(.34f), 4);
+    const float ear = 13.f;
+    for (float x : {r.getX(), r.getRight() - ear}) {
+        enamel(g, {x, r.getY(), ear, r.getHeight()}, Colour(0xff596064), Colour(0xff303638), 2);
+        screw(g, x + ear * .5f, r.getY() + 8);
+        screw(g, x + ear * .5f, r.getBottom() - 8);
+    }
+    g.setColour(juce::Colours::white.withAlpha(.16f));
+    g.drawHorizontalLine(juce::roundToInt(r.getY()+1), r.getX()+ear, r.getRight()-ear);
+}
+
 inline void legend(juce::Graphics& g, juce::String text, Rect r, Colour ink, float size,
                    juce::Justification align = juce::Justification::centredLeft) {
     g.setColour(ink);

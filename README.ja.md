@@ -22,7 +22,9 @@
 
 ## 開発版の画面と操作
 
-画像付きマニュアルでは、トラックのスパナからツールを開き、選択した音符の強弱やリズムを変え、元の演奏を残して別テイクを試す手順を紹介しています。図鑑にはWindows開発版の全54本を掲載しています。トラックのスパナから和音の展開、1小節のリズム生成、タイミング補正、アルペジオを試せます。ピアノロールの「レガート」では、選んだ音を次の音まで伸ばせます。[SUPER KNOBBER ORGANのドローバー](docs/plugins/workstations.md#super-knobber-organ)も追加しました。Velocity Shaperで構成ごとの強弱を決めてから小節を仕上げたり、[SUPER KNOBBER PIANO](docs/plugins/workstations.md#super-knobber-piano)で119音色を試したりできます。 [テイクを試す](docs/manual/README.md#track-tools) · [最新のOSTF仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+画像付きマニュアルでは、トラックのスパナからツールを開き、選択した音符の強弱やリズムを変え、元の演奏を残して別テイクを試す手順を紹介しています。図鑑にはWindows開発版の全55本を掲載しています。トラックのスパナから和音の展開、1小節のリズム生成、タイミング補正、アルペジオを試せます。ピアノロールの「レガート」では、選んだ音を次の音まで伸ばせます。[SUPER KNOBBER ORGANのドローバー](docs/plugins/workstations.md#super-knobber-organ)も追加しました。Velocity Shaperで構成ごとの強弱を決めてから小節を仕上げたり、[SUPER KNOBBER PIANO](docs/plugins/workstations.md#super-knobber-piano)で119音色を試したりできます。 [テイクを試す](docs/manual/README.md#track-tools) · [最新のOSTF仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+
+Windows開発版では、FXチェーンをラックとして並べ替え、ドラムマシンの12パッドをクリックして試聴できます。[Velocity Range](docs/plugins/workstations.md#ostf-velocity-range)では、選択ノートのベロシティーに上下限をかけられます。
 
 ## ご意見・不具合報告
 

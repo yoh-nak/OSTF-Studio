@@ -10,6 +10,7 @@ using Tick = std::int64_t;
 enum class Kind { chord, rhythm, quantize, arpeggio, legato };
 struct Settings {
   int choice, amount, extra;
+  int rotation = 0;
 };
 constexpr Settings defaults(Kind kind) {
   if (kind == Kind::chord)
@@ -22,11 +23,11 @@ constexpr Settings defaults(Kind kind) {
 }
 inline bool valid(Kind kind, Settings s) {
   if (kind == Kind::chord)
-    return s.choice >= 0 && s.choice < 6 && s.amount >= 0 && s.amount <= 2 &&
+    return s.choice >= 0 && s.choice < 9 && s.amount >= 0 && s.amount <= 2 &&
            s.extra == 0;
   if (kind == Kind::rhythm)
     return s.choice >= 1 && s.choice <= 32 && s.amount >= 1 &&
-           s.amount <= s.choice && s.extra >= 0 && s.extra <= 127;
+           s.amount <= s.choice && s.extra >= 0 && s.extra <= 127 && s.rotation >= 0 && s.rotation < s.choice;
   if (kind == Kind::arpeggio)
     return s.choice >= 0 && s.choice <= 2 && s.amount >= 1 && s.amount <= 8 &&
            s.extra >= 5 && s.extra <= 100;
@@ -38,7 +39,7 @@ inline bool valid(Kind kind, Settings s) {
 // Preserve the selected root. Inversions lower the upper voices by an octave.
 inline std::vector<int> chord(int root, Settings s) {
   constexpr int recipes[][3] = {{4, 7, 0},  {3, 7, 0},  {5, 7, 0},
-                                {4, 7, 10}, {4, 7, 11}, {3, 7, 10}};
+                                {4, 7, 10}, {4, 7, 11}, {3, 7, 10}, {2, 7, 0}, {3, 6, 0}, {4, 8, 0}};
   const auto &intervals = recipes[s.choice];
   int count = intervals[2] ? 3 : 2;
   std::vector<int> result;
@@ -60,13 +61,14 @@ inline std::vector<Pulse> rhythm(Tick start, Tick end, Settings s) {
     return start + std::llround(double(end - start) * step / s.choice);
   };
   for (int i = 0; i < s.choice; ++i) {
-    if ((i * s.amount) % s.choice >= s.amount)
+    const int phase = (i + s.choice - s.rotation) % s.choice;
+    if ((phase * s.amount) % s.choice >= s.amount)
       continue;
     auto at = tick(i);
     if (at >= end || (!result.empty() && result.back().at == at))
       continue;
     auto length = std::max<Tick>(1, (tick(i + 1) - at) * 3 / 4);
-    result.push_back({at, std::min(end, at + length), i == 0 ? 106 : 88});
+    result.push_back({at, std::min(end, at + length), phase == 0 ? 106 : 88});
   }
   return result;
 }

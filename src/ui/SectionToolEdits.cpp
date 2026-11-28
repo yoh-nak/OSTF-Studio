@@ -219,9 +219,9 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
         const auto kind=(flags & tools::chordNotes)?pat::Kind::chord:(flags & tools::rhythmNotes)?pat::Kind::rhythm:
                         (flags & tools::arpeggioNotes)?pat::Kind::arpeggio:(flags & tools::legatoNotes)?pat::Kind::legato:pat::Kind::quantize;
         const auto params=request["settings"].getArray();
-        if (!params || params->size()!=3 || !std::all_of(params->begin(),params->end(),[](const auto& v){return v.isInt();}))
+        if (!params || (params->size()!=3 && !(kind==pat::Kind::rhythm && params->size()==4)) || !std::all_of(params->begin(),params->end(),[](const auto& v){return v.isInt();}))
             return failure(TRANS("Invalid note edit."));
-        const pat::Settings settings{int((*params)[0]),int((*params)[1]),int((*params)[2])};
+        const pat::Settings settings{int((*params)[0]),int((*params)[1]),int((*params)[2]),params->size()==4 ? int((*params)[3]) : 0};
         if (!pat::valid(kind,settings)) return failure(TRANS("Invalid note edit."));
         if (!project_->addedClips.empty()) return failure(TRANS("Save recorded clips before editing with a tool."));
         const auto bar=song.measureRange(cursorTick_);
@@ -242,7 +242,7 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
             sound=it->id; pitch=it->pitch; mix(sound.hashCode64());
         }
         mix(flags); mix(settings.choice); mix(settings.amount); mix(settings.extra);
-        if (kind==pat::Kind::rhythm) mix(bar.getStart());
+        if (kind==pat::Kind::rhythm) {mix(bar.getStart()); mix(settings.rotation);}
         const auto stamp=juce::String::toHexString(static_cast<juce::int64>(token));
         if (command=="patternApply" && stamp!=request["stamp"].toString())
             return failure(TRANS("The target has changed. Preview again."));
@@ -303,7 +303,7 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
                     const auto sourceBar=song.measureRange(n.startTick);
                     const auto dest=pat::quantize(n.startTick,sourceBar.getStart(),sourceBar.getEnd(),song.ppq,settings);
                     const auto delta=dest-n.startTick;
-                    if (!delta || !allowed.contains(dest) || n.endTick+delta>whole.getEnd()) continue;
+                    if (!delta || !allowed.contains(dest) || n.endTick+delta>allowed.getEnd()) continue;
                     auto moved=n; moved.startTick+=delta; moved.endTick+=delta;
                     add(NoteEdit::change,moved,n.startTick);
                 }

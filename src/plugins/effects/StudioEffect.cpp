@@ -3,8 +3,10 @@
 #include <juce_dsp/juce_dsp.h>
 #include "../StudioPluginEditor.h"
 #include "CompressorListen.h"
+#include "../HardwarePanel.h"
 #include <array>
 #include <cmath>
+#include <complex>
 
 juce::AudioProcessor* makeMixingEffect(const char* type, const char* name);
 
@@ -24,18 +26,43 @@ constexpr Design designs[] {
     {Kind::Amp, "Amp", {{{"Preamp dB", 0, 36, 16}, {"Cabinet tone Hz", 1200, 7000, 3500}, {"Wet %", 0, 100, 65}}}},
 };
 
+auto eqCoefficients(double rate,float low,float mid,float treble) {
+    using Coeff=juce::dsp::IIR::ArrayCoefficients<float>;
+    const auto gain=[](float db){return juce::Decibels::decibelsToGain(db);};
+    const auto high=float(std::min(6000.,rate*.4));
+    return std::array{Coeff::makeLowShelf(rate,std::min(180.f,high),.707f,gain(low)),
+                      Coeff::makePeakFilter(rate,std::min(1000.f,high),.8f,gain(mid)),
+                      Coeff::makeHighShelf(rate,high,.707f,gain(treble))};
+}
+
+// Audio publishes the loudest sample since the previous display refresh.
+struct PeakMeter {
+    std::atomic<float> peaks[2]{};
+    std::atomic<bool> observing{false};
+    void measure(const juce::AudioBuffer<float>& audio) {
+        if (!observing.load(std::memory_order_relaxed)) return;
+        for (int ch = 0; ch < audio.getNumChannels(); ++ch) {
+            const float block = audio.getMagnitude(ch, 0, audio.getNumSamples());
+            auto previous = peaks[ch].load(std::memory_order_relaxed);
+            while (block > previous && !peaks[ch].compare_exchange_weak(previous, block, std::memory_order_relaxed)) {}
+        }
+    }
+};
+
 class RackEditor final : public ostfstudio::StudioPluginEditor, private juce::Timer {
 public:
     RackEditor(juce::AudioProcessor& processor, const std::array<juce::AudioParameterFloat*, 3>& params,
-               ostfstudio::CompressorListen* measurement,ostfstudio::PluginCcMap& map)
-        : StudioPluginEditor(processor), title(processor.getName()), listen(measurement), threshold(params[0]), ratio(params[1]),ccButton(map) {
+               Kind kind, PeakMeter& peaks, ostfstudio::CompressorListen* measurement,ostfstudio::PluginCcMap& map)
+        : StudioPluginEditor(processor), title(processor.getName()), equalizer(kind==Kind::EQ), meter(peaks), listen(measurement), threshold(params[0]), ratio(params[1]),ccButton(map) {
         addAndMakeVisible(ccButton);
         for (std::size_t i = 0; i < sliders.size(); ++i) {
             auto& slider = sliders[i];
             const auto name = params[i]->getName(64);
-            const bool fader = name == "Wet %" || name == "Threshold dB" || name == "Ceiling dB";
+            const bool fader = name == "Wet %" || name.endsWith(" dB");
+            slider.getProperties().set("consoleHardware",true);
             slider.setName(name);
             slider.setTitle(name);
+            if (equalizer) slider.onValueChange=[this]{repaint(response);};
             slider.setSliderStyle(fader ? juce::Slider::LinearVertical : juce::Slider::RotaryHorizontalVerticalDrag);
             slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 76, 21);
             labels[i].setText(name, juce::dontSendNotification);
@@ -59,10 +86,14 @@ public:
                 timerCallback();
             };
             timerCallback();
-            startTimerHz(5);
         }
-        setSize(456, listen ? 270 : 230);
+        for (auto& peak : meter.peaks) peak.store(0.f);
+        meter.observing.store(true);
+        startTimerHz(24);
+        setSize(584, equalizer ? 302 : listen ? 264 : 228);
     }
+
+    ~RackEditor() override { meter.observing.store(false); }
 
     void resized() override {
         ccButton.setBounds(getWidth()-96,12,78,27);
@@ -73,6 +104,8 @@ public:
             apply.setBounds(row.removeFromRight(70));
             advice.setBounds(row);
         }
+        meterBounds = panel.removeFromLeft(115).reduced(4, 8);
+        if (equalizer) response=panel.removeFromTop(74).reduced(5,1);
         const int width = panel.getWidth() / static_cast<int>(sliders.size());
         for (std::size_t i = 0; i < sliders.size(); ++i) {
             auto bay = panel.removeFromLeft(width).reduced(8, 5);
@@ -82,34 +115,86 @@ public:
     }
     void paint(juce::Graphics& g) override {
         const auto bounds = getLocalBounds().toFloat();
-        const auto colour = juce::Colour(face.panel);
-        ostfstudio::console::LookAndFeel::verticalGradient(g, bounds, colour.brighter(.08f).getARGB(), face.background);
-        g.fillAll();
-        g.setColour(juce::Colour(face.background));
-        g.fillRect(0, 0, getWidth(), 48);
+        ostfstudio::hardware::rackFace(g, bounds, juce::Colour(face.panel));
+        auto meterArea = meterBounds.toFloat();
+        ostfstudio::hardware::enamel(g, meterArea, juce::Colour(0xff10181a), juce::Colour(0xff1c2629), 4);
+        auto inside = meterArea.reduced(7, 5);
+        ostfstudio::hardware::legend(g, "OUTPUT PEAK", inside.removeFromTop(18), juce::Colour(0xffc0d3c9), 11);
+        inside.removeFromTop(4);
+        auto caption = inside.removeFromBottom(16);
+        const bool stereo = getAudioProcessor()->getMainBusNumOutputChannels() > 1;
+        const int channels = stereo ? 2 : 1;
+        for (int ch = 0; ch < channels; ++ch) {
+            const float x = inside.getX()+6.f+float(ch)*19;
+            ostfstudio::hardware::legend(g, stereo ? (ch ? "R" : "L") : "M", {x,caption.getY(),14,16}, juce::Colour(0xffc0d3c9), 10);
+            const auto db=std::max(displayDb[ch], juce::Decibels::gainToDecibels(meter.peaks[ch].load(std::memory_order_relaxed),-60.f));
+            for (int step=0; step<20; ++step) {
+                const auto led = step>=19 ? juce::Colour(0xfff57862) : step>=16 ? juce::Colour(0xfff2c36f) : juce::Colour(0xff73d6aa);
+                g.setColour(db > -60.f+3.f*step ? led : led.withAlpha(.12f));
+                g.fillRect(x, inside.getBottom()-(step+1)*inside.getHeight()/20, 12.f, inside.getHeight()/20-1.f);
+            }
+        }
+        for (int db : {0,-12,-24,-36,-48,-60}) {
+            const float y = inside.getY() - float(db)/60*inside.getHeight();
+            ostfstudio::hardware::legend(g, juce::String(db), {inside.getX()+48,y-6,37,12}, juce::Colour(0xffbcc8c6), 10);
+        }
         g.setColour(juce::Colour(face.accent));
         g.fillRect(20, 14, 3, 20);
         g.setFont(juce::FontOptions(22.f, juce::Font::bold));
         g.setColour(juce::Colour(0xfff3f1e9));
-        g.drawText(title, 32, 4, getWidth()-64, 40, juce::Justification::centredLeft);
+        g.drawText(title, 32, 4, getWidth()-144, 40, juce::Justification::centredLeft);
+        if (equalizer) drawResponse(g);
         for (std::size_t i = 1; i < sliders.size(); ++i) {
             g.setColour(juce::Colours::white.withAlpha(.13f));
             const int x = (sliders[i-1].getRight() + sliders[i].getX()) / 2;
-            g.drawVerticalLine(x, 68.f, bounds.getBottom()-24.f);
-        }
-        for (auto x : {9.f, bounds.getRight()-9.f}) {
-            for (auto y : {9.f, bounds.getBottom()-9.f}) {
-                g.setColour(juce::Colour(0xff161b1d));
-                g.fillEllipse(x-3.6f,y-3.4f,7.2f,7.2f);
-                g.setColour(juce::Colour(0xff788184));
-                g.fillEllipse(x-2.7f,y-3.f,5.4f,5.4f);
-                g.setColour(juce::Colour(0xff2d3437));
-                g.drawLine(x-1.6f,y+1.f,x+1.6f,y-1.5f,1.1f);
-            }
+            g.drawVerticalLine(x, float(labels[0].getY()), bounds.getBottom()-24.f);
         }
     }
 private:
+    void drawResponse(juce::Graphics& g) const {
+        using namespace ostfstudio::hardware;
+        auto r=response.toFloat();
+        enamel(g,r,Colour(0xff10181a),Colour(0xff1c2629),4);
+        r=r.reduced(7,4);
+        auto titleRow=r.removeFromTop(14);
+        legend(g,"EQ RESPONSE",titleRow,Colour(0xffbfd1c6),10);
+        legend(g,"+/-18 dB",titleRow,Colour(0xffbfd1c6),10,juce::Justification::centredRight);
+        auto axis=r.removeFromBottom(13);
+        const double hostRate=getAudioProcessor()->getSampleRate();
+        const double rate=hostRate>=1000 ? hostRate : 44100.;
+        const double maxHz=std::min(20000.,rate*.48);
+        const auto coeffs=eqCoefficients(rate,float(sliders[0].getValue()),float(sliders[1].getValue()),float(sliders[2].getValue()));
+        g.setColour(Colour(0xff495854));
+        g.drawHorizontalLine(juce::roundToInt(r.getCentreY()),r.getX(),r.getRight());
+        for (const auto hz : {100,1000,10000}) if (hz<maxHz) {
+            const float x=r.getX()+r.getWidth()*float(std::log(hz/20.)/std::log(maxHz/20.));
+            g.setColour(Colour(0xff394744)); g.drawVerticalLine(juce::roundToInt(x),r.getY(),r.getBottom());
+            legend(g,hz<1000?"100":hz==1000?"1k":"10k",{x-14,axis.getY(),28,13},Colour(0xffbccac5),10,juce::Justification::centred);
+        }
+        juce::Path curve;
+        for (int i=0;i<=180;++i) {
+            const double fraction=i/180.;
+            const auto hz=20.*std::pow(maxHz/20.,fraction);
+            const auto z=std::polar(1.,-juce::MathConstants<double>::twoPi*hz/rate);
+            double mag=1.;
+            for (const auto& c:coeffs)
+                mag*=std::abs((double(c[0])+double(c[1])*z+double(c[2])*z*z)/(double(c[3])+double(c[4])*z+double(c[5])*z*z));
+            const float x=r.getX()+r.getWidth()*float(fraction);
+            const float y=r.getCentreY()-r.getHeight()*float(std::clamp(20.*std::log10(mag),-18.,18.)/36.);
+            if (i==0) curve.startNewSubPath(x,y); else curve.lineTo(x,y);
+        }
+        g.setColour(Colour(0xff94dfc5)); g.strokePath(curve,juce::PathStrokeType(1.8f));
+    }
     void timerCallback() override {
+        bool changed = false;
+        for (int ch=0; ch<2; ++ch) {
+            const auto db = juce::Decibels::gainToDecibels(meter.peaks[ch].exchange(0.f), -60.f);
+            const auto next = std::max(db, std::max(-60.f, displayDb[ch]-1.f));
+            changed |= next != displayDb[ch];
+            displayDb[ch] = next;
+        }
+        if (changed) repaint(meterBounds);
+        if (!listen) return;
         using Meter = ostfstudio::CompressorListen;
         const auto state = listen->state.load();
         const bool busy = state == Meter::requested || state == Meter::listening;
@@ -122,6 +207,11 @@ private:
         advice.setText(text, juce::dontSendNotification);
     }
     const juce::String title;
+    const bool equalizer;
+    juce::Rectangle<int> response;
+    PeakMeter& meter;
+    std::array<float,2> displayDb{-60.f,-60.f};
+    juce::Rectangle<int> meterBounds;
     ostfstudio::CompressorListen* listen;
     juce::AudioParameterFloat *threshold, *ratio;
     juce::TextButton learn{"Listen (3 s)"}, apply{"Apply"};
@@ -154,7 +244,7 @@ public:
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     bool hasEditor() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override { return new RackEditor(*this, params_, design_.kind == Kind::Compressor ? &listen_ : nullptr,ccMap); }
+    juce::AudioProcessorEditor* createEditor() override { return new RackEditor(*this, params_, design_.kind, meter_, design_.kind == Kind::Compressor ? &listen_ : nullptr,ccMap); }
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram(int) override {}
@@ -236,12 +326,7 @@ public:
                 phaser_.setRate(a); phaser_.setDepth(b * 0.01f); phaser_.setFeedback(0.33f);
                 phaser_.setMix(c * 0.01f); phaser_.process(context); break;
             case Kind::EQ: {
-                using Coeff = juce::dsp::IIR::ArrayCoefficients<float>;
-                const auto gain = [](float db) { return juce::Decibels::decibelsToGain(db); };
-                const auto high = static_cast<float>(std::min(6000.0, rate_ * 0.4));
-                const std::array coefficients {Coeff::makeLowShelf(rate_, 180, 0.707f, gain(a)),
-                    Coeff::makePeakFilter(rate_, std::min(1000.f, high), 0.8f, gain(b)),
-                    Coeff::makeHighShelf(rate_, high, 0.707f, gain(c))};
+                const auto coefficients=eqCoefficients(rate_,a,b,c);
                 for (int ch = 0; ch < audio.getNumChannels(); ++ch)
                     for (int band = 0; band < 3; ++band) {
                         auto& filter = filters_[ch][band];
@@ -295,8 +380,10 @@ public:
                 break;
             }
         }
+        meter_.measure(audio);
     }
 private:
+    PeakMeter meter_;
     const Design& design_;
     juce::String name_;
     std::array<juce::AudioParameterFloat*, 3> params_;
