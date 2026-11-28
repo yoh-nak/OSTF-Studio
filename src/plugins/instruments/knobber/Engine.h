@@ -3,7 +3,9 @@
 #include "Primitives.h"
 
 namespace knobber {
-#if OSTF_KNOBBER_PIANO
+#if OSTF_KNOBBER_ORGAN
+#include "OrganVoice.h"
+#elif OSTF_KNOBBER_PIANO
 #include "PianoVoice.h"
 #else
 struct Parameters {

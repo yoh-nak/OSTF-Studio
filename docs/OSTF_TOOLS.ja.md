@@ -2,6 +2,10 @@
 
 Windows開発版では、グローバル欄の「グローバルツール」と各オーディオトラックの「Tools」からScale Editorを装着できます。スキャン時は `OstfTool` に加え、対応先を `OstfGlobal`、`OstfAudio` で宣言します。装着時はStudioの能力フラグ `globalScope`、`audioScope` も照合します。いずれも現段階ではStudioの拡張です。ノートを扱うNote SplitはMIDIトラックのToolsに追加し、ピアノロールの選択ノートに適用します。
 
+Chord TriggerとQuantizeは、編集中のテイクでピアノロールに選択したノートを対象にする。Chord Triggerは音程トラックに対応し、同じ発音位置にすでにある音は追加しない。Quantizeはドラムにも対応し、拍子に応じた小節頭を基準に発音位置を補正する。Rhythm Generatorはカーソルのある1小節を対象とし、ドラムトラックではキットの音色を選ぶ。同じMIDIキーに複数の音色が割り当てられていても音色IDで区別する。
+
+この3本はStudioの譜面編集ツールとして動く。プレビューで確認してから適用し、変更を1回で取り消せる。元のノート、テイク、位置または設定がプレビュー後に変わった場合は取得し直す。生成・編集したノートは通常の譜面データとして保存する。[各ツールの操作例](plugins/workstations.md#ostf-chord-trigger)
+
 Scale Editorをスケール、コード、調、拍子など任意のグローバルレーンにドロップすると、プロジェクトで共有するツール枠に入る。ドロップした位置は保存先トラックを作らない。StudioはProductionの `hostExtensions` 内の `org.ostf.studio` に `data.globalTools` を保存する。ツールで確定した共有スケールは曲の和声情報として扱う。他のホストが同じツール配置を復元できる共通方式は別途相互運用の検証が必要。[公式のOSTF Tools草案](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/main/spec/6.0/OSTF_TOOLS_DRAFT.ja.md)
 
 ## 構成・テイク単位の編集

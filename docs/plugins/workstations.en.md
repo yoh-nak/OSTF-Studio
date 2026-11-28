@@ -158,3 +158,35 @@ Choose **GM → GM 093 Pad 5 bowed** and sustain a chord. On the Oscillators pag
 Choose **GM → GM 001 Acoustic Grand Piano**. Play a three-note chord, hold the sustain pedal and release the keys. **Damper**, **Sympathetic** and **Pedal Resonance** shape the tail. Compare **GM 005 Electric Piano 1** for a different attack. The instrument ports 119 programs across 38 banks from PIANO v1.5. It shares LEAD’s quality selector, MIDI CC learn and effects layout.
 
 ![SUPER KNOBBER PIANO showing hammer, strings, resonances and damper](../images/plugins/super-knobber-piano.png)
+
+## OSTF Chord Trigger
+
+**Windows development preview**
+
+Select the root notes in the piano roll, open Chord Trigger from the track wrench and choose Major, Minor, Sus4, 7, Maj7 or m7. Set an inversion, check the additional pitches, then press **Apply**. The roots retain their timing and velocity. Existing pitches at the same onset are skipped.
+
+![OSTF Chord Trigger](../images/plugins/ostf-chord-trigger.png)
+
+## OSTF Rhythm Generator
+
+**Windows development preview**
+
+Place the edit cursor in a complete bar on a MIDI or drum track. Choose the step count, hits per bar and MIDI pitch or kit sound. The tool spreads the hits across the actual meter and accents the first hit. Press **Read cursor bar** after moving the cursor. **Apply** writes the pattern to the editing take. An empty selection is valid.
+
+![OSTF Rhythm Generator](../images/plugins/ostf-rhythm-generator.png)
+
+## OSTF Quantize
+
+**Windows development preview**
+
+Select pitched or drum notes and choose a straight or triplet grid. **Strength** sets how far the attacks move. **Swing** delays every other grid point. The amber marks show original attacks and the green notes show the proposed positions. Press **Apply** to keep the new timing. Durations and velocities are retained.
+
+![OSTF Quantize](../images/plugins/ostf-quantize.png)
+
+## SUPER KNOBBER ORGAN
+
+**Windows development preview**
+
+Select **GM / Core → GM 017 Drawbar Organ**. Pull the 16-foot and 8-foot drawbars toward you to bring out the lower harmonics, then raise Rotary Mix and change Rotary Speed while holding a chord. Compare the rock, church and reed programs. The v1.0 factory bank contains 242 programs in 40 categories. The three-voice instrument shares LEAD’s effects, MIDI CC Learn and 2× quality switch.
+
+![SUPER KNOBBER ORGAN](../images/plugins/super-knobber-organ.png)

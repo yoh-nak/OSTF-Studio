@@ -2,6 +2,7 @@
 #include "core/MixerState.h"
 #include "core/MidiGeneratorPattern.h"
 #include "ui/DemoArrangement.h"
+#include "plugins/tools/MidiPattern.h"
 #include <cstdlib>
 #include <iostream>
 #include <limits>
@@ -11,6 +12,15 @@ static void check(bool value, const char* label) {
 }
 
 int main() {
+    namespace pat=ostfstudio::tools::pattern;
+    check(pat::chord(60,{1,1,0})==std::vector<int>({51,55}), "minor first inversion under a held root");
+    check(pat::chord(124,{0,0,0}).empty(), "chord respects MIDI pitch ceiling");
+    const auto hits=pat::rhythm(1440,2880,{12,5,64});
+    check(hits.size()==5 && hits.front().at==1440 && hits.back().end<=2880 &&
+          hits.front().velocity>hits.back().velocity, "five pulses in a three-beat bar");
+    check(pat::quantize(325,0,1920,480,{1,100,50})==360 &&
+          pat::quantize(325,0,1920,480,{1,0,50})==325, "swing and zero strength");
+    check(pat::quantize(1599,1440,2880,480,{3,100,0})==1600, "triplet anchored to bar start");
     using namespace ostfstudio;
     check(stereoBalance(-1.0f, false) == 1.0f && stereoBalance(-1.0f, true) == 0.0f
           && stereoBalance(1.0f, false) == 0.0f && stereoBalance(0.0f, true) == 1.0f,

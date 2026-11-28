@@ -149,7 +149,7 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
         }
     }
     if (global ? !(flags & globalScope) : project_->chordVoicingTrack==track ? !(flags & voicingScope) : audio ? !(flags & audioScope) :
-        !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes|motifNotes)) || ((flags & (guitarNotes|motifNotes)) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
+        !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes|motifNotes|patternTools)) || ((flags & (guitarNotes|motifNotes|chordNotes)) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
         connection->release();
         statusLabel_.setText(TRANS("This tool does not support this target."),juce::dontSendNotification);
         return;

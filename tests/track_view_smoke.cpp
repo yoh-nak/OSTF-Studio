@@ -1029,6 +1029,40 @@ private:
                 <<" at "<<restoredValue<<" (saved "<<savedValue<<")\n";
             return 45;
         }
+        for (const auto* device:{"OSTF Chord Trigger","OSTF Rhythm Generator","OSTF Quantize"}) {
+            const juce::String name=device;
+            const bool rhythm=name.endsWith("Generator"), quantize=name.endsWith("Quantize");
+            const auto type=typeFor(name);
+            if (!type) return 201;
+            if (quantize) {
+                auto shifted=grid.notes.front();
+                shifted.startTick+=quarter/10; shifted.endTick+=quarter/10;
+                studio.applyNoteGesture({{ostfstudio::NoteEdit::change,shifted}});
+            }
+            grid.selection.clear();
+            if (!rhythm) for (const auto& n:grid.notes) grid.selection.add(n.id);
+            const auto saved=studio.project_->sourceScore;
+            studio.addTool(0,*type);
+            if (row.toolSlots.size()!=3 || !row.toolSlots.back()->sectionRequest) return 202;
+            auto& slot=*row.toolSlots.back();
+            auto request=juce::JSON::parse(R"({"action":"patternPreview","section":"selected"})");
+            request.getDynamicObject()->setProperty("settings",juce::JSON::parse(rhythm?"[16,5,62]":quantize?"[2,100,0]":"[1,0,0]"));
+            const auto preview=slot.sectionRequest(request);
+            if (int(preview["count"])!=(rhythm?5:quantize?1:4) || saved!=studio.project_->sourceScore) {
+                std::cerr<<name<<" preview: "<<juce::JSON::toString(preview);return 203;
+            }
+            request.getDynamicObject()->setProperty("action","patternApply");
+            request.getDynamicObject()->setProperty("stamp","expired");
+            if (!slot.sectionRequest(request).hasProperty("error") || saved!=studio.project_->sourceScore) return 206;
+            request.getDynamicObject()->setProperty("stamp",preview["stamp"]);
+            if (!bool(slot.sectionRequest(request)["ok"]) || saved==studio.project_->sourceScore) return 207;
+            request.getDynamicObject()->setProperty("action","patternPreview");
+            if (int(slot.sectionRequest(request)["count"])!=0) return 208;
+            studio.undoPianoEdit(false);
+            if (saved!=studio.project_->sourceScore) return 209;
+            row.toolSlots.pop_back();
+            if (quantize) studio.undoPianoEdit(false);
+        }
         auto splitter=typeFor("OSTF Note Split");
         if (!splitter) return 120;
         studio.addTool(0,*splitter);
@@ -1208,6 +1242,25 @@ private:
         juce::MemoryInputStream vin(voicingPack.getData(),voicingPack.getDataSize(),false);
         if (ostfstudio::readOstfpPreview(vin,recovered).failed() || !recovered->savedMix ||
             recovered->savedMix->trackTools.count("studio-chord-voicing")!=1) return 157;
+        studio.editTracks(ostfstudio::TrackKind::drum);
+        const auto drum=studio.selectedTrack_.value();
+        const auto generator=typeFor("OSTF Rhythm Generator");
+        if (!generator || studio.project_->slotsByTrack.at(drum).empty()) return 210;
+        studio.addTool(drum,*generator);
+        auto& drumSlots=studio.trackControls_[drum]->toolSlots;
+        if (drumSlots.empty() || !drumSlots.back()->sectionRequest) return 211;
+        auto& generate=drumSlots.back()->sectionRequest;
+        auto message=juce::JSON::parse(R"({"action":"patternPreview","section":"selected","settings":[12,3,60]})");
+        const auto sound=studio.project_->slotsByTrack[drum].back().id;
+        message.getDynamicObject()->setProperty("slot",sound);
+        const auto result=generate(message);
+        if (result["drums"].size()<1 || result["slot"]!=sound || int(result["count"])!=3) {
+            std::cerr<<juce::JSON::toString(result); return 212;
+        }
+        message.getDynamicObject()->setProperty("stamp",result["stamp"]);
+        message.getDynamicObject()->setProperty("action","patternApply");
+        if (!bool(generate(message)["ok"]) || std::count_if(studio.project_->drumNotes[drum].begin(),studio.project_->drumNotes[drum].end(),
+                [&](const auto& n){return n.slotId==sound;})!=3) return 213;
         return checkSectionTools();
     }
     void timerCallback() override {

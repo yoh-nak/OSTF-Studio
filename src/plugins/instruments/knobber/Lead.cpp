@@ -29,7 +29,9 @@ static State::ParameterLayout makeLayout() {
         juce::StringArray{"Original rate", "2x oversampling"}, 0));
     return layout;
 }
-#if OSTF_KNOBBER_PIANO
+#if OSTF_KNOBBER_ORGAN
+static constexpr auto stateType = "SuperKnobberOrgan";
+#elif OSTF_KNOBBER_PIANO
 static constexpr auto stateType = "SuperKnobberPiano";
 #elif OSTF_KNOBBER_PAD
 static constexpr auto stateType = "SuperKnobberPad";
@@ -122,7 +124,7 @@ void Lead::releaseKey(int channel, int note) {
 }
 void Lead::updateGates() {
     for (auto &slot : slots) {
-#if OSTF_KNOBBER_PIANO
+#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN
         if (!slot.held)
 #else
         if (!slot.held && !channels[slot.channel].pedal && !(mpe && channels[0].pedal))
@@ -152,7 +154,7 @@ void Lead::receive(const juce::MidiMessage &msg) {
         }
         start(*slot, ch, note, msg.getVelocity());
     } else if (msg.isNoteOff()) {
-#if OSTF_KNOBBER_PIANO
+#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN
         for (auto& slot : slots)
             if (slot.channel == ch && slot.note.knote == msg.getNoteNumber())
                 slot.note.krelvel = msg.getVelocity() / 127.0;
@@ -168,7 +170,7 @@ void Lead::receive(const juce::MidiMessage &msg) {
                 slot.held = false;
                 slot.note.kgate = 0;
                 if (msg.isAllSoundOff()) {
-#if OSTF_KNOBBER_PIANO
+#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN
                     slot.engine.silence();
                     slot.age = 0;
                     slot.note = {};
@@ -256,7 +258,7 @@ void Lead::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi
             const bool member = mpe && slot.channel != 0;
             slot.note.kbend = exp.bend + (member ? channels[0].bend : 0);
             slot.note.kwheel = std::max(exp.wheel, member ? channels[0].wheel : 0.0);
-#if OSTF_KNOBBER_PIANO
+#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN
             slot.note.pedal = exp.pedal || (member && channels[0].pedal);
 #endif
             slot.note.ktimbre = exp.timbre;

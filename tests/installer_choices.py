@@ -50,7 +50,7 @@ class InstallerChoices(unittest.TestCase):
             for p in plugins:
                 code, group, name = p["code"], p["group"], p["name"]
                 component = group + "\\" + code
-                label = name if name in {"OSTF Formant Singer", "OSTF Scale Editor", "OSTF Velocity Shaper", "OSTF Guitar Voicer", "OSTF Note Split", "OSTF Motif Expander"} else name.removeprefix("OSTF ")
+                label = name if name in {"OSTF Formant Singer", "OSTF Scale Editor", "OSTF Velocity Shaper", "OSTF Guitar Voicer", "OSTF Note Split", "OSTF Motif Expander", "OSTF Chord Trigger", "OSTF Rhythm Generator", "OSTF Quantize"} else name.removeprefix("OSTF ")
                 if code == "Osd1":
                     label = "OSTF Studio (VST3)"
                 with self.subTest(code=code):
@@ -86,7 +86,7 @@ class InstallerChoices(unittest.TestCase):
                 self.assertFalse(p.get("requiresStudio", False))
         self.assertEqual(groups["OSTF Velocity Shaper"], "composition")
         self.assertEqual(groups["OSTF Guitar Voicer"], "composition")
-        self.assertEqual({p["code"] for p in plugins if p.get("requiresStudio")}, {"Ose1", "Ovs1", "Ogv1", "Ons1", "Ome1"})
+        self.assertEqual({p["code"] for p in plugins if p.get("requiresStudio")}, {"Ose1", "Ovs1", "Ogv1", "Ons1", "Ome1", "Ocg1", "Org1", "Oqz1"})
         self.check_choices(plugins)
 
     def test_mixed_dependencies(self):

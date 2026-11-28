@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — MIDI editing tools and SUPER KNOBBER ORGAN
+
+Branch `codex/ostf-tools-design`. Open the wrench on a pitched track for Chord Trigger, Rhythm Generator and Quantize. Drum tracks accept Rhythm Generator and Quantize. The generator addresses kit slots by ID and can fill an empty cursor bar. The other two tools act on the piano-roll selection. The preview and apply paths share the same plan, selection/take stamp and score undo history. These tools edit the score on Apply. They use Studio’s existing private section-tool extension.
+
+ORGAN ports the three-voice Gen instrument and the 242 presets in 40 categories from SUPER_KNOBBER_ORGAN_v1_0.amxd (SHA-256 `88f846408d43cc029845e67ebdb16ebe03e4aeb7f2cc7faabd1612cbd72cc8f4`). It has an ordered pull-down drawbar bank, rotary controls, reed and pipe models, LEAD effects and the shared quality and CC controls. The source patch routes values above the range of its hidden portamento toggle. The native bank clamps these to its on position, matching the source control's range.
+
+Use the existing Windows `build-win-plugins` tree and CTest with `-C Release`. The core, track tool and three native editor tests cover chord inversions, meter-relative rhythm, swing and strength, unchanged previews, stale targets, no duplicate insertions, undo and kit slot ownership. The ORGAN fixture renders sustained chords and checks the drawbar and rotary response at 44.1 and 48 kHz. The hosted VST3 test scans and renders the organ. The four editor fixtures accept an image path as their last argument. The bilingual catalogue includes the four Windows previews. macOS, physical controllers and a level-matched listening comparison with the original Max device remain unverified.
+
+The Windows development package is staged at `dist/organ-midi-windows/Portable`. It contains the Studio executable, 52 VST3s and eight demo projects. The staged Studio executable passed its track-tool smoke test and the staged ORGAN bundle passed the hosted render. The final Windows run passed all 17 selected CTests, all five installer-choice checks and the bilingual gallery check (52 entries per language).
+
 ## 2026-11-28 — Section dynamics and SUPER KNOBBER PIANO
 
 On branch `codex/ostf-tools-design`, the Velocity Shaper Dynamics tab stores section level, entrance, ending and metric accent separately from bar or chord adjustments. Applying a section again preserves the local contribution. The ruler follows the score's meter. The prompt guide provides editable arrangement, harmonic and rhythmic examples. Studio passes section levels, performance statistics, take, meter and chords to its existing provider. The three-value request remains supported for older plug-in clients. The official revision-1 C++ SDK exposes the selected-note offset to other hosts. A loader rebuilt from the upstream SDK successfully discovered the Windows VST3. The richer arrangement controls use Studio's host extension.

@@ -1,6 +1,8 @@
 #pragma once
 #include "../../PluginCcMap.h"
-#if OSTF_KNOBBER_PIANO
+#if OSTF_KNOBBER_ORGAN
+#include "OrganPrograms.h"
+#elif OSTF_KNOBBER_PIANO
 #include "PianoPrograms.h"
 #elif OSTF_KNOBBER_PAD
 #include "PadPrograms.h"

@@ -27,6 +27,8 @@ struct TrackTool : Steinberg::FUnknown {
 inline constexpr Steinberg::TUID sectionToolId = INLINE_UID(0xe9ce6ae1,0x9aa94dd4,0xb762d7bd,0x95d24c2c);
 inline constexpr unsigned guitarNotes=4;
 inline constexpr unsigned splitNotes=8, globalScope=16, audioScope=32, motifNotes=64, voicingScope=128;
+inline constexpr unsigned chordNotes=256, rhythmNotes=512, quantizeNotes=1024;
+inline constexpr unsigned patternTools=chordNotes|rhythmNotes|quantizeNotes;
 using SectionReply=void (PLUGIN_API *)(void*,const char*);
 struct SectionHost {
     void* context{};

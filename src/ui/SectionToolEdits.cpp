@@ -1,6 +1,7 @@
 #include "ui/MainComponent.h"
 #include "plugins/tools/TrackTool.h"
 #include "plugins/tools/NoteSplitPlan.h"
+#include "plugins/tools/MidiPattern.h"
 
 namespace {
 juce::var fields(std::initializer_list<std::pair<juce::Identifier,juce::var>> values) {
@@ -56,6 +57,9 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
     const bool splitter=(flags & tools::splitNotes)!=0;
     if (splitter && (key!="selected" || (command!="read" && command!="split")))
         return failure(TRANS("Select notes on the owning track."));
+    const bool patternTool=(flags & tools::patternTools)!=0;
+    if (patternTool && (key!="selected" || (command!="patternPreview" && command!="patternApply")))
+        return failure(TRANS("Invalid note edit."));
     auto committed=[&](juce::MemoryBlock before,const char* label) {
         cellPlayers_.erase(playerKey);
         rememberScoreEdit(std::move(before),label);
@@ -209,6 +213,88 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
     else {
         for (const auto& n:song.pitchedNotes[track]) append(n);
         if (!guitar) for (const auto& n:song.drumNotes[track]) append(n);
+    }
+    if (patternTool) {
+        namespace pat=tools::pattern;
+        const auto kind=(flags & tools::chordNotes)?pat::Kind::chord:(flags & tools::rhythmNotes)?pat::Kind::rhythm:pat::Kind::quantize;
+        const auto params=request["settings"].getArray();
+        if (!params || params->size()!=3 || !std::all_of(params->begin(),params->end(),[](const auto& v){return v.isInt();}))
+            return failure(TRANS("Invalid note edit."));
+        const pat::Settings settings{int((*params)[0]),int((*params)[1]),int((*params)[2])};
+        if (!pat::valid(kind,settings)) return failure(TRANS("Invalid note edit."));
+        if (!project_->addedClips.empty()) return failure(TRANS("Save recorded clips before editing with a tool."));
+        const auto bar=song.measureRange(cursorTick_);
+        auto allowed=take || workspaceMode_==WorkspaceMode::live ? range : whole;
+        if (!pianoGrid_.editSection.isEmpty()) allowed=allowed.getIntersectionWith(pianoGrid_.editSection);
+        if (kind==pat::Kind::rhythm && (!whole.contains(cursorTick_) || !allowed.contains(bar)))
+            return failure(TRANS("Place the cursor in a complete editable bar on this track."));
+        juce::Array<juce::var> drumSounds;
+        juce::String sound;
+        int pitch=settings.extra;
+        if (kind==pat::Kind::rhythm && song.trackKinds[track]==TrackKind::drum) {
+            const auto& slots=song.slotsByTrack[track];
+            if (slots.empty()) return failure(TRANS("Select a drum kit first."));
+            for (const auto& slot:slots) drumSounds.add(fields({{"id",slot.id},{"label",slot.name}}));
+            const auto wanted=request["slot"].toString();
+            auto it=std::find_if(slots.begin(),slots.end(),[&](const auto& slot){return slot.id==wanted;});
+            if (it==slots.end()) it=slots.begin();
+            sound=it->id; pitch=it->pitch; mix(sound.hashCode64());
+        }
+        mix(flags); mix(settings.choice); mix(settings.amount); mix(settings.extra);
+        if (kind==pat::Kind::rhythm) mix(bar.getStart());
+        const auto stamp=juce::String::toHexString(static_cast<juce::int64>(token));
+        if (command=="patternApply" && stamp!=request["stamp"].toString())
+            return failure(TRANS("The target has changed. Preview again."));
+        std::vector<NoteEdit> edits;
+        juce::Array<juce::var> display;
+        std::set<std::pair<juce::int64,int>> occupied;
+        for (const auto& n:pianoGrid_.notes)
+            if (sound.isEmpty() || n.slotId==sound) occupied.emplace(n.startTick,n.pitch);
+        auto add=[&](NoteEdit::Action action,PitchedNote n,juce::int64 before) {
+            if (display.size()<256)
+                display.add(fields({{"at",n.startTick},{"end",n.endTick},{"pitch",n.pitch},{"before",before}}));
+            edits.push_back({action,std::move(n)});
+        };
+        if (kind==pat::Kind::rhythm) {
+            for (const auto& pulse:pat::rhythm(bar.getStart(),bar.getEnd(),settings))
+                if (occupied.emplace(pulse.at,pitch).second)
+                    add(NoteEdit::insert,{pulse.at,pulse.end,pitch,pulse.velocity,true,{},false,{},sound},pulse.at);
+        } else {
+            for (const auto& [id,n]:included) {
+                if (!allowed.contains(n.startTick)) continue;
+                if (kind==pat::Kind::chord) {
+                    for (int pitch:pat::chord(n.pitch,settings)) if (occupied.emplace(n.startTick,pitch).second) {
+                        auto copy=n; copy.pitch=pitch;
+                        add(NoteEdit::duplicate,copy,n.startTick);
+                    }
+                } else {
+                    const auto sourceBar=song.measureRange(n.startTick);
+                    const auto dest=pat::quantize(n.startTick,sourceBar.getStart(),sourceBar.getEnd(),song.ppq,settings);
+                    const auto delta=dest-n.startTick;
+                    if (!delta || !allowed.contains(dest) || n.endTick+delta>whole.getEnd()) continue;
+                    auto moved=n; moved.startTick+=delta; moved.endTick+=delta;
+                    add(NoteEdit::change,moved,n.startTick);
+                }
+                if (edits.size()>8192) return failure(TRANS("Select fewer notes."));
+            }
+        }
+        if (command=="patternPreview") {
+            const auto label=kind==pat::Kind::rhythm ? TRANS("Bar")+" "+juce::String(song.measureNumber(cursorTick_)) : TRANS("Selected notes")+" "+juce::String(int(included.size()));
+            return fields({{"preview",display},{"count",int(edits.size())},{"stamp",stamp},{"target",label},{"drums",drumSounds},{"slot",sound},
+                           {"barStart",bar.getStart()},{"barEnd",bar.getEnd()}});
+        }
+        if (!edits.empty()) {
+            juce::MemoryBlock before; juce::StringArray ids;
+            const auto selection=pianoGrid_.selection;
+            const auto clipRange=kind==pat::Kind::rhythm ? bar : allowed;
+            if (auto r=project_->editNotes(track,edits,before,ids,clipRange,take);r.failed()) return failure(r.getErrorMessage());
+            const char* label=kind==pat::Kind::rhythm?"Generate rhythm":kind==pat::Kind::chord?"Create chords":"Quantize notes";
+            committed(std::move(before),label);
+            pianoGrid_.selection=kind==pat::Kind::rhythm?ids:selection;
+            if (pianoGrid_.selectionChanged) pianoGrid_.selectionChanged();
+            pianoGrid_.repaint();
+        }
+        return fields({{"ok",true}});
     }
     const auto stamp=juce::String::toHexString(static_cast<juce::int64>(token));
     if (splitter) {

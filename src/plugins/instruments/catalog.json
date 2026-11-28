@@ -22,11 +22,15 @@
   {"type":"Singer","name":"OSTF Formant Singer","code":"Osg1"},
   {"type":"ScaleEditor","name":"OSTF Scale Editor","code":"Ose1","installerGroup":"composition","requiresStudio":true},
   {"type":"VelocityShaper","name":"OSTF Velocity Shaper","code":"Ovs1","installerGroup":"composition","requiresStudio":true},
+  {"type":"ChordTrigger","name":"OSTF Chord Trigger","code":"Ocg1","installerGroup":"composition","requiresStudio":true},
+  {"type":"RhythmGenerator","name":"OSTF Rhythm Generator","code":"Org1","installerGroup":"composition","requiresStudio":true},
+  {"type":"Quantize","name":"OSTF Quantize","code":"Oqz1","installerGroup":"composition","requiresStudio":true},
   {"type":"MotifExpander","name":"OSTF Motif Expander","code":"Ome1","installerGroup":"composition","requiresStudio":true},
   {"type":"NoteSplit","name":"OSTF Note Split","code":"Ons1","installerGroup":"composition","requiresStudio":true},
   {"type":"GuitarVoicer","name":"OSTF Guitar Voicer","code":"Ogv1","installerGroup":"composition","requiresStudio":true},
   {"type":"InstrumentRack","name":"OSTF Instrument Rack","code":"Oir1"},
   {"type":"SuperKnobberLead","name":"SUPER KNOBBER LEAD","code":"Skl1"},
   {"type":"SuperKnobberPad","name":"SUPER KNOBBER PAD","code":"Skp1"},
-  {"type":"SuperKnobberPiano","name":"SUPER KNOBBER PIANO","code":"Skn1"}
+  {"type":"SuperKnobberPiano","name":"SUPER KNOBBER PIANO","code":"Skn1"},
+  {"type":"SuperKnobberOrgan","name":"SUPER KNOBBER ORGAN","code":"Sko1"}
 ]

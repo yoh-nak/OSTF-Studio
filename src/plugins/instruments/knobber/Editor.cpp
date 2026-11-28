@@ -21,7 +21,12 @@ class Dial final : public Component {
         } else {
             knob.setTitle(c.name);
             knob.setTooltip(c.name);
+            #if OSTF_KNOBBER_ORGAN
+            knob.drawbar=c.section==0;
+            knob.setSliderStyle(c.section == 0 ? Slider::LinearVertical : Slider::RotaryHorizontalVerticalDrag);
+#else
             knob.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
+#endif
             knob.setTextBoxStyle(Slider::TextBoxBelow, false, 70, 17);
             knob.setNumDecimalPlacesToDisplay(c.discrete ? 0 : 2);
             addAndMakeVisible(knob);
@@ -40,7 +45,17 @@ class Dial final : public Component {
   private:
     Label name;
     ComboBox menu;
-    Slider knob;
+    class DialSlider final : public Slider {
+    public:
+        bool drawbar=false;
+        double valueToProportionOfLength(double v) override {
+            const auto p=Slider::valueToProportionOfLength(v); return drawbar ? 1.-p : p;
+        }
+        double proportionOfLengthToValue(double p) override {
+            return Slider::proportionOfLengthToValue(drawbar ? 1.-p : p);
+        }
+    };
+    DialSlider knob;
     std::unique_ptr<State::ComboBoxAttachment> choice;
     std::unique_ptr<State::SliderAttachment> slider;
 };
@@ -49,6 +64,17 @@ class Section final : public Component {
   public:
     Section(State &state, int index, const ostfstudio::console::Finish &theme)
         : title(sectionNames[index]), panel(theme.panel), accent(theme.accent) {
+#if OSTF_KNOBBER_ORGAN
+        if (index == 0) {
+            rowHeight=170;
+            // Drawbars follow their physical harmonic order from left to right.
+            for (auto name : {"Drawbar 16'", "Drawbar 5 1/3'", "Drawbar 8'", "Drawbar 4'", "Drawbar 2 2/3'",
+                              "Drawbar 2'", "Drawbar 1 3/5'", "Drawbar 1 1/3'", "Drawbar 1'"})
+                for (auto& c : controls)
+                    if (c.section==0 && String(c.name)==name) addAndMakeVisible(dials.add(new Dial(state,c)));
+            return;
+        }
+#endif
         for (auto &c : controls)
             if (c.section == index) {
                 auto *dial = dials.add(new Dial(state, c));
@@ -77,9 +103,9 @@ class Section final : public Component {
     }
 
   private:
-    static constexpr int rowHeight = 93;
+    int rowHeight = 93;
     int rowCount(int width) const {
-        const int capacity = std::max(1, (width - 16) / 97);
+        const int capacity = std::max(1, (width - 16) / (rowHeight==170 ? 72 : 97));
         return std::max(1, (dials.size() + capacity - 1) / capacity);
     }
     String title;
@@ -96,7 +122,9 @@ class Sections final : public Component {
         }
     }
     void show(int page, int width) {
-#if OSTF_KNOBBER_PIANO
+#if OSTF_KNOBBER_ORGAN
+        constexpr int pages[] = {0,0,0,1,1,1,1,1,2,2,2,2,2,2,3,3,3,3};
+#elif OSTF_KNOBBER_PIANO
         constexpr int pages[] = {0,1,1,1,1,1,0,0,2,2,2,3,3,3,3,3};
 #else
         constexpr int pages[] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4
@@ -119,7 +147,13 @@ class Sections final : public Component {
             card->setVisible(pages[i] == page);
             if (pages[i] != page)
                 continue;
-            if ((i == 2 || i == 5) && heights[0] && heights[1]) {
+            if (
+#if OSTF_KNOBBER_ORGAN
+                i == 0
+#else
+                (i == 2 || i == 5) && heights[0] && heights[1]
+#endif
+            ) {
                 const int y = std::max(heights[0], heights[1]);
                 const int height = card->preferredHeight(width);
                 card->setBounds(0, y, width, height);
@@ -165,7 +199,9 @@ class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
             if (preset.getSelectedId() > 0)
                 lead.setCurrentProgram(preset.getSelectedId() - 1);
         };
-#if OSTF_KNOBBER_PIANO
+#if OSTF_KNOBBER_ORGAN
+        const StringArray titles{"Drawbars / Rotary", "Reeds / Pipes", "Touch / Filter", "Effects"};
+#elif OSTF_KNOBBER_PIANO
         const StringArray titles{"Piano / Strings", "Keys / Filter", "Touch / Dynamics", "Effects"};
 #else
         const StringArray titles{"Oscillators", "FM / Table / Filter", "Modulation", "Performance",

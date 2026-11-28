@@ -160,3 +160,35 @@ M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏で�
 **GM → GM 001 Acoustic Grand Piano** で3音の和音を弾き、ペダルを踏んだまま鍵盤を離します。**Damper**、**Sympathetic**、**Pedal Resonance** で離鍵後の響きを変えられます。エレピのアタックは **GM 005 Electric Piano 1** と聴き比べられます。PIANO v1.5の38分類・119音色を収録し、LEADと同じ操作で品質切替、MIDI CCの割り当て、エフェクトの調整ができます。
 
 ![SUPER KNOBBER PIANOのハンマー、弦、共鳴とダンパーの操作画面](../images/plugins/super-knobber-piano.png)
+
+## OSTF Chord Trigger
+
+**Windows開発版**
+
+ピアノロールでルート音を選び、トラックのスパナから開きます。長三和音・短三和音・Sus4・7・Maj7・m7から和音を選び、必要に応じて転回形を指定します。追加する音高を確認し、**適用**を押します。各ルートの発音位置、長さ、強さを引き継ぎます。同じ位置にある同音は重ねません。
+
+![OSTF Chord Trigger](../images/plugins/ostf-chord-trigger.png)
+
+## OSTF Rhythm Generator
+
+**Windows開発版**
+
+MIDIまたはドラムトラックで、作りたい小節にカーソルを置きます。分割数、小節内の打数、MIDI音高（ドラムならキットの音色）を指定すると、その拍子に合わせて打音を分散し、最初の音にアクセントが付きます。カーソルを移動したら **カーソルの小節を取得** を押します。**適用** で編集中のテイクに書き込めます。空の小節からも始められます。
+
+![OSTF Rhythm Generator](../images/plugins/ostf-rhythm-generator.png)
+
+## OSTF Quantize
+
+**Windows開発版**
+
+音程トラックまたはドラムのピアノロールでノートを選び、通常音符か三連符のグリッドを選びます。**補正量** で元の演奏の揺れをどれだけ残すか、**スウィング** で裏の位置を調整します。オレンジの印が元の発音位置、緑が変更案です。**適用** すると長さとベロシティを保ったまま位置が変わります。
+
+![OSTF Quantize](../images/plugins/ostf-quantize.png)
+
+## SUPER KNOBBER ORGAN
+
+**Windows開発版**
+
+**GM / Core → GM 017 Drawbar Organ** を選び、16′と8′のドローバーを手前に引いて低い倍音を加えます。和音を伸ばしたまま **Rotary Mix** と **Rotary Speed** を動かし、ロック、教会、リードの各プリセットとも聴き比べられます。元のv1.0から40分類・242音色を収録した3音ポリの音源です。エフェクト、MIDI CC割り当て、2倍オーバーサンプリングの操作はLEADと共通です。
+
+![SUPER KNOBBER ORGAN](../images/plugins/super-knobber-organ.png)
