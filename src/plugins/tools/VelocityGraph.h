@@ -13,6 +13,7 @@ public:
     }
     bool setNotes(const juce::var& input,bool retain=false) {
         auto old=retain && limited()?selectedNotes():juce::Array<juce::var>{};
+        if (old.isEmpty()) selectedBar=juce::var{};
         notes.clear(); values.clear(); selection={};
         if (auto* list=input.getArray()) for (auto& n:*list) notes.add(n);
         std::stable_sort(notes.begin(),notes.end(),[](const auto& a,const auto& b) {
@@ -32,6 +33,7 @@ public:
         return old.isEmpty() || limited();
     }
     bool limited() const {return !selection.isEmpty();}
+    juce::var barSelection() const {return limited()?selectedBar:juce::var{};}
     juce::Array<juce::var> selectedNotes() const {
         if (!limited()) return notes;
         juce::Array<juce::var> result;
@@ -109,18 +111,18 @@ public:
                 if (tick<a || tick>=b) continue;
                 const auto byStart=[](const juce::var& n,juce::int64 t){return juce::int64(n["start"])<t;};
                 auto first=std::lower_bound(notes.begin(),notes.end(),a,byStart),last=std::lower_bound(first,notes.end(),b,byStart);
-                if (first!=last) {selection={int(first-notes.begin()),int(last-notes.begin())};if (selectionChanged) selectionChanged();}
+                if (first!=last) {selectedBar=bar;selection={int(first-notes.begin()),int(last-notes.begin())};if (selectionChanged) selectionChanged();}
                 break;
             }
             return;
         }
         if (notes.isEmpty() || !plot().contains(e.getPosition())) return;
-        anchor=indexAt(e.x); selectThrough(anchor);
+        selectedBar=juce::var{};anchor=indexAt(e.x); selectThrough(anchor);
     }
     void mouseDrag(const juce::MouseEvent& e) override {if (anchor>=0) selectThrough(indexAt(e.x));}
     void mouseUp(const juce::MouseEvent&) override {anchor=-1;}
     void mouseDoubleClick(const juce::MouseEvent&) override {
-        selection={}; anchor=-1; if (selectionChanged) selectionChanged();
+        selectedBar=juce::var{};selection={}; anchor=-1; if (selectionChanged) selectionChanged();
     }
     void mouseMove(const juce::MouseEvent& e) override {
         if (notes.isEmpty()) {setTooltip({});return;}
@@ -133,6 +135,7 @@ private:
     juce::Range<int> selection;
     int anchor=-1;
     juce::var bars;
+    juce::var selectedBar;
     juce::int64 from=0,until=0;
     std::vector<std::pair<float,float>> columns() const {
         std::vector<std::pair<float,float>> result;

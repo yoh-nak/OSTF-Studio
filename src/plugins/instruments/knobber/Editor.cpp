@@ -96,11 +96,15 @@ class Sections final : public Component {
         }
     }
     void show(int page, int width) {
+#if OSTF_KNOBBER_PIANO
+        constexpr int pages[] = {0,1,1,1,1,1,0,0,2,2,2,3,3,3,3,3};
+#else
         constexpr int pages[] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4
 #if OSTF_KNOBBER_PAD
             , 0 // String layer beside the oscillators
 #endif
         };
+#endif
         static_assert(std::size(pages) == std::size(sectionNames));
         const int columnWidth = (width - 12) / 2;
         int heights[2]{};
@@ -161,8 +165,12 @@ class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
             if (preset.getSelectedId() > 0)
                 lead.setCurrentProgram(preset.getSelectedId() - 1);
         };
+#if OSTF_KNOBBER_PIANO
+        const StringArray titles{"Piano / Strings", "Keys / Filter", "Touch / Dynamics", "Effects"};
+#else
         const StringArray titles{"Oscillators", "FM / Table / Filter", "Modulation", "Performance",
                                  "Effects"};
+#endif
         for (int i = 0; i < titles.size(); ++i) {
             auto *tab = tabs.add(new TextButton(titles[i]));
             tab->onClick = [this, i] { selectPage(i); };

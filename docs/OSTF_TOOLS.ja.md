@@ -58,7 +58,9 @@ Velocity Shaperは所有トラックの選択ノート、指定したコード�
 | Bitwig Studio | Note FXがノートを加工して次段へ渡す。Note FX Layerなどで並列にもできる。[BitwigのNote FX](https://www.bitwig.com/userguide/latest/note_fx/) | 初版は直列とし、表示順から演奏結果を追えるようにする |
 | Ableton Live | 音源前のMIDIエフェクトと、クリップビューで選択ノートを変形するMIDIツールの両方がある。外部VSTのMIDI出力には別トラックで受ける経路もある。[デバイスチェーン](https://www.ableton.com/ja/manual/live-concepts/)・[MIDIツール](https://www.ableton.com/ja/manual/midi-tools/)・[VSTのMIDI出力](https://help.ableton.com/hc/en-us/articles/209070189-Accessing-the-MIDI-output-of-a-VST-plug-in) | ノートを書き換える操作と、流れるノートを変換する操作を独立させる |
 
-## OSTF Velocity Shaperの初版
+## OSTF Velocity Shaper
+
+Velocity Shaper は公式C++ SDKドラフトの検出と、選択ノートに対するベロシティ提案に対応しています。外部ホストはリビジョン1の `edit-note-velocity` を照会し、`selection-offset` による変更一覧を受け取れます。継承値のノートは維持します。構成の強さ、構成内の入り・終わり、小節の強拍、コード単位の調整、試聴とテイクへの適用には、時刻・テイクを解決するStudio側の機能を使います。
 
 添付の `BEAT_VELOCITY_SHAPER_v1.2.amxd` はMIDI入力を出力に直結している。中心機能はLiveで選択したノートへの **APPLY**。**GLOBAL** は独立した相対編集で、つまみの移動量だけ現在のベロシティを増減する。両者の計算を混ぜると元の演奏結果を再現できない。
 

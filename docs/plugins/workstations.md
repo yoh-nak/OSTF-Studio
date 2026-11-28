@@ -4,7 +4,7 @@
 
 ワークステーション・音源はDAWの音源枠に挿します。Studioのプロジェクトを編集する開発版のOSTFツールは、Studio内の対応トラックのスパナから開けます。
 
-[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Note Split](#ostf-note-split) · [OSTF Motif Expander](#ostf-motif-expander) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead) · [SUPER KNOBBER PAD](#super-knobber-pad)
+[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Note Split](#ostf-note-split) · [OSTF Motif Expander](#ostf-motif-expander) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead) · [SUPER KNOBBER PAD](#super-knobber-pad) · [SUPER KNOBBER PIANO](#super-knobber-piano)
 
 ## OSTF Studio
 
@@ -30,7 +30,11 @@
 
 **Windows開発版**
 
-構成とテイクを選び、**抑揚** の **入り・終わり・強拍** で元の演奏に強弱を加えます。グラフは曲の小節・拍に沿って並びます。小節番号で1小節、ドラッグで一部のノートを選び、ダブルクリックで対象全体に戻せます。**指示の例** で文章を入れて編集し、**AIで提案** を押すと3つの調整値が入ります。**元を試聴／案を試聴** で比較してから適用します。
+**構成** タブで構成名とテイクを選び、**構成と抑揚** を開きます。まず **全体の強さ** でAメロとサビの差を決めます。次に **入り** と **終わり** で、構成の入りから終わりまでの盛り上がりを調整します。グラフの棒は各音符の変更後の強さ、横線は変更前の強さです。**元を試聴／案を試聴** で比べ、良ければ **適用** を押します。
+
+拍に合わせたいときはグラフの小節番号をクリックして **強拍** を調整します。小節の途中で和音が変わり、その入りを立てたいときは **コード** タブで該当するコードを選びます。適用済みの調整は重なるため、後から構成全体を弱めても、その小節やコードにつけた表情が残ります。グラフのダブルクリックで対象全体に戻れます。
+
+**指示の例** で「Aメロはサビより控えめに。後半から徐々に強くする。」などの文章を入れて編集できます。**AIで提案** は、対象、テイク、構成ごとの強さ、拍子、コードを使って4つの調整値を提案します。試聴してから適用してください。
 
 開発版では **構成** を押すと構成名が横に並びます。構成、テイク、シェイプの順にタブを選ぶと、グラフで変更前後を確認できます。**拍別パラメーター** では縦フェーダーで各拍の強さを調節します。
 
@@ -148,3 +152,11 @@ M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏で�
 ![SUPER KNOBBER PADのオシレーターと弦の操作画面](../images/plugins/super-knobber-pad.png)
 
 [プラグイン図鑑の目次に戻る](README.md)
+
+## SUPER KNOBBER PIANO
+
+**Windows開発版**
+
+**GM → GM 001 Acoustic Grand Piano** で3音の和音を弾き、ペダルを踏んだまま鍵盤を離します。**Damper**、**Sympathetic**、**Pedal Resonance** で離鍵後の響きを変えられます。エレピのアタックは **GM 005 Electric Piano 1** と聴き比べられます。PIANO v1.5の38分類・119音色を収録し、LEADと同じ操作で品質切替、MIDI CCの割り当て、エフェクトの調整ができます。
+
+![SUPER KNOBBER PIANOのハンマー、弦、共鳴とダンパーの操作画面](../images/plugins/super-knobber-piano.png)

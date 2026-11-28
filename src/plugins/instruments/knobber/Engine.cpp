@@ -25,6 +25,9 @@ static double vosc(double phase, double dt, double wave, double pulseWidth) {
     return mix(saw, pulse, (wave - 0.5) * 2);
 }
 
+#if OSTF_KNOBBER_PIANO
+#include "PianoVoice.inc"
+#else
 Stereo Voice::process(double samplerate, const Parameters &p, const Note &note) {
     Stereo result;
     double sr = samplerate;
@@ -731,6 +734,7 @@ Stereo Voice::process(double samplerate, const Parameters &p, const Note &note) 
     return result;
 }
 
+#endif
 Stereo Drive::process(double samplerate, const Parameters &p, Stereo input) {
     Stereo result;
     double xL = input.left;

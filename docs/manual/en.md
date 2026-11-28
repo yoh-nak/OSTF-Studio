@@ -59,7 +59,7 @@ In a track header, the keyboard opens the instrument slot, the wrench opens OSTF
 
 ![Motif Expander showing the source track, take and bar above the original notes and their variation](../images/plugins/ostf-motif-expander.png)
 
-Use Velocity Shaper for accents, Guitar Voicer for fret positions, or Note Split for repeated notes. [See the tool controls](../plugins/workstations.en.md#ostf-velocity-shaper)
+In Velocity Shaper, choose a section and take, balance its overall level, then shape the entrance and ending. Click a bar number for its rhythmic accent, or select the specific chord change. The prompt guide supplies editable AI examples. Audition the result before applying. Guitar Voicer compares fret positions and Note Split creates repeated notes. [See the tool controls](../plugins/workstations.en.md#ostf-velocity-shaper)
 
 ### Arrangement and mixer
 

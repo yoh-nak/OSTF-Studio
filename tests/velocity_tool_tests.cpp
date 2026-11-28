@@ -1,5 +1,6 @@
 #include "../src/plugins/tools/TrackTool.h"
 #include "../src/plugins/tools/BeatVelocity.h"
+#include "../third_party/ostf-tools-sdk/tools_vst3_draft.hpp"
 #include "../src/plugins/tools/SectionPlan.h"
 #include "../src/plugins/tools/PhraseDynamics.h"
 #include "../src/plugins/tools/VelocityGraph.h"
@@ -38,6 +39,31 @@ bool referencePatterns() {
     notes[2].getDynamicObject()->setProperty("velocity",92);
     if(!phrase.shape(notes,plan.originals).changes.isEmpty() || phrase.decode(toolObject({{"entry",80},{"exit",0},{"accent",0}}))) return false;
     if(int(phrase.shape(notes,plan.originals,"bar").changes[0]["value"])!=68) return false;
+    juce::Array<juce::var> phraseNotes{notes[1].clone()};
+    auto& hit=*phraseNotes[0].getDynamicObject();
+    auto applyLevel=[&](int delta,const char* scope,const juce::var& baseline) {
+        const auto result=PhraseDynamics{0,0,0,delta}.layered(phraseNotes,baseline,scope,0,1920);
+        if (!result.changes.isEmpty()) hit.setProperty("velocity",result.changes[0]["value"]);
+        return result.originals;
+    };
+    auto base=applyLevel(-8,"section/verse",{});
+    base=applyLevel(5,"bar/2",base);
+    if (int(hit.getProperty("velocity"))!=77) return false;
+    base=applyLevel(2,"section/verse",base);
+    if (int(hit.getProperty("velocity"))!=87 || !PhraseDynamics{0,0,0,2}.layered(phraseNotes,base,"section/verse",0,1920).changes.isEmpty()) return false;
+    base=applyLevel(0,"bar/2",base);
+    if (int(hit.getProperty("velocity"))!=82) return false;
+    hit.setProperty("velocity",125);
+    base=applyLevel(10,"chord/c1",base);
+    if (int(hit.getProperty("velocity"))!=127) return false;
+    base=applyLevel(0,"chord/c1",base);
+    if (int(hit.getProperty("velocity"))!=125 || phrase.decode(toolObject({{"level",33},{"entry",0},{"exit",0},{"accent",0}}))) return false;
+    // A legacy local edit can be reopened after applying a containing section.
+    auto saved=toolObject({{"1",juce::Array<juce::var>{80,75,"old-local-range"}}});
+    hit.setProperty("velocity",75);
+    saved=applyLevel(2,"section/verse",saved);
+    auto migrated=PhraseDynamics{0,0,0,-5}.layered(phraseNotes,saved,"bar/2",0,1920,"old-local-range");
+    if (!migrated.changes.isEmpty() || migrated.originals["1"]["layers"].hasProperty("old-local-range")) return false;
     BeatVelocity b;
     auto check=[&](int n,int d,double step,std::initializer_list<int> expected) {
         int i=0; for (const int v:expected) if (b.apply(i++*step,n,d,57)!=v) return false;
@@ -129,7 +155,7 @@ int scopedEditor(int argc,char** argv) {
         scopes->changed(2);
         if (!target->getText().contains("Chorus")) return 23;
         shape->setSelectedId(7,juce::sendNotificationSync);
-        for (auto [id,value]:{std::pair{"phrase-entry",-8},std::pair{"phrase-exit",12},std::pair{"phrase-accent",4}}) {
+        for (auto [id,value]:{std::pair{"section-level",6},std::pair{"phrase-entry",-8},std::pair{"phrase-exit",12},std::pair{"phrase-accent",4}}) {
             auto* slider=dynamic_cast<juce::Slider*>(panel->findChildWithID(id));
             if (!slider || !slider->isVisible()) return 24;
             slider->setValue(value,juce::sendNotificationSync);
@@ -175,6 +201,23 @@ int main(int argc,char** argv) {
     if (!apply || !apply->isEnabled() || !offset || !delta) return 4;
     apply->onClick();
     if (selection.values[0]!=120 || selection.values[1]!=75) return 5;
+    namespace sdk=ostf::tools::vst3_draft;
+    delta->setValue(12,juce::sendNotificationSync);
+    void* sdkRaw=nullptr;
+    if (plugin->getVST3ClientExtensions()->queryIAudioProcessor(sdk::discovery_iid,&sdkRaw)!=Steinberg::kResultOk || !sdkRaw) return 25;
+    auto* reader=static_cast<sdk::IToolDiscovery*>(sdkRaw);
+    std::string description,proposed;
+    const auto json=R"([{"noteId":"m1","before":122},{"noteId":"m2","before":null}])";
+    bool sdkOk=sdk::readToolDescription(*reader,description)==Steinberg::kResultOk &&
+        description.find("edit-note-velocity")!=std::string::npos && sdk::readVelocityProposal(*reader,json,proposed)==Steinberg::kResultOk;
+    const auto parsed=juce::JSON::parse(juce::String(proposed));
+    sdkOk=sdkOk && parsed.size()==1 && parsed[0]["noteId"]=="m1" && int(parsed[0]["after"])==127 &&
+        sdk::readVelocityProposal(*reader,R"([{"noteId":"m1","before":1},{"noteId":"m1","before":2}])",proposed)!=Steinberg::kResultOk;
+    delta->setValue(-8,juce::sendNotificationSync);
+    sdkOk=sdkOk && sdk::readVelocityProposal(*reader,json,proposed)==Steinberg::kResultOk &&
+        int(juce::JSON::parse(juce::String(proposed))[0]["after"])==114;
+    reader->release();
+    if (!sdkOk) return 26;
     delta->setValue(-10,juce::sendNotificationSync); offset->onClick();
     if (selection.values[0]!=110 || selection.values[1]!=65 || delta->getValue()!=0) return 6;
     ++selection.version; selection.count=1;

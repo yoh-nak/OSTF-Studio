@@ -22,7 +22,7 @@
 
 ## 開発版の画面と操作
 
-画像付きマニュアルでは、トラックのスパナからツールを開き、選択した音符の強弱やリズムを変え、元の演奏を残して別テイクを試す手順を紹介しています。図鑑ではSUPER KNOBBER PADなど開発版で増えた6本を含む全47本を見られます。 [テイクを試す](docs/manual/README.md#track-tools) · [最新のOSTF仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+画像付きマニュアルでは、トラックのスパナからツールを開き、選択した音符の強弱やリズムを変え、元の演奏を残して別テイクを試す手順を紹介しています。図鑑には全48本を掲載しています。Velocity Shaperで構成ごとの強弱を決めてから小節を仕上げたり、[SUPER KNOBBER PIANO](docs/plugins/workstations.md#super-knobber-piano)で119音色を試したりできます。 [テイクを試す](docs/manual/README.md#track-tools) · [最新のOSTF仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format)
 
 ## ご意見・不具合報告
 

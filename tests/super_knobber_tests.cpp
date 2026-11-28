@@ -121,13 +121,20 @@ int main(int argc, char **argv) {
         OwnedArray<PluginDescription> types;
         format.findAllTypesForFile(types, bundle.getFullPathName());
         const bool padBundle=bundle.getFileNameWithoutExtension()=="SUPER KNOBBER PAD";
-        check(types.size() == 1 && types[0]->isInstrument && types[0]->name == (padBundle?"SUPER KNOBBER PAD":"SUPER KNOBBER LEAD"),
+        const bool pianoBundle=bundle.getFileNameWithoutExtension()=="SUPER KNOBBER PIANO";
+        check(types.size() == 1 && types[0]->isInstrument && types[0]->name == (pianoBundle?"SUPER KNOBBER PIANO":padBundle?"SUPER KNOBBER PAD":"SUPER KNOBBER LEAD"),
               "VST3 scan failed");
         String error;
         auto plugin = format.createInstanceFromDescription(*types[0], 48000, 256, error);
         check(plugin != nullptr, "VST3 instantiation failed");
         auto &p = *plugin;
         check(p.hasEditor() && p.acceptsMidi(), "Instrument/editor missing");
+        if (pianoBundle) {
+            check(p.getNumPrograms()==119 && p.getProgramName(0)=="GM 001 Acoustic Grand Piano","PIANO factory bank");
+            check(parameter(p,"Hammer Hardness").isAutomatable(),"PIANO hammer automation");
+            render(p,48000,false);
+            return 0;
+        }
         if (padBundle) {
             check(p.getNumPrograms()==188 && p.getProgramName(4)=="GM 093 Pad 5 bowed","PAD factory bank");
             p.setCurrentProgram(4);

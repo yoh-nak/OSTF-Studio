@@ -59,7 +59,7 @@ DAW用のインストール構成を選んだ場合は、作曲支援の一覧�
 
 ![Motif Expanderで同じ時間軸に並ぶ元の演奏と変奏。上部には元のトラック、テイク、小節が表示されます](../images/plugins/ostf-motif-expander.png)
 
-強弱を変えたいときはVelocity Shaper、運指を比べたいときはGuitar Voicer、選択音を連打にしたいときはNote Splitを使えます。 [ツールごとの操作画面](../plugins/workstations.md#ostf-velocity-shaper)
+Velocity Shaperでは、構成とテイクを選び、全体の強さを決めてから入りと終わりを調整します。さらに小節番号を押せば、その小節だけにアクセントを足せます。コードの変わり目に合わせる場合は「コード」を選びます。「指示の例」からAIへの表現指示を作り、適用前に試聴できます。運指の比較にはGuitar Voicer、選択音の連打にはNote Splitを使えます。 [ツールごとの操作画面](../plugins/workstations.md#ostf-velocity-shaper)
 
 ### アレンジとミキサー
 

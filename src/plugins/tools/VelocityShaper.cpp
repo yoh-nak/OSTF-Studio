@@ -1,4 +1,5 @@
 #include "BeatVelocity.h"
+#include "VelocityProposal.h"
 #include "SectionToolPanel.h"
 #include "../StudioPluginEditor.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -19,7 +20,10 @@ class Processor final : public juce::AudioProcessor, public juce::VST3ClientExte
 public:
     using State=juce::AudioProcessorValueTreeState;
     Processor() : AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true)
-        .withOutput("Output",juce::AudioChannelSet::stereo(),true)), state(*this,nullptr,"BeatVelocity",parameters()) {}
+        .withOutput("Output",juce::AudioChannelSet::stereo(),true)), state(*this,nullptr,"BeatVelocity",parameters()) {
+        state.addParameterListener("selection-offset",sdkOffset.get());
+    }
+    ~Processor() override {state.removeParameterListener("selection-offset",sdkOffset.get());}
     static State::ParameterLayout parameters() {
         State::ParameterLayout p;
         for (const auto& c:controls) p.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{c.id,1},c.label,c.low,c.high,c.initial));
@@ -27,9 +31,11 @@ public:
             p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{id,1},id,options,initial));
         };
         choice("Mode",modes,0); choice("Timing",timings,1); choice("Meter",meters,0);
+        p.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"selection-offset",1},"Selection offset",-126,126,0));
         return p;
     }
     State state;
+    std::shared_ptr<VelocityOffset> sdkOffset=std::make_shared<VelocityOffset>();
     Host host{};
     SectionHost sectionHost{};
     SectionSettings sectionSettings;
@@ -37,6 +43,13 @@ public:
     void attachTool(const Host* h) { host=h ? *h : Host{}; }
     juce::VST3ClientExtensions* getVST3ClientExtensions() override { return this; }
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
+        if (!std::memcmp(id,velocityDraft::discovery_iid,16) || !std::memcmp(id,velocityDraft::velocity_proposal_iid,16)) {
+            if (!out) return Steinberg::kInvalidArgument;
+            auto* proposal=new VelocityProposal(sdkOffset);
+            const auto result=proposal->queryInterface(id,out);
+            proposal->release();
+            return result;
+        }
         if (!std::memcmp(id,sectionToolId,16) && out) {
             *out=static_cast<SectionTool*>(new Connection<Processor,selectedVelocity,SectionTool>(*this));
             return Steinberg::kResultOk;
@@ -136,6 +149,7 @@ public:
         }
         delta.setRange(-126,126,1); delta.setValue(0);
         delta.setTextBoxStyle(juce::Slider::TextBoxRight,false,46,22);
+        offsetBinding=std::make_unique<Processor::State::SliderAttachment>(proc.state,"selection-offset",delta);
         delta.setTitle("Global velocity offset");
         offsetLabel.setText("Offset",juce::dontSendNotification); addAndMakeVisible(offsetLabel);
         offset.setButtonText("Apply offset"); apply.setButtonText("Apply beat accents");
@@ -213,6 +227,7 @@ private:
     std::vector<std::unique_ptr<Processor::State::ComboBoxAttachment>> bindings;
     juce::Label title,status,offsetLabel,manualTitle;
     juce::Slider delta;
+    std::unique_ptr<Processor::State::SliderAttachment> offsetBinding;
     juce::TextButton offset,apply;
     std::array<float,std::size(controls)+4> lastParameters{};
     void timerCallback() override {
@@ -235,7 +250,6 @@ private:
             std::array<float,std::size(controls)+4> values{};
             size_t i=0;
             for (const auto* param:proc.getParameters()) values[i++]=param->getValue();
-            values.back()=float(delta.getValue());
             if (values!=lastParameters) {lastParameters=values;section->parametersChanged();}
             return;
         }

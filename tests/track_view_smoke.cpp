@@ -1073,6 +1073,8 @@ private:
             juce::Result disconnect() const override {return juce::Result::ok();}
             juce::Result request(const juce::String& prompt,const juce::String& schema,const juce::File& file,juce::var& result) const override {
                 if (prompt.contains("lift the ending") && schema.contains("accent")) {
+                    if (schema.contains("level") && (!prompt.contains("6/8") || !prompt.contains("Chorus")))
+                        return juce::Result::fail("Missing performance context");
                     result=proposal.clone();return juce::Result::ok();
                 }
                 if (!prompt.contains("similarityPercent") || prompt.contains("clipId") || schema.isEmpty() || file!=juce::File{})
@@ -1084,8 +1086,10 @@ private:
         auto savedConnection=studio.activeAi_;
         studio.activeAi_=provider;
         auto& velocityRequest=row.toolSlots[0]->sectionRequest;
-        auto velocityProposal=[&] {
-            auto result=velocityRequest(juce::JSON::parse(R"({"action":"velocityAI","prompt":"lift the ending"})"));
+        auto velocityProposal=[&](bool layered=false) {
+            auto request=juce::JSON::parse(R"({"action":"velocityAI","prompt":"lift the ending"})");
+            if (layered) request.getDynamicObject()->setProperty("context",juce::JSON::parse(R"({"section":"Chorus","meter":"6/8"})"));
+            auto result=velocityRequest(request);
             for (int i=0;i<400 && bool(result["pending"]);++i) {
                 juce::Thread::sleep(5);
                 result=velocityRequest(juce::JSON::parse(R"({"action":"velocityAIResult"})"));
@@ -1094,6 +1098,9 @@ private:
         };
         provider->proposal=juce::JSON::parse(R"({"entry":-6,"exit":9,"accent":3})");
         if (int(velocityProposal()["phrase"]["exit"])!=9 || studio.project_->sourceScore!=beforeSplit) return 161;
+        if (!velocityProposal(true).hasProperty("error")) return 163;
+        provider->proposal.getDynamicObject()->setProperty("level",5);
+        if (int(velocityProposal(true)["phrase"]["level"])!=5 || studio.project_->sourceScore!=beforeSplit) return 164;
         provider->proposal.getDynamicObject()->setProperty("accent",300);
         if (!velocityProposal().hasProperty("error")) return 162;
         provider->proposal=juce::JSON::parse(R"({"notes":[]})");

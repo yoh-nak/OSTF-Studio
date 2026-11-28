@@ -22,7 +22,7 @@ The release includes the standalone workstation and 41 VST3s. Choose Portable to
 
 ## In the development build
 
-The illustrated manual shows how to open a track’s wrench, reshape selected notes and audition a variation while keeping the original take. The gallery covers all 47 devices, including SUPER KNOBBER PAD and five other development additions. [Try the track tools](docs/manual/en.md#track-tools) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+The illustrated manual shows how to open a track’s wrench, reshape selected notes and audition a variation while keeping the original take. The gallery covers all 48 devices. Set section dynamics and fine-tune a single bar in Velocity Shaper, or play the 119 factory sounds in [SUPER KNOBBER PIANO](docs/plugins/workstations.en.md#super-knobber-piano). [Try the track tools](docs/manual/en.md#track-tools) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
 
 ## Feedback
 

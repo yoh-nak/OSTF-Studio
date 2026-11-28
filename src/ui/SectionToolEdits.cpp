@@ -260,7 +260,7 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
                 const auto next=song.measureStart(bar+1);
                 if (next<=at) break;
                 const auto m=activeMeter(song.meters,double(at),{0,song.meterBeats,song.beatUnit});
-                bars.add(fields({{"bar",bar},{"at",at},{"end",next},{"beats",m.numerator}}));
+                bars.add(fields({{"bar",bar},{"at",at},{"end",next},{"beats",m.numerator},{"beatUnit",m.denominator}}));
             }
         }
         juce::StringArray pianoTakes;
@@ -288,7 +288,23 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
             }
             if (ambiguous) priorChord.clear();
         }
-        return fields({{"notes",notes},{"bars",bars},{"from",display.getStart()},{"until",display.getEnd()},{"stamp",stamp},{"pianoTake",pianoTakes.size()>1?TRANS("Multiple takes"):pianoTakes.joinIntoString("")},
+        juce::var musicalContext;
+        if (!guitar && !display.isEmpty()) {
+            const auto meter=activeMeter(song.meters,double(display.getStart()),{0,song.meterBeats,song.beatUnit});
+            juce::Array<juce::var> chords;
+            auto addChord=[&](juce::int64 tick) {
+                const auto label=song.contextAt(TimelineLane::chord,tick);
+                if (label.isNotEmpty()) chords.add(fields({{"bar",song.measureNumber(tick)},{"name",label.substring(0,80)}}));
+            };
+            addChord(display.getStart());
+            if (const auto it=song.globalEdges.find(TimelineLane::chord); it!=song.globalEdges.end()) {
+                for (auto edge=std::upper_bound(it->second.begin(),it->second.end(),display.getStart());
+                     edge!=it->second.end() && *edge<display.getEnd() && chords.size()<16;++edge) addChord(*edge);
+            }
+            musicalContext=fields({{"firstBar",song.measureNumber(display.getStart())},{"lastBar",song.measureNumber(display.getEnd()-1)},
+                {"meter",juce::String(meter.numerator)+"/"+juce::String(meter.denominator)},{"chords",chords}});
+        }
+        return fields({{"notes",notes},{"musicalContext",musicalContext},{"bars",bars},{"from",display.getStart()},{"until",display.getEnd()},{"stamp",stamp},{"pianoTake",pianoTakes.size()>1?TRANS("Multiple takes"):pianoTakes.joinIntoString("")},
                        {"previous",selected?juce::String{}:previous},{"previousTake",previousTake},
                        {"precedingPitches",priorChord},
                        {"canFork",section!=nullptr && project_->supportsScoreTakes() && owners.count==1 && target.key!="active" &&

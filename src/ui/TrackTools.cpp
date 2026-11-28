@@ -190,13 +190,22 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
                 if (!safe->activeAi_ || instruction.isEmpty() || instruction.length()>2000)
                     return toolObject({{"error",TRANS("Connect AI and enter a prompt (1-2000 characters).")}});
                 velocityReply=std::make_shared<MotifAiReply>();
-                const auto prompt="Suggest three integer MIDI velocity offsets from -32 to +32, relative to each performed velocity. "
+                const bool layered=request["context"].isObject();
+                const auto musicalFacts=juce::JSON::toString(request["context"],true);
+                if (layered && musicalFacts.length()>14000) return toolObject({{"error",TRANS("Musical context is too large.")}});
+                const auto prompt=layered ? juce::String("Propose four integer MIDI velocity offsets between -32 and 32. "
+                    "level is the loudness of this target relative to other sections. entry and exit shape a linear contour "
+                    "relative to that level. accent reinforces the meter. Bar is the regular rhythmic unit; emphasize a chord "
+                    "change only when the target or request indicates it. Leave unaffected layers at zero, preserve the player\'s "
+                    "articulation, and prefer modest changes. Timeline and current settings: ")+musicalFacts+"\nMusician: "+instruction
+                    : "Suggest three integer MIDI velocity offsets from -32 to +32, relative to each performed velocity. "
                     "entry and exit describe a linear phrase, accent adds emphasis on downbeats (half on secondary beats). "
                     "Use modest values unless asked. The musician requests: "+instruction;
-                safe->aiConnectionWorker_.addJob([provider=safe->activeAi_,weak=std::weak_ptr<MotifAiReply>(velocityReply),prompt] {
+                safe->aiConnectionWorker_.addJob([provider=safe->activeAi_,weak=std::weak_ptr<MotifAiReply>(velocityReply),prompt,layered] {
                     if (weak.expired()) return;
                     juce::var response;
-                    auto result=provider->request(prompt,PhraseDynamics::schema,{},response);
+                    auto result=provider->request(prompt,layered?PhraseDynamics::layeredSchema:PhraseDynamics::schema,{},response);
+                    if (result.wasOk() && layered && !response["level"].isInt()) result=juce::Result::fail(TRANS("Invalid velocity."));
                     if (auto reply=weak.lock()) {
                         reply->error=result.getErrorMessage();
                         reply->notes=response;

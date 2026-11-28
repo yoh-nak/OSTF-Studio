@@ -45,15 +45,15 @@ public:
             if (customVelocity) {
                 first.addItem(toolText("Beat controls","拍別パラメーター"),5);
                 first.addItem(toolText("Velocity offset","オフセット"),6);
-                first.addItem(toolText("Phrase","抑揚"),7);
+                first.addItem(toolText("Dynamics","構成と抑揚"),7);
                 for (auto* c:std::initializer_list<juce::Component*>{&prompt,&examples,&suggest}) addAndMakeVisible(c);
                 prompt.setTitle(toolText("Velocity prompt","強弱の指示"));
                 prompt.setTextToShowWhenEmpty(toolText("Describe the dynamics…","例：入りは弱く、サビに向けて少しずつ強く"),juce::Colour(0xffb7c8d0));
                 examples.setButtonText(toolText("Prompt guide","指示の例"));
                 examples.onClick=[this] {
-                    juce::StringArray ideas{toolText("Build gently into the chorus","サビに向けて徐々に強く。強拍は軽く強調"),
-                        toolText("Ease off at the end of the phrase","フレーズの最後を自然に弱く"),
-                        toolText("Keep the phrase level and emphasise the downbeats","全体の強さを保ち、小節の頭だけ少し強く")};
+                    juce::StringArray ideas{toolText("Keep the verse quieter than the chorus; build gently towards the end.","Aメロはサビより控えめに。後半から徐々に強くする。"),
+                        toolText("Keep the section level; lean into the chord change and release the ending.","構成全体の強さを保ち、このコードの入りを強め、語尾を弱くする。"),
+                        toolText("Keep this bar relaxed and give only the downbeat a gentle lift.","この小節は落ち着いたまま、小節頭の拍だけ少し立てる。")};
                     juce::PopupMenu menu;for (int i=0;i<ideas.size();++i) menu.addItem(i+1,ideas[i]);
                     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(examples),
                         [safe=juce::Component::SafePointer<SectionToolPanel>(this),ideas](int id) {
@@ -61,6 +61,9 @@ public:
                         });
                 };
                 suggest.setButtonText(toolText("AI proposal","AIで提案"));suggest.onClick=[this]{requestPhrase();};
+                level.setComponentID("section-level");level.setRange(-32,32,1);level.setTextBoxStyle(juce::Slider::TextBoxRight,false,45,20);
+                level.onValueChange=[this]{if (snapshot.isObject()) calculate();};
+                addChildComponent(level);addChildComponent(levelLabel);
                 prompt.setInputRestrictions(2000);prompt.onReturnKey=[this]{requestPhrase();};
                 const juce::String names[]{toolText("Entry","入り"),toolText("Ending","終わり"),toolText("Accent","強拍")};
                 const char* ids[]{"phrase-entry","phrase-exit","phrase-accent"};
@@ -76,7 +79,7 @@ public:
             graph.emptyLabel=toolText("No notes in target","対象のノートがありません");
             graph.orderLabel=toolText("Click a bar number · drag notes · double-click for all","小節番号で1小節を選択 ／ ドラッグで範囲選択 ／ ダブルクリックで全体");
             graph.setComponentID("velocity-graph");
-            graph.selectionChanged=[this]{if (!allBoundaries() && snapshot["notes"].isArray()) calculate();};
+            graph.selectionChanged=[this]{if (!allBoundaries() && snapshot["notes"].isArray()) {if (velocityMode()==7) recallLayer(); calculate();}};
             addAndMakeVisible(graph);
             second.addItemList({toolText("Immediate","即時切替"),toolText("Blend · 1 beat","自動移行・1拍"),
                 toolText("Blend · 2 beats","自動移行・2拍"),toolText("Blend · 4 beats","自動移行・4拍")},1);
@@ -138,9 +141,10 @@ public:
         awaiting=false;
         PhraseDynamics phrase;
         if (!phrase.decode(reply["phrase"])) {message(reply["error"].toString());return;}
-        if (snapshot["stamp"]!=requestedStamp || graph.selectedNotes()!=requestedNotes) {
+        if (key(layerId(),takeId())!=requestedLayer || snapshot["stamp"]!=requestedStamp || graph.selectedNotes()!=requestedNotes) {
             message(toolText("Target changed. Request another proposal.","対象が変わりました。もう一度提案を取得してください。"));return;
         }
+        level.setValue(phrase.level,juce::dontSendNotification);
         phraseSliders[0].setValue(phrase.entry,juce::dontSendNotification);
         phraseSliders[1].setValue(phrase.exit,juce::dontSendNotification);
         phraseSliders[2].setValue(phrase.accent,juce::dontSendNotification);
@@ -175,7 +179,12 @@ public:
                 suggest.setBounds(row.removeFromRight(88).reduced(2));examples.setBounds(row.removeFromRight(84).reduced(2));prompt.setBounds(row.reduced(2));
             }
             const bool phrase=active && first.getSelectedId()==7;
-            if (phrase) row=area.removeFromTop(32);
+            level.setVisible(phrase);levelLabel.setVisible(phrase);
+            if (phrase) {
+                row=area.removeFromTop(30);
+                levelLabel.setBounds(row.removeFromLeft(220));level.setBounds(row);
+                row=area.removeFromTop(32);
+            }
             const int w=row.getWidth()/3;
             for (size_t i=0;i<3;++i) {
                 phraseLabels[i].setVisible(phrase);phraseSliders[i].setVisible(phrase);
@@ -196,16 +205,69 @@ private:
     VelocityMapper customVelocity;
     VelocityGraph graph;
     juce::TextEditor prompt;
+    juce::Slider level;
+    juce::Label levelLabel;
+
+    juce::String layerId() const {
+        const auto bar=graph.barSelection();
+        if (bar.isObject()) return "bar/"+bar["bar"].toString();
+        if (!graph.limited() && !pianoSelection()) return sectionId();
+        juce::Array<juce::var> ids;
+        for (const auto& note:graph.selectedNotes()) ids.add(note["id"]);
+        return "notes/"+juce::String::toHexString(juce::JSON::toString(ids,true).hashCode64());
+    }
+    void recallLayer() {
+        auto recipe=settings.getProperty(key(layerId(),takeId()),{});
+        if (pianoSelection() && !recipe.isObject()) recipe=settings.getProperty(key(sectionId(),takeId()),{});
+        level.setValue(int(recipe["level"]),juce::dontSendNotification);
+        for (int i=0;i<3;++i)
+            phraseSliders[size_t(i)].setValue((recipe["phrase"].size()==3?int(recipe["phrase"][i]):0),juce::dontSendNotification);
+    }
+    juce::String scopeLabel() const {
+        const auto bar=graph.barSelection();
+        if (bar.isObject()) return toolText("Bar ","小節 ")+bar["bar"].toString();
+        if (graph.limited() || pianoSelection()) return toolText("Selected notes","選択ノート");
+        return selectedSection()["name"].toString();
+    }
     juce::TextButton examples,suggest;
     std::array<juce::Label,3> phraseLabels;
     std::array<juce::Slider,3> phraseSliders;
     bool awaiting=false;
     juce::var requestedStamp;
+    juce::String requestedLayer;
     juce::Array<juce::var> requestedNotes;
     void requestPhrase() {
         if (allBoundaries() || !snapshot["notes"].size()) {message(toolText("Select a target with notes.","音符のある対象を選んでください。"));return;}
-        const auto reply=send(toolObject({{"action","velocityAI"},{"prompt",prompt.getText()}}));
-        awaiting=bool(reply["pending"]);requestedNotes=graph.selectedNotes();requestedStamp=snapshot["stamp"];
+        auto context=toolObject({{"target",scopeLabel()},{"track",trackName},{"take",take.getText()},
+            {"section",selectedSection()["name"]},{"timeline",snapshot["musicalContext"]},
+            {"level",int(level.getValue())}});
+        juce::Array<juce::var> arrangement;
+        if (const auto* list=sections.getArray()) for (const auto& item:*list) {
+            if (arrangement.size()>=32) break;
+            auto takeKey=takeId();
+            if (const auto* takes=item["takes"].getArray()) {
+                if (std::none_of(takes->begin(),takes->end(),[&](const auto& t){return t["id"]==takeKey;}))
+                    for (const auto& t:*takes) if (bool(t["active"])) {takeKey=t["id"].toString();break;}
+            }
+            const auto recipe=settings.getProperty(key(item["id"].toString(),takeKey),{});
+            arrangement.add(toolObject({{"name",item["name"].toString().substring(0,72)},{"level",int(recipe["level"])}}));
+        }
+        context.getDynamicObject()->setProperty("arrangement",arrangement);
+        const auto bar=graph.barSelection();
+        if (bar.isObject()) context.getDynamicObject()->setProperty("bar",bar);
+        const auto hits=graph.selectedNotes();
+        if (hits.isEmpty()) {message(toolText("Select notes to shape.","強弱を調整するノートを選んでください。"));return;}
+        int minimum=127,maximum=1;
+        double sum=0;
+        for (const auto& hit:hits) {
+            const int velocity=hit["velocity"];
+            minimum=std::min(minimum,velocity);maximum=std::max(maximum,velocity);sum+=velocity;
+        }
+        context.getDynamicObject()->setProperty("performance",toolObject({{"notes",hits.size()},{"softest",minimum},
+            {"loudest",maximum},{"mean",juce::roundToInt(sum/hits.size())},{"entry",int(phraseSliders[0].getValue())},
+            {"exit",int(phraseSliders[1].getValue())},{"accent",int(phraseSliders[2].getValue())}}));
+        const auto reply=send(toolObject({{"action","velocityAI"},{"prompt",prompt.getText()},{"context",context}}));
+        awaiting=bool(reply["pending"]);requestedLayer=key(layerId(),takeId());requestedNotes=graph.selectedNotes();requestedStamp=snapshot["stamp"];
         message(awaiting?toolText("Preparing AI proposal…","AIが強弱案を作成中…"):reply["error"].toString());
     }
     ToolTabs scopes,places,takeTabs,shapeTabs,transitions;
@@ -229,7 +291,17 @@ private:
             for(int i=0;i<target.getNumItems();++i) {
                 const int id=target.getItemId(i);if(groupFor(id)!=cat.id) continue;
                 exists=true;if(cat.id==current && (current==2 || current==3 || current==5))
-                    entries.push_back({id,target.getItemText(i)});
+                    {
+                    auto label=target.getItemText(i);
+                    if (!guitar && current==2) {
+                        const auto sec=sections[id-2];
+                        if (const auto* takes=sec["takes"].getArray()) for(auto& t:*takes) if(bool(t["active"])) {
+                            const int v=settings.getProperty(key(sec["id"].toString(),t["id"].toString()),{})["level"];
+                            if(v) label+=" ("+juce::String(v>0?"+":"")+juce::String(v)+")";
+                        }
+                    }
+                    entries.push_back({id,label});
+                }
             }
             if(exists) groups.push_back(cat);
         }
@@ -356,6 +428,7 @@ private:
         settings=store.read();
         auto s=settings.getProperty(key(sectionId(),takeId()),{});
         const bool section=target.getSelectedId()>=2 && target.getSelectedId()<sections.size()+2;
+        level.setValue(int(s["level"]),juce::dontSendNotification);
         first.setSelectedId(int(s.getProperty("first",guitar?1:customVelocity?7:3)),juce::dontSendNotification);
         const auto phrase=s["phrase"];
         for (int i=0;i<3;++i) phraseSliders[size_t(i)].setValue(phrase.size()==3?int(phrase[i]):0,juce::dontSendNotification);
@@ -363,7 +436,7 @@ private:
         voiceLeading.setToggleState(bool(s["connected"]),juce::dontSendNotification);
         navigation();
         second.setEnabled(guitar || section); invalidate();
-        if (host.request) prepare();
+        if (host.request) prepare(true);
     }
     void prepareBoundaries() {
         juce::Array<juce::var> jobs,notes;
@@ -396,7 +469,8 @@ private:
         message(juce::String(jobs.size())+toolText(" transitions · "," 箇所の移行・")+juce::String(plan.changes.size())+toolText(" edits"," 変更"));
         listen.setEnabled(!jobs.isEmpty()); original.setEnabled(!jobs.isEmpty()); apply.setEnabled(!plan.changes.isEmpty());
     }
-    void prepare() {
+    void prepare(bool restoreLayer=false) {
+        const auto oldLayer=guitar?juce::String{}:layerId();
         settings=store.read();syncShape();
         invalidate(false);
         graph.setInterceptsMouseClicks(!allBoundaries(),false);
@@ -407,6 +481,7 @@ private:
         if (!guitar && !graph.setNotes(snapshot["notes"],true)) {
             invalidate(); message(toolText("Notes changed. Preview and select the range again.","ノートが変わりました。もう一度プレビューして範囲を選んでください。"));return;
         }
+        if (!guitar && velocityMode()==7 && (restoreLayer || oldLayer!=layerId())) recallLayer();
         calculate();
     }
     void calculate() {
@@ -420,11 +495,20 @@ private:
         auto notes=guitar?snapshot["notes"]:juce::var(graph.selectedNotes());
         if (guitar) plan=voiceChords(notes,first.getSelectedId()-1,second.getSelectedId(),voiceLeading.getToggleState(),snapshot["precedingPitches"]);
         else if (first.getSelectedId()==7) {
-            PhraseDynamics dynamics{int(phraseSliders[0].getValue()),int(phraseSliders[1].getValue()),int(phraseSliders[2].getValue())};
-            auto scope=sectionId();
+            PhraseDynamics dynamics{int(phraseSliders[0].getValue()),int(phraseSliders[1].getValue()),
+                                   int(phraseSliders[2].getValue()),int(level.getValue())};
+            const auto bar=graph.barSelection();
+            juce::int64 from=snapshot["from"], until=snapshot["until"];
+            if (bar.isObject()) {from=bar["at"];until=bar["end"];}
+            else if (graph.limited() && notes.size()) {from=notes[0]["start"];until=notes[notes.size()-1]["start"];}
+            levelLabel.setText(scopeLabel()+toolText(" · overall level"," ・ 全体の強さ"),juce::dontSendNotification);
+            level.setTitle(levelLabel.getText());
+            // Earlier snapshots identified a local range by its first and last note.
+            juce::String legacySelection;
             if (notes.size() && (graph.limited() || pianoSelection()))
-                scope+=juce::JSON::toString(juce::Array<juce::var>{notes[0]["id"],notes[notes.size()-1]["id"],notes.size()},true);
-            plan=dynamics.shape(*notes.getArray(),settings["baseline"],scope);
+                legacySelection=sectionId()+juce::JSON::toString(juce::Array<juce::var>{
+                    notes[0]["id"],notes[notes.size()-1]["id"],notes.size()},true);
+            plan=dynamics.layered(*notes.getArray(),settings["baseline"],layerId(),from,until,legacySelection);
         } else if (first.getSelectedId()>=5 && customVelocity) plan=customVelocity(notes,first.getSelectedId()==6);
         else {
             const auto prior=settings.getProperty(key(snapshot["previous"].toString(),snapshot["previousTake"].toString()),{});
@@ -439,10 +523,10 @@ private:
         }
         juce::String summary=juce::String(notes.size())+toolText(" notes · "," 音符・")+juce::String(plan.changes.size())+toolText(" edits"," 変更");
         if (!guitar && first.getSelectedId()==7 && plan.changes.isEmpty() && notes.size()>0)
-            summary+=toolText("  ·  Adjust entry, ending or beat accent, then listen.","  ／  入り・終わり・強拍を調整して試聴");
+            summary+=toolText("  ·  Set the level, contour or beat accent, then listen.","  ／  全体の強さ・入り・終わり・強拍を調整して試聴");
         if (guitar) summary+="   "+juce::String(plan.groups)+toolText(" chords, "," 和音、")+juce::String(plan.skipped)+toolText(" skipped   "," 対象外   ")+plan.detail;
         message(summary);
-        apply.setEnabled(!plan.changes.isEmpty() || (!guitar && notes.size()>0 && first.getSelectedId()<=4));
+        apply.setEnabled(!plan.changes.isEmpty() || (!guitar && notes.size()>0 && (first.getSelectedId()<=4 || first.getSelectedId()==7)));
         fork.setEnabled(apply.isEnabled() && bool(snapshot["canFork"]));
         original.setEnabled(notes.size()>0); listen.setEnabled(notes.size()>0);
     }
@@ -467,6 +551,16 @@ private:
         if (!allBoundaries() && (guitar || !graph.limited())) settings.getDynamicObject()->setProperty(key(sectionId(),dest),toolObject({{"first",first.getSelectedId()},
             {"second",second.getSelectedId()},{"connected",voiceLeading.getToggleState()},
             {"phrase",juce::Array<juce::var>{int(phraseSliders[0].getValue()),int(phraseSliders[1].getValue()),int(phraseSliders[2].getValue())}}}));
+        if (!guitar && !allBoundaries() && velocityMode()==7) {
+            const auto layerKey=key(layerId(),dest);
+            auto recipe=settings.getProperty(layerKey,{}).clone();
+            if (!recipe.isObject()) recipe=toolObject({});
+            recipe.getDynamicObject()->setProperty("first",7);
+            recipe.getDynamicObject()->setProperty("level",int(level.getValue()));
+            recipe.getDynamicObject()->setProperty("phrase",juce::Array<juce::var>{
+                int(phraseSliders[0].getValue()),int(phraseSliders[1].getValue()),int(phraseSliders[2].getValue())});
+            settings.getDynamicObject()->setProperty(layerKey,recipe);
+        }
         if (!guitar) {
             auto base=settings["baseline"];
             if (!base.isObject()) base=toolObject({});
@@ -478,6 +572,7 @@ private:
             settings.getDynamicObject()->setProperty("baseline",base);
         }
         store.replace(settings);
+        navigation();
         send(toolObject({{"action","settingsChanged"}}));
         if (action=="fork") {loadTargets(true); setTakes(dest);}
         if (guitar) prepare();

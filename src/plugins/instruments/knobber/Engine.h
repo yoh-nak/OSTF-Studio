@@ -3,6 +3,9 @@
 #include "Primitives.h"
 
 namespace knobber {
+#if OSTF_KNOBBER_PIANO
+#include "PianoVoice.h"
+#else
 struct Parameters {
 #if OSTF_KNOBBER_PAD
     double str_mix = 0, bow_noise = 18, str_body = 55, ensemble = 40;
@@ -239,6 +242,7 @@ struct Voice {
     Noise noise;
     DcBlock leftDc, rightDc;
 };
+#endif
 struct Drive {
     Stereo process(double samplerate, const Parameters &p, Stereo input);
     double pedalLpL = 0;

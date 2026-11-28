@@ -29,10 +29,16 @@ static State::ParameterLayout makeLayout() {
         juce::StringArray{"Original rate", "2x oversampling"}, 0));
     return layout;
 }
+#if OSTF_KNOBBER_PIANO
+static constexpr auto stateType = "SuperKnobberPiano";
+#elif OSTF_KNOBBER_PAD
+static constexpr auto stateType = "SuperKnobberPad";
+#else
+static constexpr auto stateType = "SuperKnobberLead";
+#endif
 Lead::Lead()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      state(*this, nullptr, juce::String(JucePlugin_Name).removeCharacters(" ").equalsIgnoreCase("SuperKnobberPad")
-                               ? "SuperKnobberPad" : "SuperKnobberLead", makeLayout()) {
+      state(*this, nullptr, stateType, makeLayout()) {
     for (size_t i = 0; i < values.size(); ++i)
         values[i] = state.getRawParameterValue(controls[i].id);
     mpeValue = state.getRawParameterValue("mpe");
@@ -65,7 +71,7 @@ void Lead::setStateInformation(const void *data, int size) {
         program.store(
             juce::jlimit(0, getNumPrograms() - 1, static_cast<int>(tree.getProperty("program", 0))));
         ccMap.restore(tree);
-    state.replaceState(tree);
+        state.replaceState(tree);
     }
 }
 void Lead::prepareToPlay(double rate, int) {
@@ -116,7 +122,11 @@ void Lead::releaseKey(int channel, int note) {
 }
 void Lead::updateGates() {
     for (auto &slot : slots) {
+#if OSTF_KNOBBER_PIANO
+        if (!slot.held)
+#else
         if (!slot.held && !channels[slot.channel].pedal && !(mpe && channels[0].pedal))
+#endif
             slot.note.kgate = 0;
     }
 }
@@ -142,6 +152,11 @@ void Lead::receive(const juce::MidiMessage &msg) {
         }
         start(*slot, ch, note, msg.getVelocity());
     } else if (msg.isNoteOff()) {
+#if OSTF_KNOBBER_PIANO
+        for (auto& slot : slots)
+            if (slot.channel == ch && slot.note.knote == msg.getNoteNumber())
+                slot.note.krelvel = msg.getVelocity() / 127.0;
+#endif
         releaseKey(ch, msg.getNoteNumber());
     } else if (msg.isAllSoundOff() || msg.isAllNotesOff()) {
         if (mpe && ch == 0)
@@ -152,8 +167,16 @@ void Lead::receive(const juce::MidiMessage &msg) {
             if (slot.channel == ch || (mpe && ch == 0)) {
                 slot.held = false;
                 slot.note.kgate = 0;
-                if (msg.isAllSoundOff())
+                if (msg.isAllSoundOff()) {
+#if OSTF_KNOBBER_PIANO
+                    slot.engine.silence();
+                    slot.age = 0;
+                    slot.note = {};
+                    slot.keyPressure = -1;
+#else
                     slot = Slot{};
+#endif
+                }
             }
         expression.pedal = false;
     } else if (msg.isPitchWheel()) {
@@ -233,6 +256,9 @@ void Lead::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi
             const bool member = mpe && slot.channel != 0;
             slot.note.kbend = exp.bend + (member ? channels[0].bend : 0);
             slot.note.kwheel = std::max(exp.wheel, member ? channels[0].wheel : 0.0);
+#if OSTF_KNOBBER_PIANO
+            slot.note.pedal = exp.pedal || (member && channels[0].pedal);
+#endif
             slot.note.ktimbre = exp.timbre;
             slot.note.kpressure = slot.keyPressure >= 0 ? slot.keyPressure : exp.pressure;
         }
