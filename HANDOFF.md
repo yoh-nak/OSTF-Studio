@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — Homepage and illustrated guides
+
+The bilingual manuals and plug-in guides show the Windows development interface at Studio revision `7c12476`. Public Alpha 2 packages contain 41 devices. The additional five entries carry a visible Windows development label. The manuals cover the global and track wrenches, host transport and source-take audition and placement. The homepage download table points to the four platform assets of Public Alpha 2.
+
+Run `python tests/illustrated_guides.py` from this checkout. It checks the installer catalogue, both language inventories, image references and internal anchors. The screenshots came from the Windows x64 workstation, editor renderers and their fixtures, including stereo input for the analyzer and a running WebView2 for Scale Editor. The captured version and publication status apply to the documentation; see the release page for platform packages.
+
 ## 2026-11-28 — Motif Expander and SDK discovery
 
 Branch `codex/ostf-tools-design`. Motif Expander captures one MIDI selection and take, offers local and AI variations, and previews them before writing. The default destination is a new native comp at the original location. Empty-space placement uses the current destination track and cursor and checks the chosen comp output when inside a native group. Tool windows share Studio's AI account. A pitch-bearing voicing projection now accepts compatible Tools under its stable mixer owner. The global wrench lives beside prompt navigation.

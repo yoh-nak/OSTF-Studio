@@ -16,6 +16,8 @@ The screenshot shows a stereo signal being measured. Read the loudness and true 
 
 ## Universal Tuner
 
+**Windows development preview**
+
 Insert the effect on a monitored audio input or after a software instrument. Play one note at a time. The LCD shows its octave, measured frequency and cent offset. The marker moves left for flat and right for sharp. **IN TUNE** lights within two cents of the note.
 
 Select an **Instrument** to see its artwork. For string instruments the matching open string lights when you play its pitch and octave. Chromatic tracking also works for alternate tunings and voice. Set **Reference Pitch** between 430.0 and 450.0 Hz, or press **440** to reset.

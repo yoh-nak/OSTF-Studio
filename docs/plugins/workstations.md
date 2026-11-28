@@ -2,13 +2,13 @@
 
 [English](workstations.en.md) · [図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
 
-MIDIトラックに挿し、曲全体を鳴らす、歌詞を歌わせる、または演奏に音色を付けるためのプラグインです。
+ワークステーション・音源はDAWの音源枠に挿します。Studioのプロジェクトを編集する開発版のOSTFツールは、Studio内の対応トラックのスパナから開けます。
 
-[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead)
+[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Note Split](#ostf-note-split) · [OSTF Motif Expander](#ostf-motif-expander) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead)
 
 ## OSTF Studio
 
-いつものDAWでOSTFの曲全体を演奏するワークステーションです。開発版のインストーラーで **OSTF Studio (VST3)** を選び、DAWの音源枠で開きます。まず「Paper Lantern Replies」を読み込み、ホストの再生ボタンで伴奏を鳴らしてください。
+いつものDAWでOSTFの曲全体を演奏するワークステーションです。公開アルファ2のインストーラーで **OSTF Studio (VST3)** を選び、DAWの音源枠で開きます。まず「Paper Lantern Replies」を読み込み、ホストの再生ボタンで伴奏を鳴らしてください。
 
 ![OSTF Studioの画面。ホスト追従ボタン、アレンジ、ピアノロール](../images/plugins/ostf-studio.png)
 
@@ -16,17 +16,19 @@ MIDIトラックに挿し、曲全体を鳴らす、歌詞を歌わせる、ま�
 
 ## OSTF Scale Editor
 
-開発版ではグローバルレーン左側の **グローバルツール** と、オーディオトラックの **Tools** からもScale Editorを追加できます。各枠に対応するツールが候補に表示されます。
+開発版ではプロンプトガイド右上のスパナと、ボイシングやオーディオトラックのスパナ からもScale Editorを追加できます。各枠に対応するツールが候補に表示されます。
 
 開発版ではMIDIトラックの **Tools → OSTF Scale Editor** から追加し、そのトラックの音色で試聴できます。音源枠に挿した旧プロジェクトでは、保存した試聴音源を引き続き使用します。
 
 公開アルファ2では、**OSTF Studio内の音源トラック**に **OSTF Scale Editor** をセットします。他のDAWでは、先に **OSTF Studio (VST3)** を立ち上げ、その中で曲を開きます。左ペインでコードを選び、候補を試聴して **スケールを設定** を押すと、左のコードに確定したスケール名とチェックが付きます。書き込み先が **和声** ならStudioのグローバルスケールレーンに、トラックならそのトラックのスケール指定に反映されます。曲はStudioまたは親DAWで保存します。
 
-ヘッダーで試聴する構成を選んで **構成を試聴** を押します。**全曲を試聴** は曲頭から始まります。再生中のスケール名を見ながら、確定したスケールや未設定範囲の候補を聴けます。試聴音源はヘッダーで選びます。 [スケールの設定と試聴](../manual/README.md#scale-assignment)
+ヘッダーで試聴する構成を選んで **構成を試聴** を押します。**全曲を試聴** は曲頭から始まります。再生中のスケール名を見ながら、確定したスケールや未設定範囲の候補を聴けます。公開アルファ2ではヘッダーで試聴音源を選べます。 [スケールの設定と試聴](../manual/README.md#scale-assignment)
 
 ![OSTF Scale Editorの画面。構成の選択、コード一覧とスケール比較](../images/plugins/ostf-scale-editor.png)
 
 ## OSTF Velocity Shaper
+
+**Windows開発版**
 
 開発版では **構成** を押すと構成名が横に並びます。構成、テイク、シェイプの順にタブを選ぶと、グラフで変更前後を確認できます。**拍別パラメーター** では縦フェーダーで各拍の強さを調節します。
 
@@ -44,6 +46,8 @@ MIDIトラックの **Tools → OSTF Velocity Shaper** で構成とテイクを�
 
 ## OSTF Guitar Voicer
 
+**Windows開発版**
+
 音程のあるMIDIトラックで **Tools → OSTF Guitar Voicer** を開き、構成、テイク、最低・最高フレットを選びます。標準チューニングの6弦に各和音を振り分け、最初の和音の押弦位置を指板に表示します。「前の和音に寄せる」は直前の構成の最後の和音と、同じ構成内の直前の和音を参考にします。
 
 同じクリップの同時発音が3〜6音、かつ3種類以上の音名を持つ和音が対象です。既存の音符の長さと強弱を保ち、不足する弦は高音側の元音符を複製して補います。単音、アルペジオ、指定範囲で組めない和音は対象外の件数に表示します。個別の和音には「ピアノロール・選択ノート」も使えます。
@@ -53,6 +57,8 @@ MIDIトラックの **Tools → OSTF Velocity Shaper** で構成とテイクを�
 構成名のタブで対象を選ぶと、押弦位置が指板に表示されます。開放位置・ロー・ミドル・ハイを押して聴き比べ、必要ならスライダーの両端でフレット範囲を絞ります。
 
 ## OSTF Motif Expander
+
+**Windows開発版**
 
 音程のあるMIDIトラックでスパナを押し、**OSTF Motif Expander** を追加します。ピアノロールで同じテイクの音符を1～96音選び、**選択ノートを取得** を押します。上段に元のフレーズ、見出しにトラック名・テイク名・開始小節が表示されます。
 
@@ -64,6 +70,8 @@ MIDIトラックの **Tools → OSTF Velocity Shaper** で構成とテイクを�
 ![元のモチーフと変奏案を同じ目盛りで比較するMotif Expander](../images/plugins/ostf-motif-expander.png)
 
 ## OSTF Note Split
+
+**Windows開発版**
 
 MIDIトラックの **Tools → OSTF Note Split** を開き、ピアノロールで分割したい音符を選びます。白い縁とチェックが選択の目印です。複数音を選ぶと、それぞれの元の音価の中で分割します。
 
