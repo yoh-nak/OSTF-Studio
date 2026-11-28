@@ -1029,6 +1029,48 @@ private:
                 <<" at "<<restoredValue<<" (saved "<<savedValue<<")\n";
             return 45;
         }
+        auto splitter=typeFor("OSTF Note Split");
+        if (!splitter) return 120;
+        studio.addTool(0,*splitter);
+        if (row.toolSlots.size()!=3 || !row.toolSlots.back()->sectionRequest) return 121;
+        auto& ask=row.toolSlots.back()->sectionRequest;
+        grid.selection={grid.notes.front().id,grid.notes.back().id};
+        const auto beforeSplit=studio.project_->sourceScore;
+        auto query=juce::JSON::parse(R"({"action":"read","section":"selected"})");
+        const auto splitSnapshot=ask(query);
+        if (splitSnapshot["notes"].size()!=2) return 122;
+        query.getDynamicObject()->setProperty("action","split");
+        query.getDynamicObject()->setProperty("settings",juce::JSON::parse("[0,2,2,50,4,0,0,50,0,100,85,85,50,0,100]"));
+        query.getDynamicObject()->setProperty("stamp",splitSnapshot["stamp"]);
+        grid.selection={grid.notes.front().id};
+        if (!ask(query).hasProperty("error") || studio.project_->sourceScore!=beforeSplit) return 123;
+        grid.selection={grid.notes.front().id,grid.notes.back().id};
+        if (!bool(ask(query)["ok"]) || grid.notes.size()!=4 || grid.selection.size()!=4) return 124;
+        studio.undoPianoEdit(false);
+        if (studio.project_->sourceScore!=beforeSplit) return 125;
+        // Exercise global and audio placement in a separate session from the MIDI edit history.
+        studio.newProject();
+        studio.editTracks(ostfstudio::TrackKind::audio);
+        if (studio.project_->sourceTrackCount()==0 || studio.project_->trackKinds.front()!=ostfstudio::TrackKind::audio) {
+            std::cerr<<"Audio track setup: "<<studio.statusLabel_.getText()<<"\n";return 128;
+        }
+        const size_t audio=0;
+        studio.addTool(studio.globalToolOwner,*velocity);
+        if (!studio.globalTools_.toolSlots.empty()) return 126;
+        studio.addTool(studio.globalToolOwner,*scale);
+        if (studio.globalTools_.toolSlots.size()!=1 || !studio.globalTools_.toolSlots.front()->editor) return 127;
+        if (!studio.trackControls_[audio]->tools.isVisible() || !studio.globalTools_.tools.isVisible()) return 133;
+        studio.addTool(audio,*splitter);
+        if (!studio.trackControls_[audio]->toolSlots.empty()) return 129;
+        studio.addTool(audio,*scale);
+        if (studio.trackControls_[audio]->toolSlots.size()!=1) return 130;
+        auto scopedMix=studio.sessionMix();
+        juce::MemoryOutputStream scopedPackage;
+        if (ostfstudio::writeOstfpPreview(*studio.project_,scopedMix,scopedPackage).failed()) return 131;
+        juce::MemoryInputStream scopedInput(scopedPackage.getData(),scopedPackage.getDataSize(),false);
+        if (ostfstudio::readOstfpPreview(scopedInput,recovered).failed() || !recovered->savedMix
+            || recovered->savedMix->globalTools.size()!=1
+            || recovered->savedMix->trackTools.at(studio.project_->trackIds[int(audio)]).size()!=1) return 132;
         return checkSectionTools();
     }
     void timerCallback() override {

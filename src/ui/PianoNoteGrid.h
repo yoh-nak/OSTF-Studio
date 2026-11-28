@@ -197,11 +197,17 @@ public:
         g.setColour(juce::Colour(0xffffc57e));
         for (const auto& n : notes) if (selection.contains(n.id)) {
             const auto r = box(n);
-            g.setColour(juce::Colour(0x66ffd771)); g.fillRect(r);
-            g.setColour(juce::Colour(0xff18212a)); g.drawRect(r, 2.f);
-            g.setColour(juce::Colour(0xffffe18a));
-            if (r.getWidth() >= 5 && r.getHeight() >= 5) g.drawRect(r.reduced(1), 1.f);
-            g.fillRect(r.withWidth(std::min(4.f, r.getWidth())));
+            g.setColour(juce::Colour(0xff0d222b)); g.drawRect(r, 3.f);
+            g.setColour(juce::Colours::white); g.drawRect(r.reduced(.8f),1.4f);
+            const float size=std::min({15.f,r.getWidth()-3,r.getHeight()-3});
+            if (size>=8.f) {
+                const auto badge=r.reduced(2).removeFromRight(size).removeFromTop(size);
+                g.setColour(juce::Colour(0xff10463e)); g.fillRoundedRectangle(badge,2.f);
+                const auto x=badge.getX(), y=badge.getY();
+                g.setColour(juce::Colours::white);
+                g.drawLine(x+.16f*size,y+.51f*size,x+.42f*size,y+.75f*size,1.8f);
+                g.drawLine(x+.42f*size,y+.75f*size,x+.86f*size,y+.2f*size,1.8f);
+            }
         }
         for (const auto& e : pending) {
             g.setColour(juce::Colour(0xffffc57e));

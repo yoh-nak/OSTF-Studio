@@ -1,5 +1,7 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
+The arrangement header and each source audio track expose scope-filtered Tools. The host validates scan metadata against runtime capability flags. Global slots serialize in the Studio mixer extension, alongside existing per-track chains. MIDI Note Split reads a selection snapshot and meter map, previews the same deterministic subdivision used at commit, validates its revision, and submits one undoable batch. Section-tool editors share target and take tabs.
+
 Velocity Shaper can also address the owning MIDI track, an individual harmony event by ID, or a comp range and take. The host resolves the range against the score and includes notes whose onsets lie within it. The editor plots the returned note IDs in onset and pitch order. It uses the same proposed velocities for the graph, audition and commit. Graph selection narrows the change list before Studio validates it. These targets use Studio's optional tool interface.
 
 The VST3 browser shares its tool classification with track drag-and-drop. The exact `OstfTool` scan token selects the wrench icon and the Tools filter across vendors. Insertion checks the Studio component interface and track capabilities. The official SDK's optional discovery contract is tracked separately. [Current discovery and third-party contract](OSTF_TOOLS.ja.md#第三者のdawと同じvst3を使うための識別)

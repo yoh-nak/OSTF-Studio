@@ -1029,6 +1029,8 @@ juce::var productionMix(const juce::var& score, const SessionMix& mix, const Pan
     for (const auto& id : mix.trackOrder) order.add(id);
     hostData.add(object({{"namespace", mixNamespace}, {"version", "1.0"},
                         {"data", object({{"tracks", routes}, {"trackOrder", order}, {"cueDb", mix.routing.cueDb}, {"inserts", inserts}, {"outputEffects", outputEffects}, {"stockEffectStates", states}, {"chordVoicingMix", voicingMix}, {"chordVoicingRoute", voicingRoute}})}}));
+    if (mix.globalTools.isArray() && mix.globalTools.size()>0)
+        hostData[0]["data"].getDynamicObject()->setProperty("globalTools",mix.globalTools);
     if (externalKeys.getDynamicObject()->getProperties().size() > 0)
         hostData[0]["data"].getDynamicObject()->setProperty("externalSidechainTracks",externalKeys);
     if (localSwitches.getDynamicObject()->getProperties().size() > 0)
@@ -1213,6 +1215,7 @@ SessionMix readMix(const juce::var& score, const juce::var& production, PanAutom
         result = std::move(legacy);
     };
     const auto outputData = local["outputEffects"];
+    if (local["globalTools"].isArray()) mix.globalTools=local["globalTools"];
     if (const auto* outputs = outputData.getArray())
         for (int i = 0; i < std::min(outputs->size(), static_cast<int>(mix.outputEffects.size())); ++i)
             readEffects((*outputs)[i], mix.outputEffects[static_cast<std::size_t>(i)]);

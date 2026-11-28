@@ -113,7 +113,8 @@ public:
     }
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
         if (out && !std::memcmp(id,ostfstudio::tools::trackToolId,16)) {
-            *out=static_cast<ostfstudio::tools::TrackTool*>(new ostfstudio::tools::Connection<Processor,ostfstudio::tools::scaleAudition>(*this));
+            using namespace ostfstudio::tools;
+            *out=static_cast<TrackTool*>(new Connection<Processor,scaleAudition|globalScope|audioScope>(*this));
             return Steinberg::kResultOk;
         }
         if (!out) return Steinberg::kInvalidArgument;

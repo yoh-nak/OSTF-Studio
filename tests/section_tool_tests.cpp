@@ -123,7 +123,13 @@ int main(int argc,char** argv) {
     connection->attach(&h); connection->release();
     std::unique_ptr<juce::AudioProcessorEditor> editor(guitar->createEditorIfNeeded());
     auto* preview=find<juce::TextButton>(*editor,"preview-plan"), *apply=find<juce::TextButton>(*editor,"apply-plan");
-    if (!preview || !apply || !preview->isEnabled() || apply->isEnabled()) return 3;
+    if (!preview || !apply || !preview->isEnabled() || !apply->isEnabled()) return 3;
+    auto* places=find<ToolTabs>(*editor,"target-tabs");
+    auto* shapes=find<ToolTabs>(*editor,"shape-tabs");
+    if (!places || !places->isVisible() || !shapes || !shapes->isVisible()) return 8;
+    shapes->changed(3);
+    if (find<juce::ComboBox>(*editor,"section-shape")->getSelectedId()!=5) return 9;
+    shapes->changed(2);
     preview->onClick();
     if (!apply->isEnabled()) return 4;
     if (argc==3 && juce::String(argv[1])=="--image") {

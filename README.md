@@ -1,5 +1,7 @@
 # OSTF Studio
 
+In the Windows development build, global and audio track Tools slots accept compatible devices. Velocity Shaper and Guitar Voicer use section tabs. [OSTF Note Split](docs/plugins/workstations.en.md#ostf-note-split) previews and splits selected MIDI notes.
+
 [![Support OSTF Studio on Buy Me a Coffee](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
 
 **[Share feedback or request a feature](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml)** · [Report a bug](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml) · [Read existing feedback](https://github.com/yoh-nak/OSTF-Studio/issues)

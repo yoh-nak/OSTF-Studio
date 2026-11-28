@@ -1177,6 +1177,10 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     addChildComponent(pianoRuler_);
     rowOverlay_.addAndMakeVisible(ruler_);
     rowOverlay_.addAndMakeVisible(promptGuide_);
+    globalTools_.tools.setButtonText(TRANS("Global Tools"));
+    globalTools_.tools.setComponentID("global-tools");
+    globalTools_.tools.onClick=[this]{showToolMenu(globalToolOwner);};
+    rowOverlay_.addChildComponent(globalTools_.tools);
     studioModeIndex_ = std::clamp(viewPreferences_.getUserSettings()->getIntValue("aiStudioMode", 1), 1, int(std::size(studioModes))) - 1;
     updatePromptGuide();
     addAndMakeVisible(aiButton_);
@@ -2337,6 +2341,12 @@ void MainComponent::itemDropped(const SourceDetails& details) {
         placeResult(*row, track, tick, false);
         return;
     }
+    if (id.startsWith("ostf-vst3:") && globalTools_.tools.isShowing()
+        && globalTools_.tools.getLocalBounds().contains(globalTools_.tools.getLocalPoint(this,details.localPosition))) {
+        if (const auto plugin=pluginBrowser_->find(id.substring(10)); plugin && advertisesTrackTool(*plugin))
+            addTool(globalToolOwner,*plugin);
+        return;
+    }
     const auto p = mixer_.getLocalPoint(this,details.localPosition);
     const bool inMixer = mixer_.isVisible() && mixer_.getBounds().contains(details.localPosition);
     if (const auto output = inMixer ? mixer_.dropTargetAt(p,true) : outputDropTrack(details.localPosition); output && id.startsWith("ostf-vst3:")) {
@@ -2348,7 +2358,7 @@ void MainComponent::itemDropped(const SourceDetails& details) {
     if (!track || trackControls_[*track]->loading) return;
     const auto plugin = pluginBrowser_->find(details.description.toString().substring(10));
     if (!plugin) return;
-    if (plugin->isInstrument && project_->trackKinds[*track] == ostfstudio::TrackKind::audio) return;
+    if (plugin->isInstrument && !advertisesTrackTool(*plugin) && project_->trackKinds[*track] == ostfstudio::TrackKind::audio) return;
     if (!inMixer) selectTrack(*track);
     if (advertisesTrackTool(*plugin)) addTool(*track,*plugin);
     else if (plugin->isInstrument) loadTrackPlugin(*track, *plugin);
@@ -2668,6 +2678,7 @@ MainComponent::~MainComponent() {
     attachPadInput(false);
     stopTimer();
     transport_.stop();
+    globalTools_.toolSlots.clear();
     for (auto& track:trackControls_) track->toolSlots.clear();
     setLookAndFeel(nullptr);
 }
@@ -2865,6 +2876,13 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
     tracks.reserve(trackControls_.size());
     std::vector<juce::String> unavailable;
     std::map<size_t,std::vector<std::pair<juce::AudioProcessor*,int>>> previews;
+    if (!trackControls_.empty()) {
+        const size_t owner=selectedTrack_ && *selectedTrack_<trackControls_.size()?*selectedTrack_:0;
+        const size_t dest=trackControls_[owner]->outputTrack.value_or(owner);
+        for (const auto& slot:globalTools_.toolSlots)
+            if (slot->preview && slot->plugin && slot->editor && slot->editor->isVisible())
+                previews[dest].emplace_back(slot->plugin.get(),trackControls_[owner]->midiChannel);
+    }
     for (size_t i=0;i<trackControls_.size();++i) {
         const auto& source=*trackControls_[i];
         const auto dest=midiOutputs_.contains(project_->trackIds[int(i)]) ? i : source.outputTrack.value_or(i);
@@ -3504,6 +3522,8 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     boundarySelected_ = false;
     ++projectGeneration_;
     pendingReview_.clear();
+    globalTools_.toolSlots.clear();
+    globalTools_.tools.setButtonText(TRANS("Global Tools"));
     chordReview_.setVisible(false);
     selectedTrack_.reset();
     bounceTracks_.clear(); bounceClipIds_.clear();
@@ -3544,6 +3564,7 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
                 trackControls_[size_t(index)]->inactiveInstrumentState = *bytes.getBinaryData();
         }
         restoreInstrumentAssignments(*saved);
+        if (saved->globalTools.size()) restoreTools(globalToolOwner,saved->globalTools);
         for (std::size_t i = 0; i < std::min(trackControls_.size(), saved->midiRoutes.size()); ++i)
             updatePresetLabel(i);
         for (std::size_t i = 0; i < outputControls_.size(); ++i) {
@@ -3626,6 +3647,7 @@ ostfstudio::SessionMix MainComponent::sessionMix() {
     mix.recordCycle = editorCycle_;
     mix.cycleEnabled = cycleButton_.getToggleState();
     mix.captureChannels = captureChannels_;
+    if (!globalTools_.toolSlots.empty()) mix.globalTools=saveTools(globalToolOwner);
     mix.audioInputs = audioInputs_;
     for (const auto kind : project_->trackKinds) mix.audioTracks.push_back(kind == ostfstudio::TrackKind::audio);
     for (size_t i=0;i<trackControls_.size();++i) if (!trackControls_[i]->toolSlots.empty())
@@ -6053,11 +6075,11 @@ void MainComponent::openToolWindow(std::size_t index,ToolSlot& slot) {
     if (!slot.editor) {
         std::unique_ptr<juce::AudioProcessorEditor> editor(slot.plugin->createEditorAndMakeActive());
         if (!editor) return;
-        auto window=std::make_unique<PluginWindow>(slot.name+" / "+juce::String::fromUTF8(project_->trackLanes[index].label));
+        auto window=std::make_unique<PluginWindow>(slot.name+" / "+(index==globalToolOwner?TRANS("Global Tools"):juce::String::fromUTF8(project_->trackLanes[index].label)));
         window->attachEditor(std::move(editor));
         window->centreWithSize(window->getWidth(),window->getHeight());
         if (slot.preview) window->onClosed=[this] { if (!transportActive_) stopTransport(); };
-        else window->onClosed=[this,key=CellKey{project_->trackIds[int(index)],slot.auditionId}] { cellPlayers_.erase(key); };
+        else if (index!=globalToolOwner) window->onClosed=[this,key=CellKey{project_->trackIds[int(index)],slot.auditionId}] { cellPlayers_.erase(key); };
         slot.editor=std::move(window);
     }
     showStudioWindow(*slot.editor,*this);
@@ -6069,6 +6091,7 @@ void MainComponent::openToolWindow(std::size_t index,ToolSlot& slot) {
     }
 }
 bool MainComponent::scaleEditorMonitoring() const {
+    for (const auto& slot:globalTools_.toolSlots) if (slot->preview && slot->editor && slot->editor->isVisible()) return true;
     return std::any_of(trackControls_.begin(),trackControls_.end(),[](const auto& track) {
         return (track->editor && track->editor->isVisible() && track->instance && track->instance->getName()=="OSTF Scale Editor") ||
             std::any_of(track->toolSlots.begin(),track->toolSlots.end(),[](const auto& slot){return slot->preview && slot->editor && slot->editor->isVisible();});
@@ -6076,6 +6099,7 @@ bool MainComponent::scaleEditorMonitoring() const {
 }
 void MainComponent::refreshScaleEditors() {
     if (!project_) return;
+    for (const auto& slot:globalTools_.toolSlots) if (slot->preview && slot->plugin) connectScaleEditor(*slot->plugin);
     const auto update = [this](const EffectChain& chain) {
         for (const auto& slot : chain.slots)
             if (slot.effect) connectScaleEditor(*slot.effect);
@@ -8366,6 +8390,9 @@ void MainComponent::resized() {
         promptGuide_.setBounds(0, 0, guideWidth, guideHeight);
         promptGuide_.setVisible(guideWidth > 0 && guideHeight >= 44);
         promptGuide_.toFront(false);
+        globalTools_.tools.setBounds(5,std::max(0,guideHeight-29),std::min(122,std::max(0,guideWidth-10)),25);
+        globalTools_.tools.setVisible(guideWidth>=70 && guideHeight>=44);
+        globalTools_.tools.toFront(false);
 
         const bool besideTransport = topBasicsHeight() == 0;
         basics_.setBounds(besideTransport
@@ -8408,7 +8435,7 @@ void MainComponent::resized() {
             strip.sends.setVisible(visible && !strip.size.compact());
             strip.cue.setVisible(visible);
             strip.arm.setVisible(visible && canArm);
-            strip.tools.setVisible(visible && midi);
+            strip.tools.setVisible(visible && canArm);
             const bool audio = canArm && !midi;
             strip.recordingMeter.setVisible(visible && audio);
             strip.inputGain.setVisible(visible && audio && !strip.size.compact());
@@ -8443,7 +8470,7 @@ void MainComponent::resized() {
                 strip.solo.setBounds(header.removeFromLeft(29).reduced(2, 0));
                 inputControls(header);
                 strip.effects.button.setBounds(header.removeFromRight(48).reduced(2, 0));
-                if (midi) strip.tools.setBounds(header.removeFromRight(50).reduced(1,0));
+                if (canArm) strip.tools.setBounds(header.removeFromRight(50).reduced(1,0));
                 if (midi && (project_->isGlobalNoteTrack(i) || project_->lyricTrackIds.contains(project_->trackIds[int(i)]))) {
                     strip.plugin.setVisible(true);
                     strip.plugin.setBounds(header.removeFromRight(std::min(130, header.getWidth()*3/4)).reduced(1,0));
@@ -8459,7 +8486,7 @@ void MainComponent::resized() {
                 strip.solo.setBounds(top.removeFromLeft(29).reduced(2, 1));
                 inputControls(top);
                 strip.effects.button.setBounds(top.removeFromRight(50).reduced(2, 1));
-                if (midi) strip.tools.setBounds(top.removeFromRight(56).reduced(1,1));
+                if (canArm) strip.tools.setBounds(top.removeFromRight(56).reduced(1,1));
                 placeInstrument(top.reduced(2, 1));
                 // Align controls to the top of a tall clip, keeping the signal path together at every width.
                 const int sendHeight=header.getWidth()<530 ? 48 : 36;
@@ -8492,7 +8519,7 @@ void MainComponent::resized() {
             strip.solo.setBounds(top.removeFromLeft(27).reduced(1, 0));
             inputControls(top);
             strip.effects.button.setBounds(top.removeFromRight(44).reduced(1, 0));
-            if (midi) strip.tools.setBounds(top.removeFromRight(52).reduced(1,0));
+            if (canArm) strip.tools.setBounds(top.removeFromRight(52).reduced(1,0));
             placeInstrument(top.reduced(2, 0));
             strip.volume.setBounds(row.removeFromLeft(85).reduced(2, 0));
             strip.pan.setBounds(row.removeFromLeft(std::min(34, row.getHeight() + 4)).reduced(1, 0));

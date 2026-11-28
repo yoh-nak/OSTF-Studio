@@ -1,5 +1,7 @@
 # OSTF Studio
 
+Windows開発版ではグローバルとオーディオトラックにも対応Toolsを挿せます。Velocity ShaperとGuitar Voicerは構成名のタブで切り替えられます。複数の選択音を刻む操作は [OSTF Note Split](docs/plugins/workstations.md#ostf-note-split) を参照してください。
+
 [![Buy Me a CoffeeでOSTF Studioの開発を応援する](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
 
 **[ご意見・機能要望を送る](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml)** · [不具合を報告する](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml) · [届いている意見を見る](https://github.com/yoh-nak/OSTF-Studio/issues)

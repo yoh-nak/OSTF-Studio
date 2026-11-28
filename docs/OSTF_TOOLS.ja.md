@@ -1,5 +1,7 @@
 # OSTFツールとVelocity Shaperの設計案
 
+Windows開発版では、グローバル欄の「グローバルツール」と各オーディオトラックの「Tools」からScale Editorを装着できます。スキャン時は `OstfTool` に加え、対応先を `OstfGlobal`、`OstfAudio` で宣言します。装着時はStudioの能力フラグ `globalScope`、`audioScope` も照合します。いずれも現段階ではStudioの拡張です。ノートを扱うNote SplitはMIDIトラックのToolsに追加し、ピアノロールの選択ノートに適用します。
+
 ## 構成・テイク単位の編集
 
 Velocity ShaperとGuitar Voicerは所有トラックの構成・テイクを明示して開く。クリップをまたぐ場合も対象は構成の開始以上、終了未満に始まるノート。再生カーソルは初期表示の手がかりとして使用し、試聴中の書き込み先は固定する。ピアノロールで選択した音符だけにも切り替えられる。

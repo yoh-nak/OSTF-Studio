@@ -107,9 +107,10 @@ public:
             const auto& c=controls[i];
             auto& slider=sliders[i];
             slider.setComponentID(c.id);
-            slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+            slider.setSliderStyle(i<8?juce::Slider::LinearVertical:juce::Slider::LinearHorizontal);
             slider.setTextBoxStyle(juce::Slider::TextBoxBelow,false,54,19);
-            labels[i].setText(c.label,juce::dontSendNotification);
+            const char* ja[]{"頭拍","強拍","弱拍","裏拍","前の16分","後の16分","三連","グリッド外","中心値","強弱幅 %","下限","上限"};
+            labels[i].setText(toolText(c.label,ja[i]),juce::dontSendNotification);
             labels[i].setJustificationType(juce::Justification::centred);
             addAndMakeVisible(labels[i]); addAndMakeVisible(slider);
             knobs.push_back(std::make_unique<Processor::State::SliderAttachment>(proc.state,c.id,slider));
@@ -120,10 +121,17 @@ public:
             auto& box=choices[size_t(i)];
             const char* id=i==0?"Mode":i==1?"Timing":"Meter";
             auto& label=choiceLabels[size_t(i)];
-            label.setText(id,juce::dontSendNotification); addAndMakeVisible(label);
+            label.setText(toolText(id,i==0?"アクセント":i==1?"判定幅":"拍子"),juce::dontSendNotification); addAndMakeVisible(label);
             box.addItemList(*options,1); box.setTitle(id); addAndMakeVisible(box);
             bindings.push_back(std::make_unique<Processor::State::ComboBoxAttachment>(proc.state,id,box));
-            box.onChange=[this]{if (section) section->parametersChanged();};
+            auto& tabs=optionTabs[size_t(i)];
+            std::vector<ToolTabs::Item> items;
+            for (int j=0;j<options->size();++j) items.push_back({j+1,(*options)[j]});
+            tabs.setItems(std::move(items)); addAndMakeVisible(tabs);
+            tabs.changed=[this,index=i](int selected){choices[size_t(index)].setSelectedId(selected,juce::sendNotificationSync);};
+            box.setVisible(false);
+            box.onChange=[this,index=i]{optionTabs[size_t(index)].select(choices[size_t(index)].getSelectedId());if (section) section->parametersChanged();};
+            tabs.select(box.getSelectedId());
             ++i;
         }
         delta.setRange(-126,126,1); delta.setValue(0);
@@ -157,38 +165,38 @@ public:
             addAndMakeVisible(manualTitle);
             for (auto* c:std::initializer_list<juce::Component*>{&apply,&offset,&status}) c->setVisible(false);
         }
-        const int extra=section?230:0;
-        setResizable(true,true); setResizeLimits(510,425+extra,1050,900); setSize(640,460+extra);
+        setResizable(true,true); setResizeLimits(660,section?635:360,1350,1050); setSize(860,section?740:440);
         startTimerHz(8); timerCallback();
     }
     void resized() override {
         auto area=getLocalBounds().reduced(14);
         title.setBounds(area.removeFromTop(34));
+        const int mode=section?section->velocityMode():5;
         if (section) {
-            section->setBounds(area.removeFromTop(230));
-            manualTitle.setBounds(area.removeFromTop(24));
+            const int extra=mode==5?286:mode==6?44:0;
+            section->setBounds(area.removeFromTop(std::max(220,area.getHeight()-extra)));
+            if (mode==5) manualTitle.setBounds(area.removeFromTop(23));
+            if (mode==6) {offsetLabel.setBounds(area.removeFromLeft(65));delta.setBounds(area.reduced(4));}
+            if (mode!=5) return;
+        } else {
+            auto footer=area.removeFromBottom(57); status.setBounds(footer.removeFromTop(24));
+            apply.setBounds(footer.removeFromRight(148).reduced(2));offset.setBounds(footer.removeFromRight(102).reduced(2));
+            offsetLabel.setBounds(footer.removeFromLeft(48));delta.setBounds(footer);
         }
-        auto options=area.removeFromTop(49);
         for (size_t i=0;i<choices.size();++i) {
-            auto cell=options.removeFromLeft(area.getWidth()/3).reduced(2);
-            choiceLabels[i].setBounds(cell.removeFromTop(18));
-            choices[i].setBounds(cell);
+            auto row=area.removeFromTop(28);
+            choiceLabels[i].setBounds(row.removeFromLeft(70));optionTabs[i].setBounds(row);
         }
-        auto bottom=area.removeFromBottom(section?32:64);
-        if (!section) {
-            status.setBounds(bottom.removeFromTop(28));
-            apply.setBounds(bottom.removeFromRight(148).reduced(2)); offset.setBounds(bottom.removeFromRight(102).reduced(2));
+        auto accents=area.removeFromTop(area.getHeight()*2/3);
+        const int width=accents.getWidth()/8;
+        for(size_t i=0;i<8;++i) {
+            auto cell=accents.removeFromLeft(width).reduced(2);
+            labels[i].setBounds(cell.removeFromTop(21));sliders[i].setBounds(cell);
         }
-        offsetLabel.setBounds(bottom.removeFromLeft(45));
-        delta.setBounds(bottom.reduced(4));
-        const int height=area.getHeight()/3;
-        for (int row=0;row<3;++row) {
-            auto band=area.removeFromTop(height);
-            for (int col=0;col<4;++col) {
-                auto cell=band.removeFromLeft(area.getWidth()/4).reduced(2);
-                labels[size_t(row*4+col)].setBounds(cell.removeFromTop(20));
-                sliders[size_t(row*4+col)].setBounds(cell);
-            }
+        const int modifierWidth=area.getWidth()/4;
+        for(size_t i=8;i<12;++i) {
+            auto cell=area.removeFromLeft(modifierWidth).reduced(2);
+            labels[i].setBounds(cell.removeFromTop(18));sliders[i].setBounds(cell);
         }
     }
 private:
@@ -198,6 +206,8 @@ private:
     std::array<juce::Label,12> labels;
     std::array<juce::Slider,12> sliders;
     std::array<juce::ComboBox,3> choices;
+    std::array<ToolTabs,3> optionTabs;
+    int layoutMode=-1;
     std::array<juce::Label,3> choiceLabels;
     std::vector<std::unique_ptr<Processor::State::SliderAttachment>> knobs;
     std::vector<std::unique_ptr<Processor::State::ComboBoxAttachment>> bindings;
@@ -213,9 +223,14 @@ private:
                 if (token!=revision) {revision=token; section->refreshVelocity();}
             }
             const int mode=section->velocityMode();
-            for (auto& knob:sliders) knob.setEnabled(mode==5);
-            for (auto& box:choices) box.setEnabled(mode==5);
-            delta.setEnabled(mode==6);
+            if (layoutMode!=mode) {
+                layoutMode=mode;
+                for(size_t i=0;i<sliders.size();++i) {sliders[i].setVisible(mode==5);labels[i].setVisible(mode==5);}
+                for(size_t i=0;i<choices.size();++i) {optionTabs[i].setVisible(mode==5);choiceLabels[i].setVisible(mode==5);}
+                manualTitle.setVisible(mode==5);offsetLabel.setVisible(mode==6);delta.setVisible(mode==6);
+                resized();
+            }
+            for(size_t i=0;i<choices.size();++i) optionTabs[i].select(choices[i].getSelectedId());
             std::array<float,std::size(controls)+4> values{};
             size_t i=0;
             for (const auto* param:proc.getParameters()) values[i++]=param->getValue();

@@ -1,5 +1,6 @@
 #include "ui/MainComponent.h"
 #include "plugins/tools/TrackTool.h"
+#include "plugins/tools/NoteSplitPlan.h"
 
 namespace {
 juce::var fields(std::initializer_list<std::pair<juce::Identifier,juce::var>> values) {
@@ -43,10 +44,17 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
     if (command=="stop") { cellPlayers_.erase(playerKey); return fields({{"ok",true}}); }
     if (!project_ || !canEditTracks() || recordTrack_) return failure(TRANS("Finish recording or loading before editing notes."));
     const int index=project_->trackIds.indexOf(trackId);
-    if (index<0 || size_t(index)>=project_->sourceTrackCount()) return failure(TRANS("Track not found."));
-    const size_t track=size_t(index);
+    const bool global=trackId.isEmpty() && (flags & tools::globalScope);
+    if (!global && (index<0 || size_t(index)>=project_->sourceTrackCount())) return failure(TRANS("Track not found."));
+    const bool audio=!global && project_->trackKinds[size_t(index)]==TrackKind::audio;
+    if (command=="context") return fields({{"scope",global?"global":audio?"audio":"midi"},{"track",trackId}});
     if (command=="settingsChanged") {markSessionEdited(); return fields({{"ok",true}});}
+    if (global || audio) return failure(TRANS("This tool does not support this target."));
+    const size_t track=size_t(index);
     const bool guitar=(flags & tools::guitarNotes)!=0;
+    const bool splitter=(flags & tools::splitNotes)!=0;
+    if (splitter && (key!="selected" || (command!="read" && command!="split")))
+        return failure(TRANS("Select notes on the owning track."));
     auto committed=[&](juce::MemoryBlock before,const char* label) {
         cellPlayers_.erase(playerKey);
         rememberScoreEdit(std::move(before),label);
@@ -202,6 +210,41 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
         if (!guitar) for (const auto& n:song.drumNotes[track]) append(n);
     }
     const auto stamp=juce::String::toHexString(static_cast<juce::int64>(token));
+    if (splitter) {
+        juce::Array<juce::var> meters;
+        for (const auto& m:song.meters)
+            meters.add(fields({{"at",m.tick},{"n",m.numerator},{"d",m.denominator},{"bar",m.firstBar}}));
+        auto snapshot=fields({{"notes",notes},{"ppq",song.ppq},{"meters",meters},{"stamp",stamp}});
+        if (command=="read") return snapshot;
+        if (request["stamp"]!=stamp || included.empty()) return failure(TRANS("The target has changed. Preview again."));
+        if (!project_->addedClips.empty()) return failure(TRANS("Save recorded clips before editing with a tool."));
+        tools::SplitSettings settings;
+        if (!settings.decode(request["settings"])) return failure(TRANS("Invalid note edit."));
+        const auto plan=tools::splitPlan(snapshot,settings);
+        if (plan.overflow) return failure(TRANS("Select fewer notes or reduce split density."));
+        std::vector<NoteEdit> edits;
+        juce::StringArray keep;
+        for (const auto& group:plan.groups) {
+            if (group.strokes.empty()) {keep.add(group.id);continue;}
+            for (size_t i=group.strokes.size();i-->0;) {
+                auto note=included.at(group.id);
+                const auto& stroke=group.strokes[i];
+                if (!i && stroke.at==note.startTick && stroke.end==note.endTick && note.velocity==stroke.velocity) {
+                    keep.add(group.id);continue;
+                }
+                note.startTick=stroke.at; note.endTick=stroke.end; note.velocity=stroke.velocity;
+                edits.push_back({i?NoteEdit::duplicate:NoteEdit::change,std::move(note)});
+            }
+        }
+        if (edits.empty()) return fields({{"ok",true}});
+        juce::MemoryBlock before;juce::StringArray ids;
+        if (auto r=project_->editNotes(track,edits,before,ids,range,take);r.failed()) return failure(r.getErrorMessage());
+        committed(std::move(before),"Split selected notes");
+        ids.addArray(keep);pianoGrid_.selection=ids;
+        if (pianoGrid_.selectionChanged) pianoGrid_.selectionChanged();
+        pianoGrid_.repaint();
+        return fields({{"ok",true}});
+    }
     if (command=="read") {
         juce::StringArray pianoTakes;
         if (selected && !guitar) for (const auto& [id,note]:included) {

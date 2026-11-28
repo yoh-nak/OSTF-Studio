@@ -2,6 +2,7 @@
 #include "../src/plugins/tools/BeatVelocity.h"
 #include "../src/plugins/tools/SectionPlan.h"
 #include "../src/plugins/tools/VelocityGraph.h"
+#include "../src/plugins/tools/ToolTabs.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <iostream>
 
@@ -54,7 +55,10 @@ struct ScoreFixture {
         if (r["action"]=="targets") {
             const auto options=juce::Array<juce::var>{toolObject({{"id","comp/A"},{"name","Take 1"},{"active",true}}),
                 toolObject({{"id","comp/B"},{"name","Take 2"},{"editing",true}})};
-            return toolObject({{"track","Electric Piano"},{"preferred","chord/c2"},{"sections",juce::Array<juce::var>{}},
+            juce::Array<juce::var> sections;
+            for (const juce::String name:{"Intro","Verse","Chorus","Bridge"}) sections.add(toolObject({
+                {"id","section/"+name},{"name",name},{"takes",options},{"current",name=="Chorus"}}));
+            return toolObject({{"track","Electric Piano"},{"preferred","chord/c2"},{"sections",sections},
                 {"ranges",juce::Array<juce::var>{toolObject({{"id","track"},{"name","Entire MIDI track"},{"takes",options}}),
                     toolObject({{"id","chord/c2"},{"name","2:1  Am9"},{"takes",options}})}}});
         }
@@ -103,9 +107,16 @@ int scopedEditor(int argc,char** argv) {
     if (!graph->getTooltip().endsWith("65 → 103") || int(fixture.notes[0]["velocity"])!=65) return 20;
     downbeat->setValue(120,juce::sendNotificationSync);
     if (argc==3 && juce::String(argv[1])=="--image") {
+        const auto prior=target->getSelectedId();
+        auto* scopes=dynamic_cast<ToolTabs*>(panel->findChildWithID("scope-tabs"));
+        if (!scopes) return 22;
+        scopes->changed(2);
+        if (!target->getText().contains("Chorus")) return 23;
+        shape->setSelectedId(5,juce::sendNotificationSync);
         juce::FileOutputStream output(juce::File(juce::String::fromUTF8(argv[2])));
         if (!output.openedOk() || !output.setPosition(0) || output.truncate().failed()
             || !juce::PNGImageFormat().writeImageToStream(editor->createComponentSnapshot(editor->getLocalBounds()),output)) return 11;
+        target->setSelectedId(prior,juce::sendNotificationSync);
     }
     shape->setSelectedId(6,juce::sendNotificationSync);
     offset->setValue(-10,juce::sendNotificationSync);
@@ -115,7 +126,9 @@ int scopedEditor(int argc,char** argv) {
     if (fixture.section!="chord/c2" || fixture.take!="comp/B" || fixture.applied.size()!=1
         || int(fixture.notes[0]["velocity"])!=55 || int(fixture.notes[1]["velocity"])!=82) return 17;
     graph->mouseDoubleClick(pointer);
-    target->setSelectedId(3,juce::sendNotificationSync);
+    auto* scopes=dynamic_cast<ToolTabs*>(panel->findChildWithID("scope-tabs"));
+    if (!scopes) return 22;
+    scopes->changed(4);
     if (target->getText()!="Entire MIDI track" || graph->selectedNotes().size()!=24) return 18;
     target->setSelectedId(1,juce::sendNotificationSync);
     if (take->isEnabled() || take->getText()!="Take 2") return 21;

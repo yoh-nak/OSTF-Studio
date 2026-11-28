@@ -1,57 +1,22 @@
 #include "SectionToolPanel.h"
+#include "SelectionToolProcessor.h"
 #include "../StudioPluginEditor.h"
 #include <juce_audio_processors/juce_audio_processors.h>
-
 namespace {
 using namespace ostfstudio::tools;
-class Guitar final : public juce::AudioProcessor,public juce::VST3ClientExtensions {
+class Guitar final : public SelectionToolProcessor<guitarNotes> {
 public:
-    Guitar():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true)
-                                           .withOutput("Output",juce::AudioChannelSet::stereo(),true)) {}
-    SectionHost host;
-    SectionSettings settings;
-    void attachTool(const Host*) {}
-    void attachTool(const SectionHost* h) {host=h?*h:SectionHost{};}
-    juce::VST3ClientExtensions* getVST3ClientExtensions() override {return this;}
-    int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
-        if (!out) return Steinberg::kInvalidArgument;
-        if (!std::memcmp(id,trackToolId,16)) *out=static_cast<TrackTool*>(new Connection<Guitar,guitarNotes>(*this));
-        else if (!std::memcmp(id,sectionToolId,16)) *out=static_cast<SectionTool*>(new Connection<Guitar,guitarNotes,SectionTool>(*this));
-        else return juce::VST3ClientExtensions::queryIAudioProcessor(id,out);
-        return Steinberg::kResultOk;
-    }
-    const juce::String getName() const override {return "OSTF Guitar Voicer";}
-    bool acceptsMidi() const override {return true;}
-    bool producesMidi() const override {return true;}
-    bool isMidiEffect() const override {return false;}
-    bool hasEditor() const override {return true;}
+    Guitar():SelectionToolProcessor("OSTF Guitar Voicer") {}
     juce::AudioProcessorEditor* createEditor() override;
-    void prepareToPlay(double,int) override {}
-    void releaseResources() override {}
-    void processBlock(juce::AudioBuffer<float>&,juce::MidiBuffer&) override {}
-    double getTailLengthSeconds() const override {return 0;}
-    int getNumPrograms() override {return 1;}
-    int getCurrentProgram() override {return 0;}
-    void setCurrentProgram(int) override {}
-    const juce::String getProgramName(int) override {return {};}
-    void changeProgramName(int,const juce::String&) override {}
-    void getStateInformation(juce::MemoryBlock& data) override {
-        const auto json=juce::JSON::toString(settings.read(),true);
-        data.replaceAll(json.toRawUTF8(),json.getNumBytesAsUTF8());
-    }
-    void setStateInformation(const void* bytes,int count) override {
-        const auto stored=juce::JSON::parse(juce::String::fromUTF8(static_cast<const char*>(bytes),count));
-        if (stored.isObject() || stored.isVoid()) settings.replace(stored);
-    }
 };
 
-class GuitarEditor final : public ostfstudio::StudioPluginEditor {
+class GuitarEditor final : public ostfstudio::StudioPluginEditor, private juce::Timer {
 public:
-    explicit GuitarEditor(Guitar& guitar):StudioPluginEditor(guitar),panel(guitar.host,guitar.settings,true) {
+    explicit GuitarEditor(Guitar& guitar):StudioPluginEditor(guitar),proc(guitar),panel(guitar.host,guitar.settings,true) {
         addAndMakeVisible(panel);
-        setResizable(true,true); setResizeLimits(495,300,1024,640); setSize(638,340);
+        setResizable(true,true); setResizeLimits(650,410,1400,960); setSize(860,490);startTimerHz(5);
     }
-    void resized() override {panel.setBounds(getLocalBounds().reduced(14).removeFromBottom(132));}
+    void resized() override {panel.setBounds(getLocalBounds().reduced(14).removeFromBottom(234));}
     void paint(juce::Graphics& g) override {
         StudioPluginEditor::paint(g);
         g.setColour(juce::Colour(0xffe1edea)); g.setFont(juce::FontOptions(21.f,juce::Font::bold));
@@ -74,12 +39,32 @@ public:
             g.drawText(juce::String::charToString("EADGBE"[i]),neck.getX(),int(y)-8,22,16,juce::Justification::centredLeft);
             if (voicing) {
                 float x=x0+dx*((*voicing)[i]-guitarTuning[i]-low+.5f);
-                g.setColour(juce::Colour(0xff81ddc8));g.fillEllipse(x-6,y-6,12,12);
+                const float radius=std::clamp(std::min(dx,dy)*.37f,6.f,12.f);
+                g.setColour(juce::Colour(0xff81ddc8));g.fillEllipse(x-radius,y-radius,radius*2,radius*2);
+                if(radius>=8.f) {
+                    g.setColour(juce::Colour(0xff132b29));
+                    g.drawText(juce::String((*voicing)[i]-guitarTuning[i]),int(x-radius),int(y-radius),int(2*radius),int(2*radius),juce::Justification::centred);
+                }
             }
+        }
+        if (!voicing) {
+            const auto hint=neck.withSizeKeepingCentre(std::min(465,neck.getWidth()),32);
+            g.setColour(juce::Colour(0xff243740));g.fillRoundedRectangle(hint.toFloat(),5);
+            g.setColour(juce::Colour(0xffd7eeea));
+            g.drawFittedText(toolText("Choose a target with a 3–6 note chord, or widen the fret range.",
+                "3～6音の和音を含む対象を選ぶか、フレット範囲を広げてください。"),hint.reduced(6,1),juce::Justification::centred,2);
         }
     }
 private:
+    Guitar& proc;
     SectionToolPanel panel;
+    Steinberg::uint64 revision=0;
+    void timerCallback() override {
+        if (!panel.pianoSelection() || !proc.selectionHost.selection) return;
+        Steinberg::uint64 next=0;
+        proc.selectionHost.selection(proc.selectionHost.context,&next);
+        if (next!=revision) {revision=next;panel.refreshSelectedGuitar();}
+    }
 };
 juce::AudioProcessorEditor* Guitar::createEditor() {return new GuitarEditor(*this);}
 }

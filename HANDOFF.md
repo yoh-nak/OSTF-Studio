@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — Global and audio tools, section tabs and Note Split
+
+On `codex/ostf-tools-design`, global and audio slots discover compatible VST3s by scope and check their runtime capabilities. Scale Editor can occupy either scope. Velocity Shaper and Guitar Voicer use named section and take tabs. The piano roll identifies selected notes with a contrasting outline and check mark when space permits. OSTF Note Split operates on the owning track's piano-roll selection, previews even, bar-gradient and continuous subdivision, and commits a revision-checked batch with one Undo. The generated notes preserve the source pitch or drum slot. See the [illustrated tools guide](docs/plugins/workstations.en.md#ostf-note-split).
+
+Windows Release passed nine targeted CTests covering the Studio VST3 in the external test host, track view, piano edits, Scale Editor resize and instrument hosting, global/audio/MIDI tool slots, and the three editing tools. The 45-device `dist/note-tools-windows/Portable` passed its own `--plugin-focus-smoke` using the bundled Velocity Shaper. The installer selection suite and both illustrated catalogues passed. The global/audio flags and split request are Studio-private interfaces. macOS runtime and M4L/VST listening comparisons remain unverified.
+
 ## 2026-11-28 — Velocity Shaper scopes and preview
 
 On `codex/ostf-tools-design`, Velocity Shaper reads the owning MIDI track’s piano selection, one chord occurrence, a section, a comp range or the entire track. The take selector can target an alternate without adopting it. Beat controls and offset share their proposed changes with the graph, A/B audition and Apply. A graph selection restricts writes to those note IDs. Use **Use selection** to pick up a new Studio selection. See the [illustrated guide](docs/plugins/workstations.en.md#ostf-velocity-shaper).

@@ -10,7 +10,7 @@ juce::String classKey(const juce::PluginDescription& type) {
 }
 juce::var MainComponent::saveTools(std::size_t track) const {
     juce::Array<juce::var> entries;
-    for (const auto& slot : trackControls_[track]->toolSlots) {
+    for (const auto& slot : (track==globalToolOwner?globalTools_.toolSlots:trackControls_[track]->toolSlots)) {
         juce::MemoryBlock state;
         if (slot->plugin) slot->plugin->getStateInformation(state);
         auto* entry=new juce::DynamicObject;
@@ -23,35 +23,38 @@ juce::var MainComponent::saveTools(std::size_t track) const {
     return entries;
 }
 void MainComponent::restoreTools(std::size_t track,const juce::var& data) {
-    auto& strip=*trackControls_[track];
+    auto& strip=toolChain(track);
     if (const auto* entries=data.getArray()) for (const auto& entry:*entries) {
         auto slot=std::make_unique<ToolSlot>();
         slot->key=entry["class"].toString(); slot->name=entry["name"].toString(); slot->state=entry["state"].toString();
         slot->enabled=bool(entry.getProperty("enabled",true));
         strip.toolSlots.push_back(std::move(slot));
     }
-    strip.tools.setButtonText("Tools " + juce::String(int(strip.toolSlots.size())));
+    strip.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(strip.toolSlots.size())));
 }
 void MainComponent::showToolMenu(std::size_t track) {
-    if (!project_ || track>=project_->sourceTrackCount() || recordTrack_) return;
-    auto& strip=*trackControls_[track];
+    if (!project_ || (track!=globalToolOwner && track>=project_->sourceTrackCount()) || recordTrack_) return;
+    auto& strip=toolChain(track);
     juce::PopupMenu menu;
     juce::Array<juce::PluginDescription> candidates;
     for (const auto& type : ensurePluginBrowser().types()) {
         if (!advertisesTrackTool(type)) continue;
+        const auto categories=juce::StringArray::fromTokens(type.category,"|",{});
+        if (track==globalToolOwner && !categories.contains("OstfGlobal")) continue;
+        if (track!=globalToolOwner && project_->trackKinds[track]==ostfstudio::TrackKind::audio && !categories.contains("OstfAudio")) continue;
         candidates.add(type);
     }
     const auto generation=projectGeneration_;
-    const auto id=project_->trackIds[int(track)];
+    const auto id=track==globalToolOwner?juce::String{}:project_->trackIds[int(track)];
     auto current=[safe=juce::Component::SafePointer<MainComponent>(this),generation,track,id]() -> MainComponent* {
         if (!safe || !safe->project_ || safe->projectGeneration_!=generation || safe->recordTrack_
-            || track>=safe->project_->sourceTrackCount() || safe->project_->trackIds[int(track)]!=id) return nullptr;
+            || (track!=globalToolOwner && (track>=safe->project_->sourceTrackCount() || safe->project_->trackIds[int(track)]!=id))) return nullptr;
         return safe.getComponent();
     };
     for (const auto& ptr:strip.toolSlots) {
         auto* slot=ptr.get();
         auto locate=[current,track,slot]() -> ToolSlot* {
-            if (auto* m=current()) for (auto& candidate:m->trackControls_[track]->toolSlots)
+            if (auto* m=current()) for (auto& candidate:m->toolChain(track).toolSlots)
                 if (candidate.get()==slot) return slot;
             return nullptr;
         };
@@ -61,7 +64,7 @@ void MainComponent::showToolMenu(std::size_t track) {
             if (!locate()) return;
             auto& m=*current();
             if (slot->enabled && slot->plugin) {
-                m.cellPlayers_.erase({m.project_->trackIds[int(track)],slot->auditionId});
+                m.cellPlayers_.erase({id,slot->auditionId});
                 if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
                 juce::MemoryBlock state;
                 slot->plugin->getStateInformation(state);
@@ -75,10 +78,10 @@ void MainComponent::showToolMenu(std::size_t track) {
             if (!locate()) return;
             auto& m=*current();
             if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
-            m.cellPlayers_.erase({m.project_->trackIds[int(track)],slot->auditionId});
-            auto& row=*m.trackControls_[track];
+            m.cellPlayers_.erase({id,slot->auditionId});
+            auto& row=m.toolChain(track);
             std::erase_if(row.toolSlots,[slot](const auto& s){return s.get()==slot;});
-            row.tools.setButtonText("Tools "+juce::String(int(row.toolSlots.size())));
+            row.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
             m.markSessionEdited();
         });
         menu.addSubMenu(slot->enabled ? slot->name : slot->name+" ("+TRANS("Bypass")+")",actions);
@@ -99,8 +102,10 @@ void MainComponent::openTool(std::size_t track,ToolSlot& slot) {
     statusLabel_.setText(TRANS("Missing VST3") + " / " + slot.name,juce::dontSendNotification);
 }
 void MainComponent::addTool(std::size_t track,const juce::PluginDescription& type,ToolSlot* existing) {
-    if (!project_ || track>=project_->sourceTrackCount() || recordTrack_ ||
-        project_->trackKinds[track]==ostfstudio::TrackKind::audio) return;
+    if (!project_ || (track!=globalToolOwner && track>=project_->sourceTrackCount()) || recordTrack_) return;
+    const bool global=track==globalToolOwner;
+    const bool audio=!global && project_->trackKinds[track]==ostfstudio::TrackKind::audio;
+    const auto owner=global?juce::String{}:project_->trackIds[int(track)];
     juce::String error;
     auto plugin=pluginFormats_.createPluginInstance(type,44100,512,error);
     auto* client=plugin ? plugin->getVST3Client() : nullptr;
@@ -113,19 +118,19 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     }
     auto* connection=static_cast<TrackTool*>(raw);
     const auto flags=connection->capabilities();
-    if (!(flags & (scaleAudition|selectedVelocity|guitarNotes)) ||
-        ((flags & guitarNotes) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
+    if (global ? !(flags & globalScope) : audio ? !(flags & audioScope) :
+        !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes)) || ((flags & guitarNotes) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
         connection->release();
-        statusLabel_.setText(TRANS("Choose a pitched MIDI track for this tool."),juce::dontSendNotification);
+        statusLabel_.setText(TRANS("This tool does not support this target."),juce::dontSendNotification);
         return;
     }
-    auto& row=*trackControls_[track];
+    auto& row=toolChain(track);
     auto fresh=existing ? nullptr : std::make_unique<ToolSlot>();
     auto& slot=existing ? *existing : *fresh;
     slot.key=classKey(type); slot.name=type.name;
     slot.preview=(flags & scaleAudition)!=0;
 
-    slot.velocity=[safe=juce::Component::SafePointer<MainComponent>(this),id=project_->trackIds[int(track)]]
+    slot.velocity=[safe=juce::Component::SafePointer<MainComponent>(this),id=owner]
         (uint64_t& revision,const std::function<int(double,int,int,int)>& map) {
         return safe ? safe->toolVelocity(id,revision,map) : 0;
     };
@@ -147,7 +152,7 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     raw=nullptr;
     if (component->queryInterface(sectionToolId,&raw)==Steinberg::kResultOk && raw) {
         auto* scoped=static_cast<SectionTool*>(raw);
-        slot.sectionRequest=[safe=juce::Component::SafePointer<MainComponent>(this),id=project_->trackIds[int(track)],audition=slot.auditionId,flags](const juce::var& request) {
+        slot.sectionRequest=[safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,flags](const juce::var& request) {
             return safe ? safe->sectionToolRequest(id,audition,flags,request) : juce::var{};
         };
         SectionHost sectionHost{&slot,[](void* ctx,const char* data,void* recipient,SectionReply reply) {
@@ -165,7 +170,7 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     stockEffectChanges_.observe(*plugin);
     slot.plugin=std::move(plugin);
     if (fresh) {row.toolSlots.push_back(std::move(fresh)); markSessionEdited();}
-    row.tools.setButtonText("Tools "+juce::String(int(row.toolSlots.size())));
+    row.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
     openToolWindow(track,slot);
 }
 int MainComponent::toolVelocity(const juce::String& trackId,uint64_t& revision,const std::function<int(double,int,int,int)>& map) {

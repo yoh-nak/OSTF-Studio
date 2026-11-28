@@ -8,7 +8,7 @@ struct StockEffect {
     juce::String displayName() const {
         const juce::String bundle(name);
         return bundle.startsWith("OSTF ") && bundle != "OSTF Formant Singer" && bundle != "OSTF Scale Editor"
-            && bundle != "OSTF Velocity Shaper" && bundle != "OSTF Guitar Voicer"
+            && bundle != "OSTF Velocity Shaper" && bundle != "OSTF Guitar Voicer" && bundle != "OSTF Note Split"
             ? bundle.substring(5) : bundle;
     }
     juce::String classId() const {

@@ -2,6 +2,7 @@
 #include "SectionPlan.h"
 #include "TrackTool.h"
 #include "VelocityGraph.h"
+#include "ToolTabs.h"
 #include "../../ui/StudioLanguage.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -55,13 +56,43 @@ public:
         }
         if (guitar) {
             voiceLeading.setButtonText(toolText("Link positions","前の和音に寄せる"));
-            voiceLeading.onClick=[this]{invalidate();}; addAndMakeVisible(voiceLeading);
+            voiceLeading.onClick=[this]{prepare();}; addAndMakeVisible(voiceLeading);
         }
         first.onChange=second.onChange=[this]{
-            if (guitar) invalidate();
+            if (guitar) prepare();
             else if (snapshot["notes"].isArray()) calculate();
             else prepare();
         };
+        for(auto* c:std::initializer_list<juce::Component*>{&scopes,&places,&takeTabs,&shapeTabs,&transitions}) addAndMakeVisible(c);
+        for(auto* c:{&target,&take,&first,&second}) c->setVisible(false);
+        scopes.setComponentID("scope-tabs");places.setComponentID("target-tabs");
+        takeTabs.setComponentID("take-tabs");shapeTabs.setComponentID("shape-tabs");
+        scopes.changed=[this](int group){
+            int choice=0;
+            for(int i=0;i<target.getNumItems();++i) {
+                const int id=target.getItemId(i);if(groupFor(id)!=group) continue;
+                if(!choice) choice=id;
+                if(group==2 && bool(sections[id-2]["current"])) {choice=id;break;}
+            }
+            if(choice) target.setSelectedId(choice,juce::sendNotificationSync);
+        };
+        places.changed=[this](int id){target.setSelectedId(id,juce::sendNotificationSync);};
+        takeTabs.changed=[this](int id){take.setSelectedId(id,juce::sendNotificationSync);};
+        shapeTabs.changed=[this](int id){
+            if(!guitar){first.setSelectedId(id,juce::sendNotificationSync);return;}
+            constexpr int lo[]{0,0,4,8},hi[]{4,7,12,17};
+            first.setSelectedId(lo[id-1]+1,juce::dontSendNotification);second.setSelectedId(hi[id-1],juce::dontSendNotification);prepare();
+        };
+        transitions.changed=[this](int id){second.setSelectedId(id,juce::sendNotificationSync);};
+        if(guitar) {
+            frets.setSliderStyle(juce::Slider::TwoValueHorizontal);frets.setRange(0,24,1);
+            frets.setTextBoxStyle(juce::Slider::NoTextBox,false,0,0);frets.setTitle(toolText("Fret range","フレット範囲"));
+            frets.onValueChange=[this]{
+                const int lo=std::min(23,int(frets.getMinValue())),hi=std::max(lo+1,int(frets.getMaxValue()));
+                first.setSelectedId(lo+1,juce::dontSendNotification);second.setSelectedId(hi,juce::dontSendNotification);prepare();
+            };
+            addAndMakeVisible(frets);addAndMakeVisible(fretLabel);
+        }
         loadTargets(false);
     }
     std::optional<StringPitches> visibleVoicing() const { return snapshot.isObject()?plan.firstVoicing:std::nullopt; }
@@ -70,15 +101,19 @@ public:
     int velocityMode() const {return allBoundaries()?0:first.getSelectedId();}
     bool pianoSelection() const {return sectionId()=="selected";}
     void refreshVelocity() {if (!guitar) prepare();}
+    void refreshSelectedGuitar() {if (guitar && pianoSelection()) prepare();}
     void parametersChanged() {if (!guitar && velocityMode()>=5 && snapshot["notes"].isArray()) calculate();}
     juce::String ownerName() const {return trackName;}
     void resized() override {
         auto area=getLocalBounds();
-        auto row=area.removeFromTop(30);
-        refresh.setBounds(row.removeFromRight(74).reduced(2)); take.setBounds(row.removeFromRight(row.getWidth()/3).reduced(2));
-        target.setBounds(row.reduced(2)); row=area.removeFromTop(30);
-        if (guitar) voiceLeading.setBounds(row.removeFromRight(145).reduced(2));
-        first.setBounds(row.removeFromLeft(row.getWidth()/2).reduced(2)); second.setBounds(row.reduced(2));
+        auto row=area.removeFromTop(36);
+        refresh.setBounds(row.removeFromRight(90).reduced(2));scopes.setBounds(row);
+        if(places.isVisible()) places.setBounds(area.removeFromTop(35));
+        takeTabs.setBounds(area.removeFromTop(32));
+        row=area.removeFromTop(36);if(guitar) voiceLeading.setBounds(row.removeFromRight(156).reduced(2));
+        shapeTabs.setBounds(row);
+        row=area.removeFromTop(34);
+        if(guitar){fretLabel.setBounds(row.removeFromLeft(145));frets.setBounds(row);}else transitions.setBounds(row);
         row=area.removeFromTop(32);
         const int width=row.getWidth()/6;
         for (auto* b:{&preview,&original,&listen,&stop,&apply,&fork}) b->setBounds(row.removeFromLeft(width).reduced(2));
@@ -92,6 +127,58 @@ private:
     bool guitar;
     VelocityMapper customVelocity;
     VelocityGraph graph;
+    ToolTabs scopes,places,takeTabs,shapeTabs,transitions;
+    juce::Slider frets;juce::Label fretLabel;
+    int groupFor(int id) const {
+        if(id<=1) return 1;
+        if(id<sections.size()+2) return 2;
+        if(id==sections.size()+2) return !guitar && sections.size()>1?6:0;
+        const auto key=ranges[id-sections.size()-3]["id"].toString();
+        return key=="track"?4:key.startsWith("group/")?5:key.startsWith("chord/")?3:0;
+    }
+    void navigation() {
+        using G=TabGlyph;
+        const ToolTabs::Item cats[]={{1,toolText("Notes","選択ノート"),G::notes},{2,toolText("Sections","構成"),G::sections},
+            {3,toolText("Chords","コード"),G::chords},{4,toolText("Whole track","トラック全体"),G::track},
+            {5,toolText("Take ranges","テイク区間"),G::takes},{6,toolText("Transitions","構成間"),G::blend}};
+        const int current=groupFor(target.getSelectedId());
+        std::vector<ToolTabs::Item> groups,entries,options;
+        for(auto cat:cats) {
+            bool exists=false;
+            for(int i=0;i<target.getNumItems();++i) {
+                const int id=target.getItemId(i);if(groupFor(id)!=cat.id) continue;
+                exists=true;if(cat.id==current && (current==2 || current==3 || current==5))
+                    entries.push_back({id,target.getItemText(i)});
+            }
+            if(exists) groups.push_back(cat);
+        }
+        scopes.setItems(std::move(groups));scopes.select(current);
+        places.setVisible(!entries.empty());places.setItems(std::move(entries));places.select(target.getSelectedId());
+        for(int i=0;i<take.getNumItems();++i) options.push_back({take.getItemId(i),take.getItemText(i),G::takes});
+        takeTabs.setItems(std::move(options));takeTabs.select(take.getSelectedId());
+        if(guitar) shapeTabs.setItems({{1,toolText("Open","開放位置"),G::chords},{2,toolText("Low","ロー"),G::chords},
+            {3,toolText("Middle","ミドル"),G::chords},{4,toolText("High","ハイ"),G::chords}});
+        else {
+            std::vector<ToolTabs::Item> shapes,blends;
+            const G icons[]{G::even,G::fall,G::pulse,G::rise,G::sections,G::offset};
+            for(int i=0;i<first.getNumItems();++i) shapes.push_back({first.getItemId(i),first.getItemText(i),icons[i]});
+            for(int i=0;i<second.getNumItems();++i) blends.push_back({second.getItemId(i),second.getItemText(i),G::blend});
+            shapeTabs.setItems(std::move(shapes));transitions.setItems(std::move(blends));
+        }
+        syncShape();resized();
+    }
+    void syncShape() {
+        if(guitar) {
+            frets.setMinAndMaxValues(lowFret(),highFret(),juce::dontSendNotification);
+            fretLabel.setText(toolText("Frets ","フレット ")+juce::String(lowFret())+" – "+juce::String(highFret()),juce::dontSendNotification);
+            const int lo=lowFret(),hi=highFret();
+            shapeTabs.select(lo==0 && hi==4?1:lo==0 && hi==7?2:lo==4 && hi==12?3:lo==8 && hi==17?4:0);
+        } else {
+            shapeTabs.setVisible(!allBoundaries());shapeTabs.select(first.getSelectedId());
+            transitions.setVisible(groupFor(target.getSelectedId())==2 && first.getSelectedId()<=4);
+            transitions.select(second.getSelectedId());
+        }
+    }
     juce::ComboBox target,take,first,second;
     juce::TextButton refresh,preview,listen,original,stop,apply,fork;
     juce::Label status;
@@ -191,9 +278,9 @@ private:
         first.setSelectedId(int(s.getProperty("first",guitar?1:!section && customVelocity?5:3)),juce::dontSendNotification);
         second.setSelectedId(int(s.getProperty("second",guitar?7:2)),juce::dontSendNotification);
         voiceLeading.setToggleState(bool(s["connected"]),juce::dontSendNotification);
-        first.setVisible(!allBoundaries()); second.setVisible(!allBoundaries());
+        navigation();
         second.setEnabled(guitar || section); invalidate();
-        if (!guitar && host.request) prepare();
+        if (host.request) prepare();
     }
     void prepareBoundaries() {
         juce::Array<juce::var> jobs,notes;
@@ -227,7 +314,7 @@ private:
         listen.setEnabled(!jobs.isEmpty()); original.setEnabled(!jobs.isEmpty()); apply.setEnabled(!plan.changes.isEmpty());
     }
     void prepare() {
-        settings=store.read();
+        settings=store.read();syncShape();
         invalidate(false);
         graph.setInterceptsMouseClicks(!allBoundaries(),false);
         if (allBoundaries()) {prepareBoundaries();return;}
@@ -239,10 +326,12 @@ private:
         calculate();
     }
     void calculate() {
+        syncShape();
         if (!guitar && pianoSelection()) {
             const auto label=snapshot["pianoTake"].toString();
             take.changeItemText(1,label.isEmpty()?toolText("Piano roll take","表示中のテイク"):label);
             take.setSelectedId(1,juce::dontSendNotification);
+            takeTabs.setItems({{1,take.getText(),TabGlyph::takes}});takeTabs.select(1);
         }
         auto notes=guitar?snapshot["notes"]:juce::var(graph.selectedNotes());
         if (guitar) plan=voiceChords(notes,first.getSelectedId()-1,second.getSelectedId(),voiceLeading.getToggleState(),snapshot["precedingPitches"]);
@@ -298,7 +387,8 @@ private:
         store.replace(settings);
         send(toolObject({{"action","settingsChanged"}}));
         if (action=="fork") {loadTargets(true); setTakes(dest);}
-        if (guitar || allBoundaries()) invalidate();
+        if (guitar) prepare();
+        else if (allBoundaries()) invalidate();
         else {
             const auto response=send(toolObject({{"action","read"},{"section",sectionId()},{"take",takeId()}}));
             if (response["notes"].isArray() && graph.setNotes(response["notes"],true)) {

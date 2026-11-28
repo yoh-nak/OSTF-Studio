@@ -422,7 +422,14 @@ private:
     double nextMeterUpdate_ = 0;
     void trimHistory();
     uint64_t historyRevision_ = 0;
-    struct TrackControls {
+    struct ToolChain {
+        juce::TextButton tools{"Tools"};
+        std::vector<std::unique_ptr<ToolSlot>> toolSlots;
+    };
+    static constexpr size_t globalToolOwner=std::numeric_limits<size_t>::max();
+    ToolChain globalTools_;
+    ToolChain& toolChain(size_t i) {return i==globalToolOwner?globalTools_:*trackControls_.at(i);}
+    struct TrackControls : ToolChain {
         LevelMeter meter, recordingMeter;
         ViewButton cue{ViewButton::Icon::headphones};
         juce::Slider inputGain;
@@ -437,8 +444,6 @@ private:
         juce::TextButton routingMenu {juce::String::charToString(0x25be)};
         juce::TextButton mix {TRANS("Mix")};
         EffectChain effects;
-        juce::TextButton tools{"Tools"};
-        std::vector<std::unique_ptr<ToolSlot>> toolSlots;
         juce::Label preset;
         juce::File pluginPath, candidatePath;
         std::unique_ptr<juce::AudioPluginInstance> instance;
