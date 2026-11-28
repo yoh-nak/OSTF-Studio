@@ -4,6 +4,17 @@
 
 Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show the Windows development build. Where the controls differ, follow the instructions for your version.
 
+## Edit a vocal line against another part
+
+1. Open **Paper Lantern Replies** in the Windows development build and select a **Lead Vocal** clip. Use **First lyric** to jump to the vocal entrance.
+2. Turn on **Overlay vocal parts**. The other voices appear as outlines in their track colours. Note edits act on the selected voice. Select a **Backing Vocal Harmony** clip to edit the harmony instead.
+3. Select a note and choose **Enter pronunciation**. Type its reading and press **Enter** or **Tab** to save and advance. **Shift+Tab** saves and goes back. The arrow buttons do the same. **Esc** discards the current uncommitted reading. Existing written lyrics stay in the score.
+4. Click a note's position in the **Vocal expression** row to set its delivery and strength. **Fall** lowers the pitch at the end of the note. **Accent** boosts the attack. Play the part with **OSTF Formant Singer** to hear the result. Choose **Fall depth** or **Accent strength** in the lower parameter lane to adjust individual notes by dragging points.
+
+![Entering a lead vocal reading with the backing vocal overlaid in the piano roll](../images/vocal-piano-edit.png)
+
+The arrangement header shows stereo output peaks. Open the track’s mixer button to adjust volume, pan and sends.
+
 ## Edit recorded MIDI expression
 
 Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in the Windows development build. The first eight bars are a piano introduction in 3/4. **Acoustic Piano Comp** plays 24 expression changes on MIDI channel 2. The amber steps over the MIDI clips show where CC11 changes. The dots below the piano roll represent the same events.

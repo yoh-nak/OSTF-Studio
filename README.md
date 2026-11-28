@@ -22,6 +22,8 @@ The release includes the standalone workstation and 41 VST3s. On Windows x64, ch
 
 ## In the development build
 
+Select **Lead Vocal** in *Paper Lantern Replies* and turn on **Overlay vocal parts** in the piano roll to see how the backing line moves against the melody. **Enter pronunciation** lets you type one note at a time. [Vocal editing guide](docs/manual/en.md#edit-a-vocal-line-against-another-part)
+
 [Practice Drummer](docs/plugins/workstations.en.md#ostf-practice-drummer) generates MIDI for your drum instrument. [Hear a one-note pitch correction](docs/manual/en.md#practice-pitch) in the Four Notes audio demo.
 
 Drag rack units to reorder effects, audition twelve drum voices from the pads, or open a track’s wrench to turn a held chord into an arpeggio. The illustrated Windows development guide covers 58 devices, including the 17 added after Public Alpha 2.
@@ -100,7 +102,7 @@ Formant Singer now carries the pitch between short recorded vowels across brief 
 
 For another DAW, load the OSTF Studio instrument and open Scale Editor inside that workstation. Save the project in Studio or in the host DAW. [Workstation setup](docs/manual/en.md#studio-vst3)
 
-**OSTF Formant Singer** connects adjoining recorded vowels with a short pitch transition. Adjust **Vibrato / scoop depth** to hear how much of the movement comes from the score. At 100% the instrument plays the written depth. At 40% it plays a gentler inflection, and at 0% it omits the two gestures. The host can automate the control and recall it with the instrument.
+**OSTF Formant Singer** connects adjoining recorded vowels with a short pitch transition. In the development build, **Vocal expression depth** scales the written vibrato, scoop, fall and attack accent. At 100% the instrument plays the written strength. At 40% the inflection is gentler. The host can automate the control and recall it with the instrument.
 
 The eight gallery projects use Core 5.1.0 and include a shared-GM alternative. Open an OSTFP from File → Demo songs for its instrument patches, routing and insert settings. In the arrangement or live cell take menu, choose an authored comp to change the materialized performance. In Live Session, **Audition take** previews another comp independently. Queue the section to keep that combination, then choose **Adopt combination** to apply it to the arrangement. [Demo guide](examples/demo-songs/README.md)
 
@@ -337,7 +339,7 @@ The scissors and join tools in the toolbar act on the arrangement clip you click
 
 After a pitched-note edit, each affected chord interval in the piano roll shows up to three ranked candidates and its own **Decide chord ▾** button. Select a candidate, then choose **Confirm** to apply it, **Keep** to retain the edited notes with the original chord, or **Cancel** to restore the affected notes. Cancelling a note that crosses a boundary restores the whole note. The left pane has separate **Confirm all**, **Keep all** and **Cancel all** buttons for the remaining intervals. Before an edit, candidates show a dash and batch actions are disabled. You can open the lead sheet, score or mixer during review and return to the same pending intervals. Resolve them before editing a different track. Dropping an OSTF or OSTFP part also shows its source chords against the score at the destination. Keeping the score chords retains the placed part.
 
-Arrangement clips show the number of stored notes. In **Piano Roll**, the performance selector shows authored velocity and, when present, individual CCs, channel/polyphonic aftertouch and vocal pitch and expression curves by voice. **Paper Lantern Replies** has example CC11, channel pressure, pitch and dynamics on **Lead Vocal**. The lower lane edits CC, pitch bend, aftertouch, and per-note scoop and vibrato depth. Imported continuous vocal curves are read-only. Velocity drives pitched-note preview playback and MIDI export. An unspecified source velocity stays unspecified in the read model.
+Arrangement clips show the number of stored notes. In **Piano Roll**, the performance selector shows authored velocity and, when present, individual CCs, channel/polyphonic aftertouch and vocal pitch and expression curves by voice. **Paper Lantern Replies** has example CC11, channel pressure, pitch and dynamics on **Lead Vocal**. The lower lane edits CC, pitch bend, aftertouch, and per-note scoop, vibrato, fall and accent strength. Imported continuous vocal curves are read-only. Velocity drives pitched-note preview playback and MIDI export. An unspecified source velocity stays unspecified in the read model.
 
 ### OSTF and OSTFP files
 

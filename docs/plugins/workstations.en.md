@@ -95,7 +95,7 @@ A 16-part General MIDI instrument. Send piano and bass to different MIDI channel
 
 ## OSTF Formant Singer
 
-Sings the notes and lyrics of an OSTF vocal part. In an external host, use **Load OSTF**, select the vocal part and play the song. Compare **Vibrato / scoop depth** on a sustained note.
+Sings the notes and lyrics of an OSTF vocal part. In an external host, use **Load OSTF**, select the vocal part and play the song. In the development build, **Vocal expression depth** adjusts the attack accent, fall, scoop and vibrato written on the notes.
 
 For a short phrase, try a vocal part with the English word as its display lyric and matching katakana aligned to its notes. The chorus in **Paper Lantern Replies** is an example for comparing joined consonants and sustained vowels.
 

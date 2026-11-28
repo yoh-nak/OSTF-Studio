@@ -20,6 +20,7 @@ public:
     std::function<void(const std::vector<Edit>&)> previewEdit;
     std::function<void(const Note&)> inspectNote;
     std::function<void(const Note&)> editLyrics;
+    std::function<bool()> enteringReading;
     std::function<void(bool)> undoRedo;
     std::function<void()> selectionChanged, togglePencil;
     std::function<juce::String(juce::int64, const Note&)> theoryHint;
@@ -286,6 +287,10 @@ public:
         if (isShowing()) grabKeyboardFocus();
         anchor = current = e.getPosition();
         auto* hit = hitNote(e.position);
+        if (enteringReading && enteringReading()) {
+            if (hit && acceptsOnset(hit->startTick) && editLyrics) editLyrics(*hit);
+            return;
+        }
         if (!hit) {
             if (!acceptsOnset(newNoteAt(e).startTick)) return;
             if (!e.mods.isShiftDown()) selection.clear();
@@ -315,7 +320,7 @@ public:
         repaint();
     }
     void mouseDoubleClick(const juce::MouseEvent& e) override {
-        if (TimelinePan::requested(e.mods)) return;
+        if (TimelinePan::requested(e.mods) || (enteringReading && enteringReading())) return;
         if (editable && !pencil && editLyrics && e.mods.isLeftButtonDown())
             if (const auto* n = hitNote(e.position)) { if (acceptsOnset(n->startTick)) editLyrics(*n); return; }
         if (pencil || !editable || rowCount() == 0 || !e.mods.isLeftButtonDown() || e.mods.isPopupMenu() ||

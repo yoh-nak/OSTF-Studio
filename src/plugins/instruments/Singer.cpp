@@ -153,6 +153,7 @@ class SyllableVoice {
         double cents = 0;
         if (phone.delivery == vibrato) cents = vibratoCents(held,strength);
         if (phone.delivery == scoop) cents = scoopCents(held,strength);
+        if (phone.delivery == fall) cents = fallCents(time, phone.durationMs * .001, strength);
         const double sustain = std::clamp((held - .15) / .28, 0., 1.);
         nominalHz = hz;
         if (noteAge <= static_cast<uint64_t>(glideFrames)) {
@@ -168,6 +169,7 @@ class SyllableVoice {
             const double rise = std::min(1., progress/.24);
             accent = (accentPhone & 64) ? 1. + .12*rise*std::exp(-2.6*progress) : .94;
         }
+        if (phone.delivery == attackAccent) accent *= 1. + .38 * strength * std::exp(-held / .075);
         double arc = 1.;
         if (phone.durationMs >= 120) {
             const double u = std::clamp(time * 1000. / phone.durationMs,0.,1.);
@@ -518,7 +520,7 @@ public:
         .getFileNameWithoutExtension().equalsIgnoreCase("OSTF Studio");
     Singer() : AudioProcessor(BusesProperties().withOutput("Voice", juce::AudioChannelSet::stereo(), true)) {
         addParameter(pitchDepth=new juce::AudioParameterFloat({"pitchExpressionDepth",1},
-            "Vibrato / scoop depth",juce::NormalisableRange<float>(0.f,100.f,1.f),100.f,
+            "Vocal expression depth",juce::NormalisableRange<float>(0.f,100.f,1.f),100.f,
             juce::AudioParameterFloatAttributes{}.withLabel("%")));
         (void) VoiceBank::english();
     }
@@ -838,12 +840,12 @@ juce::Image loadPortrait(const juce::File& file) {
 }
 Editor::Editor(Singer& s) : StudioPluginEditor(s), singer(s), ccButton(s.ccMap) {
     addAndMakeVisible(ccButton);
-    depthLabel.setText("Vibrato / scoop depth",juce::dontSendNotification);
-    depthSlider.setTitle("Vibrato / scoop depth");
+    depthLabel.setText("Vocal expression depth",juce::dontSendNotification);
+    depthSlider.setTitle("Vocal expression depth");
     depthSlider.setTextValueSuffix(" %");
     depthSlider.setSliderStyle(juce::Slider::LinearHorizontal);
     depthSlider.setTextBoxStyle(juce::Slider::TextBoxRight,false,64,24);
-    depthSlider.setTooltip("Adjust the depth of the vibrato and scoops written in the score.");
+    depthSlider.setTooltip("Scale the vibrato, scoop, fall and accent written on each note.");
     addAndMakeVisible(depthLabel); addAndMakeVisible(depthSlider);
     depthAttachment=std::make_unique<juce::SliderParameterAttachment>(*s.pitchDepth,depthSlider);
     addChildComponent(open);

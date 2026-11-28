@@ -603,7 +603,7 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
                     if (id.isEmpty()) continue;
                     auto& label = out->vocalNotes[id];
                     const auto kind = tech["kind"].toString();
-                    if (label.technique.isEmpty() || kind == "scoop" || kind == "vibrato") {
+                    if (label.technique.isEmpty() || kind == "scoop" || kind == "vibrato" || kind == "fall" || kind == "accent") {
                         label.technique = kind;
                         label.intensity = double(tech.getProperty("intensity", 0.5));
                     }
@@ -3165,7 +3165,7 @@ juce::Result OstfpPreview::editVocalNote(size_t track, const juce::String& id, c
     }
     if (techniqueChanged) {
         require(edit.technique.isEmpty() || edit.technique == "vibrato" || edit.technique == "scoop"
-                || edit.technique == original.technique, "Unsupported vocal technique.");
+                || edit.technique == "fall" || edit.technique == "accent" || edit.technique == original.technique, "Unsupported vocal technique.");
         if (!performance.isObject()) {
             performance = object({{"id",newId()}, {"voiceId",voice["id"]}});
             arrayProperty(clip,"vocalPerformances").getArray()->add(performance);

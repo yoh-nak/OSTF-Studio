@@ -107,6 +107,14 @@ static int checkGallery(const juce::File& directory) {
         if (midi->restoreNoteScore(before).failed() || midi->trackLanes[0].regions[0].loopTicks != 120) return 85;
         const auto vocalId = midi->pitchedNotes[0].front().id;
         ostfstudio::VocalNote lyric{juce::String::fromUTF8("空"), juce::String::fromUTF8("そら"), "scoop", .4};
+        for (auto kind : {"fall","accent"}) {
+            lyric.technique=kind;
+            if (midi->editVocalNote(0,vocalId,lyric,before).failed()) return 93;
+            const auto& projected=midi->vocalNotes.at(vocalId);
+            if (projected.technique!=kind || projected.intensity!=lyric.intensity
+                || projected.text!=lyric.text || projected.pronunciation!=lyric.pronunciation) return 93;
+        }
+        lyric.technique="scoop";
         const auto result = midi->editVocalNote(0, vocalId, lyric, before);
         if (result.failed() || !midi->lyricTrackIds.contains(midi->trackIds[0])
             || midi->vocalNotes.at(vocalId).pronunciation != lyric.pronunciation) {

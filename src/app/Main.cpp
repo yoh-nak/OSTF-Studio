@@ -225,7 +225,7 @@ int checkStudioInstruments(const juce::StringArray&);
 int checkTrackView(const juce::File&);
 int checkLiveSession(const juce::File&);
 std::unique_ptr<juce::Timer> startPluginFocusCheck(const juce::File&, std::function<void(int)>);
-std::unique_ptr<juce::Timer> startVocalTrackCheck(const juce::File&, const juce::File&, std::function<void(int)>);
+std::unique_ptr<juce::Timer> startVocalTrackCheck(const juce::File&, const juce::File&, bool, std::function<void(int)>);
 int checkPianoEdits(const juce::File&);
 int checkNativeComps(const juce::File&);
 int checkTheoryGuide(const juce::File&);
@@ -240,8 +240,8 @@ public:
 
     void initialise(const juce::String&) override {
         const auto args = getCommandLineParameterArray();
-        if ((args.size() == 2 || args.size() == 3) && args[0] == "--vocal-track-smoke") {
-            windowCheck_ = startVocalTrackCheck(juce::File(args[1]),args.size()==3 ? juce::File(args[2]) : juce::File{},
+        if ((args.size() == 2 || args.size() == 3) && (args[0] == "--vocal-track-smoke" || args[0] == "--vocal-piano-smoke")) {
+            windowCheck_ = startVocalTrackCheck(juce::File(args[1]),args.size()==3 ? juce::File(args[2]) : juce::File{}, args[0]=="--vocal-piano-smoke",
                 [this](int result) { setApplicationReturnValue(result); quit(); });
             return;
         }

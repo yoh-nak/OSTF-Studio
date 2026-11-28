@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Edit vocal parts together
+
+On `codex/ostf-tools-design`, open Paper Lantern Replies, select Lead Vocal and enable Overlay vocal parts. Use Enter pronunciation to advance by note. The track mixer button opens volume, pan and sends. Fall and accent use existing OSTF vocal technique values and are rendered by the bundled Singer. The score writer and the OSTFP container version are unchanged. The Paper Lantern Replies fixture uses the released 5.1 schema at `957bd071cecc58a12f417ad212c40723ba9812ca`. The 5.2 schema at `2be1c2ddd62708fdd4f9ffd86403c86336cc7a9f` also defines these techniques.
+
+Windows Release passed the vocal piano, Singer audio render, piano edits, OSTFP, demo gallery, transport, track view and external VST3 host checks. The legacy vocal-track smoke also passed when run against the portable Paper Lantern Replies project. The track-view test puts its Studio instance on the heap to leave space for graphics-driver calls. It exceeded its timeout during concurrent compilation and passed in isolation. The illustrated guide checker verified 58 devices per language and links in 26 guides. The screenshot is `docs/images/vocal-piano-edit.png`. The local portable build is `dist/vocal-editing-windows/Portable` with 58 VST3s and nine demos. The rebuilt executable, Studio VST3 and Formant Singer were verified against the build by SHA-256. macOS, Japanese IME composition on hardware and listening through a physical audio interface remain unverified.
+
 ## 2026-11-29 — Arrangement takes, recorded expression and pitched audio
 
 Branch `codex/ostf-tools-design`. Copper Mile has a Japanese lead vocal on the Formant Singer and two guitar arrangements in the intro. The adopted guitar take is first. The other take keeps its full note preview. Right-click an alternative to move it to the front of the alternatives. Take display order and the selected expression overlay are local viewing preferences. Adoption remains a score edit.

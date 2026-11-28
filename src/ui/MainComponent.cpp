@@ -78,7 +78,7 @@ struct PianoLayout {
         review = area.removeFromTop(std::min(reviewHeight, area.getHeight()));
         if (review.getHeight() > 0) inspector.setTop(review.getBottom());
         if (showVocals) {
-            vocals = area.removeFromTop(std::clamp(area.getHeight() - 42, 0, 54)).withLeft(inspector.getX());
+            vocals = area.removeFromTop(std::clamp(area.getHeight() - 32, 0, 81)).withLeft(inspector.getX());
             inspector.setTop(vocals.getBottom());
         }
         keys.removeFromTop(ruler.getHeight() + chords.getHeight() + review.getHeight() + vocals.getHeight());
@@ -167,6 +167,8 @@ constexpr unsigned laneBit(TimelineLane kind) { return 1u << static_cast<unsigne
 juce::String vocalDepthKind(const juce::String& lane) {
     if (lane == "Vibrato depth") return "vibrato";
     if (lane == "Scoop depth") return "scoop";
+    if (lane == "Fall depth") return "fall";
+    if (lane == "Accent strength") return "accent";
     return {};
 }
 
@@ -948,6 +950,10 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         auto it = project_->vocalNotes.find(id);
         return it != project_->vocalNotes.end() ? &it->second : nullptr;
     };
+    for (auto* button : { &vocalLane_.entryMode, &vocalLane_.overlay }) {
+        button->setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xff236658));
+        button->setColour(juce::TextButton::textColourOnId,juce::Colours::white);
+    }
     vocalLane_.edit = [this](const auto& n) { editVocalNote(n); };
     vocalLane_.entrance.onClick = [this] {
         for (const auto& n : pianoGrid_.notes) {
@@ -960,8 +966,43 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         }
     };
     vocalLane_.voice.onClick = [this] { if (selectedTrack_) useTrackSinger(*selectedTrack_,false); };
-    vocalLane_.overlay.onClick = [this] { repaint(); };
-    pianoGrid_.editLyrics = [this](const auto& n) { if (vocalLane_.isVisible()) editVocalNote(n); };
+    pianoGrid_.enteringReading = [this] { return vocalLane_.isVisible() && vocalLane_.entryMode.getToggleState(); };
+    vocalLane_.enterReading = [this](const auto& note) {
+        const auto id = note.id;
+        if (id == vocalLane_.editingId) {
+            if (vocalLane_.reading.isShowing()) vocalLane_.reading.grabKeyboardFocus();
+        } else if (saveReading()) beginReading(id);
+    };
+    pianoGrid_.editLyrics = [this](const auto& n) {
+        if (pianoGrid_.enteringReading()) vocalLane_.enterReading(n);
+        else if (vocalLane_.isVisible()) editVocalNote(n);
+    };
+    vocalLane_.entryMode.onClick = [this] {
+        if (!vocalLane_.entryMode.getToggleState()) {
+            if (saveReading()) vocalLane_.endEntry();
+            else vocalLane_.entryMode.setToggleState(true,juce::dontSendNotification);
+            return;
+        }
+        auto& notes = pianoGrid_.notes;
+        auto at = std::find_if(notes.begin(),notes.end(),[&](const auto& n) {
+            return pianoGrid_.acceptsOnset(n.startTick) && pianoGrid_.selection.contains(n.id);
+        });
+        if (at == notes.end()) at = std::find_if(notes.begin(),notes.end(),[&](const auto& n) {
+            return pianoGrid_.acceptsOnset(n.startTick) && n.endTick > cursorTick_;
+        });
+        if (at == notes.end()) at = std::find_if(notes.begin(),notes.end(),[&](const auto& n) { return pianoGrid_.acceptsOnset(n.startTick); });
+        if (at != notes.end()) beginReading(at->id);
+        else vocalLane_.endEntry();
+    };
+    vocalLane_.reading.advance = [this](int direction) { advanceReading(direction); };
+    vocalLane_.reading.onReturnKey = [this] { advanceReading(1); };
+    vocalLane_.reading.onEscapeKey = [this] { vocalLane_.endEntry(); };
+    vocalLane_.previous.onClick = [this] { advanceReading(-1); };
+    vocalLane_.next.onClick = [this] { advanceReading(1); };
+    vocalLane_.overlay.onClick = [this] {
+        if (pitchZoom_.getSelectedId() <= 1) fitVocalPitchRange();
+        vocalLane_.repaint(); repaint();
+    };
     addChildComponent(pianoInspectorView_);
     pianoInspectorView_.setViewedComponent(&pianoInspector_, false);
     pianoInspectorView_.setScrollBarsShown(true, false);
@@ -987,7 +1028,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         if (auto* prefs = viewPreferences_.getUserSettings())
             prefs->setValue("pitchRows", rows);
         if (rows == 1)
-            pianoGrid_.fitPitchRange();
+            fitVocalPitchRange();
         else
             pianoGrid_.setPitchRows(rows);
         repaint();
@@ -1382,7 +1423,6 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     };
     mixer_.cueMonitorChanged = [this](bool listen) { transport_.setListenToCue(listen); };
     mixer_.routingChanged = [this] {
-        refreshTrackSends();
         markSessionEdited();
         for (std::size_t i = 0; i < outputControls_.size(); ++i) {
             outputControls_[i].volume.setValue(mixer_.outputVolume(i), juce::dontSendNotification);
@@ -2806,6 +2846,85 @@ void MainComponent::useTrackSinger(size_t index, bool automatic) {
     statusLabel_.setText(track.plugin.getTooltip(),juce::dontSendNotification);
 }
 
+void MainComponent::fitVocalPitchRange() {
+    pianoGrid_.fitPitchRange();
+    if (!project_ || !selectedTrack_ || !vocalLane_.overlay.getToggleState()) return;
+    const auto track = *selectedTrack_;
+    if (track >= project_->sourceTrackCount() || (!project_->isMelodyOrLyricTrack(track)
+        && !project_->lyricTrackIds.contains(project_->trackIds[int(track)]))) return;
+    for (size_t i=0; i<project_->sourceTrackCount(); ++i) {
+        if (!referenceVoice(i)) continue;
+        for (const auto& n : project_->pitchedNotes[i]) {
+            if (!n.enabled) continue;
+            pianoGrid_.low = std::min(pianoGrid_.low,std::max(0,n.pitch-1));
+            pianoGrid_.high = std::max(pianoGrid_.high,std::min(127,n.pitch+1));
+        }
+    }
+}
+
+bool MainComponent::referenceVoice(size_t track) const {
+    return project_ && track < project_->sourceTrackCount() && track != selectedTrack_ &&
+           project_->trackKinds[track] == ostfstudio::TrackKind::pitched &&
+           (project_->isMelodyOrLyricTrack(track) || project_->lyricTrackIds.contains(project_->trackIds[int(track)]));
+}
+
+void MainComponent::beginReading(juce::String id) {
+    if (!vocalLane_.isVisible() || recordTrack_) return;
+    const auto& notes = pianoGrid_.notes;
+    auto at = std::find_if(notes.begin(),notes.end(),[&](const auto& n){ return n.id==id && pianoGrid_.acceptsOnset(n.startTick); });
+    if (at == notes.end()) return;
+    const auto onset = at->startTick;
+    const int pitch = at->pitch;
+    const auto* data = vocalLane_.lookup(id);
+    vocalLane_.reading.setText(data ? data->pronunciation : juce::String{},false);
+    vocalLane_.editingId = id;
+    pianoGrid_.selection.clear(); pianoGrid_.selection.add(id);
+    pianoGrid_.selectionChanged();
+    const int shift = pitch < pianoGrid_.low ? pitch-pianoGrid_.low : std::max(0,pitch-pianoGrid_.high);
+    pianoGrid_.low += shift; pianoGrid_.high += shift;
+    if (!pianoGrid_.tickRange().contains(double(onset))) {
+        auto& scroll = workspaceMode_==WorkspaceMode::live ? livePianoScroll_ : arrangementScroll_;
+        scroll.setCurrentRangeStart(1.+double(onset)/project_->ticksPerBar,juce::sendNotificationSync);
+    }
+    vocalLane_.resized();
+    if (vocalLane_.reading.isShowing()) vocalLane_.reading.grabKeyboardFocus();
+    vocalLane_.reading.selectAll();
+    repaint();
+}
+
+bool MainComponent::saveReading() {
+    const auto id = vocalLane_.editingId;
+    if (id.isEmpty()) return true;
+    if (!selectedTrack_ || !vocalLane_.isVisible() || recordTrack_) return false;
+    const auto* data = vocalLane_.lookup(id);
+    auto change = data ? *data : ostfstudio::VocalNote{};
+    auto text = vocalLane_.reading.getText().trim();
+    if (change.pronunciation == text) return true;
+    change.pronunciation = text;
+    if (change.text.isEmpty()) change.text = text;
+    const bool playing = transportActive_;
+    if (playing) stopTransport();
+    juce::MemoryBlock before;
+    auto result = project_->editVocalNote(*selectedTrack_,id,change,before);
+    if (!before.isEmpty() && result.wasOk()) rememberScoreEdit(std::move(before),"Edit pronunciation");
+    finishNoteEdit(playing);
+    if (result.failed()) statusLabel_.setText(juce::translate(result.getErrorMessage()),juce::dontSendNotification);
+    return result.wasOk();
+}
+
+void MainComponent::advanceReading(int direction) {
+    const auto id = vocalLane_.editingId;
+    if (!saveReading()) return;
+    const auto& notes = pianoGrid_.notes;
+    auto at = std::find_if(notes.begin(),notes.end(),[&](const auto& n){return n.id==id;});
+    if (at == notes.end()) { vocalLane_.endEntry(); return; }
+    for (auto i=int(at-notes.begin())+direction; i>=0 && i<int(notes.size()); i+=direction) {
+        if (pianoGrid_.acceptsOnset(notes[size_t(i)].startTick)) { beginReading(notes[size_t(i)].id); return; }
+    }
+    if (direction>0) vocalLane_.endEntry();
+    else beginReading(id);
+}
+
 void MainComponent::editVocalNote(const ostfstudio::PitchedNote& note) {
     if (!project_ || !selectedTrack_ || recordTrack_ || !pianoGrid_.editable) return;
     if (!pianoGrid_.acceptsOnset(note.startTick)) return;
@@ -2815,8 +2934,8 @@ void MainComponent::editVocalNote(const ostfstudio::PitchedNote& note) {
     box->addTextEditor("words",original.text,TRANS("Note lyrics"));
     box->addTextEditor("reading",original.pronunciation == original.text ? juce::String{} : original.pronunciation,
                        TRANS("Pronunciation (blank uses note lyrics)"));
-    juce::StringArray choices{"", "scoop", "vibrato"};
-    juce::StringArray labels{TRANS("Straight"),TRANS("Scoop"),TRANS("Vibrato")};
+    juce::StringArray choices{"", "scoop", "vibrato", "fall", "accent"};
+    juce::StringArray labels{TRANS("Straight"),TRANS("Scoop"),TRANS("Vibrato"),TRANS("Fall"),TRANS("Accent")};
     if (!choices.contains(original.technique)) { choices.add(original.technique); labels.add(original.technique); }
     box->addComboBox("technique",labels,TRANS("Vocal expression"));
     box->getComboBoxComponent("technique")->setSelectedItemIndex(choices.indexOf(original.technique),juce::dontSendNotification);
@@ -4221,7 +4340,6 @@ void MainComponent::renameTrack(std::size_t index, bool output) {
                 if (name.isEmpty()) safe->statusLabel_.setText(TRANS("Enter a track name."), juce::dontSendNotification);
                 else {
                     safe->mixer_.renameOutput(index, name);
-                    safe->refreshTrackSends();
                     safe->markSessionEdited();
                     safe->outputControls_[index].size.setTitle(name + " " + TRANS("track height"));
                     safe->outputControls_[index].mute.setTooltip(TRANS("Mute ") + name);
@@ -4248,7 +4366,6 @@ void MainComponent::renameTrack(std::size_t index, bool output) {
             controls.volume.setName(name + " volume");
             controls.pan.setName(name + " pan");
             controls.pan.setTitle(name + " pan");
-            safe->refreshTrackSends();
             for (size_t i = 0; i < safe->trackControls_.size(); ++i)
                 if (safe->trackControls_[i]->outputTrack == index) safe->updatePresetLabel(i);
             safe->refreshEditor();
@@ -4816,8 +4933,6 @@ void MainComponent::rebuildTrackControls() {
         controls->pan.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         controls->pan.setTitle(name + " pan");
         controls->pan.setPopupDisplayEnabled(true, true, nullptr);
-        controls->sends.onChange = [this, i](size_t target, float level) { mixer_.setSendLevel(i, target, level); };
-        rowOverlay_.addChildComponent(controls->sends);
         controls->pan.setDoubleClickReturnValue(true, 0.0);
         controls->pan.onValueChange = [this, i, control = &controls->pan] { mixer_.setPan(i, static_cast<float>(control->getValue() / 100.0)); };
         controls->plugin.setTooltip(TRANS("Assign a local plug-in to ") + name);
@@ -4843,8 +4958,8 @@ void MainComponent::rebuildTrackControls() {
         controls->preset.setColour(juce::Label::textColourId, juce::Colour(muted));
         controls->preset.setInterceptsMouseClicks(false, false);
         controls->size.changed = [this] { refreshMidiRoutes(); refreshGroupHeight(); resized(); repaint(); };
-        for (auto* part : std::array<juce::Component*, 9>{&controls->mute, &controls->solo, &controls->volume,
-                 &controls->pan, &controls->plugin, &controls->mix, &controls->preset, &controls->meter, &controls->size})
+        for (auto* part : std::array<juce::Component*, 6>{&controls->mute, &controls->solo, &controls->plugin,
+                 &controls->mix, &controls->meter, &controls->size})
             rowOverlay_.addAndMakeVisible(part);
         controls->effects.button.onClick = [this, i] { showEffects(false, i); };
         updateEffectButton(controls->effects);
@@ -5692,13 +5807,6 @@ void MainComponent::updatePresetLabel(std::size_t index) {
     }
     strip.preset.setText(label, juce::dontSendNotification);
     strip.preset.setTooltip(label);
-}
-
-void MainComponent::refreshTrackSends() {
-    if (!project_) return;
-    const auto count = std::min({trackControls_.size(), mixer_.trackCount(), project_->trackLanes.size()});
-    for (size_t i = 0; i < count; ++i)
-        trackControls_[i]->sends.sync(mixer_, i, juce::String::fromUTF8(project_->trackLanes[i].label));
 }
 
 void MainComponent::showTrackMix(std::size_t index) {
@@ -7550,7 +7658,7 @@ void MainComponent::selectTrack(std::size_t index, bool keepMixer) {
 
 void MainComponent::refreshPianoNotes() {
     const bool changed = pianoGeneration_ != projectGeneration_ || pianoTrack_ != selectedTrack_;
-    if (changed) inspectedNote_.reset();
+    if (changed) { inspectedNote_.reset(); vocalLane_.endEntry(); }
     if (pianoGeneration_ != projectGeneration_) { noteHistory_.clear(); noteHistoryCursor_ = 0; liveScrollSection_ = {}; }
     pianoGeneration_ = projectGeneration_;
     pianoTrack_ = selectedTrack_;
@@ -7622,6 +7730,8 @@ void MainComponent::refreshPianoNotes() {
         grid.resetRange(project_->trackKinds[track] == ostfstudio::TrackKind::drum);
         if (pitchZoom_.getSelectedId() > 1)
             grid.setPitchRows(pitchZoom_.getSelectedId());
+        else if (vocalLane_.overlay.getToggleState() && project_->trackKinds[track]==ostfstudio::TrackKind::pitched)
+            fitVocalPitchRange();
         pianoVelocity_.cancel();
     }
     pianoSnap_.onChange();
@@ -8278,7 +8388,6 @@ void MainComponent::editPerformancePoint(juce::String id, juce::int64 tick, std:
 }
 
 void MainComponent::refreshEditor() {
-    refreshTrackSends();
     queueMixerPluginRefresh();
     refreshTrackActions();
     const bool arranging = workspaceMode_ == WorkspaceMode::arrangement;
@@ -8396,7 +8505,15 @@ void MainComponent::refreshEditor() {
         && (project_->isGlobalNoteTrack(*selectedTrack_) || project_->lyricTrackIds.contains(project_->trackIds[int(*selectedTrack_)]))
         && project_->chordVoicingTrack != selectedTrack_;
     vocalLane_.setVisible(vocalTrack);
+    if (!vocalTrack || recordTrack_ || (!vocalLane_.editingId.isEmpty() && std::none_of(pianoGrid_.notes.begin(),pianoGrid_.notes.end(),
+        [this](const auto& n) { return n.id==vocalLane_.editingId && pianoGrid_.acceptsOnset(n.startTick); }))) vocalLane_.endEntry();
     if (vocalTrack) {
+        juce::StringArray names;
+        for (size_t i=0; i<project_->sourceTrackCount(); ++i) if (referenceVoice(i))
+            names.add(juce::String::fromUTF8(project_->trackLanes[i].label));
+        vocalLane_.referenceNames = names.joinIntoString(" / ");
+        vocalLane_.overlay.setEnabled(!names.isEmpty());
+        vocalLane_.entryMode.setEnabled(!recordTrack_ && !pianoGrid_.notes.empty());
         vocalLane_.entrance.setEnabled(project_->lyricTrackIds.contains(project_->trackIds[int(*selectedTrack_)]) && !recordTrack_);
         vocalLane_.voice.setEnabled(!recordTrack_);
     }
@@ -8426,7 +8543,7 @@ void MainComponent::refreshEditor() {
     performanceLane_.setVisible(piano && selectedTrack_ && !steps);
     const auto previous = performanceLaneNames_[performanceLane_.getSelectedId() - 1];
     performanceLaneNames_ = juce::StringArray{"Velocity"};
-    if (vocalTrack) performanceLaneNames_.addArray({"Scoop depth", "Vibrato depth"});
+    if (vocalTrack) performanceLaneNames_.addArray({"Scoop depth", "Vibrato depth", "Fall depth", "Accent strength"});
     if (project_ && selectedTrack_ && *selectedTrack_ < project_->performanceCurves.size())
         for (const auto& curve : project_->performanceCurves[*selectedTrack_])
             performanceLaneNames_.addIfNotAlreadyThere(curve.label);
@@ -8750,11 +8867,10 @@ void MainComponent::resized() {
             };
             for (auto* control : std::array<juce::Component*, 5>{&strip.mute, &strip.solo, &strip.effects.button,
                     &strip.size, &strip.meter}) control->setVisible(visible);
-            for (auto* control : std::array<juce::Component*, 5>{&strip.volume, &strip.pan, &strip.mix,
-                    &strip.preset, &strip.plugin}) control->setVisible(visible && !strip.size.compact());
+            strip.mix.setVisible(visible);
+            strip.plugin.setVisible(visible && !strip.size.compact());
             const bool canArm = i < project_->sourceTrackCount();
             const bool midi = canArm && project_->trackKinds[i] != ostfstudio::TrackKind::audio;
-            strip.sends.setVisible(visible && !strip.size.compact());
             strip.cue.setVisible(visible);
             strip.arm.setVisible(visible && canArm);
             strip.tools.setVisible(visible);
@@ -8787,6 +8903,7 @@ void MainComponent::resized() {
             placeGrip(strip.size, trackRows_[i]);
             auto header = rowOverlay_.getLocalArea(this, trackRows_[i]).withWidth(trackHeaderWidth - columnGripWidth);
             if (strip.size.compact()) {
+                strip.mix.setBounds(header.removeFromRight(28).reduced(1,0));
                 header.removeFromLeft(trackNameWidth);
                 strip.mute.setBounds(header.removeFromLeft(29).reduced(2, 0));
                 strip.solo.setBounds(header.removeFromLeft(29).reduced(2, 0));
@@ -8801,58 +8918,23 @@ void MainComponent::resized() {
                 strip.meter.setBounds(header.reduced(8, 0).withSizeKeepingCentre(header.getWidth() - 16, 9));
                 continue;
             }
-            if (strip.size.expanded()) {
-                auto top = header.removeFromTop(26);
-                top.removeFromLeft(trackNameWidth);
-                strip.mute.setBounds(top.removeFromLeft(29).reduced(2, 1));
-                strip.solo.setBounds(top.removeFromLeft(29).reduced(2, 1));
-                inputControls(top);
-                strip.effects.button.setBounds(top.removeFromRight(32).reduced(2, 1));
-                strip.tools.setBounds(top.removeFromRight(31).reduced(1,1));
-                placeInstrument(top.reduced(2, 1));
-                // Align controls to the top of a tall clip, keeping the signal path together at every width.
-                const int sendHeight=header.getWidth()<530 ? 48 : 36;
-                auto levelAndInput = header.removeFromTop(std::clamp(header.getHeight()-sendHeight,23,42));
-                auto level = levelAndInput.removeFromLeft(std::clamp(header.getWidth()/4,82,160));
-                strip.volume.setBounds(level.removeFromTop(std::min(18,level.getHeight()/2)).reduced(3,0));
-                strip.meter.setBounds(level.removeFromTop(std::min(9,level.getHeight())).reduced(5,0));
-                strip.preset.setVisible(!audio && level.getHeight()>=12);
-                strip.preset.setBounds(level);
-                auto pan = levelAndInput.removeFromLeft(std::min(62,levelAndInput.getWidth()/4));
-                const int dial = std::min(38,pan.getHeight());
-                strip.pan.setBounds(pan.removeFromRight(dial).withSizeKeepingCentre(dial,dial));
-                auto inputArea=levelAndInput.withSizeKeepingCentre(levelAndInput.getWidth(),std::min(24,levelAndInput.getHeight()));
-                strip.mix.setBounds(inputArea.removeFromRight(30).reduced(1,1));
-                if (canArm) {
-                    if (audio) {
-                        auto gain=inputArea.removeFromRight(std::min(108,inputArea.getWidth()/2)).reduced(2,0);
-                        placeInputGain(gain);
-                        strip.recordingMeter.setBounds(inputArea.removeFromRight(std::min(72,inputArea.getWidth()/4)).reduced(2,5));
-                    }
-                    strip.input.setBounds(inputArea.reduced(3,0));
-                }
-                strip.sends.setBounds(header.removeFromTop(std::min(sendHeight,header.getHeight())).reduced(3,0));
-                continue;
-            }
-            strip.meter.setBounds(header.withWidth(trackNameWidth).removeFromBottom(10).reduced(5, 1));
-            auto row = header.withTrimmedLeft(trackNameWidth);
-            auto top = row.removeFromTop((row.getHeight() + 1) / 2);
-            strip.mute.setBounds(top.removeFromLeft(27).reduced(1, 0));
-            strip.solo.setBounds(top.removeFromLeft(27).reduced(1, 0));
+            const bool tall = strip.size.expanded();
+            auto top = header.removeFromTop(tall ? 26 : (header.getHeight()+1)/2).withTrimmedLeft(trackNameWidth);
+            strip.mute.setBounds(top.removeFromLeft(27).reduced(1,0));
+            strip.solo.setBounds(top.removeFromLeft(27).reduced(1,0));
             inputControls(top);
-            strip.effects.button.setBounds(top.removeFromRight(32).reduced(1, 0));
+            strip.effects.button.setBounds(top.removeFromRight(32).reduced(1,0));
             strip.tools.setBounds(top.removeFromRight(31).reduced(1,0));
-            placeInstrument(top.reduced(2, 0));
-            strip.volume.setBounds(row.removeFromLeft(85).reduced(2, 0));
-            strip.pan.setBounds(row.removeFromLeft(std::min(34, row.getHeight() + 4)).reduced(1, 0));
-            strip.mix.setBounds(row.removeFromRight(30).reduced(1, 0));
-            strip.sends.setBounds(row.removeFromLeft(audio ? row.getWidth()/2 : row.getWidth()));
+            placeInstrument(top.reduced(2,0));
+            auto routing = tall ? header.removeFromTop(23) : header;
+            strip.mix.setBounds(routing.removeFromRight(30).reduced(1,0));
             if (audio) {
-                strip.preset.setBounds({});
-                placeInputGain(row.reduced(2, 0));
-                strip.recordingMeter.setBounds(strip.meter.getBounds().withTrimmedRight(trackNameWidth / 2));
-                strip.meter.setBounds(strip.meter.getBounds().withTrimmedLeft(trackNameWidth / 2));
-            } else strip.preset.setBounds(row.reduced(2, 0));
+                placeInputGain(routing.removeFromRight(std::min(104,routing.getWidth()/3)).reduced(2,1));
+                strip.recordingMeter.setBounds(routing.removeFromRight(std::min(78,routing.getWidth()/4)).reduced(3,5));
+            }
+            if (tall && canArm) strip.input.setBounds(routing.reduced(3,1));
+            auto meterArea = tall ? header.reduced(6,2) : routing.reduced(5,2);
+            strip.meter.setBounds(meterArea.withHeight(std::min(38,meterArea.getHeight())));
         }
         y += arrangementHeadingHeight;
         for (std::size_t ordinal = 0; ordinal < outputs; ++ordinal) {
@@ -9311,11 +9393,6 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
         drawLane(view.trackLanes[i], y, trackColour.darker(.58f), icon,i);
         if (project_) {
             if (trackControls_[i]->size.expanded()) {
-                g.setColour(juce::Colour(muted));
-                auto panRect = getLocalArea(&rowOverlay_,trackControls_[i]->pan.getBounds());
-                auto panLabel = panRect.withX(panRect.getX()-36).withWidth(35);
-                g.setFont(juce::FontOptions(12.f,juce::Font::bold));
-                g.drawText(TRANS("Pan"),panLabel,juce::Justification::centredRight);
                 drawNotePreview(trackRows_[i].withTrimmedLeft(trackHeaderWidth), project_->trackKinds[i] == ostfstudio::TrackKind::drum ? project_->drumNotes[i] : project_->pitchedNotes[i]);
             }
             if (project_->trackKinds[i] != ostfstudio::TrackKind::audio && rowHeight >= 38) {
@@ -9760,20 +9837,25 @@ void MainComponent::drawPianoRoll(juce::Graphics& g, juce::Rectangle<int> area) 
             }
         }
     };
+    const auto firstNote = std::upper_bound(pianoMaxEnds_.begin(), pianoMaxEnds_.end(), left) - pianoMaxEnds_.begin();
+    for (auto it = notes.begin() + firstNote; it != notes.end() && it->startTick < right; ++it) drawNote(*it);
     if (vocalLane_.isVisible() && vocalLane_.overlay.getToggleState()) {
-        g.setColour(juce::Colour(0xffecc681));
-        for (int i = 0; i < project_->trackIds.size(); ++i) {
-            if (size_t(i) == *selectedTrack_ || !project_->lyricTrackIds.contains(project_->trackIds[i])) continue;
+        for (size_t i = 0; i < project_->sourceTrackCount(); ++i) {
+            if (!referenceVoice(i)) continue;
+            const auto colour = juce::Colour(project_->trackColour(i)).brighter(.38f);
             for (const auto& n : project_->pitchedNotes[size_t(i)]) {
                 if (n.startTick >= right) break;
-                if (n.endTick <= left) continue;
-                g.drawRect(tickX(n.startTick),noteY(n.pitch),std::max(2.f,tickX(n.endTick)-tickX(n.startTick)),
-                           std::max(2.f,rowHeight-1.f),1.5f);
+                if (!n.enabled || n.endTick <= left) continue;
+                const juce::Rectangle<float> ghost(tickX(n.startTick),noteY(n.pitch),
+                    std::max(2.f,tickX(n.endTick)-tickX(n.startTick)),std::max(2.f,rowHeight-1.f));
+                g.setColour(colour.withAlpha(.15f));
+                g.fillRect(ghost);
+                g.setColour(colour);
+                g.drawRect(ghost.reduced(.75f),1.f);
+                g.fillRect(ghost.withTrimmedLeft(1.f).withHeight(std::min(2.f,ghost.getHeight())));
             }
         }
     }
-    const auto firstNote = std::upper_bound(pianoMaxEnds_.begin(), pianoMaxEnds_.end(), left) - pianoMaxEnds_.begin();
-    for (auto it = notes.begin() + firstNote; it != notes.end() && it->startTick < right; ++it) drawNote(*it);
     if (vocalLane_.isVisible()) {
         g.setFont(juce::FontOptions(12.f,juce::Font::bold));
         for (auto it = notes.begin()+firstNote; it != notes.end() && it->startTick < right; ++it) {
@@ -9782,7 +9864,7 @@ void MainComponent::drawPianoRoll(juce::Graphics& g, juce::Rectangle<int> area) 
             const auto x = juce::roundToInt(tickX(it->startTick));
             const auto w = juce::roundToInt(tickX(it->endTick))-x;
             if (w < 5) continue;
-            if (v->technique=="scoop" || v->technique=="vibrato") {
+            if (v->technique=="scoop" || v->technique=="vibrato" || v->technique=="fall") {
                 g.setColour(juce::Colour(0xffffce80));
                 vocalLane_.drawContour(g,*v,*it,float(x),float(w),noteY(it->pitch)+rowHeight*.5f,rowHeight);
             }

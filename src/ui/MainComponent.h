@@ -304,6 +304,11 @@ private:
     void loadTrackPlugin(std::size_t index, const juce::PluginDescription& description, bool restoring = false, juce::MemoryBlock state = {});
     void openTrackPluginEditor(std::size_t index);
     void useTrackSinger(size_t index, bool automatic);
+    void beginReading(juce::String id);
+    bool saveReading();
+    void advanceReading(int direction);
+    bool referenceVoice(size_t track) const;
+    void fitVocalPitchRange();
     void editVocalNote(const ostfstudio::PitchedNote&);
     void linkAudio(std::size_t index);
     void setupOutputTracks();
@@ -345,7 +350,6 @@ private:
     void restoreEffects(bool output, std::size_t index, const juce::StringArray& ids);
     PluginBrowser& ensurePluginBrowser();
     DeviceSettingsWindow& ensureDeviceSettings();
-    void refreshTrackSends();
     void showTrackMix(std::size_t index);
     void updatePresetLabel(std::size_t index);
     void refreshEditor();
@@ -451,7 +455,6 @@ private:
         juce::TextButton mute {"M"};
         juce::TextButton solo {"S"};
         juce::Slider volume, pan;
-        TrackSendKnobs sends;
         StripButton plugin {StripButton::instrument,TRANS("Instrument")};
         juce::TextButton routingMenu {juce::String::charToString(0x25be)};
         StripButton mix {StripButton::mix,TRANS("Mix")};

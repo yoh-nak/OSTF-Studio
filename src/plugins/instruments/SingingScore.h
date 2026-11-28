@@ -148,11 +148,13 @@ inline Lyrics lyricsFor(const juce::var& score) {
                 for (const auto& tech : items(perf["techniques"])) {
                     const auto id = tech["targetNoteId"].toString();
                     const auto kind = tech["kind"].toString();
-                    if (id.isEmpty() || (kind != "vibrato" && kind != "scoop")) continue;
+                    const auto delivery = kind == "vibrato" ? vibrato : kind == "scoop" ? scoop
+                        : kind == "fall" ? fall : kind == "accent" ? attackAccent : plain;
+                    if (id.isEmpty() || delivery == plain) continue;
                     auto& phones = lyrics[id];
                     if (phones.empty()) phones.push_back({});
                     for (auto& phone : phones) {
-                        phone.delivery = kind == "vibrato" ? vibrato : scoop;
+                        phone.delivery = delivery == fall && &phone != &phones.back() ? plain : delivery;
                         phone.intensity = juce::jlimit(0, 127, juce::roundToInt(double(tech.getProperty("intensity", 0.5)) * 127));
                     }
                 }
@@ -190,7 +192,7 @@ inline bool isPhone(const juce::MidiMessage& m) {
     const auto* p = m.getSysExData();
     return p[0] == 0x7d && p[1] == 'O' && p[2] == 'S' && p[3] == 'V' && p[4] < 16 && p[5] < 128 && p[6] < 5
         && (size < 12 || (size == 14 && p[11] == 0) || ((p[11] & 63) >= 1 && (p[11] & 63) <= 39))
-        && (size == 8 ? p[7] < 4 : p[7] < onsetCount && p[8] <= 2 && p[9] <= scoop && p[10] <= 127);
+        && (size == 8 ? p[7] < 4 : p[7] < onsetCount && p[8] <= 2 && p[9] <= attackAccent && p[10] <= 127);
 }
 struct Syllable {
     double start, end;

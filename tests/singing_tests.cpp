@@ -654,6 +654,11 @@ int main(int argc, char** argv) {
     if (!(early>255. && early<310. && std::abs(settled-329.63)<5. && std::abs(fresh-329.63)<5.)) return 57;
     auto* depth=dynamic_cast<juce::AudioParameterFloat*>(singer->getParameters()[0]);
     if (!depth || depth->paramID!="pitchExpressionDepth" || depth->get()!=100.f) return 58;
+    const auto falling = renderPhone({0,vowelOnly,0,fall,127},64,.18);
+    const auto attackPhrase = renderPhone({0,vowelOnly,0,attackAccent,127},64,.18);
+    const auto dry = renderPhone({0,vowelOnly},64,.18);
+    if (measuredHz(falling,7050) >= measuredHz(dry,7050)-5.
+        || attackPhrase.getRMSLevel(0,240,960) <= dry.getRMSLevel(0,240,960)*1.05f) return 65;
     const Phone slide{0,vowelOnly,0,scoop,127};
     const auto full=renderPhone(slide,64);
     *depth=40.f;

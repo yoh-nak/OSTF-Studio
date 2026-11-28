@@ -307,6 +307,9 @@ if (OSTF_STUDIO_BUILD_GUI)
         add_test(NAME ostf_studio_track_view COMMAND OSTFStudio --track-view-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/10-comprehensive-core.ostfp")
         set_tests_properties(ostf_studio_track_view PROPERTIES TIMEOUT 120)
+        add_test(NAME ostf_studio_vocal_piano COMMAND OSTFStudio --vocal-piano-smoke
+            "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/paper-lantern-replies.ostfp")
+        set_tests_properties(ostf_studio_vocal_piano PROPERTIES TIMEOUT 120)
         add_test(NAME ostf_studio_piano_edits COMMAND OSTFStudio --piano-edit-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/10-comprehensive-core.ostfp")
         set_tests_properties(ostf_studio_piano_edits PROPERTIES TIMEOUT 60)

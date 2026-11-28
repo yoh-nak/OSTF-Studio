@@ -4,7 +4,30 @@
 
 class VocalLane final : public juce::Component {
 public:
+    class ReadingField final : public juce::TextEditor {
+    public:
+        std::function<void(int)> advance;
+        bool keyPressed(const juce::KeyPress& key) override {
+            if (key.isKeyCode(juce::KeyPress::tabKey) && advance) {
+                advance(key.getModifiers().isShiftDown() ? -1 : 1);
+                return true;
+            }
+            return juce::TextEditor::keyPressed(key);
+        }
+    };
     explicit VocalLane(PianoNoteGrid& notes) : grid(notes) {
+        addAndMakeVisible(entryMode);
+        addChildComponent(reading);
+        addChildComponent(previous);
+        addChildComponent(next);
+        entryMode.setClickingTogglesState(true);
+        reading.setTabKeyUsedAsCharacter(true);
+        reading.setTextToShowWhenEmpty(TRANS("Pronunciation"),juce::Colours::lightgrey);
+        reading.setTitle(TRANS("Pronunciation"));
+        reading.setTooltip(TRANS("Enter or Tab saves and advances. Shift+Tab goes back. Escape cancels."));
+        previous.setTooltip(TRANS("Save and go to previous note"));
+        next.setTooltip(TRANS("Save and go to next note"));
+        overlay.setTooltip(TRANS("Show the other melody and chorus tracks as read-only notes."));
         addAndMakeVisible(entrance);
         addAndMakeVisible(voice);
         addAndMakeVisible(overlay);
@@ -14,7 +37,20 @@ public:
         entrance.setButtonText(TRANS("First lyric"));
         voice.setButtonText(TRANS("Sing this track"));
     }
-    juce::TextButton entrance, voice, overlay;
+    juce::TextButton entrance, voice, overlay, entryMode{TRANS("Enter pronunciation")};
+    juce::TextButton previous{juce::String::charToString(0x2039)}, next{juce::String::charToString(0x203a)};
+    ReadingField reading;
+    juce::String editingId;
+    juce::String referenceNames;
+    std::function<void(const ostfstudio::PitchedNote&)> enterReading;
+    int toolbarHeight() const { return std::min(27,getHeight()); }
+    void endEntry() {
+        if (editingId.isEmpty() && !entryMode.getToggleState() && !reading.isVisible()) return;
+        editingId.clear();
+        entryMode.setToggleState(false,juce::dontSendNotification);
+        resized();
+        repaint();
+    }
     std::function<const ostfstudio::VocalNote*(const juce::String&)> lookup;
     std::function<void(const ostfstudio::PitchedNote&)> edit;
     std::function<double(juce::int64)> secondsAt;
@@ -29,6 +65,7 @@ public:
         for (int i=0; i<=segments; ++i) {
             const float t = float(i)/segments;
             const auto cents = data.technique=="scoop" ? ostfstudio::singing::scoopCents(t*duration,data.intensity)
+                : data.technique=="fall" ? ostfstudio::singing::fallCents(t*duration,duration,data.intensity)
                 : ostfstudio::singing::vibratoCents(t*duration,data.intensity);
             const float y = centre - float(cents*.01)*pixelsPerSemitone;
             if (!i) path.startNewSubPath(x,y);
@@ -37,23 +74,41 @@ public:
         g.strokePath(path,juce::PathStrokeType(1.5f));
     }
     void resized() override {
-        const int w = juce::jlimit(0, 125, gridX - 106);
-        entrance.setBounds(2, 0, w, getHeight()/2);
-        voice.setBounds(2, getHeight()/2, w, getHeight()-getHeight()/2);
-        overlay.setBounds(w+5, getHeight()/2, std::min(124,std::max(0,gridX-w-108)),getHeight()-getHeight()/2);
+        const bool typing = entryMode.getToggleState();
+        auto bar = getLocalBounds().removeFromTop(toolbarHeight()).reduced(2,1);
+        entryMode.setBounds(bar.removeFromLeft(std::min(124,bar.getWidth()/3)).reduced(1,0));
+        overlay.setBounds(bar.removeFromLeft(std::min(142,bar.getWidth()/2)).reduced(1,0));
+        reading.setVisible(typing); previous.setVisible(typing); next.setVisible(typing);
+        entrance.setVisible(!typing); voice.setVisible(!typing);
+        if (typing) {
+            auto edit = bar.removeFromLeft(std::min(344,bar.getWidth()));
+            next.setBounds(edit.removeFromRight(29).reduced(1,0));
+            previous.setBounds(edit.removeFromRight(29).reduced(1,0));
+            reading.setBounds(edit.reduced(2,0));
+        } else {
+            entrance.setBounds(bar.removeFromLeft(96).reduced(1,0));
+            voice.setBounds(bar.removeFromLeft(122).reduced(1,0));
+        }
     }
     void paint(juce::Graphics& g) override {
-        const int row = getHeight()/3;
-        if (row < 1 || !lookup) return;
         g.fillAll(juce::Colour(0xff192930));
+        if (overlay.getToggleState() && !referenceNames.isEmpty()) {
+            const int left = entryMode.getToggleState() ? next.getRight()+8 : voice.getRight()+8;
+            g.setColour(juce::Colour(0xffb8d3df));
+            g.setFont(juce::FontOptions(12.f));
+            g.drawText(referenceNames,left,0,std::max(0,getWidth()-left-4),toolbarHeight(),juce::Justification::centredLeft);
+        }
+        const int row = (getHeight()-toolbarHeight())/3;
+        if (row < 1 || !lookup) return;
+        g.setOrigin(0,toolbarHeight());
         const char* labels[] = {phrases.empty() ? "Note lyrics" : "Display lyrics", "Pronunciation", "Vocal expression"};
         for (int i = 0; i < 3; ++i) {
             g.setColour(juce::Colour(0xff30474f));
             g.drawHorizontalLine(row*i, 0, float(getWidth()));
             g.setColour(juce::Colour(0xffb5dcd4));
             g.setFont(juce::FontOptions(12.f));
-            g.drawFittedText(juce::translate(labels[i]), entrance.getRight()+3, i*row,
-                             std::max(0,gridX-entrance.getRight()-7), row, juce::Justification::centredRight, 1);
+            g.drawFittedText(juce::translate(labels[i]), 3, i*row,
+                             std::max(0,gridX-9), row, juce::Justification::centredRight, 1);
         }
         const auto range = grid.tickRange();
         if (range.isEmpty() || getWidth() <= gridX) return;
@@ -74,9 +129,9 @@ public:
             g.drawText(data->pronunciation,left+2,row,w-2,row,juce::Justification::centredLeft);
             if (data->technique.isEmpty()) continue;
             g.setColour(juce::Colour(0xffffc871));
-            if (data->technique == "vibrato" || data->technique == "scoop") {
+            if (data->technique == "vibrato" || data->technique == "scoop" || data->technique == "fall") {
                 drawContour(g,*data,note,float(left),float(w),2.45f*row,.36f*row);
-            } else g.drawText(data->technique,left+2,row*2,w-2,row,juce::Justification::centredLeft);
+            } else g.drawText(data->technique == "accent" ? TRANS("Accent") : data->technique,left+2,row*2,w-2,row,juce::Justification::centredLeft);
         }
         for (const auto& phrase : phrases) {
             if (phrase.start >= range.getEnd()) break;
@@ -90,12 +145,17 @@ public:
     }
     void mouseDown(const juce::MouseEvent& e) override {
         if (!edit || e.x < gridX || getWidth() <= gridX) return;
-        if (!phrases.empty() && e.y < getHeight()/3) return;
+        const int row = (getHeight()-toolbarHeight())/3;
+        if (e.y < toolbarHeight() || (!phrases.empty() && e.y < toolbarHeight()+row)) return;
         const auto range = grid.tickRange();
         const double tick = range.getStart()+(e.x-gridX)*range.getLength()/(getWidth()-gridX);
         for (const auto& note : grid.notes) {
             if (note.startTick > tick) break;
-            if (tick < note.endTick) { edit(note); return; }
+            if (tick < note.endTick && grid.acceptsOnset(note.startTick)) {
+                if (entryMode.getToggleState() && e.y < toolbarHeight()+2*row && enterReading) enterReading(note);
+                else edit(note);
+                return;
+            }
         }
     }
 private:

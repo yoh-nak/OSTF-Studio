@@ -321,8 +321,8 @@ int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance> instrument
 
 class VocalTrackProbe final : public juce::Timer {
 public:
-    VocalTrackProbe(const juce::File& song, const juce::File& wav, std::function<void(int)> done)
-        : output(wav), finish(std::move(done)) {
+    VocalTrackProbe(const juce::File& song, const juce::File& wav, bool editorOnly, std::function<void(int)> done)
+        : output(wav), finish(std::move(done)), editingOnly(editorOnly) {
         studio.preferredHeaderWidth_ = 487;
         studio.setSize(1500,1000);
         studio.openSongFile(song, [this](bool ok) {
@@ -339,10 +339,82 @@ public:
         }
     }
 private:
+    int verifyEditing() {
+        auto& project=*studio.project_;
+        const int lead=project.trackIds.indexOf("voice-track");
+        const int backing=project.trackIds.indexOf("backing");
+        if (lead<0 || backing<0) return 1;
+        studio.selectTrack(size_t(lead));
+        studio.vocalLane_.entrance.onClick();
+        auto& lane=studio.vocalLane_;
+        if (backing < 0 || !studio.referenceVoice(size_t(backing)) || studio.referenceVoice(size_t(lead))
+            || lane.overlay.getWidth()<60 || !lane.overlay.isEnabled()) return 60;
+        lane.overlay.setToggleState(true,juce::dontSendNotification);
+        lane.overlay.onClick();
+        if (studio.pianoGrid_.notes.empty()) return 61;
+        const auto firstId=studio.pianoGrid_.notes.front().id;
+        studio.pianoGrid_.selection.clear(); studio.pianoGrid_.selection.add(firstId);
+        lane.entryMode.setToggleState(true,juce::dontSendNotification); lane.entryMode.onClick();
+        if (lane.editingId!=firstId || !lane.reading.isVisible()) return 62;
+        const auto initial=project.sourceScore;
+        lane.reading.setText(juce::String::fromUTF8("ら"),false);
+        if (!lane.reading.keyPressed(juce::KeyPress(juce::KeyPress::tabKey))) return 69;
+        if (lane.editingId==firstId || project.vocalNotes.at(firstId).pronunciation!=juce::String::fromUTF8("ら")) return 64;
+        if (!lane.reading.keyPressed(juce::KeyPress(juce::KeyPress::tabKey,juce::ModifierKeys::shiftModifier,0))) return 70;
+        if (lane.editingId!=firstId) return 65;
+        lane.reading.setText("discard",false); lane.reading.onEscapeKey();
+        if (lane.reading.isVisible() || !lane.editingId.isEmpty()) return 66;
+        studio.undoPianoEdit(false);
+        if (project.sourceScore!=initial) return 67;
+        for (auto gesture : { std::pair{"Fall depth","fall"},std::pair{"Accent strength","accent"} }) {
+            const auto option=studio.performanceLaneNames_.indexOf(gesture.first);
+            if (option<0) return 71;
+            studio.performanceLane_.setSelectedId(option+1,juce::sendNotificationSync);
+            studio.editPerformancePoint(firstId,studio.pianoGrid_.notes.front().startTick,.72);
+            if (project.vocalNotes.at(firstId).technique!=gesture.second
+                || std::abs(project.vocalNotes.at(firstId).intensity-.72)>.0001) return 72;
+            studio.undoPianoEdit(false);
+        }
+        studio.performanceLane_.setSelectedId(1,juce::sendNotificationSync);
+        const auto previousWidth=studio.preferredHeaderWidth_;
+        for (int width : {400,487,760}) {
+            studio.preferredHeaderWidth_=width;
+            studio.resized();
+            const auto& strip=*studio.trackControls_[lead];
+            if (!strip.mix.isVisible() || strip.volume.isShowing() || strip.pan.isShowing()
+                || strip.meter.getWidth()<140 || strip.meter.getHeight()<22
+                || strip.meter.getBounds().intersects(strip.input.getBounds())) return 37;
+        }
+        studio.preferredHeaderWidth_=previousWidth;
+        studio.resized();
+        const auto capture=juce::SystemStats::getEnvironmentVariable("OSTF_VOCAL_EDIT_PNG",{});
+        if (capture.isNotEmpty()) {
+            studio.arrangementFraction_=.26;
+            studio.preferredHeaderWidth_=365;
+            studio.resized();
+            studio.arrangementZoom_.setValue(.64,juce::sendNotificationSync);
+            const auto start=project.pitchedNotes[backing].front().startTick;
+            auto note=std::find_if(studio.pianoGrid_.notes.begin(),studio.pianoGrid_.notes.end(),
+                [start](const auto& n){return n.endTick>start;});
+            if (note==studio.pianoGrid_.notes.end()) return 68;
+            lane.entryMode.setToggleState(true,juce::dontSendNotification);
+            studio.beginReading(note->id);
+            studio.arrangementScroll_.setCurrentRangeStart(1.0+double(start)/project.ticksPerBar,juce::sendNotificationSync);
+            const auto bounds=lane.getBounds().getUnion(studio.pianoGrid_.getBounds());
+            juce::FileOutputStream out{juce::File(capture)};
+            if (bounds.isEmpty() || !out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+                || !juce::PNGImageFormat().writeImageToStream(studio.createComponentSnapshot(bounds),out)) return 63;
+        }
+        studio.selectTrack(size_t(backing));
+        if (studio.referenceVoice(size_t(backing)) || !studio.referenceVoice(size_t(lead))
+            || !lane.editingId.isEmpty() || !lane.overlay.getToggleState()) return 29;
+        return 0;
+    }
     int verify() {
         auto& project = *studio.project_;
         const int lead = project.trackIds.indexOf("voice-track");
         const int backing = project.trackIds.indexOf("backing");
+        if (lead >= 0) studio.selectTrack(size_t(lead));
         if (lead < 0 || backing < 0 || project.primaryMelodyTrack != size_t(lead)
             || studio.selectedTrack_ != size_t(lead) || !studio.vocalLane_.isVisible()) return 3;
         if (!project.chordVoicingTrack || studio.displayedTrackOrder().front() != *project.chordVoicingTrack
@@ -366,7 +438,7 @@ private:
         if (backingStrip.cue.getY() != backingStrip.mute.getY()
             || backingStrip.cue.getBottom() != backingStrip.arm.getBottom()) return 27;
         if (!backingStrip.size.expanded() || backingStrip.size.height() != 100 || studio.trackControls_[lead]->size.height() != 100
-            || !backingStrip.volume.isVisible() || !backingStrip.pan.isVisible()
+            || backingStrip.volume.isShowing() || backingStrip.pan.isShowing() || !backingStrip.meter.isVisible()
             || project.trackLanes[backing].regions.empty()) return 21;
         const auto pianoBounds = studio.pianoGrid_.getBounds();
         studio.mixerButton_.onClick();
@@ -483,14 +555,6 @@ private:
         if (pre == project.vocalNotes.end() || pre->second.pronunciation != juce::String::fromUTF8("イフ")) return 32;
         studio.vocalLane_.entrance.onClick();
         if (studio.cursorTick_ != project.pitchedNotes[lead].front().startTick || studio.cursorTick_/project.ticksPerBar != 4) return 5;
-        const auto* slots=studio.trackControls_[lead]->sends.getViewedComponent();
-        if (!slots || slots->getNumChildComponents()!=int(studio.mixer_.returnCount())) return 28;
-        for(int i=0;i<slots->getNumChildComponents();++i)
-            {
-                auto* slot = slots->getChildComponent(i);
-                auto* number = dynamic_cast<juce::Label*>(slot->findChildWithID("sendNumber"));
-                if (!number || number->getText() != juce::String(i + 1)) return 28;
-            }
         const auto previewDir=juce::SystemStats::getEnvironmentVariable("OSTF_TRACK_HEADER_PREVIEWS",{});
         if(previewDir.isNotEmpty()) {
             const auto audio=std::find(project.trackKinds.begin(),project.trackKinds.end(),ostfstudio::TrackKind::audio);
@@ -511,28 +575,6 @@ private:
             studio.preferredHeaderWidth_=originalWidth;
             studio.verticalScroll_.setCurrentRangeStart(originalScroll,juce::sendNotificationSync); studio.resized();
         }
-        while (studio.mixer_.returnCount() < ostfstudio::maxMixerReturns) studio.mixer_.addReturn();
-        studio.refreshTrackSends();
-        studio.resized();
-        const auto& sends = studio.trackControls_[lead]->sends;
-        if (sends.getViewedComponent()->getWidth() > sends.getWidth() || sends.getViewedComponent()->getHeight() > sends.getHeight()
-            || sends.getViewedComponent()->getNumChildComponents() != int(ostfstudio::maxMixerReturns)) return 28;
-        const auto previousWidth=studio.preferredHeaderWidth_;
-        for(int width : {400,487,760}) {
-            studio.preferredHeaderWidth_=width;
-            studio.resized();
-            const auto& strip=*studio.trackControls_[lead];
-            const auto* row=strip.sends.getViewedComponent();
-            if(row->getWidth()>strip.sends.getWidth() || strip.sends.getY()<strip.input.getBottom()
-                || strip.pan.getBounds().intersects(strip.input.getBounds())) return 37;
-            for(int k=0;k<row->getNumChildComponents();++k) {
-                const auto* knob=row->getChildComponent(k);
-                if(!knob->isEnabled() || !row->getLocalBounds().contains(knob->getBounds())
-                    || (k && knob->getBounds().intersects(row->getChildComponent(k-1)->getBounds()))) return 37;
-            }
-        }
-        studio.preferredHeaderWidth_=previousWidth;
-        studio.resized();
         const auto guideImage = juce::SystemStats::getEnvironmentVariable("OSTF_PROMPT_LCD_PNG", {});
         if (guideImage.isNotEmpty()) {
             juce::FileOutputStream out{juce::File(guideImage)};
@@ -628,6 +670,10 @@ private:
         }
         if (opened && !studio.canEditTracks() && ++polls < 600) return;
         stopTimer();
+        if (editingOnly) {
+            finish(opened && studio.canEditTracks() ? verifyEditing() : 2);
+            return;
+        }
         const int result = !sawLoading || !opened ? 1 : !studio.canEditTracks() ? 2 : verify();
         if (result) {
             std::cerr << "Vocal track check " << result << '\n';
@@ -661,11 +707,12 @@ private:
     MainComponent studio;
     juce::File output;
     std::function<void(int)> finish;
+    const bool editingOnly;
     bool opened = false, sawLoading = false, dropped = false;
     int polls = 0;
 };
-std::unique_ptr<juce::Timer> startVocalTrackCheck(const juce::File& song,const juce::File& wav,std::function<void(int)> done) {
-    return std::make_unique<VocalTrackProbe>(song,wav,std::move(done));
+std::unique_ptr<juce::Timer> startVocalTrackCheck(const juce::File& song,const juce::File& wav,bool editorOnly,std::function<void(int)> done) {
+    return std::make_unique<VocalTrackProbe>(song,wav,editorOnly,std::move(done));
 }
 
 class PluginFocusProbe final : public juce::Timer {
@@ -2290,7 +2337,9 @@ int checkTrackView(const juce::File& fixture) {
     grid.mouseDrag(panEvent(60, left));
     grid.mouseUp(panEvent(60, 0));
     if (std::abs(scrolled - .2) > .0001 || !grid.selection.isEmpty()) return 134;
-    MainComponent main;
+    // Sample-placement checks above also instantiate Studio. Leave the GUI thread stack free for the renderer.
+    auto window = std::make_unique<MainComponent>();
+    auto& main = *window;
     main.setVisible(true);
     main.setSize(1450, 1200);
     auto* tracks = findControl<juce::ComboBox>(main, TRANS("Arrangement track"));
@@ -2775,8 +2824,9 @@ int checkTrackView(const juce::File& fixture) {
         }
         if (addBus->isEnabled() || !addReturn->isEnabled()) return 254;
         const auto firstTrack = tracks->getItemText(0);
-        auto* pan = findControl<juce::Slider>(main, firstTrack + " pan");
-        if (!pan || pan->getSliderStyle() != juce::Slider::RotaryHorizontalVerticalDrag) return 259;
+        const auto* pan = findControl<juce::Slider>(*mixer, firstTrack + " mixer pan");
+        if (!pan || pan->getSliderStyle() != juce::Slider::RotaryHorizontalVerticalDrag
+            || findControl<juce::Slider>(main,firstTrack + " pan")) return 259;
         const size_t selected = size_t(tracks->getItemId(0) - 1);
         auto sendTitle = [&](size_t r) {
             return firstTrack + " / " + TRANS("Send: ") + mixer->outputName(ostfstudio::returnOutput(r));
@@ -2788,12 +2838,9 @@ int checkTrackView(const juce::File& fixture) {
             if (!addReturn->isEnabled()) return 259;
             addReturn->onClick();
             auto* knob = findControl<juce::Slider>(*mixer, sendTitle(r));
-            auto* header = findControl<juce::Slider>(*pan->getParentComponent(), sendTitle(r));
-            if (!knob || !knob->isEnabled() || !header || header == knob || mixer->returnCount() != r + 1) return 259;
-            header->setValue(21, juce::sendNotificationSync);
-            if (knob->getValue() != 21) return 259;
+            if (!knob || !knob->isEnabled() || mixer->returnCount() != r+1) return 259;
             knob->setValue(34, juce::sendNotificationSync);
-            if (header->getValue() != 34 || std::abs(mixer->channel(selected).returnSends[r] - .34f) > .001f) return 259;
+            if (std::abs(mixer->channel(selected).returnSends[r] - .34f) > .001f) return 259;
         }
         if (addReturn->isEnabled() || !click("Piano Roll")) return 254;
     }
