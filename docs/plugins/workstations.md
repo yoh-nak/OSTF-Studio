@@ -4,7 +4,7 @@
 
 ワークステーション・音源はDAWの音源枠に挿します。Studioのプロジェクトを編集する開発版のOSTFツールは、Studio内の対応トラックのスパナから開けます。
 
-[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Note Split](#ostf-note-split) · [OSTF Motif Expander](#ostf-motif-expander) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead)
+[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Note Split](#ostf-note-split) · [OSTF Motif Expander](#ostf-motif-expander) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead) · [SUPER KNOBBER PAD](#super-knobber-pad)
 
 ## OSTF Studio
 
@@ -30,6 +30,8 @@
 
 **Windows開発版**
 
+構成とテイクを選び、**抑揚** の **入り・終わり・強拍** で元の演奏に強弱を加えます。グラフは曲の小節・拍に沿って並びます。小節番号で1小節、ドラッグで一部のノートを選び、ダブルクリックで対象全体に戻せます。**指示の例** で文章を入れて編集し、**AIで提案** を押すと3つの調整値が入ります。**元を試聴／案を試聴** で比較してから適用します。
+
 開発版では **構成** を押すと構成名が横に並びます。構成、テイク、シェイプの順にタブを選ぶと、グラフで変更前後を確認できます。**拍別パラメーター** では縦フェーダーで各拍の強さを調節します。
 
 MIDIトラックの **Tools → OSTF Velocity Shaper** で構成とテイクを選びます。「穏やか」「強拍を強調」「全体を強める」は、演奏時のベロシティーに差分を加えます。「自動移行・1拍」は構成の先頭で直前の構成のシェイプから切り替えます。前の構成に設定がなければ元の強弱から始まります。サビ頭を強調するときは「即時切替」を選びます。構成を曲順に適用すると、次の構成が直前の設定を参照できます。
@@ -40,13 +42,15 @@ MIDIトラックの **Tools → OSTF Velocity Shaper** で構成とテイクを�
 
 対象欄では、ピアノロールの選択ノート、小節・拍で区別したコード1回分、構成、テイク区間、このMIDIトラック全体から選べます。右隣で、その範囲の採用テイクまたは別テイクを指定します。トラック全体に複数のコンプ区間がある場合は採用中の演奏が対象です。特定の別テイクを編集するときは、そのテイク区間を選びます。ピアノロールの選択ノートには、表示中のテイクが使われます。
 
-**拍別パラメーター** で強拍・裏拍・コントラストなどを調整すると、発音順のグラフが更新されます。灰色の線が元のベロシティ、緑の棒が適用後の値です。ノートが密な列には最大値を表示します。ポインターを重ねると数値を確認できます。**オフセット** では現在値に一定量を加減します。グラフをクリックまたはドラッグすると対象をさらに絞れます。ダブルクリックで範囲内の全音符に戻ります。**適用** 後はStudioの「元に戻す」1回で取り消せます。
+**拍別パラメーター** で強拍・裏拍・コントラストなどを調整すると、小節・拍に沿ってグラフが更新されます。灰色の線が元のベロシティ、緑の棒が適用後の値です。同時に鳴るノートは横に並びます。ポインターを重ねると数値を確認できます。**オフセット** では現在値に一定量を加減します。グラフをクリックまたはドラッグすると対象をさらに絞れます。ダブルクリックで範囲内の全音符に戻ります。**適用** 後はStudioの「元に戻す」1回で取り消せます。
 
-![コードとテイクを選んでベロシティの変更前後を比較する画面](../images/plugins/ostf-velocity-shaper.png)
+![小節・拍に沿って元のベロシティと抑揚を付けた結果を比較する画面](../images/plugins/ostf-velocity-shaper.png)
 
 ## OSTF Guitar Voicer
 
 **Windows開発版**
+
+「別テイクへ」を押すと、アレンジ画面の元トラックの下に、同じ区間のテイクが並びます。採用テイクには印が付きます。レーンを押すと、その区間の採用メニューを開けます。
 
 音程のあるMIDIトラックで **Tools → OSTF Guitar Voicer** を開き、構成、テイク、最低・最高フレットを選びます。標準チューニングの6弦に各和音を振り分け、最初の和音の押弦位置を指板に表示します。「前の和音に寄せる」は直前の構成の最後の和音と、同じ構成内の直前の和音を参考にします。
 
@@ -59,6 +63,8 @@ MIDIトラックの **Tools → OSTF Velocity Shaper** で構成とテイクを�
 ## OSTF Motif Expander
 
 **Windows開発版**
+
+歌詞付きメロディーも取得して変奏を試聴できます。変奏のMIDIノートは空き区間に配置できます。歌詞の紐付けを伴う別テイクへの複製には専用の対応表が必要です。
 
 音程のあるMIDIトラックでスパナを押し、**OSTF Motif Expander** を追加します。ピアノロールで同じテイクの音符を1～96音選び、**選択ノートを取得** を押します。上段に元のフレーズ、見出しにトラック名・テイク名・開始小節が表示されます。
 
@@ -132,5 +138,13 @@ M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏で�
 ![SUPER KNOBBER LEADの画面。オシレーターとミキサー、ジャンルと音色の選択](../images/plugins/super-knobber-lead.png)
 
 [詳しい操作と入出力](super-knobber-lead.md)
+
+## SUPER KNOBBER PAD
+
+**Windows開発版**
+
+**GM → GM 093 Pad 5 bowed** で和音を伸ばしてみてください。Oscillators ページの **String Mix** で弦の層を加え、**Bow Noise** で弓の擦れ、**Ensemble** で左右の揺れを調整できます。M4L版PAD v1.0の188音色を収録しています。
+
+![SUPER KNOBBER PADのオシレーターと弦の操作画面](../images/plugins/super-knobber-pad.png)
 
 [プラグイン図鑑の目次に戻る](README.md)

@@ -247,6 +247,22 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
         return fields({{"ok",true}});
     }
     if (command=="read") {
+        juce::Array<juce::var> bars;
+        auto display=range;
+        if (selected && !included.empty()) {
+            display={included.begin()->second.startTick,included.begin()->second.endTick};
+            for (const auto& [id,n]:included) display=display.getUnionWith({n.startTick,n.endTick});
+        }
+        if (!guitar && !display.isEmpty()) {
+            for (auto bar=song.measureNumber(display.getStart());; ++bar) {
+                const auto at=song.measureStart(bar);
+                if (at>=display.getEnd()) break;
+                const auto next=song.measureStart(bar+1);
+                if (next<=at) break;
+                const auto m=activeMeter(song.meters,double(at),{0,song.meterBeats,song.beatUnit});
+                bars.add(fields({{"bar",bar},{"at",at},{"end",next},{"beats",m.numerator}}));
+            }
+        }
         juce::StringArray pianoTakes;
         if (selected && !guitar) for (const auto& [id,note]:included) {
             const auto comp=std::find_if(song.compChoices.begin(),song.compChoices.end(),[&](const ScoreCompChoice& c) {
@@ -272,7 +288,7 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
             }
             if (ambiguous) priorChord.clear();
         }
-        return fields({{"notes",notes},{"stamp",stamp},{"pianoTake",pianoTakes.size()>1?TRANS("Multiple takes"):pianoTakes.joinIntoString("")},
+        return fields({{"notes",notes},{"bars",bars},{"from",display.getStart()},{"until",display.getEnd()},{"stamp",stamp},{"pianoTake",pianoTakes.size()>1?TRANS("Multiple takes"):pianoTakes.joinIntoString("")},
                        {"previous",selected?juce::String{}:previous},{"previousTake",previousTake},
                        {"precedingPitches",priorChord},
                        {"canFork",section!=nullptr && project_->supportsScoreTakes() && owners.count==1 && target.key!="active" &&

@@ -15,6 +15,7 @@ struct MotifSession {
     juce::Range<juce::int64> footprint, copyRange;
     juce::String comp, label, error;
     int legacyTake=1;
+    bool hasLinkedLyrics=false;
     uint64_t generation=0, revision=0;
     size_t historyCursor=0;
     std::shared_ptr<MotifAiReply> pending;

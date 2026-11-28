@@ -2,6 +2,7 @@
 #include "ui/PluginRoles.h"
 #include "ui/MotifSession.h"
 #include "plugins/tools/MotifDiscovery.h"
+#include "plugins/tools/PhraseDynamics.h"
 #include "plugins/tools/TrackTool.h"
 #include <pluginterfaces/vst/ivstcomponent.h>
 
@@ -182,8 +183,37 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     if (component->queryInterface(sectionToolId,&raw)==Steinberg::kResultOk && raw) {
         auto* scoped=static_cast<SectionTool*>(raw);
         auto motif=(flags & motifNotes)?std::make_shared<MotifSession>():nullptr;
-        slot.sectionRequest=[motif,safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,flags](const juce::var& request) {
+        slot.sectionRequest=[motif,velocityReply=std::shared_ptr<MotifAiReply>{},safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,flags](const juce::var& request) mutable {
             if (safe && motif) return safe->motifToolRequest(id,audition,motif,request);
+            if (safe && (flags & selectedVelocity) && request["action"]=="velocityAI") {
+                const auto instruction=request["prompt"].toString().trim();
+                if (!safe->activeAi_ || instruction.isEmpty() || instruction.length()>2000)
+                    return toolObject({{"error",TRANS("Connect AI and enter a prompt (1-2000 characters).")}});
+                velocityReply=std::make_shared<MotifAiReply>();
+                const auto prompt="Suggest three integer MIDI velocity offsets from -32 to +32, relative to each performed velocity. "
+                    "entry and exit describe a linear phrase, accent adds emphasis on downbeats (half on secondary beats). "
+                    "Use modest values unless asked. The musician requests: "+instruction;
+                safe->aiConnectionWorker_.addJob([provider=safe->activeAi_,weak=std::weak_ptr<MotifAiReply>(velocityReply),prompt] {
+                    if (weak.expired()) return;
+                    juce::var response;
+                    auto result=provider->request(prompt,PhraseDynamics::schema,{},response);
+                    if (auto reply=weak.lock()) {
+                        reply->error=result.getErrorMessage();
+                        reply->notes=response;
+                        reply->ready.store(true,std::memory_order_release);
+                    }
+                });
+                return toolObject({{"pending",true}});
+            }
+            if (safe && (flags & selectedVelocity) && request["action"]=="velocityAIResult") {
+                if (!velocityReply) return toolObject({{"error",TRANS("No pending proposal.")}});
+                if (!velocityReply->ready.load(std::memory_order_acquire)) return toolObject({{"pending",true}});
+                auto reply=std::move(velocityReply);
+                PhraseDynamics shape;
+                if (reply->error.isNotEmpty()) return toolObject({{"error",reply->error}});
+                if (!shape.decode(reply->notes)) return toolObject({{"error",TRANS("Invalid velocity.")}});
+                return toolObject({{"phrase",reply->notes}});
+            }
             return safe ? safe->sectionToolRequest(id,audition,flags,request) : juce::var{};
         };
         SectionHost sectionHost{&slot,[](void* ctx,const char* data,void* recipient,SectionReply reply) {

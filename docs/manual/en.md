@@ -49,13 +49,13 @@ In the development build, select **Plug-ins → OSTF Tools** to show devices mar
 
 ### Try a phrase in a different take (Windows development build)
 
-In a track header, the keyboard opens the instrument slot, the wrench opens OSTF Tools, the overlapping boxes open the FX chain and the faders open mix settings. The wrench beside the prompt guide arrows opens global Tools. The voicing and audio track wrenches list tools compatible with those tracks.
+In a track header, the keyboard opens the instrument slot, the wrench opens OSTF Tools, **FX** opens the effect chain and the faders open mix settings. Drop Scale Editor on the scale or chord lane, then open it from the wrench beside the prompt guide arrows. The voicing and audio track wrenches list tools compatible with those tracks.
 
-![The global wrench beside the prompt arrows and the instrument, Tools, FX and mix buttons on the Chord Voicing track](../images/track-tools.png)
+![The Lead Vocal track with its instrument, tool wrench, FX button showing two effects, and mix settings](../images/track-tools.png)
 
 1. Open the take you want on a pitched MIDI track with an instrument assigned. Select a phrase in its piano roll.
 2. Open **OSTF Motif Expander** from that track’s wrench and capture the selection. Generate a variation and listen to both versions. For an AI variation, the tool window’s title bar gives access to Studio’s shared AI connection.
-3. Choose **New take here** to keep both performances at the same position. The original stays adopted. To place the phrase later, move the cursor to an empty span on the destination track and take, then choose **Place at cursor**.
+3. Choose **New take here** to keep both performances at the same position. Their lanes appear below the source track, with **Adopted** on the current performance. To place the phrase later, move the cursor to an empty span on the destination track and take, then choose **Place at cursor**. Use this placement to write a variation of a lyric-linked phrase as MIDI.
 
 ![Motif Expander showing the source track, take and bar above the original notes and their variation](../images/plugins/ostf-motif-expander.png)
 

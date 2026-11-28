@@ -61,7 +61,7 @@ class Section final : public Component {
     void resized() override {
         const int rows = rowCount(getWidth());
         const int columns = (dials.size() + rows - 1) / rows;
-        const int cell = (getWidth() - 16) / columns;
+        const int cell = (getWidth() - 16) / std::max(1,columns);
         for (int i = 0; i < dials.size(); ++i)
             dials[i]->setBounds(8 + (i % columns) * cell, 36 + (i / columns) * rowHeight, cell, rowHeight - 4);
     }
@@ -96,10 +96,21 @@ class Sections final : public Component {
         }
     }
     void show(int page, int width) {
-        constexpr int pages[] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4};
+        constexpr int pages[] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4
+#if OSTF_KNOBBER_PAD
+            , 0 // String layer beside the oscillators
+#endif
+        };
+        static_assert(std::size(pages) == std::size(sectionNames));
         const int columnWidth = (width - 12) / 2;
         int heights[2]{};
-        for (int i = 0; i < cards.size(); ++i) {
+        for (int position = 0; position < cards.size(); ++position) {
+#if OSTF_KNOBBER_PAD
+            // Keep the string layer beside OSC on the opening page.
+            const int i = position == 1 ? 19 : position > 1 ? position - 1 : 0;
+#else
+            const int i = position;
+#endif
             auto *card = cards[i];
             card->setVisible(pages[i] == page);
             if (pages[i] != page)
@@ -171,7 +182,7 @@ class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
         StudioPluginEditor::paint(g);
         g.setColour(Colour(face.accent));
         g.setFont(FontOptions(23, Font::bold));
-        g.drawFittedText("SUPER KNOBBER LEAD", 16, 10, std::min(265, getWidth() / 4) - 6, 36,
+        g.drawFittedText(lead.getName(), 16, 10, std::min(265, getWidth() / 4) - 6, 36,
                          Justification::centredLeft, 1);
     }
     void resized() override {

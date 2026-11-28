@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-28 — Phrase dynamics, take lanes and SUPER KNOBBER PAD
+
+Branch `codex/ostf-tools-design`. Velocity Shaper has a bar/beat ruler, per-bar selection and a phrase editor for entry, ending and beat accent. The prompt guide supplies editable examples. Studio sends the instruction through the selected provider and validates the three returned offsets before showing a preview. The track-tools fixture exercises a valid reply, an invalid reply and an unchanged score before Apply. Motif Expander can capture and audition lyric-linked selections. It can place the resulting MIDI in a gap. Forking a performance with lyric alignment requires additional score support. The arrangement shows native comp choices below the source track and labels the adopted take. Compatible tools dropped on a global lane go into the project's shared tool chain; its ownership and portability are documented in [OSTF Tools](docs/OSTF_TOOLS.ja.md).
+
+SUPER KNOBBER PAD uses the shared LEAD engine and editor with the PAD v1.0 string signal path, controls and 188 factory programs. On Windows x64, `ostf_knobber_pad_tests` checks program selection, state recall and stereo chords at 44.1 and 48 kHz. `ostf_knobber_pad_host` loads and renders the built VST3. The tool editor fixtures, `ostf_studio_track_tools`, installer choices and bilingual catalogue cover the other changes. The Windows development portable is staged at `dist/pad-phrase-windows/Portable`. A live provider, macOS runtime and a listening comparison against the Max device remain unverified.
+
+The final Windows run passed 13 CTests covering core editing, the Studio external host, arrangement and piano edits, project and take context in Scale Editor, the bundled tools, and both KNOBBER instruments. The staged executable passed its own `--plugin-focus-smoke`; the hosted instrument test also rendered the staged PAD. The installer-choice suite passed all five tests, and the guide checker verified 47 entries per language and links in 20 guides.
+
 ## 2026-11-28 — Homepage and illustrated guides
 
 The bilingual manuals and plug-in guides show the Windows development interface at Studio revision `7c12476`. Public Alpha 2 packages contain 41 devices. The additional five entries carry a visible Windows development label. The manuals cover the global and track wrenches, host transport and source-take audition and placement. The homepage download table points to the four platform assets of Public Alpha 2.

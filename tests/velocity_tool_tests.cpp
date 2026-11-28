@@ -1,6 +1,7 @@
 #include "../src/plugins/tools/TrackTool.h"
 #include "../src/plugins/tools/BeatVelocity.h"
 #include "../src/plugins/tools/SectionPlan.h"
+#include "../src/plugins/tools/PhraseDynamics.h"
 #include "../src/plugins/tools/VelocityGraph.h"
 #include "../src/plugins/tools/ToolTabs.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -28,6 +29,15 @@ struct Selection {
     }
 };
 bool referencePatterns() {
+    PhraseDynamics phrase{-10,10,4};
+    juce::Array<juce::var> notes;
+    for(int i=0;i<3;++i) notes.add(toolObject({{"id",juce::String(i)},{"start",480*i},{"velocity",80},{"quarters",double(i)},{"n",4},{"d",4}}));
+    auto plan=phrase.shape(notes,{});
+    if(plan.changes.size()!=2 || int(plan.changes[0]["value"])!=74 || int(plan.changes[1]["value"])!=92) return false;
+    notes[0].getDynamicObject()->setProperty("velocity",74);
+    notes[2].getDynamicObject()->setProperty("velocity",92);
+    if(!phrase.shape(notes,plan.originals).changes.isEmpty() || phrase.decode(toolObject({{"entry",80},{"exit",0},{"accent",0}}))) return false;
+    if(int(phrase.shape(notes,plan.originals,"bar").changes[0]["value"])!=68) return false;
     BeatVelocity b;
     auto check=[&](int n,int d,double step,std::initializer_list<int> expected) {
         int i=0; for (const int v:expected) if (b.apply(i++*step,n,d,57)!=v) return false;
@@ -62,7 +72,11 @@ struct ScoreFixture {
                 {"ranges",juce::Array<juce::var>{toolObject({{"id","track"},{"name","Entire MIDI track"},{"takes",options}}),
                     toolObject({{"id","chord/c2"},{"name","2:1  Am9"},{"takes",options}})}}});
         }
-        if (r["action"]=="read") return toolObject({{"stamp","v1"},{"notes",notes},{"pianoTake","Take 2"}});
+        if (r["action"]=="read") {
+            juce::Array<juce::var> bars;
+            for (int i=0;i<3;++i) bars.add(toolObject({{"bar",i+1},{"at",i*1920},{"end",(i+1)*1920},{"beats",4}}));
+            return toolObject({{"stamp","v1"},{"notes",notes},{"bars",bars},{"from",0},{"until",5760},{"pianoTake","Take 2"}});
+        }
         if (r["action"]=="apply") {
             section=r["section"].toString();take=r["take"].toString();applied=*r["changes"].getArray();
             for (auto& change:applied) for (auto& n:notes) if (n["id"]==change["id"])
@@ -93,6 +107,8 @@ int scopedEditor(int argc,char** argv) {
     auto* apply=dynamic_cast<juce::TextButton*>(panel->findChildWithID("apply-plan"));
     auto* preview=dynamic_cast<juce::TextButton*>(panel->findChildWithID("preview-plan"));
     auto* offset=dynamic_cast<juce::Slider*>(editor->findChildWithID("offset"));
+    if (!shape || shape->getSelectedId()!=7) return 23;
+    shape->setSelectedId(5,juce::sendNotificationSync);
     if (!graph || !shape || !target || !take || !apply || !preview || !offset || !apply->isEnabled()
         || graph->selectedNotes().size()!=24 || target->getText()!="2:1  Am9" || take->getSelectedId()!=2) return 14;
     const juce::Point<float> point{33.f,45.f};
@@ -112,7 +128,12 @@ int scopedEditor(int argc,char** argv) {
         if (!scopes) return 22;
         scopes->changed(2);
         if (!target->getText().contains("Chorus")) return 23;
-        shape->setSelectedId(5,juce::sendNotificationSync);
+        shape->setSelectedId(7,juce::sendNotificationSync);
+        for (auto [id,value]:{std::pair{"phrase-entry",-8},std::pair{"phrase-exit",12},std::pair{"phrase-accent",4}}) {
+            auto* slider=dynamic_cast<juce::Slider*>(panel->findChildWithID(id));
+            if (!slider || !slider->isVisible()) return 24;
+            slider->setValue(value,juce::sendNotificationSync);
+        }
         juce::FileOutputStream output(juce::File(juce::String::fromUTF8(argv[2])));
         if (!output.openedOk() || !output.setPosition(0) || output.truncate().failed()
             || !juce::PNGImageFormat().writeImageToStream(editor->createComponentSnapshot(editor->getLocalBounds()),output)) return 11;

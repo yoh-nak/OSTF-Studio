@@ -1059,6 +1059,11 @@ private:
             return motifSlot.sectionRequest(request);
         };
         grid.selection={grid.notes.front().id,grid.notes.back().id};
+        studio.project_->vocalNotes[grid.notes.front().id]={};
+        const auto vocalCapture=call("capture");
+        if (vocalCapture["source"].size()!=2 || bool(vocalCapture["canFork"]) || call("generate")["idea"].size()!=2)
+            return 160;
+        studio.project_->vocalNotes.erase(grid.notes.front().id);
         if (call("capture")["source"].size()!=2 || call("generate")["idea"].size()!=2) return 142;
         struct MotifProvider final : ostfstudio::AnalysisProvider {
             juce::var proposal;
@@ -1067,6 +1072,9 @@ private:
             juce::Result connect(const ostfstudio::SignInLink&) const override {return juce::Result::ok();}
             juce::Result disconnect() const override {return juce::Result::ok();}
             juce::Result request(const juce::String& prompt,const juce::String& schema,const juce::File& file,juce::var& result) const override {
+                if (prompt.contains("lift the ending") && schema.contains("accent")) {
+                    result=proposal.clone();return juce::Result::ok();
+                }
                 if (!prompt.contains("similarityPercent") || prompt.contains("clipId") || schema.isEmpty() || file!=juce::File{})
                     return juce::Result::fail("Unexpected motif request");
                 result=proposal.clone();return juce::Result::ok();
@@ -1075,6 +1083,19 @@ private:
         auto provider=std::make_shared<MotifProvider>();
         auto savedConnection=studio.activeAi_;
         studio.activeAi_=provider;
+        auto& velocityRequest=row.toolSlots[0]->sectionRequest;
+        auto velocityProposal=[&] {
+            auto result=velocityRequest(juce::JSON::parse(R"({"action":"velocityAI","prompt":"lift the ending"})"));
+            for (int i=0;i<400 && bool(result["pending"]);++i) {
+                juce::Thread::sleep(5);
+                result=velocityRequest(juce::JSON::parse(R"({"action":"velocityAIResult"})"));
+            }
+            return result;
+        };
+        provider->proposal=juce::JSON::parse(R"({"entry":-6,"exit":9,"accent":3})");
+        if (int(velocityProposal()["phrase"]["exit"])!=9 || studio.project_->sourceScore!=beforeSplit) return 161;
+        provider->proposal.getDynamicObject()->setProperty("accent",300);
+        if (!velocityProposal().hasProperty("error")) return 162;
         provider->proposal=juce::JSON::parse(R"({"notes":[]})");
         auto aiResult=[&] {
             auto state=call("ai");
@@ -1105,6 +1126,7 @@ private:
             std::cerr<<savedTake["error"].toString();return 144;
         }
         if (!comps[0].active || comps[1].active) return 145;
+        if (studio.takeLanes_.empty() || studio.takeLanes_.front().rows!=2) return 163;
         const auto forkedScore=studio.project_->sourceScore;
         studio.cursorTick_=2*quarter;
         const auto placedInComp=call("place");
@@ -1133,7 +1155,22 @@ private:
         const size_t audio=0;
         studio.addTool(studio.globalToolOwner,*velocity);
         if (!studio.globalTools_.toolSlots.empty()) return 126;
-        studio.addTool(studio.globalToolOwner,*scale);
+        auto& browser=studio.ensurePluginBrowser();
+        const auto overlay=studio.rowOverlay_.getBounds();
+        juce::Point<int> scalePoint;
+        for (int y=overlay.getY();y<overlay.getBottom();++y) {
+            juce::Point<int> p(overlay.getRight()-4,y);
+            if (studio.globalLaneAt(p)!=ostfstudio::TimelineLane::scale) continue;
+            scalePoint=p;break;
+        }
+        if (scalePoint.isOrigin() || !studio.globalToolDropAt(scalePoint)) return 164;
+        if (browser.find(scale->createIdentifierString())) {
+            const juce::DragAndDropTarget::SourceDetails drag{"ostf-vst3:"+scale->createIdentifierString(),&browser,scalePoint};
+            studio.itemDragMove(drag);
+            if (!studio.globalToolDropHighlight_) return 165;
+            studio.itemDropped(drag);
+            if (studio.globalToolDropHighlight_) return 166;
+        } else studio.addTool(studio.globalToolOwner,*scale);
         if (studio.globalTools_.toolSlots.size()!=1 || !studio.globalTools_.toolSlots.front()->editor) return 127;
         if (!studio.trackControls_[audio]->tools.isVisible() || !studio.globalTools_.tools.isVisible()) return 133;
         studio.addTool(audio,*splitter);

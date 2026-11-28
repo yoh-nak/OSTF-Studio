@@ -120,13 +120,22 @@ int main(int argc, char **argv) {
         VST3PluginFormat format;
         OwnedArray<PluginDescription> types;
         format.findAllTypesForFile(types, bundle.getFullPathName());
-        check(types.size() == 1 && types[0]->isInstrument && types[0]->name == "SUPER KNOBBER LEAD",
+        const bool padBundle=bundle.getFileNameWithoutExtension()=="SUPER KNOBBER PAD";
+        check(types.size() == 1 && types[0]->isInstrument && types[0]->name == (padBundle?"SUPER KNOBBER PAD":"SUPER KNOBBER LEAD"),
               "VST3 scan failed");
         String error;
         auto plugin = format.createInstanceFromDescription(*types[0], 48000, 256, error);
         check(plugin != nullptr, "VST3 instantiation failed");
         auto &p = *plugin;
         check(p.hasEditor() && p.acceptsMidi(), "Instrument/editor missing");
+        if (padBundle) {
+            check(p.getNumPrograms()==188 && p.getProgramName(4)=="GM 093 Pad 5 bowed","PAD factory bank");
+            p.setCurrentProgram(4);
+            check(parameter(p,"Bow Noise").isAutomatable(),"PAD string automation");
+            render(p,48000,false);
+            std::cout<<"PAD VST3 discovered and rendered\n";
+            return 0;
+        }
         check(p.getNumPrograms() == std::size(knobber::programs), "Wrong factory bank size");
         for (int i = 0; i < p.getNumPrograms(); ++i)
             check(p.getProgramName(i) == knobber::programs[i].name, "Wrong factory preset name");

@@ -1,6 +1,10 @@
 #pragma once
 #include "../../PluginCcMap.h"
+#if OSTF_KNOBBER_PAD
+#include "PadPrograms.h"
+#else
 #include "Programs.h"
+#endif
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <atomic>
 
@@ -20,7 +24,7 @@ class Lead final : public juce::AudioProcessor {
     bool supportsMPE() const override { return true; }
     bool hasEditor() const override { return true; }
     juce::AudioProcessorEditor *createEditor() override;
-    const juce::String getName() const override { return "SUPER KNOBBER LEAD"; }
+    const juce::String getName() const override { return JucePlugin_Name; }
     double getTailLengthSeconds() const override { return 30; }
     int getNumPrograms() override { return static_cast<int>(std::size(programs)); }
     int getCurrentProgram() override { return program.load(); }

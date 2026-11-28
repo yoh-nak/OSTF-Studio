@@ -2285,10 +2285,15 @@ void MainComponent::itemDragMove(const SourceDetails& details) {
     const bool inMixer = plugin && mixer_.isVisible() && mixer_.getBounds().contains(details.localPosition);
     const auto p = mixer_.getLocalPoint(this,details.localPosition);
     const bool tool = plugin && advertisesTrackTool(*plugin);
+    const bool global = tool && !inMixer && globalToolDropAt(details.localPosition)
+        && juce::StringArray::fromTokens(plugin->category,"|",{}).contains("OstfGlobal");
+    if (globalToolDropHighlight_ != global) { globalToolDropHighlight_ = global; repaint(); }
     const auto output = plugin && !plugin->isInstrument && !tool ? (inMixer ? mixer_.dropTargetAt(p,true) : outputDropTrack(details.localPosition)) : std::nullopt;
     auto track = inMixer ? mixer_.dropTargetAt(p,false) : pluginDropTrack(details.localPosition);
-    if (plugin && track && (trackControls_[*track]->loading || (tool && *track>=project_->sourceTrackCount())
-        || ((tool || plugin->isInstrument) && project_->trackKinds[*track]==ostfstudio::TrackKind::audio))) track.reset();
+    if (plugin && track && (trackControls_[*track]->loading ||
+        (tool && *track>=project_->sourceTrackCount() && project_->chordVoicingTrack!=track) ||
+        (project_->trackKinds[*track]==ostfstudio::TrackKind::audio && (tool ?
+            !juce::StringArray::fromTokens(plugin->category,"|",{}).contains("OstfAudio") : plugin->isInstrument)))) track.reset();
     mixer_.highlightDrop(inMixer ? track : std::nullopt,inMixer ? output : std::nullopt);
     if (id.startsWith("ostf-media:") && track && !juce::File(id.fromFirstOccurrenceOf(":", false, false)).hasFileExtension("mid;midi;ostf;ostfp")
         && project_->trackKinds[*track] != ostfstudio::TrackKind::audio) track.reset();
@@ -2310,6 +2315,7 @@ void MainComponent::itemDragMove(const SourceDetails& details) {
 }
 
 void MainComponent::itemDragExit(const SourceDetails&) {
+    if (globalToolDropHighlight_) {globalToolDropHighlight_=false;repaint();}
     mixer_.highlightDrop({},{});
     importTrackDrop_.setVisible(false);
     if (!pluginDropHighlight_ && !outputDropHighlight_) return;
@@ -2362,8 +2368,7 @@ void MainComponent::itemDropped(const SourceDetails& details) {
         placeResult(*row, track, tick, false);
         return;
     }
-    if (id.startsWith("ostf-vst3:") && globalTools_.tools.isShowing()
-        && globalTools_.tools.getLocalBounds().contains(globalTools_.tools.getLocalPoint(this,details.localPosition))) {
+    if (id.startsWith("ostf-vst3:") && globalToolDropAt(details.localPosition)) {
         if (const auto plugin=pluginBrowser_->find(id.substring(10)); plugin && advertisesTrackTool(*plugin))
             addTool(globalToolOwner,*plugin);
         return;
@@ -6231,6 +6236,14 @@ void MainComponent::loadEffect(bool output, std::size_t index, std::size_t posit
         });
 }
 
+bool MainComponent::globalToolDropAt(juce::Point<int> p) const {
+    if (!rowOverlay_.isShowing() || !project_ || !rowOverlay_.getBounds().contains(p)) return false;
+    if (mixer_.isVisible() && mixer_.getBounds().contains(p)) return false;
+    return globalLaneAt(p).has_value()
+        || (theoryVisible_ && functionRow_.contains(p))
+        || (promptGuide_.isShowing() && promptGuide_.getLocalBounds().contains(promptGuide_.getLocalPoint(this,p)));
+}
+
 std::optional<TimelineLane> MainComponent::globalLaneAt(juce::Point<int> p) const {
     if (!project_ || !rowOverlay_.isVisible() ||
         (promptGuide_.isVisible() && promptGuide_.getLocalBounds().contains(promptGuide_.getLocalPoint(this, p))) ||
@@ -6604,7 +6617,7 @@ void MainComponent::showTakes(size_t track,juce::Range<juce::int64> range,juce::
         menu.addItem(3,TRANS("Adopt sounding combination"),transportActive_ && range.contains(transport_.positionTick()) && !transport_.playingCueTakes().empty());
     }
     }
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(anchor),
+    menu.showMenuAsync(anchor?juce::PopupMenu::Options().withTargetComponent(anchor):juce::PopupMenu::Options(),
         [safe=juce::Component::SafePointer<MainComponent>(this),gen=projectGeneration_,track,range,live,comps](int id){
         if(!safe || !id || safe->projectGeneration_!=gen || safe->recordTrack_) return;
         auto& m=*safe.getComponent();
@@ -7003,6 +7016,21 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
     pendingMidiDrag_.reset();
     const bool wasLaneEditor = selectedGlobal_ && (selectedGlobal_ == TimelineLane::tempo || GlobalLaneEditor::supports(*selectedGlobal_));
     if (!rowOverlay_.isVisible() || !rowOverlay_.getBounds().contains(event.getPosition())) return;
+    if (event.y >= rowOverlay_.getY()+timelineRowHeight() && event.x >= rowOverlay_.getX()+trackHeaderWidth) {
+        for (size_t i=0;i<takeLanes_.size() && i<trackRows_.size();++i) {
+            if (trackRows_[i].isEmpty()) continue;
+            const int offset=event.y-trackRows_[i].getBottom()-TrackRowSize::grip;
+            if (offset<0 || offset>=takeLanes_[i].rows*takeLaneHeight) continue;
+            const auto tick=arrangementTickAt(event.x);
+            for (const auto& lane:takeLanes_[i].choices) if (lane.row==offset/takeLaneHeight && lane.choice.ticks.contains(tick)) {
+                const auto range=lane.choice.ticks;
+                selectTrack(i);
+                showTakes(i,range,nullptr);
+                return;
+            }
+            return;
+        }
+    }
     if (auto lane = globalLaneAt(event.getPosition())) {
         if (chordReviewBlocksSwitch() || (*lane == TimelineLane::tempo && recordTrack_)) return;
         clipLane_.selected.reset();
@@ -8393,8 +8421,18 @@ void MainComponent::resized() {
         const int globalHeight = timelineRowHeight() + (theoryVisible_ ? (2 * timelineRowHeight()) : 0) + static_cast<int>(view.globalLanes.size())
             * groupDefaults_[static_cast<std::size_t>(HeightGroup::lanes)];
         int contentHeight = globalHeight + (outputs ? arrangementHeadingHeight : 0);
+        takeLanes_.assign(trackControls_.size(), {});
+        std::map<std::pair<int,juce::String>,int> groupRows;
+        for (const auto& comp:project_->compChoices) {
+            const int track=project_->trackIds.indexOf(comp.track);
+            if (comp.comp.isEmpty() || !juce::isPositiveAndBelow(track,int(takeLanes_.size()))) continue;
+            auto& lanes=takeLanes_[size_t(track)];
+            const int row=groupRows[{track,comp.group}]++;
+            lanes.choices.push_back({comp,row});
+            lanes.rows=std::max(lanes.rows,row+1);
+        }
         visitArrangementRows(*project_, order, [&](const char*) { contentHeight += arrangementHeadingHeight; },
-            [&](size_t i) { contentHeight += partLyricHeight(i) + trackControls_[i]->size.height(); });
+            [&](size_t i) { contentHeight += partLyricHeight(i) + trackControls_[i]->size.height() + takeLanes_[i].rows*takeLaneHeight; });
         for (std::size_t i = 0; i < outputs; ++i) contentHeight += outputControls_[mixer_.routing().outputAt(i)].size.height();
         const auto viewportHeight = std::max(0, arrangement.getHeight());
         verticalScroll_.setRangeLimits(0, std::max(viewportHeight, contentHeight), juce::dontSendNotification);
@@ -8444,7 +8482,7 @@ void MainComponent::resized() {
             const int height = trackControls_[i]->size.height();
             y += partLyricHeight(i);
             trackRows_[i] = {arrangement.getX(), y, arrangement.getWidth(), height - TrackRowSize::grip};
-            y += height;
+            y += height + takeLanes_[i].rows*takeLaneHeight;
         });
         auto placeGrip = [this](TrackRowSize& size, juce::Rectangle<int> bounds) {
             bounds = rowOverlay_.getLocalArea(this, bounds);
@@ -8934,6 +8972,11 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                    arrangementHeadingHeight, juce::Justification::centredLeft);
         y += arrangementHeadingHeight;
     };
+    if (globalToolDropHighlight_) {
+        g.setColour(juce::Colour(0xffedbb75));
+        const auto top=rowOverlay_.getY()+timelineRowHeight();
+        g.drawRect(rowOverlay_.getBounds().withTop(top).withBottom(std::clamp(y,top,rowOverlay_.getBottom())),2);
+    }
     auto drawTrack = [&](std::size_t i) {
         if (project_) {
             if (i >= trackRows_.size()) return;
@@ -8962,8 +9005,23 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             }
             y = trackRows_[i].getY();
             rowHeight = trackRows_[i].getHeight();
+            const int takeHeight=i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight:0;
+            if (takeHeight) {
+                const int top=trackRows_[i].getBottom()+TrackRowSize::grip;
+                for (const auto& lane:takeLanes_[i].choices) {
+                    auto strip=area.withY(top+lane.row*takeLaneHeight).withHeight(takeLaneHeight);
+                    auto clip=clipBounds({1.+double(lane.choice.ticks.getStart())/project_->ticksPerBar,
+                                          1.+double(lane.choice.ticks.getEnd())/project_->ticksPerBar},strip).reduced(1);
+                    if (clip.isEmpty()) continue;
+                    g.setColour(lane.choice.active?juce::Colour(0xff305950):juce::Colour(0xff354451));
+                    g.fillRoundedRectangle(clip.toFloat(),3);
+                    g.setColour(juce::Colours::white);
+                    g.setFont(juce::FontOptions(13.f));
+                    g.drawText(lane.choice.label+(lane.choice.active?"  "+TRANS("Adopted"):juce::String{}),clip.reduced(5,0),juce::Justification::centredLeft);
+                }
+            }
             if (!trackRows_[i].intersects(g.getClipBounds())) {
-                y += trackControls_[i]->size.height();
+                y += trackControls_[i]->size.height()+takeHeight;
                 return;
             }
         }
@@ -9068,7 +9126,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                 g.drawRoundedRectangle(hit.toFloat().reduced(1.5f), 4.0f, 2.5f);
             }
         }
-        y += project_ ? trackControls_[i]->size.height() : laneHeight;
+        y += project_ ? trackControls_[i]->size.height()+(i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight:0) : laneHeight;
     };
     if (project_) {
         visitArrangementRows(*project_, displayedTrackOrder(), heading, drawTrack);

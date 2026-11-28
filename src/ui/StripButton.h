@@ -27,7 +27,8 @@ private:
             p.quadraticTo(18,12,11,12);p.lineTo(5,17);p.quadraticTo(1,18,2,14);
             p.lineTo(8,8);p.quadraticTo(6,4,10,2);p.closeSubPath();g.fillPath(p);
         } else if(kind==effects) {
-            g.drawRoundedRectangle(1,3,9,7,2,1.6f);g.drawRoundedRectangle(8,9,9,7,2,1.6f);
+            g.setFont(juce::FontOptions(15.f,juce::Font::bold));
+            g.drawFittedText("FX",0,0,18,18,juce::Justification::centred,1);
         } else if(kind==mix) {
             for(int i=0;i<3;++i){float x=float(3+6*i),y=float(4+(i*7)%10);g.drawLine(x,2,x,16,1.3f);g.fillRoundedRectangle(x-2,y-1,4,3,1);}
         } else {

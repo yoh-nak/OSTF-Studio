@@ -3,11 +3,14 @@
 #include <map>
 
 namespace ostfstudio::tools {
-// Each column represents notes in onset order. Notes at the same onset are ordered by pitch.
+// The time axis is shared by the bar ruler, velocity marks and hit testing.
 class VelocityGraph final : public juce::Component, public juce::SettableTooltipClient {
 public:
     std::function<void()> selectionChanged;
     juce::String beforeLabel,afterLabel,emptyLabel,orderLabel;
+    void setTimeline(const juce::var& snapshot) {
+        bars=snapshot["bars"]; from=snapshot["from"]; until=snapshot["until"];
+    }
     bool setNotes(const juce::var& input,bool retain=false) {
         auto old=retain && limited()?selectedNotes():juce::Array<juce::var>{};
         notes.clear(); values.clear(); selection={};
@@ -58,6 +61,34 @@ public:
             g.setColour(grey);g.drawText(juce::String(level),0,juce::roundToInt(y(level))-7,25,14,juce::Justification::centredRight);
             g.setColour(juce::Colour(0xff36505e));g.drawHorizontalLine(juce::roundToInt(y(level)),float(area.getX()),float(area.getRight()));
         }
+        if (until>from) {
+            const auto x=[&](double tick){return float(area.getX()+(tick-from)*area.getWidth()/double(until-from));};
+            float lastLabel=-100;
+            if (auto* grid=bars.getArray()) for (const auto& bar:*grid) {
+                const double at=bar["at"],end=bar["end"];
+                const int beats=std::clamp(int(bar["beats"]),1,64);
+                for (int beat=0;beat<beats;++beat) {
+                    const auto pos=x(at+(end-at)*beat/beats);
+                    if (pos<area.getX() || pos>=area.getRight() || (beat && (x(end)-x(at))/beats<10)) continue;
+                    g.setColour(beat?juce::Colour(0xff283f4a):juce::Colour(0xff597280));
+                    g.drawVerticalLine(int(pos),float(area.getY()),float(area.getBottom()));
+                }
+                const float label=std::max(float(area.getX()),x(at));
+                if (label>=lastLabel+36) {
+                    g.setColour(grey);g.drawText(bar["bar"].toString(),int(label)+2,area.getBottom(),42,16,juce::Justification::centredLeft);
+                    lastLabel=label;
+                }
+            }
+            const auto marks=columns();
+            for (int i=0;i<notes.size();++i) {
+                const auto [start,width]=marks[size_t(i)];
+                const float alpha=limited() && !selection.contains(i)?.28f:1.f;
+                const float v=y(values[size_t(i)]);
+                g.setColour(green.withAlpha(.82f*alpha));g.fillRect(start,v,width,float(area.getBottom())-v);
+                g.setColour(grey.withAlpha(alpha));g.fillRect(start,y(int(notes[i]["velocity"])),width,2.f);
+            }
+            return;
+        }
         const int bins=std::min(notes.size(),std::max(1,area.getWidth()/3));
         const float width=float(area.getWidth())/bins;
         for (int col=0;col<bins;++col) {
@@ -71,6 +102,18 @@ public:
         }
     }
     void mouseDown(const juce::MouseEvent& e) override {
+        if (!notes.isEmpty() && until>from && e.y>=plot().getBottom() && e.x>=plot().getX() && e.x<plot().getRight()) {
+            const auto tick=from+(until-from)*(e.x-plot().getX())/std::max(1,plot().getWidth());
+            if (auto* grid=bars.getArray()) for (const auto& bar:*grid) {
+                const juce::int64 a=bar["at"],b=bar["end"];
+                if (tick<a || tick>=b) continue;
+                const auto byStart=[](const juce::var& n,juce::int64 t){return juce::int64(n["start"])<t;};
+                auto first=std::lower_bound(notes.begin(),notes.end(),a,byStart),last=std::lower_bound(first,notes.end(),b,byStart);
+                if (first!=last) {selection={int(first-notes.begin()),int(last-notes.begin())};if (selectionChanged) selectionChanged();}
+                break;
+            }
+            return;
+        }
         if (notes.isEmpty() || !plot().contains(e.getPosition())) return;
         anchor=indexAt(e.x); selectThrough(anchor);
     }
@@ -89,8 +132,29 @@ private:
     std::vector<int> values;
     juce::Range<int> selection;
     int anchor=-1;
-    juce::Rectangle<int> plot() const {return getLocalBounds().withTrimmedLeft(30).withTrimmedRight(8).withTrimmedTop(23).withTrimmedBottom(7);}
+    juce::var bars;
+    juce::int64 from=0,until=0;
+    std::vector<std::pair<float,float>> columns() const {
+        std::vector<std::pair<float,float>> result;
+        const auto r=plot();const double scale=r.getWidth()/double(until-from);
+        for (int i=0;i<notes.size();) {
+            const juce::int64 at=notes[i]["start"];
+            int end=i+1;
+            while (end<notes.size() && juce::int64(notes[end]["start"])==at) ++end;
+            const juce::int64 next=end<notes.size()?juce::int64(notes[end]["start"]):until;
+            const float w=float(std::min(24.*(end-i),std::max(1.,(next-at)*scale)))/(end-i);
+            for (int j=i;j<end;++j) result.emplace_back(float(r.getX()+(at-from)*scale)+(j-i)*w,std::max(1.f,w-1.f));
+            i=end;
+        }
+        return result;
+    }
+    juce::Rectangle<int> plot() const {return getLocalBounds().withTrimmedLeft(30).withTrimmedRight(8).withTrimmedTop(23).withTrimmedBottom(18);}
     int indexAt(int x) const {
+        if (until>from) {
+            auto marks=columns();
+            auto it=std::upper_bound(marks.begin(),marks.end(),float(x),[](float pos,const auto& mark){return pos<mark.first;});
+            return std::max(0,int(it-marks.begin())-1);
+        }
         const auto r=plot();
         return juce::jlimit(0,notes.size()-1,int(int64_t(x-r.getX())*notes.size()/std::max(1,r.getWidth())));
     }

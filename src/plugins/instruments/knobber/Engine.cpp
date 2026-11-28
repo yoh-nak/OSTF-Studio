@@ -624,8 +624,36 @@ Stereo Voice::process(double samplerate, const Parameters &p, const Note &note) 
         ssedgeL = (sswideL - ssl) * sw * (ssb * 0.32 + jpedge * 0.25) * modelamp;
         ssedgeR = (sswideR - ssr) * sw * (ssb * 0.32 + jpedge * 0.25) * modelamp;
     }
-    double preL = leftDc(mainpre + ssideL + ssedgeL);
-    double preR = rightDc(mainpre + ssideR + ssedgeR);
+    Stereo strings{};
+#if OSTF_KNOBBER_PAD
+    if (p.str_mix > 0.001) {
+        const double ensemble = clamp(p.ensemble * .01, 0, 1);
+        const double body = clamp(p.str_body * .01, 0, 1);
+        const double mod = sin(2 * pi * ensemblePhase) * ensemble * .11;
+        ensemblePhase = wrap(ensemblePhase + (.20 + ensemble * .16) / sr, 0, 1);
+        const double noiseCoef = 1 - exp(-2 * pi * min(900 + body * 2400, sr * .22) / sr);
+        const double filterCoef = 1 - exp(-2 * pi * clamp(6800 - body * 3600 + bf * 1.8, 900, min(10000, sr * .30)) / sr);
+        for (int ch = 0; ch < 2; ++ch) {
+            const double sign = ch == 0 ? 1 : -1;
+            auto& phases = stringPhase[ch];
+            const double d1 = clamp(bf * pow(2, sign * (mod - .030) / 12) / sr, .0000001, .45);
+            const double d2 = clamp(bf * pow(2, sign * (.085 - mod) / 12) / sr, .0000001, .45);
+            const double weight = .42 + .34 * ensemble;
+            const double pw = .46 + .06 * body;
+            const double raw = (vosc(phases[0], d1, .52 + .10 * body, pw) + weight * vosc(phases[1], d2, .60, pw)) / (1 + weight);
+            stringNoise[ch] += (sign * ncol - stringNoise[ch]) * noiseCoef;
+            const double bow = stringNoise[ch] * clamp(p.bow_noise * .01, 0, 1) * (.018 + .030 * vm);
+            stringBody[ch] += (raw + bow - stringBody[ch]) * filterCoef;
+            const double signal = stringBody[ch] + sin(2 * pi * phases[0]) * (.10 + body * .24) + bow * .35;
+            if (note.knote >= p.str_low_note && note.knote <= max(p.str_low_note, p.str_high_note))
+                (ch == 0 ? strings.left : strings.right) = tanh(signal * (1.10 + body * .55)) * p.str_mix * .0042 * modelamp;
+            phases[0] = wrap(phases[0] + d1, 0, 1);
+            phases[1] = wrap(phases[1] + d2, 0, 1);
+        }
+    }
+#endif
+    double preL = leftDc(mainpre + ssideL + ssedgeL + strings.left);
+    double preR = rightDc(mainpre + ssideR + ssedgeR + strings.right);
     double eqc1 = 1 - exp(-2 * pi * 180 / sr);
     double eqc2 = 1 - exp(-2 * pi * 900 / sr);
     double eqc3 = 1 - exp(-2 * pi * min(4200, sr * 0.20) / sr);

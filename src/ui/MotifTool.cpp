@@ -36,14 +36,14 @@ juce::var MainComponent::motifToolRequest(const juce::String& owner,const juce::
         return toolObject({{"source",s.source},{"idea",s.idea},{"label",s.label},{"span",s.footprint.getLength()},{"ppq",project_->ppq},
                            {"destination",cursorTarget()},
                            {"pending",bool(s.pending)},{"message",s.error},{"connected",bool(activeAi_)},
-                           {"canFork",project_->supportsScoreTakes() && project_->takes(track).count==1}});
+                           {"canFork",!s.hasLinkedLyrics && project_->supportsScoreTakes() && project_->takes(track).count==1}});
     };
     if (action=="capture") {
         if (selectedTrack_!=track || !pianoGrid_.editable || pianoGrid_.selection.isEmpty())
             return fail(TRANS("Select notes on the owning track."));
         MotifSession next;
         for (const auto& note:pianoGrid_.notes) if (pianoGrid_.selection.contains(note.id) && pianoGrid_.acceptsOnset(note.startTick)) {
-            if (note.fixedTrigger || project_->vocalNotes.contains(note.id)) return fail(TRANS("Select unlinked pitched notes."));
+            if (note.fixedTrigger) return fail(TRANS("Select a pitched MIDI track."));
             next.originals.push_back(note);
         }
         if (next.originals.empty() || next.originals.size()>96) return fail(TRANS("Select 1 to 96 notes."));
@@ -67,6 +67,10 @@ juce::var MainComponent::motifToolRequest(const juce::String& owner,const juce::
         const auto score=juce::JSON::parse(project_->sourceScore.toString());
         const auto trackClips=score["tracks"][index]["clips"];
         if (auto* list=trackClips.getArray()) for (const auto& clip:*list) if (clips.count(clip["id"].toString())) {
+            const auto clipNotes=clip["notes"];
+            if (auto* events=clipNotes.getArray()) for (const auto& event:*events)
+                next.hasLinkedLyrics |= project_->vocalNotes.contains(event["id"].toString());
+            next.hasLinkedLyrics |= clip.hasProperty("vocalPerformances");
             const juce::int64 at=clip["start"],len=clip["duration"];
             next.clipBounds.emplace(clip["id"].toString(),juce::Range<juce::int64>{at,at+len});
             next.copyRange=next.copyRange.getUnionWith({at,at+len});
@@ -96,6 +100,8 @@ juce::var MainComponent::motifToolRequest(const juce::String& owner,const juce::
         }
         if (!tools::validMotif(source,int(next.originals.size()),next.footprint.getLength())) return fail(TRANS("Invalid note edit."));
         next.source=source;
+        if (next.hasLinkedLyrics)
+            next.error=juce::translate("Linked lyrics: audition the variation or place its MIDI notes in a gap.");
         next.label=juce::String::fromUTF8(project_->trackLanes[track].label)+"  /  "+takeLabel+"  /  "+TRANS("Bar")+" "+juce::String(project_->measureNumber(first.startTick));
         next.generation=projectGeneration_;next.revision=historyRevision_;next.historyCursor=noteHistoryCursor_;
         cellPlayers_.erase(player);s=std::move(next);return state();

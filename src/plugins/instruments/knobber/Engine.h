@@ -4,6 +4,9 @@
 
 namespace knobber {
 struct Parameters {
+#if OSTF_KNOBBER_PAD
+    double str_mix = 0, bow_noise = 18, str_body = 55, ensemble = 40;
+#endif
     double sustain = 0;
     double mono_mode = 1;
     double porta_on = 1;
@@ -151,6 +154,11 @@ struct Note {
     double ktimbre = 0.5;
 };
 struct Voice {
+#if OSTF_KNOBBER_PAD
+    double ensemblePhase = 0.13;
+    double stringPhase[2][2]{{0.17, 0.39}, {0.61, 0.87}};
+    double stringNoise[2]{}, stringBody[2]{};
+#endif
     Stereo process(double samplerate, const Parameters &p, const Note &note);
     double ph1 = 0;
     double ph2 = 0.33;

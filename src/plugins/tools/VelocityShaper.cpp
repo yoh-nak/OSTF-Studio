@@ -217,6 +217,7 @@ private:
     std::array<float,std::size(controls)+4> lastParameters{};
     void timerCallback() override {
         if (section) {
+            section->pollPhrase();
             if (section->pianoSelection() && proc.host.selection) {
                 Steinberg::uint64 token=0;
                 proc.host.selection(proc.host.context,&token);

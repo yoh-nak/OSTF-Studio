@@ -146,6 +146,8 @@ private:
     int getArrangementHeight(int workspaceHeight) const;
     void refreshTimelineLanes();
     std::optional<ostfstudio::TimelineLane> globalLaneAt(juce::Point<int>) const;
+    bool globalToolDropAt(juce::Point<int>) const;
+    bool globalToolDropHighlight_=false;
     juce::int64 arrangementTickAt(int x, bool endBoundary = false) const;
     void globalCommand(int command);
     void editGlobalBoundary(bool split);
@@ -668,6 +670,10 @@ private:
     unsigned timelineLaneMask_ = 0x3ff;
     std::vector<ostfstudio::ArrangementLane> displayedGlobalLanes_;
     std::vector<juce::Rectangle<int>> trackRows_;
+    struct TakeLane { ostfstudio::ScoreCompChoice choice; int row; };
+    struct TakeLaneLayout { std::vector<TakeLane> choices; int rows=0; };
+    std::vector<TakeLaneLayout> takeLanes_;
+    static constexpr int takeLaneHeight=22;
     juce::AudioPluginFormatManager pluginFormats_;
     std::unique_ptr<PluginBrowser> pluginBrowser_;
     std::vector<std::unique_ptr<TrackControls>> trackControls_;

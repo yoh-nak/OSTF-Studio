@@ -26,5 +26,6 @@
   {"type":"NoteSplit","name":"OSTF Note Split","code":"Ons1","installerGroup":"composition","requiresStudio":true},
   {"type":"GuitarVoicer","name":"OSTF Guitar Voicer","code":"Ogv1","installerGroup":"composition","requiresStudio":true},
   {"type":"InstrumentRack","name":"OSTF Instrument Rack","code":"Oir1"},
-  {"type":"SuperKnobberLead","name":"SUPER KNOBBER LEAD","code":"Skl1"}
+  {"type":"SuperKnobberLead","name":"SUPER KNOBBER LEAD","code":"Skl1"},
+  {"type":"SuperKnobberPad","name":"SUPER KNOBBER PAD","code":"Skp1"}
 ]

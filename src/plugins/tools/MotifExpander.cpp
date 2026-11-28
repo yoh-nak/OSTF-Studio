@@ -93,7 +93,7 @@ private:
     juce::Slider similarity;juce::TextButton capture,local,ai,original,listen,stop,fork,place;juce::Rectangle<int> chart;
     juce::var send(const juce::var& req) {
         juce::var r;if (proc.host.request) proc.host.request(proc.host.context,juce::JSON::toString(req,true).toRawUTF8(),&r,
-            [](void* ptr,const char* json){*static_cast<juce::var*>(ptr)=juce::JSON::parse(json);});
+            [](void* ptr,const char* json){*static_cast<juce::var*>(ptr)=juce::JSON::parse(juce::String::fromUTF8(json));});
         return r;
     }
     void persist() {proc.settings.replace(toolObject({{"mode",mode},{"similarity",int(similarity.getValue())}}));send(toolObject({{"action","settingsChanged"}}));}

@@ -31,7 +31,8 @@ static State::ParameterLayout makeLayout() {
 }
 Lead::Lead()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      state(*this, nullptr, "SuperKnobberLead", makeLayout()) {
+      state(*this, nullptr, juce::String(JucePlugin_Name).removeCharacters(" ").equalsIgnoreCase("SuperKnobberPad")
+                               ? "SuperKnobberPad" : "SuperKnobberLead", makeLayout()) {
     for (size_t i = 0; i < values.size(); ++i)
         values[i] = state.getRawParameterValue(controls[i].id);
     mpeValue = state.getRawParameterValue("mpe");
