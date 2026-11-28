@@ -3041,7 +3041,7 @@ juce::Result OstfpPreview::editController(std::size_t track, const MidiControl& 
         }
         auto dest = source;
         if (!dest.isObject() || tick < integer(dest["start"]) || tick >= integer(dest["start"]) + integer(dest["duration"]))
-            dest = editableClip(clips, tick, ticksPerBar, playbackEndTick());
+            dest = editableClip(clips, tick, ticksPerBar, playbackEndTick(), true);
         event.getDynamicObject()->setProperty("start", tick - integer(dest["start"]));
         event.getDynamicObject()->setProperty(key.type == "programChange" ? "program" : key.type == "pitchBend" ? "value14" : "value", *value);
         auto events = arrayProperty(dest, "midiEvents");

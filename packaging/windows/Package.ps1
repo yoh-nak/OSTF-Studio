@@ -27,7 +27,7 @@ $stage = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath(
 $pluginSetup = Join-Path $stage 'OSTF-Studio-VST3-Setup.exe'
 $migrationList = Join-Path $stage 'migrate.iss'
 try {
-    & $Python (Join-Path $PSScriptRoot '../plugin_choices.py') $stage
+    & $Python (Join-Path $PSScriptRoot '../plugin_choices.py') $stage $GmBundle $EffectsDir
     if ($LASTEXITCODE -ne 0) { throw 'Cannot generate plug-in choices' }
     $catalog = Get-Content -LiteralPath (Join-Path $stage 'plugins.json') -Raw | ConvertFrom-Json
     $fxBundles = @(foreach ($effect in $catalog) {
@@ -54,14 +54,14 @@ try {
         "if Pos(',$($plugin.code),', ',' + InstalledSelection + ',') > 0 then MigrateBundle('$legacy', '$name', '$cid');"
     }
     Set-Content -LiteralPath $migrationList -Value $migration -Encoding ascii
-    & $InnoCompiler "/DAppVersion=$AppVersion" "/DBinaryVersion=$BinaryVersion" "/DOutputDir=$stage" "/DGmBundle=$GmBundle" "/DEffectsDir=$EffectsDir" "/DHelperComponents=$stage/helper.iss" "/DPluginFiles=$stage/files.iss" (Join-Path $PSScriptRoot 'StudioVST3.iss')
+    & $InnoCompiler "/DAppVersion=$AppVersion" "/DBinaryVersion=$BinaryVersion" "/DOutputDir=$stage" "/DGmBundle=$GmBundle" "/DEffectsDir=$EffectsDir" "/DReceiptDir=$stage" "/DHelperComponents=$stage/helper.iss" "/DPluginFiles=$stage/files.iss" (Join-Path $PSScriptRoot 'StudioVST3.iss')
     if ($LASTEXITCODE -ne 0) { throw "VST3 installer build failed: $LASTEXITCODE" }
     $nameArgs = @()
     if ($ForDAW) { $nameArgs += '/DDawFilename' }
     & $InnoCompiler @nameArgs "/DAppVersion=$AppVersion" "/DBinaryVersion=$BinaryVersion" "/DAppExe=$AppExe" "/DOutputDir=$OutputDir" "/DPluginSetup=$pluginSetup" "/DMigrationList=$migrationList" "/DGmLicense=$GmLicense" "/DLicenses=$Licenses" "/DPluginComponents=$stage/components.iss" "/DStudioDependency=$stage/studio-dependency.iss" "/DPluginSelection=$stage/selection.iss" "/DGroupLabels=$stage/groups.iss" $installer
     if ($LASTEXITCODE -ne 0) { throw "Application installer build failed: $LASTEXITCODE" }
 } finally {
-    foreach ($temporary in @($migrationList, $pluginSetup) + @('components.iss','helper.iss','files.iss','selection.iss','studio-dependency.iss','groups.iss','plugins.json' | ForEach-Object { Join-Path $stage $_ })) {
+    foreach ($temporary in @($migrationList, $pluginSetup) + @(Get-ChildItem -LiteralPath $stage -Filter '*.lst' -File | Select-Object -ExpandProperty FullName) + @('components.iss','helper.iss','files.iss','selection.iss','studio-dependency.iss','groups.iss','plugins.json','maintenance.iss','receipts.iss','receipt-cleanup.iss' | ForEach-Object { Join-Path $stage $_ })) {
         if (Test-Path -LiteralPath $temporary -PathType Leaf) { Remove-Item -LiteralPath $temporary }
     }
     [IO.Directory]::Delete($stage)

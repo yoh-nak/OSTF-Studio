@@ -43,6 +43,8 @@ The Windows alpha enables ASIO under the GPLv3 SDK option and also supports WASA
 
 Windows packages currently have no Authenticode signing configured or verified. Validate the installer and portable executable on Windows independently of compilation and archive verification.
 
+The Windows development Setup also caches the elevated plug-in pack under its machine installation directory. **Programs and Features → OSTF Studio VST3 Plug-ins → Change** reopens this copy. In this window, clearing a checked device removes its recorded files. Normal Setup and unattended /COMPONENTS installations remain additive. The manager retains previous selections as individual component receipts. Test both an upgrade from the previous installer and a remove/reinstall cycle with a locked plug-in and a foreign preset using tests/plugin_maintenance.py.
+
 ## macOS signing and notarization
 
 Run **Install OSTF Studio and VST3.pkg** in the DMG. The customization page lets the user choose which VST3s to install in `/Library/Audio/Plug-Ins/VST3`. The application goes in `/Applications`. Dragging the app to Applications is also available. To build a native DMG, use `python3 packaging/macos_package.py <numeric-version> --arch arm64` or `--arch x86_64` on the matching Mac runner. The packaging workflow checks the selection of Scale Editor with its required Studio application and then installs all plug-ins and verifies the installed native binaries with lipo.

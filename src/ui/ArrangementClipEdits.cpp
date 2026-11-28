@@ -81,6 +81,22 @@ void MainComponent::insertTimelineBars(Tick tick,int count) {
     markSessionEdited(); finishNoteEdit(playing);
 }
 
+void MainComponent::moveDraggedClip(const ClipHit& grabbed, size_t destination, Tick tick) {
+    if (bounceClipIds_.size() > 1) {
+        const auto selected = bounceClipSelection(grabbed);
+        if (selected.size() > 1) {
+            if (destination != grabbed.track) {
+                statusLabel_.setText(TRANS("Drag horizontally to move the selected clips on their tracks."), juce::dontSendNotification);
+                return;
+            }
+            const auto first = std::min_element(selected.begin(), selected.end(),
+                [](const auto& a, const auto& b) { return a.start < b.start; });
+            tick = std::max<Tick>(0, tick - (grabbed.start - first->start));
+        }
+    }
+    clipCommand(ClipOp::move, grabbed, destination, tick);
+}
+
 void MainComponent::clipCommand(ClipOp op, std::optional<ClipHit> hit, size_t destination, Tick tick) {
     if (!project_ || recordTrack_ || destination >= project_->sourceTrackCount() || (op != ClipOp::copy && chordReviewBlocksSwitch())) return;
     auto fail = [this](const juce::String& error) { statusLabel_.setText(juce::translate(error), juce::dontSendNotification); };

@@ -146,7 +146,7 @@ constexpr int demoMenuBase = 300;
 constexpr struct { const char* title; const char* resource; bool showOpeningTakes = false; } gallery[] {
     {"Neon Platforms (City Pop)", "neonplatforms_ostfp"},
     {"Blue Hour Waltz (Jazz Waltz)", "bluehourwaltz_ostfp"},
-    {"Blue Hour Waltz (Shared GM)", "bluehourwaltzsharedgm_ostfp"},
+    {"Blue Hour Waltz (Shared GM / CC Expression)", "bluehourwaltzsharedgm_ostfp"},
     {"Relay Circuit (Techno)", "relaycircuit_ostfp"},
     {"Paper Lantern Replies (R&B / Japanese vocals)", "paperlanternreplies_ostfp", true},
     {"Offset Bridges (Progressive)", "offsetbridges_ostfp"},
@@ -3174,6 +3174,8 @@ void MainComponent::showShortcutList() {
         {"Shift during note drag", "Temporarily disable snap"},
         {"Shift-click / drag empty grid", "Select multiple notes"}, {"Alt / Option + drag", "Copy notes"},
         {"Drag a velocity handle", "Adjust note velocity"}, {"Ctrl / Cmd + drag vertically", "Adjust note velocity"}, {"Delete / Backspace", "Delete selected notes"},
+        {"Ctrl / Cmd + D (piano roll)", "Repeat the selected phrase"},
+        {"Shift-click a take lane", "Adopt this take"},
         {"Arrow keys / Shift + Up or Down", "Nudge / transpose by an octave"},
         {"Ctrl / Cmd + Z / Shift + Z", "Undo / redo note edits"}, {"Wheel over piano grid", "Scroll pitches"}
     };
@@ -3661,7 +3663,18 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     const auto takeTrack = takeDemo && opening != project_->compChoices.end() ? project_->trackIds.indexOf(opening->track) : -1;
     const auto first = std::find_if(project_->pitchedNotes.begin(), project_->pitchedNotes.end(),
                                     [](const auto& notes) { return !notes.empty(); });
-    if (takeTrack >= 0) {
+    const int expressionTrack = !hostState.isValid() && demoName.equalsIgnoreCase("blue-hour-waltz-shared-gm")
+        ? project_->trackIds.indexOf("keys") : -1;
+    if (expressionTrack >= 0 && workspaceMode_ == WorkspaceMode::arrangement) {
+        selectTrack(size_t(expressionTrack));
+        const auto& curves = project_->performanceCurves[size_t(expressionTrack)];
+        for (const auto& curve : curves) {
+            if (curve.enabled && curve.control.type == "controlChange" && curve.control.number == 11) {
+                openRecordedController(size_t(expressionTrack), curve.label);
+                break;
+            }
+        }
+    } else if (takeTrack >= 0) {
         selectTrack(size_t(takeTrack));
         if (workspaceMode_ == WorkspaceMode::arrangement && size_t(takeTrack) < trackRows_.size()) {
             const auto row = trackRows_[size_t(takeTrack)];
@@ -6618,6 +6631,22 @@ void MainComponent::adoptTakes(const std::vector<ostfstudio::TakeSelection>& cho
     if(result.failed()) statusLabel_.setText(result.getErrorMessage(),juce::dontSendNotification);
 }
 
+void MainComponent::changeScoreTake(size_t track, juce::Range<juce::int64> range, const ostfstudio::ScoreCompChoice* choice) {
+    if (!project_ || recordTrack_ || !pendingReview_.empty() || (choice && choice->active)) return;
+    const bool restart = transportActive_ && !livePerformanceActive_;
+    if (restart) stopTransport();
+    juce::MemoryBlock before;
+    auto result = choice ? project_->selectScoreComp(*choice, before) : project_->addScoreTake(track, range, before);
+    if (result.wasOk()) {
+        if (choice) auditionComps_.erase(choice->group);
+        rememberScoreEdit(std::move(before), choice ? "Select comp" : "Add section take");
+        refreshTrackTheory(track);
+        if (transportActive_ && livePerformanceActive_) result = publishLiveNotes();
+        finishNoteEdit(restart);
+    } else if (restart) startTransport(false);
+    if (result.failed()) statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification);
+}
+
 void MainComponent::showTakes(size_t track,juce::Range<juce::int64> range,juce::Component* anchor) {
     if(!project_ || track>=project_->sourceTrackCount() || project_->trackKinds[track]==ostfstudio::TrackKind::audio
        || range.isEmpty() || recordTrack_ || !pendingReview_.empty()) return;
@@ -6674,15 +6703,7 @@ void MainComponent::showTakes(size_t track,juce::Range<juce::int64> range,juce::
             return;
         }
         if (id==4 || (id>4000 && id<=4000+int(comps.size()))) {
-            juce::MemoryBlock before;
-            auto result=id==4 ? p.addScoreTake(track,range,before) : p.selectScoreComp(comps[size_t(id-4001)],before);
-            if (result.wasOk()) {
-                if (id != 4) m.auditionComps_.erase(comps[size_t(id-4001)].group);
-                m.rememberScoreEdit(std::move(before),id==4 ? "Add section take" : "Select comp"); m.refreshTrackTheory(track);
-                if(m.transportActive_ && m.livePerformanceActive_) result=m.publishLiveNotes();
-                m.finishNoteEdit(false);
-            }
-            if(result.failed()) m.statusLabel_.setText(result.getErrorMessage(),juce::dontSendNotification);
+            m.changeScoreTake(track, range, id == 4 ? nullptr : &comps[size_t(id-4001)]);
             return;
         }
         auto key=std::make_pair(p.trackIds[int(track)],range.getStart());
@@ -7059,6 +7080,16 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
     pendingMidiDrag_.reset();
     const bool wasLaneEditor = selectedGlobal_ && (selectedGlobal_ == TimelineLane::tempo || GlobalLaneEditor::supports(*selectedGlobal_));
     if (!rowOverlay_.isVisible() || !rowOverlay_.getBounds().contains(event.getPosition())) return;
+    if (event.mods.isLeftButtonDown() && event.y >= rowOverlay_.getY() + timelineRowHeight()) {
+        for (size_t i = 0; i < automationLanes_.size() && i < trackRows_.size(); ++i) {
+            if (trackRows_[i].isEmpty()) continue;
+            const int offset = event.y - trackRows_[i].getBottom() - TrackRowSize::grip - takeLanes_[i].rows * takeLaneHeight;
+            if (offset >= 0 && offset < automationHeight(i)) {
+                openRecordedController(i, project_->performanceCurves[i][automationLanes_[i][size_t(offset / automationLaneHeight)]].label);
+                return;
+            }
+        }
+    }
     if (event.y >= rowOverlay_.getY()+timelineRowHeight() && event.x >= rowOverlay_.getX()+trackHeaderWidth) {
         for (size_t i=0;i<takeLanes_.size() && i<trackRows_.size();++i) {
             if (trackRows_[i].isEmpty()) continue;
@@ -7066,9 +7097,12 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
             if (offset<0 || offset>=takeLanes_[i].rows*takeLaneHeight) continue;
             const auto tick=arrangementTickAt(event.x);
             for (const auto& lane:takeLanes_[i].choices) if (lane.row==offset/takeLaneHeight && lane.choice.ticks.contains(tick)) {
-                const auto range=lane.choice.ticks;
+                const auto choice = lane.choice;
                 selectTrack(i);
-                showTakes(i,range,nullptr);
+                if (selectedTrack_ != i) return;
+                if (event.mods.isShiftDown() && event.mods.isLeftButtonDown())
+                    changeScoreTake(i, choice.ticks, &choice);
+                else showTakes(i,choice.ticks,nullptr);
                 return;
             }
             return;
@@ -7168,7 +7202,12 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
                 if (bounceTracks_.isEmpty() && anchor < project_->sourceTrackCount()) bounceTracks_.add(project_->trackIds[int(anchor)]);
                 if (event.mods.isShiftDown() && anchor < project_->sourceTrackCount()) {
                     bounceTracks_.clear();
-                    for (size_t j=std::min(anchor,i); j<=std::max(anchor,i); ++j) bounceTracks_.add(project_->trackIds[int(j)]);
+                    const auto order = displayedTrackOrder();
+                    const auto a = std::find(order.begin(), order.end(), anchor);
+                    const auto b = std::find(order.begin(), order.end(), i);
+                    if (a != order.end() && b != order.end())
+                        for (auto it = std::min(a,b); it <= std::max(a,b); ++it)
+                            if (*it < project_->sourceTrackCount()) bounceTracks_.add(project_->trackIds[int(*it)]);
                 } else {
                     auto id=project_->trackIds[int(i)];
                     if (bounceTracks_.contains(id)) bounceTracks_.removeString(id);
@@ -7191,13 +7230,16 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
                 }
                 return;
             }
-            bounceTracks_.clear(); bounceClipIds_.clear();
+            bounceTracks_.clear();
+            const auto timeline = trackRows_[i].withTrimmedLeft(trackHeaderWidth);
+            auto hit = timeline.contains(event.getPosition()) ? clipAt(i, arrangementTickAt(event.x)) : std::nullopt;
+            if (!hit || !bounceClipIds_.contains({project_->trackIds[int(i)], hit->id}))
+                bounceClipIds_.clear();
             if (event.mods.isLeftButtonDown() && trackRows_[i].withWidth(trackNameWidth).contains(event.getPosition())
                 && canExportTrack(i))
                 pendingMidiDrag_ = i;
             selectTrack(i);
             if (selectedTrack_ != i) { pendingMidiDrag_.reset(); return; }
-            const auto timeline = trackRows_[i].withTrimmedLeft(trackHeaderWidth);
             const auto bar = project_->bars.firstBar + double(arrangementTickAt(event.x)) / project_->ticksPerBar;
             if (event.mods.isLeftButtonDown() && timeline.contains(event.getPosition())) {
                 arrangementClipFocus_ = true;
@@ -7216,7 +7258,6 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
             if (event.mods.isLeftButtonDown() && timeline.contains(event.getPosition()) &&
                 beginMidiResize(i, bar, (horizontalRange().end - horizontalRange().start) * 7 / std::max(1, timeline.getWidth()))) return;
             selectEditorClip(timeline.contains(event.getPosition()) ? clipLane_.at(bar) : std::nullopt, false);
-            auto hit = timeline.contains(event.getPosition()) ? clipAt(i, arrangementTickAt(event.x)) : std::nullopt;
             if (hit && !hit->audio && !recordTrack_ && event.mods.isLeftButtonDown()) {
                 draggingMidi_ = hit;
                 midiGrabOffset_ = arrangementTickAt(event.x) - hit->start;
@@ -7296,7 +7337,8 @@ void MainComponent::mouseDrag(const juce::MouseEvent& event) {
     if (draggingMidi_) {
         const auto track = pluginDropTrack(event.getPosition());
         dragPreview_.reset();
-        if (track && project_->trackKinds[*track] == project_->trackKinds[draggingMidi_->track]) {
+        if (track && (bounceClipIds_.size() < 2 || *track == draggingMidi_->track)
+            && project_->trackKinds[*track] == project_->trackKinds[draggingMidi_->track]) {
             const auto start = std::max<juce::int64>(0, arrangementTickAt(event.x, true) - midiGrabOffset_);
             dragPreview_ = ClipHit{*track, draggingMidi_->id, start, start + draggingMidi_->end - draggingMidi_->start, false};
         }
@@ -7363,7 +7405,7 @@ void MainComponent::mouseUp(const juce::MouseEvent& event) {
         draggingMidi_.reset();
         auto destination = pluginDropTrack(event.getPosition());
         if (destination && event.mouseWasDraggedSinceMouseDown())
-            clipCommand(ClipOp::move, moving, *destination, std::max<juce::int64>(0, arrangementTickAt(event.x, true) - midiGrabOffset_));
+            moveDraggedClip(moving, *destination, std::max<juce::int64>(0, arrangementTickAt(event.x, true) - midiGrabOffset_));
         repaint();
         return;
     }
@@ -7373,7 +7415,9 @@ void MainComponent::mouseUp(const juce::MouseEvent& event) {
     if (!clip || recordTrack_ || !event.mouseWasDraggedSinceMouseDown()) return;
     const auto destination = pluginDropTrack(event.getPosition());
     if (movingAudio_) {
-        if (destination) clipCommand(ClipOp::move, clipAt(clip->track, clip->startTick), *destination, previewAudioStart_);
+        if (destination)
+            if (const auto hit = clipAt(clip->track, clip->startTick))
+                moveDraggedClip(*hit, *destination, previewAudioStart_);
         repaint();
         return;
     }
@@ -7942,6 +7986,24 @@ void MainComponent::updateDrumLoop() {
     if (!range.isEmpty() && !range.contains(transport_.positionTick())) transport_.seekToTick(range.getStart());
 }
 
+int MainComponent::automationHeight(size_t track) const {
+    return track < automationLanes_.size() ? int(automationLanes_[track].size()) * automationLaneHeight : 0;
+}
+
+void MainComponent::openRecordedController(size_t track, juce::String label) {
+    if (recordTrack_ || chordReviewBlocksSwitch()) return;
+    if (track < project_->drumNotes.size() && !project_->drumNotes[track].empty())
+        drumMode_.setSelectedId(1, juce::dontSendNotification);
+    selectTrack(track);
+    const int index = performanceLaneNames_.indexOf(label);
+    if (index < 0 || selectedTrack_ != track) return;
+    performanceLane_.setSelectedId(index + 1, juce::sendNotificationSync);
+    if (track < trackRows_.size() && !trackRows_[track].isEmpty()) {
+        const auto row = trackRows_[track];
+        revealRow(row.withHeight(row.getHeight() + TrackRowSize::grip + takeLanes_[track].rows * takeLaneHeight + automationHeight(track)));
+    }
+}
+
 void MainComponent::refreshControllerLane() {
     auto& lane = controllerEditor_;
     lane.cancel();
@@ -7977,7 +8039,7 @@ void MainComponent::refreshControllerLane() {
         lane.bipolar = lane.maximum == 16383;
         lane.linear = false;
         for (const auto& c : project_->performanceCurves[*selectedTrack_])
-            if (c.label == label) lane.points.insert(lane.points.end(), c.points.begin(), c.points.end());
+            if (c.enabled && c.label == label) lane.points.insert(lane.points.end(), c.points.begin(), c.points.end());
         std::stable_sort(lane.points.begin(), lane.points.end(),
                          [](const auto& a, const auto& b) { return a.tick < b.tick; });
     }
@@ -8464,6 +8526,13 @@ void MainComponent::resized() {
         const int globalHeight = timelineRowHeight() + (theoryVisible_ ? (2 * timelineRowHeight()) : 0) + static_cast<int>(view.globalLanes.size())
             * groupDefaults_[static_cast<std::size_t>(HeightGroup::lanes)];
         int contentHeight = globalHeight + (outputs ? arrangementHeadingHeight : 0);
+        automationLanes_.assign(trackControls_.size(), {});
+        for (size_t i = 0; i < std::min(automationLanes_.size(), project_->performanceCurves.size()); ++i) {
+            const auto& curves = project_->performanceCurves[i];
+            for (size_t j = 0; j < curves.size(); ++j)
+                if (curves[j].enabled && curves[j].control.type == "controlChange" && curves[j].points.size() > 1)
+                    automationLanes_[i].push_back(j);
+        }
         takeLanes_.assign(trackControls_.size(), {});
         std::map<std::pair<int,juce::String>,int> groupRows;
         for (const auto& comp:project_->compChoices) {
@@ -8475,7 +8544,7 @@ void MainComponent::resized() {
             lanes.rows=std::max(lanes.rows,row+1);
         }
         visitArrangementRows(*project_, order, [&](const char*) { contentHeight += arrangementHeadingHeight; },
-            [&](size_t i) { contentHeight += partLyricHeight(i) + trackControls_[i]->size.height() + takeLanes_[i].rows*takeLaneHeight; });
+            [&](size_t i) { contentHeight += partLyricHeight(i) + trackControls_[i]->size.height() + takeLanes_[i].rows*takeLaneHeight + automationHeight(i); });
         for (std::size_t i = 0; i < outputs; ++i) contentHeight += outputControls_[mixer_.routing().outputAt(i)].size.height();
         const auto viewportHeight = std::max(0, arrangement.getHeight());
         verticalScroll_.setRangeLimits(0, std::max(viewportHeight, contentHeight), juce::dontSendNotification);
@@ -8525,7 +8594,7 @@ void MainComponent::resized() {
             const int height = trackControls_[i]->size.height();
             y += partLyricHeight(i);
             trackRows_[i] = {arrangement.getX(), y, arrangement.getWidth(), height - TrackRowSize::grip};
-            y += height + takeLanes_[i].rows*takeLaneHeight;
+            y += height + takeLanes_[i].rows*takeLaneHeight + automationHeight(i);
         });
         auto placeGrip = [this](TrackRowSize& size, juce::Rectangle<int> bounds) {
             bounds = rowOverlay_.getLocalArea(this, bounds);
@@ -8684,7 +8753,7 @@ void MainComponent::layoutPianoPanel(juce::Rectangle<int> editor, int inlineRevi
     const int header = workspaceMode_ == WorkspaceMode::live ? std::clamp(editor.getWidth()/3,52,trackHeaderWidth) : trackHeaderWidth;
     const PianoLayout pianoLayout(editor.withTrimmedTop(30 + clipHeight), header, verticalScroll_.isVisible(),
                                   !pendingReview_.empty() || (pitchedSelection() && pianoColours_.getSelectedId() != plainNotes),
-                                  parameterFraction_, drumSteps_.isVisible() ? DrumSteps::labelWidth : 52,inlineReview,vocalLane_.isVisible());
+                                  controllerLaneFraction(), drumSteps_.isVisible() ? DrumSteps::labelWidth : 52,inlineReview,vocalLane_.isVisible());
     vocalLane_.gridX = pianoLayout.grid.getX() - pianoLayout.vocals.getX();
     vocalLane_.setBounds(pianoLayout.vocals);
     vocalLane_.resized();
@@ -9049,6 +9118,41 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             y = trackRows_[i].getY();
             rowHeight = trackRows_[i].getHeight();
             const int takeHeight=i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight:0;
+            if (automationHeight(i) > 0) {
+                int top = trackRows_[i].getBottom() + TrackRowSize::grip + takeHeight;
+                for (const auto index : automationLanes_[i]) {
+                    const auto& curve = project_->performanceCurves[i][index];
+                    const auto lane = area.withY(top).withHeight(automationLaneHeight - 1);
+                    const auto caption = labels.withY(top).withHeight(lane.getHeight());
+                    top += automationLaneHeight;
+                    if (lane.getBottom() < g.getClipBounds().getY() || lane.getY() >= g.getClipBounds().getBottom()) continue;
+                    g.setColour(juce::Colour(0xff1c343b));
+                    g.fillRect(caption); g.fillRect(lane);
+                    g.setColour(juce::Colour(0xff91e3cf));
+                    g.setFont(juce::FontOptions(13.f));
+                    g.drawText(curve.label + (curve.control.number == 11 ? "  " + TRANS("Expression") : juce::String{}),
+                               caption.reduced(12, 0), juce::Justification::centredRight);
+                    const auto firstTick = (visible.start - 1) * project_->ticksPerBar;
+                    auto point = std::lower_bound(curve.points.begin(), curve.points.end(), firstTick,
+                        [](const auto& p, double tick) { return p.tick < tick; });
+                    if (point != curve.points.begin()) --point;
+                    int x = lane.getX(), level = 0;
+                    bool started = false;
+                    for (; point != curve.points.end(); ++point) {
+                        const double bar = 1. + double(point->tick) / project_->ticksPerBar;
+                        if (bar >= visible.end) break;
+                        const int next = std::max(lane.getX(), positionX(bar, lane));
+                        const int yValue = lane.getBottom() - 4 - juce::roundToInt(point->value * (lane.getHeight() - 8));
+                        if (started) {
+                            g.drawHorizontalLine(level, float(x), float(next));
+                            g.drawLine(float(next), float(level), float(next), float(yValue));
+                        }
+                        if (bar >= visible.start) g.fillRect(next, yValue - 1, 2, 3);
+                        x = next; level = yValue; started = true;
+                    }
+                    if (started) g.drawHorizontalLine(level, float(x), float(lane.getRight()));
+                }
+            }
             if (takeHeight) {
                 const int top=trackRows_[i].getBottom()+TrackRowSize::grip;
                 for (const auto& lane:takeLanes_[i].choices) {
@@ -9064,7 +9168,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                 }
             }
             if (!trackRows_[i].intersects(g.getClipBounds())) {
-                y += trackControls_[i]->size.height()+takeHeight;
+                y += trackControls_[i]->size.height()+takeHeight+automationHeight(i);
                 return;
             }
         }
@@ -9169,7 +9273,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                 g.drawRoundedRectangle(hit.toFloat().reduced(1.5f), 4.0f, 2.5f);
             }
         }
-        y += project_ ? trackControls_[i]->size.height()+(i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight:0) : laneHeight;
+        y += project_ ? trackControls_[i]->size.height()+(i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight:0)+automationHeight(i) : laneHeight;
     };
     if (project_) {
         visitArrangementRows(*project_, displayedTrackOrder(), heading, drawTrack);
@@ -9322,7 +9426,7 @@ void MainComponent::drawPianoRoll(juce::Graphics& g, juce::Rectangle<int> area) 
     if (drumSteps_.isVisible()) return;
     const int header = workspaceMode_ == WorkspaceMode::live ? std::clamp(area.getWidth()/3,52,trackHeaderWidth) : trackHeaderWidth;
     const PianoLayout layout(area.withTrimmedTop(clipLane_.isVisible() ? clipLane_.getHeight() : 0), header, verticalScroll_.isVisible(),
-                             !pendingReview_.empty() || (pitchedSelection() && pianoColours_.getSelectedId() != plainNotes), parameterFraction_,52,chordReviewHeight(),vocalLane_.isVisible());
+                             !pendingReview_.empty() || (pitchedSelection() && pianoColours_.getSelectedId() != plainNotes), controllerLaneFraction(),52,chordReviewHeight(),vocalLane_.isVisible());
     const auto mode = pianoColours_.getSelectedId();
     const bool fit = theory_ && pitchedSelection() && mode != plainNotes;
     const bool scaleMode = mode == scaleNotes;

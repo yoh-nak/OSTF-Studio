@@ -1,5 +1,7 @@
 # OSTF Studio デモ曲ギャラリー
 
+**Blue Hour Waltz (Shared GM / CC Expression)** opens on Acoustic Piano Comp. Its opening eight bars contain 24 clip-local CC11 events on channel 2. The arrangement overview and piano-roll editor display the same score events. The package and standalone score use the published 5.1.0 schema.
+
 OSTF Studio向けに作曲した7曲です。各 `.ostf` は楽譜データ、対応する `.ostfp` は同じデータとマニフェストを含むプロジェクトです。OSTFPのProduction Sessionに、各演奏トラックのVST3音源を記録しています。MIDIチャンネルはOSTF Coreの track.midi、音色番号は各トラックのProgram Changeイベントに入っています。GM音源と試聴バンクはアプリの配布パッケージに含まれます。 [OSTF 5.1.0 公式仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format-5.1/tree/957bd071cecc58a12f417ad212c40723ba9812ca)
 
 「Blue Hour Waltz」には共有音源版もあります。[Blue Hour Waltz (Shared GM)](blue-hour-waltz-shared-gm.ostfp) はピアノに置いた1台のGM音源を7パートで共有します。ピアノはCh 2、ベースはCh 3、ドラムはCh 10です。各パートの音量とパンはMIDIで指定し、ピアノのトラックにステレオ音声を返します。

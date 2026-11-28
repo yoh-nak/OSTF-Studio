@@ -1433,3 +1433,10 @@ countries: jp
 "Select notes in the piano roll." = "ピアノロールでノートを選択してください。"
 "Cannot read velocity proposal. Try a smaller selection." = "ベロシティーの変更案を取得できません。選択範囲を小さくして試してください。"
 "Invalid velocity proposal." = "ベロシティーの変更案を検証できませんでした。"
+
+"Blue Hour Waltz (Shared GM / CC Expression)" = "Blue Hour Waltz（共有GM・CCエクスプレッション）"
+"Ctrl / Cmd + D (piano roll)" = "Ctrl / Cmd + D（ピアノロール）"
+"Repeat the selected phrase" = "選択フレーズを直後に複製"
+"Shift-click a take lane" = "Shift + テイクレーンをクリック"
+"Adopt this take" = "このテイクを採用"
+"Drag horizontally to move the selected clips on their tracks." = "選択クリップを元のトラック上で左右にドラッグしてください。"

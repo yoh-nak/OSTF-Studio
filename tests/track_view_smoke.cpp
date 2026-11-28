@@ -1452,6 +1452,16 @@ int checkSamplePlacement(const juce::File& file) {
     if (!last || last->id == duplicate->id) return 182;
     main.clipCommand(Op::move, last, before, last->end);
     if (main.clipAt(before, last->start) || !main.clipAt(before, last->end) || main.clipAt(before, last->end)->id != last->id) return 183;
+    const auto grabbed = *main.clipAt(before, last->end);
+    const auto trackId = main.project_->trackIds[int(before)];
+    main.bounceClipIds_ = {{trackId, duplicate->id}, {trackId, grabbed.id}};
+    const auto delta = grabbed.end - grabbed.start;
+    main.moveDraggedClip(grabbed, before, grabbed.start + delta);
+    const auto movedFirst = main.clipAt(before, duplicate->start + delta);
+    const auto movedLast = main.clipAt(before, grabbed.start + delta);
+    if (!movedFirst || movedFirst->id != duplicate->id || !movedLast || movedLast->id != grabbed.id) return 381;
+    main.undoPianoEdit(false);
+    main.bounceClipIds_.clear();
     main.verticalScroll_.setCurrentRangeStart(0, juce::sendNotificationSync);
     main.timelineLaneMask_ |= 1u << static_cast<unsigned>(ostfstudio::TimelineLane::chord);
     main.refreshTimelineLanes();
@@ -1989,11 +1999,28 @@ int checkLiveSession(const juce::File& fixture) {
         return out.openedOk() && out.setPosition(0) && out.truncate().wasOk()
             && juce::PNGImageFormat().writeImageToStream(main.createComponentSnapshot(main.getLocalBounds()),out);
     };
+    if (fixture.getFileNameWithoutExtension() == "blue-hour-waltz-shared-gm") {
+        const auto track = size_t(main.project_->trackIds.indexOf("keys"));
+        const auto label = main.performanceLane_.getText();
+        if (main.selectedTrack_ != track || !label.startsWith("CC 11") || !main.controllerEditor_.isVisible()
+            || main.controllerEditor_.points.size() != 24 || main.automationLanes_.at(track).empty()) return 15;
+        const auto first = main.controllerEditor_.points.front();
+        if (first.tick != 0 || juce::roundToInt(first.value * 127) != 66) return 16;
+        if (!capture("OSTF_CC_DEMO_PNG")) return 17;
+        main.editPerformancePoint(first.id, 0, 42.0 / 127);
+        if (juce::roundToInt(main.controllerEditor_.points.front().value * 127) != 42) return 18;
+        return 0;
+    }
     if (openingDemo) {
         if (main.selectedTrack_ != size_t(demoTrack) || main.takeLanes_.at(size_t(demoTrack)).rows != 2) return 9;
         const auto bottom = main.trackRows_.at(size_t(demoTrack)).getBottom() + TrackRowSize::grip + 2 * main.takeLaneHeight;
         if (bottom > main.rowOverlay_.getBottom() || bottom - 2 * main.takeLaneHeight < main.rowOverlay_.getY()) return 13;
         if (!capture("OSTF_OPENING_TAKES_PNG")) return 10;
+        const auto alternative = main.project_->compChoices.at(1);
+        main.changeScoreTake(size_t(demoTrack), alternative.ticks, &alternative);
+        if (!main.project_->compChoices.at(1).active) return 19;
+        main.undoPianoEdit(false);
+        if (!main.project_->compChoices.front().active) return 20;
     }
     main.setWorkspaceMode(MainComponent::WorkspaceMode::live);
     if (openingDemo) {
@@ -2282,7 +2309,7 @@ int checkTrackView(const juce::File& fixture) {
             for (juce::PopupMenu::MenuItemIterator demo(*item.subMenu); demo.next();)
                 songs.add(demo.getItem().text);
     }
-    if (!newEnabled || !saveScoreEnabled || !savePackageEnabled || songs.size() != 8 || !songs.contains("Blue Hour Waltz (Shared GM)")
+    if (!newEnabled || !saveScoreEnabled || !savePackageEnabled || songs.size() != 8 || !songs.contains("Blue Hour Waltz (Shared GM / CC Expression)")
         || !songs.contains("Copper Mile (Rock / Guitar Takes)") || !songs.contains("First Light Vector (Trance)")) return 14;
     auto* group = findControl<juce::ComboBox>(main, TRANS("Track height group"));
     auto* height = findControl<juce::Slider>(main, TRANS("Group track height"));

@@ -105,6 +105,13 @@ def verify(path, spec, schemas, catalog):
         instrument, = [d for d in devices.values() if d["role"] == "instrument"]
         owner, = [c for c in tracks if instrument["id"] in c["deviceIds"]]
         assert instrument["plugin"]["name"] == "OSTF GM Sound Module" and owner["trackId"] == "keys"
+        piano = next(t for t in score["tracks"] if t["id"] == "keys")
+        opening = piano["clips"][0]
+        expression = [e for e in opening["midiEvents"] if e.get("controller") == 11]
+        assert opening["start"] == 0 and len(expression) == 24
+        assert [e["start"] for e in expression] == list(range(0, opening["duration"], opening["duration"] // 24))
+        assert {e["channel"] for e in expression} == {piano["midi"]["channel"]}
+        assert max(e["value"] for e in expression) - min(e["value"] for e in expression) == 50
         routes = {r["trackId"]: r for r in session["hostExtensions"][0]["data"]["tracks"]}
         assert len({r["midiChannel"] for r in routes.values()}) == len(routes) == 7
         for t in score["tracks"]:

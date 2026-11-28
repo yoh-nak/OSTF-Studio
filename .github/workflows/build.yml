@@ -184,6 +184,7 @@ jobs:
         run: |
           ./packaging/windows/Package.ps1 -AppVersion $env:APP_VERSION -BinaryVersion $env:BINARY_VERSION
           python tests/installer_choices.py --windows-wizard "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"
+          python tests/plugin_maintenance.py "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"
       - name: Verify app-only install and repair with a loaded VST3
         if: runner.os == 'Windows'
         shell: pwsh

@@ -1166,6 +1166,13 @@ def production_session(song, cues, shared_gm=False):
                     if candidate is not clip and candidate["id"] in performances:
                         event = dict(clip["midiEvents"][0], id=f"{candidate['id']}-program")
                         candidate.setdefault("midiEvents", []).insert(0, event)
+        if shared_gm and lane["id"] == "keys":
+            # Eight bars in 3/4: shape each three-beat phrase and lift into bar five.
+            expression = (66, 75, 84, 93, 87, 76, 68, 80, 92, 106, 98, 84,
+                          74, 88, 102, 116, 107, 95, 85, 80, 73, 67, 78, 94)
+            for beat, value in enumerate(expression):
+                clip["midiEvents"].append({"id": f"piano-expression-{beat + 1}", "type": "controlChange",
+                    "start": beat * PPQ, "channel": midi_channel, "controller": 11, "value": value})
         instrument = instruments.get(lane["id"], {"code": "Ogm1", "name": "OSTF GM Sound Module"})
         if lane["id"] in instruments and song["song"]["title"] == "First Light Vector":
             # Put the change on the first clip in the Daybreak section (bar 49).

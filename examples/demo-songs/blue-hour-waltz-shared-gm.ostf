@@ -6973,6 +6973,198 @@
               "program": 0
             },
             {
+              "id": "piano-expression-1",
+              "type": "controlChange",
+              "start": 0,
+              "channel": 2,
+              "controller": 11,
+              "value": 66
+            },
+            {
+              "id": "piano-expression-2",
+              "type": "controlChange",
+              "start": 960,
+              "channel": 2,
+              "controller": 11,
+              "value": 75
+            },
+            {
+              "id": "piano-expression-3",
+              "type": "controlChange",
+              "start": 1920,
+              "channel": 2,
+              "controller": 11,
+              "value": 84
+            },
+            {
+              "id": "piano-expression-4",
+              "type": "controlChange",
+              "start": 2880,
+              "channel": 2,
+              "controller": 11,
+              "value": 93
+            },
+            {
+              "id": "piano-expression-5",
+              "type": "controlChange",
+              "start": 3840,
+              "channel": 2,
+              "controller": 11,
+              "value": 87
+            },
+            {
+              "id": "piano-expression-6",
+              "type": "controlChange",
+              "start": 4800,
+              "channel": 2,
+              "controller": 11,
+              "value": 76
+            },
+            {
+              "id": "piano-expression-7",
+              "type": "controlChange",
+              "start": 5760,
+              "channel": 2,
+              "controller": 11,
+              "value": 68
+            },
+            {
+              "id": "piano-expression-8",
+              "type": "controlChange",
+              "start": 6720,
+              "channel": 2,
+              "controller": 11,
+              "value": 80
+            },
+            {
+              "id": "piano-expression-9",
+              "type": "controlChange",
+              "start": 7680,
+              "channel": 2,
+              "controller": 11,
+              "value": 92
+            },
+            {
+              "id": "piano-expression-10",
+              "type": "controlChange",
+              "start": 8640,
+              "channel": 2,
+              "controller": 11,
+              "value": 106
+            },
+            {
+              "id": "piano-expression-11",
+              "type": "controlChange",
+              "start": 9600,
+              "channel": 2,
+              "controller": 11,
+              "value": 98
+            },
+            {
+              "id": "piano-expression-12",
+              "type": "controlChange",
+              "start": 10560,
+              "channel": 2,
+              "controller": 11,
+              "value": 84
+            },
+            {
+              "id": "piano-expression-13",
+              "type": "controlChange",
+              "start": 11520,
+              "channel": 2,
+              "controller": 11,
+              "value": 74
+            },
+            {
+              "id": "piano-expression-14",
+              "type": "controlChange",
+              "start": 12480,
+              "channel": 2,
+              "controller": 11,
+              "value": 88
+            },
+            {
+              "id": "piano-expression-15",
+              "type": "controlChange",
+              "start": 13440,
+              "channel": 2,
+              "controller": 11,
+              "value": 102
+            },
+            {
+              "id": "piano-expression-16",
+              "type": "controlChange",
+              "start": 14400,
+              "channel": 2,
+              "controller": 11,
+              "value": 116
+            },
+            {
+              "id": "piano-expression-17",
+              "type": "controlChange",
+              "start": 15360,
+              "channel": 2,
+              "controller": 11,
+              "value": 107
+            },
+            {
+              "id": "piano-expression-18",
+              "type": "controlChange",
+              "start": 16320,
+              "channel": 2,
+              "controller": 11,
+              "value": 95
+            },
+            {
+              "id": "piano-expression-19",
+              "type": "controlChange",
+              "start": 17280,
+              "channel": 2,
+              "controller": 11,
+              "value": 85
+            },
+            {
+              "id": "piano-expression-20",
+              "type": "controlChange",
+              "start": 18240,
+              "channel": 2,
+              "controller": 11,
+              "value": 80
+            },
+            {
+              "id": "piano-expression-21",
+              "type": "controlChange",
+              "start": 19200,
+              "channel": 2,
+              "controller": 11,
+              "value": 73
+            },
+            {
+              "id": "piano-expression-22",
+              "type": "controlChange",
+              "start": 20160,
+              "channel": 2,
+              "controller": 11,
+              "value": 67
+            },
+            {
+              "id": "piano-expression-23",
+              "type": "controlChange",
+              "start": 21120,
+              "channel": 2,
+              "controller": 11,
+              "value": 78
+            },
+            {
+              "id": "piano-expression-24",
+              "type": "controlChange",
+              "start": 22080,
+              "channel": 2,
+              "controller": 11,
+              "value": 94
+            },
+            {
               "id": "keys-cc7",
               "type": "controlChange",
               "start": 0,

@@ -333,6 +333,11 @@ int checkPianoEdits(const juce::File& fixture) {
     if (grid->notes.size() != initial + 1 || grid->selection.size() != 1) return 22;
     auto selected = [&] { for (auto n : grid->notes) if (grid->selection.contains(n.id)) return n; return PitchedNote{}; };
     const auto inserted = selected();
+    if (!grid->keyPressed(juce::KeyPress('D', juce::ModifierKeys::commandModifier, 0))
+        || grid->notes.size() != initial + 2 || selected().startTick != inserted.endTick
+        || selected().endTick - selected().startTick != inserted.endTick - inserted.startTick) return 90;
+    grid->keyPressed(juce::KeyPress('Z', juce::ModifierKeys::commandModifier, 0));
+    grid->selection = juce::StringArray(inserted.id);
     grid->splitIntoTriplets();
     if (grid->notes.size() != initial + 3 || grid->selection.size() != 3 || !grid->selection.contains(inserted.id)) return 78;
     std::vector<PitchedNote> repetitions;

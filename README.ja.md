@@ -24,6 +24,8 @@ OSTF Studioは無料です。Buy Me a Coffeeからのご支援は、音源の開
 
 Windows開発版では、FXラックの順番をドラッグで変え、ドラムマシンの12パッドで音色を試せます。トラックのスパナからは、和音をアルペジオにしたり、元のテイクを残して別の演奏を作ったりできます。図鑑の全56本のうち、15本が公開アルファ2以降の追加です。
 
+Windows開発版では[ピアノのCC11を表示・編集](docs/manual/README.md#デモでmidi-ccの抑揚を見る)でき、[共有プラグインの個別管理](docs/manual/README.md#windowsでプラグインを1本ずつ追加削除する)も使えます。
+
 「Copper Mile」の冒頭では2つのギターテイクを比較できます。音源としてSUPER KNOBBER GUITARも追加しました。 [テイクの操作](docs/manual/README.md#ライブセッションで別の演奏を試す) · [ギター音源](docs/plugins/workstations.md#super-knobber-guitar)
 
 [FXラックの使い方](docs/manual/README.md#fx-rack) · [音符の強弱を整える](docs/manual/README.md#velocity) · [最新のOSTF仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format)

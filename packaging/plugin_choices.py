@@ -81,7 +81,7 @@ def windows_files(stage, plugins, daw_plugins=()):
             bundle = name + ".vst3"
             source = "{#GmBundle}" if code == "Ogm1" else "{#EffectsDir}\\" + bundle
             files.append(f'Source: "{source}\\*"; DestDir: "{{commoncf64}}\\VST3\\OSTF Studio\\{bundle}"; '
-                         f'Components: {code}; Flags: replacesameversion recursesubdirs createallsubdirs')
+                         f"Components: {code}; Flags: replacesameversion recursesubdirs createallsubdirs; Check: InstallPayload('{code}')")
             selection.append(f"if WizardIsComponentSelected('{component}') then Result := Result + ',{code}';")
     dependencies = [p["group"] + "\\" + p["code"] for p in plugins if p.get("requiresStudio")]
     required = "WizardIsComponentSelected('" + " or ".join(dependencies) + "')" if dependencies else "False"
@@ -91,8 +91,32 @@ def windows_files(stage, plugins, daw_plugins=()):
         (stage / (name + ".iss")).write_text("\n".join(lines) + "\n", encoding="utf-8-sig")
 
 
+def maintenance_files(stage, plugins, gm_bundle, effects_dir):
+    """List only the files actually shipped in each Windows bundle."""
+    records, receipts, cleanup = [], [], []
+    for plugin in plugins:
+        code, name = plugin["code"], plugin["name"]
+        bundle = gm_bundle if code == "Ogm1" else effects_dir / (name + ".vst3")
+        binary = Path("Contents/x86_64-win") / (name + ".vst3")
+        files = sorted(p.relative_to(bundle) for p in bundle.rglob("*") if p.is_file())
+        files.remove(binary)
+        paths = [p.as_posix().replace("/", "\\") for p in [binary, *files]]
+        (stage / f"{code}.lst").write_text("\n".join(paths), encoding="utf-8-sig")
+        receipts.append(f'Source: "{{#ReceiptDir}}\\{code}.lst"; DestDir: "{{app}}\\Components"; '
+                        f'DestName: "{code}.receipt"; Components: {code}; Flags: ignoreversion; '
+                        f"Check: InstallPayload('{code}')")
+        cleanup.append(f'Type: files; Name: "{{app}}\\Components\\{code}.receipt"')
+        dependent = "True" if plugin.get("requiresStudio") else "False"
+        bundle_name = (name + ".vst3").replace("'", "''")
+        records.append(f"RegisterDevice('{code}', '{bundle_name}', {dependent});")
+    for name, lines in [("maintenance", records), ("receipts", receipts), ("receipt-cleanup", cleanup)]:
+        (stage / (name + ".iss")).write_text("\n".join(lines), encoding="utf-8-sig")
+
+
 if __name__ == "__main__":
     directory = Path(sys.argv[1])
     plugins = catalog()
     windows_files(directory, plugins, daw_demo_plugins(plugins))
+    if len(sys.argv) == 4:
+        maintenance_files(directory, plugins, Path(sys.argv[2]), Path(sys.argv[3]))
     (directory / "plugins.json").write_text(json.dumps(plugins), encoding="ascii")

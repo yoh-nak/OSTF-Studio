@@ -371,6 +371,26 @@ public:
         if (!editable) return false;
         const auto m = k.getModifiers();
         if (m.isCommandDown()) {
+            if (k.isKeyCode('D') && !m.isShiftDown() && !m.isAltDown() && !selection.isEmpty()) {
+                std::vector<Edit> copies;
+                auto start = endTick;
+                juce::int64 end = 0;
+                for (const auto& note : notes) {
+                    if (!selection.contains(note.id) || !acceptsOnset(note.startTick)) continue;
+                    start = std::min(start, note.startTick);
+                    end = std::max(end, note.endTick);
+                    copies.push_back({Edit::duplicate, note});
+                }
+                const auto span = end - start;
+                const auto limit = editSection.isEmpty() ? endTick : std::min(endTick, editSection.getEnd());
+                if (copies.empty() || span <= 0 || span > limit - end) return true;
+                for (auto& copyNote : copies) {
+                    copyNote.note.startTick += span;
+                    copyNote.note.endTick += span;
+                }
+                commit(copies);
+                return true;
+            }
             if (k.isKeyCode('Z') || k.isKeyCode('Y')) { cancel(); undoRedo(m.isShiftDown() || k.isKeyCode('Y')); return true; }
             if (k.isKeyCode('A')) { selection.clear(); for (const auto& n : notes) if (acceptsOnset(n.startTick)) selection.add(n.id); if (selectionChanged) selectionChanged(); repaint(); return true; }
             return false;

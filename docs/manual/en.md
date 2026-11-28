@@ -4,6 +4,24 @@
 
 Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show the Windows development build. Where the controls differ, follow the instructions for your version.
 
+## Edit recorded MIDI expression
+
+Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in the Windows development build. The first eight bars are a piano introduction in 3/4. **Acoustic Piano Comp** plays 24 expression changes on MIDI channel 2. The steps below the track show where CC11 changes. The dots below the piano roll represent the same events.
+
+![Recorded CC11 below the piano track and in the piano-roll editor](../images/cc-expression.png)
+
+Click a recorded CC lane to open its editor. Drag a dot to move it, click empty space to add a point, or right-click a dot to remove it. Hold Shift to move between grid lines. Drag the divider above the dots upward for a taller editor. A controller with two or more events in enabled clips has its own track lane. The performance picker also lists individual events.
+
+In the piano roll, select a phrase and press **Ctrl+D** (Windows) or **Cmd+D** (Mac) to repeat it after its last note. The copy keeps the original spacing and velocities. In Arrangement, **Shift-click a take** to adopt it directly. Undo restores the previous take.
+
+To move a group of clips, Ctrl/Cmd-click the clips you want and drag the body of any selected clip horizontally on its own track. Their spacing and tracks stay together. Shift-clicking track headers selects the range in the visible track order.
+
+## Add or remove Windows plug-ins individually
+
+Install at least one shared VST3 using the development Setup. Open **Control Panel → Programs and Features → OSTF Studio VST3 Plug-ins → Change** or search Start for **Manage OSTF Studio plug-ins**. Check the devices to keep or install. Clear the devices to remove, then finish the wizard. Open the same manager to reinstall any of them. Close a DAW that has a device loaded before removing it.
+
+When upgrading an older installation, run the new Setup once with the devices you want to manage. Setup adds those devices, and the management window remembers them individually. A newly added Studio-dependent tool also requires the Studio application. Use the full Setup for that combination. Portable copies are independent. On macOS each device is a separate bundle in /Library/Audio/Plug-Ins/VST3. Move the desired bundle to the Trash in Finder or use **Customize** in the package installer to add it again.
+
 <a name="studio-vst3"></a>
 
 ## Play a song inside your usual DAW

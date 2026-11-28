@@ -233,6 +233,7 @@ private:
     struct ClipHit { size_t track; juce::String id; juce::int64 start, end; bool audio; };
     juce::StringArray bounceTracks_;
     std::set<std::pair<juce::String,juce::String>> bounceClipIds_;
+    void moveDraggedClip(const ClipHit& grabbed, size_t destination, juce::int64 tick);
     std::vector<ClipHit> bounceClipSelection(const ClipHit&) const;
     std::set<size_t> bounceSelection(size_t clicked) const;
     void bounceTracks(size_t clicked);
@@ -397,6 +398,9 @@ private:
     EditorDivider pianoDivider_, columnDivider_{true}, arrangementColumnDivider_{true}, browserDivider_{true}, parameterDivider_;
     juce::ComboBox pitchZoom_;
     double parameterFraction_ = 0;
+    double controllerLaneFraction() const {
+        return parameterFraction_ > 0 || !controllerEditor_.isVisible() ? parameterFraction_ : 0.32;
+    }
     int parameterBottom_ = 0, parameterHeight_ = 0;
     int preferredHeaderWidth_ = 487, trackHeaderWidth = 487, trackNameWidth = 172;
     int preferredBrowserWidth_ = 230;
@@ -511,6 +515,7 @@ private:
     juce::Range<juce::int64> takeRange() const;
     int editingTake(size_t,juce::Range<juce::int64>) const;
     void showTakes(size_t,juce::Range<juce::int64>,juce::Component*);
+    void changeScoreTake(size_t track, juce::Range<juce::int64> range, const ostfstudio::ScoreCompChoice* choice);
     void adoptTakes(const std::vector<ostfstudio::TakeSelection>&);
     juce::Result publishLiveNotes();
     unsigned takeRevision_=0;
@@ -676,6 +681,10 @@ private:
     struct TakeLaneLayout { std::vector<TakeLane> choices; int rows=0; };
     std::vector<TakeLaneLayout> takeLanes_;
     static constexpr int takeLaneHeight=22;
+    static constexpr int automationLaneHeight=28;
+    std::vector<std::vector<size_t>> automationLanes_;
+    int automationHeight(size_t track) const;
+    void openRecordedController(size_t track, juce::String label);
     juce::AudioPluginFormatManager pluginFormats_;
     std::unique_ptr<PluginBrowser> pluginBrowser_;
     std::vector<std::unique_ptr<TrackControls>> trackControls_;
