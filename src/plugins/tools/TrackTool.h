@@ -29,7 +29,8 @@ inline constexpr unsigned guitarNotes=4;
 inline constexpr unsigned splitNotes=8, globalScope=16, audioScope=32, motifNotes=64, voicingScope=128;
 inline constexpr unsigned chordNotes=256, rhythmNotes=512, quantizeNotes=1024;
 inline constexpr unsigned arpeggioNotes=2048, legatoNotes=4096;
-inline constexpr unsigned patternTools=chordNotes|rhythmNotes|quantizeNotes|arpeggioNotes|legatoNotes;
+inline constexpr unsigned practiceNotes=8192, transposeNotes=16384;
+inline constexpr unsigned patternTools=transposeNotes|chordNotes|rhythmNotes|quantizeNotes|arpeggioNotes|legatoNotes;
 using SectionReply=void (PLUGIN_API *)(void*,const char*);
 struct SectionHost {
     void* context{};

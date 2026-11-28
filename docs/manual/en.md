@@ -218,3 +218,13 @@ In the development build, choose **File → Import DAWproject** or drop a `.dawp
 Choose **File → Export DAWproject** to send the arrangement to another DAW. MIDI parts retain their clip positions, note lengths, channels and velocities. The exchange also carries track names and colours, volume, pan, mute and solo, section markers, meter and stepped tempo changes. Pan automation supports both linear transitions and held values. Imported loops and linked clips become editable clip instances. Audio with Studio pitch, warp or loop edits is rendered into an embedded WAV so the recipient hears those edits.
 
 Assign an instrument to each MIDI track in the receiving DAW. Keep the native project for device states, bus routing, take selection, lyrics and chord/scale editing. The conversion report identifies omitted features. Studio accepts up to 15 source tracks and mono or stereo embedded WAV files up to 16 MiB each and 64 MiB combined. Split hybrid note/audio tracks in the source DAW. [DAWproject 1.0 specification](https://github.com/bitwig/dawproject)
+
+<a name="practice-pitch"></a>
+
+## Compare an audio pitch edit
+
+Choose **File → Demo songs → Four Notes (Audio Pitch A/B)** and play from the start. Bar 1 plays C, D, E-flat, G. In bar 2, listen for E natural on beat 3. The corrected region opens in the audio editor. The project contains the source recording, its four note objects, the +100 cent edit and the rendered take. The two other pitches around the correction and the beat positions stay the same. This example uses a monophonic source.
+
+Click the third pitch bar (E4) below the waveform to enable the semitone buttons, or drag the bar vertically to change its pitch. To edit timing, enable Warp, double-click the waveform to add a marker, then drag the marker sideways.
+
+![Pitch-corrected region in Studio](../images/audio-pitch-study.png)

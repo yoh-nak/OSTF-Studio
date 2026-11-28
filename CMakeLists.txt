@@ -153,7 +153,7 @@ if (OSTF_STUDIO_BUILD_GUI)
     juce_add_binary_data(OSTFStudioAssets SOURCES
         assets/AppIcon.png assets/Japanese.txt assets/NewProject.ostf assets/GMFamilies.json
         examples/demo-songs/neon-platforms.ostfp examples/demo-songs/blue-hour-waltz.ostfp
-        examples/demo-songs/blue-hour-waltz-shared-gm.ostfp
+        examples/demo-songs/blue-hour-waltz-shared-gm.ostfp examples/demo-songs/four-notes-pitch-study.ostfp
         examples/demo-songs/relay-circuit.ostfp examples/demo-songs/paper-lantern-replies.ostfp
         examples/demo-songs/offset-bridges.ostfp examples/demo-songs/copper-mile.ostfp examples/demo-songs/first-light-vector.ostfp)
     juce_add_plugin(OSTFStudioPlugin COMPANY_NAME "OSTF Studio" BUNDLE_ID org.ostf.studio.plugin
@@ -164,7 +164,7 @@ if (OSTF_STUDIO_BUILD_GUI)
     target_compile_definitions(OSTFStudioPlugin PRIVATE OSTF_STUDIO_HOSTED=1)
     target_sources(OSTFStudio PRIVATE src/app/Main.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp
         tests/notation_smoke.cpp tests/transport_smoke.cpp tests/piano_edit_smoke.cpp tests/theory_guide_smoke.cpp)
-    set_property(SOURCE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SectionToolEdits.cpp tests/stock_effects_smoke.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${ostf_vst_sdk}")
+    set_property(SOURCE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SectionToolEdits.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${ostf_vst_sdk}")
     if (WIN32)
         target_compile_definitions(OSTFStudio PRIVATE JUCE_ASIO=$<BOOL:${OSTF_STUDIO_ENABLE_ASIO}>)
     elseif (APPLE)
@@ -298,6 +298,8 @@ if (OSTF_STUDIO_BUILD_GUI)
         add_test(NAME ostf_native_comps COMMAND OSTFStudio --native-comp-smoke "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/26-midi-comp.ostf")
         add_test(NAME ostf_studio_cc_demo COMMAND OSTFStudio --live-session-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/blue-hour-waltz-shared-gm.ostfp")
+        add_test(NAME ostf_studio_pitch_demo COMMAND OSTFStudio --live-session-smoke
+            "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/four-notes-pitch-study.ostfp")
         add_test(NAME ostf_studio_guitar_takes COMMAND OSTFStudio --live-session-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/copper-mile.ostf")
         add_test(NAME ostf_studio_live_session COMMAND OSTFStudio --live-session-smoke

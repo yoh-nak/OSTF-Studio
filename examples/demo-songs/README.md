@@ -2,7 +2,7 @@
 
 **Blue Hour Waltz (Shared GM / CC Expression)** opens on Acoustic Piano Comp. Its opening eight bars contain 24 clip-local CC11 events on channel 2. The arrangement overview and piano-roll editor display the same score events. The package and standalone score use the published 5.1.0 schema.
 
-OSTF Studio向けに作曲した7曲です。各 `.ostf` は楽譜データ、対応する `.ostfp` は同じデータとマニフェストを含むプロジェクトです。OSTFPのProduction Sessionに、各演奏トラックのVST3音源を記録しています。MIDIチャンネルはOSTF Coreの track.midi、音色番号は各トラックのProgram Changeイベントに入っています。GM音源と試聴バンクはアプリの配布パッケージに含まれます。 [OSTF 5.1.0 公式仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format-5.1/tree/957bd071cecc58a12f417ad212c40723ba9812ca)
+OSTF Studio向けの楽曲7曲（共有音源版を含む8ファイル）と、オーディオ音程補正の短いデモ1本を収録しています。各 `.ostf` は楽譜データ、対応する `.ostfp` は同じデータとマニフェストを含むプロジェクトです。OSTFPのProduction Sessionに、各演奏トラックのVST3音源を記録しています。MIDIチャンネルはOSTF Coreの track.midi、音色番号は各トラックのProgram Changeイベントに入っています。GM音源と試聴バンクはアプリの配布パッケージに含まれます。 [OSTF 5.1.0 公式仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format-5.1/tree/957bd071cecc58a12f417ad212c40723ba9812ca)
 
 「Blue Hour Waltz」には共有音源版もあります。[Blue Hour Waltz (Shared GM)](blue-hour-waltz-shared-gm.ostfp) はピアノに置いた1台のGM音源を7パートで共有します。ピアノはCh 2、ベースはCh 3、ドラムはCh 10です。各パートの音量とパンはMIDIで指定し、ピアノのトラックにステレオ音声を返します。
 
@@ -52,7 +52,7 @@ OSTF Studio向けに作曲した7曲です。各 `.ostf` は楽譜データ、�
 
 Neon Platforms、Blue Hour Waltz、Relay Circuitでは、構成のテイクメニューから別の演奏を採用できます。
 
-固定した公式仕様のチェックアウトを用意し、検証用Python環境に `jsonschema==4.25.1` をインストールして `python examples/demo-songs/verify.py <仕様リポジトリのパス>` を実行します。7曲と空の初期スコアについて Score・Manifest・Production Session の各Schema、SHA-256、デバイスの参照と順序、バス・センドの接続、単体版と同梱版の一致を確認します。9種類のVST3の音声処理とバス／センドの実際の出力はGUIビルドのCTestで検証します。
+固定した公式仕様のチェックアウトを用意し、検証用Python環境に `jsonschema==4.25.1` をインストールして `python examples/demo-songs/verify.py <仕様リポジトリのパス>` を実行します。楽曲の8パッケージと空の初期スコアについて Score・Manifest・Production Session の各Schema、SHA-256、デバイスの参照と順序、バス・センドの接続、単体版と同梱版の一致を確認します。9種類のVST3の音声処理とバス／センドの実際の出力はGUIビルドのCTestで検証します。
 
 リポジトリのルートで `python examples/demo-songs/generate.py` を実行します。生成はPython標準ライブラリのみを使います。ZIPの先頭は非圧縮の `mimetype` で、パッケージ中のスコアは対応する `.ostf` と同一バイトです。検証には固定リビジョンの公式Score／Manifest Schemaと `tools/ostfp.py validate` を使います。GUI有効ビルドの `ostf_studio_demo_gallery` は各曲の読み込み、歌唱レーンの値、ミックス設定の往復を確認します。
 
@@ -68,3 +68,7 @@ Neon Platforms、Blue Hour Waltz、Relay Circuitでは、構成のテイクメ�
 | First Light Vector（トランス） | スイープに加え、9〜24小節に Air Shaker Loop、25〜56小節に Glass Pulse Gate、49〜64小節に Stereo Bell Echo、73〜92小節に Lift Handclaps が入ります。49小節でゲート音とベルを交互にソロにすると違いを聴けます。 |
 
 ピアノロールまたはアレンジの小節ルーラーをクリックすると、その位置から試聴できます。オーディオトラックにはWAVの左右の波形が表示されます。全素材は生成スクリプトで合成したオリジナルです。単体の `.ostf` では隣の `assets/` フォルダーを一緒に置いてください。`.ostfp` には同じWAVとProduction Sessionのバインディングを同梱しています。
+
+## Four Notes (Audio Pitch A/B)
+
+[オーディオ音程補正デモ](four-notes-pitch-study.ostfp) はOSTF 5.2.0の2小節のプロジェクトです。元録音に続き3拍目だけを半音上げた演奏が流れます。生成には pitch_study.py と ostf_pitch_probe を使います。verify.py は両方のWAVを測定し、音ごとの基本周波数とパッケージ内の参照を照合します。

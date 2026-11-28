@@ -4,7 +4,7 @@
 
 Load the workstation or a playable instrument in your DAW’s instrument slot. To edit the notes of a Studio project in the development build, open an OSTF Tool from a compatible track’s wrench inside Studio.
 
-[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead) · [SUPER KNOBBER PAD](#super-knobber-pad) · [SUPER KNOBBER PIANO](#super-knobber-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [SUPER KNOBBER ORGAN](#super-knobber-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
+[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead) · [SUPER KNOBBER PAD](#super-knobber-pad) · [SUPER KNOBBER PIANO](#super-knobber-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose) · [OSTF Quantize](#ostf-quantize) · [SUPER KNOBBER ORGAN](#super-knobber-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
 
 ## OSTF Studio
 
@@ -222,3 +222,19 @@ Select a phrase, choose 100%, 90% or 75%, then set the largest interval to conne
 Choose a genre and preset, then play a riff. The bank contains 296 sounds across 37 genres. Use **Strings / Body** for pickup and string colour, **Pick / Articulation** for muting and slides, and **Amp / Cabinet** for the amp and microphone. Turn on **Manual wah** in **Pedalboard** to sweep the pedal with MIDI CC11.
 
 ![SUPER KNOBBER GUITAR](../images/plugins/super-knobber-guitar.png)
+
+## OSTF Practice Drummer
+
+**Windows development preview**
+
+Assign a drum instrument to the track and open Practice Drummer from its wrench. Pick a preset, then choose Drums, Click or Drums + click. The grid previews the hits in the bars starting at the cursor. Loop audition plays them through the track instrument. Write MIDI inserts those notes into the editing take. Adjust the drum and click pitches at the bottom for your kit.
+
+![OSTF Practice Drummer](../images/plugins/ostf-practice-drummer.png)
+
+## OSTF Transpose
+
+**Windows development preview**
+
+Select pitched notes in the piano roll. Choose a fifth or octave up or down, adjust the semitone offset and compare the pitches in the preview. Audition the phrase through the track instrument, then apply. In the piano roll, Alt/Option + Up or Down moves selected notes by a fifth.
+
+![OSTF Transpose](../images/plugins/ostf-transpose.png)

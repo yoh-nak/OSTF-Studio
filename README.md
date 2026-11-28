@@ -22,7 +22,9 @@ The release includes the standalone workstation and 41 VST3s. On Windows x64, ch
 
 ## In the development build
 
-Drag rack units to reorder effects, audition twelve drum voices from the pads, or open a track’s wrench to turn a held chord into an arpeggio. The illustrated Windows development guide covers 56 devices, including the 15 added after Public Alpha 2.
+[Practice Drummer](docs/plugins/workstations.en.md#ostf-practice-drummer) generates MIDI for your drum instrument. [Hear a one-note pitch correction](docs/manual/en.md#practice-pitch) in the Four Notes audio demo.
+
+Drag rack units to reorder effects, audition twelve drum voices from the pads, or open a track’s wrench to turn a held chord into an arpeggio. The illustrated Windows development guide covers 58 devices, including the 17 added after Public Alpha 2.
 
 The Windows development build includes a [piano expression demo](docs/manual/en.md#edit-recorded-midi-expression) and a [manager for individual VST3 plug-ins](docs/manual/en.md#add-or-remove-windows-plug-ins-individually).
 

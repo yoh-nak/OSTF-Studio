@@ -4,7 +4,7 @@
 
 ワークステーション・音源はDAWの音源枠に挿します。Studioのプロジェクトを編集する開発版のOSTFツールは、Studio内の対応トラックのスパナから開けます。
 
-[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead) · [SUPER KNOBBER PAD](#super-knobber-pad) · [SUPER KNOBBER PIANO](#super-knobber-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [SUPER KNOBBER ORGAN](#super-knobber-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
+[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead) · [SUPER KNOBBER PAD](#super-knobber-pad) · [SUPER KNOBBER PIANO](#super-knobber-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose) · [OSTF Quantize](#ostf-quantize) · [SUPER KNOBBER ORGAN](#super-knobber-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
 
 ## OSTF Studio
 
@@ -224,3 +224,19 @@ MIDIまたはドラムトラックで、作りたい小節にカーソルを置�
 ジャンルと音色を選び、鍵盤でリフを弾きます。37ジャンル・296音色を収録しています。「Strings / Body」で弦とピックアップ、「Pick / Articulation」でミュートやスライド、「Amp / Cabinet」でアンプとマイクを調整できます。「Pedalboard」でManual wahを有効にすると、MIDI CC11でペダルを操作できます。
 
 ![SUPER KNOBBER GUITAR](../images/plugins/super-knobber-guitar.png)
+
+## OSTF Practice Drummer
+
+**Windows開発版**
+
+ドラムトラックに音源を割り当て、スパナから開きます。プリセットと「ドラム」「クリック」「ドラム＋クリック」を選ぶと、カーソルの小節からの打点が表示されます。「ループ試聴」でトラックの音源で聴き、「MIDIを書き込む」で編集中のテイクに追加します。キットの配列に合わせて下段でドラムとクリックのノート番号を変更できます。
+
+![OSTF Practice Drummer](../images/plugins/ostf-practice-drummer.png)
+
+## OSTF Transpose
+
+**Windows開発版**
+
+ピアノロールで音符を選び、完全5度またはオクターブの上下と半音単位の微調整で移調します。音程の変化を見て、トラックの音源で試聴してから適用します。ピアノロールからも Alt／Option＋↑・↓ で選択音符を完全5度移動できます。
+
+![OSTF Transpose](../images/plugins/ostf-transpose.png)

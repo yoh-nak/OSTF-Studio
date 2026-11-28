@@ -11,7 +11,7 @@ public:
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
         if (!out) return Steinberg::kInvalidArgument;
         if (std::memcmp(id,draft::discovery_iid,16)==0) {
-            *out=static_cast<draft::IToolDiscovery*>(new MotifDiscovery);return Steinberg::kResultOk;
+            *out=static_cast<draft::IToolDiscovery*>(new StudioToolDiscovery(motifDescriptor));return Steinberg::kResultOk;
         }
         return SelectionToolProcessor::queryIAudioProcessor(id,out);
     }

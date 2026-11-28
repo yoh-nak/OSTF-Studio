@@ -46,7 +46,11 @@ struct Fixture {
         if (capability == chordNotes)
           for (auto p : pattern::chord(roots[i], settings))
             add(before, before + 360, p, before);
-        else {
+        else if (capability == transposeNotes) {
+          const auto pitch = pattern::transposePitch(roots[i], settings);
+          add(before, before + 360, pitch, before);
+          notes.getReference(notes.size() - 1).getDynamicObject()->setProperty("sourcePitch", roots[i]);
+        } else {
           const auto at = pattern::quantize(before, 0, 1920, 480, settings);
           add(at, at + 300, roots[i], before);
         }

@@ -1,3 +1,4 @@
+#include "plugins/tools/TrackTool.h"
 #include "ui/MainComponent.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/PluginRoles.h"
@@ -1357,6 +1358,29 @@ std::unique_ptr<juce::Timer> startPluginFocusCheck(const juce::File& bundle, std
 // Optional integration check using the user's installed VST3 and its real native editor.
 // Exercise the same menu item twice, closing and reopening the independent window.
 int checkSamplePlacement(const juce::File& file) {
+    {
+        auto session=std::make_unique<MainComponent>();
+        auto& main=*session;
+        main.newProject();
+        main.editTracks(ostfstudio::TrackKind::drum);
+        const size_t track=0;
+        main.selectTrack(track);
+        auto practice=[&](const char* action,juce::String stamp={},juce::var hits={}) {
+            juce::DynamicObject::Ptr msg=new juce::DynamicObject();
+            msg->setProperty("action",action);msg->setProperty("length",1);
+            msg->setProperty("stamp",stamp);msg->setProperty("hits",hits);
+            return main.sectionToolRequest(main.project_->trackIds[int(track)],"practice-test",ostfstudio::tools::practiceNotes,juce::var(msg.get()));
+        };
+        const auto snapshot=practice("practiceContext");
+        const auto bars=snapshot["bars"];
+        if (bars.size()!=1 || int(bars[0]["n"])!=4 || int(bars[0]["at"])!=0) { std::cerr<<"Practice context "<<juce::JSON::toString(snapshot,true)<<"\n"; return 424; }
+        const juce::var hits=juce::Array<juce::var>{juce::var(juce::Array<juce::var>{25,75,76,96})};
+        if (!practice("practiceApply","stale",hits).hasProperty("error")) return 425;
+        if (int(practice("practiceApply",snapshot["stamp"].toString(),hits)["count"])!=1) return 426;
+        if (int(practice("practiceApply",practice("practiceContext")["stamp"].toString(),hits)["count"])!=0) return 427;
+        main.undoPianoEdit(false);
+        if (!main.project_->drumNotes[track].empty()) return 428;
+    }
     MainComponent main;
     main.setSize(1650, 1400);
     main.newProject();
@@ -1999,6 +2023,16 @@ int checkLiveSession(const juce::File& fixture) {
         return out.openedOk() && out.setPosition(0) && out.truncate().wasOk()
             && juce::PNGImageFormat().writeImageToStream(main.createComponentSnapshot(main.getLocalBounds()),out);
     };
+    if (fixture.getFileNameWithoutExtension() == "four-notes-pitch-study") {
+        if (!main.selectedTrack_ || !main.audioEditor_.isVisible()) return 21;
+        const auto* clip=main.clipOn(*main.selectedTrack_);
+        if (!clip || clip->regionId!="r-output" || clip->muted || clip->startTick!=1920) return 22;
+        const auto deadline=juce::Time::getMillisecondCounterHiRes()+30000;
+        while (!main.waveforms_.thumbnailReady(*clip) && juce::Time::getMillisecondCounterHiRes()<deadline)
+            juce::Thread::sleep(10);
+        if (!main.waveforms_.thumbnailReady(*clip)) return 29;
+        return capture("OSTF_AUDIO_PITCH_DEMO_PNG") ? 0 : 23;
+    }
     if (fixture.getFileNameWithoutExtension() == "blue-hour-waltz-shared-gm") {
         const auto track = size_t(main.project_->trackIds.indexOf("keys"));
         const auto label = main.performanceLane_.getText();
@@ -2309,7 +2343,7 @@ int checkTrackView(const juce::File& fixture) {
             for (juce::PopupMenu::MenuItemIterator demo(*item.subMenu); demo.next();)
                 songs.add(demo.getItem().text);
     }
-    if (!newEnabled || !saveScoreEnabled || !savePackageEnabled || songs.size() != 8 || !songs.contains("Blue Hour Waltz (Shared GM / CC Expression)")
+    if (!newEnabled || !saveScoreEnabled || !savePackageEnabled || songs.size() != 9 || !songs.contains("Blue Hour Waltz (Shared GM / CC Expression)")
         || !songs.contains("Copper Mile (Rock / Guitar Takes)") || !songs.contains("First Light Vector (Trance)")) return 14;
     auto* group = findControl<juce::ComboBox>(main, TRANS("Track height group"));
     auto* height = findControl<juce::Slider>(main, TRANS("Group track height"));

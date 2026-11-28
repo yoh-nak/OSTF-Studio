@@ -38,6 +38,10 @@ public:
     }
 
     bool available(const ostfstudio::ProjectAudio& clip) const { return entries_.count(clip.regionId) > 0; }
+    bool thumbnailReady(const ostfstudio::ProjectAudio& clip) const {
+        const auto found=entries_.find(clip.regionId);
+        return found!=entries_.end() && found->second->thumbnail->isFullyLoaded();
+    }
     juce::int64 frameCount(const ostfstudio::ProjectAudio& clip) const {
         const auto it=entries_.find(clip.regionId);
         return it==entries_.end() ? 0 : sourceFrames(clip,*it->second);

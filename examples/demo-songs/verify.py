@@ -13,6 +13,47 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
 
+def verify_pitch_study(path, documents, registry):
+    """Check the standard render bindings and measure the notes in the shipped WAVs."""
+    with ZipFile(path) as archive:
+        manifest, score, production = [json.loads(archive.read(name)) for name in
+                                       ("manifest.json", "score.ostf", "production.json")]
+        for document, schema in [(manifest,"ostf-package-manifest-1.2"), (score,"ostf-5.2.0"),
+                                 (production,"ostf-production-session-0.5")]:
+            definition = next(d for d in documents if d.get("$id","").endswith("/"+schema+".schema.json"))
+            Draft202012Validator(definition, registry=registry).validate(document)
+        digest = lambda name: hashlib.sha256(archive.read(name)).hexdigest()
+        assert digest("score.ostf") == manifest["score"]["sha256"] == production["score"]["sha256"]
+        assert digest("production.json") == manifest["documents"][0]["sha256"]
+        model = production["audioModel"]
+        render, = model["renders"]
+        assert render["scoreSha256"] == manifest["score"]["sha256"]
+        operation, = model["editPlans"][0]["operations"]
+        assert operation["kind"] == "pitch-shift" and operation["cents"] == 100
+        measured = []
+        for asset, packed, source in zip(production["assets"],manifest["assets"],model["sources"],strict=True):
+            data = archive.read(asset["uri"])
+            assert hashlib.sha256(data).hexdigest() == packed["sha256"] == asset["sha256"] == source["assetSha256"]
+            with wave.open(io.BytesIO(data)) as wav:
+                assert wav.getnchannels() == 1
+                rate, width = wav.getframerate(), wav.getsampwidth()
+                assert wav.getnframes() == 2*rate
+                pcm = wav.readframes(2*rate)
+                tones = []
+                for i in range(4):
+                    start = i*rate//2 + rate//8
+                    samples = [int.from_bytes(pcm[j*width:(j+1)*width],"little",signed=True)
+                               for j in range(start,start+rate//4)]
+                    crossings = [j for j in range(1,len(samples)) if samples[j-1]<=0<samples[j]]
+                    tones.append((len(crossings)-1)*rate/(crossings[-1]-crossings[0]))
+                measured.append(tones)
+        assert abs(measured[0][2] - 311.127) < 2 and abs(measured[1][2] - 329.628) < 2
+        assert all(abs(measured[0][i]-measured[1][i])<1 for i in (0,1,3))
+        audible = [r for r in production["audioRegions"] if not r["mute"]]
+        assert [(r["startTick"],r["durationTicks"]) for r in audible] == [(0,1920),(1920,1920)]
+        print("Audio pitch demo passed, third note %.2f to %.2f Hz." % (measured[0][2],measured[1][2]))
+
+
 def verify_opening_takes(score, track_id, names):
     group, = score["takeGroups"]
     assert group["trackId"] == track_id and group["startTick"] == 0
@@ -202,7 +243,7 @@ if __name__ == "__main__":
                for key, file in {"score": "ostf-5.1.0.schema.json", "manifest": "ostf-package-manifest-1.1.schema.json",
                                  "production": "ostf-production-session-0.4.schema.json"}.items()}
     blank = json.loads((directory.parents[1] / "assets/NewProject.ostf").read_text(encoding="utf-8"))
-    # The application creates 5.2 scores. The published demo packages still target 5.1.
+    # The application creates 5.2 scores. Earlier demo packages target 5.1; the audio pitch study uses the released 5.2 profile.
     bundled = directory.parents[1] / "third_party/ostf-schemas"
     documents = [json.loads(path.read_text(encoding="utf-8")) for path in bundled.glob("*.schema.json")]
     registry = Registry().with_resources((doc["$id"], Resource.from_contents(doc)) for doc in documents if "$id" in doc)
@@ -211,5 +252,8 @@ if __name__ == "__main__":
     assert not (blank["tracks"] or blank["soundSlots"] or blank["harmony"]["chords"] or blank["timeline"]["sections"])
     covered = set()
     for path in sorted(directory.glob("*.ostfp")):
-        covered.update(verify(path, args.spec, schemas, catalog))
+        if path.stem == "four-notes-pitch-study":
+            verify_pitch_study(path, documents, registry)
+        else:
+            covered.update(verify(path, args.spec, schemas, catalog))
     assert {"OSTF De-Esser","OSTF Electric Guitar Rig","OSTF Bass Rig","OSTF Acoustic Guitar Rig","OSTF Delay"} <= covered <= catalog.keys()

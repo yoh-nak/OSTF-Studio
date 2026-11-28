@@ -7,3 +7,5 @@ When updating, compare the official discovery revision, interface IDs, size limi
 Velocity Shaper implements the SDK’s discovery and velocity proposal interfaces for a selected-note offset. Both sizing and copying observe the same settings. The parameter is `selection-offset`. Entries with inherited velocity are preserved. Studio adds its own time and take context for section curves, beat accents and audition.
 
 Velocity Range also implements discovery and the velocity proposal. Studio calls the pinned SDK’s two-pass reader on the VST3 component, validates the returned edits against its selected notes and takes ownership of undo. This uses existing note velocity fields on save. The Studio-specific track-slot attachment is still required to open an interactive tool in Studio.
+
+Practice Drummer and Transpose reuse this pinned discovery interface. Their operation IDs are `org.ostf.studio.generate-practice-drums` and `org.ostf.studio.transpose-notes`. Both declare the Studio section-tool and edit-transaction requirements. Their committed results are ordinary OSTF MIDI score data.

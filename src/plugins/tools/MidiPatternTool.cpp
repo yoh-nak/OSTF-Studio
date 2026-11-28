@@ -2,11 +2,15 @@
 #include "MidiPattern.h"
 #include "SectionToolPanel.h"
 #include "SelectionToolProcessor.h"
+#include "StudioToolDiscovery.h"
 
 namespace {
 using namespace juce;
 using namespace ostfstudio::tools;
-#if OSTF_ChordTrigger
+#if OSTF_Transpose
+constexpr auto kind = pattern::Kind::transpose;
+constexpr auto capability = transposeNotes;
+#elif OSTF_ChordTrigger
 constexpr auto kind = pattern::Kind::chord;
 constexpr auto capability = chordNotes;
 #elif OSTF_RhythmGenerator
@@ -26,7 +30,18 @@ constexpr auto capability = quantizeNotes;
 class PatternProcessor final : public SelectionToolProcessor<capability> {
 public:
   PatternProcessor() : SelectionToolProcessor(JucePlugin_Name) {}
-  AudioProcessorEditor *createEditor() override;
+#if OSTF_Transpose
+    int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
+        if (!out) return Steinberg::kInvalidArgument;
+        if (!std::memcmp(id,draft::discovery_iid,16)) {
+            constexpr auto descriptor=R"({"revisions":[1],"operations":[{"operation":"org.ostf.studio.transpose-notes","target":"note-selection","requiredHostFeatures":["org.ostf.studio.section-tool","edit-transaction"]}]})";
+            *out=static_cast<draft::IToolDiscovery*>(new StudioToolDiscovery(descriptor));
+            return Steinberg::kResultOk;
+        }
+        return SelectionToolProcessor::queryIAudioProcessor(id,out);
+    }
+#endif
+    AudioProcessorEditor *createEditor() override;
 };
 
 class Editor final : public ostfstudio::StudioPluginEditor {
@@ -36,7 +51,7 @@ public:
     title.setText(proc.name, dontSendNotification);
     title.setFont(FontOptions(22.f, Font::bold));
     for (auto *c : std::initializer_list<Component *>{&title, &choices, &status,
-                                                      &refresh, &apply})
+                                                      &refresh, &listen, &stop, &apply})
       addAndMakeVisible(c);
     auto saved = proc.settings.read();
     if (saved.isArray() && saved.size() >= 3) {
@@ -47,7 +62,10 @@ public:
       if (saved.size() > 3)
         selectedSound = saved[3].toString();
     }
-    if constexpr (kind == pattern::Kind::chord) {
+    if constexpr (kind == pattern::Kind::transpose) {
+      choices.setItems({{0,"−12"},{1,"−7"},{2,"0"},{3,"+7"},{4,"+12"}});
+      setup(0, toolText("Fine (semitones)", "調整（半音）"), -12, 12, values.amount);
+    } else if constexpr (kind == pattern::Kind::chord) {
       choices.setItems({{0, toolText("Major", "長三和音")},
                         {1, toolText("Minor", "短三和音")},
                         {2, "Sus4"},
@@ -103,6 +121,13 @@ public:
             ? toolText("Read cursor bar", "カーソルの小節を取得")
             : toolText("Read selection", "選択を取得"));
     refresh.onClick = [this] { preview(); };
+    listen.setButtonText(toolText("Audition","試聴"));
+    stop.setButtonText(toolText("Stop","停止"));
+    listen.onClick=[this] {
+      const auto reply=request("patternListen");
+      if (reply.hasProperty("error")) {preview();status.setText(reply["error"].toString(),dontSendNotification);}
+    };
+    stop.onClick=[this] {request("stop");};
     apply.setComponentID("apply-pattern");
     apply.setButtonText(toolText("Apply", "適用"));
     apply.onClick = [this] {
@@ -136,6 +161,8 @@ public:
       }
     auto foot = area.removeFromBottom(32);
     apply.setBounds(foot.removeFromRight(104));
+    stop.setBounds(foot.removeFromRight(64).reduced(2));
+    listen.setBounds(foot.removeFromRight(90).reduced(2));
     status.setBounds(foot);
     graph = area.reduced(1, 7);
   }
@@ -151,6 +178,10 @@ public:
       for (const auto &n : *notes) {
         lo = std::min(lo, int(n["pitch"]));
         hi = std::max(hi, int(n["pitch"]));
+        if constexpr (kind==pattern::Kind::transpose) {
+          lo=std::min(lo,int(n.getProperty("sourcePitch",n["pitch"])));
+          hi=std::max(hi,int(n.getProperty("sourcePitch",n["pitch"])));
+        }
         first = std::min(first, std::min(int64(n["at"]), int64(n["before"])));
         last = std::max(last, int64(n["end"]));
       }
@@ -187,6 +218,11 @@ public:
         g.fillRect(x(n["at"]), y + 2,
                    std::max(2.f, x(n["end"]) - x(n["at"]) - 1),
                    std::max(2.f, row - 4));
+        if constexpr (kind==pattern::Kind::transpose) {
+          const float sourceY=y+(int(n["pitch"])-int(n.getProperty("sourcePitch",n["pitch"])))*row;
+          g.setColour(Colour(0xffffbd69));
+          g.drawHorizontalLine(roundToInt(sourceY+row/2),x(n["at"]),x(n["end"]));
+        }
         if constexpr (kind == pattern::Kind::quantize) {
           g.setColour(Colour(0xffffbd69));
           g.fillRect(x(n["before"]), y, 2.f, row);
@@ -222,7 +258,7 @@ private:
   Label title, status, labels[3];
   Slider sliders[3];
   ToolTabs choices;
-  TextButton refresh, apply;
+  TextButton refresh, listen, stop, apply;
   Rectangle<int> graph;
   void setup(int i, String caption, int low, int high, int current) {
     auto &slider = sliders[i];
@@ -268,6 +304,7 @@ private:
     return reply;
   }
   void changed() {
+    request("stop");
     Array<var> state{values.choice,values.amount,values.extra,selectedSound};
     if constexpr (kind==pattern::Kind::rhythm) state.add(values.rotation);
     proc.settings.replace(state);
@@ -305,6 +342,7 @@ private:
     status.setText(message, dontSendNotification);
     status.setTooltip(message);
     apply.setEnabled(int(snapshot["count"]) > 0);
+    listen.setEnabled(apply.isEnabled());
     repaint();
   }
 };

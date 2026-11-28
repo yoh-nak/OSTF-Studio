@@ -416,7 +416,9 @@ public:
                 ticks = boundary(line + dx) - boundary(line);
             }
         }
-        makeChanges(ticks, dy * (m.isShiftDown() ? 12 : 1), 0);
+        // Semitone, fifth and octave moves use the same grouped edit and undo path.
+        const int interval=m.isShiftDown() ? 12 : m.isAltDown() ? 7 : 1;
+        makeChanges(ticks, dy * interval, 0);
         auto changes = std::move(pending);
         cancel();
         if (!changes.empty()) commit(changes);

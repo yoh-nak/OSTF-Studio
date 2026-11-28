@@ -7,12 +7,13 @@
 
 namespace ostfstudio::tools::pattern {
 using Tick = std::int64_t;
-enum class Kind { chord, rhythm, quantize, arpeggio, legato };
+enum class Kind { chord, rhythm, quantize, arpeggio, legato, transpose };
 struct Settings {
   int choice, amount, extra;
   int rotation = 0;
 };
 constexpr Settings defaults(Kind kind) {
+  if (kind == Kind::transpose) return {4, 0, 0};
   if (kind == Kind::chord)
     return {0, 0, 0};
   if (kind == Kind::rhythm)
@@ -22,6 +23,7 @@ constexpr Settings defaults(Kind kind) {
   return {2, 100, 0};
 }
 inline bool valid(Kind kind, Settings s) {
+  if (kind == Kind::transpose) return s.choice >= 0 && s.choice <= 4 && s.amount >= -12 && s.amount <= 12 && s.extra == 0;
   if (kind == Kind::chord)
     return s.choice >= 0 && s.choice < 9 && s.amount >= 0 && s.amount <= 2 &&
            s.extra == 0;
@@ -35,6 +37,10 @@ inline bool valid(Kind kind, Settings s) {
     return s.choice >= 0 && s.choice < 3 && s.amount >= 1 && s.amount <= 16 && s.extra == 0;
   return s.choice >= 0 && s.choice < 5 && s.amount >= 0 && s.amount <= 100 &&
          s.extra >= 0 && s.extra <= 50;
+}
+inline int transposePitch(int pitch, Settings settings) {
+  constexpr int intervals[] = {-12, -7, 0, 7, 12};
+  return pitch + intervals[settings.choice] + settings.amount;
 }
 // Preserve the selected root. Inversions lower the upper voices by an octave.
 inline std::vector<int> chord(int root, Settings s) {

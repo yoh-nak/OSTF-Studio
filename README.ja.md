@@ -22,7 +22,9 @@ OSTF Studioは無料です。Buy Me a Coffeeからのご支援は、音源の開
 
 ## 開発版の画面と操作
 
-Windows開発版では、FXラックの順番をドラッグで変え、ドラムマシンの12パッドで音色を試せます。トラックのスパナからは、和音をアルペジオにしたり、元のテイクを残して別の演奏を作ったりできます。図鑑の全56本のうち、15本が公開アルファ2以降の追加です。
+[Practice Drummer](docs/plugins/workstations.md#ostf-practice-drummer) でドラム音源用のMIDIを生成できます。オーディオ編集は [Four Notesの音程補正デモ](docs/manual/README.md#practice-pitch) で1音だけを直した違いを聴けます。
+
+Windows開発版では、FXラックの順番をドラッグで変え、ドラムマシンの12パッドで音色を試せます。トラックのスパナからは、和音をアルペジオにしたり、元のテイクを残して別の演奏を作ったりできます。図鑑の全58本のうち、17本が公開アルファ2以降の追加です。
 
 Windows開発版では[ピアノのCC11を表示・編集](docs/manual/README.md#デモでmidi-ccの抑揚を見る)でき、[共有プラグインの個別管理](docs/manual/README.md#windowsでプラグインを1本ずつ追加削除する)も使えます。
 

@@ -151,6 +151,7 @@ constexpr struct { const char* title; const char* resource; bool showOpeningTake
     {"Paper Lantern Replies (R&B / Japanese vocals)", "paperlanternreplies_ostfp", true},
     {"Offset Bridges (Progressive)", "offsetbridges_ostfp"},
     {"Copper Mile (Rock / Guitar Takes)", "coppermile_ostfp", true},
+    {"Four Notes (Audio Pitch A/B)", "fournotespitchstudy_ostfp"},
     {"First Light Vector (Trance)", "firstlightvector_ostfp"},
 };
 using ostfstudio::TimelineLane;
@@ -3176,6 +3177,7 @@ void MainComponent::showShortcutList() {
         {"Drag a velocity handle", "Adjust note velocity"}, {"Ctrl / Cmd + drag vertically", "Adjust note velocity"}, {"Delete / Backspace", "Delete selected notes"},
         {"Ctrl / Cmd + D (piano roll)", "Repeat the selected phrase"},
         {"Shift-click a take lane", "Adopt this take"},
+        {"Alt / Option + Up or Down", "Transpose by a perfect fifth"},
         {"Arrow keys / Shift + Up or Down", "Nudge / transpose by an octave"},
         {"Ctrl / Cmd + Z / Shift + Z", "Undo / redo note edits"}, {"Wheel over piano grid", "Scroll pitches"}
     };
@@ -3665,7 +3667,14 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
                                     [](const auto& notes) { return !notes.empty(); });
     const int expressionTrack = !hostState.isValid() && demoName.equalsIgnoreCase("blue-hour-waltz-shared-gm")
         ? project_->trackIds.indexOf("keys") : -1;
-    if (expressionTrack >= 0 && workspaceMode_ == WorkspaceMode::arrangement) {
+    const auto corrected = std::find_if(project_->audio.begin(), project_->audio.end(), [](const auto& clip){ return clip.regionId=="r-output"; });
+    if (!hostState.isValid() && demoName.equalsIgnoreCase("four-notes-pitch-study") && workspaceMode_ == WorkspaceMode::arrangement
+        && corrected!=project_->audio.end()) {
+        selectTrack(corrected->track);
+        selectedAudioId_="r-output";
+        refreshEditor();
+        if (corrected->track < trackRows_.size()) revealRow(trackRows_[corrected->track]);
+    } else if (expressionTrack >= 0 && workspaceMode_ == WorkspaceMode::arrangement) {
         selectTrack(size_t(expressionTrack));
         const auto& curves = project_->performanceCurves[size_t(expressionTrack)];
         for (const auto& curve : curves) {

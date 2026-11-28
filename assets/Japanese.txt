@@ -1440,3 +1440,8 @@ countries: jp
 "Shift-click a take lane" = "Shift + テイクレーンをクリック"
 "Adopt this take" = "このテイクを採用"
 "Drag horizontally to move the selected clips on their tracks." = "選択クリップを元のトラック上で左右にドラッグしてください。"
+"Four Notes (Audio Pitch A/B)" = "Four Notes（オーディオ音程の比較）"
+"Alt / Option + Up or Down" = "Alt / Option ＋ 上下キー"
+"Transpose by a perfect fifth" = "完全5度移調"
+"Transposition exceeds the MIDI note range." = "移調後の音がMIDIの音域を超えます。"
+"Select the owning MIDI track and finish pending edits." = "ツールのMIDIトラックを選び、編集中の操作を完了してください。"
