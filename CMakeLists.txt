@@ -296,6 +296,8 @@ if (OSTF_STUDIO_BUILD_GUI)
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/ostf52/11-notation-piano-tie-grace.ostf" "${CMAKE_CURRENT_BINARY_DIR}/notation-52-check")
         set_tests_properties(ostf_studio_notation ostf_studio_written_notation PROPERTIES TIMEOUT 120)
         add_test(NAME ostf_native_comps COMMAND OSTFStudio --native-comp-smoke "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/26-midi-comp.ostf")
+        add_test(NAME ostf_studio_guitar_takes COMMAND OSTFStudio --live-session-smoke
+            "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/copper-mile.ostf")
         add_test(NAME ostf_studio_live_session COMMAND OSTFStudio --live-session-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/paper-lantern-replies.ostf")
         add_test(NAME ostf_studio_track_view COMMAND OSTFStudio --track-view-smoke

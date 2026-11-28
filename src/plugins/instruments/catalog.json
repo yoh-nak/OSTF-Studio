@@ -35,5 +35,6 @@
   {"type":"SuperKnobberLead","name":"SUPER KNOBBER LEAD","code":"Skl1"},
   {"type":"SuperKnobberPad","name":"SUPER KNOBBER PAD","code":"Skp1"},
   {"type":"SuperKnobberPiano","name":"SUPER KNOBBER PIANO","code":"Skn1"},
-  {"type":"SuperKnobberOrgan","name":"SUPER KNOBBER ORGAN","code":"Sko1"}
+  {"type":"SuperKnobberOrgan","name":"SUPER KNOBBER ORGAN","code":"Sko1"},
+  {"type":"SuperKnobberGuitar","name":"SUPER KNOBBER GUITAR","code":"Skg1"}
 ]

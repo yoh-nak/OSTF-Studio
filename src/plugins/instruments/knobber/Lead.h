@@ -1,6 +1,8 @@
 #pragma once
 #include "../../PluginCcMap.h"
-#if OSTF_KNOBBER_ORGAN
+#if OSTF_KNOBBER_GUITAR
+#include "GuitarPrograms.h"
+#elif OSTF_KNOBBER_ORGAN
 #include "OrganPrograms.h"
 #elif OSTF_KNOBBER_PIANO
 #include "PianoPrograms.h"
@@ -65,6 +67,9 @@ class Lead final : public juce::AudioProcessor {
     Effects effects;
     OutputFilter filter;
     Parameters parameters;
+#if OSTF_KNOBBER_GUITAR
+    juce::RangedAudioParameter* manualWah = nullptr;
+#endif
     double sampleRate = 44100;
     bool mono = false, mpe = false;
     bool previousQuality = false;

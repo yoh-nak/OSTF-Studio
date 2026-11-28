@@ -125,6 +125,14 @@ Velocity Shaperでは、構成とテイクを選び、全体の強さを決め�
 
 ### ライブセッションで別の演奏を試す
 
+**開発版で試す**　「ファイル → デモソング → Copper Mile」を開きます。冒頭の「Riff Intro」で、Overdrive Lead のすぐ下に **Original riff** と **Octave accents** の2レーンが並びます。レーンをクリックして「テイクを採用」を開くと、原曲のリフと、オクターブを強調して音を短くした演奏を切り替えられます。
+
+ライブセッションでは「Riff Intro × Overdrive Lead」の **T1/2** が入口です。分母は選べる演奏数です。ボタンにカーソルを置くと演奏名が表示されます。「テイクを試聴」で候補を選び、セルの ▶ で聴きます。「テイクを採用」でアレンジにも反映します。「Paper Lantern Replies」の冒頭では Warm Electric Piano のコードでも同じ操作を試せます。
+
+![Copper Mileの冒頭に並ぶ2本のギターテイク](../images/copper-mile-takes.png)
+
+[同じ2テイクをライブセッションで表示した画面](../images/copper-mile-session.png)
+
 行が曲の構成、列がトラックです。構成の行で各トラックのMIDIテイクを選び、演奏回数を決めてキューに追加します。演奏する人は画面上のコード表示で次の和音を確認できます。気に入ったテイクを採用すると、同じ曲のアレンジにも反映されます。[テイクとキューの詳しい操作](../TAKES_AND_LIVE_SESSION.ja.md)
 
 ![ライブセッションのコード表示、構成とトラックのグリッド、下段のピアノロール](../images/ostf-studio-live-session.png)

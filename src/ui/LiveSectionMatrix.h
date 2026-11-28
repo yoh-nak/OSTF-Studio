@@ -15,7 +15,8 @@ public:
     std::function<bool(int)> isQueued;
     std::function<void(int, int)> changeRepeats;
     std::function<void(size_t,int,juce::Component*)> takeMenu;
-    std::function<juce::String(size_t,int)> takeCaption;
+    struct TakeCaption { juce::String badge, name; };
+    std::function<TakeCaption(size_t,int)> takeCaption;
     std::function<bool(size_t,int)> hasAudition;
     std::function<void(size_t,int)> toggleAudition;
     std::function<void(size_t,int)> toggleCellLoop;
@@ -240,7 +241,11 @@ private:
             }
         } loop;
         Slot() { addChildComponent(take); addAndMakeVisible(audition); addAndMakeVisible(loop); }
-        int takeWidth() const {return std::min(take.isVisible()?84:52,getWidth()*3/5);}
+        int takeWidth() const {
+            if (take.isVisible() && take.getButtonText().containsChar('/'))
+                return std::min(96, std::max(0, getWidth() - 28));
+            return std::min(take.isVisible() ? 84 : 52, getWidth() * 3 / 5);
+        }
         void resized() override {
             auto controls=getLocalBounds().removeFromLeft(takeWidth());
             audition.setBounds(controls.removeFromLeft(std::min(23,controls.getWidth()/2)).reduced(1));
@@ -353,7 +358,6 @@ private:
                 button.loop.setTitle(TRANS("Loop cell audition")+" / "+button.getTitle());
                 button.loop.setTooltip(button.loop.getTitle());
                 button.audition.setTitle(TRANS("Audition take")+" / "+button.getTitle());
-                button.take.setButtonText(owner.takeCaption ? owner.takeCaption(column.track,row) : "T1");
                 button.take.setTitle(TRANS("Takes")+" / "+button.getTitle());
                 button.take.setTooltip(button.take.getTitle());
                 button.setTooltip(TRANS("Edit in piano roll") + " / " + button.getTitle());
@@ -384,7 +388,14 @@ private:
             launch.setEnabled(!owner.recording_ && n>0);
             for(size_t col=0;col<buttons.size();++col) {
                 const auto track=owner.columns_[col].track;
-                if(owner.takeCaption) buttons[col]->take.setButtonText(owner.takeCaption(track,index));
+                auto& take = buttons[col]->take;
+                const auto caption = owner.takeCaption ? owner.takeCaption(track,index) : TakeCaption{"T1",{}};
+                take.setButtonText(caption.badge);
+                if (caption.name.isNotEmpty())
+                    take.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff305950));
+                else
+                    take.removeColour(juce::TextButton::buttonColourId);
+                take.setTooltip(caption.name.isEmpty() ? take.getTitle() : take.getTitle() + " / " + caption.name);
                 auto& play=buttons[col]->audition;
                 const bool pending=owner.hasAudition && owner.hasAudition(track,index);
                 play.setToggleState(pending,juce::dontSendNotification);

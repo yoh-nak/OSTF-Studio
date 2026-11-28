@@ -25,7 +25,9 @@ static double vosc(double phase, double dt, double wave, double pulseWidth) {
     return mix(saw, pulse, (wave - 0.5) * 2);
 }
 
-#if OSTF_KNOBBER_ORGAN
+#if OSTF_KNOBBER_GUITAR
+#include "GuitarVoice.inc"
+#elif OSTF_KNOBBER_ORGAN
 #include "OrganVoice.inc"
 #elif OSTF_KNOBBER_PIANO
 #include "PianoVoice.inc"
@@ -737,6 +739,7 @@ Stereo Voice::process(double samplerate, const Parameters &p, const Note &note) 
 }
 
 #endif
+#if !OSTF_KNOBBER_GUITAR
 Stereo Drive::process(double samplerate, const Parameters &p, Stereo input) {
     Stereo result;
     double xL = input.left;
@@ -926,4 +929,5 @@ Stereo Effects::process(double samplerate, const Parameters &p, Stereo input) {
     rvBR.advance();
     return result;
 }
+#endif
 } // namespace knobber

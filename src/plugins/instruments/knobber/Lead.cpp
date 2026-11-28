@@ -29,7 +29,9 @@ static State::ParameterLayout makeLayout() {
         juce::StringArray{"Original rate", "2x oversampling"}, 0));
     return layout;
 }
-#if OSTF_KNOBBER_ORGAN
+#if OSTF_KNOBBER_GUITAR
+static constexpr auto stateType = "SuperKnobberGuitar";
+#elif OSTF_KNOBBER_ORGAN
 static constexpr auto stateType = "SuperKnobberOrgan";
 #elif OSTF_KNOBBER_PIANO
 static constexpr auto stateType = "SuperKnobberPiano";
@@ -43,6 +45,9 @@ Lead::Lead()
       state(*this, nullptr, stateType, makeLayout()) {
     for (size_t i = 0; i < values.size(); ++i)
         values[i] = state.getRawParameterValue(controls[i].id);
+#if OSTF_KNOBBER_GUITAR
+    manualWah = state.getParameter("gtr_wah_pos");
+#endif
     mpeValue = state.getRawParameterValue("mpe");
     quality = state.getRawParameterValue("quality");
     setLatencySamples(OutputFilter::latency);
@@ -54,7 +59,13 @@ const juce::String Lead::getProgramName(int index) {
 void Lead::setCurrentProgram(int index) {
     if (!juce::isPositiveAndBelow(index, getNumPrograms()))
         return;
-    for (size_t i = 0; i < values.size(); ++i) {
+#if OSTF_KNOBBER_GUITAR
+    constexpr size_t count = factoryControlCount;
+    static_assert(count <= std::size(controls));
+#else
+    constexpr size_t count = std::size(controls);
+#endif
+    for (size_t i = 0; i < count; ++i) {
         auto *parameter = state.getParameter(controls[i].id);
         parameter->setValueNotifyingHost(parameter->convertTo0to1(programs[index].values[i]));
     }
@@ -124,7 +135,7 @@ void Lead::releaseKey(int channel, int note) {
 }
 void Lead::updateGates() {
     for (auto &slot : slots) {
-#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN
+#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN || OSTF_KNOBBER_GUITAR
         if (!slot.held)
 #else
         if (!slot.held && !channels[slot.channel].pedal && !(mpe && channels[0].pedal))
@@ -154,7 +165,7 @@ void Lead::receive(const juce::MidiMessage &msg) {
         }
         start(*slot, ch, note, msg.getVelocity());
     } else if (msg.isNoteOff()) {
-#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN
+#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN || OSTF_KNOBBER_GUITAR
         for (auto& slot : slots)
             if (slot.channel == ch && slot.note.knote == msg.getNoteNumber())
                 slot.note.krelvel = msg.getVelocity() / 127.0;
@@ -170,7 +181,7 @@ void Lead::receive(const juce::MidiMessage &msg) {
                 slot.held = false;
                 slot.note.kgate = 0;
                 if (msg.isAllSoundOff()) {
-#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN
+#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN || OSTF_KNOBBER_GUITAR
                     slot.engine.silence();
                     slot.age = 0;
                     slot.note = {};
@@ -198,6 +209,14 @@ void Lead::receive(const juce::MidiMessage &msg) {
         case 1:
             expression.wheel = value / 127.0;
             break;
+#if OSTF_KNOBBER_GUITAR
+        case 11:
+            if (parameters.gtr_wah_manual_on > .5) {
+                manualWah->setValueNotifyingHost(value / 127.f);
+                parameters.gtr_wah_pos = value * (100.0 / 127.0);
+            }
+            break;
+#endif
         case 64:
             expression.pedal = value >= 64;
             updateGates();
@@ -227,6 +246,10 @@ void Lead::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi
         parameters.*c.member = values[i]->load() * c.scale + c.offset;
     }
     const bool newMpe = mpeValue->load() > 0.5f;
+#if OSTF_KNOBBER_GUITAR
+    parameters.post_fx_master = parameters.gtr_fx_master;
+    parameters.post_fx_route = parameters.gtr_fx_route;
+#endif
     const bool newMono = parameters.mono_mode > 0.5 && !newMpe;
     if (mono != newMono || mpe != newMpe) {
         keys = {};
@@ -258,7 +281,7 @@ void Lead::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi
             const bool member = mpe && slot.channel != 0;
             slot.note.kbend = exp.bend + (member ? channels[0].bend : 0);
             slot.note.kwheel = std::max(exp.wheel, member ? channels[0].wheel : 0.0);
-#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN
+#if OSTF_KNOBBER_PIANO || OSTF_KNOBBER_ORGAN || OSTF_KNOBBER_GUITAR
             slot.note.pedal = exp.pedal || (member && channels[0].pedal);
 #endif
             slot.note.ktimbre = exp.timbre;
@@ -273,7 +296,13 @@ void Lead::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi
             dry = filter.delayBase(voices(sampleRate));
         }
         lastDry = dry;
+#if OSTF_KNOBBER_GUITAR
+        // The patch sums the dry voices with (amp output - dry) and the wet return.
+        dry = drive.process(sampleRate, parameters, dry);
+        const auto wet = effects.process(sampleRate, parameters, dry);
+#else
         const auto wet = effects.process(sampleRate, parameters, drive.process(sampleRate, parameters, dry));
+#endif
         left[i] = static_cast<float>(dry.left + wet.left);
         right[i] = static_cast<float>(dry.right + wet.right);
     }

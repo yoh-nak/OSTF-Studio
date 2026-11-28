@@ -123,13 +123,32 @@ int main(int argc, char **argv) {
         const bool padBundle=bundle.getFileNameWithoutExtension()=="SUPER KNOBBER PAD";
         const bool organBundle=bundle.getFileNameWithoutExtension()=="SUPER KNOBBER ORGAN";
         const bool pianoBundle=bundle.getFileNameWithoutExtension()=="SUPER KNOBBER PIANO";
-        check(types.size() == 1 && types[0]->isInstrument && types[0]->name == (organBundle?"SUPER KNOBBER ORGAN":pianoBundle?"SUPER KNOBBER PIANO":padBundle?"SUPER KNOBBER PAD":"SUPER KNOBBER LEAD"),
+        check(types.size() == 1 && types[0]->isInstrument && types[0]->name == bundle.getFileNameWithoutExtension(),
               "VST3 scan failed");
         String error;
         auto plugin = format.createInstanceFromDescription(*types[0], 48000, 256, error);
         check(plugin != nullptr, "VST3 instantiation failed");
         auto &p = *plugin;
         check(p.hasEditor() && p.acceptsMidi(), "Instrument/editor missing");
+        if (bundle.getFileNameWithoutExtension() == "SUPER KNOBBER GUITAR") {
+            check(p.getNumPrograms() == 296 && p.getProgramName(0).contains("nylon"), "GUITAR factory bank");
+            check(parameter(p, "Cabinet enabled").isAutomatable(), "GUITAR cabinet automation");
+            double firstLevel = 0.0;
+            for (const auto index : {0, 17, 295}) {
+                p.setCurrentProgram(index);
+                parameter(p, "Voice quality").setValueNotifyingHost(index == 295 ? 1.f : 0.f);
+                const auto audio = render(p, 48000, false);
+                const auto level = audio.getRMSLevel(0, 0, audio.getNumSamples());
+                if (index == 0) firstLevel = level;
+                if (index == 17) check(std::abs(level - firstLevel) > .00001, "GUITAR preset did not change the rendered phrase");
+                if (argc == 3) {
+                    File directory(String::fromUTF8(argv[2]));
+                    check(directory.createDirectory().wasOk(), "Guitar listening folder");
+                    saveWav(directory.getChildFile("Guitar-" + String(index + 1) + ".wav"), audio, 48000);
+                }
+            }
+            return 0;
+        }
         if (organBundle) {
             check(p.getNumPrograms()==242 && p.getProgramName(0)=="GM 017 Drawbar Organ","ORGAN factory bank");
             check(parameter(p,"Drawbar 16'").isAutomatable(),"ORGAN drawbar automation");

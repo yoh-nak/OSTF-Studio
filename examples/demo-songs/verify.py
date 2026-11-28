@@ -13,6 +13,32 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
 
+def verify_opening_takes(score, track_id, names):
+    group, = score["takeGroups"]
+    assert group["trackId"] == track_id and group["startTick"] == 0
+    opening = score["timeline"]["sections"][0]
+    assert group["sectionId"] == opening["id"] and group["durationTicks"] == opening["duration"]
+    track = next(track for track in score["tracks"] if track["id"] == track_id)
+    clips = {clip["id"]: clip for clip in track["clips"]}
+    assert [comp["name"] for comp in group["comps"]] == names
+    performances = []
+    def events(clip, field):
+        return [{k: v for k, v in event.items() if k != "id"} for event in clip[field]]
+    assert len(group["takes"]) == len(group["comps"]) == 2
+    for take, comp in zip(group["takes"], group["comps"]):
+        candidate, = (clips[key] for key in take["clipIds"])
+        output, = (clips[key] for key in comp["outputClipIds"])
+        region, = comp["compRegions"]
+        assert region["takeId"] == take["id"] and region["clipId"] == candidate["id"]
+        assert candidate["enabled"] is False and output["enabled"] == (group["activeCompId"] == comp["id"])
+        for field in ("notes", "midiEvents"):
+            assert events(candidate, field) == events(output, field)
+        assert [(link["sourceNoteId"], link["outputNoteId"]) for link in comp["noteLinks"]] == [
+            (a["id"], b["id"]) for a, b in zip(candidate["notes"], output["notes"])]
+        performances.append([(n["start"], n["duration"], n["pitch"]) for n in output["notes"]])
+    assert all(performances) and performances[0] != performances[1]
+
+
 def verify(path, spec, schemas, catalog):
     subprocess.run([sys.executable, str(spec / "tools/ostfp.py"), "validate", str(path)], check=True)
     with ZipFile(path) as package:
@@ -22,6 +48,10 @@ def verify(path, spec, schemas, catalog):
         assert score_bytes == path.with_suffix(".ostf").read_bytes(), "standalone score differs"
         score = json.loads(score_bytes)
         schemas["score"].validate(score)
+        if path.stem == "copper-mile":
+            verify_opening_takes(score, "lead", ["Original riff", "Octave accents"])
+        if path.stem == "paper-lantern-replies":
+            verify_opening_takes(score, "keys", ["Warm chords", "Short octave lifts"])
         document, = manifest["documents"]
         session_bytes = package.read(document["path"])
         session = json.loads(session_bytes)

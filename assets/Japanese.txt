@@ -1185,6 +1185,7 @@ countries: jp
 "All tracks routed to this instrument will use" = "この音源を共有する全トラックの変更先"
 "Invalid chord selection." = "コード候補を選び直してください。"
 "First lyric" = "歌い出しへ"
+"Copper Mile (Rock / Guitar Takes)" = "Copper Mile（ロック・ギターテイク比較）"
 "Paper Lantern Replies (R&B / Japanese vocals)" = "Paper Lantern Replies（R&B・日本語ボーカル）"
 "Sing this track" = "このトラックを歌わせる"
 "Display lyrics" = "表示歌詞"

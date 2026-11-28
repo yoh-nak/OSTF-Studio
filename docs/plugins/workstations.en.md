@@ -214,3 +214,11 @@ Select simultaneous notes in one clip. Choose Up, Down or Up / Down, set the num
 Select a phrase, choose 100%, 90% or 75%, then set the largest interval to connect in quarter notes. The last selected onset in each clip keeps its release. For a quick 100% connection with a four-quarter limit, press Legato in the piano-roll inspector.
 
 ![OSTF Legato](../images/plugins/ostf-legato.png)
+
+## SUPER KNOBBER GUITAR
+
+**Windows development preview**
+
+Choose a genre and preset, then play a riff. The bank contains 296 sounds across 37 genres. Use **Strings / Body** for pickup and string colour, **Pick / Articulation** for muting and slides, and **Amp / Cabinet** for the amp and microphone. Turn on **Manual wah** in **Pedalboard** to sweep the pedal with MIDI CC11.
+
+![SUPER KNOBBER GUITAR](../images/plugins/super-knobber-guitar.png)

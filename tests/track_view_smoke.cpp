@@ -1974,13 +1974,37 @@ int checkSamplePlacement(const juce::File& file) {
 }
 
 int checkLiveSession(const juce::File& fixture) {
-    std::unique_ptr<ostfstudio::OstfpPreview> score;
-    juce::FileInputStream input(fixture);
-    if (!input.openedOk() || ostfstudio::readOstfPreview(input,score).failed()) return 1;
     MainComponent main;
     main.setSize(1536,970);
-    main.openImportedSong(std::move(score));
+    main.setVisible(true);
+    main.setWorkspaceMode(MainComponent::WorkspaceMode::arrangement);
+    if (!main.openDocument(fixture)) return 1;
+    const bool guitarDemo = fixture.getFileNameWithoutExtension() == "copper-mile";
+    const bool openingDemo = guitarDemo || fixture.getFileNameWithoutExtension() == "paper-lantern-replies";
+    const int demoTrack = guitarDemo ? 0 : 1;
+    auto capture = [&](const char* variable) {
+        const auto path = juce::SystemStats::getEnvironmentVariable(variable,{});
+        if (path.isEmpty()) return true;
+        juce::FileOutputStream out{juce::File(path)};
+        return out.openedOk() && out.setPosition(0) && out.truncate().wasOk()
+            && juce::PNGImageFormat().writeImageToStream(main.createComponentSnapshot(main.getLocalBounds()),out);
+    };
+    if (openingDemo) {
+        if (main.selectedTrack_ != size_t(demoTrack) || main.takeLanes_.at(size_t(demoTrack)).rows != 2) return 9;
+        const auto bottom = main.trackRows_.at(size_t(demoTrack)).getBottom() + TrackRowSize::grip + 2 * main.takeLaneHeight;
+        if (bottom > main.rowOverlay_.getBottom() || bottom - 2 * main.takeLaneHeight < main.rowOverlay_.getY()) return 13;
+        if (!capture("OSTF_OPENING_TAKES_PNG")) return 10;
+    }
     main.setWorkspaceMode(MainComponent::WorkspaceMode::live);
+    if (openingDemo) {
+        const auto firstTake = main.liveMatrix_.takeCaption(demoTrack,0);
+        if (firstTake.badge != "T1/2" || firstTake.name != (guitarDemo ? "Original riff" : "Warm chords")) return 11;
+        const auto& alternate = main.project_->compChoices.at(1);
+        main.auditionComps_[alternate.group] = alternate.comp;
+        if (main.liveMatrix_.takeCaption(demoTrack,0).badge != "T2/2") return 12;
+        main.auditionComps_.erase(alternate.group);
+        if (!capture("OSTF_TAKE_DEMO_SESSION_PNG")) return 14;
+    }
     main.setVisible(true);
     if (main.live_.sections.size()<3 || !main.liveMatrix_.isVisible()) return 2;
     const auto tick=main.cursorTick_;
@@ -1999,12 +2023,7 @@ int checkLiveSession(const juce::File& fixture) {
     if (!main.liveGuide_.isVisible() || matrix.isVisible() || main.liveGuide_.getHeight()<150) return 6;
     main.performer_.onClick();
     if (!matrix.isVisible() || main.liveGuide_.getHeight()<20) return 7;
-    const auto path=juce::SystemStats::getEnvironmentVariable("OSTF_LIVE_MATRIX_PNG",{});
-    if (path.isNotEmpty()) {
-        juce::FileOutputStream out{juce::File(path)};
-        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed() ||
-            !juce::PNGImageFormat().writeImageToStream(main.createComponentSnapshot(main.getLocalBounds()),out)) return 8;
-    }
+    if (!capture("OSTF_LIVE_MATRIX_PNG")) return 8;
     return 0;
 }
 
@@ -2264,7 +2283,7 @@ int checkTrackView(const juce::File& fixture) {
                 songs.add(demo.getItem().text);
     }
     if (!newEnabled || !saveScoreEnabled || !savePackageEnabled || songs.size() != 8 || !songs.contains("Blue Hour Waltz (Shared GM)")
-        || !songs.contains("Copper Mile (Rock)") || !songs.contains("First Light Vector (Trance)")) return 14;
+        || !songs.contains("Copper Mile (Rock / Guitar Takes)") || !songs.contains("First Light Vector (Trance)")) return 14;
     auto* group = findControl<juce::ComboBox>(main, TRANS("Track height group"));
     auto* height = findControl<juce::Slider>(main, TRANS("Group track height"));
     if (!group || !height) return 16;

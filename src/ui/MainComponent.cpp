@@ -143,14 +143,14 @@ constexpr int timelineMenuBase = 100;
 constexpr int showTheory = 80, showChordFit = 81, showScaleFit = 82, scaleReferenceBase = 1000;
 constexpr int musicSettings = 83, musicTransform = 85, musicAudition = 86, undoScore = 87, redoScore = 88;
 constexpr int demoMenuBase = 300;
-constexpr struct { const char* title; const char* resource; } gallery[] {
+constexpr struct { const char* title; const char* resource; bool showOpeningTakes = false; } gallery[] {
     {"Neon Platforms (City Pop)", "neonplatforms_ostfp"},
     {"Blue Hour Waltz (Jazz Waltz)", "bluehourwaltz_ostfp"},
     {"Blue Hour Waltz (Shared GM)", "bluehourwaltzsharedgm_ostfp"},
     {"Relay Circuit (Techno)", "relaycircuit_ostfp"},
-    {"Paper Lantern Replies (R&B / Japanese vocals)", "paperlanternreplies_ostfp"},
+    {"Paper Lantern Replies (R&B / Japanese vocals)", "paperlanternreplies_ostfp", true},
     {"Offset Bridges (Progressive)", "offsetbridges_ostfp"},
-    {"Copper Mile (Rock)", "coppermile_ostfp"},
+    {"Copper Mile (Rock / Guitar Takes)", "coppermile_ostfp", true},
     {"First Light Vector (Trance)", "firstlightvector_ostfp"},
 };
 using ostfstudio::TimelineLane;
@@ -645,17 +645,25 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
             it->second->transport.setLoop(loopingCells_.contains(key)?section.ticks:juce::Range<juce::int64>{});
         liveMatrix_.refreshVisibleRows();
     };
-    liveMatrix_.takeCaption=[this](size_t track,int row) {
-        if(!project_ || row<0 || row>=int(live_.sections.size())) return juce::String{};
+    liveMatrix_.takeCaption=[this](size_t track,int row) -> LiveSectionMatrix::TakeCaption {
+        if(!project_ || row<0 || row>=int(live_.sections.size())) return {};
         const auto range=live_.sections[size_t(row)].ticks;
         const auto& state=project_->takes(track);
+        int alternatives = 0, selected = 0;
+        juce::String name;
         for (const auto& comp : project_->compChoices) {
             if (comp.track != project_->trackIds[int(track)] || !comp.ticks.contains(range.getStart())) continue;
             const auto choice = auditionComps_.find(comp.group);
-            if (choice == auditionComps_.end() ? comp.active : choice->second == comp.comp)
-                return comp.comp.isEmpty() ? TRANS("Silence") : comp.label;
+            if (comp.comp.isNotEmpty()) ++alternatives;
+            if (choice == auditionComps_.end() ? comp.active : choice->second == comp.comp) {
+                selected = comp.comp.isEmpty() ? 0 : alternatives;
+                name = comp.comp.isEmpty() ? TRANS("Silence") : comp.label;
+            }
         }
-        if (const auto chosen=editingTake(track,range)) return "T"+juce::String(chosen);
+        if (name.isNotEmpty())
+            return {(selected ? "T" + juce::String(selected) : juce::String::charToString(0x2014))
+                    + "/" + juce::String(alternatives), name};
+        if (const auto chosen=editingTake(track,range)) return {"T"+juce::String(chosen), {}};
         auto label="T"+juce::String(state.adoptedAt(range.getStart()));
         int last = state.adoptedAt(range.getStart());
         for (const auto& s : state.spans) {
@@ -665,7 +673,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
                 label += "|T1"; last = 1;
             }
         }
-        return label;
+        return {label, {}};
     };
     liveMatrix_.editCell = [this](std::size_t track, int section) {
         if (!project_ || recordTrack_ || track>=project_->sourceTrackCount() || section<0 || section>=int(live_.sections.size())) return;
@@ -3642,9 +3650,25 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
         live_.bind(*project_, false);
         liveGeneration_ = projectGeneration_;
     }
+    const auto demoName = filename.upToLastOccurrenceOf(".", false, false);
+    const bool takeDemo = !hostState.isValid() && std::any_of(std::begin(gallery), std::end(gallery), [&](const auto& demo) {
+        if (!demo.showOpeningTakes) return false;
+        const juce::String original(BinaryData::getNamedResourceOriginalFilename(demo.resource));
+        return demoName.equalsIgnoreCase(original.upToLastOccurrenceOf(".", false, false));
+    });
+    const auto opening = std::find_if(project_->compChoices.begin(), project_->compChoices.end(),
+        [](const auto& comp) { return comp.active && comp.comp.isNotEmpty() && comp.ticks.getStart() == 0; });
+    const auto takeTrack = takeDemo && opening != project_->compChoices.end() ? project_->trackIds.indexOf(opening->track) : -1;
     const auto first = std::find_if(project_->pitchedNotes.begin(), project_->pitchedNotes.end(),
                                     [](const auto& notes) { return !notes.empty(); });
-    if (first != project_->pitchedNotes.end())
+    if (takeTrack >= 0) {
+        selectTrack(size_t(takeTrack));
+        if (workspaceMode_ == WorkspaceMode::arrangement && size_t(takeTrack) < trackRows_.size()) {
+            const auto row = trackRows_[size_t(takeTrack)];
+            revealRow(row.withHeight(row.getHeight() + TrackRowSize::grip
+                                     + takeLanes_[size_t(takeTrack)].rows * takeLaneHeight));
+        }
+    } else if (first != project_->pitchedNotes.end())
         selectTrack(static_cast<std::size_t>(first - project_->pitchedNotes.begin()));
     else if (!project_->trackLanes.empty())
         selectTrack(0);

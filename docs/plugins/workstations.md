@@ -216,3 +216,11 @@ MIDIまたはドラムトラックで、作りたい小節にカーソルを置�
 フレーズを選び、次の音までの長さを100%、90%、75%から選びます。つなぐ間隔の上限は四分音符単位です。各クリップで最後に選んだ音は元の長さを保ちます。100%・四分音符4つ分までなら、ピアノロールの「レガート」でも同じ編集ができます。
 
 ![OSTF Legato](../images/plugins/ostf-legato.png)
+
+## SUPER KNOBBER GUITAR
+
+**Windows開発版**
+
+ジャンルと音色を選び、鍵盤でリフを弾きます。37ジャンル・296音色を収録しています。「Strings / Body」で弦とピックアップ、「Pick / Articulation」でミュートやスライド、「Amp / Cabinet」でアンプとマイクを調整できます。「Pedalboard」でManual wahを有効にすると、MIDI CC11でペダルを操作できます。
+
+![SUPER KNOBBER GUITAR](../images/plugins/super-knobber-guitar.png)

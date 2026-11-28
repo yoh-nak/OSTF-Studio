@@ -24,9 +24,9 @@ Crie uma faixa de instrumento na sua DAW e carregue **OSTF Studio**. Na janela d
 
 ## O que vem em cada versão
 
-A alfa pública 2 inclui o aplicativo e 41 plug-ins VST3. O catálogo também apresenta os 14 dispositivos acrescentados na versão de desenvolvimento para Windows. Nela, você pode arrastar os módulos para mudar a ordem dos efeitos e tocar os doze sons da bateria diretamente nos pads.
+A alfa pública 2 inclui o aplicativo e 41 plug-ins VST3. O catálogo também apresenta os 15 dispositivos acrescentados na versão de desenvolvimento para Windows. Nela, você pode arrastar os módulos para mudar a ordem dos efeitos e tocar os doze sons da bateria diretamente nos pads.
 
-[Manual ilustrado (em inglês)](../manual/en.md) · [Catálogo dos 55 plug-ins (em inglês)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
+[Manual ilustrado (em inglês)](../manual/en.md) · [Catálogo dos 56 plug-ins (em inglês)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
 
 ## Apoie o desenvolvimento
 

@@ -3,7 +3,9 @@
 #include "Primitives.h"
 
 namespace knobber {
-#if OSTF_KNOBBER_ORGAN
+#if OSTF_KNOBBER_GUITAR
+#include "GuitarVoice.h"
+#elif OSTF_KNOBBER_ORGAN
 #include "OrganVoice.h"
 #elif OSTF_KNOBBER_PIANO
 #include "PianoVoice.h"
@@ -245,6 +247,7 @@ struct Voice {
     DcBlock leftDc, rightDc;
 };
 #endif
+#if !OSTF_KNOBBER_GUITAR
 struct Drive {
     Stereo process(double samplerate, const Parameters &p, Stereo input);
     double pedalLpL = 0;
@@ -280,4 +283,5 @@ struct Effects {
     Delay rvBL{96000};
     Delay rvBR{96000};
 };
+#endif
 } // namespace knobber

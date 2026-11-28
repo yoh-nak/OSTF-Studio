@@ -22,7 +22,9 @@ The release includes the standalone workstation and 41 VST3s. On Windows x64, ch
 
 ## In the development build
 
-Drag rack units to reorder effects, audition twelve drum voices from the pads, or open a track’s wrench to turn a held chord into an arpeggio. The illustrated Windows development guide covers 55 devices, including the 14 added after Public Alpha 2.
+Drag rack units to reorder effects, audition twelve drum voices from the pads, or open a track’s wrench to turn a held chord into an arpeggio. The illustrated Windows development guide covers 56 devices, including the 15 added after Public Alpha 2.
+
+Compare the two opening guitar takes in **Copper Mile**, or play **SUPER KNOBBER GUITAR** from a MIDI keyboard. [Try the takes](docs/manual/en.md#compare-takes-in-live-session) · [Guitar instrument](docs/plugins/workstations.en.md#super-knobber-guitar)
 
 [Reorder the FX rack](docs/manual/en.md#fx-rack) · [Shape the dynamics of a phrase](docs/manual/en.md#velocity) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
 

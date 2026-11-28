@@ -973,11 +973,16 @@ def arrange_session_parts(song):
             clip["notes"].sort(key=lambda n: n["start"])
 
 
-def alternate_reply(song, track_id):
+def alternate_reply(song, track_id, opening_names=None):
     # Give a complete instrumental phrase two interchangeable performances.
     lane = next(t for t in song["tracks"] if t["id"] == track_id)
-    chosen = next(c for c in lane["clips"] if c["start"] > 0 and c.get("notes") and not c.get("midiEvents")
-                  and all("pitch" in n and 0 <= n["start"] < n["start"]+n["duration"] <= c["duration"] for n in c["notes"]))
+    phrases = (c for c in lane["clips"] if c.get("notes") and not c.get("midiEvents")
+               and all("pitch" in n and 0 <= n["start"] < n["start"] + n["duration"] <= c["duration"]
+                       for n in c["notes"]))
+    if opening_names:
+        chosen = next(c for c in phrases if c["start"] == 0)
+    else:
+        chosen = next(c for c in phrases if c["start"] > 0)
     section = next(s for s in song["timeline"]["sections"] if s["start"] == chosen["start"])
     assert chosen["duration"] == section["duration"]
     chosen["enabled"] = True
@@ -1005,6 +1010,9 @@ def alternate_reply(song, track_id):
             "id": f"region-{number}", "kind": "source", "takeId": take, "clipId": source["id"],
             "startTick": chosen["start"], "durationTicks": chosen["duration"]}], "outputClipIds": [output["id"]],
             "noteLinks": [{"sourceNoteId": a["id"], "outputNoteId": b["id"]} for a, b in zip(source["notes"], output["notes"])]})
+        if opening_names:
+            group["takes"][-1]["name"] = opening_names[number - 1]
+            group["comps"][-1]["name"] = opening_names[number - 1]
     song["takeGroups"] = [group]
 
 
@@ -1148,6 +1156,16 @@ def production_session(song, cues, shared_gm=False):
         clip = lane["clips"][0]
         clip.setdefault("midiEvents", []).insert(0, {"id": f"{lane['id']}-program", "type": "programChange",
             "start": 0, "channel": midi_channel, "program": programs[lane["id"]]})
+        # A take switch changes which output clip is enabled. Give each opening
+        # performance the same patch selection with its own event identifier.
+        for group in song.get("takeGroups", []):
+            if group["trackId"] == lane["id"] and group["startTick"] == 0:
+                performances = {cid for take in group["takes"] for cid in take["clipIds"]}
+                performances.update(cid for comp in group["comps"] for cid in comp["outputClipIds"])
+                for candidate in lane["clips"]:
+                    if candidate is not clip and candidate["id"] in performances:
+                        event = dict(clip["midiEvents"][0], id=f"{candidate['id']}-program")
+                        candidate.setdefault("midiEvents", []).insert(0, event)
         instrument = instruments.get(lane["id"], {"code": "Ogm1", "name": "OSTF GM Sound Module"})
         if lane["id"] in instruments and song["song"]["title"] == "First Light Vector":
             # Put the change on the first clip in the Daybreak section (bar 49).
@@ -1261,7 +1279,11 @@ def write_song(stem, document, shared_gm=False):
         (DESTINATION / path).write_bytes(wav)
         media.append((path, wav))
     variations = {"relay-circuit": "perc", "blue-hour-waltz": "vibes", "neon-platforms": "pad"}
-    if stem in variations:
+    if stem == "copper-mile":
+        alternate_reply(document, "lead", ("Original riff", "Octave accents"))
+    elif stem == "paper-lantern-replies":
+        alternate_reply(document, "keys", ("Warm chords", "Short octave lifts"))
+    elif stem in variations:
         alternate_reply(document, variations[stem])
     production = production_session(document, cues, shared_gm)
     if shared_gm:

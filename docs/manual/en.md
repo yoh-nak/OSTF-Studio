@@ -125,6 +125,14 @@ In the drum step editor, drag across the bar ruler to mark the range. Drag the l
 
 ### Compare takes in Live Session
 
+**Try the Windows development build.** Open **File → Demo songs → Copper Mile**. In **Riff Intro**, the **Overdrive Lead** track has two lanes. Click a lane and open **Adopt take** to switch between **Original riff** and **Octave accents**. The latter lifts selected notes an octave and uses shorter releases.
+
+In Live Session, find **Riff Intro × Overdrive Lead**. **T1/2** means the first of two performances. Hover for the name, use **Audition take** to pick the alternative and press the cell’s play button to listen. **Adopt take** commits the choice to the arrangement. The opening Warm Electric Piano part in **Paper Lantern Replies** offers the same comparison with chords.
+
+![Two guitar takes under Overdrive Lead in the opening of Copper Mile](../images/copper-mile-takes.png)
+
+[See the same two takes in Live Session](../images/copper-mile-session.png)
+
 Rows are song sections and columns are tracks. Pick MIDI takes for a section, set its play count and add the combination to the queue. Performers can follow the chord display above the grid. Adopting a take updates the arrangement for the same song.
 
 ![Live Session with chord display, section queue, track grid and piano roll](../images/ostf-studio-live-session.png)

@@ -435,3 +435,9 @@ The compressor's Listen button measures three seconds of local input. Its propos
 The display-lyric lane and lead sheet use lyric phrases in the primary lyric document at their authored score positions. Phrases without explicit timing inherit the extent of their units or aligned notes. The piano roll shows the selected voice's document and its note-aligned pronunciations. A read-only overlay draws the other vocal melodies. Track selection, editing and playback keep their original track identities. Paper Lantern Replies restores separate Formant Singer instances for the lead and backing parts.
 
 The factory vowel and consonant recordings are synthesized from HTS Voice Mei offline and compiled into the VST3. Singer decodes the syllables and finds pitched sustain loops when the factory bank is first loaded. The audio callback plays the selected syllable at note pitch. Imported user recordings take precedence. The model credits and CC BY 3.0 notice accompany the plug-in.
+
+### Opening MIDI takes and the guitar instrument
+
+The two opening performances in Copper Mile and Paper Lantern Replies use the OSTF 5.1 MIDI take group. The arrangement uses comp names for its lanes. Live Session reads the same group to show the selected comp ordinal and the number of performances. Hover reveals its name. Audition overlays are transient, while adoption selects the materialized comp output. Source and output clips carry their own note and program-change IDs.
+
+SUPER KNOBBER GUITAR shares the LEAD MIDI, MPE, oversampling, preset browser and CC-learn implementation. Its native engine renders three independent voices through the guitar amp/cabinet and the stereo post-effects. The 367 factory values per sound come from the supplied v1.0 device. Guitar tuning, master switches and pedal routing belong to plug-in state. Studio hosts the instrument through its ordinary VST3 interface.

@@ -122,7 +122,9 @@ class Sections final : public Component {
         }
     }
     void show(int page, int width) {
-#if OSTF_KNOBBER_ORGAN
+#if OSTF_KNOBBER_GUITAR
+        constexpr int pages[] = {0,0,0,1,1,1,0,0,2,2,2,2,3,3,3,3,4,4,4,4,4,4,4,4,1};
+#elif OSTF_KNOBBER_ORGAN
         constexpr int pages[] = {0,0,0,1,1,1,1,1,2,2,2,2,2,2,3,3,3,3};
 #elif OSTF_KNOBBER_PIANO
         constexpr int pages[] = {0,1,1,1,1,1,0,0,2,2,2,3,3,3,3,3};
@@ -199,7 +201,9 @@ class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
             if (preset.getSelectedId() > 0)
                 lead.setCurrentProgram(preset.getSelectedId() - 1);
         };
-#if OSTF_KNOBBER_ORGAN
+#if OSTF_KNOBBER_GUITAR
+        const StringArray titles{"Strings / Body", "Pick / Articulation", "Touch / Tuning", "Amp / Cabinet", "Pedalboard"};
+#elif OSTF_KNOBBER_ORGAN
         const StringArray titles{"Drawbars / Rotary", "Reeds / Pipes", "Touch / Filter", "Effects"};
 #elif OSTF_KNOBBER_PIANO
         const StringArray titles{"Piano / Strings", "Keys / Filter", "Touch / Dynamics", "Effects"};
