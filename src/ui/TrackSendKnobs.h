@@ -28,7 +28,7 @@ public:
             }
             const auto name = mixer.outputName(ostfstudio::returnOutput(i));
             const auto title = trackName + " / " + TRANS("Send: ") + name;
-            control->label.setText(juce::String(int(i + 1)), juce::dontSendNotification);
+            control->label.setText(juce::String(int(i + 1))+"  "+name, juce::dontSendNotification);
             if (control->knob.getTitle() != title) {
                 control->knob.setTitle(title);
                 control->knob.setTooltip(title);
@@ -42,7 +42,7 @@ public:
     void resized() override {
         juce::Viewport::resized();
         const int count = std::max(1, static_cast<int>(controls.size()));
-        const int slotWidth = std::clamp(getWidth() / count, 36, 54);
+        const int slotWidth = std::clamp(getWidth() / count, 68, 88);
         const int width = slotWidth * count;
         const int height = std::max(0, getHeight() - (width > getWidth() ? getScrollBarThickness() : 0));
         row.setSize(width, height);
@@ -54,7 +54,7 @@ private:
     struct Control : juce::Component {
         Control() {
             knob.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-            knob.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+            knob.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 48, 16);
             knob.getProperties().set("consoleHardware", true);
             knob.setRange(0, 100, 1);
             knob.setTextValueSuffix("%");
@@ -68,9 +68,9 @@ private:
         }
         void resized() override {
             auto area = getLocalBounds().reduced(1, 0);
-            const int diameter = std::min({area.getHeight(), area.getWidth() - 12, 32});
-            knob.setBounds(area.removeFromLeft(diameter).withSizeKeepingCentre(diameter, diameter));
-            label.setBounds(area);
+            label.setBounds(area.removeFromTop(18));
+            label.setJustificationType(juce::Justification::centred);
+            knob.setBounds(area);
         }
         juce::Slider knob;
         juce::Label label;

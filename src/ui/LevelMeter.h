@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/AudioMeters.h"
+#include "ui/ConsoleMeterFace.h"
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -9,6 +9,7 @@ public:
     explicit LevelMeter(bool vertical = false) : vertical_(vertical) { setInterceptsMouseClicks(false, false); }
 
     void update(ostfstudio::StereoPeak peak, double now) {
+        peak_ = peak;
         const auto fall = static_cast<float>(24.0 * std::max(0.0, now - lastUpdate_));
         const auto elapsedFrom = lastUpdate_;
         lastUpdate_ = now;
@@ -32,7 +33,13 @@ public:
         }
         if (changed) repaint();
     }
+    void updateVu(ostfstudio::StereoPeak vu) {
+        if (!showVu_ || vu_ != vu) { showVu_ = true; vu_ = vu; repaint(); }
+    }
+    ostfstudio::StereoPeak vu() const { return vu_; }
+    ostfstudio::StereoPeak peak() const { return peak_; }
     void clear() {
+        vu_ = {}; peak_ = {};
         levels_.fill(floorDb);
         held_.fill(floorDb);
         holdUntil_.fill(0.);
@@ -42,6 +49,11 @@ public:
     }
     void paint(juce::Graphics& g) override {
         auto bars = getLocalBounds().toFloat();
+        if (showVu_ && !vertical_ && bars.getWidth() >= 220 && bars.getHeight() >= 24) {
+            auto needles = bars.removeFromRight(std::min(bars.getWidth()*.42f, bars.getHeight()*4.f));
+            ostfstudio::console::drawChannelVu(g, needles, vu_, 2, "VU");
+            bars.removeFromRight(5);
+        }
         const bool scale = vertical_ && bars.getWidth() >= 34 && bars.getHeight() >= 65;
         auto legend = scale ? bars.removeFromLeft(20.0f) : juce::Rectangle<float>{};
         if (scale) {
@@ -94,6 +106,8 @@ public:
     }
 private:
     static constexpr float floorDb = -60.0f;
+    bool showVu_ = false;
+    ostfstudio::StereoPeak vu_{}, peak_{};
     const bool vertical_;
     ostfstudio::StereoPeak levels_{floorDb, floorDb};
     ostfstudio::StereoPeak held_{floorDb,floorDb};

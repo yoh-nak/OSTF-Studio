@@ -13,15 +13,17 @@ Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show t
 
 ![Entering a lead vocal reading with the backing vocal overlaid in the piano roll](../images/vocal-piano-edit.png)
 
-The arrangement header shows stereo output peaks. Open the track’s mixer button to adjust volume, pan and sends.
+Expanded track headers show stereo peak levels with peak hold and paired VU needles. Peaks reveal short transients. VU needles follow the sustained level, with 0 VU calibrated to a −18 dBFS sine. Open the mixer button for a vertical channel fader, pan, sends, output routing and live meters.
+
+![A single mixer channel with stereo VU, peak meters, vertical fader, pan and return send](../images/track-mixer-module.png)
 
 ## Edit recorded MIDI expression
 
-Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in the Windows development build. The first eight bars are a piano introduction in 3/4. **Acoustic Piano Comp** plays 24 expression changes on MIDI channel 2. The amber steps over the MIDI clips show where CC11 changes. The dots below the piano roll represent the same events.
+Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in the Windows development build. The first eight bars are a piano introduction in 3/4. **Acoustic Piano Comp** plays 24 expression changes on MIDI channel 2. The steps over the MIDI clips show where CC11 changes. The dots below the piano roll represent the same events.
 
 ![Recorded CC11 over the piano clips and in the piano-roll editor](../images/cc-expression.png)
 
-Open the track’s **IN → Overlay on MIDI clips** menu to choose velocity, a recorded CC, aftertouch or pitch bend. Choose **Open in piano roll** to edit the displayed values. The separate **Record MIDI performance** menu controls what an armed track writes during recording. Choose **Expression only** to add a controller pass over existing notes. Track fader and mixer pan automation remain separate.
+Click **Overlay** beside the track mixer button. Choose velocity, an individual recorded CC, all CCs, aftertouch, pitch bend, volume, pan or **All**. **CC 7** and **CC 10** show MIDI messages. **Volume** shows the channel fader setting and **Pan** shows its position and any authored pan envelope. Choose a recorded controller in the piano roll to edit its points. The separate **Record MIDI performance** menu controls what an armed track writes during recording. Choose **Expression only** to add a controller pass over existing notes. Track fader and mixer pan automation remain separate.
 
 In the piano roll, select a phrase and press **Ctrl+D** (Windows) or **Cmd+D** (Mac) to repeat it after its last note. The copy keeps the original spacing and velocities. In Arrangement, **Shift-click a take** to adopt it directly. Undo restores the previous take.
 
@@ -87,6 +89,8 @@ Open **FX** on a track to see its signal path from top to bottom. Drag a slot by
 ### Try a phrase in a different take (Windows development build)
 
 In a track header, the keyboard opens the instrument slot, the wrench opens OSTF Tools, **FX** opens the effect chain and the faders open mix settings. Drop Scale Editor on the scale or chord lane, then open it from the wrench beside the prompt guide arrows. The voicing and audio track wrenches list tools compatible with those tracks.
+
+The wrench opens a rack for that track, or for the project when opened from the global timeline. **Add OSTF tool** lists compatible devices. Use **Edit** to open a tool, **Bypass** to suspend it, or drag the left handle to reorder. The saved project restores the slot order.
 
 ![The Lead Vocal track with its instrument, tool wrench, FX button showing two effects, and mix settings](../images/track-tools.png)
 
@@ -154,7 +158,7 @@ In the drum step editor, drag across the bar ruler to mark the range. Drag the l
 
 ### Compare takes in Live Session
 
-**Try the Windows development build.** Open **File → Demo songs → Copper Mile**. In **Riff Intro**, the **Overdrive Lead** track has two lanes. Click a lane and open **Adopt take** to switch between **Original riff** and **Octave accents**. The latter lifts selected notes an octave and uses shorter releases. The adopted take appears first. Both lanes show their notes on the same pitch scale. Right-click an alternative and choose **Move to top of alternatives** to keep it close. The guitar belongs to the arrangement. The Lead Vocal sings the Japanese lyrics from the verse.
+**Try the Windows development build.** Open **File → Demo songs → Copper Mile**. In **Riff Intro**, the **Overdrive Lead** track has two lanes. Click a lane and open **Adopt take** to switch between **Original riff** and **Octave accents**. The latter lifts selected notes an octave and uses shorter releases. The adopted take appears first. Both lanes follow the parent track height, pitch scale and overlay selection. Click the headphones in a take to loop that passage with the arrangement. Click the other take to switch at the current position, or click the lit headphones to stop. Right-click an alternative and choose **Move to top of alternatives** to keep it close. The guitar belongs to the arrangement. The Lead Vocal sings the Japanese lyrics from the verse.
 
 In Live Session, find **Riff Intro × Overdrive Lead**. **T1/2** means the first of two performances. Hover for the name, use **Audition take** to pick the alternative and press the cell’s play button to listen. **Adopt take** commits the choice to the arrangement. The opening Warm Electric Piano part in **Paper Lantern Replies** offers the same comparison with chords.
 
@@ -235,6 +239,8 @@ Assign an instrument to each MIDI track in the receiving DAW. Keep the native pr
 ## Compare an audio pitch edit
 
 Choose **File → Demo songs → Four Notes (Audio Pitch A/B)** and play from the start. Bar 1 plays C, D, E-flat, G. In bar 2, listen for E natural on beat 3. The corrected region opens in the audio editor. The project contains the source recording, its four note objects, the +100 cent edit and the rendered take. The two other pitches around the correction and the beat positions stay the same. This example uses a monophonic source.
+
+Drag a rectangle around sounds in the pitch grid, Shift-click individual sounds, or use Ctrl/Cmd+A. Up and Down transpose by semitones, Shift+Up/Down by octaves. Clicking a piano key moves the focused sound there and transposes the selection with it. Choose Fit notes, 12, 24 or 48 visible pitches. Each group edit can be undone in one step.
 
 Click the third pitch bar (E4) below the waveform to enable the semitone buttons, or drag the bar vertically to change its pitch. To edit timing, enable Warp, double-click the waveform to add a marker, then drag the marker sideways.
 

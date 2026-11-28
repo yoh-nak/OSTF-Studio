@@ -457,6 +457,7 @@ private:
         juce::Slider volume, pan;
         StripButton plugin {StripButton::instrument,TRANS("Instrument")};
         juce::TextButton routingMenu {juce::String::charToString(0x25be)};
+        juce::TextButton overlay {TRANS("Overlay")};
         StripButton mix {StripButton::mix,TRANS("Mix")};
         EffectChain effects;
         juce::Label preset;
@@ -683,7 +684,11 @@ private:
     struct TakeLane { ostfstudio::ScoreCompChoice choice; int row; };
     struct TakeLaneLayout { std::vector<TakeLane> choices; int rows=0, low=127, high=0; };
     std::vector<TakeLaneLayout> takeLanes_;
-    static constexpr int takeLaneHeight = 54;
+    int takeLaneHeight(size_t track) const { return trackControls_[track]->size.height(); }
+    std::optional<ostfstudio::ScoreCompChoice> listeningTake_;
+    std::unique_ptr<ostfstudio::OstfpPreview> listeningScore_;
+    void listenToTake(const ostfstudio::ScoreCompChoice&);
+    void showTrackOverlay(size_t track);
     std::map<juce::String, juce::String> midiOverlays_;
     std::map<juce::String, int> midiRecordModes_;
     std::set<juce::String> sourcePitchAuditions_;

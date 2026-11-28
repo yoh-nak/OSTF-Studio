@@ -22,6 +22,8 @@ The release includes the standalone workstation and 41 VST3s. On Windows x64, ch
 
 ## In the development build
 
+In **Copper Mile**, click the headphones on a guitar take to loop it with the band. Click again to stop. Use **Adopt take** to keep that performance. Each expanded track has an **Overlay** selector for MIDI expression and mixer levels.
+
 Select **Lead Vocal** in *Paper Lantern Replies* and turn on **Overlay vocal parts** in the piano roll to see how the backing line moves against the melody. **Enter pronunciation** lets you type one note at a time. [Vocal editing guide](docs/manual/en.md#edit-a-vocal-line-against-another-part)
 
 [Practice Drummer](docs/plugins/workstations.en.md#ostf-practice-drummer) generates MIDI for your drum instrument. [Hear a one-note pitch correction](docs/manual/en.md#practice-pitch) in the Four Notes audio demo.

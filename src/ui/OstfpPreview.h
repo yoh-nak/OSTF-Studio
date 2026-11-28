@@ -218,6 +218,8 @@ struct OstfpPreview {
     std::vector<ScoreCompChoice> compChoices;
     // Includes silent alternatives for display. Playback and editing use the active track notes.
     std::map<juce::String, std::vector<PitchedNote>> compOutputNotes;
+    std::map<juce::String, std::vector<PerformanceCurve>> compOutputCurves;
+    std::map<juce::String, juce::Range<juce::int64>> compOutputRanges;
     struct TakeCopy {
         juce::String sourceComp, newComp;
         std::map<juce::String,juce::String> noteIds;

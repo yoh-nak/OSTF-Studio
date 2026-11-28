@@ -274,11 +274,17 @@ public:
     EffectChainPanel(const juce::String& track, std::function<State()> read,
                      std::function<void(int, int)> move, std::function<void(int)> edit,
                      std::function<void(int)> bypass, std::function<void(int)> remove, std::function<void(juce::Component&)> add,
-                     std::function<void()> browser, std::function<void(int,juce::Component&)> selectKey)
-        : read_(std::move(read)), move_(std::move(move)) {
-        title_.setText(track + TRANS(" / FX chain"), juce::dontSendNotification);
+                     std::function<void()> browser, std::function<void(int,juce::Component&)> selectKey, bool tools=false)
+        : read_(std::move(read)), move_(std::move(move)), tools_(tools) {
+        title_.setText(track + (tools ? TRANS(" / OSTF tools") : TRANS(" / FX chain")), juce::dontSendNotification);
         title_.setFont(juce::FontOptions(16.0f, juce::Font::bold));
-        direction_.setText(TRANS("Drag a handle to reorder. Audio flows from top to bottom."), juce::dontSendNotification);
+        if (tools) {
+            add_.setButtonText(TRANS("Add OSTF tool"));
+            for (auto* button : {&previous_, &next_}) addChildComponent(button);
+            previous_.onClick=[this]{ --first_; refresh(); };
+            next_.onClick=[this]{ ++first_; refresh(); };
+        }
+        direction_.setText(tools ? TRANS("Drag a handle to reorder tools") : TRANS("Drag a handle to reorder. Audio flows from top to bottom."), juce::dontSendNotification);
         direction_.setFont(juce::FontOptions(12.0f));
         for (auto* component : std::array<juce::Component*, 4>{&title_, &direction_, &add_, &browser_})
             addAndMakeVisible(*component);
@@ -287,25 +293,27 @@ public:
         for (std::size_t i = 0; i < rows_.size(); ++i) {
             auto& row = rows_[i];
             const auto index = static_cast<int>(i);
-            row.handle.setTitle("Drag effect " + juce::String(index + 1));
+            row.handle.setComponentID("chain-handle-" + juce::String(index+1));
+            row.handle.setTitle((tools ? TRANS("Drag tool") : TRANS("Drag effect"))+" "+juce::String(index+1));
+            row.bypass.setComponentID("chain-bypass-" + juce::String(index+1));
             row.handle.setTooltip(TRANS("Drag or use the arrow keys to reorder"));
             row.handle.setWantsKeyboardFocus(true);
             row.handle.setMouseCursor(juce::MouseCursor::DraggingHandCursor);
             row.handle.addMouseListener(this, false);
-            row.key.onClick=[selectKey,index,button=&row.key]{selectKey(index,*button);};
+            row.key.onClick=[this,selectKey,index,button=&row.key]{selectKey(first_+index,*button);};
             row.name.setJustificationType(juce::Justification::centredLeft);
             row.open.onClick = [this, edit, index] {
                 if (auto* popup = findParentComponentOfClass<juce::CallOutBox>()) {
                     popup->exitModalState(0);
                     popup->setVisible(false);
                 }
-                edit(index);
+                edit(first_+index);
             };
-            row.remove.onClick = [this, remove, index] { remove(index); refresh(); };
-            row.bypass.setTooltip(TRANS("Pass audio through this slot without processing it"));
+            row.remove.onClick = [this, remove, index] { remove(first_+index); refresh(); };
+            row.bypass.setTooltip(tools ? TRANS("Bypass tool") : TRANS("Pass audio through this slot without processing it"));
             row.bypass.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffffbd45));
             row.bypass.setColour(juce::TextButton::textColourOnId, juce::Colour(0xff211b0f));
-            row.bypass.onClick = [this, bypass, index] { bypass(index); refresh(); };
+            row.bypass.onClick = [this, bypass, index] { bypass(first_+index); refresh(); };
             for (auto* component : row.components()) addChildComponent(component);
         }
         refresh();
@@ -330,6 +338,7 @@ public:
         area.removeFromTop(4);
         add_.setBounds(area.removeFromLeft(116).reduced(1, 0));
         browser_.setBounds(area.removeFromLeft(115).reduced(1, 0));
+        next_.setBounds(area.removeFromRight(36)); previous_.setBounds(area.removeFromRight(36));
     }
 
     void paint(juce::Graphics& g) override {
@@ -366,16 +375,20 @@ private:
     void refresh() {
         const auto state = read_();
         bool layoutChanged=false;
+        const int last=std::max(0,int(state.entries.size())-int(rows_.size()));
+        first_=std::clamp(first_,0,last);
+        next_.setVisible(tools_ && last>0); previous_.setVisible(tools_ && last>0);
+        next_.setEnabled(first_<last); previous_.setEnabled(first_>0);
         count_ = static_cast<int>(std::min(rows_.size(),state.entries.size()));
         for (int i = 0; i < static_cast<int>(rows_.size()); ++i) {
             auto& row = rows_[static_cast<std::size_t>(i)];
             const bool visible = i < count_;
-            const bool hasKey = visible && state.entries[size_t(i)].key.isNotEmpty();
+            const bool hasKey = visible && state.entries[size_t(first_+i)].key.isNotEmpty();
             layoutChanged |= row.key.isVisible()!=hasKey;
             for (auto* component : row.components()) component->setVisible(component==&row.key ? hasKey : visible);
             if (!visible) continue;
-            const auto& entry = state.entries[static_cast<std::size_t>(i)];
-            row.name.setText(juce::String(i + 1) + ". " + entry.name, juce::dontSendNotification);
+            const auto& entry = state.entries[static_cast<std::size_t>(first_+i)];
+            row.name.setText(juce::String(first_ + i + 1) + ". " + entry.name, juce::dontSendNotification);
             row.name.setTooltip(entry.name);
             if (row.bypass.getToggleState() != entry.bypassed) repaint();
             row.bypass.setEnabled(!state.busy);
@@ -393,12 +406,12 @@ private:
             setSize(600, 102 + count_ * rowHeight);
         }
         if (layoutChanged) resized();
-        add_.setEnabled(!state.busy && state.entries.size() < rows_.size());
+        add_.setEnabled(!state.busy && (tools_ || state.entries.size() < rows_.size()));
     }
 
     void moveRow(int from, int to) {
         if (from != to && to >= 0 && to < count_) {
-            move_(from, to);
+            move_(first_+from, first_+to);
             refresh();
         }
     }
@@ -441,14 +454,17 @@ private:
     std::array<Row, ostfstudio::SessionMix::maxEffects> rows_;
     juce::Label title_, direction_;
     juce::TextButton add_ {TRANS("Add effect")}, browser_ {TRANS("Plug-in Browser")};
-    int count_ = 0;
+    bool tools_;
+    juce::TextButton previous_{"<"}, next_{">"};
+    int first_=0, count_ = 0;
     std::optional<int> dragSource_, dragTarget_;
 };
 
-class TrackMixPanel final : public juce::Component {
+class TrackMixPanel final : public juce::Component, private juce::Timer {
 public:
     TrackMixPanel(MixerPanel& mixer, std::size_t index, const juce::String& trackName,
-                  const juce::String& preset, std::function<bool()> stillOpen) {
+                  const juce::String& preset, LevelMeter& source, juce::Colour colour, std::function<bool()> stillOpen, std::function<void()> overlay)
+        : source_(&source), colour_(colour) {
         const auto& channel = mixer.channel(index);
         title_.setText(trackName, juce::dontSendNotification);
         title_.setFont(juce::FontOptions(16.0f, juce::Font::bold));
@@ -494,29 +510,72 @@ public:
         output_.onChange = [this, &mixer, index, stillOpen] {
             if (stillOpen()) mixer.setOutputBus(index, output_.getSelectedId() - 2);
         };
-        setSize(340, 218);
+        volume_.setSliderStyle(juce::Slider::LinearVertical);
+        volume_.setTextBoxStyle(juce::Slider::TextBoxBelow,false,70,20);
+        volume_.getProperties().set("consoleHardware",true);
+        pan_.getProperties().set("consoleHardware",true);
+        addAndMakeVisible(peaks_);
+        for (auto* button:{&mute_,&solo_,&overlay_}) addAndMakeVisible(button);
+        mute_.setClickingTogglesState(true); solo_.setClickingTogglesState(true);
+        mute_.setTooltip(TRANS("Mute")); solo_.setTooltip(TRANS("Solo"));
+        mute_.onClick=[this,&mixer,index,stillOpen]{ if (stillOpen()) mixer.setMuted(index,mute_.getToggleState()); };
+        solo_.onClick=[this,&mixer,index,stillOpen]{ if (stillOpen()) mixer.setSoloed(index,solo_.getToggleState()); };
+        overlay_.onClick=std::move(overlay);
+        refreshMix_=[this,&mixer,index,stillOpen,trackName] {
+            if (!stillOpen()) return;
+            const auto& state=mixer.channel(index);
+            if (!volume_.isMouseButtonDown() && !volume_.hasKeyboardFocus(true)) volume_.setValue(state.volumeDb,juce::dontSendNotification);
+            if (!pan_.isMouseButtonDown()) pan_.setValue(state.pan*100.,juce::dontSendNotification);
+            mute_.setToggleState(state.muted,juce::dontSendNotification);
+            solo_.setToggleState(state.soloed,juce::dontSendNotification);
+            output_.setSelectedId(state.outputBus+2,juce::dontSendNotification);
+            sends_.sync(mixer,index,trackName);
+        };
+        setSize(268, 370);
+        timerCallback();
+        startTimerHz(20);
     }
 
     void resized() override {
-        auto area = getLocalBounds().reduced(12);
-        title_.setBounds(area.removeFromTop(24));
-        preset_.setBounds(area.removeFromTop(20));
-        for (auto* control : {static_cast<juce::Component*>(&volume_), static_cast<juce::Component*>(&pan_),
-                             static_cast<juce::Component*>(&output_)})
-            control->setBounds(area.removeFromTop(29).withTrimmedLeft(68).reduced(2));
-        sends_.setBounds(area.withTrimmedLeft(68));
+        auto area = getLocalBounds().reduced(10);
+        title_.setBounds(area.removeFromTop(24).reduced(6,0));
+        preset_.setBounds(area.removeFromTop(18).reduced(6,0));
+        vuArea_ = area.removeFromTop(54).toFloat();
+        output_.setBounds(area.removeFromTop(32).reduced(1,3));
+        auto switches=area.removeFromBottom(26);
+        mute_.setBounds(switches.removeFromLeft(36).reduced(1));
+        solo_.setBounds(switches.removeFromLeft(36).reduced(1));
+        overlay_.setBounds(switches.removeFromRight(88).reduced(1));
+        auto fader = area.removeFromRight(92);
+        peaks_.setBounds(fader.removeFromRight(31).withTrimmedBottom(23).reduced(0,3));
+        volume_.setBounds(fader);
+        area.removeFromTop(18);
+        pan_.setBounds(area.removeFromTop(46).reduced(3,1));
+        area.removeFromTop(22);
+        sends_.setBounds(area.removeFromTop(78));
     }
-
     void paint(juce::Graphics& g) override {
-        g.setColour(juce::Colour(muted));
-        int y = 56;
-        for (const auto* label : {"Volume", "Pan", "Output", "Send level"}) {
-            g.drawText(juce::translate(label), 12, y, 65, 29, juce::Justification::centredLeft);
-            y += 29;
-        }
+        g.fillAll(juce::Colour(0xff313b40));
+        g.setColour(colour_.darker(.65f));
+        g.fillRoundedRectangle(getLocalBounds().reduced(9).withHeight(43).toFloat(),3);
+        ostfstudio::console::drawChannelVu(g,vuArea_,source_ ? source_->vu() : ostfstudio::StereoPeak{},2,"VU");
+        g.setColour(juce::Colour(0xffcddbdd));
+        g.setFont(juce::FontOptions(12.f));
+        g.drawText(TRANS("Pan"),pan_.getBounds().translated(0,-18).withHeight(18),juce::Justification::centredLeft);
+        g.drawText(TRANS("Send level"),sends_.getBounds().translated(0,-22).withHeight(22),juce::Justification::centredLeft);
     }
-
 private:
+    void timerCallback() override {
+        if (refreshMix_) refreshMix_();
+        peaks_.update(source_ ? source_->peak() : ostfstudio::StereoPeak{},juce::Time::getMillisecondCounterHiRes()*.001);
+        repaint(vuArea_.toNearestInt());
+    }
+    juce::Component::SafePointer<LevelMeter> source_;
+    juce::Colour colour_;
+    juce::Rectangle<float> vuArea_;
+    LevelMeter peaks_{true};
+    juce::TextButton mute_{"M"}, solo_{"S"}, overlay_{TRANS("Overlay")};
+    std::function<void()> refreshMix_;
     juce::Label title_, preset_;
     juce::Slider volume_, pan_;
     juce::ComboBox output_;
@@ -3204,7 +3263,10 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         return;
     }
     if (recording) cancelPadLearn();
-    const auto result = transport_.start(deviceSettings_->devices(), *project_, recording, tracks, inserts, start,
+    const bool audition = listeningTake_.has_value() && !recording && !monitorOnly;
+    if (audition) take.cycle = listeningTake_->ticks;
+    const auto& playback = audition && listeningScore_ ? *listeningScore_ : *project_;
+    const auto result = transport_.start(deviceSettings_->devices(), playback, recording, tracks, inserts, start,
                                          auditionShift_, auditionRate_, inputTrack, &take, monitorOnly);
     if (result.failed()) {
         statusLabel_.setText(juce::translate(result.getErrorMessage()), juce::dontSendNotification);
@@ -3257,6 +3319,8 @@ void MainComponent::stopTransport() {
     PreviewTransport::Cursor parked{};
     juce::Array<juce::var> controls;
     auto recorded = transport_.stop(&parked, &controls);
+    listeningTake_.reset();
+    listeningScore_.reset();
     if (recordTrack_ && project_) {
         const auto count = static_cast<int>(recorded.size());
         bool added = false;
@@ -3560,8 +3624,10 @@ void MainComponent::timerCallback() {
     if (now < nextMeterUpdate_) return;
     nextMeterUpdate_ = now + 1.0 / meterRefreshHz_ - .003;
     const auto frame = transport_.takeMeters();
-    for (std::size_t i = 0; i < std::min(trackControls_.size(), frame.tracks.size()); ++i)
+    for (std::size_t i = 0; i < std::min(trackControls_.size(), frame.tracks.size()); ++i) {
+        trackControls_[i]->meter.updateVu(frame.vu[i]);
         trackControls_[i]->meter.update(frame.tracks[i], now);
+    }
     for (std::size_t i = 0; i < outputControls_.size(); ++i)
         outputControls_[i].meter.update(frame.outputs[i], now);
     mixer_.updateMeters(frame, now);
@@ -3699,6 +3765,8 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     midiDocument_ = filename.isNotEmpty() && sourceFolder != juce::File{} ? sourceFolder.getChildFile(filename).getFullPathName() : juce::String{};
     if (!hostAudio_ && midiDocument_.isNotEmpty()) {
         auto stored = viewPreferences_.getUserSettings()->getXmlValue("midiRoutes" + juce::String::toHexString(midiDocument_.hashCode64()));
+        if (stored) for (auto* row : stored->getChildWithTagNameIterator("DISPLAY"))
+            midiOverlays_[row->getStringAttribute("track")]=row->getStringAttribute("overlay");
         if (stored) for (auto* row : stored->getChildWithTagNameIterator("OUTPUT"))
             midiOutputs_[row->getStringAttribute("track")] = {row->getStringAttribute("name"), row->getStringAttribute("port")};
         if (stored) for (auto* row : stored->getChildWithTagNameIterator("INPUT")) {
@@ -3855,9 +3923,17 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     } else if (takeTrack >= 0) {
         selectTrack(size_t(takeTrack));
         if (workspaceMode_ == WorkspaceMode::arrangement && size_t(takeTrack) < trackRows_.size()) {
-            const auto row = trackRows_[size_t(takeTrack)];
+            const auto track=size_t(takeTrack);
+            const int groupRows=1+takeLanes_[track].rows;
+            const int room=rowOverlay_.getHeight()-timelineRowHeight()-2;
+            const int fitHeight=room/groupRows;
+            if (fitHeight>=TrackRowSize::minimum && takeLaneHeight(track)>fitHeight) {
+                trackControls_[track]->size.assignHeight(fitHeight);
+                resized();
+            }
+            const auto row = trackRows_[track];
             revealRow(row.withHeight(row.getHeight() + TrackRowSize::grip
-                                     + takeLanes_[size_t(takeTrack)].rows * takeLaneHeight));
+                                     + takeLanes_[size_t(takeTrack)].rows * takeLaneHeight(size_t(takeTrack))));
         }
     } else if (first != project_->pitchedNotes.end())
         selectTrack(static_cast<std::size_t>(first - project_->pitchedNotes.begin()));
@@ -4633,8 +4709,11 @@ void MainComponent::saveMidiRoutes() {
         item->setAttribute("name", route.name);
         item->setAttribute("channel", route.channel);
         item->setAttribute("enabled", route.enabled);
-        if (midiOverlays_.contains(id)) item->setAttribute("overlay", midiOverlays_.at(id));
         if (midiRecordModes_.contains(id)) item->setAttribute("recordMode", midiRecordModes_.at(id));
+    }
+    for (const auto& [id,mode]:midiOverlays_) if (project_->trackIds.contains(id)) {
+        auto* item=routes.createNewChildElement("DISPLAY");
+        item->setAttribute("track",id); item->setAttribute("overlay",mode);
     }
     viewPreferences_.getUserSettings()->setValue("midiRoutes" + juce::String::toHexString(midiDocument_.hashCode64()), &routes);
 }
@@ -4952,6 +5031,11 @@ void MainComponent::rebuildTrackControls() {
         controls->tools.setTooltip(TRANS("Add or open OSTF track tools"));
         controls->tools.onClick=[this,i]{if (selectedTrack_!=i) selectTrack(i);showToolMenu(i);};
         rowOverlay_.addChildComponent(controls->tools);
+        controls->overlay.setComponentID("track-overlay-"+juce::String(int(i)));
+        controls->overlay.setTooltip(TRANS("Choose parameters shown over clips"));
+        controls->overlay.onClick = [this,i] { showTrackOverlay(i); };
+        rowOverlay_.addChildComponent(controls->overlay);
+        controls->meter.updateVu({});
         controls->mix.setTooltip(TRANS("Track volume, pan, sends and routing"));
         controls->mix.onClick = [this, i] { showTrackMix(i); };
         controls->preset.setFont(juce::FontOptions(10.0f));
@@ -5813,8 +5897,10 @@ void MainComponent::showTrackMix(std::size_t index) {
     updatePresetLabel(index);
     auto& strip = *trackControls_[index];
     auto content = std::make_unique<TrackMixPanel>(mixer_, index, juce::String::fromUTF8(project_->trackLanes[index].label),
-        strip.preset.getText(), [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_] {
+        strip.preset.getText(), strip.meter, juce::Colour(project_->trackColour(index)), [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_] {
             return safe != nullptr && safe->projectGeneration_ == generation;
+        }, [safe=juce::Component::SafePointer<MainComponent>(this),generation=projectGeneration_,index] {
+            if (safe && safe->projectGeneration_==generation) safe->showTrackOverlay(index);
         });
     juce::CallOutBox::launchAsynchronously(std::move(content), getLocalArea(&strip.mix, strip.mix.getLocalBounds()), this);
 }
@@ -5911,6 +5997,89 @@ void MainComponent::updateEffectButton(EffectChain& chain) {
     chain.button.setButtonText("FX " + juce::String(static_cast<int>(chain.slots.size())));
     chain.button.setTooltip(TRANS("Audio effects in signal order"));
     chain.button.setEnabled(chain.loading == 0);
+}
+
+void MainComponent::showToolMenu(std::size_t track) {
+    if (!project_ || (track!=globalToolOwner && track>=trackControls_.size()) || recordTrack_) return;
+    auto& strip=toolChain(track);
+    juce::Array<juce::PluginDescription> candidates;
+    for (const auto& type : ensurePluginBrowser().types()) {
+        if (!advertisesTrackTool(type)) continue;
+        const auto categories=juce::StringArray::fromTokens(type.category,"|",{});
+        if (project_->chordVoicingTrack==track && !categories.contains("OstfVoicing")) continue;
+        if (categories.contains("OstfPitched") && (track==globalToolOwner || project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) continue;
+        if (track==globalToolOwner && !categories.contains("OstfGlobal")) continue;
+        if (track!=globalToolOwner && project_->trackKinds[track]==ostfstudio::TrackKind::audio && !categories.contains("OstfAudio")) continue;
+        candidates.add(type);
+    }
+    const auto generation=projectGeneration_;
+    const auto id=toolOwnerId(track);
+    auto current=[safe=juce::Component::SafePointer<MainComponent>(this),generation,track,id]() -> MainComponent* {
+        if (!safe || !safe->project_ || safe->projectGeneration_!=generation || safe->recordTrack_
+            || (track!=globalToolOwner && (track>=safe->trackControls_.size() || safe->toolOwnerId(track)!=id))) return nullptr;
+        return safe.getComponent();
+    };
+    const auto slotAt = [current,track](int index) -> ToolSlot* {
+        auto* owner=current();
+        if (!owner) return nullptr;
+        auto& slots=owner->toolChain(track).toolSlots;
+        return juce::isPositiveAndBelow(index,int(slots.size())) ? slots[size_t(index)].get() : nullptr;
+    };
+    auto panel=std::make_unique<EffectChainPanel>(track==globalToolOwner ? TRANS("Global") : juce::String::fromUTF8(project_->trackLanes[track].label),
+        [current,track] {
+            EffectChainPanel::State state;
+            if (auto* owner=current()) {
+                state.busy=false;
+                for (auto& slot:owner->toolChain(track).toolSlots)
+                    state.entries.push_back({slot->name,slot->enabled,{},!slot->enabled});
+            }
+            return state;
+        },
+        [=](int from,int to) {
+            if (!slotAt(from) || !slotAt(to) || from==to) return;
+            auto& slots=current()->toolChain(track).toolSlots;
+            auto moving=std::move(slots[size_t(from)]);
+            slots.erase(slots.begin()+from);
+            slots.insert(slots.begin()+to,std::move(moving));
+            current()->markSessionEdited();
+        },
+        [=](int i) { if (auto* slot=slotAt(i)) current()->openTool(track,*slot); },
+        [=](int i) {
+            auto* slot=slotAt(i);
+            if (!slot) return;
+            auto& m=*current();
+            if (slot->enabled && slot->plugin) {
+                m.cellPlayers_.erase({id,slot->auditionId});
+                if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
+                juce::MemoryBlock state;
+                slot->plugin->getStateInformation(state);
+                if (!state.isEmpty()) slot->state=state.toBase64Encoding();
+                slot->editor.reset(); slot->plugin.reset();
+            }
+            slot->enabled=!slot->enabled;
+            m.markSessionEdited();
+        },
+        [=](int i) {
+            auto* slot=slotAt(i);
+            if (!slot) return;
+            auto& m=*current();
+            if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
+            m.cellPlayers_.erase({id,slot->auditionId});
+            auto& row=m.toolChain(track);
+            row.toolSlots.erase(row.toolSlots.begin()+i);
+            row.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
+            m.markSessionEdited();
+        },
+        [=](juce::Component& anchor) {
+            juce::PopupMenu menu;
+            for (const auto& type:candidates)
+                menu.addItem(type.name,[=]{if (auto* m=current()) m->addTool(track,type);});
+            if (candidates.isEmpty()) menu.addItem(1,TRANS("Scan VST3 in the plug-in browser"),false);
+            menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&anchor));
+        },
+        [current]{if (auto* m=current()) { if (!m->pluginBrowserButton_.getToggleState()) m->togglePluginBrowser(); }},
+        [](int,juce::Component&){},true);
+    juce::CallOutBox::launchAsynchronously(std::move(panel),getLocalArea(&strip.tools,strip.tools.getLocalBounds()),this);
 }
 
 void MainComponent::showEffects(bool output, std::size_t index) {
@@ -6831,6 +7000,27 @@ void MainComponent::adoptTakes(const std::vector<ostfstudio::TakeSelection>& cho
     if(result.failed()) statusLabel_.setText(result.getErrorMessage(),juce::dontSendNotification);
 }
 
+void MainComponent::listenToTake(const ostfstudio::ScoreCompChoice& choice) {
+    if (!project_ || recordTrack_ || !canEditTracks()) return;
+    const bool cancel = listeningTake_ && listeningTake_->group == choice.group && listeningTake_->comp == choice.comp;
+    const auto tick = transportActive_ ? transport_.positionTick() : choice.ticks.getStart();
+    stopTransport();
+    if (cancel) { repaint(); return; }
+    if (!choice.active) {
+        const auto result = project_->compPlayback({choice}, listeningScore_);
+        if (result.failed()) {
+            statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification);
+            return;
+        }
+    }
+    listeningTake_ = choice;
+    displayTransportPosition(choice.ticks.contains(tick) ? tick : choice.ticks.getStart());
+    startTransport(false);
+    if (!transportActive_) { listeningTake_.reset(); listeningScore_.reset(); }
+    else statusLabel_.setText(TRANS("Audition take") + " / " + choice.label, juce::dontSendNotification);
+    repaint();
+}
+
 void MainComponent::changeScoreTake(size_t track, juce::Range<juce::int64> range, const ostfstudio::ScoreCompChoice* choice) {
     if (!project_ || recordTrack_ || !pendingReview_.empty() || (choice && choice->active)) return;
     const bool restart = transportActive_ && !livePerformanceActive_;
@@ -7284,20 +7474,28 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
         for (size_t i=0;i<takeLanes_.size() && i<trackRows_.size();++i) {
             if (trackRows_[i].isEmpty()) continue;
             const int offset=event.y-trackRows_[i].getBottom()-TrackRowSize::grip;
-            if (offset<0 || offset>=takeLanes_[i].rows*takeLaneHeight) continue;
+            if (offset<0 || offset>=takeLanes_[i].rows*takeLaneHeight(i)) continue;
             const auto tick=arrangementTickAt(event.x);
-            for (const auto& lane:takeLanes_[i].choices) if (lane.row==offset/takeLaneHeight && lane.choice.ticks.contains(tick)) {
+            for (const auto& lane:takeLanes_[i].choices) if (lane.row==offset/takeLaneHeight(i) && lane.choice.ticks.contains(tick)) {
                 const auto choice = lane.choice;
                 selectTrack(i);
                 if (selectedTrack_ != i) return;
-                if (event.mods.isShiftDown() && event.mods.isLeftButtonDown())
+                const auto timeline = rowOverlay_.getBounds().withTrimmedLeft(trackHeaderWidth);
+                const auto range = horizontalRange();
+                const double bar = 1. + double(choice.ticks.getStart()) / project_->ticksPerBar;
+                const int left = timeline.getX() + juce::roundToInt(std::max(0.,bar-range.start) * timeline.getWidth() / (range.end-range.start));
+                if (event.mods.isLeftButtonDown() && event.x < left + 26 && offset % takeLaneHeight(i) < 22)
+                    listenToTake(choice);
+                else if (event.mods.isShiftDown() && event.mods.isLeftButtonDown())
                     changeScoreTake(i, choice.ticks, &choice);
                 else if (event.mods.isPopupMenu()) {
                     juce::PopupMenu menu;
+                    menu.addItem(3, TRANS("Audition take"));
                     menu.addItem(1, TRANS("Adopt take"), !choice.active);
                     menu.addItem(2, TRANS("Move to top of alternatives"));
                     menu.showMenuAsync(juce::PopupMenu::Options{}, [safe=juce::Component::SafePointer<MainComponent>(this), choice, i, gen=projectGeneration_](int item) {
                         if (!safe || safe->projectGeneration_ != gen || !item) return;
+                        if (item == 3) { safe->listenToTake(choice); return; }
                         if (item == 1) { safe->changeScoreTake(i, choice.ticks, &choice); return; }
                         const auto key = safe->takeOrderKey(choice.group);
                         auto* prefs = safe->viewPreferences_.getUserSettings();
@@ -7758,9 +7956,24 @@ void MainComponent::refreshTheory() {
 void MainComponent::refreshTrackTheory(std::size_t track) {
     if (theory_ && track < theoryTracks_.size() && project_->trackKinds[track] == ostfstudio::TrackKind::audio)
         theoryTracks_[track] = theory_->analyse(track, {}, scaleReference_);
-    if (theory_ && track < theoryTracks_.size() && project_->trackKinds[track] == ostfstudio::TrackKind::pitched)
+    if (theory_ && track < theoryTracks_.size() && project_->trackKinds[track] == ostfstudio::TrackKind::pitched) {
         theoryTracks_[track] = theory_->analyse(track, project_->pitchedNotes[track], scaleReference_, &clipFits_[track],
                                                 track == project_->chordVoicingTrack ? nullptr : &regionFits_[track]);
+        std::vector<ostfstudio::PitchedNote> alternativeNotes;
+        std::set<juce::String> included;
+        for (const auto& choice:project_->compChoices) {
+            if (choice.active || choice.track!=project_->trackIds[int(track)]) continue;
+            for (const auto& id:choice.outputClipIds) if (included.insert(id).second) {
+                auto found=project_->compOutputNotes.find(id);
+                if (found!=project_->compOutputNotes.end()) alternativeNotes.insert(alternativeNotes.end(),found->second.begin(),found->second.end());
+            }
+        }
+        if (!alternativeNotes.empty()) {
+            ostfstudio::TheoryGuide::ClipFits alternatives;
+            theory_->analyse(track,alternativeNotes,scaleReference_,&alternatives,nullptr,true);
+            clipFits_[track].merge(alternatives);
+        }
+    }
 }
 
 ostfstudio::TheoryGuide::Fit MainComponent::globalFit(TimelineLane lane, size_t region) const {
@@ -8186,6 +8399,7 @@ void MainComponent::setWorkspaceMode(WorkspaceMode mode) {
 }
 
 void MainComponent::updateDrumLoop() {
+    if (listeningTake_) return;
     if (livePerformanceActive_ || workspaceMode_==WorkspaceMode::live || !transportActive_ || recordTrack_ || !transport_.isRunning()) return;
     const auto range = drumSteps_.looping() ? drumSteps_.loopRange() : cycleButton_.getToggleState() && !drumSteps_.isVisible()
         ? editorCycle_ : juce::Range<juce::int64>{};
@@ -8207,6 +8421,26 @@ juce::String MainComponent::displayedMidiOverlay(size_t track) const {
     return {};
 }
 
+void MainComponent::showTrackOverlay(size_t track) {
+    if (!project_ || track >= trackControls_.size()) return;
+    const auto id = project_->trackIds[int(track)];
+    juce::StringArray options{"Off", "All", "Volume", "Pan"};
+    if (project_->trackKinds[track] != ostfstudio::TrackKind::audio) {
+        options.addArray(juce::StringArray{"Velocity","MIDI CC","CC 7 (Volume)","CC 10 (Pan)","Aftertouch","Pitch bend"});
+        for (const auto& curve : project_->performanceCurves[track])
+            if (curve.enabled && curve.control.type.isNotEmpty()) options.addIfNotAlreadyThere(curve.label);
+    }
+    juce::PopupMenu menu;
+    auto selected = displayedMidiOverlay(track);
+    for (int i=0;i<options.size();++i)
+        menu.addItem(i+1,juce::translate(options[i]),true,options[i]==(selected.isEmpty()?"Off":selected));
+    menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(trackControls_[track]->overlay.isShowing() ? static_cast<juce::Component*>(&trackControls_[track]->overlay) : &trackControls_[track]->mix),
+        [safe=juce::Component::SafePointer<MainComponent>(this),generation=projectGeneration_,id,options](int item) {
+            if (!safe || generation!=safe->projectGeneration_ || !juce::isPositiveAndBelow(item-1,options.size())) return;
+            safe->midiOverlays_[id]=options[item-1]; safe->saveMidiRoutes(); safe->repaint();
+        });
+}
+
 void MainComponent::openRecordedController(size_t track, juce::String label) {
     if (recordTrack_ || chordReviewBlocksSwitch()) return;
     if (track < project_->drumNotes.size() && !project_->drumNotes[track].empty())
@@ -8217,7 +8451,7 @@ void MainComponent::openRecordedController(size_t track, juce::String label) {
     performanceLane_.setSelectedId(index + 1, juce::sendNotificationSync);
     if (track < trackRows_.size() && !trackRows_[track].isEmpty()) {
         const auto row = trackRows_[track];
-        revealRow(row.withHeight(row.getHeight() + TrackRowSize::grip + takeLanes_[track].rows * takeLaneHeight));
+        revealRow(row.withHeight(row.getHeight() + TrackRowSize::grip + takeLanes_[track].rows * takeLaneHeight(track)));
     }
 }
 
@@ -8800,7 +9034,7 @@ void MainComponent::resized() {
             }
         }
         visitArrangementRows(*project_, order, [&](const char*) { contentHeight += arrangementHeadingHeight; },
-            [&](size_t i) { contentHeight += partLyricHeight(i) + trackControls_[i]->size.height() + takeLanes_[i].rows*takeLaneHeight; });
+            [&](size_t i) { contentHeight += partLyricHeight(i) + trackControls_[i]->size.height() + takeLanes_[i].rows*takeLaneHeight(i); });
         for (std::size_t i = 0; i < outputs; ++i) contentHeight += outputControls_[mixer_.routing().outputAt(i)].size.height();
         const auto viewportHeight = std::max(0, arrangement.getHeight());
         verticalScroll_.setRangeLimits(0, std::max(viewportHeight, contentHeight), juce::dontSendNotification);
@@ -8850,7 +9084,7 @@ void MainComponent::resized() {
             const int height = trackControls_[i]->size.height();
             y += partLyricHeight(i);
             trackRows_[i] = {arrangement.getX(), y, arrangement.getWidth(), height - TrackRowSize::grip};
-            y += height + takeLanes_[i].rows*takeLaneHeight;
+            y += height + takeLanes_[i].rows*takeLaneHeight(i);
         });
         auto placeGrip = [this](TrackRowSize& size, juce::Rectangle<int> bounds) {
             bounds = rowOverlay_.getLocalArea(this, bounds);
@@ -8868,6 +9102,7 @@ void MainComponent::resized() {
             for (auto* control : std::array<juce::Component*, 5>{&strip.mute, &strip.solo, &strip.effects.button,
                     &strip.size, &strip.meter}) control->setVisible(visible);
             strip.mix.setVisible(visible);
+            strip.overlay.setVisible(visible && !strip.size.compact());
             strip.plugin.setVisible(visible && !strip.size.compact());
             const bool canArm = i < project_->sourceTrackCount();
             const bool midi = canArm && project_->trackKinds[i] != ostfstudio::TrackKind::audio;
@@ -8919,15 +9154,17 @@ void MainComponent::resized() {
                 continue;
             }
             const bool tall = strip.size.expanded();
-            auto top = header.removeFromTop(tall ? 26 : (header.getHeight()+1)/2).withTrimmedLeft(trackNameWidth);
+            const bool shortHeader=tall && header.getHeight()<88;
+            auto top = header.removeFromTop(tall ? (shortHeader?22:26) : (header.getHeight()+1)/2).withTrimmedLeft(trackNameWidth);
             strip.mute.setBounds(top.removeFromLeft(27).reduced(1,0));
             strip.solo.setBounds(top.removeFromLeft(27).reduced(1,0));
             inputControls(top);
             strip.effects.button.setBounds(top.removeFromRight(32).reduced(1,0));
             strip.tools.setBounds(top.removeFromRight(31).reduced(1,0));
             placeInstrument(top.reduced(2,0));
-            auto routing = tall ? header.removeFromTop(23) : header;
+            auto routing = tall ? header.removeFromTop(shortHeader?20:23) : header;
             strip.mix.setBounds(routing.removeFromRight(30).reduced(1,0));
+            strip.overlay.setBounds(routing.removeFromRight(std::min(82,routing.getWidth()/3)).reduced(1,0));
             if (audio) {
                 placeInputGain(routing.removeFromRight(std::min(104,routing.getWidth()/3)).reduced(2,1));
                 strip.recordingMeter.setBounds(routing.removeFromRight(std::min(78,routing.getWidth()/4)).reduced(3,5));
@@ -9158,6 +9395,26 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
         }
     }
 
+    const auto drawClipFits = [&](size_t track,const char* id,ostfstudio::TimelineExtent displaySpan,
+                                  juce::Rectangle<int> row,juce::Rectangle<int> bounds,juce::Rectangle<int> caption) {
+        if (!id || !theory_ || track>=clipFits_.size() || !(chordFitVisible_ || scaleFitVisible_)
+            || project_->trackKinds[track]!=ostfstudio::TrackKind::pitched) return caption;
+        const auto& cells = theory_->cells;
+        const auto& fits = theoryTracks_[track];
+        const auto barTicks = double(project_->ticksPerBar);
+        const double start = (std::max(displaySpan.start, visible.start) - 1.) * barTicks;
+        const double end = (std::min(displaySpan.end, visible.end) - 1.) * barTicks;
+        const auto first = theory_->firstCell(start);
+        for (auto i = first; i < fits.size() && cells[i].start < end; i = fits[i].chordEnd) {
+            const auto& ctx = fits[i];
+            const int left = positionX(1. + std::max(start, double(cells[i].start)) / barTicks, row);
+            const int right = positionX(1. + std::min(end, double(cells[ctx.chordEnd - 1].end)) / barTicks, row);
+            const auto part = bounds.getIntersection({left, bounds.getY(), right - left, bounds.getHeight()});
+            const auto free = drawFitBadges(g, part, clipFit(track, id, ctx.chordBegin));
+            if (i == first) caption.setRight(std::max(caption.getX(), free.getRight()));
+        }
+        return caption;
+    };
     auto drawLane = [&](const ostfstudio::ArrangementLane& lane, int y, juce::Colour colour, std::optional<ViewButton::Icon> icon = {}, std::optional<size_t> track = {}) {
         const auto grip = track ? trackOrderHandle(*track) : juce::Rectangle<int>{};
         const auto row = drawRow(lane.kind == TimelineLane::none ? juce::String::fromUTF8(lane.label) : juce::translate(lane.label),
@@ -9222,23 +9479,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                 caption = drawFitBadges(g, caption, fit, lane.kind);
             }
             const auto* id = region.clipId ? region.clipId : region.fitId;
-            if (id && track && theory_ && *track < clipFits_.size() && (chordFitVisible_ || scaleFitVisible_) &&
-                project_->trackKinds[*track] == ostfstudio::TrackKind::pitched) {
-                const auto& cells = theory_->cells;
-                const auto& fits = theoryTracks_[*track];
-                const auto barTicks = double(project_->ticksPerBar);
-                const double start = (std::max(displaySpan.start, visible.start) - 1.) * barTicks;
-                const double end = (std::min(displaySpan.end, visible.end) - 1.) * barTicks;
-                const auto first = theory_->firstCell(start);
-                for (auto i = first; i < fits.size() && cells[i].start < end; i = fits[i].chordEnd) {
-                    const auto& ctx = fits[i];
-                    const int left = positionX(1. + std::max(start, double(cells[i].start)) / barTicks, row);
-                    const int right = positionX(1. + std::min(end, double(cells[ctx.chordEnd - 1].end)) / barTicks, row);
-                    const auto part = bounds.getIntersection({left, bounds.getY(), right - left, bounds.getHeight()});
-                    const auto free = drawFitBadges(g, part, clipFit(*track, id, ctx.chordBegin));
-                    if (i == first) caption.setRight(std::max(caption.getX(), free.getRight()));
-                }
-            }
+            if (track) caption=drawClipFits(*track,id,displaySpan,row,bounds,caption);
             if (rowHeight >= 70 - TrackRowSize::grip) caption = caption.removeFromTop(18);
             g.setFont(juce::FontOptions(13.f));
             g.setColour(juce::Colours::white);
@@ -9311,6 +9552,82 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
         g.drawRect(rowOverlay_.getBounds().withTop(top).withBottom(std::clamp(y,top,rowOverlay_.getBottom())),2);
     }
     auto drawTrack = [&](std::size_t i) {
+        const auto drawOverlay = [&](juce::Rectangle<int> clip, const std::vector<ostfstudio::PitchedNote>& notes,
+                                     const std::vector<ostfstudio::PerformanceCurve>& curves, bool showLabel) {
+            const auto mode=displayedMidiOverlay(i);
+            if (mode.isEmpty() || mode=="Off" || clip.getHeight()<38) return;
+            const auto plot=clip.withTrimmedTop(19).reduced(1,2);
+            if (plot.isEmpty()) return;
+            juce::Graphics::ScopedSaveState saved(g);
+            g.reduceClipRegion(plot);
+            const auto x=[&](double tick){return positionX(1.+tick/project_->ticksPerBar,area);};
+            const auto y=[&](double v){return float(plot.getBottom()-1) - float(std::clamp(v,0.,1.))*(plot.getHeight()-1);};
+            const bool all=mode=="All";
+            if (all || mode=="Velocity") {
+                g.setColour(juce::Colour(0xffe8ab54).withAlpha(.75f));
+                for (const auto& n:notes) if (n.enabled && plot.contains(x(double(n.startTick)),plot.getY()))
+                    g.drawVerticalLine(x(double(n.startTick)),y(n.velocity.value_or(96)/127.),float(plot.getBottom()));
+            }
+            for (const auto& curve:curves) {
+                const auto type=curve.control.type;
+                if (!curve.enabled || type.isEmpty() || type=="programChange") continue;
+                const bool cc=type=="controlChange", bend=type=="pitchBend";
+                const bool pressure=type=="polyPressure" || type=="channelPressure";
+                if (!all && mode!=curve.label && !(cc && mode=="MIDI CC") && !(pressure && mode=="Aftertouch")
+                    && !(bend && mode=="Pitch bend") && !(cc && curve.control.number==7 && mode=="CC 7 (Volume)")
+                    && !(cc && curve.control.number==10 && mode=="CC 10 (Pan)")) continue;
+                const auto colour=pressure?juce::Colour(0xffc993f5):bend?juce::Colour(0xff9ac7ff)
+                    :juce::Colour::fromHSV(float((curve.control.number*37+145)%360)/360.f,.44f,.95f,.92f);
+                g.setColour(colour);
+                auto first=std::lower_bound(curve.points.begin(),curve.points.end(),arrangementTickAt(plot.getX()),
+                    [](const auto& p,auto tick) {return p.tick<tick;});
+                if (first!=curve.points.begin()) --first;
+                for (size_t n=size_t(first-curve.points.begin());n<curve.points.size();++n) {
+                    const auto& p=curve.points[n];
+                    const int at=x(double(p.tick));
+                    if (at>=plot.getRight()) break;
+                    const bool hasNext=n+1<curve.points.size();
+                    const int end=hasNext?x(double(curve.points[n+1].tick)):plot.getRight();
+                    if (end<plot.getX()) continue;
+                    const float v=y(p.value);
+                    g.drawHorizontalLine(juce::roundToInt(v),float(std::max(at,plot.getX())),float(std::min(end,plot.getRight())));
+                    if (hasNext) g.drawLine(float(end),v,float(end),y(curve.points[n+1].value));
+                    g.fillEllipse(float(at)-2,v-2,4,4);
+                }
+            }
+            const auto& mix=mixer_.channel(i);
+            if (all || mode=="Volume") {
+                g.setColour(juce::Colour(0xffffdb91));
+                g.drawHorizontalLine(juce::roundToInt(y((mix.volumeDb+60.)/66.)),float(plot.getX()),float(plot.getRight()));
+            }
+            if (all || mode=="Pan") {
+                g.setColour(juce::Colour(0xff73d5ee));
+                const auto env=project_->panAutomation.find(project_->trackIds[int(i)]);
+                float lastX=float(plot.getX()), lastY=y((mix.pan+1.)*.5);
+                if (env!=project_->panAutomation.end()) {
+                    const auto firstTick=arrangementTickAt(plot.getX());
+                    lastY=y((env->second.valueAt(double(firstTick),mix.pan)+1.)*.5);
+                    bool interpolate=env->second.linear && !env->second.points.empty() && env->second.points.front().tick<=firstTick;
+                    for (const auto& point:env->second.points) {
+                        const float at=float(x(double(point.tick))), v=y((point.value+1.)*.5);
+                        if (point.tick<=firstTick) continue;
+                        if (!interpolate) g.drawLine(lastX,lastY,at,lastY);
+                        g.drawLine(interpolate?lastX:at,lastY,at,v);
+                        lastX=at; lastY=v;
+                        interpolate=env->second.linear;
+                        if (at>=plot.getRight()) break;
+                    }
+                }
+                if (lastX<plot.getRight()) g.drawLine(lastX,lastY,float(plot.getRight()),lastY);
+            }
+            if (showLabel) {
+                const auto text=juce::translate(mode);
+                g.setFont(juce::FontOptions(11.f));
+                const auto badge=plot.withHeight(15).withWidth(std::min(plot.getWidth(),12+juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(),text)));
+                g.setColour(juce::Colour(0xe3233038)); g.fillRoundedRectangle(badge.toFloat(),3);
+                g.setColour(juce::Colours::white); g.drawText(text,badge,juce::Justification::centred);
+            }
+        };
         const auto drawNotePreview = [&](juce::Rectangle<int> timeline, const std::vector<ostfstudio::PitchedNote>& notes) {
             if (notes.empty() || timeline.isEmpty()) return;
             const auto& lanes = takeLanes_[i];
@@ -9354,23 +9671,55 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             }
             y = trackRows_[i].getY();
             rowHeight = trackRows_[i].getHeight();
-            const int takeHeight=i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight:0;
+            const int takeHeight=i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight(i):0;
             if (takeHeight) {
                 const int top=trackRows_[i].getBottom()+TrackRowSize::grip;
                 for (const auto& lane:takeLanes_[i].choices) {
-                    auto strip=area.withY(top+lane.row*takeLaneHeight).withHeight(takeLaneHeight);
+                    auto strip=area.withY(top+lane.row*takeLaneHeight(i)).withHeight(trackRows_[i].getHeight());
                     auto clip=clipBounds({1.+double(lane.choice.ticks.getStart())/project_->ticksPerBar,
                                           1.+double(lane.choice.ticks.getEnd())/project_->ticksPerBar},strip).reduced(1);
                     if (clip.isEmpty()) continue;
+                    const auto header=labels.withY(strip.getY()).withHeight(strip.getHeight()).reduced(4,1);
+                    g.setColour(juce::Colour(0xff2b363e)); g.fillRoundedRectangle(header.toFloat(),3);
+                    g.setColour(lane.choice.active?juce::Colour(0xff86dac3):juce::Colour(0xffa5b3bd));
+                    g.setFont(juce::FontOptions(12.f));
+                    g.drawText(TRANS("Take")+" "+juce::String(lane.row+1),header.reduced(8,0),juce::Justification::centredLeft);
                     g.setColour(lane.choice.active?juce::Colour(0xff305950):juce::Colour(0xff354451));
                     g.fillRoundedRectangle(clip.toFloat(),3);
                     g.setColour(juce::Colours::white);
                     g.setFont(juce::FontOptions(13.f));
-                    g.drawText(lane.choice.label+(lane.choice.active?"  "+TRANS("Adopted"):juce::String{}),clip.reduced(5,0).withHeight(17),juce::Justification::centredLeft);
+                    const bool listening = listeningTake_ && listeningTake_->group == lane.choice.group && listeningTake_->comp == lane.choice.comp;
+                    auto listen = clip.withSize(std::min(24,clip.getWidth()), std::min(20,clip.getHeight()));
+                    g.setColour(listening ? juce::Colour(0xff11866f) : juce::Colour(0xff253740));
+                    g.fillRoundedRectangle(listen.toFloat(), 3);
+                    g.setColour(juce::Colours::white);
+                    if (listen.getWidth() >= 20) ViewButton::drawIcon(g,ViewButton::Icon::headphones,float(listen.getX()+3),float(listen.getY()+1));
+                    const auto caption=clip.withTrimmedLeft(27).withHeight(18);
+                    const bool badges=theory_ && (chordFitVisible_ || scaleFitVisible_) && clip.getHeight()>=58
+                        && project_->trackKinds[i]==ostfstudio::TrackKind::pitched;
+                    const auto body=badges ? clip.withTrimmedBottom(19) : clip;
                     for (const auto& id : lane.choice.outputClipIds) {
                         const auto found = project_->compOutputNotes.find(id);
-                        if (found != project_->compOutputNotes.end()) drawNotePreview(clip, found->second);
+                        if (found != project_->compOutputNotes.end()) {
+                            drawNotePreview(body,found->second);
+                            const auto curves=project_->compOutputCurves.find(id);
+                            static const std::vector<ostfstudio::PerformanceCurve> empty;
+                            const auto rangeIt=project_->compOutputRanges.find(id);
+                            if (rangeIt==project_->compOutputRanges.end()) continue;
+                            const auto& span=rangeIt->second;
+                            const auto region=clipBounds({1.+double(span.getStart())/project_->ticksPerBar,
+                                                         1.+double(span.getEnd())/project_->ticksPerBar},strip);
+                            const auto part=clip.getIntersection(region);
+                            drawOverlay(part.getIntersection(body),found->second,curves==project_->compOutputCurves.end()?empty:curves->second,false);
+                            if (badges) {
+                                const auto band=part.withTop(body.getBottom());
+                                drawClipFits(i,id.toRawUTF8(),{1.+double(span.getStart())/project_->ticksPerBar,
+                                    1.+double(span.getEnd())/project_->ticksPerBar},strip,band,band);
+                            }
+                        }
                     }
+                    g.setColour(juce::Colours::white); g.setFont(juce::FontOptions(13.f));
+                    g.drawText(lane.choice.label+(lane.choice.active?"  "+TRANS("Adopted"):juce::String{}),caption,juce::Justification::centredLeft);
                 }
             }
             if (!trackRows_[i].intersects(g.getClipBounds())) {
@@ -9394,43 +9743,6 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
         if (project_) {
             if (trackControls_[i]->size.expanded()) {
                 drawNotePreview(trackRows_[i].withTrimmedLeft(trackHeaderWidth), project_->trackKinds[i] == ostfstudio::TrackKind::drum ? project_->drumNotes[i] : project_->pitchedNotes[i]);
-            }
-            if (project_->trackKinds[i] != ostfstudio::TrackKind::audio && rowHeight >= 38) {
-                const auto overlay = displayedMidiOverlay(i);
-                const auto plot = area.withY(y + 18).withHeight(rowHeight - 22).reduced(1, 2);
-                const auto x = [&](juce::int64 tick) { return positionX(1.0 + double(tick) / project_->ticksPerBar, area); };
-                const auto level = [&](double value) { return float(plot.getBottom()-1) - float(value)*(plot.getHeight()-1); };
-                juce::Graphics::ScopedSaveState state(g);
-                g.reduceClipRegion(plot);
-                g.setColour(juce::Colour(0xffffcc74).withAlpha(.9f));
-                if (overlay == "Velocity") {
-                    const auto& notes = project_->trackKinds[i] == ostfstudio::TrackKind::drum ? project_->drumNotes[i] : project_->pitchedNotes[i];
-                    for (const auto& n : notes) if (n.enabled && plot.contains(x(n.startTick), plot.getY()))
-                        g.drawVerticalLine(x(n.startTick), level(n.velocity.value_or(96)/127.), float(plot.getBottom()));
-                } else if (i < automationLanes_.size()) {
-                    for (const auto index : automationLanes_[i]) {
-                        const auto& curve = project_->performanceCurves[i][index];
-                        if (curve.label != overlay) continue;
-                        auto it = std::lower_bound(curve.points.begin(), curve.points.end(), (visible.start-1)*project_->ticksPerBar,
-                            [](const auto& point, double tick) { return point.tick < tick; });
-                        if (it != curve.points.begin()) --it;
-                        for (; it != curve.points.end() && x(it->tick) < plot.getRight(); ++it) {
-                            const auto next = std::next(it);
-                            const int at = x(it->tick);
-                            const float v = level(it->value);
-                            const int end = next == curve.points.end() ? plot.getRight() : std::min(plot.getRight(), x(next->tick));
-                            g.drawHorizontalLine(juce::roundToInt(v), float(std::max(at, plot.getX())), float(end));
-                            if (next != curve.points.end() && end < plot.getRight()) g.drawLine(float(end),v,float(end),level(next->value));
-                            g.fillEllipse(float(at)-2, v-2, 4.f, 4.f);
-                        }
-                    }
-                }
-                if (overlay.isNotEmpty() && overlay != "Off") {
-                    g.setFont(juce::FontOptions(12.f));
-                    auto badge = plot.withHeight(16).withWidth(std::min(plot.getWidth(), 12 + juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), overlay)));
-                    g.setColour(juce::Colour(0xe3233038)); g.fillRoundedRectangle(badge.toFloat(), 3.f);
-                    g.setColour(juce::Colour(0xffffcc74)); g.drawText(juce::translate(overlay), badge, juce::Justification::centred);
-                }
             }
             for (const auto& item : project_->audio) {
                 if (item.track != i) continue;
@@ -9476,6 +9788,9 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                         g.drawText((audio->timing.loop ? juce::String::charToString(0x21bb) + " " : juce::String()) + label, labelArea.reduced(3, 0), juce::Justification::centredLeft);
                 }
             }
+            drawOverlay(trackRows_[i].withTrimmedLeft(trackHeaderWidth),
+                        project_->trackKinds[i]==ostfstudio::TrackKind::drum ? project_->drumNotes[i] : project_->pitchedNotes[i],
+                        project_->performanceCurves[i],true);
             const juce::Rectangle<int> hit(labels.getX(), y, labels.getWidth() + area.getWidth(), rowHeight);
             if (!bounceClipIds_.empty()) {
                 const auto timeline=trackRows_[i].withTrimmedLeft(trackHeaderWidth);
@@ -9494,7 +9809,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                 g.drawRoundedRectangle(hit.toFloat().reduced(1.5f), 4.0f, 2.5f);
             }
         }
-        y += project_ ? trackControls_[i]->size.height()+(i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight:0) : laneHeight;
+        y += project_ ? trackControls_[i]->size.height()+(i<takeLanes_.size()?takeLanes_[i].rows*takeLaneHeight(i):0) : laneHeight;
     };
     if (project_) {
         visitArrangementRows(*project_, displayedTrackOrder(), heading, drawTrack);

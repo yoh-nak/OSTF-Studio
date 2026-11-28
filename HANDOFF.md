@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Audition takes and compare track parameters
+
+Branch `codex/ostf-tools-design`. Open Copper Mile and click the headphones on either guitar take. The transport loops that interval with the current mix. Switching takes inside the interval retains the musical position. Clicking the lit button or Stop ends the audition. The comp projection is temporary. Use Adopt take to commit. Take rows follow track height and use each output clip's notes, controller events and harmony fit. The project-wide fit uses the adopted score.
+
+Open Overlay beside the track mixer button for velocity, recorded controllers, aftertouch, pitch bend, mixer volume or pan. The volume line is the current fader setting. Pan follows the authored envelope where present. Expanded headers show stereo peaks and calibrated VU. The channel pop-up has a vertical fader, VU, peak meters, routing, numbered sends, mute and solo. The wrench opens the tool rack, including for the global timeline. It retains existing discovery, state and slot ordering.
+
+In Four Notes, select pitch bars individually, with a marquee or with Ctrl/Cmd+A. Arrows transpose and navigate, Shift+Up/Down transpose by octaves, and the keyboard transposes relative to the focused note. Batch pitch edits use the existing clip timing undo operation. Independent voices within polyphonic recordings remain outside this editor's scope.
+
+All 24 selected Windows Release CTests passed, including the external VST3 host, take audition, controller overlays, mixer, track tools and pitch rendering. The illustrated guide checker verified 58 devices per language and 26 guides. Native captures updated the Copper Mile, CC expression, Four Notes and channel mixer illustrations. The portable build is `dist/take-mixer-windows/Portable` with 58 VST3s and nine demos. SHA-256 checks matched the packaged executable and plug-in binaries to the build outputs. macOS and listening through a physical audio interface remain unverified.
+
 ## 2026-11-29 — Edit vocal parts together
 
 On `codex/ostf-tools-design`, open Paper Lantern Replies, select Lead Vocal and enable Overlay vocal parts. Use Enter pronunciation to advance by note. The track mixer button opens volume, pan and sends. Fall and accent use existing OSTF vocal technique values and are rendered by the bundled Singer. The score writer and the OSTFP container version are unchanged. The Paper Lantern Replies fixture uses the released 5.1 schema at `957bd071cecc58a12f417ad212c40723ba9812ca`. The 5.2 schema at `2be1c2ddd62708fdd4f9ffd86403c86336cc7a9f` also defines these techniques.

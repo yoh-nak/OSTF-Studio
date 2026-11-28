@@ -1269,6 +1269,17 @@ private:
         if (!comps[0].active || comps[1].active) return 145;
         if (studio.takeLanes_.empty() || studio.takeLanes_.front().rows!=2) return 163;
         const auto forkedScore=studio.project_->sourceScore;
+        const auto alternate=comps[1];
+        studio.listenToTake(alternate);
+        if (!studio.listeningTake_ || !studio.listeningScore_ || !studio.transportActive_
+            || studio.listeningTake_->comp!=alternate.comp || !studio.project_->compChoices[0].active) return 174;
+        {
+            juce::AudioBuffer<float> buffer(2,32768);
+            testAudio.render(buffer,{},testAudio.rate);
+            if (buffer.getMagnitude(0,buffer.getNumSamples())<=1.e-6f) return 175;
+        }
+        studio.listenToTake(alternate);
+        if (studio.transportActive_ || studio.listeningTake_ || studio.listeningScore_ || studio.project_->sourceScore!=forkedScore) return 176;
         studio.cursorTick_=2*quarter;
         const auto placedInComp=call("place");
         if (placedInComp.hasProperty("error") || forkedScore==studio.project_->sourceScore) {
@@ -2063,12 +2074,12 @@ int checkLiveSession(const juce::File& fixture) {
     const bool guitarDemo = fixture.getFileNameWithoutExtension() == "copper-mile";
     const bool openingDemo = guitarDemo || fixture.getFileNameWithoutExtension() == "paper-lantern-replies";
     const int demoTrack = guitarDemo ? 0 : 1;
-    auto capture = [&](const char* variable) {
+    auto capture = [&](const char* variable, juce::Component* subject=nullptr) {
         const auto path = juce::SystemStats::getEnvironmentVariable(variable,{});
         if (path.isEmpty()) return true;
         juce::FileOutputStream out{juce::File(path)};
         return out.openedOk() && out.setPosition(0) && out.truncate().wasOk()
-            && juce::PNGImageFormat().writeImageToStream(main.createComponentSnapshot(main.getLocalBounds()),out);
+            && juce::PNGImageFormat().writeImageToStream((subject?*subject:main).createComponentSnapshot(subject?subject->getLocalBounds():main.getLocalBounds()),out);
     };
     if (fixture.getFileNameWithoutExtension() == "four-notes-pitch-study") {
         if (!main.selectedTrack_ || !main.audioEditor_.isVisible()) return 21;
@@ -2098,6 +2109,15 @@ int checkLiveSession(const juce::File& fixture) {
         const auto* changed = main.clipOn(*main.selectedTrack_);
         if (!changed || changed->timing.pitches.size()!=1 || changed->timing.pitches.front().semitones<=0) return 26;
         main.undoPianoEdit(false);
+        auto* range=dynamic_cast<juce::ComboBox*>(editor.findChildWithID("audio-pitch-range"));
+        if (!range || !range->isVisible()) return 30;
+        range->setSelectedId(24,juce::sendNotificationSync);
+        if (!editor.keyPressed(juce::KeyPress('A',juce::ModifierKeys::commandModifier,0))
+            || !editor.keyPressed(juce::KeyPress(juce::KeyPress::upKey,juce::ModifierKeys::shiftModifier,0))) return 31;
+        changed=main.clipOn(*main.selectedTrack_);
+        if (!changed || changed->timing.pitches.size()!=4) return 32;
+        for (const auto& pitch:changed->timing.pitches) if (pitch.semitones!=12) return 33;
+        main.undoPianoEdit(false);
         return 0;
     }
     if (fixture.getFileNameWithoutExtension() == "blue-hour-waltz-shared-gm") {
@@ -2108,14 +2128,26 @@ int checkLiveSession(const juce::File& fixture) {
         const auto first = main.controllerEditor_.points.front();
         if (first.tick != 0 || juce::roundToInt(first.value * 127) != 66) return 16;
         if (!capture("OSTF_CC_DEMO_PNG")) return 17;
+        main.showTrackMix(track);
+        auto* box=dynamic_cast<juce::CallOutBox*>(juce::Component::getCurrentlyModalComponent());
+        auto* panel=box ? box->getChildComponent(0) : nullptr;
+        if (!panel) return 40;
+        const auto children=panel->getChildren();
+        if (std::none_of(children.begin(),children.end(),[](const auto* item) {
+                auto* slider=dynamic_cast<const juce::Slider*>(item);
+                return slider && slider->getSliderStyle()==juce::Slider::LinearVertical;
+            }) || !capture("OSTF_MIX_MODULE_PNG",panel)) return 41;
+        box->exitModalState(0); box->setVisible(false);
         main.editPerformancePoint(first.id, 0, 42.0 / 127);
         if (juce::roundToInt(main.controllerEditor_.points.front().value * 127) != 42) return 18;
         return 0;
     }
     if (openingDemo) {
         if (main.selectedTrack_ != size_t(demoTrack) || main.takeLanes_.at(size_t(demoTrack)).rows != 2) return 9;
-        const auto bottom = main.trackRows_.at(size_t(demoTrack)).getBottom() + TrackRowSize::grip + 2 * main.takeLaneHeight;
-        if (bottom > main.rowOverlay_.getBottom() || bottom - 2 * main.takeLaneHeight < main.rowOverlay_.getY()) return 13;
+        const auto bottom = main.trackRows_.at(size_t(demoTrack)).getBottom() + TrackRowSize::grip + 2 * main.takeLaneHeight(size_t(demoTrack));
+        if (bottom > main.rowOverlay_.getBottom() || bottom - 2 * main.takeLaneHeight(size_t(demoTrack)) < main.rowOverlay_.getY()) return 13;
+        if (main.takeLaneHeight(size_t(demoTrack)) != main.trackRows_[size_t(demoTrack)].getHeight()+TrackRowSize::grip
+            || !main.trackControls_[size_t(demoTrack)]->overlay.isVisible()) return 34;
         if (!capture("OSTF_OPENING_TAKES_PNG")) return 10;
         const auto alternative = main.project_->compChoices.at(1);
         main.changeScoreTake(size_t(demoTrack), alternative.ticks, &alternative);
@@ -2127,6 +2159,35 @@ int checkLiveSession(const juce::File& fixture) {
         }
         main.undoPianoEdit(false);
         if (!main.project_->compChoices.front().active) return 20;
+        if (guitarDemo) {
+            const auto track=size_t(demoTrack);
+            auto& slots=main.toolChain(track).toolSlots;
+            const auto first=slots.size();
+            main.restoreTools(track,juce::JSON::parse(R"([{"class":"test-a","name":"First"},{"class":"test-b","name":"Second"}])"));
+            main.showToolMenu(track);
+            auto* box=dynamic_cast<juce::CallOutBox*>(juce::Component::getCurrentlyModalComponent());
+            auto* panel=box ? box->getChildComponent(0) : nullptr;
+            if (!panel) return 35;
+            auto* from=panel->findChildWithID("chain-handle-"+juce::String(int(first+1)));
+            auto* to=panel->findChildWithID("chain-handle-"+juce::String(int(first+2)));
+            if (!from || !to) return 36;
+            const auto time=juce::Time::getCurrentTime();
+            auto drag=[&](float dy) {
+                return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),{4.f,4.f+dy},
+                    juce::ModifierKeys::leftButtonModifier,1,0,0,0,0,from,from,time,{4.f,4.f},time,1,dy!=0);
+            };
+            panel->mouseDown(drag(0));
+            const auto dy=float(to->getY()-from->getY());
+            panel->mouseDrag(drag(dy)); panel->mouseUp(drag(dy));
+            if (slots[first]->key!="test-b") return 37;
+            auto* bypass=dynamic_cast<juce::Button*>(panel->findChildWithID("chain-bypass-"+juce::String(int(first+1))));
+            if (!bypass || !bypass->onClick) return 38;
+            bypass->onClick();
+            const auto saved=main.saveTools(track);
+            if (saved[int(first)]["class"]!="test-b" || bool(saved[int(first)]["enabled"])) return 39;
+            box->exitModalState(0); box->setVisible(false);
+            slots.resize(first);
+        }
     }
     main.setWorkspaceMode(MainComponent::WorkspaceMode::live);
     if (openingDemo) {

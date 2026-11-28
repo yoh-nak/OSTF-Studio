@@ -541,6 +541,8 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
             auto preview = out->compOutputNotes.find(clip["id"].toString());
             if (!clipEnabled && preview == out->compOutputNotes.end()) continue;
             const auto clipStart = integer(clip["start"]);
+            if (preview != out->compOutputNotes.end()) out->compOutputRanges[preview->first] =
+                {clipStart, clipStart + integer(clip["duration"])};
             const auto events = clip["notes"];
             if (events.isArray()) for (const auto& event : array(events)) {
                 const auto slot = event["soundSlotId"].toString();
@@ -567,7 +569,6 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
                 if (!pitched) allHits.push_back(note);
                 if (pitch >= 0) (pitched ? notes : drums).push_back(note);
             }
-            if (!clipEnabled) continue;
             const auto midi = clip["midiEvents"];
             if (midi.isArray()) for (const auto& event : array(midi)) {
                 ++ordinal;
@@ -591,11 +592,19 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
                 const auto time = integer(event["start"]);
                 const int value = int(event[type == "programChange" ? "program" : type == "pitchBend" ? "value14" : "value"]);
                 if (time < -clipStart || time >= duration - clipStart || value < 0 || value > key.maximum()) continue;
-                const bool enabled = bool(clip.getProperty("enabled", true));
-                auto lane = std::find_if(curves.begin(), curves.end(), [&](const auto& c) { return c.label == label && c.enabled == enabled; });
-                if (lane == curves.end()) lane = curves.insert(curves.end(), {label, {}, false, true, false, key, enabled});
-                lane->points.push_back({clipStart + time, double(value) / key.maximum(), event["id"].toString(), integer(event.getProperty("order", 1)), ordinal});
+                const auto addPoint = [&](std::vector<PerformanceCurve>& target) {
+                    auto lane = std::find_if(target.begin(),target.end(),[&](const auto& c){ return c.label==label; });
+                    if (lane==target.end()) lane=target.insert(target.end(),{label,{},false,true,false,key,true});
+                    lane->points.push_back({clipStart+time,double(value)/key.maximum(),event["id"].toString(),integer(event.getProperty("order",1)),ordinal});
+                };
+                if (clipEnabled) addPoint(curves);
+                if (preview!=out->compOutputNotes.end()) addPoint(out->compOutputCurves[preview->first]);
             }
+            if (preview!=out->compOutputNotes.end()) {
+                for (auto& curve : out->compOutputCurves[preview->first])
+                    std::stable_sort(curve.points.begin(),curve.points.end(),[](const auto& a,const auto& b){return a.tick<b.tick;});
+            }
+            if (!clipEnabled) continue;
             const auto vocal = clip["vocalPerformances"];
             if (vocal.isArray()) for (const auto& voice : array(vocal)) {
                 if (voice["techniques"].isArray()) for (const auto& tech : array(voice["techniques"])) {

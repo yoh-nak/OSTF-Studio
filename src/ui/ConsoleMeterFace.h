@@ -1,6 +1,7 @@
 #pragma once
 #include "ConsoleDisplay.h"
 #include "ui/AudioMeters.h"
+#include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_graphics/juce_graphics.h>
 
 namespace ostfstudio::console {

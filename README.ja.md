@@ -22,6 +22,8 @@ OSTF Studioは無料です。Buy Me a Coffeeからのご支援は、音源の開
 
 ## 開発版の画面と操作
 
+**Copper Mile** ではギターテイク左上のヘッドホンで、バンドの伴奏と一緒にそのテイクをループ試聴できます。もう一度押すと停止します。演奏を採用するときは **テイクを採用** を選びます。トラックの **重ね表示** から演奏情報やミキサーの値を選べます。
+
 *Paper Lantern Replies* の **Lead Vocal** を選び、ピアノロールの **歌唱パートを重ねる** を押すと、コーラスを見ながら主旋律を編集できます。**発音を連続入力** ではノート順に読みを入れられます。[歌唱パートを編集する](docs/manual/README.md#主旋律とコーラスを重ねて編集する)
 
 [Practice Drummer](docs/plugins/workstations.md#ostf-practice-drummer) でドラム音源用のMIDIを生成できます。オーディオ編集は [Four Notesの音程補正デモ](docs/manual/README.md#practice-pitch) で1音だけを直した違いを聴けます。

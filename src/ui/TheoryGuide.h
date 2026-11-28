@@ -54,7 +54,7 @@ public:
             [tick](const Cell& cell) { return double(cell.end) <= tick; }) - cells.begin());
     }
     std::vector<TrackCell> analyse(std::size_t track, const std::vector<PitchedNote>& notes, int reference = -1,
-                                   ClipFits* clips = nullptr, RegionFits* regions = nullptr) const;
+                                   ClipFits* clips = nullptr, RegionFits* regions = nullptr, bool includeInactiveClips = false) const;
     int scaleForNote(const TrackCell&, const PitchedNote&) const;
     enum class Tone { unknown, root, guide, fifth, chord, tension, avoid, scale, outside };
     static Tone tone(int pitch, const Chord* chord, int scaleMask);

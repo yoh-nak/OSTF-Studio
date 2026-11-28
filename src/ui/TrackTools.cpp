@@ -40,68 +40,6 @@ juce::String MainComponent::toolOwnerId(std::size_t track) const {
     if (project_->chordVoicingTrack==track) return "studio-chord-voicing";
     return project_->trackIds[int(track)];
 }
-void MainComponent::showToolMenu(std::size_t track) {
-    if (!project_ || (track!=globalToolOwner && track>=trackControls_.size()) || recordTrack_) return;
-    auto& strip=toolChain(track);
-    juce::PopupMenu menu;
-    juce::Array<juce::PluginDescription> candidates;
-    for (const auto& type : ensurePluginBrowser().types()) {
-        if (!advertisesTrackTool(type)) continue;
-        const auto categories=juce::StringArray::fromTokens(type.category,"|",{});
-        if (project_->chordVoicingTrack==track && !categories.contains("OstfVoicing")) continue;
-        if (categories.contains("OstfPitched") && (track==globalToolOwner || project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) continue;
-        if (track==globalToolOwner && !categories.contains("OstfGlobal")) continue;
-        if (track!=globalToolOwner && project_->trackKinds[track]==ostfstudio::TrackKind::audio && !categories.contains("OstfAudio")) continue;
-        candidates.add(type);
-    }
-    const auto generation=projectGeneration_;
-    const auto id=toolOwnerId(track);
-    auto current=[safe=juce::Component::SafePointer<MainComponent>(this),generation,track,id]() -> MainComponent* {
-        if (!safe || !safe->project_ || safe->projectGeneration_!=generation || safe->recordTrack_
-            || (track!=globalToolOwner && (track>=safe->trackControls_.size() || safe->toolOwnerId(track)!=id))) return nullptr;
-        return safe.getComponent();
-    };
-    for (const auto& ptr:strip.toolSlots) {
-        auto* slot=ptr.get();
-        auto locate=[current,track,slot]() -> ToolSlot* {
-            if (auto* m=current()) for (auto& candidate:m->toolChain(track).toolSlots)
-                if (candidate.get()==slot) return slot;
-            return nullptr;
-        };
-        juce::PopupMenu actions;
-        actions.addItem(TRANS("Open"),slot->enabled,false,[=]{if (auto* s=locate()) current()->openTool(track,*s);});
-        actions.addItem(TRANS("Bypass"),true,!slot->enabled,[=]{
-            if (!locate()) return;
-            auto& m=*current();
-            if (slot->enabled && slot->plugin) {
-                m.cellPlayers_.erase({id,slot->auditionId});
-                if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
-                juce::MemoryBlock state;
-                slot->plugin->getStateInformation(state);
-                if (!state.isEmpty()) slot->state=state.toBase64Encoding();
-                slot->editor.reset(); slot->plugin.reset();
-            }
-            slot->enabled=!slot->enabled;
-            m.markSessionEdited();
-        });
-        actions.addItem(TRANS("Remove"),[=]{
-            if (!locate()) return;
-            auto& m=*current();
-            if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
-            m.cellPlayers_.erase({id,slot->auditionId});
-            auto& row=m.toolChain(track);
-            std::erase_if(row.toolSlots,[slot](const auto& s){return s.get()==slot;});
-            row.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
-            m.markSessionEdited();
-        });
-        menu.addSubMenu(slot->enabled ? slot->name : slot->name+" ("+TRANS("Bypass")+")",actions);
-    }
-    menu.addSectionHeader(TRANS("Add OSTF tool"));
-    for (const auto& type:candidates)
-        menu.addItem(type.name,[=]{if (auto* m=current()) m->addTool(track,type);});
-    if (candidates.isEmpty()) menu.addItem(1,TRANS("Scan VST3 in the plug-in browser"),false);
-    menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&strip.tools));
-}
 void MainComponent::openTool(std::size_t track,ToolSlot& slot) {
     if (!slot.enabled) return;
     if (slot.plugin) {openToolWindow(track,slot); return;}

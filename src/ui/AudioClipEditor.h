@@ -1,4 +1,5 @@
 #pragma once
+#include <set>
 #include "ui/TimelinePan.h"
 #include "ui/AudioClipWaveforms.h"
 #include "ui/AudioPitchAnalysis.h"
@@ -15,6 +16,13 @@ public:
         setWantsKeyboardFocus(true);
         for (auto* button : {&loop, &warp, &link, &lower, &raise, &restore}) addAndMakeVisible(button);
         addAndMakeVisible(pitchView);
+        addAndMakeVisible(pitchRange);
+        pitchRange.setComponentID("audio-pitch-range");
+        pitchRange.addItem(TRANS("Fit notes"),1);
+        for (int rows : {12,24,48}) pitchRange.addItem(TRANS("Visible pitches") + "  " + juce::String(rows),rows);
+        pitchRange.setSelectedId(1,juce::dontSendNotification);
+        pitchRange.onChange=[this]{fitNotes(); repaint();};
+        pitchRange.setTooltip(TRANS("Visible pitches"));
         addAndMakeVisible(sourcePitch);
         sourcePitch.setClickingTogglesState(true);
         sourcePitch.setComponentID("audio-source-pitch");
@@ -110,7 +118,7 @@ public:
     }
     void resized() override {
         const auto left = std::clamp(timelineLeft, 0, getWidth());
-        auto tools = getLocalBounds().withWidth(left).reduced(8, 3);
+        auto tools = getLocalBounds().withWidth(std::max(0,left-(pitchView.getToggleState()?48:0))).reduced(8, 3);
         const int h = std::clamp(tools.getHeight() / 7, 1, 29);
         auto row = tools.removeFromTop(h);
         channels.setBounds(row.removeFromLeft(row.getWidth() / 2).reduced(2, 1));
@@ -123,7 +131,10 @@ public:
         row = tools.removeFromTop(h);
         pitchView.setBounds(row.removeFromLeft(row.getWidth()/2).reduced(2,1));
         sourcePitch.setBounds(row.reduced(2,1));
-        pitchCaption = tools.removeFromTop(h);
+        row = tools.removeFromTop(h);
+        pitchRange.setVisible(pitchView.getToggleState());
+        pitchRange.setBounds(row.removeFromRight(row.getWidth()/2).reduced(2,1));
+        pitchCaption = row;
         row = tools.removeFromTop(h);
         lower.setBounds(row.removeFromLeft(row.getWidth()/3).reduced(2,1));
         raise.setBounds(row.removeFromLeft(row.getWidth()/2).reduced(2,1));
@@ -166,6 +177,7 @@ public:
         const double start = std::max(double(clip->startTick), tickAtX(area.getX()));
         const double clipEnd = waves.endTick(*clip, clock());
         const double end = std::min(clipEnd, tickAtX(area.getRight()));
+        if (pitchView.getToggleState()) drawKeys(g);
         if (end <= start) return;
         auto body = area.withLeft(xAtTick(start)).withRight(xAtTick(end));
         waves.draw(g, body.withBottom(pitchArea().getY()).reduced(0, 3), *clip, clock(), start, end, &timing);
@@ -226,6 +238,10 @@ public:
     }
     void mouseExit(const juce::MouseEvent&) override { setPitchLabel({}); }
     void paintOverChildren(juce::Graphics& g) override {
+        if (!marquee.isEmpty()) {
+            g.setColour(juce::Colour(0x4046bdb2)); g.fillRect(marquee);
+            g.setColour(juce::Colour(0xff80e7d3)); g.drawRect(marquee);
+        }
         if (pitchLabel.isEmpty()) return;
         auto area=canvas().reduced(4).removeFromTop(22);
         const int width=juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(),pitchLabel)+14;
@@ -256,7 +272,13 @@ public:
     void mouseDown(const juce::MouseEvent& e) override {
         if (viewportPan.begin(*this, e, canvas())) return;
         drag = pitchDrag = -1;
-        if (!overClip(e.getPosition())) return;
+        marqueeStart.reset(); marquee={}; retainedSelection.clear();
+        if (pitchView.getToggleState() && keyArea().contains(e.getPosition()) && warp.isEnabled() && selectedNote>=0) {
+            const auto& n=guide[size_t(selectedNote)];
+            applyPitch(high-int((e.y-keyArea().getY())/rowHeight())-n.pitch-offset(n),false);
+            return;
+        }
+        if (!overClip(e.getPosition()) && !pitchArea().contains(e.getPosition())) return;
         const auto box=std::find_if(noteBoxes.begin(),noteBoxes.end(),[&](const auto& n){return n.bounds.contains(e.getPosition());});
         int index=box==noteBoxes.end() ? -1 : box->index;
         const bool inGrid = pitchArea().contains(e.getPosition());
@@ -270,11 +292,20 @@ public:
         }
         if (selectWave) selectWave();
         if (isShowing()) grabKeyboardFocus();
-        selectedNote=-1;
         selectedMarker=-1;
+        const bool toggle=e.mods.isCommandDown() || e.mods.isCtrlDown() || e.mods.isShiftDown();
+        if (!toggle && !selection.contains(index)) selection.clear();
+        selectedNote=selection.empty() ? -1 : *selection.begin();
         if (inGrid || index >= 0) {
+            if (inGrid && index<0 && warp.isEnabled()) {
+                marqueeStart=e.getPosition(); marquee={}; retainedSelection=selection;
+            }
             if (juce::isPositiveAndBelow(index,int(guide.size())) && warp.isEnabled() && !guide[size_t(index)].overlap) {
-                selectedNote=index;
+                if (toggle && selection.erase(index)) {
+                    selectedNote=selection.empty() ? -1 : *selection.begin();
+                    updatePitchButtons(); repaint(); return;
+                }
+                selection.insert(index); selectedNote=index;
                 pitchDrag=index; pitchInitial=offset(guide[size_t(index)]); pitchDelta=0;
             }
             updatePitchButtons(); repaint();
@@ -289,6 +320,14 @@ public:
     }
     void mouseDrag(const juce::MouseEvent& e) override {
         if (viewportPan.move(e)) return;
+        if (marqueeStart) {
+            marquee=juce::Rectangle<int>(*marqueeStart,e.getPosition()).getIntersection(pitchArea());
+            selection=retainedSelection;
+            for (const auto& box:noteBoxes)
+                if (!guide[size_t(box.index)].overlap && marquee.intersects(box.bounds)) selection.insert(box.index);
+            selectedNote=selection.empty() ? -1 : *selection.begin();
+            updatePitchButtons(); repaint(pitchArea()); return;
+        }
         if (pitchDrag>=0) {
             pitchDelta=std::clamp(juce::roundToInt(-e.getDistanceFromDragStartY()/rowHeight()),-24-pitchInitial,24-pitchInitial);
             repaint(pitchArea()); return;
@@ -301,11 +340,11 @@ public:
     }
     void mouseUp(const juce::MouseEvent& e) override {
         if (viewportPan.end(*this)) return;
+        if (marqueeStart) { marqueeStart.reset(); marquee={}; retainedSelection.clear(); repaint(); return; }
         if (pitchDrag>=0) {
-            auto n=guide[size_t(pitchDrag)];
             pitchDrag=-1;
             if (pitchDelta) {
-                setOffset(n,pitchInitial+pitchDelta);
+                applyPitch(pitchDelta,false);
             }
             repaint(); return;
         }
@@ -313,10 +352,25 @@ public:
         drag = -1;
     }
     bool keyPressed(const juce::KeyPress& key) override {
-        if (!warp.isEnabled() || key.getModifiers().isAnyModifierKeyDown()) return false;
-        if (juce::isPositiveAndBelow(selectedNote,int(guide.size())) && (key==juce::KeyPress::upKey || key==juce::KeyPress::downKey)) {
-            const auto n=guide[size_t(selectedNote)];
-            setOffset(n,std::clamp(offset(n)+(key==juce::KeyPress::upKey ? 1 : -1),-24,24));
+        if (!warp.isEnabled()) return false;
+        if ((key.getModifiers().isCommandDown() || key.getModifiers().isCtrlDown()) && (key.getKeyCode()=='A' || key.getKeyCode()=='a') && pitchView.getToggleState()) {
+            selection.clear();
+            for (size_t i=0;i<guide.size();++i) if (!guide[i].overlap) selection.insert(int(i));
+            selectedNote=selection.empty() ? -1 : *selection.begin();
+            updatePitchButtons(); repaint(); return true;
+        }
+        if (key.getModifiers().isCommandDown() || key.getModifiers().isCtrlDown() || key.getModifiers().isAltDown()) return false;
+        const int code=key.getKeyCode();
+        if (selectedNote>=0 && (code==juce::KeyPress::upKey || code==juce::KeyPress::downKey)) {
+            applyPitch((code==juce::KeyPress::upKey?1:-1)*(key.getModifiers().isShiftDown()?12:1),false);
+            return true;
+        }
+        if (selectedNote>=0 && (code==juce::KeyPress::leftKey || code==juce::KeyPress::rightKey)) {
+            const int step=code==juce::KeyPress::rightKey?1:-1;
+            for (int i=selectedNote+step;juce::isPositiveAndBelow(i,int(guide.size()));i+=step) if (!guide[size_t(i)].overlap) {
+                if (!key.getModifiers().isShiftDown()) selection.clear();
+                selection.insert(i); selectedNote=i; fitNotes(); updatePitchButtons(); repaint(); break;
+            }
             return true;
         }
         if (juce::isPositiveAndBelow(selectedMarker,int(timing.markers.size())) && (key==juce::KeyPress::leftKey || key==juce::KeyPress::rightKey)) {
@@ -333,18 +387,23 @@ private:
     }
     void updatePitchButtons() {
         const bool valid=warp.isEnabled() && juce::isPositiveAndBelow(selectedNote,int(guide.size())) && !guide[size_t(selectedNote)].overlap;
-        const int shift=valid ? offset(guide[size_t(selectedNote)]) : 0;
-        lower.setEnabled(valid && shift>-24); raise.setEnabled(valid && shift<24); restore.setEnabled(valid && shift!=0);
+        bool down=false,up=false,reset=false;
+        for (const int i:selection) {
+            const int value=offset(guide[size_t(i)]);
+            down |= value>-24; up |= value<24; reset |= value!=0;
+        }
+        lower.setEnabled(valid && down); raise.setEnabled(valid && up); restore.setEnabled(valid && reset);
     }
-    void adjustPitch(int delta) {
-        if (!juce::isPositiveAndBelow(selectedNote,int(guide.size())) || !warp.isEnabled()) return;
-        const auto n=guide[size_t(selectedNote)];
-        if (!n.overlap) setOffset(n,delta ? std::clamp(offset(n)+delta,-24,24) : 0);
-    }
-    void setOffset(const Note& n,int steps) {
+    void adjustPitch(int delta) { applyPitch(delta,delta==0); }
+    void applyPitch(int delta,bool reset) {
+        if (!warp.isEnabled() || selection.empty()) return;
         auto edit=timing;
-        std::erase_if(edit.pitches,[&](auto p){return sameRange(p,n);});
-        if (steps) edit.pitches.push_back({n.start,n.end,steps});
+        for (const int i:selection) {
+            const auto& n=guide[size_t(i)];
+            const int steps=reset?0:std::clamp(offset(n)+delta,-24,24);
+            std::erase_if(edit.pitches,[&](auto p){return sameRange(p,n);});
+            if (steps) edit.pitches.push_back({n.start,n.end,steps});
+        }
         std::sort(edit.pitches.begin(),edit.pitches.end(),[](auto a,auto b){return a.start<b.start;});
         commit(edit);
     }
@@ -352,6 +411,10 @@ private:
     std::vector<Note> guide;
     std::vector<NoteBox> noteBoxes;
     int pitchDrag=-1,pitchInitial=0,pitchDelta=0,low=55,high=72;
+    std::set<int> selection,retainedSelection;
+    std::optional<juce::Point<int>> marqueeStart;
+    juce::Rectangle<int> marquee;
+    juce::ComboBox pitchRange;
     int selectedNote=-1,selectedMarker=-1;
     juce::String guideKey;
     std::shared_ptr<std::atomic_bool> cancelAnalysis;
@@ -379,13 +442,18 @@ private:
         low=150; high=-24;
         for (const auto& n:guide) {const int p=n.pitch+offset(n); low=std::min({low,p,n.pitch}); high=std::max({high,p,n.pitch});}
         low-=3; high+=3;
+        const int rows=pitchRange.getSelectedId();
+        if (rows>1) {
+            const int centre=selectedNote>=0 ? guide[size_t(selectedNote)].pitch+offset(guide[size_t(selectedNote)]) : (low+high)/2;
+            low=std::clamp(centre-rows/2,0,128-rows); high=low+rows-1;
+        }
     }
     void updateGuide(const ostfstudio::ProjectAudio* clip) {
         const auto key=clip ? clip->mediaKey()+"|"+clip->regionId+"|"+clip->sha256+"|"+juce::String(clip->startFrame)+"|"+juce::String(waves.frameCount(*clip)) : juce::String{};
         if (key==guideKey) { fitNotes(); return; }
         if (cancelAnalysis) cancelAnalysis->store(true);
         guideKey=key; guide.clear(); analysing=false; noteBoxes.clear();
-        selectedNote=-1; selectedMarker=-1; pitchDrag=-1;
+        marqueeStart.reset(); marquee={}; retainedSelection.clear(); selection.clear(); selectedNote=-1; selectedMarker=-1; pitchDrag=-1;
         if (!clip || !waves.available(*clip)) return;
         auto notes=pitchModel.within(*clip);
         const auto frames=waves.frameCount(*clip);
@@ -403,6 +471,27 @@ private:
     juce::Rectangle<int> pitchArea() const {
         const auto a = canvas();
         return a.withTrimmedTop(pitchView.getToggleState() ? a.getHeight()/3 : a.getHeight());
+    }
+    juce::Rectangle<int> keyArea() const {
+        auto area=pitchArea();
+        return area.withX(std::max(0,area.getX()-48)).withRight(area.getX());
+    }
+    void drawKeys(juce::Graphics& g) const {
+        const auto keys=keyArea();
+        juce::Graphics::ScopedSaveState saved(g);
+        g.reduceClipRegion(keys);
+        for (int pitch=high;pitch>=low;--pitch) {
+            const int y=keys.getY()+juce::roundToInt((high-pitch)*rowHeight());
+            auto key=keys.withY(y).withBottom(keys.getY()+juce::roundToInt((high-pitch+1)*rowHeight()));
+            const bool black=juce::MidiMessage::isMidiNoteBlack((pitch%12+12)%12);
+            g.setColour(black?juce::Colour(0xff27343d):juce::Colour(0xffe7e4d8));
+            g.fillRect(key.reduced(0,1));
+            g.setColour(black?juce::Colours::white:juce::Colours::black);
+            if (key.getHeight()>=11 || pitch%12==0) {
+                g.setFont(juce::FontOptions(juce::jlimit(9.f,13.f,float(key.getHeight()-1))));
+                g.drawText(juce::MidiMessage::getMidiNoteName(pitch,true,true,4),key,juce::Justification::centred);
+            }
+        }
     }
     double rowHeight() const {return std::max(1.,double(pitchArea().getHeight())/(high-low+1));}
     double sourcePhaseAt(double tick,const ostfstudio::ProjectAudio& clip) const {
@@ -440,7 +529,7 @@ private:
                 const auto& n=guide[i]; const double a=std::max({start,double(clip.sourceTick()),tickAt(k+timing.timelinePhase(n.start))});
                 const double b=std::min(end,tickAt(k+timing.timelinePhase(n.end)));
                 if (b<=a) continue;
-                const int pitch=n.pitch+offset(n)+(pitchDrag==int(i)?pitchDelta:0);
+                const int pitch=n.pitch+std::clamp(offset(n)+(pitchDrag>=0 && selection.contains(int(i))?pitchDelta:0),-24,24);
                 const auto box=juce::Rectangle<int>(xAtTick(a),area.getY()+juce::roundToInt((high-pitch)*rowHeight()),
                        std::max(1,xAtTick(b)-xAtTick(a)-1),std::max(2,int(rowHeight())-1)).getIntersection(area);
                 if (pitch != n.pitch) {
@@ -451,7 +540,7 @@ private:
                 g.setColour(n.overlap ? juce::Colour(0xff515d68) : juce::Colour(0xff265c58));
                 g.fillRoundedRectangle(box.toFloat(), 2.f);
                 waves.draw(g, box.reduced(1), clip, clock(), a, b, &timing);
-                if (selectedNote==int(i)) { g.setColour(juce::Colours::white); g.drawRect(box,1); }
+                if (selection.contains(int(i))) { g.setColour(juce::Colours::white); g.drawRect(box,1); }
                 if (box.getWidth()>30) {
                     const auto name = juce::MidiMessage::getMidiNoteName(pitch,true,true,4);
                     auto tag = box.withWidth(std::min(box.getWidth(), 6+juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(),name))).reduced(1);

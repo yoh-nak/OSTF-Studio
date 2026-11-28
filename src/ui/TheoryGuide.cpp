@@ -269,7 +269,7 @@ int TheoryGuide::scaleForNote(const TrackCell& cell, const PitchedNote& note) co
 }
 
 std::vector<TheoryGuide::TrackCell> TheoryGuide::analyse(std::size_t track, const std::vector<PitchedNote>& notes,
-                                                        int reference, ClipFits* clips, RegionFits* regions) const {
+                                                        int reference, ClipFits* clips, RegionFits* regions, bool includeInactiveClips) const {
     if (clips) clips->clear();
     if (regions) {
         regions->chords.assign(chords.size(), {});
@@ -308,7 +308,7 @@ std::vector<TheoryGuide::TrackCell> TheoryGuide::analyse(std::size_t track, cons
     }
     for (const auto& n : notes) {
         if (!n.enabled || n.fixedTrigger || n.pitch < 0 || n.pitch > 127
-            || (track < disabledClips.size() && disabledClips[track].contains(n.clipId))) continue;
+            || (!includeInactiveClips && track < disabledClips.size() && disabledClips[track].contains(n.clipId))) continue;
         auto* sourceClip = clips && n.clipId.isNotEmpty() ? &(*clips)[n.clipId] : nullptr;
         for (auto i = firstCell(double(n.startTick)); i < cells.size() && cells[i].start < n.endTick; ++i) {
             const auto& c = cells[i];

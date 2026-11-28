@@ -359,6 +359,26 @@ static int checkGallery(const juce::File& directory) {
                         recordedIds.insert(event["id"].toString());
             }
             if (recordedIds.size() != 2) return 106;
+            auto hasPass = [](const auto& curves) {
+                for (const auto& curve:curves) if (curve.control.type=="controlChange" && curve.control.number==11)
+                    for (const auto& p:curve.points) if (p.tick==8 && juce::roundToInt(p.value*127)==88) return true;
+                return false;
+            };
+            for (const auto& choice:project->compChoices) {
+                if (!choice.ticks.contains(8)) continue;
+                bool hasExpression=false;
+                for (const auto& id:choice.outputClipIds) {
+                    auto found=project->compOutputCurves.find(id);
+                    hasExpression |= found!=project->compOutputCurves.end() && hasPass(found->second);
+                }
+                if (hasExpression!=choice.active) return 107;
+                if (!choice.active) {
+                    const auto saved=project->sourceScore;
+                    std::unique_ptr<ostfstudio::OstfpPreview> audition;
+                    if (project->compPlayback({choice},audition).failed() || saved!=project->sourceScore
+                        || hasPass(audition->performanceCurves[guitar])) return 108;
+                }
+            }
             const auto& curves=project->performanceCurves[guitar];
             if (std::none_of(curves.begin(),curves.end(),[](const auto& curve){return curve.control.number==11
                     && !curve.points.empty() && curve.points.front().tick==8;}) || project->restoreNoteScore(beforePass).failed()) return 105;
