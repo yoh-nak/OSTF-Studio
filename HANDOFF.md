@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Illustrated guide and international homepage · 2026-11-29
+
+The public guides document Windows development build `78d6764` and identify the 41 plug-ins shipped in Public Alpha 2. The gallery has 55 illustrated entries in both English and Japanese. The other six language pages provide downloads, a hosted demo walkthrough and the optional donation link. Windows captures include the current Live Session, track and mixer controls, effect rack, drum pads and MIDI tools. Run `python tests/illustrated_guides.py` to check the indexes and language navigation. Validation matched all 55 entries against the development catalogue, decoded the published PNGs, parsed the SVG buttons, and checked links in 26 pages. The Live Session and two MIDI editor capture fixtures passed on Windows. The four download buttons point to assets on the existing Public Alpha 2 release.
+
 ## 2026-11-29 — Rack controls, drum pads and velocity proposals
 
 Branch `codex/ostf-tools-design`. Open FX on a track, bus or return to move a rack unit by its left grip. The button and lamp indicate slot bypass. Nine basic effects show measured post-processing peak levels, including mono operation. The three-band EQ response uses the audio path’s own coefficients. The mixing EQ and dynamics panels use faders for gain and level controls. Drum Machine has twelve GM-numbered voice triggers with incoming MIDI activity indication. Studio’s step sequencer still owns the pattern timeline.

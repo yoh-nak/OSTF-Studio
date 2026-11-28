@@ -45,11 +45,13 @@ Open the Studio application, choose your audio output under **Settings**, then c
 
 In the development build, select **Plug-ins → OSTF Tools** to show devices marked with a blue wrench. In a narrow browser the button reads **Tools**. You can also choose a manufacturer or enter a search term, then drag the tool onto a compatible MIDI track.
 
-### Effect rack
+<a name="fx-rack"></a>
+
+### Reorder and bypass effects (Windows development build)
 
 Open **FX** on a track to see its signal path from top to bottom. Drag a slot by the left grip to move it. Bypassing a slot lights its amber indicator and changes the button label. A processor with a sidechain input has a key selector on its rack unit.
 
-![Effect chain rack](../images/effect-chain-rack.png)
+![Two effects in the track rack with drag handles on the left and sidechain inputs on the right](../images/effect-chain-rack.png)
 
 <a name="track-tools"></a>
 
@@ -68,6 +70,16 @@ In a track header, the keyboard opens the instrument slot, the wrench opens OSTF
 In Velocity Shaper, choose a section and take, balance its overall level, then shape the entrance and ending. Click a bar number for its rhythmic accent, or select the specific chord change. The prompt guide supplies editable AI examples. Audition the result before applying. Guitar Voicer compares fret positions and Note Split creates repeated notes. [See the tool controls](../plugins/workstations.en.md#ostf-velocity-shaper)
 
 For a harmony part, select root notes and use **Chord Trigger**. For a beat, place the cursor in the destination bar and use **Rhythm Generator** on a pitched or drum track. To tighten an existing performance, select the notes and use **Quantize**. Each tool previews its edits and writes them to the score when you press **Apply**. One Undo reverses the whole edit. [MIDI tool controls](../plugins/workstations.en.md#ostf-chord-trigger)
+
+<a name="velocity"></a>
+
+### Balance a phrase’s dynamics (Windows development build)
+
+To lift quiet notes or tame loud accents, select the phrase in the take you are editing. Open **OSTF Velocity Range** from the track wrench and read the selection. For example, with a floor of 60 and a ceiling of 100, a velocity of 45 rises to 60, 112 falls to 100, and 80 stays at 80.
+
+Review the change count, then press **Apply**. One Undo restores the original values. For uniform hits, set the start velocity in the piano roll and press **Fixed**. For a crescendo across a section, shape its entry and ending with [Velocity Shaper](../plugins/workstations.en.md#ostf-velocity-shaper).
+
+![Velocity Range’s floor, ceiling and curve mapping played velocities to edited values](../images/plugins/ostf-velocity-range.png)
 
 ### Arrangement and mixer
 

@@ -4,7 +4,7 @@
 
 ワークステーション・音源はDAWの音源枠に挿します。Studioのプロジェクトを編集する開発版のOSTFツールは、Studio内の対応トラックのスパナから開けます。
 
-[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Note Split](#ostf-note-split) · [OSTF Motif Expander](#ostf-motif-expander) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead) · [SUPER KNOBBER PAD](#super-knobber-pad) · [SUPER KNOBBER PIANO](#super-knobber-piano)
+[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead) · [SUPER KNOBBER PAD](#super-knobber-pad) · [SUPER KNOBBER PIANO](#super-knobber-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [SUPER KNOBBER ORGAN](#super-knobber-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
 
 ## OSTF Studio
 
@@ -123,7 +123,7 @@ OSTFの旋律と歌詞を歌わせる音源です。普段のDAWでは **Load OS
 
 ## Drum Machine
 
-パッドを押すと、その音色を試聴できます。同じ番号のMIDIノートを受信したときもパッドが点灯します。ヘッダーでキットを選び、出力フェーダーで音量を合わせます。
+開発版の12パッドはクリックで試聴でき、対応するMIDIノートを受けると点灯します。
 
 MIDIノートをキック、スネア、ハイハットなどに割り当てるドラム音源です。同じパターンを **Studio Kit** と **Tight Machine** で再生し、キットによる減衰の違いを比べられます。
 
@@ -165,21 +165,17 @@ M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏で�
 
 ## OSTF Chord Trigger
 
-Sus2、Dim、Augもルートから展開できます。
-
 **Windows開発版**
 
-ピアノロールでルート音を選び、トラックのスパナから開きます。長三和音・短三和音・Sus4・7・Maj7・m7から和音を選び、必要に応じて転回形を指定します。追加する音高を確認し、**適用**を押します。各ルートの発音位置、長さ、強さを引き継ぎます。同じ位置にある同音は重ねません。
+ピアノロールでルート音を選び、トラックのスパナから開きます。メジャー、マイナー、Sus2、Sus4、7、Maj7、m7、Dim、Augから和音を選び、必要に応じて転回形を指定します。追加する音高を確認し、**適用**を押します。各ルートの発音位置、長さ、強さを引き継ぎます。同じ位置にある同音は重ねません。
 
 ![OSTF Chord Trigger](../images/plugins/ostf-chord-trigger.png)
 
 ## OSTF Rhythm Generator
 
-開始位置をステップ単位でずらすと、打数を保ったまま打点とアクセントを小節内で回転できます。
-
 **Windows開発版**
 
-MIDIまたはドラムトラックで、作りたい小節にカーソルを置きます。分割数、小節内の打数、MIDI音高（ドラムならキットの音色）を指定すると、その拍子に合わせて打音を分散し、最初の音にアクセントが付きます。カーソルを移動したら **カーソルの小節を取得** を押します。**適用** で編集中のテイクに書き込めます。空の小節からも始められます。
+MIDIまたはドラムトラックで、作りたい小節にカーソルを置きます。分割数、小節内の打数、MIDI音高（ドラムならキットの音色）を指定すると、その拍子に合わせて打音を分散し、最初の音にアクセントが付きます。カーソルを移動したら **カーソルの小節を取得** を押します。**適用** で編集中のテイクに書き込めます。空の小節からも始められます。 開始位置をステップ単位でずらすと、打数を保ったまま打点とアクセントを小節内で回転できます。
 
 ![OSTF Rhythm Generator](../images/plugins/ostf-rhythm-generator.png)
 

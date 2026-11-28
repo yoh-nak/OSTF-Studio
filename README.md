@@ -1,8 +1,12 @@
 # OSTF Studio
 
-Arrange chords, lyrics and takes on one musical timeline. Play the song in standalone Studio or load the workstation as a VST3 instrument in your usual DAW. [日本語](README.ja.md)
+🌐 **English** · [日本語](README.ja.md) · [Español](docs/languages/es.md) · [Français](docs/languages/fr.md) · [Deutsch](docs/languages/de.md) · [Português (Brasil)](docs/languages/pt-BR.md) · [简体中文](docs/languages/zh-CN.md) · [한국어](docs/languages/ko.md)
+
+Arrange chords, lyrics and takes on one musical timeline. Play the song in standalone Studio or load the workstation as a VST3 instrument in your usual DAW.
 
 [![Download](docs/images/navigation/download-en.svg)](#downloads) [![User manual](docs/images/navigation/manual-en.svg)](docs/manual/en.md) [![Plug-in guide](docs/images/navigation/plugins-en.svg)](docs/plugins/en.md) [![Support OSTF Studio on Buy Me a Coffee](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
+
+Studio is free to download. A coffee helps fund the next round of instrument development, testing and documentation.
 
 ![Paper Lantern Replies in Live Session, with current and upcoming chords above the section and take grid](docs/images/ostf-studio-live-session.png)
 
@@ -10,27 +14,23 @@ Arrange chords, lyrics and takes on one musical timeline. Play the song in stand
 
 ## Download Public Alpha 2
 
-The release includes the standalone workstation and 41 VST3s. Choose Portable to try Studio on Windows without installing it, or choose the disk image for your Mac’s processor.
+The release includes the standalone workstation and 41 VST3s. On Windows x64, choose Setup to install Studio or Portable to try it without installation. On Mac, choose the disk image for your processor.
 
-| Platform | Download |
-| --- | --- |
-| Windows x64 | [Setup (.exe)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Setup.exe) · [Portable (.zip)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Portable.zip) |
-| macOS · Apple silicon | [DMG · arm64](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_arm64.dmg) |
-| macOS · Intel | [DMG · x86_64](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_x86_64.dmg) |
+[![Windows Setup (exe)](docs/images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Setup.exe) [![Windows Portable (zip)](docs/images/navigation/win-portable.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Portable.zip) [![Mac · Apple silicon (dmg)](docs/images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_arm64.dmg) [![Mac · Intel (dmg)](docs/images/navigation/mac-intel.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_x86_64.dmg)
 
 [Release notes and corresponding source](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.2) · [Previous Public Alpha 1](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.1) · [Changelog](CHANGELOG.md)
 
 ## In the development build
 
-The illustrated manual shows how to open a track’s wrench, reshape selected notes and audition a variation while keeping the original take. The gallery covers all 55 devices in the Windows development build. Use the track wrench to generate a bar of rhythm, turn roots into chords, quantize a performance or arpeggiate a held chord. Use Legato in the piano roll to connect a phrase. [Try the ORGAN drawbars](docs/plugins/workstations.en.md#super-knobber-organ). Set section dynamics and fine-tune a single bar in Velocity Shaper, or play the 119 factory sounds in [SUPER KNOBBER PIANO](docs/plugins/workstations.en.md#super-knobber-piano). [Try the track tools](docs/manual/en.md#track-tools) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+Drag rack units to reorder effects, audition twelve drum voices from the pads, or open a track’s wrench to turn a held chord into an arpeggio. The illustrated Windows development guide covers 55 devices, including the 14 added after Public Alpha 2.
 
-The Windows development build adds a rack-style FX chain, 12 playable Drum Machine pads and [Velocity Range](docs/plugins/workstations.en.md#ostf-velocity-range) for limiting the dynamics of selected notes.
+[Reorder the FX rack](docs/manual/en.md#fx-rack) · [Shape the dynamics of a phrase](docs/manual/en.md#velocity) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
 
 ## Feedback
 
-[![Share feedback](docs/images/navigation/feedback-en.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml)
+[![Share feedback](docs/images/navigation/feedback-en.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml) [![Report a bug](docs/images/navigation/bug-en.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml)
 
-Posts are public. English and Japanese are welcome. [Report a bug](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml) · [Read existing feedback](https://github.com/yoh-nak/OSTF-Studio/issues)
+Posts are public. English and Japanese are welcome. [Read existing feedback](https://github.com/yoh-nak/OSTF-Studio/issues)
 
 ## OSTF 5.2 studio preview
 

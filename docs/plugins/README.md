@@ -6,9 +6,9 @@
 
 他のDAWを使う場合、音源はインストゥルメントトラックに、リバーブやチューナーは音声を通すFXスロットに挿します。Studioの音符やテイクを編集するときは、DAWに **OSTF Studio (VST3)** を読み込み、その中でツールを開きます。 [他のDAWでの起動手順](../manual/README.md#studio-vst3)
 
-**開発版で追加**　OSTF Velocity Shaper、OSTF Guitar Voicer、OSTF Note Split、OSTF Motif Expander、Universal Tuner、SUPER KNOBBER PAD、SUPER KNOBBER PIANO、SUPER KNOBBER ORGAN、OSTF Chord Trigger、OSTF Rhythm Generator、OSTF Quantize、OSTF Arpeggiator、OSTF Legato、OSTF Velocity Range。
+新しいツールを試すなら、フレーズの強弱は [Velocity Range](workstations.md#ostf-velocity-range)、和音の分散は [Arpeggiator](workstations.md#ostf-arpeggiator)、拍の配置は [Rhythm Generator](workstations.md#ostf-rhythm-generator) から始められます。各機種の「Windows開発版」が追加機種の目印です。
 
-## [作曲ツールと音源 (22)](workstations.md)
+## [作曲ツールと音源 (23)](workstations.md)
 
 [<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.md)
 

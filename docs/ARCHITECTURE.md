@@ -1,6 +1,6 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
-The [illustrated manual](manual/en.md#track-tools) distinguishes the 41 VST3s in Public Alpha 2 from the 55 in the Windows development build. In that build, Studio hosts scope-compatible editing tools alongside the track instrument. Note edits can target an individual take. Motif Expander can capture a phrase, audition a variation and write it to an alternate take while preserving the adopted performance. The [plug-in guide](plugins/en.md) identifies the development additions.
+The [illustrated manual](manual/en.md#track-tools) covers the 41 VST3s in Public Alpha 2 and the Windows development build with 55. Studio can host editing tools alongside a track instrument and apply their edits to a take. The [device catalogue](plugins/en.md) labels all fourteen development additions. The velocity-range tool uses a validated proposal to update existing note velocities. Its [editing workflow](manual/en.md#velocity) includes selecting a take, previewing the affected notes and applying one undoable operation.
 
 Velocity Range uses the pinned OSTF SDK draft discovery and velocity proposal interfaces. Studio snapshots the editing take and explicit or inherited values, validates note IDs and range, checks that the selection and proposal still match the preview, and commits the changes as one undoable edit. The tool slot and editor buttons use the existing Studio host integration. Range settings belong to plug-in state. See [the SDK integration notes](../third_party/ostf-tools-sdk/README.md).
 

@@ -6,9 +6,9 @@ Explore the 41 VST3s in Public Alpha 2 and fourteen additions in the Windows dev
 
 In another DAW, load an instrument on an instrument track or put a reverb or tuner in an audio effect slot. To edit a Studio project’s notes and takes, load **OSTF Studio (VST3)** in your DAW and open its tools inside the workstation. [Set up Studio in another DAW](../manual/en.md#studio-vst3)
 
-**Added in development** · OSTF Velocity Shaper, OSTF Guitar Voicer, OSTF Note Split, OSTF Motif Expander, Universal Tuner, SUPER KNOBBER PAD, SUPER KNOBBER PIANO, SUPER KNOBBER ORGAN, OSTF Chord Trigger, OSTF Rhythm Generator, OSTF Quantize, OSTF Arpeggiator, OSTF Legato and OSTF Velocity Range.
+To try the new MIDI tools, start with [Velocity Range](workstations.en.md#ostf-velocity-range) for dynamics, [Arpeggiator](workstations.en.md#ostf-arpeggiator) for held chords or [Rhythm Generator](workstations.en.md#ostf-rhythm-generator) for pulses. Each of the fourteen additional devices carries a **Windows development preview** label.
 
-## [Composition and instruments (22)](workstations.en.md)
+## [Composition and instruments (23)](workstations.en.md)
 
 [<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.en.md)
 

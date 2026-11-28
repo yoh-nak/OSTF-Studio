@@ -1,8 +1,12 @@
 # OSTF Studio
 
-コード、歌詞、テイクを一つのタイムラインで編集・演奏するデスクトップDAWです。単体でも、普段のDAWのVST3音源としても使えます。 [English](README.md)
+🌐 [English](README.md) · **日本語** · [Español](docs/languages/es.md) · [Français](docs/languages/fr.md) · [Deutsch](docs/languages/de.md) · [Português (Brasil)](docs/languages/pt-BR.md) · [简体中文](docs/languages/zh-CN.md) · [한국어](docs/languages/ko.md)
+
+コード、歌詞、テイクを一つのタイムラインで編集・演奏するデスクトップDAWです。単体でも、普段のDAWのVST3音源としても使えます。
 
 [![ダウンロード](docs/images/navigation/download-ja.svg)](#downloads) [![操作マニュアル](docs/images/navigation/manual-ja.svg)](docs/manual/README.md) [![プラグイン図鑑](docs/images/navigation/plugins-ja.svg)](docs/plugins/README.md) [![Buy Me a CoffeeでOSTF Studioの開発を応援する](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
+
+OSTF Studioは無料です。Buy Me a Coffeeからのご支援は、音源の開発や動作検証、マニュアルの整備に役立ちます。
 
 ![Paper Lantern Repliesのライブセッション。構成とテイクを並べたグリッドの上で、演奏中と次のコードを確認できます](docs/images/ostf-studio-live-session.png)
 
@@ -10,27 +14,23 @@
 
 ## 公開アルファ2をダウンロード
 
-単体版と41本のVST3を配布しています。Windowsでインストールせずに試す場合はPortableを、Macではプロセッサーに合うDMGを選んでください。
+単体版と41本のVST3を配布しています。Windows x64でインストールする場合はSetup、そのまま試す場合はPortableを選びます。Macではプロセッサーに合うDMGを選んでください。
 
-| パソコン | 配布ファイル |
-| --- | --- |
-| Windows x64 | [Setup (.exe)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Setup.exe) · [Portable (.zip)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Portable.zip) |
-| macOS · Apple silicon | [DMG · arm64](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_arm64.dmg) |
-| macOS · Intel | [DMG · x86_64](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_x86_64.dmg) |
+[![Windows Setup (exe)](docs/images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Setup.exe) [![Windows Portable (zip)](docs/images/navigation/win-portable.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Portable.zip) [![Mac · Apple silicon (dmg)](docs/images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_arm64.dmg) [![Mac · Intel (dmg)](docs/images/navigation/mac-intel.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_x86_64.dmg)
 
 [リリースノートと対応ソース](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.2) · [公開アルファ1](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.1) · [変更履歴](CHANGELOG.md)
 
 ## 開発版の画面と操作
 
-画像付きマニュアルでは、トラックのスパナからツールを開き、選択した音符の強弱やリズムを変え、元の演奏を残して別テイクを試す手順を紹介しています。図鑑にはWindows開発版の全55本を掲載しています。トラックのスパナから和音の展開、1小節のリズム生成、タイミング補正、アルペジオを試せます。ピアノロールの「レガート」では、選んだ音を次の音まで伸ばせます。[SUPER KNOBBER ORGANのドローバー](docs/plugins/workstations.md#super-knobber-organ)も追加しました。Velocity Shaperで構成ごとの強弱を決めてから小節を仕上げたり、[SUPER KNOBBER PIANO](docs/plugins/workstations.md#super-knobber-piano)で119音色を試したりできます。 [テイクを試す](docs/manual/README.md#track-tools) · [最新のOSTF仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+Windows開発版では、FXラックの順番をドラッグで変え、ドラムマシンの12パッドで音色を試せます。トラックのスパナからは、和音をアルペジオにしたり、元のテイクを残して別の演奏を作ったりできます。図鑑の全55本のうち、14本が公開アルファ2以降の追加です。
 
-Windows開発版では、FXチェーンをラックとして並べ替え、ドラムマシンの12パッドをクリックして試聴できます。[Velocity Range](docs/plugins/workstations.md#ostf-velocity-range)では、選択ノートのベロシティーに上下限をかけられます。
+[FXラックの使い方](docs/manual/README.md#fx-rack) · [音符の強弱を整える](docs/manual/README.md#velocity) · [最新のOSTF仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format)
 
 ## ご意見・不具合報告
 
-[![意見・要望を送る](docs/images/navigation/feedback-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml)
+[![意見・要望を送る](docs/images/navigation/feedback-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml) [![不具合を報告](docs/images/navigation/bug-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml)
 
-日本語・英語で投稿できます。投稿内容は公開されます。 [不具合を報告](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml) · [既存の投稿](https://github.com/yoh-nak/OSTF-Studio/issues)
+日本語・英語で投稿できます。投稿内容は公開されます。 [既存の投稿](https://github.com/yoh-nak/OSTF-Studio/issues)
 
 ## 他のDAWでStudio本体を使う
 
