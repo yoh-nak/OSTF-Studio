@@ -904,13 +904,17 @@ static int checkOstf52(const juce::File& fixtures) {
                 std::cerr << "Read imported device fixture: " << result.getErrorMessage() << '\n'; return 34;
             }
             auto mix=*test->savedMix;
+            mix.memos.song = "Listen to the release on bar 2.\nKeep the dry reference.";
             mix.deviceStates[SessionMix::effectSlot(true,0,0)]={true,true};
             if(const auto result=writeOstfpPreview(*test,mix,editedZip); result.failed()) {
                 std::cerr << "Save imported bypass: " << result.getErrorMessage() << '\n'; return 35;
             }
             juce::MemoryInputStream after(editedZip.getData(), editedZip.getDataSize(), false);
             if(readOstfpPreview(after,test).failed() || test->savedMix->deviceStates!=mix.deviceStates) return 36;
-            const auto savedDevice=juce::JSON::parse(test->importedProduction->productionBytes.toString())["devices"][0];
+            const auto savedProduction=juce::JSON::parse(test->importedProduction->productionBytes.toString());
+            if (test->sourceScore!=project->sourceScore || savedProduction["notes"]!=mix.memos.song ||
+                test->savedMix->memos!=mix.memos || test->importedProduction->members!=source.members) return 38;
+            const auto savedDevice=savedProduction["devices"][0];
             if(savedDevice["id"]!="foreign-fx" || !bool(savedDevice["bypass"])) return 37;
         }
         const auto active=std::count_if(project->audio.begin(),project->audio.end(),[](const auto& audio){return !audio.muted;});

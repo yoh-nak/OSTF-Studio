@@ -87,7 +87,14 @@ struct PanEnvelope {
     }
 };
 using PanAutomation = std::map<juce::String, PanEnvelope>;
+struct LaneMemos {
+    using TakeKey = std::array<juce::String, 3>; // Track, group and comp IDs.
+    juce::String song;
+    std::map<TakeKey, juce::String> takes;
+    bool operator==(const LaneMemos&) const = default;
+};
 struct SessionMix {
+    LaneMemos memos;
     struct DeviceState {
         bool enabled = true, bypass = false;
         bool active() const { return enabled && !bypass; }
@@ -209,6 +216,7 @@ struct ImportedProduction {
     juce::MemoryBlock manifestBytes, productionBytes;
     std::map<juce::String, RegionAudioBytes> members;
     std::vector<ProjectAudio> originalAudio;
+    LaneMemos originalMemos;
     juce::MemoryBlock mixerSnapshot;
     std::map<juce::String, juce::String> deviceIdsBySlot;
     std::map<juce::String, SessionMix::DeviceState> originalDeviceStates;

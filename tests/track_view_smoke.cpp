@@ -2132,7 +2132,9 @@ int checkLiveSession(const juce::File& fixture) {
         auto& strip = *main.trackControls_[track];
         if (!strip.recordingMeter.isVisible() || strip.meter.isVisible() || !strip.inputGain.isVisible()) return 53;
         main.trackDisplayMode_.setSelectedId(2,juce::dontSendNotification); main.resized();
-        if (strip.recordingMeter.isVisible() || !strip.meter.isVisible() || strip.inputGain.isVisible()) return 54;
+        if (!strip.recordingMeter.isVisible() || !strip.meter.isVisible() || !strip.inputGain.isVisible()
+            || !strip.input.isVisible() || strip.input.getWidth() < 24 || strip.recordingMeter.getWidth() < 12
+            || strip.meter.getBounds().intersects(strip.recordingMeter.getBounds())) return 54;
         if (!capture("OSTF_AUDIO_PITCH_DEMO_PNG")) return 23;
         main.trackDisplayMode_.setSelectedId(savedMode,juce::dontSendNotification); main.resized();
         auto& editor = main.audioEditor_;
@@ -2259,7 +2261,8 @@ int checkLiveSession(const juce::File& fixture) {
         main.showTrackMix(track);
         auto* box=dynamic_cast<juce::CallOutBox*>(juce::Component::getCurrentlyModalComponent());
         auto* panel=box ? box->getChildComponent(0) : nullptr;
-        if (!panel || panel->getHeight()>260) return 40;
+        if (!panel || panel->getHeight()>285 || !findControl<juce::TextButton>(*panel,
+                juce::String::fromUTF8(main.project_->trackLanes[track].label) + " module input")) return 40;
         const auto children=panel->getChildren();
         if (std::none_of(children.begin(),children.end(),[](const auto* item) {
                 auto* slider=dynamic_cast<const juce::Slider*>(item);
@@ -2278,7 +2281,32 @@ int checkLiveSession(const juce::File& fixture) {
             || !main.trackControls_[size_t(demoTrack)]->overlay.isVisible()) return 34;
         if (!capture("OSTF_OPENING_TAKES_PNG")) return 10;
         const auto alternative = main.project_->compChoices.at(1);
+        const MainComponent::MemoKey memoKey{alternative.track, alternative.group, alternative.comp};
+        const auto memo = main.takeMemoPanes_.find(memoKey);
+        if (memo == main.takeMemoPanes_.end() || !memo->second->editor.isVisible()) return 67;
+        memo->second->editor.setText("Keep this voicing", false);
+        main.promptGuide_.memo.setText("Chorus arrangement", false);
+        main.showTakeLanes_ = false;
+        main.resized();
+        if (main.takeLanes_[size_t(demoTrack)].rows || memo->second->editor.isVisible()) return 68;
+        auto originalMix = main.sessionMix();
+        juce::MemoryOutputStream written;
+        if (ostfstudio::writeOstfpPreview(*main.project_, originalMix, written).failed()) return 69;
+        juce::MemoryInputStream input(written.getData(), written.getDataSize(), false);
+        std::unique_ptr<ostfstudio::OstfpPreview> reopened;
+        const auto read = ostfstudio::readOstfpPreview(input, reopened);
+        if (read.failed()) { std::cerr << "Read take memo project: " << read.getErrorMessage() << '\n'; return 70; }
+        if (!reopened->savedMix || reopened->savedMix->memos != originalMix.memos ||
+            reopened->savedMix->memos.song != "Chorus arrangement" ||
+            reopened->savedMix->memos.takes[memoKey] != "Keep this voicing") {
+            std::cerr << "Memo round trip, saved song: " << originalMix.memos.song
+                      << ", take count: " << originalMix.memos.takes.size() << '\n';
+            return 70;
+        }
+        main.showTakeLanes_ = true;
+        main.resized();
         main.changeScoreTake(size_t(demoTrack), alternative.ticks, &alternative);
+        if (main.sessionMix().memos.takes.at(memoKey) != "Keep this voicing") return 71;
         const auto& lanes = main.takeLanes_.at(size_t(demoTrack));
         if (!main.project_->compChoices.at(1).active || lanes.rows != 2 || !lanes.choices.front().choice.active
             || lanes.choices.front().choice.comp != alternative.comp) return 19;

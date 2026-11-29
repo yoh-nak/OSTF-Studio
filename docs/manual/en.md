@@ -4,6 +4,12 @@
 
 Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show the Windows development build. Where the controls differ, follow the instructions for your version.
 
+## Take lanes and notes (development build)
+
+Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. Type arrangement reminders in **Project notes** at the top left. The **Prompt guide** button opens the examples. Type listening notes in the dark field beside a take. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
+
+On a source track, **IN** selects the recording input. A MIDI track shows a receive lamp. An expanded audio track shows input gain and input level. In mixing view, the larger meter shows the output. The track mixer popup also offers the input and output selectors.
+
 ## Edit a vocal line against another part
 
 1. Open **Paper Lantern Replies** in the Windows development build and select a **Lead Vocal** clip. Use **First lyric** to jump to the vocal entrance.

@@ -932,6 +932,17 @@ juce::var mixChannel(const juce::String& id, const char* kind, double gain) {
                    {"mute", false}, {"solo", false}, {"soloSafe", false}, {"deviceIds", juce::Array<juce::var>{}}});
 }
 
+void writeTakeMemos(juce::var data, const LaneMemos& memos) {
+    if (memos.takes.empty()) {
+        data.getDynamicObject()->removeProperty("takeMemos");
+        return;
+    }
+    juce::Array<juce::var> entries;
+    for (const auto& [key, text] : memos.takes)
+        entries.add(object({{"trackId", key[0]}, {"groupId", key[1]}, {"compId", key[2]}, {"text", text}}));
+    data.getDynamicObject()->setProperty("takeMemos", entries);
+}
+
 juce::var productionMix(const juce::var& score, const SessionMix& mix, const PanAutomation& envelopes) {
     const auto scoreTracks = score["tracks"];
     const auto& tracks = array(scoreTracks);
@@ -1076,6 +1087,7 @@ juce::var productionMix(const juce::var& score, const SessionMix& mix, const Pan
     for (const auto& id : mix.trackOrder) order.add(id);
     hostData.add(object({{"namespace", mixNamespace}, {"version", "1.0"},
                         {"data", object({{"tracks", routes}, {"trackOrder", order}, {"cueDb", mix.routing.cueDb}, {"inserts", inserts}, {"outputEffects", outputEffects}, {"stockEffectStates", states}, {"chordVoicingMix", voicingMix}, {"chordVoicingRoute", voicingRoute}})}}));
+    writeTakeMemos(hostData[0]["data"], mix.memos);
     if (mix.globalTools.isArray() && mix.globalTools.size()>0)
         hostData[0]["data"].getDynamicObject()->setProperty("globalTools",mix.globalTools);
     if (externalKeys.getDynamicObject()->getProperties().size() > 0)
@@ -1086,6 +1098,7 @@ juce::var productionMix(const juce::var& score, const SessionMix& mix, const Pan
         hostData[0]["data"].getDynamicObject()->setProperty("recordCycle", object({
             {"start", mix.recordCycle.getStart()}, {"end", mix.recordCycle.getEnd()}, {"enabled", mix.cycleEnabled}}));
     auto document = object({{"channels", channels}, {"devices", devices}, {"hostExtensions", hostData}});
+    if (mix.memos.song.isNotEmpty()) document.getDynamicObject()->setProperty("notes", mix.memos.song);
     if (!sidechains.isEmpty()) document.getDynamicObject()->setProperty("sidechainConnections",sidechains);
     for (const auto& c : channels) {
         const auto it = envelopes.find(c["trackId"].toString());
@@ -1124,6 +1137,14 @@ SessionMix readMix(const juce::var& score, const juce::var& production, PanAutom
         return std::clamp(v, -60.0, 6.0);
     };
     SessionMix mix;
+    mix.memos.song = production["notes"].toString();
+    const auto memoEntries = local["takeMemos"];
+    if (const auto* entries = memoEntries.getArray())
+        for (const auto& entry : *entries) {
+            const LaneMemos::TakeKey key{entry["trackId"].toString(), entry["groupId"].toString(), entry["compId"].toString()};
+            if (key[0].isNotEmpty() && key[1].isNotEmpty() && key[2].isNotEmpty() && entry["text"].isString())
+                mix.memos.takes[key] = entry["text"].toString();
+        }
     auto readSwitch = [](const juce::var& device) -> SessionMix::DeviceState {
         return {bool(device["enabled"]), bool(device["bypass"])};
     };
@@ -3848,7 +3869,7 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
             const auto hostData=hosts && !hosts->isEmpty() ? hosts->getReference(0)["data"] : juce::var{};
             if (!imported && (production.hasProperty("audioModel") || production.hasProperty("audioTakeGroups")
                               || (is52 && (!hosts || hosts->isEmpty() ||
-                                  (hostData.hasProperty("clipTiming") && !hostData.hasProperty("tracks"))))))
+                                  ((hostData.hasProperty("clipTiming") || hostData.hasProperty("takeMemos")) && !hostData.hasProperty("tracks"))))))
                 imported = std::make_shared<ImportedProduction>();
             if (imported) {
                 imported->manifestBytes = manifestBytes; imported->productionBytes = bytes;
@@ -3914,6 +3935,7 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
                 baseline.midiRoutes.resize(baseline.tracks.size());
             }
             imported->mixerSnapshot=jsonBytes(productionMix(withProductionRows(score,imported),*next->savedMix,next->panAutomation));
+            imported->originalMemos = next->savedMix->memos;
             imported->originalDeviceStates = next->savedMix->deviceStates;
         } else require(loadedAssets.size() == assets.size(), "OSTFP audio inventory mismatch");
         if (next->savedMix)
@@ -3948,17 +3970,19 @@ static void writeImportedProduction(const OstfpPreview& project, const SessionMi
     const auto core = parseObject(score);
     const auto view = withProductionRows(core,project.importedProduction);
     const bool switchesEdited = mix.deviceStates != source.originalDeviceStates;
+    const bool memosEdited = mix.memos != source.originalMemos;
     auto comparableMix = mix;
+    comparableMix.memos = source.originalMemos;
     comparableMix.deviceStates = source.originalDeviceStates;
     require(jsonBytes(productionMix(view,comparableMix,project.panAutomation)) == source.mixerSnapshot,
             "This imported Production uses its original mixer. Export the edited score separately to retain your musical edits.");
     auto manifest=parseObject(source.manifestBytes);
     auto scoreRef=manifest["score"]; juce::var companion;
     for (const auto& doc : array(manifest["documents"])) if (doc["role"] == "productionSession") companion=doc;
-    require((!audioEdited && !switchesEdited) || companion.isObject(),"Edited devices and audio need a Production companion");
+    require((!audioEdited && !switchesEdited && !memosEdited) || companion.isObject(),"Edited production settings need a Production companion");
     auto production=source.productionBytes; auto manifestBytes=source.manifestBytes;
     const auto hash=juce::SHA256(score).toHexString();
-    if (hash!=scoreRef["sha256"].toString() || audioEdited || switchesEdited) {
+    if (hash!=scoreRef["sha256"].toString() || audioEdited || switchesEdited || memosEdited) {
         require(array(manifest["documents"]).size() == (companion.isObject() ? 1 : 0),
                 "An additional companion refers to the original revision. Save the edited score as OSTF.");
         if (companion.isObject()) {
@@ -4063,6 +4087,18 @@ static void writeImportedProduction(const OstfpPreview& project, const SessionMi
                                    : switchesEdited ? editedScoreBytes(source.productionBytes,session,{"score","hostExtensions","devices"})
                                    : audioEdited ? editedScoreBytes(source.productionBytes,session,{"score","hostExtensions","audioRegions"})
                                    : editedScoreBytes(source.productionBytes,session,{"score"});
+            if (mix.memos.song != source.originalMemos.song) {
+                session.getDynamicObject()->setProperty("notes", mix.memos.song);
+                production = editedScoreBytes(production, session, {"notes"});
+            }
+            if (mix.memos.takes != source.originalMemos.takes) {
+                auto host = session.getProperty("hostExtensions", juce::Array<juce::var>{});
+                if (!host.size()) host.getArray()->add(object({{"namespace",mixNamespace},{"version","1.0"},{"data",object({})}}));
+                require(host.size()==1 && host[0]["namespace"]==mixNamespace && host[0]["data"].isObject(), "Unsupported production extension");
+                writeTakeMemos(host[0]["data"], mix.memos);
+                session.getDynamicObject()->setProperty("hostExtensions", host);
+                production = editedScoreBytes(production, session, {"hostExtensions"});
+            }
             companion.getDynamicObject()->setProperty("sha256",juce::SHA256(production).toHexString());
         }
         scoreRef.getDynamicObject()->setProperty("sha256",hash);

@@ -688,6 +688,18 @@ private:
     struct TakeLane { ostfstudio::ScoreCompChoice choice; int row; };
     struct TakeLaneLayout { std::vector<TakeLane> choices; int rows=0, low=127, high=0; };
     std::vector<TakeLaneLayout> takeLanes_;
+    bool showTakeLanes_ = true;
+    ostfstudio::LaneMemos laneMemos_;
+    using MemoKey = ostfstudio::LaneMemos::TakeKey;
+    struct TakeMemoPane {
+        LaneMemoEditor editor{TRANS("Take notes"), TRANS("Write a listening note for this take...")};
+        juce::ComboBox heading;
+        juce::Label singleHeading;
+    };
+    std::map<MemoKey, std::unique_ptr<TakeMemoPane>> takeMemoPanes_;
+    std::map<std::pair<juce::String, int>, juce::String> memoGroups_;
+    void layoutTakeMemos(int width);
+    bool canEditLaneMemos() const;
     int takeLaneHeight(size_t track) const { return trackControls_[track]->size.height(); }
     std::optional<ostfstudio::ScoreCompChoice> listeningTake_;
     std::unique_ptr<ostfstudio::OstfpPreview> listeningScore_;

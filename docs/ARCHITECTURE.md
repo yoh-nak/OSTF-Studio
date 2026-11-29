@@ -47,6 +47,12 @@ The [user manual](manual/en.md) covers standalone Studio and the hosted workstat
 
 The workstation plug-in and standalone app share arrangement, notation and piano-roll editing. With host transport follow enabled, the workstation maps the host time position through the score tempo map. The embedded Scale Editor reads the active Studio project and writes shared or track-specific scale assignments there. The [timeline guide](manual/en.md#timeline-edit) describes the boundary rules, and the [export guide](manual/en.md#audio-export) shows how a track or clip selection becomes a separate audio track.
 
+## Arrangement notes and input monitoring
+
+The global notepad maps to the optional Production Session `notes` string (0.3 through 0.5). A visible take lane represents a comp choice and can change position after adoption. Studio stores its listening notes under `hostExtensions` in the existing `org.ostf.studio` namespace. Each `data.takeMemos` entry identifies the source track, take group and comp. This allows a section on the same visual row to have its own note. Released take ratings require an evaluator and a score. A free-form listening note has neither. Core-only exports carry musical data. Studio reads the Production companion when opening an OSTFP. Schema sources and fixture revisions are in the [schema notice](../third_party/ostf-schemas/NOTICE.md).
+
+The take-lane visibility switch is an application preference. Recording and mixing views share their track's input selector, MIDI receive indicator and audio input trim. In the expanded audio mix header, the input level follows the selected hardware channels and input trim. The larger post-fader display follows the channel output.
+
 ## Offline arrangement rendering
 
 Global boundary edits run as one score transaction. Adjacent duration events share the edited edge, while key and meter use change points. Shared scale edits leave track-targeted assignments intact. The drum ruler uses the piano-roll viewport. Scale Editor audition cues use the audition audio sample counter, so its readout follows rendered audio through changes and rests.

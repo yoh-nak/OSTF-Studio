@@ -137,6 +137,12 @@ void MixerPanel::Strip::resized() {
     auto area = getLocalBounds().reduced(5, 3);
     if (compactModule) {
         area.removeFromTop(4);
+        if (input.isVisible()) input.setBounds(area.removeFromTop(30).reduced(5,1));
+        if (inputGain.isVisible()) {
+            auto trim = area.removeFromTop(24).reduced(5,1);
+            inputMeter.setBounds(trim.removeFromRight(trim.getWidth()/3).reduced(3,5));
+            inputGain.setBounds(trim);
+        }
         output.setBounds(area.removeFromTop(32).reduced(5,2));
         area.removeFromTop(5);
         if (overlay.isVisible()) overlay.setBounds(area.removeFromBottom(22).reduced(2,0));
@@ -681,17 +687,43 @@ std::unique_ptr<juce::Component> MixerPanel::channelModule(size_t index, std::fu
             setTitle(name.getText()+" "+TRANS("Mixer"));
             for (auto* child : getChildren()) child->setVisible(false);
             volume.setVisible(true); pan.setVisible(true); output.setVisible(true); sendViewport.setVisible(true);
+            if (owner.strips_[index]->input.isVisible()) {
+                addAndMakeVisible(input);
+                input.setTitle(name.getText() + " module input");
+                input.onClick = [this] { if (valid() && mixer.chooseInput) mixer.chooseInput(index, &input); };
+            }
+            if (owner.strips_[index]->inputGain.isVisible()) {
+                addAndMakeVisible(inputGain);
+                addAndMakeVisible(inputMeter);
+                inputGain.setTitle(owner.strips_[index]->inputGain.getTitle());
+                inputGain.setTooltip(TRANS("Recording input gain (dB)"));
+                inputGain.setSliderStyle(juce::Slider::LinearHorizontal);
+                inputGain.setRange(-60., 24., .1);
+                inputGain.setDoubleClickReturnValue(true, 0.);
+                inputGain.setTextValueSuffix(" dB");
+                inputGain.setTextBoxStyle(juce::Slider::TextBoxRight, false, 58, 18);
+                inputGain.onValueChange = [this] {
+                    if (valid() && mixer.inputGainChanged) mixer.inputGainChanged(index, inputGain.getValue());
+                };
+            }
             if (action) { addAndMakeVisible(overlay); overlay.onClick=std::move(action); }
             volume.onValueChange=[this]{ if (valid()) mixer.setVolumeDb(index,volume.getValue()); };
             pan.onValueChange=[this]{ if (valid()) mixer.setPan(index,float(pan.getValue()/100.)); };
             output.onChange=[this]{ if (valid()) mixer.setOutputBus(index,output.getSelectedId()-2); };
-            setSize(mixer.routing().returnCount>4 ? 364 : 230,250);
+            sizeModule(mixer.routing().returnCount);
             timerCallback();
             startTimerHz(10);
         }
         void timerCallback() override {
             if (!valid()) { setEnabled(false); stopTimer(); return; }
             const auto& original=*mixer.strips_[index];
+            input.setButtonText(original.input.getButtonText());
+            input.setEnabled(original.input.isEnabled());
+            if (inputGain.isVisible()) {
+                if (!inputGain.isMouseButtonDown() && !inputGain.hasKeyboardFocus(true))
+                    inputGain.setValue(original.inputGain.getValue(), juce::dontSendNotification);
+                inputMeter.update(original.inputMeter.peak(), juce::Time::getMillisecondCounterHiRes() * .001);
+            }
             if (!volume.isMouseButtonDown() && !volume.hasKeyboardFocus(true))
                 volume.setValue(original.volume.getValue(),juce::dontSendNotification);
             if (!pan.isMouseButtonDown() && !pan.hasKeyboardFocus(true))
@@ -720,7 +752,10 @@ std::unique_ptr<juce::Component> MixerPanel::channelModule(size_t index, std::fu
                 if (!send->knob.isMouseButtonDown() && !send->knob.hasKeyboardFocus(true))
                     send->knob.setValue(original.sends[r]->knob.getValue(),juce::dontSendNotification);
             }
-            if (layout) { setSize(count>4 ? 364 : 230,250); resized(); }
+            if (layout) { sizeModule(count); resized(); }
+        }
+        void sizeModule(size_t sendsCount) {
+            setSize(sendsCount > 4 ? 364 : 230, 250 + (input.isVisible() ? 30 : 0) + (inputGain.isVisible() ? 24 : 0));
         }
         MixerPanel& mixer;
         size_t index;

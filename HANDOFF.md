@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Take-lane notes, visibility and track inputs
+
+Branch `codex/ostf-tools-design`. Open **Copper Mile** or **Paper Lantern Replies**. Type a listening note beside an opening take, choose **View → Show take lanes** twice, adopt the other take, and save and reopen the OSTFP. The note follows the performance. Use the dark notepad at the top of the arrangement for a song-wide note. **Prompt guide** opens the existing examples. Source track inputs and MIDI activity are visible in both display modes. On an expanded audio track in mixing view the small input meter sits beside the recording trim. The channel popup includes input and output routing and offers audio input trim and level on audio tracks.
+
+Production Session 0.3, 0.4 and 0.5 define the song-wide `notes` string. Reviewed upstream schema revisions are 5.0 `d8ce48c`, 5.1 `957bd07` and 5.2 `2be1c2d`. Take notes live in the existing Studio Production host extension under track/group/comp IDs. Opening a protected imported package without a writable Production companion makes both note editors read-only. Lane visibility is a user preference.
+
+Windows x64 Release verification passed nine focused CTests (OSTFP, official 5.2 packages, demo gallery, CC, pitch, guitar takes, live session, track view and theory guide). The final Copper Mile screenshot is in the illustrated guides. The guide checker verified 58 entries per language and relative links in 26 guides. Both opening-take demos passed with the standalone executable from `dist/lane-memos-windows/Portable`, and the bundled Studio VST3 passed the external-host smoke test. SHA-256 executable `b38ffa98c343dbb2a983835785c91d7a40111218049cfa5e0e1caed160dc0e39`, Studio VST3 binary `c6ee247d559d01089c3382854d2b50269432a074a8ebcc263b9b05ed4da59a86`. macOS builds and physical MIDI/audio inputs remain unverified for this change.
+
 ## 2026-11-29 — Shared GM metering, master analysis and eight sends
 
 Branch `codex/ostf-tools-design`. Open `Demo Songs/blue-hour-waltz-shared-gm.ostfp` and play from bar 9. Ride and Brushes sends channel 10 note-ons to the GM instance on Acoustic Piano Comp. The sender indicates MIDI activity and names the audio return. The owner meters the combined stereo output. The Room return meters its own send mix.
