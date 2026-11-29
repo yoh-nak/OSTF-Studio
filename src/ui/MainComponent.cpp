@@ -8,6 +8,7 @@
 #include "ui/SdkTimelineView.h"
 #include "ui/SdkCopyTool.h"
 #include "ui/SdkLite.h"
+#include "ui/SdkProjectHistory.h"
 #include "ui/InstrumentProgramWatch.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/ExternalAudioEdit.h"
@@ -3672,7 +3673,15 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 }
                 if (!plainScore) dialog->addButton(TRANS("Save project copy..."), 4);
                 if (!plainScore) {
-                    dialog->addButton(TRANS("Extract score..."), 1);
+                    if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Project history..."), 7);
+                    if (inspected->companions.empty()) dialog->addButton(TRANS("Extract score..."), 1);
+                    else {
+                        juce::StringArray documents{TRANS("Score")};
+                        for (const auto& doc : inspected->companions) documents.add(doc.role + "  /  " + doc.path);
+                        dialog->addComboBox("extractDocument", documents, TRANS("Document to extract"));
+                        dialog->getComboBoxComponent("extractDocument")->setSelectedItemIndex(0, juce::dontSendNotification);
+                        dialog->addButton(TRANS("Extract document..."), 1);
+                    }
                     dialog->addButton(TRANS("Audio model and comps..."), 5);
                 } else dialog->addButton(TRANS("Check MIDI takes..."), 5);
                 if (!inspected->waveAssets.empty()) {
@@ -3698,8 +3707,22 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         } else run(python);
                     };
                     if (choice == 1) {
-                        safe->chooseExtraction(suggested, TRANS("Extract score..."), TRANS("Extracted score"),
-                            [inspected](const juce::File& file) { return ostfstudio::saveInspectedScore(file, inspected->scoreBytes); }, owner);
+                        const auto* selector = window->getComboBoxComponent("extractDocument");
+                        const auto selection = selector ? selector->getSelectedItemIndex() : 0;
+                        if (selection == 0) {
+                            safe->chooseExtraction(suggested, TRANS("Extract score..."), TRANS("Extracted score"),
+                                [inspected](const juce::File& file) { return ostfstudio::saveInspectedScore(file, inspected->scoreBytes); }, owner);
+                        } else if (juce::isPositiveAndBelow(selection - 1, int(inspected->companions.size()))) {
+                            const auto path = inspected->companions[size_t(selection - 1)].path;
+                            withPython(true, [safe, owner, inspected, sourceFile, path](juce::File runtime) {
+                                if (!safe || !owner) return;
+                                auto copy = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension() + "-document.json").getNonexistentSibling();
+                                safe->chooseExtraction(copy, TRANS("Extract document..."), TRANS("Extracted document"),
+                                    [inspected, sourceFile, runtime, path](const juce::File& destination) {
+                                        return ostfstudio::saveSdkCompanionCopy(destination, sourceFile, *inspected, runtime, path);
+                                    }, owner);
+                            });
+                        }
                     } else if (choice == 2) {
                         const int index = window->getComboBoxComponent("wav")->getSelectedItemIndex();
                         if (!juce::isPositiveAndBelow(index, int(inspected->waveAssets.size()))) return;
@@ -3731,6 +3754,31 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         };
                         withPython(format != CopyFormat::original || edits->hasScoreEdits() || (package && (!edits->audioComps.isEmpty()
                             || newTitle != ostfstudio::sdkScoreTitle(*inspected))), save);
+                    } else if (choice == 7) {
+                        withPython(true, [safe, owner, inspected, sourceFile](juce::File runtime) {
+                            if (!safe || !owner) return;
+                            juce::Component::SafePointer<juce::Button> button(owner->getButton(TRANS("Project history...")));
+                            if (!button || !button->isEnabled()) return;
+                            button->setEnabled(false);
+                            safe->songReader_.addJob([safe, owner, button, inspected, sourceFile, runtime] {
+                                juce::var report;
+                                auto status = ostfstudio::inspectSdkProjectHistory(*inspected, runtime, report);
+                                juce::MessageManager::callAsync([safe, owner, button, inspected, sourceFile, runtime, status, report] {
+                                    if (!safe || !owner) return;
+                                    if (button) button->setEnabled(true);
+                                    ostfstudio::showSdkProjectHistory(*owner.getComponent(), status, report,
+                                        [safe, inspected, sourceFile, runtime](std::optional<int> index, bool reissue, juce::AlertWindow& history) {
+                                            if (!safe) return;
+                                            const auto suffix = index ? "-restored.ostfp" : "-checkpoint.ostfp";
+                                            const auto file = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension() + suffix).getNonexistentSibling();
+                                            safe->chooseExtraction(file, index ? TRANS("Restore a copy...") : TRANS("Save checkpoint copy..."),
+                                                TRANS("Saved project copy"), [inspected, sourceFile, runtime, index, reissue](const juce::File& dest) {
+                                                    return ostfstudio::saveSdkHistoryCopy(dest, sourceFile, *inspected, runtime, index, reissue);
+                                                }, &history);
+                                        });
+                                });
+                            });
+                        });
                     } else if (choice == 6) {
                         withPython(true, [safe, owner, inspected, sourceFile](juce::File runtime) {
                             if (!safe || !owner) return;

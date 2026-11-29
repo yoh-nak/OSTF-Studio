@@ -1,5 +1,7 @@
 # SDK reader fixtures
 
+`05-dsp-fallback.ostfp` is the unmodified CC0 example from the same locked 5.4.0 baseline archive as `04-portable-dsp.ostfp` (file SHA-256 `55a5ddf6280ff6d279cce3689e089e969f752ead8d17f6609aab3e41a21c42a1`). The Studio regression checks the retained audio asset, its relationship to the DSP graph, the basis for that declaration and its saved region count.
+
 `lite-collapse-cases.json` is the official SDK conversion vector, byte-pinned in the SDK manifest. The native bridge regression uses its Lite song, expanded Core score, wrapper identity and examples that would lose musical data. [Pinned source paths and hashes](../../../third_party/ostf-sdk/upstream.json)
 
 `midi-take-selection.candidate.ostf` is the official candidate example with a muted recording and an active silent comp. The writer regression also uses a fixed-version variant and breaks its selected comp reference in memory to verify the SDK's field pointer.

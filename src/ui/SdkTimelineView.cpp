@@ -1,4 +1,5 @@
 #include "ui/SdkTimelineView.h"
+#include "ui/SdkProjectHistory.h"
 #include "ostf/ostfp_manifest_json.hpp"
 #include <map>
 #include <set>
@@ -548,6 +549,54 @@ std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& tit
     return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool), std::move(saveClip));
 }
 
+void showSdkProjectHistory(juce::Component& owner, const juce::Result& status, const juce::var& report, SdkHistorySave save) {
+    auto* dialog = new juce::AlertWindow(TRANS("Project history"), {}, juce::MessageBoxIconType::NoIcon, &owner);
+    if (status.failed()) dialog->addTextBlock(status.getErrorMessage());
+    else {
+        dialog->addTextBlock(TRANS("A checkpoint stores the project as it was when opened, before pending edits."));
+        const auto generation = report["generation"];
+        if (generation.isObject()) {
+            const auto detail = generation.hasProperty("error") ? generation["error"].toString()
+                : generation["path"].toString() + "   SHA-256 " + generation["sha256"].toString();
+            dialog->addTextBlock(TRANS("Generation input") + "   " + generation["id"].toString() + "\n" + detail);
+        }
+        const auto entries = report["entries"];
+        if (entries.size() == 0) dialog->addTextBlock(TRANS("No stored project history."));
+        else {
+            juce::StringArray labels;
+            int first = -1;
+            for (const auto& row : *entries.getArray()) {
+                if (first < 0 && bool(row["restorable"])) first = labels.size();
+                auto label = row["id"].toString().replaceCharacters("\r\n\t", "   ") + "  /  OSTFP " + row["version"].toString()
+                    + "  /  " + juce::File::descriptionOfSizeInBytes(juce::int64(row["bytes"]));
+                if (bool(row["migration"])) label += "  /  " + TRANS("Migration source");
+                if (!bool(row["restorable"])) label += "  /  " + TRANS("Inspection only");
+                labels.add(label);
+            }
+            dialog->addComboBox("historyEntry", labels, TRANS("Stored project"));
+            auto* selected = dialog->getComboBoxComponent("historyEntry");
+            selected->setSelectedItemIndex(std::max(0, first), juce::dontSendNotification);
+            const auto text = TRANS("Restore a copy...");
+            dialog->addButton(text, 1);
+            auto* restore = dialog->getButton(text);
+            selected->onChange = [entries, selected, restore] {
+                restore->setEnabled(bool(entries[selected->getSelectedItemIndex()]["restorable"]));
+            };
+            selected->onChange();
+            restore->onClick = [selected, dialog, save] { save(selected->getSelectedItemIndex(), false, *dialog); };
+        }
+        juce::StringArray roles;
+        for (const auto& role : *report["evidenceRoles"].getArray()) roles.add(role.toString());
+        if (!roles.isEmpty())
+            dialog->addTextBlock(TRANS("Creating a checkpoint reissues these embedded evidence records:") + " " + roles.joinIntoString(", "));
+        const auto text = roles.isEmpty() ? TRANS("Save checkpoint copy...") : TRANS("Reissue and save checkpoint...");
+        dialog->addButton(text, 2);
+        dialog->getButton(text)->onClick = [dialog, save, reissue = !roles.isEmpty()] { save(std::nullopt, reissue, *dialog); };
+    }
+    dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    dialog->enterModalState(true, nullptr, true);
+}
+
 namespace {
 using AudioWindow = juce::Component::SafePointer<juce::AlertWindow>;
 
@@ -633,6 +682,48 @@ void addMidiEntryControls(VisitDetailWindow& detail, const juce::var& entry, con
     detail.getButton(send)->onClick = [act] { act(SdkEntryAction::sendMidi); };
 }
 
+void showVisitPlaybackDetails(juce::AlertWindow& owner, const juce::var& info) {
+    juce::StringArray lines;
+    const auto group = [&](const juce::String& label, int count, int shown) {
+        if (!lines.isEmpty()) lines.add({});
+        lines.add(label + "  " + juce::String(count));
+        if (count > shown) lines.add(TRANS("Additional rows") + "  " + juce::String(count - shown));
+    };
+    lines.add(TRANS("Visit tick / source tick") + "  " + info["visitTick"].toString() + " / " + info["sourceTick"].toString());
+    const auto lanes = info["automation"];
+    group(TRANS("Production automation"), int(info["automationCount"]), lanes.size());
+    for (const auto& row : *lanes.getArray()) {
+        const auto value = row["value"];
+        auto display = value.toString();
+        if (value.isVoid()) display = TRANS("Unresolved");
+        else if (value.isBool()) display = bool(value) ? TRANS("On") : TRANS("Off");
+        lines.add(row["lane"].toString() + "   " + row["kind"].toString() + " / " + row["target"].toString()
+                  + " / " + row["parameter"].toString() + " = " + display + "   (" + juce::translate(row["source"].toString()) + ")");
+    }
+    const auto routes = info["routes"];
+    group(TRANS("Mixer routing"), int(info["routeCount"]), routes.size());
+    for (const auto& row : *routes.getArray())
+        lines.add(row["from"].toString() + " -> " + row["to"].toString() + "   " + juce::translate(row["kind"].toString())
+                  + " " + row["id"].toString() + "   " + juce::translate(row["gate"].toString()) + " " + row["tap"].toString());
+    const auto entry = info["midiEntry"], earlier = entry["earlier"];
+    group(TRANS("Earlier MIDI events with no restored value"), int(entry["priorEvents"]), earlier.size());
+    for (const auto& row : *earlier.getArray())
+        lines.add(TRANS("Tick") + " " + row["tick"].toString() + "   " + row["track"].toString() + " / "
+                  + row["clip"].toString() + " / " + row["event"].toString() + "   " + row["kind"].toString()
+                  + "   " + row["bus"].toString() + "  Ch " + (row["channel"].isVoid() ? "?" : row["channel"].toString())
+                  + "   " + juce::translate(row["route"].toString()));
+    auto* details = new VisitDetailWindow(TRANS("Mixer and MIDI at this tick"), {}, juce::MessageBoxIconType::NoIcon, &owner);
+    auto& view = details->midiPreview;
+    view.setMultiLine(true);
+    view.setReadOnly(true);
+    view.setSize(490, 240);
+    view.setText(lines.joinIntoString("\n"), false);
+    view.setCaretPosition(0);
+    details->addCustomComponent(&view);
+    details->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    details->enterModalState(true, nullptr, true);
+}
+
 void showVisitDetail(juce::Component& parent, const juce::String& caption, const juce::Result& status,
                      const juce::var& info, SdkEntryOutput output) {
     juce::StringArray lines;
@@ -668,8 +759,12 @@ void showVisitDetail(juce::Component& parent, const juce::String& caption, const
     }
     auto* detail = new VisitDetailWindow(caption, {}, juce::MessageBoxIconType::NoIcon, &parent);
     detail->addTextBlock(lines.joinIntoString("\n"));
-    if (status.wasOk() && info.hasProperty("midiEntry"))
+    if (status.wasOk() && info.hasProperty("midiEntry")) {
         addMidiEntryControls(*detail, info["midiEntry"], info["sourceTick"], std::move(output));
+        const auto label = TRANS("Mixer and MIDI at this tick");
+        detail->addButton(label, 3);
+        detail->getButton(label)->onClick = [detail, info] { showVisitPlaybackDetails(*detail, info); };
+    }
     detail->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
     detail->enterModalState(true, nullptr, true);
 }

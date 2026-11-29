@@ -54,11 +54,25 @@ This workflow requires Python 3.11 or later. A standalone score copy contains th
 
 For a fixed 5.4 score or OSTFP 1.4 project, the same report also lists the public SDK's candidate migration blockers. A package finding can include both the member path and the field inside it. This check is read-only.
 
+<a id="sdk-project-history"></a>
+
+**Recover an earlier project.** Open a candidate OSTFP 2.0 project and choose **Project history…**. Each entry shows its ID, package version and size. Select an entry and choose **Restore a copy…** to recover the exact stored ZIP, including its score, mixer and embedded assets. **Migration source** identifies the project from before the format migration. Recovery supports stored OSTFP 1.4, 2.0 draft 1 and 2.0 candidate projects.
+
+To keep a restore point, choose **Save checkpoint copy…** and give the new project a filename. Reopen that copy to find the checkpoint. It captures the project as opened. To include pending edits, save the edited project first and open it. Projects containing embedded evidence show the affected roles and offer **Reissue and save checkpoint…**. Restoring that point also recovers the original evidence. History operations require Python 3.11 or later.
+
 <a name="saved-audio-comp"></a>
+
+For candidate projects with active generation evidence, the history window checks the input and its resource dependencies locally. It shows the context ID, path and SHA-256, or the SDK diagnostic if verification fails.
 
 **Compare saved audio comps in the development build.** Open an OSTFP and choose **Audio model and comps…** in the overview. Choose a performance plan and visit, then **Inspect saved playback** to see which comp each group uses there. A visit can explicitly select silence or choose its own comp. Repeated visits to the same bars can therefore sound different.
 
+If a fixed OSTFP 1.4 project includes a Portable DSP render alternative, the report identifies the graph and audio asset, the author's declared relationship and its basis, and how many saved regions select that audio.
+
+**Saved device chains** lists each channel's devices in processing order, with the saved enable and bypass flags.
+
 Enter a visit-relative tick to see its original score position, track realization and active notes. Leave the field blank to inspect the entire visit.
+
+Choose **Mixer and MIDI at this tick** to inspect the channel or send values at that score position. The view shows whether a value is interpolated or held, which output, send and sidechain routes pass signal, and the track, clip, event and bus for earlier MIDI messages whose state the SDK could not restore. Each list shows up to 64 rows and reports any additional rows. This view is read-only.
 
 For an OSTFP 1.4 or a candidate OSTFP 2.0 with existing audio comps, choose **Select comp for project copy…**, open the group and choose a comp or **No active comp**. Review the selection and choose **Save project copy…** in the overview. The original and its per-visit choices are preserved. If saved renders depend on the change, the review lists their region references. OSTFP 1.4 retains those renders and blocks the change. Candidate 2.0 can retire eligible renders and inactive outputs after confirmation and retains the preceding package in the copy’s history. The SDK reports dependencies it cannot safely update. Reopen the copy to inspect its saved playback.
 
@@ -80,7 +94,7 @@ On a direct clip, select a note and choose **Preview note split…** to review t
 
 For note dynamics, open **Clip and note timeline**, select a note, set a value from 1 to 127 and click **Set note velocity**. Repeat for other clips or tracks. **Restore note velocity** removes the pending edit for that note, including one whose original velocity was inherited. Close the timeline and save a score or project copy. Studio uses the original track, clip and note IDs. Python 3.11 or later is required for velocity writes and changed project copies. Studio bundles the SDK. If Studio cannot find Python on PATH, it asks you to choose the interpreter on the first write that needs it. You can change it later under **Settings → SDK writer Python…**.
 
-For an OSTFP 1.4.0 package with a 5.4.0 score, or an OSTFP 2.0.0 candidate with a 6.0.0 score, choose **Extract score…** to save the exact score bytes verified against the package manifest. Standalone scores up to 4 MiB reopen in the same overview.
+For OSTFP 1.4 with a Core 5.4 score or candidate OSTFP 2.0 with a Core 6 score, choose **Extract score…** to save the original score. When the package includes companion documents, choose **Score** or a document by role and path under **Document to extract**, then choose **Extract document…**. Studio verifies the selected document against the manifest and saves its original bytes, including any vendor-specific fields. Companion extraction requires Python 3.11 or later. Standalone scores up to 4 MiB reopen in the same overview.
 
 The overview also shows up to four section names, the initial key and the first key change with its source tick when present.
 

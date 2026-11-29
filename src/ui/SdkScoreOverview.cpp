@@ -1,5 +1,6 @@
 #include "ui/SdkScoreOverview.h"
 #include "ui/SdkLite.h"
+#include "ui/SdkProjectHistory.h"
 #include "ui/OstfpPreview.h"
 #include "ToolSdkData.h"
 #include "WriterSdkData.h"
@@ -12,9 +13,9 @@
 #include <map>
 #include <filesystem>
 #include <span>
-#if ! JUCE_WINDOWS
 #include <juce_cryptography/juce_cryptography.h>
 
+#if ! JUCE_WINDOWS
 // The upstream native SHA-256 backend uses Windows CNG. Supply the same byte
 // identity contract with the host's existing cryptography module elsewhere.
 ostf::ArtifactIdentity ostf::ByteSequence::identify() const {
@@ -299,6 +300,8 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
         }
         if (anchor.isNotEmpty()) inspection.details.push_back({TRANS("Prepared session"), anchor});
     }
+    for (const auto& document : manifest.documents)
+        inspection.companions.push_back({juce::String(document.role), juce::String(document.path)});
     std::multimap<std::string, const ostf::OstfpResourceBinding*> bindings;
     for (const auto& binding : manifest.bindings) bindings.emplace(binding.assetId, &binding);
     const auto snapshot = std::make_shared<const ostf::OstfpStoredZipInspection>(std::move(archive));
@@ -542,6 +545,61 @@ static juce::Result readSdkReport(const SdkScoreInspection& inspected, const juc
     return data.isObject() ? juce::Result::ok() : juce::Result::fail("SDK.INVALID_STRUCTURE");
 }
 
+juce::Result inspectSdkProjectHistory(const SdkScoreInspection& inspected, const juce::File& python, juce::var& report) {
+    if (!isSdkCandidateScore(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "list-history");
+    auto status = readSdkReport(inspected, python, std::move(request), report);
+    if (status.wasOk() && (!report["entries"].isArray() || !report["evidenceRoles"].isArray()))
+        return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    return status;
+}
+
+static juce::Result saveSdkVerifiedMember(const juce::File& destination, const SdkScoreInspection& inspected,
+                                         const juce::File& python, std::unique_ptr<juce::DynamicObject> request) {
+    request->setProperty("package", true);
+    request->setProperty("version", juce::String(inspected.score->version));
+    AnalysisWorkspace workspace;
+    auto run = runSdkWorker(inspected, python, true, juce::var(request.release()), workspace);
+    if (run.failed()) return run;
+    const auto output = workspace.dir.getChildFile("output");
+    const auto size = output.getSize();
+    if (size <= 0 || size > static_cast<juce::int64>(limits.archiveBytes)) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    const auto identity = juce::JSON::parse(workspace.dir.getChildFile("report.json"));
+    juce::MemoryBlock bytes;
+    if (!output.loadFileAsData(bytes) || bytes.getSize() != size_t(size)) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    if (juce::int64(identity["byteLength"]) != size || juce::SHA256(bytes).toHexString() != identity["sha256"].toString())
+        return juce::Result::fail("SDK.IDENTITY_MISMATCH");
+    return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(bytes.getData()), bytes.getSize()});
+}
+
+juce::Result saveSdkHistoryCopy(const juce::File& destination, const juce::File& source, const SdkScoreInspection& inspected,
+                                const juce::File& python, std::optional<int> index, bool reissueEvidence) {
+    if (!inspected.package || !isSdkCandidateScore(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    if (auto check = checkSdkCopyDestination(destination, source); check.failed()) return check;
+    if (!destination.hasFileExtension("ostfp"))
+        return juce::Result::fail(TRANS("Choose a .") + juce::String("ostfp") + TRANS(" filename"));
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", index ? "restore-history" : "append-checkpoint");
+    if (index) request->setProperty("index", *index);
+    request->setProperty("reissue", reissueEvidence);
+    return saveSdkVerifiedMember(destination, inspected, python, std::move(request));
+}
+
+juce::Result saveSdkCompanionCopy(const juce::File& destination, const juce::File& source, const SdkScoreInspection& inspected,
+                                  const juce::File& python, const juce::String& path) {
+    if (!inspected.package || !inspected.score) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    if (auto check = checkSdkCopyDestination(destination, source); check.failed()) return check;
+    if (!destination.hasFileExtension("json"))
+        return juce::Result::fail(TRANS("Choose a .") + juce::String("json") + TRANS(" filename"));
+    if (std::none_of(inspected.companions.begin(), inspected.companions.end(), [&](const auto& doc) { return path == doc.path; }))
+        return juce::Result::fail("SDK.UNRESOLVED_RESOURCE");
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "extract-document");
+    request->setProperty("path", path);
+    return saveSdkVerifiedMember(destination, inspected, python, std::move(request));
+}
+
 static juce::String formatSdkFindings(const juce::String& title, const juce::var& report) {
     if (report.hasProperty("error")) return title + "   " + report["error"].toString();
     const auto* rows = report["rows"].getArray();
@@ -602,7 +660,9 @@ juce::Result inspectSdkAudioVisit(const SdkScoreInspection& inspected, const juc
         return juce::Result::fail("SDK.INVALID_STRUCTURE");
     if (tick.isNotEmpty()) {
         const auto* buses = result["midiEntry"]["buses"].getArray();
-        if (!buses) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+        if (!buses || !result["midiEntry"]["earlier"].isArray() || !result["automation"].isArray()
+            || !result["routes"].isArray() || !result["automationCount"].isInt() || !result["routeCount"].isInt())
+            return juce::Result::fail("SDK.INVALID_STRUCTURE");
         for (const auto& bus : *buses)
             if (!bus["ready"].isBool() || !bus["messages"].isArray() || bus["messages"].size() == 0)
                 return juce::Result::fail("SDK.INVALID_STRUCTURE");
@@ -632,6 +692,26 @@ juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juc
     for (const auto& message : *data["messages"].getArray()) lines.add(message.toString());
     const auto omitted = int(data["diagnostics"]) + int(data["deferred"]) + int(data["takeIssues"]) - data["messages"].getArray()->size();
     if (omitted > 0) lines.add(TRANS("Additional rows") + "  " + juce::String(omitted));
+    const auto chains = data["deviceChains"];
+    if (const auto* slots = chains["rows"].getArray(); slots && !slots->isEmpty()) {
+        lines.add(TRANS("Saved device chains") + "  " + chains["count"].toString());
+        for (const auto& slot : *slots)
+            lines.add(slot["channel"].toString() + "   #" + slot["slot"].toString() + "   " + slot["device"].toString()
+                + "   " + slot["role"].toString() + "   " + (bool(slot["enabled"]) ? TRANS("Enabled") : TRANS("Disabled"))
+                + (bool(slot["bypass"]) ? " / " + TRANS("Bypass") : juce::String{}));
+        if (int(chains["count"]) > slots->size())
+            lines.add(TRANS("Additional rows") + "  " + juce::String(int(chains["count"]) - slots->size()));
+    }
+    const auto alternatives = data["renderAlternatives"];
+    if (const auto* rows = alternatives["rows"].getArray(); rows && !rows->isEmpty()) {
+        lines.add(TRANS("Portable DSP render alternatives") + "  " + alternatives["count"].toString());
+        for (const auto& row : *rows)
+            lines.add(row["id"].toString() + "   " + row["graph"].toString() + " -> " + row["asset"].toString()
+                + "   " + juce::translate(row["relationship"].toString()) + " / " + juce::translate(row["basis"].toString())
+                + "   " + TRANS("Saved regions") + "  " + row["savedRegions"].toString());
+        if (int(alternatives["count"]) > rows->size())
+            lines.add(TRANS("Additional rows") + "  " + juce::String(int(alternatives["count"]) - rows->size()));
+    }
     lines.add(formatScoreChecks(data));
     const auto scope = data["velocityScope"];
     if (scope.hasProperty("error")) lines.add(TRANS("MIDI velocity edit check") + "  " + scope["error"].toString());

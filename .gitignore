@@ -42,6 +42,7 @@ secrets.json
 !tests/fixtures/ostf52/*.ostfp
 !tests/fixtures/sdk/03-musical-expression.ostfp
 !tests/fixtures/sdk/04-portable-dsp.ostfp
+!tests/fixtures/sdk/05-dsp-fallback.ostfp
 !tests/fixtures/sdk/direct-clips.ostfp
 !tests/fixtures/sdk/portable-dsp.candidate.ostfp
 !tests/fixtures/sdk/prepared-route.candidate.ostfp

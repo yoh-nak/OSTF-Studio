@@ -24,7 +24,11 @@ struct SdkScoreInspection {
     juce::var harmonyContext, takeGroups;
     struct Detail { juce::String title, text; };
     std::vector<Detail> details;
+    struct Companion { juce::String role, path; };
+    std::vector<Companion> companions;
 };
+juce::Result saveSdkCompanionCopy(const juce::File& destination, const juce::File& source,
+    const SdkScoreInspection&, const juce::File& python, const juce::String& path);
 juce::String sdkEffectiveScale(const ostf::OstfScoreOverview&, std::uint64_t tick);
 juce::Result inspectSdkMidiTakes(const SdkScoreInspection&, const juce::File& python, juce::String& report);
 juce::Result inspectSdkAudioModel(const SdkScoreInspection&, const juce::File& python, juce::String& report,

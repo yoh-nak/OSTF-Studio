@@ -43,6 +43,10 @@ Open a 5.4 score or a 6.0 candidate and choose **Musical context** to inspect ha
 
 To edit the whole song in the arrangement, open a compatible Core 5.4 or candidate 6 score and choose **Score copy format → Editable arrangement (Core 5.2)**. The copy keeps the tracks, lyrics, MIDI events and take groups together. To work on just one alternate take, select its clip in the SDK timeline. [Edit a score, extract a clip or check a take](docs/manual/en.md#editable-sdk-clip)
 
+Candidate OSTFP 2.0 projects can keep restore points and recover the exact earlier project. Fixed 1.4 and candidate 2.0 projects can show mixer automation, signal routes and earlier MIDI events at a chosen performance tick. [Project history and playback inspection](docs/manual/en.md#sdk-project-history)
+
+In the project overview, extract a companion such as a Production session or Portable DSP document in its original form. The audio report lists effects in channel order, including their saved bypass state. [Saved device chains and companion documents](docs/manual/en.md#saved-audio-comp)
+
 Open an OSTF Lite song in the score overview, or check whether a saved Core 5.4 score or OSTFP 1.4 project can be shared as Lite. The review identifies material the smaller format cannot carry before you save. [Share a Lite score](docs/manual/en.md#sdk-lite)
 
 ## Feedback

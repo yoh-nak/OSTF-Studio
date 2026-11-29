@@ -1,5 +1,21 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — SDK project history and mixer inspection during a visit
+
+At the reviewed upstream revision, **Document to extract** uses `read_ostfp_document_bytes` to recover original companions of fixed and candidate packages, including unknown namespaced DSP data. The fixed Production report reads `stored_renderers.alternatives` for the declared graph/asset relationship, its basis and the actual count of saved region references. The CC0 `05-dsp-fallback.ostfp` example exercises that distinction in the SDK writer regression.
+
+**Audio model and comps…** shows the authored slot order, enabled flag and bypass flag through `inspect_production_device_chain` in both package versions. The candidate history view runs `inspect_candidate_generation_input` locally when active generation evidence is declared. It shows the verified context identity or the SDK diagnostic while retaining access to available history.
+
+On `codex/sdk-musical-context`, Studio uses the public SDK at `8b4afbce049993d2edd6f20f9d72c4ae8885499c`. Open a candidate OSTFP 2.0 package and choose **Project history…** in the score overview. A checkpoint copy captures the package as last saved. A project with evidence offers a separate reissue action that lists the affected roles. Restoring an entry writes the original project bytes to a separate file. Studio verifies the SDK output against the record's length and SHA-256 before replacing the chosen destination.
+
+In fixed OSTFP 1.4 or candidate 2.0, open the audio model, choose a visit and tick, then open its mixer and MIDI details. The worker maps the visit tick to a source tick before inspecting production automation. The view shows effective values, routing edges and the original event IDs for earlier MIDI events the SDK could not recover. Full same-version arrangement editing and undo for Core 5.4 and candidate 6, and automatic MIDI state recovery at an arbitrary transport position, remain open.
+
+With Python 3.11+ run `tests/sdk_project_history.py <ostf_studio_ostfp_tests>` and `tests/sdk_midi_entry.py <ostf_studio_ostfp_tests>`. The history regression restores fixed 1.4, native draft and candidate packages byte for byte, chains two checkpoints, checks both evidence roles, and verifies existing destinations survive invalid requests. The visit regression distinguishes source tick 920 from visit tick 120 and checks the interpolated gain, held boolean, disabled route and earlier event in both package versions.
+
+Upstream revision `cc4441d` adds an Efficient Exchange blob-range responder. Its resolver needs a host-provided resource list authorized for the requesting peer. Studio has no such distributed transfer endpoint today. The local document extractor selects a declared member from the user's open package.
+
+Windows x64 Release built the standalone and Studio VST3. Nine focused CTests passed, including external VST3 hosting, the package overview, the SDK timeline and transport. With Python 3.13.9, the history/companion, MIDI entry, arrangement copy and Lite integrations and the full native `--sdk-writer` regression passed. The standalone opened a newly created checkpoint and its byte-identical restored project. All 24 vendored files matched their upstream Git objects and the three generated SDK artifacts reproduced. macOS, packaging and physical MIDI output were not verified for this change.
+
 ## 2026-11-30 — Complete arrangement copies and SDK Lite capabilities
 
 `codex/sdk-musical-context` pins the public SDK at `0abc364434ce01494e4e1491cfe33f219493fe2e`. In the score overview, **Score copy format → Editable arrangement (Core 5.2)** saves a compatible full score for the existing arrangement editor. Candidate 6 also offers a fixed Core 5.4 exchange copy. The SDK requires exact migration replay before projecting a candidate. The 5.2 path keeps all score fields, validates MIDI takes, and reopens the result with Studio's historical schema and reader before writing. The package's production documents and audio remain in the source project. A score bound to package assets cannot be detached through the new copy modes. The reader also accepts JSON integers written as integral decimals, as in the released MIDI examples.

@@ -20,15 +20,15 @@ def verify_velocity_ranges(core, score, selections):
                 raise ValueError("The notes no longer match the selected section or chord")
 
 
-def audio_comp_catalog(source, limits, candidate):
-    from ostf_sdk import inspect_native_ostfp_candidate, inspect_ostfp
+def read_production_document(package, source, limits):
+    from ostf_sdk import read_ostfp_document_bytes
 
-    package = (inspect_native_ostfp_candidate if candidate else inspect_ostfp)(source, limits)
     manifest = json.loads(package.read_member("manifest.json").copy_bytes())
     member = next((doc for doc in manifest["documents"] if doc["role"] == "productionSession"), None)
-    if not member:
-        return []
-    production = json.loads(package.read_member(member["path"]).copy_bytes())
+    return json.loads(read_ostfp_document_bytes(source, limits, member["path"]).member.copy_bytes()) if member else {}
+
+
+def audio_comp_catalog(production):
     rows = []
     for group in production.get("audioTakeGroups", []):
         choices = [comp["id"] for comp in group["comps"]]
@@ -36,6 +36,20 @@ def audio_comp_catalog(source, limits, candidate):
             raise ValueError("This comp identifier cannot be represented in the selection menu.")
         rows.append({"group": group["id"], "active": group["activeCompId"], "choices": choices})
     return rows
+
+
+def production_device_chain_report(package, production):
+    rows = []
+    count = 0
+    for channel in production.get("channels", []):
+        count += len(channel["deviceIds"])
+        if not channel["deviceIds"] or len(rows) == 64:
+            continue
+        slots = package.inspect_production_device_chain(channel["id"])
+        for index, slot in enumerate(slots[:64 - len(rows)], start=1):
+            rows.append({"channel": channel["id"], "slot": index, "device": slot.device_id, "role": slot.role,
+                         "enabled": slot.enabled, "bypass": slot.bypass})
+    return {"count": count, "rows": rows}
 
 
 def audio_comp_review(source, limits, group, comp, candidate):
@@ -149,6 +163,9 @@ def visit_entry_midi(events, source_tick, visit_tick):
                        "state": states.get(bus, [])})
     return {"sourceEntryTick": entry, "visitEntryTick": visit_tick - (source_tick - entry) if entry is not None else None,
             "priorEvents": len(warnings),
+            "earlier": [{"track": row.track_id, "clip": row.clip_id, "event": row.event_id, "kind": row.event_type,
+                         "tick": row.source_event_tick, "channel": row.effective_channel,
+                         "bus": row.bus_id, "route": row.bus_status} for row in warnings[:64]],
             "unsupportedTracks": len(events.unsupported_track_ids), "buses": result}
 
 
@@ -237,6 +254,75 @@ def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id):
     (folder / "report.json").write_text(json.dumps(result), encoding="utf-8")
 
 
+def project_history(folder, source, limits, request):
+    from uuid import uuid4
+    from ostf_sdk import (SdkError, append_candidate_history_snapshot, append_candidate_history_snapshot_and_reissue_evidence,
+                          inspect_draft_history_project, inspect_native_ostfp_candidate, inspect_native_ostfp_draft,
+                          inspect_candidate_generation_input, restore_candidate_history_snapshot, restore_candidate_migration_source)
+
+    project = inspect_native_ostfp_candidate(source, limits)
+    history = project.history
+    entries = history.entries if history else ()
+    manifest = json.loads(project.read_member("manifest.json").copy_bytes())
+    roles = [doc["role"] for doc in manifest["documents"] if doc["family"] == "OSTF-Package-Evidence"]
+    action = request["operation"]
+    if action == "list-history":
+        report = {"entries": [{"id": entry.id, "version": entry.format_version, "bytes": entry.byte_length,
+                               "migration": entry.id == history.source_history_id,
+                               "restorable": entry.kind == "project" and entry.format_version in ("1.4.0", "2.0.0-draft.1", "2.0.0")}
+                              for entry in entries], "evidenceRoles": roles}
+        generation = next((doc for doc in manifest["documents"] if doc["role"] == "generation"), None)
+        if generation:
+            try:
+                verified = inspect_candidate_generation_input(source, limits, generation["id"], project.original.identify())
+                report["generation"] = {"id": verified.context_id, "path": verified.context_path,
+                                        "sha256": verified.context_identity.sha256}
+            except SdkError as exc:
+                report["generation"] = {"id": generation["id"], "error": str(exc)}
+        (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
+        return
+    if action == "append-checkpoint":
+        occupied = {entry.id for entry in entries}
+        number = 1
+        while f"checkpoint-{number}" in occupied:
+            number += 1
+        identifier = f"checkpoint-{number}"
+        path = f"history/{uuid4().hex}.ostfp"
+        if roles:
+            if request.get("reissue") is not True:
+                raise ValueError("The checkpoint requires embedded evidence to be reissued.")
+            ids = {role: f"{role}-{uuid4().hex}" for role in roles}
+            output = append_candidate_history_snapshot_and_reissue_evidence(
+                source, limits, identifier, path, ids, 4 << 20)["output"]
+        else:
+            output = append_candidate_history_snapshot(source, limits, identifier, path).output
+        identity = output.identify()
+    else:
+        index = request["index"]
+        if type(index) is not int or not 0 <= index < len(entries):
+            raise ValueError("The selected history entry does not exist.")
+        entry = entries[index]
+        if entry.kind != "project":
+            raise ValueError("This history entry is not a project.")
+        if entry.id == history.source_history_id:
+            output = restore_candidate_migration_source(source, limits, limits).output
+        elif entry.format_version == "2.0.0":
+            output = restore_candidate_history_snapshot(source, limits, entry.id, limits).output
+        elif entry.format_version == "1.4.0":
+            output = inspect_draft_history_project(project, entry.id, limits).project.original
+        elif entry.format_version == "2.0.0-draft.1":
+            # The candidate snapshot helper handles nested candidate ZIPs. Historical draft
+            # ZIPs have their own public inspector. Verify the outer history identity below.
+            output = inspect_native_ostfp_draft(project.read_member(entry.path).copy_bytes(), limits).original
+        else:
+            raise ValueError("Unsupported historical project version: " + entry.format_version)
+        identity = output.identify()
+        if (identity.sha256, identity.byte_length) != (entry.sha256, entry.byte_length):
+            raise ValueError("SDK.IDENTITY_MISMATCH")
+    (folder / "output").write_bytes(output.copy_bytes())
+    (folder / "report.json").write_text(json.dumps(identity.as_dict()), encoding="utf-8")
+
+
 def main():
     folder = Path(__file__).resolve().parent
     if sys.version_info < (3, 11):
@@ -263,6 +349,19 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
+    if request.get("operation") == "extract-document":
+        from ostf_sdk import read_ostfp_document_bytes
+        if not packaged:
+            raise ValueError("SDK.UNSUPPORTED_FORMAT")
+        document = read_ostfp_document_bytes(original.copy_bytes(), limits, request["path"])
+        (folder / "output").write_bytes(document.member.copy_bytes())
+        (folder / "report.json").write_text(json.dumps(document.member.identify().as_dict()), encoding="utf-8")
+        return
+    if request.get("operation") in ("list-history", "append-checkpoint", "restore-history"):
+        if not packaged or not candidate:
+            raise ValueError("Project history requires a candidate OSTFP 2.0 project.")
+        project_history(folder, original.copy_bytes(), limits, request)
+        return
     if request.get("operation") == "review-lite-copy":
         if candidate:
             raise ValueError("Strict Lite conversion requires a Core 5.4 score.")
@@ -290,8 +389,17 @@ def main():
             point = package.inspect_visit_playback(request["plan"], request["visit"], int(position), 100000)
             visit = point.visit
             events = point.fixed_events
+            automation = package.inspect_production_automation(point.playback.source_tick)
+            routes = point.playback.routing.edges
             info.update({"sourceTick": point.playback.source_tick, "visitTick": point.visit_tick,
                          "midiEntry": visit_entry_midi(events, point.playback.source_tick, point.visit_tick),
+                         "automationCount": len(automation),
+                         "automation": [{"lane": row.lane_id, "target": row.target_id, "kind": row.target_kind,
+                                         "parameter": row.parameter, "value": row.value, "source": row.source}
+                                        for row in automation[:64]],
+                         "routeCount": len(routes),
+                         "routes": [{"kind": row.kind, "id": row.id, "from": row.source_channel_id,
+                                     "to": row.target_channel_id, "gate": row.gate, "tap": row.tap_point} for row in routes[:64]],
                          "gateCount": len(events.gates), "midiCount": len(events.midi_events),
                          "midiEvents": [{"id": row.event_id, "track": row.track_id, "clip": row.clip_id,
                                          "target": row.target_note_id, "status": row.status}
@@ -325,9 +433,21 @@ def main():
         for issue in groups.diagnostics[:64 - len(messages)]:
             messages.append(f"{issue.code}  {issue.document_path}{issue.pointer}  {issue.subject_id}"[:800])
         choices = []
-        if request.get("includeGroups") and groups.production_present and not groups.diagnostics:
+        alternatives = {}
+        chains = {}
+        want_groups = request.get("includeGroups") and not groups.diagnostics
+        if groups.production_present:
             try:
-                choices = audio_comp_catalog(source, limits, candidate)
+                package = (inspect_native_ostfp_candidate if candidate else inspect_ostfp)(source, limits)
+                if not candidate and package.stored_renderers is not None:
+                    rows = package.stored_renderers.alternatives
+                    alternatives = {"count": len(rows), "rows": [
+                        {"id": row.id, "graph": row.graph_id, "asset": row.asset_id, "relationship": row.relationship,
+                         "basis": row.basis, "savedRegions": len(row.saved_region_ids)} for row in rows[:64]]}
+                production = read_production_document(package, source, limits)
+                if want_groups:
+                    choices = audio_comp_catalog(production)
+                chains = production_device_chain_report(package, production)
             except (SdkError, ValueError) as exc:
                 messages.append(str(exc))
         # An unreadable companion can block velocity edits while audio diagnostics are still usable.
@@ -341,7 +461,7 @@ def main():
             "scope": report.scope, "diagnostics": len(report.diagnostics),
             "deferred": len(report.deferred_renders), "messages": messages,
             "production": groups.production_present, "takeIssues": len(groups.diagnostics),
-            "groups": choices, "velocityScope": velocity,
+            "groups": choices, "velocityScope": velocity, "renderAlternatives": alternatives, "deviceChains": chains,
             **score_checks(source, candidate, limits),
         }, ensure_ascii=False), encoding="utf-8")
         return

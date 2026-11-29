@@ -4,6 +4,7 @@
 #include "ui/OstfpPreview.h"
 #include "ui/SdkScoreOverview.h"
 #include "ui/SdkLite.h"
+#include "ui/SdkProjectHistory.h"
 #include "ui/SdkEntryMidi.h"
 #include "ostf/ostfp_stored_zip.hpp"
 #include "ostf/ostfp_manifest_json.hpp"
@@ -1403,6 +1404,14 @@ static int checkSdkEntryMidi(const juce::File& file, const juce::File& python) {
     if (int(report["midiCount"]) != 1 || report["midiEvents"].size() != 1
         || event["id"].toString() != "expression-later" || event["status"].toString() != "untargeted"
         || event["track"].toString().isEmpty() || event["clip"].toString().isEmpty() || !event["target"].isVoid()) return 8;
+    const auto earlier = report["midiEntry"]["earlier"];
+    if (earlier.size() != 1 || earlier[0]["event"] != "earlier" || int(earlier[0]["tick"]) != 799
+        || earlier[0]["bus"] != "keys" || int(earlier[0]["channel"]) != 3 || earlier[0]["route"] != "resolved") return 9;
+    const auto lanes = report["automation"], routes = report["routes"];
+    if (lanes.size() != 2 || lanes[0]["parameter"] != "gainDb" || double(lanes[0]["value"]) != -11.5
+        || lanes[0]["source"] != "linear" || !lanes[1]["value"].isBool() || bool(lanes[1]["value"])
+        || lanes[1]["source"] != "held" || routes.size() != 3 || routes[0]["gate"] != "passes"
+        || routes[1]["kind"] != "send" || routes[1]["gate"] != "disabled") return 10;
     return 0;
 }
 
@@ -1499,10 +1508,20 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
         juce::String report;
         const auto status = inspectSdkAudioModel(doc, python, report);
         if (status.failed() || !report.contains(file.getFileName().contains("candidate") ? "candidate-audio-model" : "ostfp-5.4-audio-model")
-            || !report.contains("Diagnostics  0") || juce::SHA256(file) != before) {
+            || !report.contains("Diagnostics  0") || !report.contains("source   #1   fx   effect")
+            || juce::SHA256(file) != before) {
             std::cerr << status.getErrorMessage() << " / " << report << "\n";
             return 44;
         }
+    }
+    const auto fallback = fixtures.getChildFile("05-dsp-fallback.ostfp");
+    juce::FileInputStream fallbackInput(fallback);
+    juce::String fallbackReport;
+    if (inspectSdkAudioModel(inspectSdkPackage(fallbackInput), python, fallbackReport).failed()
+        || !fallbackReport.contains("portable-alternative -> retained-audio")
+        || !fallbackReport.contains("unassessed / authored-fixture") || !fallbackReport.contains("Saved regions  1")) {
+        std::cerr << fallbackReport;
+        return 77;
     }
     juce::TemporaryFile projectCopy(juce::String(".ostfp")), scoreCopy(juce::String(".ostf"));
     const auto copy = projectCopy.getFile();
@@ -1588,6 +1607,39 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     return 0;
 }
 int main(int argc, char** argv) {
+    if (argc == 6 && std::string_view(argv[1]) == "--sdk-document") {
+        const juce::File source(argv[2]);
+        try {
+            juce::FileInputStream input(source);
+            const auto inspected = ostfstudio::inspectSdkPackage(input);
+            auto result = ostfstudio::saveSdkCompanionCopy(juce::File(argv[4]), source, inspected, juce::File(argv[3]), argv[5]);
+            if (result.wasOk()) return 0;
+            std::cerr << result.getErrorMessage();
+        } catch (const std::exception& error) { std::cerr << error.what(); }
+        return 1;
+    }
+    if ((argc == 4 || argc == 6) && std::string_view(argv[1]) == "--sdk-history") {
+        const juce::File source(argv[2]), python(argv[3]);
+        try {
+            juce::FileInputStream input(source);
+            const auto inspected = ostfstudio::inspectSdkPackage(input);
+            juce::var report;
+            auto status = ostfstudio::inspectSdkProjectHistory(inspected, python, report);
+            if (argc == 4 && status.wasOk()) std::cout << juce::JSON::toString(report);
+            if (argc == 6 && status.wasOk()) {
+                const juce::String action(argv[5]);
+                std::optional<int> index;
+                if (action != "checkpoint" && action != "reissue") {
+                    if (!action.containsOnly("0123456789")) return 2;
+                    index = action.getIntValue();
+                }
+                status = ostfstudio::saveSdkHistoryCopy(juce::File(argv[4]), source, inspected, python, index, action == "reissue");
+            }
+            if (status.wasOk()) return 0;
+            std::cerr << status.getErrorMessage();
+        } catch (const std::exception& error) { std::cerr << error.what(); }
+        return 1;
+    }
     if (argc == 4 && std::string_view(argv[1]) == "--edit-first-note") {
         juce::FileInputStream input{juce::File(argv[2])};
         std::unique_ptr<ostfstudio::OstfpPreview> project;
