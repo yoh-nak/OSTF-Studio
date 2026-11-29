@@ -55,7 +55,20 @@ def run(iscc, stage):
     manager = install / "Manage OSTF Plug-ins.exe"
     root = common / "VST3/OSTF Studio"
     def apply(exe, *args):
-        subprocess.run([exe, "/VERYSILENT", "/SP-", "/SUPPRESSMSGBOXES", "/NORESTART", *args], check=True, timeout=90)
+        # Windows can launch the installed manager through an 8.3 directory alias.
+        if exe == manager:
+            alias = ctypes.create_unicode_buffer(32768)
+            length = ctypes.windll.kernel32.GetShortPathNameW(str(install), alias, len(alias))
+            if 0 < length < len(alias):
+                exe = Path(alias.value) / manager.name
+        log = stage / "maintenance-test.log"
+        try:
+            subprocess.run([exe, "/VERYSILENT", "/SP-", "/SUPPRESSMSGBOXES", "/NORESTART",
+                            f"/LOG={log}", *args], check=True, timeout=90)
+        except subprocess.CalledProcessError:
+            if log.exists():
+                print(log.read_text(encoding="utf-8-sig", errors="replace")[-5500:], flush=True)
+            raise
     try:
         apply(stage / "legacy-pack.exe", "/TYPE=custom", "/COMPONENTS=Test")
         assert not (install / "Components/Test.receipt").exists()
@@ -93,7 +106,7 @@ def run(iscc, stage):
     finally:
         uninstall = install / "unins000.exe"
         if uninstall.exists():
-            apply(uninstall)
+            subprocess.run([uninstall, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True, timeout=90)
     print("Windows plug-in maintenance: add, restore, remove, reinstall, remove all and preserve foreign files passed")
 
 

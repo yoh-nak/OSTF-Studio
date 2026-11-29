@@ -6,13 +6,28 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packaging"))
-from macos_package import distribution
+from macos_package import distribution, verify_image
 from plugin_choices import GROUPS, catalog, daw_demo_plugins, windows_files
 
 
 class InstallerChoices(unittest.TestCase):
+    def test_dmg_verification_retries_only_busy_images(self):
+        busy = subprocess.CompletedProcess([], 1, stderr="Resource temporarily unavailable")
+        corrupt = subprocess.CompletedProcess([], 1, stderr="checksum mismatch")
+        ok = subprocess.CompletedProcess([], 0, stderr="")
+        for results, expected_calls in (([busy, ok], 2), ([corrupt], 1), ([busy] * 3, 3)):
+            with self.subTest(results=results), patch("macos_package.time.sleep"), patch("sys.stderr"), \
+                    patch("macos_package.subprocess.run", side_effect=results) as run:
+                if results[-1].returncode:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        verify_image("test.dmg")
+                else:
+                    verify_image("test.dmg")
+                self.assertEqual(run.call_count, expected_calls)
+
     def test_macos_native_architectures(self):
         for arch in ("arm64", "x86_64"):
             xml = distribution(catalog(), "1.0.0", arch=arch)

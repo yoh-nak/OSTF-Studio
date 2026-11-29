@@ -14,7 +14,8 @@ var
 
 function CopyManager: Boolean;
 begin
-  Result := CompareText(ExpandConstant('{srcexe}'), ExpandConstant('{app}\Manage OSTF Plug-ins.exe')) <> 0;
+  Result := CompareText(GetShortName(ExpandConstant('{srcexe}')),
+                        GetShortName(ExpandConstant('{app}\Manage OSTF Plug-ins.exe'))) <> 0;
 end;
 
 function DeviceRoot: String;

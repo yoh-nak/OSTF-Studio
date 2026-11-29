@@ -1,8 +1,11 @@
 """Build a native macOS DMG with a customizable Apple Installer distribution."""
 import argparse
+import os
 import plistlib
 import subprocess
+import sys
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -45,6 +48,20 @@ def distribution(plugins, version, display_version=None, arch="arm64"):
 
 def run(*args):
     subprocess.run(args, check=True)
+
+
+def verify_image(output):
+    for delay in (5, 15, 0):
+        result = subprocess.run(["hdiutil", "verify", output], text=True, stderr=subprocess.PIPE,
+                                env={**os.environ, "LC_ALL": "C"})
+        if result.stderr:
+            print(result.stderr, file=sys.stderr, end="")
+        if result.returncode == 0:
+            return
+        busy = any(message in result.stderr.lower() for message in ("resource temporarily unavailable", "resource busy"))
+        if not busy or not delay:
+            result.check_returncode()
+        time.sleep(delay)
 
 
 def build_component(bundle, location, code, version, work):
@@ -101,7 +118,7 @@ def build(build_dir, output, version, display_version=None, arch="arm64"):
         run("productbuild", "--distribution", xml, "--package-path", work, "--resources", resources,
             dmgroot / "Install OSTF Studio and VST3.pkg")
         run("hdiutil", "create", "-volname", "OSTF Studio", "-srcfolder", dmgroot, "-format", "UDZO", output)
-        run("hdiutil", "verify", output)
+        verify_image(output)
 
 
 if __name__ == "__main__":

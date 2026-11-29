@@ -6,6 +6,8 @@ Candidate branch `codex/public-alpha-3` integrates the SDK work through `a854f85
 
 Both native builds compiled at `48f888f`. The first release run stopped at UI tests before packaging. The browser test now checks the SDK proposal hint along with the device name. The track-tools test keeps a consistent workspace size and scrolls the arrangement to the Scale lane before testing the drop. [First release run](https://github.com/yoh-nak/OSTF-Studio/actions/runs/46237840411)
 
+At `9073f70`, all 82 Windows and 81 Apple silicon CTests passed. Windows packaging exposed an installed manager trying to replace itself when launched through a short directory name. The fix was checked with a private two-device install, including locked modules, previously installed plug-ins and user files. The Mac package built, then image verification hit a transient device-busy error. The packaging script now retries that specific error twice on the same DMG and fails immediately for checksum errors. [Second release run](https://github.com/yoh-nak/OSTF-Studio/actions/runs/46239888869)
+
 ## 2026-11-29 — SDK section and chord velocity ranges
 
 On `codex/ostf-tools-design`, **File → Open → Clip and note timeline** can offset a section or chord in a 5.4 score, a 6.0 candidate or their matching packages. The range menu filters notes by absolute onset, including pickups in other clips. Repeated offsets build on pending values and clamp to 1–127. Restoring a range restores its original values and inheritance. Track, clip and explicit take/comp ownership continue to limit the edit.
