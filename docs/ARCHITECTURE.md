@@ -8,6 +8,10 @@ The supported product builds share source for Windows x64 and macOS arm64. Each 
 
 ## SDK integration
 
+File Open passes named Lite 1.0 documents to the bundled public Python SDK. The native score inspector reads the resulting Core 5.4 snapshot. The reverse workflow runs the strict Core 5.4 or OSTFP 1.4 converter on saved bytes, reports loss codes with member names and JSON pointers, and checks the digest of the proposed output. Users see the package wrapper identity before saving a separate Lite file. The ordinary editable score writer retains its existing version boundary.
+
+The visit inspector also displays the track, clip, event and optional target note for MIDI events at a requested tick, including the SDK's target status. These rows describe that instant and are independent of the setup messages available at the beginning of the run.
+
 The package inspector calls `inspect_ostfp_velocity_edit_scope` to identify manifest and companion review requirements for a velocity edit. Its result names the affected documents and the SDK’s reason codes. The public writer performs its own checks when saving the copy.
 
 For OSTFP 1.4 and candidate 2.0, the visit inspector projects the SDK’s ordered MIDI entry events, resulting state, program/bank decisions and prior-event warnings from `inspect_visit_playback`. Studio serializes one resolved logical bus to channel messages at tick zero. The same JUCE MIDI buffer feeds SMF export and an explicitly chosen standalone output. The projection uses the start of the current continuous run. Arbitrary-seek chase and normal editable playback of these package versions are still open.

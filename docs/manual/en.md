@@ -34,6 +34,14 @@ Consider an eight-bar guitar solo. In **Scale Editor**, select the guitar and th
 
 Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or its matching OSTFP package. The overview lists the title, timing information and up to eight tracks. Close the overview to resume work in the current project with its undo history. When the score declares its duration, the window shows it in ticks. If its tempo map covers the interval, it also shows the elapsed time in seconds, including tempo changes.
 
+<a name="sdk-lite"></a>
+
+**Open or share a Lite score.** Choose **File → Open** and select a `.ostfl.json` file. The official SDK expands Lite 1.0 to Core 5.4 so you can inspect its tracks and notes in the overview. This operation uses Python 3.11 or later.
+
+To share a saved Core 5.4 score or OSTFP 1.4 project, open its overview and choose **Review Lite copy…**. If a conversion would lose extra tracks, notation, clip MIDI CC or companion documents, the review identifies the affected fields or files. When the score fits Lite, choose a separate `.ostfl.json` destination. To include pending overview edits, save a copy and reopen it before running the review.
+
+Packages default to **Keep project ID**. To share just the score, choose **Omit project ID in Lite copy** and review again. Studio shows the ID before you choose where to save the file.
+
 <a name="editable-sdk-clip"></a>
 
 **Edit a clip from a 5.4 or candidate 6.0 score.** Open the score or project, choose **Clip and note timeline**, select a track and an individual pitched MIDI clip, then choose **Save editable clip…**. Open the resulting `.ostf` to move or resize its notes in the normal piano roll. The clip keeps its score position, tempo, harmony and saved MIDI events. You can extract an inactive take this way and audition it on its own. The new file contains the saved notes of that clip. Pending overview edits, other tracks, lyrics, take groups and audio assets stay in the original document.

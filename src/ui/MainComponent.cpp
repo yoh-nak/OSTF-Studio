@@ -7,6 +7,7 @@
 #include "ui/DawProject.h"
 #include "ui/SdkTimelineView.h"
 #include "ui/SdkCopyTool.h"
+#include "ui/SdkLite.h"
 #include "ui/InstrumentProgramWatch.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/ExternalAudioEdit.h"
@@ -140,6 +141,16 @@ static_assert(std::size(studioModes) == studioVocal - studioArrangement + 1);
 constexpr int historyLimits[]{16, 32, 64, 128}, historyMemoryOptions[]{8, 16, 32, 64}, meterRates[]{6, 12, 24};
 constexpr int historyCountMenu = 600, historyMemoryMenu = 610, meterRateMenu = 620;
 constexpr int chooseSdkPython = 635;
+juce::File configuredSdkPython(juce::PropertiesFile& settings) {
+    const auto configured = settings.getValue("sdkWriterPython", juce::SystemStats::getEnvironmentVariable("OSTF_SDK_PYTHON", {}));
+    if (configured.isNotEmpty()) return juce::File::isAbsolutePath(configured) ? juce::File(configured) : juce::File{};
+#if JUCE_WINDOWS
+    const auto python = ostfstudio::analysisTool("python");
+    return python.getFullPathName().containsIgnoreCase("\\Microsoft\\WindowsApps\\") ? juce::File{} : python;
+#else
+    return ostfstudio::analysisTool("python3");
+#endif
+}
 void selectSdkPython(std::unique_ptr<juce::FileChooser>& chooser, std::function<void(juce::File)> selected) {
     chooser = std::make_unique<juce::FileChooser>(TRANS("Choose a Python 3.11+ executable"), juce::File{}, "*");
     chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -3580,29 +3591,36 @@ void MainComponent::openSongFile(const juce::File& file, std::function<void(bool
             }));
         return;
     }
-    if (file.hasFileExtension("json")) {
+    const bool lite = file.getFileName().endsWithIgnoreCase(".ostfl.json");
+    if (file.hasFileExtension("json") && !lite) {
         const bool ok = openDocument(file);
         if (finished) finished(ok);
         return;
     }
     loadSong([file] { return file.createInputStream(); }, file.getFileName(),
-             file.hasFileExtension("ostf"), file.getParentDirectory(), std::move(finished));
+             lite || file.hasFileExtension("ostf"), file.getParentDirectory(), std::move(finished));
 }
 
 void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()> openStream,
                              juce::String filename, bool plainScore, juce::File sourceFolder,
                              std::function<void(bool)> finished) {
     const auto request = ++songRequest_;
+    const auto lite = filename.endsWithIgnoreCase(".ostfl.json");
+    const auto python = lite ? configuredSdkPython(*viewPreferences_.getUserSettings()) : juce::File{};
     loadingOverlay_.show(filename);
     songReader_.addJob([safe = juce::Component::SafePointer<MainComponent>(this), request,
-                        openStream = std::move(openStream), filename, plainScore, sourceFolder, finished] {
+                        openStream = std::move(openStream), filename, plainScore, sourceFolder, finished, lite, python] {
         auto input = openStream();
         std::unique_ptr<ostfstudio::OstfpPreview> next;
         const bool exchange = filename.endsWithIgnoreCase(".dawproject");
         juce::StringArray report;
         ostfstudio::SdkScoreInspection overview;
-        auto result = input ? (exchange ? ostfstudio::readDawProject(*input,filename,next,report) : plainScore ? ostfstudio::readOstfPreview(*input, next, &overview) : ostfstudio::readOstfpPreview(*input, next, &overview))
-                            : juce::Result::fail(TRANS("Could not read: ") + filename);
+        auto result = juce::Result::ok();
+        if (!input) result = juce::Result::fail(TRANS("Could not read: ") + filename);
+        else if (lite) result = ostfstudio::readSdkLiteScore(*input, python, overview);
+        else if (exchange) result = ostfstudio::readDawProject(*input, filename, next, report);
+        else if (plainScore) result = ostfstudio::readOstfPreview(*input, next, &overview);
+        else result = ostfstudio::readOstfpPreview(*input, next, &overview);
         juce::MessageManager::callAsync([safe, request, filename, plainScore, sourceFolder, finished,
                                          result, exchange, report, overview = std::move(overview), next = std::move(next)]() mutable {
             if (!safe) return;
@@ -3632,9 +3650,18 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                             }, &owner);
                     });
                 dialog->getProperties().set("scoreOverview", inspected->description);
-                const auto suggested = sourceFile.withFileExtension("ostf").getNonexistentSibling();
+                const auto suggested = filename.endsWithIgnoreCase(".ostfl.json")
+                    ? folder.getNonexistentChildFile(filename.dropLastCharacters(11), ".ostf", false)
+                    : sourceFile.withFileExtension("ostf").getNonexistentSibling();
                 dialog->addTextEditor("copyTitle", ostfstudio::sdkScoreTitle(*inspected), TRANS("Song title for score copy"));
                 dialog->addButton(TRANS("Save score copy..."), 3);
+                if (ostfstudio::supportsSdkLiteCopy(*inspected)) {
+                    if (inspected->package) {
+                        dialog->addComboBox("liteIdentity", {TRANS("Keep project ID"), TRANS("Omit project ID in Lite copy")}, TRANS("Lite export"));
+                        dialog->getComboBoxComponent("liteIdentity")->setSelectedItemIndex(0, juce::dontSendNotification);
+                    }
+                    dialog->addButton(TRANS("Review Lite copy..."), 6);
+                }
                 if (!plainScore) dialog->addButton(TRANS("Save project copy..."), 4);
                 if (!plainScore) {
                     dialog->addButton(TRANS("Extract score..."), 1);
@@ -3653,18 +3680,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     if (!safe) return;
                     juce::Component::SafePointer<juce::AlertWindow> owner(window);
                     const auto withPython = [safe](bool needed, std::function<void(juce::File)> run) {
-                        const auto configured = safe->viewPreferences_.getUserSettings()->getValue("sdkWriterPython",
-                            juce::SystemStats::getEnvironmentVariable("OSTF_SDK_PYTHON", {}));
-                        auto python = juce::File::isAbsolutePath(configured) ? juce::File(configured) : juce::File{};
-                        if (configured.isEmpty()) {
-#if JUCE_WINDOWS
-                            python = ostfstudio::analysisTool("python");
-                            if (python.getFullPathName().containsIgnoreCase("\\Microsoft\\WindowsApps\\"))
-                                python = juce::File{};
-#else
-                            python = ostfstudio::analysisTool("python3");
-#endif
-                        }
+                        const auto python = configuredSdkPython(*safe->viewPreferences_.getUserSettings());
                         if (needed && !python.existsAsFile()) {
                             selectSdkPython(safe->chooser_, [safe, run](juce::File selected) {
                                 if (!safe) return;
@@ -3699,6 +3715,35 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         };
                         withPython(edits->hasScoreEdits() || (package && (!edits->audioComps.isEmpty()
                             || newTitle != ostfstudio::sdkScoreTitle(*inspected))), save);
+                    } else if (choice == 6) {
+                        withPython(true, [safe, owner, inspected, sourceFile](juce::File runtime) {
+                            if (!safe || !owner) return;
+                            juce::Component::SafePointer<juce::Button> button(owner->getButton(TRANS("Review Lite copy...")));
+                            if (!button || !button->isEnabled()) return;
+                            button->setEnabled(false);
+                            const bool omitId = inspected->package && owner->getComboBoxComponent("liteIdentity")->getSelectedItemIndex() == 1;
+                            safe->songReader_.addJob([safe, owner, button, inspected, sourceFile, runtime, omitId] {
+                                auto copy = std::make_shared<ostfstudio::SdkLiteCopy>();
+                                const auto status = ostfstudio::reviewSdkLiteCopy(*inspected, runtime, omitId, *copy);
+                                juce::MessageManager::callAsync([safe, owner, button, copy, sourceFile, status] {
+                                    if (!safe || !owner) return;
+                                    if (button) button->setEnabled(true);
+                                    auto* review = new juce::AlertWindow(TRANS("OSTF Lite conversion"), {}, juce::MessageBoxIconType::NoIcon, owner.getComponent());
+                                    review->addTextBlock(status.failed() ? status.getErrorMessage() : copy->summary);
+                                    if (status.wasOk() && copy->bytes.getSize() != 0)
+                                        review->addButton(TRANS("Save Lite copy..."), 1);
+                                    review->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+                                    review->enterModalState(true, juce::ModalCallbackFunction::create([safe, owner, sourceFile, copy](int answer) {
+                                        if (answer != 1 || !safe || !owner) return;
+                                        auto stem = sourceFile.getFileNameWithoutExtension();
+                                        if (sourceFile.getFileName().endsWithIgnoreCase(".ostfl.json")) stem = stem.dropLastCharacters(6);
+                                        auto destination = sourceFile.getParentDirectory().getNonexistentChildFile(stem, ".ostfl.json", false);
+                                        safe->chooseExtraction(destination, TRANS("Save Lite copy..."), TRANS("Saved Lite copy"),
+                                            [sourceFile, copy](const juce::File& dest) { return ostfstudio::saveSdkLiteCopy(dest, sourceFile, *copy); }, owner);
+                                    }), true);
+                                });
+                            });
+                        });
                     } else if (choice == 5) {
                         withPython(true, [safe, owner, inspected, edits](juce::File runtime) {
                             if (!safe || !owner) return;
@@ -3803,7 +3848,8 @@ void MainComponent::chooseExtraction(const juce::File& suggested, const juce::St
                                      std::function<juce::Result(const juce::File&)> save,
                                      juce::Component::SafePointer<juce::AlertWindow> owner) {
     const auto initialMessage = owner->getProperties()["scoreOverview"].toString();
-    chooser_ = std::make_unique<juce::FileChooser>(title, suggested, "*" + suggested.getFileExtension());
+    const auto filter = suggested.getFileName().endsWithIgnoreCase(".ostfl.json") ? juce::String("*.ostfl.json") : "*" + suggested.getFileExtension();
+    chooser_ = std::make_unique<juce::FileChooser>(title, suggested, filter);
     chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                               | juce::FileBrowserComponent::warnAboutOverwriting,
         [safe = juce::Component::SafePointer<MainComponent>(this), save = std::move(save), successMessage, owner, initialMessage](const juce::FileChooser& chooser) {

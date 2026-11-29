@@ -43,6 +43,8 @@ Open a 5.4 score or a 6.0 candidate and choose **Musical context** to inspect ha
 
 To edit an alternate take in the normal piano roll, select its pitched MIDI clip in the SDK timeline and save an editable copy. The overview can also locate broken MIDI take references. [Edit a clip or check a take](docs/manual/en.md#editable-sdk-clip)
 
+Open an OSTF Lite song in the score overview, or check whether a saved Core 5.4 score or OSTFP 1.4 project can be shared as Lite. The review identifies material the smaller format cannot carry before you save. [Share a Lite score](docs/manual/en.md#sdk-lite)
+
 ## Feedback
 
 [![Share feedback](docs/images/navigation/feedback-en.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml) [![Report a bug](docs/images/navigation/bug-en.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml)

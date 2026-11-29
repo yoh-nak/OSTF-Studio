@@ -1,4 +1,5 @@
 #include "ui/SdkScoreOverview.h"
+#include "ui/SdkLite.h"
 #include "ToolSdkData.h"
 #include "WriterSdkData.h"
 #include "ui/AnalysisService.h"
@@ -395,8 +396,8 @@ function editScoreTitle(text, version, title, budget, keepTitle) {
     return saveInspectedScore(destination, {begin, begin + text.getNumBytesAsUTF8()});
 }
 
-static juce::Result runSdkWorker(const SdkScoreInspection& inspected, const juce::File& python,
-        bool savePackage, const juce::var& request, AnalysisWorkspace& workspace) {
+static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce::File& python,
+        const juce::var& request, AnalysisWorkspace& workspace) {
     const auto needPython = TRANS("Select Python 3.11 or later in Settings > SDK writer Python.");
     if (!python.existsAsFile()) return juce::Result::fail(needPython);
     const auto& dir = workspace.dir;
@@ -409,8 +410,7 @@ static juce::Result runSdkWorker(const SdkScoreInspection& inspected, const juce
 #endif
     const auto input = dir.getChildFile("input");
     const auto script = dir.getChildFile("writer.py");
-    const auto putInput = [&](const auto& bytes) { return input.replaceWithData(bytes.data(), bytes.size()); };
-    if (!(savePackage ? putInput(inspected.package->original.copyBytes()) : putInput(inspected.scoreBytes))
+    if (!input.replaceWithData(bytes.data(), bytes.size())
         || !dir.getChildFile("sdk.zip").replaceWithData(WriterSdkData::writersdk_zip, WriterSdkData::writersdk_zipSize)
         || !script.replaceWithData(WriterSdkData::sdk_writer_py, WriterSdkData::sdk_writer_pySize))
         return juce::Result::fail(TRANS("Could not prepare the SDK writer."));
@@ -427,6 +427,96 @@ static juce::Result runSdkWorker(const SdkScoreInspection& inspected, const juce
     const auto diagnostic = worker.readAllProcessOutput().trim().substring(0, 750);
     if (worker.getExitCode() != 0) return juce::Result::fail(diagnostic.isEmpty() ? needPython : diagnostic);
     return juce::Result::ok();
+}
+
+static juce::Result runSdkWorker(const SdkScoreInspection& inspected, const juce::File& python,
+        bool packaged, const juce::var& request, AnalysisWorkspace& workspace) {
+    if (packaged) return runSdkWorker(inspected.package->original.copyBytes(), python, request, workspace);
+    return runSdkWorker(inspected.scoreBytes, python, request, workspace);
+}
+
+static juce::Result readLiteOutput(const juce::File& folder, juce::MemoryBlock& bytes) {
+    const auto file = folder.getChildFile("output");
+    const auto size = file.getSize();
+    if (size <= 0 || size > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    return file.loadFileAsData(bytes) && bytes.getSize() == size_t(size)
+        ? juce::Result::ok() : juce::Result::fail("SDK.INPUT_READ_FAILED");
+}
+
+bool supportsSdkLiteCopy(const SdkScoreInspection& inspected) {
+    return inspected.score && inspected.score->version == "5.4.0";
+}
+
+juce::Result readSdkLiteScore(juce::InputStream& input, const juce::File& python, SdkScoreInspection& inspected) {
+    const auto length = input.getTotalLength();
+    if (length <= 0 || length > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    juce::MemoryBlock data;
+    if (input.readIntoMemoryBlock(data, static_cast<int>(length)) != size_t(length))
+        return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "expand-lite");
+    request->setProperty("package", false);
+    AnalysisWorkspace workspace;
+    auto status = runSdkWorker({static_cast<const std::uint8_t*>(data.getData()), data.getSize()},
+                               python, juce::var(request.release()), workspace);
+    if (status.failed()) return status;
+    juce::MemoryBlock output;
+    if (auto read = readLiteOutput(workspace.dir, output); read.failed()) return read;
+    try {
+        auto expanded = inspectSdkScore(output);
+        if (!supportsSdkLiteCopy(expanded)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+        expanded.description = TRANS("Expanded from OSTF Lite 1.0") + "\n" + expanded.description;
+        inspected = std::move(expanded);
+        return juce::Result::ok();
+    } catch (const std::exception& error) { return juce::Result::fail(juce::String::fromUTF8(error.what())); }
+}
+
+juce::Result reviewSdkLiteCopy(const SdkScoreInspection& inspected, const juce::File& python, bool omitWrapperId, SdkLiteCopy& copy) {
+    copy = {};
+    if (!supportsSdkLiteCopy(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    const bool packaged = inspected.package != nullptr;
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "review-lite-copy");
+    request->setProperty("omitWrapperId", omitWrapperId);
+    request->setProperty("version", "5.4.0");
+    request->setProperty("package", packaged);
+    AnalysisWorkspace workspace;
+    if (auto status = runSdkWorker(inspected, python, packaged, juce::var(request.release()), workspace); status.failed())
+        return status;
+    const auto file = workspace.dir.getChildFile("report.json");
+    if (file.getSize() <= 0 || file.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    const auto data = juce::JSON::parse(file);
+    const auto report = data["conversion"];
+    if (report["policy"] != "strict" || !report["losses"].isArray()) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    if (report["status"] == "rejected") {
+        juce::StringArray lines{TRANS("OSTF Lite cannot preserve these parts of the saved document.")};
+        if (packaged && !omitWrapperId)
+            lines.add(TRANS("To share the score without its project ID, select Omit project ID in Lite copy and review again."));
+        for (const auto& loss : *report["losses"].getArray())
+            lines.add(loss["code"].toString() + "   " + loss["documentPath"].toString() + "   " + loss["pointer"].toString());
+        if (report["details"].toString().isNotEmpty()) lines.add(report["details"].toString());
+        copy.summary = lines.joinIntoString("\n");
+        return juce::Result::ok();
+    }
+    if (report["status"] != "completed" || report["losses"].size() != 0 ||
+        (packaged && data["wrapperId"].toString().isEmpty())) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    juce::MemoryBlock output;
+    if (auto read = readLiteOutput(workspace.dir, output); read.failed()) return read;
+    const auto* begin = static_cast<const std::uint8_t*>(output.getData());
+    const auto identity = ostf::ByteSequence::capture({begin, begin + output.getSize()}, 4 * mib).identify();
+    if (report["output"]["sha256"].toString().toStdString() != identity.sha256)
+        return juce::Result::fail("SDK.IDENTITY_MISMATCH");
+    copy.summary = TRANS("The saved score can be reconstructed exactly from this Lite copy.");
+    if (packaged) copy.summary += "\n" + TRANS("Saving omits the package wrapper and its project ID:") + " " + data["wrapperId"].toString();
+    copy.bytes = std::move(output);
+    return juce::Result::ok();
+}
+
+juce::Result saveSdkLiteCopy(const juce::File& destination, const juce::File& source, const SdkLiteCopy& copy) {
+    if (auto status = checkSdkCopyDestination(destination, source); status.failed()) return status;
+    if (!destination.getFileName().endsWithIgnoreCase(".ostfl.json"))
+        return juce::Result::fail(TRANS("Choose a .") + juce::String("ostfl.json") + TRANS(" filename"));
+    return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(copy.bytes.getData()), copy.bytes.getSize()});
 }
 
 static juce::Result readSdkReport(const SdkScoreInspection& inspected, const juce::File& python,

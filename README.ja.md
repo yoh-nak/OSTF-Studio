@@ -43,6 +43,8 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 別テイクを通常のピアノロールで編集したいときは、概要のタイムラインで音程付きMIDIクリップを選び、編集用コピーを保存できます。採用テイクの参照に問題がある場合は、概要画面から該当箇所を確認できます。[クリップの取り出しとテイクの診断](docs/manual/README.md#editable-sdk-clip)
 
+OSTF Liteの曲を開いて楽譜を確認できます。保存済みのCore 5.4楽譜やOSTFP 1.4プロジェクトをLiteで共有したいときは、複数トラックやMIDI表現など、変換すると失われる箇所を保存前に確認できます。[Lite楽譜を開く・共有する](docs/manual/README.md#sdk-lite)
+
 ## ご意見・不具合報告
 
 [![意見・要望を送る](docs/images/navigation/feedback-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml) [![不具合を報告](docs/images/navigation/bug-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml)

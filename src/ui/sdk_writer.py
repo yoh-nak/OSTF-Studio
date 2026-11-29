@@ -151,6 +151,30 @@ def visit_entry_midi(events, source_tick, visit_tick):
             "unsupportedTracks": len(events.unsupported_track_ids), "buses": result}
 
 
+def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id):
+    from ostf_sdk import (LiteCollapseError, LiteConversionLocations, convert_core_to_lite,
+                          convert_ostfp_to_lite, inspect_ostfp)
+
+    source = original.copy_bytes()
+    locations = LiteConversionLocations("source.ostfp" if packaged else "source.ostf", "copy.ostfl.json")
+    wrapper_id = None
+    try:
+        if packaged:
+            if omit_wrapper_id:
+                manifest = inspect_ostfp(source, limits).read_member("manifest.json").copy_bytes()
+                wrapper_id = json.loads(manifest)["projectId"]
+            conversion = convert_ostfp_to_lite(source, limits, wrapper_id, 4 << 20, 100000, locations=locations)
+        else:
+            conversion = convert_core_to_lite(source, len(source), 4 << 20, 100000, locations=locations)
+        report = conversion.report
+        (folder / "output").write_bytes(conversion.output.copy_bytes())
+    except LiteCollapseError as error:
+        if error.report is None:
+            raise
+        report = error.report
+    (folder / "report.json").write_text(json.dumps({"conversion": report, "wrapperId": wrapper_id}), encoding="utf-8")
+
+
 def main():
     folder = Path(__file__).resolve().parent
     if sys.version_info < (3, 11):
@@ -169,9 +193,19 @@ def main():
     packaged = request["package"]
     budget = limits.max_archive_bytes if packaged else 4 << 20
     original = ByteSequence.capture((folder / "input").read_bytes(), budget)
+    if request.get("operation") == "expand-lite" and not packaged:
+        from ostf_sdk import convert_lite_to_core
+        core = convert_lite_to_core(original.copy_bytes(), budget, 4 << 20, 100000)
+        (folder / "output").write_bytes(core.output.copy_bytes())
+        return
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
+    if request.get("operation") == "review-lite-copy":
+        if candidate:
+            raise ValueError("Strict Lite conversion requires a Core 5.4 score.")
+        review_lite_copy(folder, original, packaged, limits, request["omitWrapperId"])
+        return
     if request.get("operation") == "inspect-midi-takes":
         (folder / "report.json").write_text(json.dumps(score_checks(original.copy_bytes(), candidate)), encoding="utf-8")
         return
@@ -197,6 +231,9 @@ def main():
             info.update({"sourceTick": point.playback.source_tick, "visitTick": point.visit_tick,
                          "midiEntry": visit_entry_midi(events, point.playback.source_tick, point.visit_tick),
                          "gateCount": len(events.gates), "midiCount": len(events.midi_events),
+                         "midiEvents": [{"id": row.event_id, "track": row.track_id, "clip": row.clip_id,
+                                         "target": row.target_note_id, "status": row.status}
+                                        for row in events.midi_events[:64]],
                          "trackCount": len(point.score_tracks),
                          "tracks": [{"id": row.track_id, "status": row.status, "role": row.playing_role}
                                     for row in point.score_tracks[:64]],

@@ -298,6 +298,8 @@ if (OSTF_STUDIO_BUILD_GUI)
     add_test(NAME ostf_studio_sdk_overview COMMAND ostf_studio_ostfp_tests --sdk-overview "${CMAKE_SOURCE_DIR}")
     if(Python3_Interpreter_FOUND AND Python3_VERSION VERSION_GREATER_EQUAL "3.11")
         add_test(NAME ostf_studio_sdk_writer COMMAND ostf_studio_ostfp_tests --sdk-writer "${CMAKE_SOURCE_DIR}" "${Python3_EXECUTABLE}")
+        add_test(NAME ostf_studio_sdk_lite COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_lite.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_entry_midi COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_midi_entry.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
     endif()

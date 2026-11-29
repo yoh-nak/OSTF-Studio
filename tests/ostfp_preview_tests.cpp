@@ -3,6 +3,7 @@
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/OstfpPreview.h"
 #include "ui/SdkScoreOverview.h"
+#include "ui/SdkLite.h"
 #include "ui/SdkEntryMidi.h"
 #include "ostf/ostfp_stored_zip.hpp"
 #include "ostf/ostfp_manifest_json.hpp"
@@ -1398,6 +1399,10 @@ static int checkSdkEntryMidi(const juce::File& file, const juce::File& python) {
     }
     if (inspectSdkAudioVisit(package, python, "linear", "second", report, "120").failed()
         || buildSdkEntryMidi(report["midiEntry"]["buses"][0], setup).wasOk() || setup.getNumEvents() != 5) return 7;
+    const auto& event = report["midiEvents"][0];
+    if (int(report["midiCount"]) != 1 || report["midiEvents"].size() != 1
+        || event["id"].toString() != "expression-later" || event["status"].toString() != "untargeted"
+        || event["track"].toString().isEmpty() || event["clip"].toString().isEmpty() || !event["target"].isVoid()) return 8;
     return 0;
 }
 
@@ -1583,6 +1588,31 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     return 0;
 }
 int main(int argc, char** argv) {
+    if ((argc == 5 || (argc == 6 && std::string_view(argv[5]) == "--omit-project-id")) && std::string_view(argv[1]) == "--sdk-lite") {
+        const juce::File source(argv[2]), python(argv[3]), destination(argv[4]);
+        try {
+            juce::FileInputStream input(source);
+            ostfstudio::SdkScoreInspection doc;
+            if (source.getFileName().endsWithIgnoreCase(".ostfl.json")) {
+                const auto read = ostfstudio::readSdkLiteScore(input, python, doc);
+                if (read.failed()) { std::cerr << read.getErrorMessage(); return 1; }
+            } else if (source.hasFileExtension("ostfp")) {
+                doc = ostfstudio::inspectSdkPackage(input);
+            } else {
+                juce::MemoryBlock bytes;
+                if (!source.loadFileAsData(bytes)) return 1;
+                doc = ostfstudio::inspectSdkScore(bytes);
+            }
+            ostfstudio::SdkLiteCopy copy;
+            const auto reviewed = ostfstudio::reviewSdkLiteCopy(doc, python, argc == 6, copy);
+            if (reviewed.failed()) { std::cerr << reviewed.getErrorMessage(); return 1; }
+            std::cout << copy.summary.toRawUTF8() << '\n';
+            if (copy.bytes.getSize() == 0) return 3;
+            const auto saved = ostfstudio::saveSdkLiteCopy(destination, source, copy);
+            if (saved.failed()) { std::cerr << saved.getErrorMessage(); return 1; }
+            return 0;
+        } catch (const std::exception& error) { std::cerr << error.what(); return 1; }
+    }
     if (argc == 4 && std::string_view(argv[1]) == "--sdk-entry-midi")
         return checkSdkEntryMidi(juce::File(argv[2]), juce::File(argv[3]));
     if (argc == 4 && std::string_view(argv[1]) == "--sdk-writer") {

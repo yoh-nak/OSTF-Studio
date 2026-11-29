@@ -36,6 +36,7 @@ def make_package(source, destination, mode):
         if mode == "no-bank":
             events = events[2:]
         events.append({"id": "earlier", "type": "controlChange", "start": 799, "controller": 11, "value": 100})
+        events.append({"id": "expression-later", "type": "controlChange", "start": 920, "controller": 11, "value": 77})
         track["clips"][0]["midiEvents"] = list(reversed(events))
         if mode == "two-buses":
             score["midi"]["buses"].append({"id": "pads", "name": "Pads"})

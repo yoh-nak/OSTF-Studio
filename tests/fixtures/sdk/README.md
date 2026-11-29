@@ -1,5 +1,7 @@
 # SDK reader fixtures
 
+`lite-collapse-cases.json` is the official SDK conversion vector, byte-pinned in the SDK manifest. The native bridge regression uses its Lite song, expanded Core score, wrapper identity and examples that would lose musical data. [Pinned source paths and hashes](../../../third_party/ostf-sdk/upstream.json)
+
 `midi-take-selection.candidate.ostf` is the official candidate example with a muted recording and an active silent comp. The writer regression also uses a fixed-version variant and breaks its selected comp reference in memory to verify the SDK's field pointer.
 
 The Audio Comp regression projects are the exact inputs to the public inspection and write calls in the upstream Python SDK test. The 1.4 fixtures come from the `audio` and `related` cases at `ed3e261`. The candidate fixtures come from `two_comps` and the successful `comp-review` retirement at `a108286`. Each package contains the test score and synthetic assets. [Fixed-package fixtures](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/ed3e261c676e91e56c97c3b4536dacf0d94613cd/sdk/python/tests/test_tool_negotiation.py) · [Candidate fixtures](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/a108286160e356d52da6d995dede8145c6ea6e00/sdk/python/tests/test_tool_negotiation.py)

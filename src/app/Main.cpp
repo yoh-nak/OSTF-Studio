@@ -376,7 +376,7 @@ private:
     void queueDocument(const juce::String& path) {
         if (path.startsWith("-")) return;
         const auto file = juce::File::getCurrentWorkingDirectory().getChildFile(path);
-        if (file.hasFileExtension("ostf;ostfp;dawproject")) queuedDocument_ = file;
+        if (file.hasFileExtension("ostf;ostfp;dawproject") || file.getFileName().endsWithIgnoreCase(".ostfl.json")) queuedDocument_ = file;
     }
 
     void openQueuedDocument(std::function<void(bool)> finished = {}) {

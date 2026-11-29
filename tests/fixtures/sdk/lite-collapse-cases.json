@@ -1,0 +1,87 @@
+{
+  "format": "ostf-sdk-development-lite-collapse-vectors",
+  "version": "1",
+  "executionStatusAtAuthoring": "not-run",
+  "sourceUri": "urn:example:core-source",
+  "outputUri": "urn:example:lite-output",
+  "core": {
+    "format": "OSTF",
+    "version": "5.4.0",
+    "ppq": 960,
+    "song": {"title": "春", "primaryMelodyTrackId": "lite.melody", "melodyTrackIds": ["lite.melody"]},
+    "timeline": {
+      "sections": [{"id": "lite.section.1", "name": "A", "start": 0, "duration": 3840}],
+      "tempoChanges": [{"at": 0, "bpm": 120}],
+      "meterChanges": [{"at": 0, "numerator": 4, "denominator": 4}],
+      "duration": 3840,
+      "barOrigin": 0
+    },
+    "harmony": {"chords": [], "scales": []},
+    "tracks": [{
+      "id": "lite.melody",
+      "name": "Melody",
+      "trackType": "melodic",
+      "clips": [{
+        "id": "lite.clip.1", "start": 0, "duration": 3840,
+        "notes": [{"id": "lite.note.1.1", "start": 320, "duration": 240, "pitch": 60}]
+      }]
+    }],
+    "soundSlots": [],
+    "lyrics": {"documents": [], "phrases": [], "units": [], "alignments": []},
+    "resources": []
+  },
+  "canonicalLite": {
+    "format": "OSTF-Lite", "version": "1.0.0", "title": "春", "melodyName": "Melody",
+    "sections": [{"name": "A", "bars": 1, "notes": [{"at": [1, 3], "duration": 0.25, "pitch": 60}]}]
+  },
+  "wrapper": {
+    "projectId": "lite-wrapper",
+    "scorePath": "score.ostf",
+    "differentTitle": "Manifest title",
+    "differentNoteId": "authored.note.1",
+    "expectedRefusals": [
+      ["manifest.json", "/title"],
+      ["score.ostf", "/tracks/0/clips/0/notes/0/id"]
+    ]
+  },
+  "fixedPackageCompanions": [
+    { "archive": "03-musical-expression.ostfp", "projectId": "example.expression54", "paths": ["expression.json"] },
+    { "archive": "04-portable-dsp.ostfp", "projectId": "dsp-processing-fixture", "paths": ["production.json", "dsp.json", "example.json"] }
+  ],
+  "barPatterns": [
+    { "bars": ["C", "G", null, null], "canonical": ["C", "G", null, null] },
+    { "bars": [null, "G", null, "G"], "canonical": [null, "G"] },
+    { "bars": ["C", null, "G", "C", null, "G"], "canonical": ["C", null, "G"] },
+    { "bars": ["C", "C", "C", "C"], "canonical": ["C"] },
+    { "bars": [null, null, null, null], "canonical": null }
+  ],
+  "additionalTrack": { "id": "countermelody", "name": "Countermelody", "trackType": "melodic", "clips": [] },
+  "writtenPerformance": {
+    "notation": {
+      "id": "sheet", "profileVersion": "1.0.0", "parts": [{ "id": "part", "name": "Melody", "order": 0 }],
+      "staves": [{ "id": "staff", "partId": "part", "number": 1, "kind": "standard" }],
+      "voices": [{ "id": "voice", "partId": "part" }],
+      "measures": [{ "id": "bar", "partId": "part", "order": 0, "label": "1", "durationQuarter": { "numerator": 4, "denominator": 1 } }],
+      "events": []
+    },
+    "midiEvents": [{ "id": "pedal-on", "type": "controlChange", "start": 0, "channel": 1, "controller": 64, "value": 127 }]
+  },
+  "parallelLyrics": {
+    "documents": [{ "id": "lite.lyrics", "language": "ja" }, { "id": "translation", "language": "en" }],
+    "phrases": [
+      { "id": "lite.lyric.phrase", "documentId": "lite.lyrics", "text": "春" },
+      { "id": "translation-phrase", "documentId": "translation", "text": "Spring" }
+    ],
+    "units": [], "alignments": []
+  },
+  "metadataProjection": {
+    "subtitle": "春の歌",
+    "languages": ["ja", "en"],
+    "omit": ["subtitle", "languages"],
+    "expectedPointers": ["/song/subtitle", "/song/languages"]
+  },
+  "refusals": [
+    {"id": "one-id-change", "replacementNotes": 1, "recordedLosses": 1, "truncated": false},
+    {"id": "bounded-id-changes", "replacementNotes": 65, "recordedLosses": 64, "truncated": true}
+  ]
+}

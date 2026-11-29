@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Strict Lite interchange and MIDI events at a visit tick
+
+`codex/sdk-musical-context` uses the public SDK from upstream `develop` at `10af7a619d1c245e5ffbb2816e622e0059d0cc60`. The published Lite 1.0 baseline expands to Core 5.4. The fixed 5.4 reference lock records archive SHA-256 `49e3e9dcc372a83603fc52383598c9429e90b94d8cd3d88e2c84fc2718f7d1cd`. Studio opens named Lite documents in the score overview. Reverse conversion reads saved Core 5.4 or OSTFP 1.4 bytes through the strict SDK converter. Package ID preservation is the default. The optional wrapper-only conversion requires an explicit choice, and the review shows any remaining loss by member and pointer.
+
+In a package's **Audio model and comps…**, inspect a visit at a tick to see MIDI event IDs, tracks, clips and target-note status. The report limits the list to 64 MIDI events and gives an omitted-row count. Full newer-version arrangement editing and MIDI state recovery when starting playback at an arbitrary tick remain open.
+
+Windows x64 Release built the standalone app and Studio VST3. Nine focused CTests passed, including external hosting and transport. With Python 3.13.9, run `tests/sdk_lite.py <ostf_studio_ostfp_tests.exe>` and `tests/sdk_midi_entry.py <ostf_studio_ostfp_tests.exe>` to check the native integration. Both passed, including five chord patterns with repeated or empty bars, project-ID choices, companion loss locations, and MIDI events inside a visit. The standalone `--sdk-timeline-smoke` opened the released `reference/ostf-5.4.0/examples/01-song.ostfl.json` with `OSTF_SDK_PYTHON` set. Verified 24 pinned upstream files and reproduced the three generated SDK artifacts. macOS and hardware MIDI output have not been tested for this revision.
+
 ## 2026-11-30 — MIDI take diagnostics and editable clip extraction
 
 `codex/sdk-musical-context` pins the public SDK at `dc02dd26d7d5756e813d964a1fd6eb96a7db0973`. The score worker calls `validate_core_take_groups` for 5.4 and `validate_candidate_core_take_groups` for candidate 6. A standalone score exposes **Check MIDI takes**. The package audio model report includes the same diagnostics for its verified score. The report lists the issue count and the first 64 codes and JSON pointers.

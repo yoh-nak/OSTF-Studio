@@ -653,7 +653,16 @@ void showVisitDetail(juce::Component& parent, const juce::String& caption, const
                 lines.add(gate["track"].toString() + " / " + gate["clip"].toString() + " / " + gate["id"].toString()
                     + "    " + gate["on"].toString() + " - " + gate["off"].toString()
                     + (bool(gate["conditional"]) ? "   " + TRANS("Conditional") : juce::String{}));
-            const auto omitted = int(info["trackCount"]) - info["tracks"].size() + int(info["gateCount"]) - info["gates"].size();
+            if (const auto* events = info["midiEvents"].getArray(); events && !events->isEmpty()) {
+                lines.add(TRANS("MIDI events at this tick (track / clip / event)"));
+                for (const auto& event : *events) {
+                    const auto target = event["target"].toString();
+                    lines.add(event["track"].toString() + " / " + event["clip"].toString() + " / " + event["id"].toString()
+                        + "    " + juce::translate(event["status"].toString()) + (target.isEmpty() ? juce::String{} : "   " + target));
+                }
+            }
+            const auto omitted = int(info["trackCount"]) - info["tracks"].size() + int(info["gateCount"]) - info["gates"].size()
+                + int(info["midiCount"]) - info["midiEvents"].size();
             if (omitted > 0) lines.add(TRANS("Additional rows") + "  " + juce::String(omitted));
         }
     }

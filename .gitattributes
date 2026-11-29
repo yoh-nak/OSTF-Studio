@@ -1,5 +1,6 @@
 *.sh text eol=lf
 *.ostf text eol=lf
+tests/fixtures/sdk/lite-collapse-cases.json text eol=lf
 third_party/ostf-schemas/*.json text eol=lf
 *.ostfp binary
 third_party/ostf-sdk/** text eol=lf
