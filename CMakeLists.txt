@@ -185,6 +185,8 @@ if (OSTF_STUDIO_BUILD_GUI)
     set(ostf_sdk_dir "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ostf-sdk")
     juce_add_binary_data(OSTFToolSdkData HEADER_NAME ToolSdkData.h NAMESPACE ToolSdkData
         SOURCES "${ostf_sdk_dir}/tool-proposals.js" "${ostf_sdk_dir}/score-metadata.js")
+    juce_add_binary_data(OSTFWriterSdkData HEADER_NAME WriterSdkData.h NAMESPACE WriterSdkData
+        SOURCES "${ostf_sdk_dir}/writer-sdk.zip" src/ui/sdk_writer.py)
     add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkTimelineView.cpp
         src/ui/SdkToolProposals.cpp "${JUCE_MODULES_DIR}/juce_javascript/juce_javascript.cpp"
         ${ostf_sdk_dir}/src/ostfp_deflate_zlib.cpp ${ostf_sdk_dir}/src/ostfp_manifest_json.cpp
@@ -196,7 +198,7 @@ if (OSTF_STUDIO_BUILD_GUI)
         "${JUCE_MODULES_DIR}" "${JUCE_MODULES_DIR}/juce_core/zip/zlib")
     target_compile_definitions(ostf_sdk_reader PRIVATE ZLIB_CONST=1 JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
         JUCE_USE_CURL=0 "$<$<CONFIG:Debug>:DEBUG=1;_DEBUG=1>")
-    target_link_libraries(ostf_sdk_reader PRIVATE jsoncons OSTFToolSdkData juce::juce_recommended_config_flags)
+    target_link_libraries(ostf_sdk_reader PRIVATE jsoncons OSTFToolSdkData OSTFWriterSdkData juce::juce_recommended_config_flags)
     if(WIN32)
         target_sources(ostf_sdk_reader PRIVATE ${ostf_sdk_dir}/src/byte_identity_win.cpp)
         target_link_libraries(ostf_sdk_reader PRIVATE bcrypt)
@@ -287,13 +289,16 @@ if (OSTF_STUDIO_BUILD_GUI)
     add_test(NAME ostf_audio_pitch_render COMMAND ostf_pitch_probe --self-test)
 
     add_executable(ostf_studio_ostfp_tests tests/ostfp_preview_tests.cpp tests/synthv_export_tests.cpp tests/dawproject_tests.cpp src/ui/DawProject.cpp src/ui/ScoreImportData.cpp src/ui/OstfpPreview.cpp src/ui/SongMidi.cpp src/ui/SynthVExport.cpp)
-    target_include_directories(ostf_studio_ostfp_tests PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    target_include_directories(ostf_studio_ostfp_tests PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}/generated" "${ostf_sdk_dir}/include")
     target_compile_definitions(ostf_studio_ostfp_tests PRIVATE JUCE_USE_CURL=0)
     target_link_libraries(ostf_studio_ostfp_tests PRIVATE ostf_studio_version ostf_studio_core ostf_score_validation ostf_sdk_reader juce::juce_cryptography juce::juce_audio_formats)
     add_test(NAME ostf_studio_ostfp_tests COMMAND ostf_studio_ostfp_tests
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/10-comprehensive-core.ostfp")
     add_test(NAME ostf_studio_52 COMMAND ostf_studio_ostfp_tests --ostf52 "${CMAKE_SOURCE_DIR}/tests/fixtures/ostf52")
     add_test(NAME ostf_studio_sdk_overview COMMAND ostf_studio_ostfp_tests --sdk-overview "${CMAKE_SOURCE_DIR}")
+    if(Python3_Interpreter_FOUND AND Python3_VERSION VERSION_GREATER_EQUAL "3.11")
+        add_test(NAME ostf_studio_sdk_writer COMMAND ostf_studio_ostfp_tests --sdk-writer "${CMAKE_SOURCE_DIR}" "${Python3_EXECUTABLE}")
+    endif()
     add_test(NAME ostf_dawproject_exchange COMMAND ostf_studio_ostfp_tests --dawproject "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/dawproject-test-output")
     add_test(NAME ostf_studio_synthv_export COMMAND ostf_studio_ostfp_tests --svp "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/svp-test-output")
     foreach(version 3.5.0 4.0.0 4.1.0 4.2.0 4.3.0)

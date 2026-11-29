@@ -210,7 +210,7 @@ private:
     enum class SaveFormat { dawproject, score, package, midi0, midi1, musicXml, chordPro, svpLead, svpChorus, svpAll };
     void saveDocument(SaveFormat);
     void chooseExtraction(const juce::File&, const juce::String& title, const juce::String& successMessage,
-                          std::function<juce::Result(const juce::File&)> save);
+                          std::function<juce::Result(const juce::File&)> save, juce::Component::SafePointer<juce::AlertWindow>);
     juce::PopupMenu timelineMenu() const;
     void selectTrack(std::size_t index, bool keepMixer = false);
     void rebuildTrackControls();

@@ -1,5 +1,7 @@
 # SDK reader fixtures
 
+`direct-clips.ostfp` is the score-only copy of the CC0 `03-musical-expression.ostfp` fixture used to test supported 1.4 writes. It retains the original `mimetype` and `score.ostf` bytes and uses an empty `documents` list in the manifest. All three members are stored. Its SHA-256 is `f9f97af544226650c1296c32c0d8e17aba2f349f0cf966f515e700aa35782aa5`. The original fixture exercises the SDK’s refusal to change documents that require separate review.
+
 The audio extraction tests use the released `04-portable-dsp.ostfp` (8,282 bytes, SHA-256 `52c50de7fcb95843be67192e8030ca3447d5bdf49c43af2e5ad32be7b0db6a31`) and the candidate generated from it. Both embed the same 96,044-byte WAV and declare its Production resource binding. The release fixture matches the official baseline lock and shares the examples’ CC0 license.
 
 `02-expanded-song.ostf` and `03-musical-expression.ostfp` are unmodified entries from the official 5.4.0 baseline archive, SHA-256 `49e3e9dcc372a83603fc52383598c9429e90b94d8cd3d88e2c84fc2718f7d1cd`. The package contains deflated members. The original examples are distributed under [CC0](LICENSE-CC0.txt). [Baseline lock](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/58ce1897cc3bfd777deee193c1d5b3129e27eaf0/baseline.lock.json)

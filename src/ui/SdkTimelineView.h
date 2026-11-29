@@ -5,5 +5,6 @@
 
 namespace ostfstudio {
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
-    const SdkScoreInspection& inspection, juce::Component& owner);
+    const SdkScoreInspection& inspection, juce::Component& owner,
+    std::shared_ptr<std::vector<SdkVelocityEdit>> velocityEdits);
 }

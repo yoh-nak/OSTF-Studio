@@ -42,6 +42,8 @@ secrets.json
 !tests/fixtures/ostf52/*.ostfp
 !tests/fixtures/sdk/03-musical-expression.ostfp
 !tests/fixtures/sdk/04-portable-dsp.ostfp
+!tests/fixtures/sdk/direct-clips.ostfp
 !tests/fixtures/sdk/portable-dsp.candidate.ostfp
 !examples/demo-songs/*.ostfp
 *.zip
+!third_party/ostf-sdk/writer-sdk.zip

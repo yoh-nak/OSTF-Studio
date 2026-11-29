@@ -3,6 +3,7 @@
 third_party/ostf-schemas/*.json text eol=lf
 *.ostfp binary
 third_party/ostf-sdk/** text eol=lf
+third_party/ostf-sdk/writer-sdk.zip binary
 third_party/ostf-tools-sdk/tools_vst3_draft.hpp text eol=lf
 licenses/OSTF-Tools-SDK-MIT.txt text eol=lf
 licenses/OSTF-SDK-Unicode.txt text eol=lf

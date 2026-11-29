@@ -3,9 +3,11 @@
 #include <juce_core/juce_core.h>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
-namespace ostf { struct OstfScoreOverview; }
+namespace ostf { struct OstfScoreOverview; struct OstfpStoredZipInspection; }
 namespace ostfstudio {
 struct OstfpPreview;
 struct SdkWaveAsset {
@@ -17,7 +19,17 @@ struct SdkScoreInspection {
     std::vector<std::uint8_t> scoreBytes;
     std::vector<SdkWaveAsset> waveAssets{};
     std::shared_ptr<const ostf::OstfScoreOverview> score;
+    std::shared_ptr<const ostf::OstfpStoredZipInspection> package;
 };
+
+struct SdkVelocityEdit {
+    std::string trackId, clipId, noteId;
+    std::optional<int> before;
+    int after;
+};
+juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
+    const SdkScoreInspection&, const juce::String& title, const std::vector<SdkVelocityEdit>&,
+    bool savePackage, const juce::File& python);
 
 // The File > Open path can return either an editable project or an SDK inspection.
 // Callers that require an editable project keep using the original two-argument readers.

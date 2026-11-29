@@ -23,7 +23,9 @@ struct EventRow {
 
 class Timeline final : public juce::Component, private juce::ListBoxModel {
 public:
-    explicit Timeline(std::shared_ptr<const ostf::OstfScoreOverview> s) : score(std::move(s)) {
+    Timeline(std::shared_ptr<const ostf::OstfScoreOverview> s, std::shared_ptr<std::vector<SdkVelocityEdit>> edits,
+             std::function<void()> onEdit)
+        : score(std::move(s)), velocityEdits(std::move(edits)), changed(std::move(onEdit)) {
         for (auto* box : {&tracks, &clips, &rate}) addAndMakeVisible(*box);
         for (auto* label : {&axis, &details, &frames, &empty}) addAndMakeVisible(*label);
         tracks.setName(TRANS("Track"));
@@ -47,6 +49,18 @@ public:
         list.setRowHeight(26);
         list.setMultipleSelectionEnabled(false);
         addAndMakeVisible(list);
+        velocity.setRange(1, 127, 1);
+        velocity.setTextBoxStyle(juce::Slider::TextBoxRight, false, 42, 24);
+        velocity.setName(TRANS("Velocity"));
+        velocity.setComponentID("velocity");
+        setVelocity.setButtonText(TRANS("Set note velocity"));
+        setVelocity.setComponentID("setVelocity");
+        resetVelocity.setButtonText(TRANS("Restore note velocity"));
+        resetVelocity.setComponentID("resetVelocity");
+        for (juce::Component* c : std::initializer_list<juce::Component*>{&velocity, &setVelocity, &resetVelocity})
+            addAndMakeVisible(c);
+        setVelocity.onClick = [this] { editVelocity(false); };
+        resetVelocity.onClick = [this] { editVelocity(true); };
         empty.setJustificationType(juce::Justification::centred);
         if (!score->tracks.empty()) tracks.setSelectedItemIndex(0, juce::dontSendNotification);
         updateClips();
@@ -61,6 +75,10 @@ public:
         rate.setBounds(controls.removeFromRight(108).reduced(2, 0));
         tracks.setBounds(controls.removeFromLeft(controls.getWidth() / 2).reduced(2, 0));
         clips.setBounds(controls.reduced(2, 0));
+        auto edit = area.removeFromBottom(28);
+        resetVelocity.setBounds(edit.removeFromRight(140).reduced(2, 0));
+        setVelocity.setBounds(edit.removeFromRight(130).reduced(2, 0));
+        velocity.setBounds(edit);
         frames.setBounds(area.removeFromBottom(24));
         details.setBounds(area.removeFromBottom(24));
         axis.setBounds(area.removeFromTop(26));
@@ -137,14 +155,41 @@ private:
         g.drawFittedText(row.name(), indent, 0, labelWidth - indent - 4, height, juce::Justification::centredLeft, 1);
     }
     void selectedRowsChanged(int) override { updateSelection(); }
+    auto matchingEdit(const EventRow& row) {
+        return std::find_if(velocityEdits->begin(), velocityEdits->end(), [&](const auto& edit) {
+            return edit.trackId == selectedTrack()->id && edit.clipId == row.clip.id && edit.noteId == row.note->id;
+        });
+    }
+    void editVelocity(bool restore) {
+        if (!juce::isPositiveAndBelow(list.getSelectedRow(), getNumRows())) return;
+        const auto& row = rows[size_t(list.getSelectedRow())];
+        if (!row.note) return;
+        const int value = int(velocity.getValue());
+        const auto it = matchingEdit(row);
+        if (it != velocityEdits->end()) velocityEdits->erase(it);
+        if (!restore && row.note->velocity != value)
+            velocityEdits->push_back({selectedTrack()->id, row.clip.id, row.note->id, row.note->velocity, value});
+        updateSelection();
+        changed();
+    }
     void updateSelection() {
         juce::String info, positions;
+        velocity.setEnabled(false);
+        setVelocity.setEnabled(false);
+        resetVelocity.setEnabled(false);
         if (juce::isPositiveAndBelow(list.getSelectedRow(), getNumRows())) {
             const auto& row = rows[size_t(list.getSelectedRow())];
             info = TRANS("Source ticks") + "   " + juce::String(row.start()) + " - " + juce::String(row.end());
             if (row.note) {
                 info += "    " + TRANS("Clip offset") + "  " + juce::String(row.note->relativeStartTick);
-                if (row.note->velocity) info += "    " + TRANS("Velocity") + "  " + juce::String(int(*row.note->velocity));
+                const auto it = matchingEdit(row);
+                const bool pending = it != velocityEdits->end();
+                info += "    " + TRANS("Velocity") + "  " + (row.note->velocity ? juce::String(int(*row.note->velocity)) : TRANS("Inherited"));
+                if (pending) info += " → " + juce::String(it->after);
+                velocity.setValue(pending ? it->after : row.note->velocity.value_or(64), juce::dontSendNotification);
+                velocity.setEnabled(true);
+                setVelocity.setEnabled(true);
+                resetVelocity.setEnabled(pending);
             }
             if (!row.enabled()) info += "    " + TRANS("Disabled");
             const auto hz = static_cast<std::uint32_t>(rate.getSelectedId());
@@ -156,6 +201,10 @@ private:
         frames.setTooltip(positions);
     }
     std::shared_ptr<const ostf::OstfScoreOverview> score;
+    std::shared_ptr<std::vector<SdkVelocityEdit>> velocityEdits;
+    std::function<void()> changed;
+    juce::Slider velocity;
+    juce::TextButton setVelocity, resetVelocity;
     std::vector<EventRow> rows;
     std::uint64_t firstTick = 0, lastTick = 0;
     juce::ComboBox tracks, clips, rate;
@@ -165,15 +214,19 @@ private:
 
 class OverviewWindow final : public juce::AlertWindow {
 public:
-    OverviewWindow(const juce::String& title, const SdkScoreInspection& inspection, juce::Component& owner)
+    OverviewWindow(const juce::String& title, const SdkScoreInspection& inspection, juce::Component& owner,
+                   std::shared_ptr<std::vector<SdkVelocityEdit>> edits)
         : AlertWindow(title, inspection.description, juce::MessageBoxIconType::InfoIcon, &owner) {
         timeline.setButtonText(TRANS("Clip and note timeline"));
-        timeline.setSize(230, 28);
-        timeline.onClick = [this, score = inspection.score] {
+        timeline.setSize(320, 28);
+        timeline.onClick = [this, score = inspection.score, edits] {
             juce::DialogWindow::LaunchOptions options;
             options.dialogTitle = TRANS("Clip and note timeline") + " / " + displayText(score->title);
             options.dialogBackgroundColour = juce::Colour(0xff222c34);
-            options.content.setOwned(new Timeline(score));
+            options.content.setOwned(new Timeline(score, edits, [safe = juce::Component::SafePointer<OverviewWindow>(this), edits] {
+                if (safe) safe->timeline.setButtonText(TRANS("Clip and note timeline") + (edits->empty() ? juce::String{}
+                    : "  (" + TRANS("Edited notes") + " " + juce::String(edits->size()) + ")"));
+            }));
             options.componentToCentreAround = this;
             options.associatedComponent = this;
             options.useNativeTitleBar = true;
@@ -194,7 +247,7 @@ private:
 }
 
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
-    const SdkScoreInspection& inspection, juce::Component& owner) {
-    return std::make_unique<OverviewWindow>(title, inspection, owner);
+    const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<std::vector<SdkVelocityEdit>> edits) {
+    return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits));
 }
 }

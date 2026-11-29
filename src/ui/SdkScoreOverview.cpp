@@ -1,5 +1,7 @@
 #include "ui/SdkScoreOverview.h"
 #include "ToolSdkData.h"
+#include "WriterSdkData.h"
+#include "ui/AnalysisService.h"
 #include "ui/SdkJavascriptText.h"
 #include <juce_javascript/juce_javascript.h>
 #include "ostf/ostfp_read_only.hpp"
@@ -7,6 +9,7 @@
 #include "ostf/ostfp_unicode15.hpp"
 #include <map>
 #include <filesystem>
+#include <span>
 #if ! JUCE_WINDOWS
 #include <juce_cryptography/juce_cryptography.h>
 
@@ -153,10 +156,10 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
     const auto manifest = ostf::decodeOstfpManifestJson(archive.readMember("manifest.json", limits.manifestBytes));
     std::multimap<std::string, const ostf::OstfpResourceBinding*> bindings;
     for (const auto& binding : manifest.bindings) bindings.emplace(binding.assetId, &binding);
-    std::shared_ptr<const ostf::OstfpStoredZipInspection> snapshot;
+    const auto snapshot = std::make_shared<const ostf::OstfpStoredZipInspection>(std::move(archive));
+    inspection.package = snapshot;
     for (const auto& asset : manifest.assets) {
         if (asset.mediaType != "audio/wav") continue;
-        if (!snapshot) snapshot = std::make_shared<ostf::OstfpStoredZipInspection>(std::move(archive));
         const auto label = shortLabel(asset.path);
         const auto [begin, end] = bindings.equal_range(asset.assetId);
         if (begin == end) {
@@ -176,7 +179,7 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
     return inspection;
 }
 
-static juce::Result writeExtractedFile(const juce::File& destination, const std::vector<std::uint8_t>& bytes) {
+static juce::Result writeExtractedFile(const juce::File& destination, std::span<const std::uint8_t> bytes) {
     if (bytes.empty()) return juce::Result::fail(TRANS("Could not write the extracted file."));
     juce::TemporaryFile temporary(destination);
     {
@@ -195,8 +198,7 @@ juce::Result saveInspectedScore(const juce::File& destination, const std::vector
     return writeExtractedFile(destination, bytes);
 }
 
-juce::Result saveRetitledScore(const juce::File& destination, const juce::File& sourceFile,
-                              const SdkScoreInspection& inspected, const juce::String& title) {
+static juce::Result checkCopyDestination(const juce::File& destination, const juce::File& sourceFile) {
     if (destination == sourceFile) return juce::Result::fail(TRANS("Choose a different file from the open project."));
     if (destination.exists() && sourceFile.exists()) {
         std::error_code ec;
@@ -204,6 +206,12 @@ juce::Result saveRetitledScore(const juce::File& destination, const juce::File& 
                                         std::filesystem::u8path(sourceFile.getFullPathName().toRawUTF8()), ec) || ec)
             return juce::Result::fail(TRANS("Choose a different file from the open project."));
     }
+    return juce::Result::ok();
+}
+
+juce::Result saveRetitledScore(const juce::File& destination, const juce::File& sourceFile,
+                              const SdkScoreInspection& inspected, const juce::String& title) {
+    if (auto status = checkCopyDestination(destination, sourceFile); status.failed()) return status;
     if (!inspected.score || inspected.scoreBytes.empty()) return juce::Result::fail("SDK.INVALID_STRUCTURE");
     if (inspected.scoreBytes.size() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     const auto& bytes = inspected.scoreBytes;
@@ -238,6 +246,83 @@ function editScoreTitle(text, version, title, budget, keepTitle) {
     const auto text = edited.toString();
     const auto* begin = reinterpret_cast<const std::uint8_t*>(text.toRawUTF8());
     return saveInspectedScore(destination, {begin, begin + text.getNumBytesAsUTF8()});
+}
+
+juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
+        const SdkScoreInspection& inspected, const juce::String& title, const std::vector<SdkVelocityEdit>& velocities,
+        bool savePackage, const juce::File& python) {
+    if (!savePackage && velocities.empty()) return saveRetitledScore(destination, original, inspected, title);
+    if (auto status = checkCopyDestination(destination, original); status.failed()) return status;
+    const auto extension = savePackage ? "ostfp" : "ostf";
+    if (!destination.hasFileExtension(extension))
+        return juce::Result::fail(TRANS("Choose a .") + juce::String(extension) + TRANS(" filename"));
+    if (!inspected.score || (savePackage && !inspected.package)) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    const auto sameTitle = title == sdkScoreTitle(inspected);
+    if (savePackage && sameTitle && velocities.empty())
+        return writeExtractedFile(destination, inspected.package->original.copyBytes());
+
+    const auto needPython = TRANS("Select Python 3.11 or later in Settings > SDK writer Python.");
+    if (!python.existsAsFile()) return juce::Result::fail(needPython);
+    AnalysisWorkspace workspace;
+    const auto& dir = workspace.dir;
+    if (auto result = dir.createDirectory(); result.failed()) return result;
+#if ! JUCE_WINDOWS
+    std::error_code ec;
+    std::filesystem::permissions(std::filesystem::u8path(dir.getFullPathName().toRawUTF8()),
+        std::filesystem::perms::owner_all, std::filesystem::perm_options::replace, ec);
+    if (ec) return juce::Result::fail(TRANS("Could not prepare the SDK writer."));
+#endif
+    const auto input = dir.getChildFile("input");
+    const auto script = dir.getChildFile("writer.py");
+    const auto putInput = [&](const auto& bytes) { return input.replaceWithData(bytes.data(), bytes.size()); };
+    if (!(savePackage ? putInput(inspected.package->original.copyBytes()) : putInput(inspected.scoreBytes))
+        || !dir.getChildFile("sdk.zip").replaceWithData(WriterSdkData::writersdk_zip, WriterSdkData::writersdk_zipSize)
+        || !script.replaceWithData(WriterSdkData::sdk_writer_py, WriterSdkData::sdk_writer_pySize))
+        return juce::Result::fail(TRANS("Could not prepare the SDK writer."));
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("package", savePackage);
+    request->setProperty("version", juce::String(inspected.score->version));
+    request->setProperty("title", sameTitle ? juce::var{} : juce::var(title));
+    juce::Array<juce::var> changes;
+    for (const auto& edit : velocities) {
+        // These IDs come from the immutable projection. Never truncate an identifier at an embedded NUL.
+        if (edit.trackId.find('\0') != std::string::npos || edit.clipId.find('\0') != std::string::npos
+            || edit.noteId.find('\0') != std::string::npos) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+        auto row = std::make_unique<juce::DynamicObject>();
+        row->setProperty("track", juce::String(edit.trackId));
+        row->setProperty("clip", juce::String(edit.clipId));
+        row->setProperty("note", juce::String(edit.noteId));
+        row->setProperty("before", edit.before ? juce::var(*edit.before) : juce::var{});
+        row->setProperty("after", edit.after);
+        changes.add(juce::var(row.release()));
+    }
+    request->setProperty("velocities", changes);
+    if (!dir.getChildFile("request.json").replaceWithText(juce::JSON::toString(juce::var(request.release()))))
+        return juce::Result::fail(TRANS("Could not prepare the SDK writer."));
+    juce::ChildProcess worker;
+    if (!worker.start({python.getFullPathName(), "-I", "-S", "-X", "utf8", script.getFullPathName()}))
+        return juce::Result::fail(needPython);
+    if (!worker.waitForProcessToFinish(120000)) {
+        worker.kill();
+        worker.waitForProcessToFinish(2000);
+        return juce::Result::fail(TRANS("The SDK writer timed out."));
+    }
+    const auto diagnostic = worker.readAllProcessOutput().trim().substring(0, 750);
+    if (worker.getExitCode() != 0) return juce::Result::fail(diagnostic.isEmpty() ? needPython : diagnostic);
+    const auto output = dir.getChildFile("output");
+    const auto size = output.getSize();
+    if (size <= 0 || size > static_cast<juce::int64>(savePackage ? limits.archiveBytes : 4 * mib))
+        return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    juce::MemoryBlock data;
+    if (!output.loadFileAsData(data) || data.getSize() != size_t(size)) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    try {
+        juce::MemoryInputStream stream(data, false);
+        const auto reopened = savePackage ? inspectSdkPackage(stream) : inspectSdkScore(data);
+        if (reopened.score->version != inspected.score->version || sdkScoreTitle(reopened) != title)
+            return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    } catch (const std::exception& e) { return juce::Result::fail(juce::String::fromUTF8(e.what())); }
+    const auto* bytes = static_cast<const std::uint8_t*>(data.getData());
+    return writeExtractedFile(destination, {bytes, data.getSize()});
 }
 
 juce::Result saveInspectedWave(const juce::File& destination, const SdkWaveAsset& asset) {

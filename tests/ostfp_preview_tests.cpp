@@ -3,6 +3,7 @@
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/OstfpPreview.h"
 #include "ui/SdkScoreOverview.h"
+#include "ostf/ostfp_manifest_json.hpp"
 #include "ui/AudioRegionEdits.h"
 #include "StockEffects.h"
 #include "ui/SongMidi.h"
@@ -1191,7 +1192,100 @@ static int checkSdkOverview(const juce::File& root) {
     return 0;
 }
 
+static int checkSdkWriter(const juce::File& root, const juce::File& python) {
+    using namespace ostfstudio;
+    const auto fixtures = root.getChildFile("tests/fixtures/sdk");
+    const auto baseline = fixtures.getChildFile("03-musical-expression.ostfp");
+    juce::FileInputStream original(baseline);
+    const auto protectedPackage = inspectSdkPackage(original);
+    juce::TemporaryFile projectCopy(juce::String(".ostfp")), scoreCopy(juce::String(".ostf"));
+    const auto copy = projectCopy.getFile();
+    const auto title = juce::String::fromUTF8("New ") + juce::String::charToString(0x97f3);
+    const auto sourceTitle = sdkScoreTitle(protectedPackage);
+    auto result = saveSdkEditedCopy(copy, baseline, protectedPackage, sourceTitle, {}, true, {});
+    juce::MemoryBlock a, b;
+    if (result.failed() || !baseline.loadFileAsData(a) || !copy.loadFileAsData(b) || a != b) return 1;
+    if (saveSdkEditedCopy(baseline, baseline, protectedPackage, sourceTitle, {}, true, {}).wasOk()) return 2;
+    const auto refused = saveSdkEditedCopy(copy, baseline, protectedPackage, title, {}, true, python);
+    b.reset();
+    if (!refused.getErrorMessage().contains("SDK.UNSUPPORTED_FORMAT") || !copy.loadFileAsData(b) || a != b) {
+        std::cerr << "Expression package refusal: " << refused.getErrorMessage() << '\n';
+        return 3;
+    }
+
+    const auto firstVelocity = [](const auto& inspected) { return inspected.score->tracks.at(0).clips.at(0).notes.at(0).velocity; };
+    const auto& track = protectedPackage.score->tracks.at(0);
+    const auto& clip = track.clips.at(0);
+    const auto& note = clip.notes.at(0);
+    SdkVelocityEdit edit{track.id, clip.id, note.id, note.velocity, 103};
+    result = saveSdkEditedCopy(scoreCopy.getFile(), baseline, protectedPackage, title, {edit}, false, python);
+    if (result.failed()) { std::cerr << result.getErrorMessage() << '\n'; return 4; }
+    a.reset();
+    if (!scoreCopy.getFile().loadFileAsData(a) || firstVelocity(inspectSdkScore(a)) != 103) return 5;
+    // The expected standalone bytes are the score member from the TypeScript SDK's edited project.
+    if (juce::SHA256(a).toHexString() != "4d7775eb4832586c1d4a4102bb8363831d9054fc79bf765006aad8e92b48913b") return 16;
+    edit.before = 1;
+    b.reset();
+    if (saveSdkEditedCopy(scoreCopy.getFile(), baseline, protectedPackage, title, {edit}, false, python).wasOk()
+        || !scoreCopy.getFile().loadFileAsData(b) || a != b) return 6;
+    edit.before = note.velocity;
+
+    const auto scoreOnlyPackage = fixtures.getChildFile("direct-clips.ostfp");
+    juce::FileInputStream input(scoreOnlyPackage);
+    const auto editable = inspectSdkPackage(input);
+    result = saveSdkEditedCopy(copy, scoreOnlyPackage, editable, title, {edit}, true, python);
+    if (result.failed()) { std::cerr << result.getErrorMessage() << '\n'; return 8; }
+    if (juce::SHA256(copy).toHexString() != "c6f8dd963654721d0cec9eb895f438eac34fed0388ecc5896e95ee4b26f12082") return 17;
+    {
+        juce::FileInputStream saved(copy);
+        const auto checked = inspectSdkPackage(saved);
+        if (sdkScoreTitle(checked) != title || firstVelocity(checked) != 103 || firstVelocity(editable) != note.velocity) return 9;
+    }
+    const auto& inherited = clip.notes.at(2);
+    const auto& second = track.clips.at(1);
+    const auto& explicitNote = second.notes.at(0);
+    if (inherited.velocity || !explicitNote.velocity) return 18;
+    std::vector<SdkVelocityEdit> batch{{track.id, clip.id, inherited.id, {}, 104},
+                                      {track.id, second.id, explicitNote.id, explicitNote.velocity, 108}};
+    result = saveSdkEditedCopy(copy, scoreOnlyPackage, editable, sourceTitle, batch, true, python);
+    if (result.failed()) { std::cerr << result.getErrorMessage() << '\n'; return 19; }
+    {
+        juce::FileInputStream saved(copy);
+        const auto checked = inspectSdkPackage(saved);
+        const auto& clips = checked.score->tracks.at(0).clips;
+        if (clips.at(0).notes.at(2).velocity != 104 || clips.at(1).notes.at(0).velocity != 108
+            || clips.at(0).notes.at(0).velocity != note.velocity) return 20;
+    }
+    const auto previousCopy = juce::SHA256(copy);
+    batch.back().before = 1;
+    if (saveSdkEditedCopy(copy, scoreOnlyPackage, editable, sourceTitle, batch, true, python).wasOk()
+        || juce::SHA256(copy) != previousCopy) return 21;
+
+    const auto candidate = fixtures.getChildFile("portable-dsp.candidate.ostfp");
+    juce::FileInputStream candidateStream(candidate);
+    const auto inspected = inspectSdkPackage(candidateStream);
+    result = saveSdkEditedCopy(copy, candidate, inspected, title, {}, true, python);
+    if (result.failed()) { std::cerr << result.getErrorMessage() << '\n'; return 10; }
+    juce::FileInputStream output(copy);
+    const auto reopened = inspectSdkPackage(output);
+    if (sdkScoreTitle(reopened) != title || reopened.waveAssets.size() != 1
+        || reopened.waveAssets.front().readVerifiedBytes() != inspected.waveAssets.front().readVerifiedBytes()) return 11;
+    // Independent public TypeScript replaceCandidateScoreTitle result for this complete package.
+    if (juce::SHA256(copy).toHexString() != "2f0d7c34fa117d7c3909f7d707f00864aca549281bef2220d9827db6b0ca1dc4") return 14;
+    juce::ZipFile before(candidate), after(copy);
+    if (before.getNumEntries() != after.getNumEntries()) return 12;
+    for (const auto* path : {"history/source.ostfp", "resources/two-tap.f64le", "assets/source.wav"}) {
+        std::unique_ptr<juce::InputStream> oldData(before.createStreamForEntry(before.getIndexOfFileName(path)));
+        std::unique_ptr<juce::InputStream> newData(after.createStreamForEntry(after.getIndexOfFileName(path)));
+        if (!oldData || !newData || juce::SHA256(*oldData) != juce::SHA256(*newData)) return 13;
+    }
+    return 0;
+}
 int main(int argc, char** argv) {
+    if (argc == 4 && std::string_view(argv[1]) == "--sdk-writer") {
+        try { return checkSdkWriter(juce::File(argv[2]), juce::File(argv[3])); }
+        catch (const std::exception& e) { std::cerr << "SDK writer test: " << e.what() << '\n'; return 15; }
+    }
     if (argc == 3 && std::string_view(argv[1]) == "--sdk-overview") return checkSdkOverview(juce::File(argv[2]));
     if (argc == 4 && std::string_view(argv[1]) == "--dawproject-file") return dawProjectFileTest(argv[2], argv[3]);
     if (argc == 4 && std::string_view(argv[1]) == "--dawproject") return dawProjectTests(argv[2], argv[3]);

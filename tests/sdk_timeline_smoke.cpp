@@ -22,6 +22,19 @@ int checkSdkTimeline(const juce::String& screenshot) {
     if (list->getModel()->getNumRows() != 3 || list->getSelectedRow() != 0) return 5;
     list->selectRow(1);
     if (!list->getModel()->getNameForRow(1).contains("77") || !frames->getText().contains("720000 - 765000")) return 6;
+    auto* velocity = dynamic_cast<juce::Slider*>(view->findChildWithID("velocity"));
+    auto* apply = dynamic_cast<juce::TextButton*>(view->findChildWithID("setVelocity"));
+    auto* reset = dynamic_cast<juce::TextButton*>(view->findChildWithID("resetVelocity"));
+    if (!velocity || !apply || !reset || !apply->isEnabled() || reset->isEnabled()) return 12;
+    velocity->setValue(101);
+    apply->onClick();
+    if (!reset->isEnabled() || !button->getButtonText().contains(TRANS("Edited notes"))) return 13;
+    list->selectRow(0);
+    if (apply->isEnabled()) return 14;
+    list->selectRow(1);
+    if (velocity->getValue() != 101) return 15;
+    reset->onClick();
+    if (reset->isEnabled() || button->getButtonText().contains(TRANS("Edited notes"))) return 16;
     rate->setSelectedId(44100, juce::sendNotificationSync);
     if (!frames->getText().contains("661500 - 2811375/4")) return 7;
     if (screenshot.isNotEmpty()) {
