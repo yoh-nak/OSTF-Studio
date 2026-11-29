@@ -764,7 +764,7 @@ public:
         studio.setBounds(-10000, -10000, 1440, 900);
 #if JUCE_MAC
         if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
-            studio.setBounds(studio.getBounds().constrainedWithin(display->userArea));
+            studio.setTopLeftPosition(display->userArea.getTopLeft());
 #endif
         studio.addToDesktop(juce::ComponentPeer::windowHasTitleBar);
         studio.setVisible(true);
@@ -1444,7 +1444,11 @@ private:
         if (int(velocityProposal()["phrase"]["exit"])!=9 || studio.project_->sourceScore!=beforeSplit) return 161;
         if (!velocityProposal(true).hasProperty("error")) return 163;
         provider->proposal.getDynamicObject()->setProperty("level",5);
-        if (int(velocityProposal(true)["phrase"]["level"])!=5 || studio.project_->sourceScore!=beforeSplit) return 164;
+        const auto layeredProposal = velocityProposal(true);
+        if (int(layeredProposal["phrase"]["level"])!=5 || studio.project_->sourceScore!=beforeSplit) {
+            std::cerr << "Layered velocity preview: " << juce::JSON::toString(layeredProposal) << '\n';
+            return 164;
+        }
         provider->proposal.getDynamicObject()->setProperty("accent",300);
         if (!velocityProposal().hasProperty("error")) return 162;
         provider->proposal=juce::JSON::parse(R"({"notes":[]})");
@@ -1518,14 +1522,24 @@ private:
         studio.addTool(studio.globalToolOwner,*velocity);
         if (!studio.globalTools_.toolSlots.empty()) return 126;
         auto& browser=studio.ensurePluginBrowser();
+        // The arrangement and the lower editor share a vertically scrollable workspace.
+        // Reveal the drop target even on a compact native display.
         const auto overlay=studio.rowOverlay_.getBounds();
         juce::Point<int> scalePoint;
-        for (int y=overlay.getY();y<overlay.getBottom();++y) {
-            juce::Point<int> p(overlay.getRight()-4,y);
-            if (studio.globalLaneAt(p)!=ostfstudio::TimelineLane::scale) continue;
-            scalePoint=p;break;
+        const auto scrollLimit = studio.verticalScroll_.getMaximumRangeLimit();
+        for (int offset = 0; offset <= scrollLimit && scalePoint.isOrigin(); offset += studio.timelineRowHeight()) {
+            studio.verticalScroll_.setCurrentRangeStart(offset, juce::sendNotificationSync);
+            for (int y=overlay.getY();y<overlay.getBottom();++y) {
+                juce::Point<int> p(overlay.getRight()-4,y);
+                if (studio.globalLaneAt(p)!=ostfstudio::TimelineLane::scale) continue;
+                scalePoint=p;break;
+            }
         }
-        if (scalePoint.isOrigin() || !studio.globalToolDropAt(scalePoint)) return 164;
+        if (scalePoint.isOrigin() || !studio.globalToolDropAt(scalePoint)) {
+            std::cerr << "Scale lane drop target in " << overlay.toString() << " at " << scalePoint.toString()
+                      << ", overlay showing " << studio.rowOverlay_.isShowing() << '\n';
+            return 565;
+        }
         if (browser.find(scale->createIdentifierString())) {
             const juce::DragAndDropTarget::SourceDetails drag{"ostf-vst3:"+scale->createIdentifierString(),&browser,scalePoint};
             studio.itemDragMove(drag);
@@ -3072,7 +3086,8 @@ int checkTrackView(const juce::File& fixture) {
         return ids;
     };
     if (!selectKind("plugin-type-tools") || visibleKinds()!=juce::StringArray{tool.createIdentifierString(),second.createIdentifierString()}) return 518;
-    if (tree->getRootItem()->getSubItem(0)->getSubItem(0)->getTooltip()!=tool.name+" · "+TRANS("OSTF Tools")) return 513;
+    const auto expectedToolTip = tool.name + " · " + TRANS("OSTF Tools") + "\n" + TRANS("Right-click for OSTF SDK proposals.");
+    if (tree->getRootItem()->getSubItem(0)->getSubItem(0)->getTooltip() != expectedToolTip) return 513;
     vendor->setSelectedId(2,juce::sendNotificationSync);
     search->setText("mapper",false); search->onTextChange();
     if (visibleKinds()!=juce::StringArray{tool.createIdentifierString()}) return 514;
