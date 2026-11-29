@@ -3613,6 +3613,8 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 safe->statusLabel_.setText(title + " / " + filename, juce::dontSendNotification);
                 auto edits = std::make_shared<ostfstudio::SdkCopyEdits>();
                 auto inspected = std::make_shared<const ostfstudio::SdkScoreInspection>(std::move(overview));
+                const auto folder = sourceFolder == juce::File{} ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory) : sourceFolder;
+                const auto sourceFile = folder.getChildFile(filename);
                 auto dialog = ostfstudio::makeSdkOverviewWindow(title, *inspected, *safe.getComponent(), edits,
                     [safe, inspected](ostfstudio::SdkCopyProposal& edit, juce::String& preview) {
                         const auto name = edit.kind == ostfstudio::SdkCopyProposal::split ? "OSTF Note Split" : "OSTF Scale Editor";
@@ -3621,10 +3623,15 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                 return ostfstudio::readSdkCopyTool(safe->pluginFormats_, type, *inspected, edit, preview);
                         }
                         return juce::Result::fail(TRANS("Scan this tool in the plug-in browser") + ": " + name);
+                    }, [safe, inspected, sourceFile](size_t track, size_t clip, juce::AlertWindow& owner) {
+                        if (!safe) return;
+                        auto copy = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension() + "-clip.ostf").getNonexistentSibling();
+                        safe->chooseExtraction(copy, TRANS("Save editable clip..."), TRANS("Saved editable clip"),
+                            [inspected, sourceFile, track, clip](const juce::File& destination) {
+                                return ostfstudio::saveSdkClipCopy(destination, sourceFile, *inspected, track, clip);
+                            }, &owner);
                     });
                 dialog->getProperties().set("scoreOverview", inspected->description);
-                const auto folder = sourceFolder == juce::File{} ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory) : sourceFolder;
-                const auto sourceFile = folder.getChildFile(filename);
                 const auto suggested = sourceFile.withFileExtension("ostf").getNonexistentSibling();
                 dialog->addTextEditor("copyTitle", ostfstudio::sdkScoreTitle(*inspected), TRANS("Song title for score copy"));
                 dialog->addButton(TRANS("Save score copy..."), 3);
@@ -3632,7 +3639,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 if (!plainScore) {
                     dialog->addButton(TRANS("Extract score..."), 1);
                     dialog->addButton(TRANS("Audio model and comps..."), 5);
-                }
+                } else dialog->addButton(TRANS("Check MIDI takes..."), 5);
                 if (!inspected->waveAssets.empty()) {
                     juce::StringArray choices;
                     for (const auto& asset : inspected->waveAssets) choices.add(asset.label);
@@ -3695,16 +3702,25 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     } else if (choice == 5) {
                         withPython(true, [safe, owner, inspected, edits](juce::File runtime) {
                             if (!safe || !owner) return;
-                            juce::Component::SafePointer<juce::Button> button(owner->getButton(TRANS("Audio model and comps...")));
+                            const auto label = inspected->package ? TRANS("Audio model and comps...") : TRANS("Check MIDI takes...");
+                            juce::Component::SafePointer<juce::Button> button(owner->getButton(label));
                             if (!button || !button->isEnabled()) return;
                             button->setEnabled(false);
                             safe->songReader_.addJob([safe, owner, button, inspected, runtime, edits] {
                                 juce::String report;
                                 juce::Array<juce::var> groups;
-                                const auto status = ostfstudio::inspectSdkAudioModel(*inspected, runtime, report, &groups);
+                                const auto status = inspected->package ? ostfstudio::inspectSdkAudioModel(*inspected, runtime, report, &groups)
+                                                                      : ostfstudio::inspectSdkMidiTakes(*inspected, runtime, report);
                                 juce::MessageManager::callAsync([safe, owner, button, status, report, groups, inspected, runtime, edits] {
                                     if (!owner || !safe) return;
                                     if (button) button->setEnabled(true);
+                                    if (!inspected->package) {
+                                        auto* checks = new juce::AlertWindow(TRANS("MIDI takes"), {}, juce::MessageBoxIconType::NoIcon, owner.getComponent());
+                                        checks->addTextBlock(status.failed() ? status.getErrorMessage() : report);
+                                        checks->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+                                        checks->enterModalState(true, nullptr, true);
+                                        return;
+                                    }
                                     ostfstudio::showSdkAudioReport(*owner.getComponent(), status.failed() ? status.getErrorMessage() : report,
                                         *inspected, groups, edits, [safe, inspected, runtime](ostfstudio::SdkAudioQuery query, juce::String id,
                                                                                              juce::var choice, ostfstudio::SdkCompReviewCallback done) {

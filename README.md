@@ -41,6 +41,8 @@ To set up an external instrument for a saved visit, open its MIDI setup in **Aud
 
 Open a 5.4 score or a 6.0 candidate and choose **Musical context** to inspect harmony, vocal assignments and ordered visits. In a package, **Audio model and comps…** shows diagnostics and which comp a visit will use. In OSTFP 1.4 and candidate OSTFP 2.0, you can select or clear the default comp and save a separate project copy. These package operations use Python 3.11 or later. [Read the guide](docs/manual/en.md#saved-audio-comp)
 
+To edit an alternate take in the normal piano roll, select its pitched MIDI clip in the SDK timeline and save an editable copy. The overview can also locate broken MIDI take references. [Edit a clip or check a take](docs/manual/en.md#editable-sdk-clip)
+
 ## Feedback
 
 [![Share feedback](docs/images/navigation/feedback-en.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml) [![Report a bug](docs/images/navigation/bug-en.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml)

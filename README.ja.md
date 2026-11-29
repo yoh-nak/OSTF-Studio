@@ -41,6 +41,8 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 5.4の楽譜または6.0候補の楽譜を開き、「楽曲の構成と演奏指示」を選ぶと、和声、歌詞の対応、演奏計画の区間順を確認できます。OSTFPの「オーディオモデルとコンプ…」では、診断内容と、各演奏区間で実際に選ばれるコンプを確認できます。OSTFP 1.4と候補版2.0では、グループの採用コンプを変更・解除して別コピーに保存できます。パッケージの検査と変更にはPython 3.11以降を使います。[操作手順](docs/manual/README.md#saved-audio-comp)
 
+別テイクを通常のピアノロールで編集したいときは、概要のタイムラインで音程付きMIDIクリップを選び、編集用コピーを保存できます。採用テイクの参照に問題がある場合は、概要画面から該当箇所を確認できます。[クリップの取り出しとテイクの診断](docs/manual/README.md#editable-sdk-clip)
+
 ## ご意見・不具合報告
 
 [![意見・要望を送る](docs/images/navigation/feedback-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml) [![不具合を報告](docs/images/navigation/bug-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml)

@@ -335,7 +335,15 @@ juce::Result saveInspectedScore(const juce::File& destination, const std::vector
     return writeExtractedFile(destination, bytes);
 }
 
-static juce::Result checkCopyDestination(const juce::File& destination, const juce::File& sourceFile) {
+bool canCopySdkClip(const ostf::OstfScoreOverview& score, size_t track, size_t clip) {
+    if (track >= score.tracks.size() || clip >= score.tracks[track].clips.size()) return false;
+    const auto& notes = score.tracks[track].clips[clip].notes;
+    return !notes.empty() && std::all_of(notes.begin(), notes.end(), [](const auto& n) {
+        return n.pitch.has_value() && !n.soundSlotId.has_value();
+    });
+}
+
+juce::Result checkSdkCopyDestination(const juce::File& destination, const juce::File& sourceFile) {
     if (destination == sourceFile) return juce::Result::fail(TRANS("Choose a different file from the open project."));
     if (destination.exists() && sourceFile.exists()) {
         std::error_code ec;
@@ -348,7 +356,7 @@ static juce::Result checkCopyDestination(const juce::File& destination, const ju
 
 juce::Result saveRetitledScore(const juce::File& destination, const juce::File& sourceFile,
                               const SdkScoreInspection& inspected, const juce::String& title) {
-    if (auto status = checkCopyDestination(destination, sourceFile); status.failed()) return status;
+    if (auto status = checkSdkCopyDestination(destination, sourceFile); status.failed()) return status;
     if (!inspected.score || inspected.scoreBytes.empty()) return juce::Result::fail("SDK.INVALID_STRUCTURE");
     if (inspected.scoreBytes.size() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     const auto& bytes = inspected.scoreBytes;
@@ -421,18 +429,49 @@ static juce::Result runSdkWorker(const SdkScoreInspection& inspected, const juce
     return juce::Result::ok();
 }
 
-static juce::Result readSdkAudioReport(const SdkScoreInspection& inspected, const juce::File& python,
-                                      std::unique_ptr<juce::DynamicObject> request, juce::var& data) {
-    if (!inspected.score || !inspected.package) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
-    request->setProperty("package", true);
+static juce::Result readSdkReport(const SdkScoreInspection& inspected, const juce::File& python,
+                                 std::unique_ptr<juce::DynamicObject> request, juce::var& data, bool packaged = true) {
+    if (!inspected.score || (packaged && !inspected.package)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    request->setProperty("package", packaged);
     request->setProperty("version", juce::String(inspected.score->version));
     AnalysisWorkspace workspace;
-    auto result = runSdkWorker(inspected, python, true, juce::var(request.release()), workspace);
+    auto result = runSdkWorker(inspected, python, packaged, juce::var(request.release()), workspace);
     if (result.failed()) return result;
     const auto output = workspace.dir.getChildFile("report.json");
     if (output.getSize() <= 0 || output.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     data = juce::JSON::parse(output);
     return data.isObject() ? juce::Result::ok() : juce::Result::fail("SDK.INVALID_STRUCTURE");
+}
+
+static juce::String formatSdkFindings(const juce::String& title, const juce::var& report) {
+    if (report.hasProperty("error")) return title + "   " + report["error"].toString();
+    const auto* rows = report["rows"].getArray();
+    if (!rows || !report["count"].isInt()) return title + "   SDK.INVALID_STRUCTURE";
+    juce::StringArray lines;
+    lines.add(title + "   " + report["count"].toString());
+    for (const auto& row : *rows) {
+        const auto path = row["path"].toString();
+        lines.add((row["code"].toString() + "   " + (path.isEmpty() ? juce::String{} : path + "  ") + row["pointer"].toString()).trimEnd());
+    }
+    const auto omitted = int(report["count"]) - rows->size();
+    if (omitted > 0) lines.add(TRANS("Additional rows") + "  " + juce::String(omitted));
+    return lines.joinIntoString("\n");
+}
+
+static juce::String formatScoreChecks(const juce::var& data) {
+    auto text = formatSdkFindings(TRANS("MIDI take and clip choice diagnostics"), data["midiTakes"]);
+    if (data.hasProperty("migration"))
+        text += "\n" + formatSdkFindings(TRANS("Candidate migration blockers"), data["migration"]);
+    return text;
+}
+
+juce::Result inspectSdkMidiTakes(const SdkScoreInspection& inspected, const juce::File& python, juce::String& report) {
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "inspect-midi-takes");
+    juce::var data;
+    const auto status = readSdkReport(inspected, python, std::move(request), data, false);
+    if (status.wasOk()) report = formatScoreChecks(data);
+    return status;
 }
 
 juce::Result inspectSdkAudioComp(const SdkScoreInspection& inspected, const juce::File& python,
@@ -441,7 +480,7 @@ juce::Result inspectSdkAudioComp(const SdkScoreInspection& inspected, const juce
     request->setProperty("operation", "inspect-audio-comp");
     request->setProperty("group", group);
     request->setProperty("comp", comp);
-    auto status = readSdkAudioReport(inspected, python, std::move(request), review);
+    auto status = readSdkReport(inspected, python, std::move(request), review);
     if (status.failed()) return status;
     if (!review["references"].isArray() || !review["requiresReview"].isBool() || !review["canRetire"].isBool()
         || review["digest"].toString().length() != 64)
@@ -456,7 +495,7 @@ juce::Result inspectSdkAudioVisit(const SdkScoreInspection& inspected, const juc
     request->setProperty("plan", plan);
     request->setProperty("visit", visit);
     request->setProperty("tick", tick);
-    auto status = readSdkAudioReport(inspected, python, std::move(request), result);
+    auto status = readSdkReport(inspected, python, std::move(request), result);
     if (status.failed()) return status;
     if (!result["groups"].isArray() || !result["segments"].isInt() || !result["slices"].isInt())
         return juce::Result::fail("SDK.INVALID_STRUCTURE");
@@ -480,7 +519,7 @@ juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juc
     request->setProperty("operation", "inspect-audio-model");
     request->setProperty("includeGroups", groups != nullptr);
     juce::var data;
-    if (auto status = readSdkAudioReport(inspected, python, std::move(request), data); status.failed()) return status;
+    if (auto status = readSdkReport(inspected, python, std::move(request), data); status.failed()) return status;
     if (groups && data["groups"].isArray()) *groups = *data["groups"].getArray();
     if (!data["scope"].isString() || !data["messages"].isArray() || !data["diagnostics"].isInt()
         || !data["deferred"].isInt() || !data["takeIssues"].isInt() || !data["production"].isBool())
@@ -494,6 +533,7 @@ juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juc
     for (const auto& message : *data["messages"].getArray()) lines.add(message.toString());
     const auto omitted = int(data["diagnostics"]) + int(data["deferred"]) + int(data["takeIssues"]) - data["messages"].getArray()->size();
     if (omitted > 0) lines.add(TRANS("Additional rows") + "  " + juce::String(omitted));
+    lines.add(formatScoreChecks(data));
     const auto scope = data["velocityScope"];
     if (scope.hasProperty("error")) lines.add(TRANS("MIDI velocity edit check") + "  " + scope["error"].toString());
     else if (const auto* reviews = scope["reviews"].getArray()) {
@@ -514,7 +554,7 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
         return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     const bool hasEdits = !velocities.empty() || !proposals.empty() || !audioComps.isEmpty();
     if (!savePackage && !hasEdits) return saveRetitledScore(destination, original, inspected, title);
-    if (auto status = checkCopyDestination(destination, original); status.failed()) return status;
+    if (auto status = checkSdkCopyDestination(destination, original); status.failed()) return status;
     const auto extension = savePackage ? "ostfp" : "ostf";
     if (!destination.hasFileExtension(extension))
         return juce::Result::fail(TRANS("Choose a .") + juce::String(extension) + TRANS(" filename"));

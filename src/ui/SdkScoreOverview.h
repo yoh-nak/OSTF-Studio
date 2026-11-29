@@ -25,6 +25,7 @@ struct SdkScoreInspection {
     std::vector<Detail> details;
 };
 juce::String sdkEffectiveScale(const ostf::OstfScoreOverview&, std::uint64_t tick);
+juce::Result inspectSdkMidiTakes(const SdkScoreInspection&, const juce::File& python, juce::String& report);
 juce::Result inspectSdkAudioModel(const SdkScoreInspection&, const juce::File& python, juce::String& report,
                                  juce::Array<juce::var>* groups = nullptr);
 juce::Result inspectSdkAudioComp(const SdkScoreInspection&, const juce::File& python,
@@ -65,6 +66,10 @@ juce::Result readOstfpPreview(juce::InputStream&, std::unique_ptr<OstfpPreview>&
 bool hasSdkPackageOverview(const juce::var& manifest);
 SdkScoreInspection inspectSdkPackage(juce::InputStream&);
 juce::Result saveInspectedScore(const juce::File& destination, const std::vector<std::uint8_t>& bytes);
+juce::Result checkSdkCopyDestination(const juce::File& destination, const juce::File& source);
+bool canCopySdkClip(const ostf::OstfScoreOverview&, size_t track, size_t clip);
+juce::Result saveSdkClipCopy(const juce::File& destination, const juce::File& source,
+                            const SdkScoreInspection&, size_t track, size_t clip);
 juce::Result saveRetitledScore(const juce::File& destination, const juce::File& sourceFile,
                               const SdkScoreInspection&, const juce::String& title);
 juce::Result saveInspectedWave(const juce::File& destination, const SdkWaveAsset& asset);

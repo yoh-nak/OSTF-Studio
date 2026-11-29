@@ -1,7 +1,12 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "070c08caecffe9043751b816cd015c2c87711c7e",
+  "revision": "dc02dd26d7d5756e813d964a1fd6eb96a7db0973",
   "files": [
+    {
+      "upstream": "examples/sdk/midi-take-selection.candidate.ostf",
+      "path": "tests/fixtures/sdk/midi-take-selection.candidate.ostf",
+      "sha256": "dff04fd4a01ae1a7ae1a4609df95fe1a87873d3a9857dca38041a0479d0a2006"
+    },
     {
       "upstream": "LICENSE-CODE",
       "path": "licenses/OSTF-Tools-SDK-MIT.txt",
@@ -116,7 +121,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "463df46a866b00ab5589f4636d1572f93491e15b0a8f7abfac64153c0e588dd5",
+      "sha256": "8d48fefb555ae5f9e30c16e71f6cce005e89afdd957c4fec9e2edd7db3d79e22",
       "sources": ["sdk/python/src/ostf_sdk", "LICENSE-CODE", "sdk/cpp/UNICODE-LICENSE"]
     },
     {

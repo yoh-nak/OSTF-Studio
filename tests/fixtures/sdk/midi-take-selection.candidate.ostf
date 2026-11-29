@@ -1,0 +1,32 @@
+{
+  "format": "OSTF",
+  "version": "6.0.0",
+  "ppq": 960,
+  "song": { "title": "Silent comp", "primaryMelodyTrackId": "melody", "melodyTrackIds": ["melody"] },
+  "timeline": {
+    "sections": [],
+    "tempoChanges": [{ "at": 0, "bpm": 120 }],
+    "meterChanges": [{ "at": 0, "numerator": 4, "denominator": 4 }],
+    "duration": 960, "barOrigin": 0
+  },
+  "harmony": { "chords": [], "scales": [] },
+  "tracks": [{
+    "id": "melody", "name": "Melody", "trackType": "melodic",
+    "clips": [{
+      "id": "recording", "start": 0, "duration": 960, "enabled": false,
+      "notes": [{ "id": "note", "start": 0, "duration": 480, "pitch": 60 }]
+    }]
+  }],
+  "soundSlots": [],
+  "lyrics": { "documents": [], "phrases": [], "units": [], "alignments": [] },
+  "resources": [],
+  "takeGroups": [{
+    "id": "melody-takes", "trackId": "melody", "startTick": 0, "durationTicks": 960,
+    "takes": [{ "id": "first-take", "kind": "take", "clipIds": ["recording"] }],
+    "comps": [{
+      "id": "silent-comp", "noteBoundary": "authored", "outputClipIds": [],
+      "compRegions": [{ "id": "rest", "kind": "silence", "startTick": 0, "durationTicks": 960 }]
+    }],
+    "activeCompId": "silent-comp"
+  }]
+}

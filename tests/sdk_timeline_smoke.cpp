@@ -8,7 +8,9 @@
 static bool stageRangeEdits(const ostfstudio::SdkScoreInspection& doc, std::vector<ostfstudio::SdkVelocityEdit>& result) {
     juce::Component owner;
     auto edits = std::make_shared<ostfstudio::SdkCopyEdits>();
-    auto overview = ostfstudio::makeSdkOverviewWindow("Range test", doc, owner, edits, {});
+    bool copiedFirstClip = false;
+    auto overview = ostfstudio::makeSdkOverviewWindow("Range test", doc, owner, edits, {},
+        [&](size_t track, size_t clip, juce::AlertWindow&) { copiedFirstClip = track == 0 && clip == 0; });
     auto* open = dynamic_cast<juce::TextButton*>(overview->getCustomComponent(0));
     if (!open) return false;
     open->onClick();
@@ -21,7 +23,13 @@ static bool stageRangeEdits(const ostfstudio::SdkScoreInspection& doc, std::vect
     auto* offset = dynamic_cast<juce::Slider*>(view.findChildWithID("velocity"));
     auto* apply = dynamic_cast<juce::TextButton*>(view.findChildWithID("setVelocity"));
     auto* reset = dynamic_cast<juce::TextButton*>(view.findChildWithID("resetVelocity"));
-    if (!range || !owners || !clips || !offset || !apply || !reset) return false;
+    auto* copy = dynamic_cast<juce::TextButton*>(view.findChildWithID("saveEditableClip"));
+    if (!range || !owners || !clips || !offset || !apply || !reset || !copy || copy->isEnabled()) return false;
+    clips->setSelectedItemIndex(1, juce::sendNotificationSync);
+    if (!copy->isEnabled()) return false;
+    copy->onClick();
+    if (!copiedFirstClip) return false;
+    clips->setSelectedItemIndex(0, juce::sendNotificationSync);
     const auto adjust = [&](int delta) {
         if (!apply->isEnabled()) return false;
         offset->setValue(delta, juce::dontSendNotification);

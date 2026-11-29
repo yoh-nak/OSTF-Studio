@@ -1,5 +1,7 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
+For 5.4 and candidate 6 scores, take diagnostics run on the saved score bytes through the version-specific public SDK validator. The package worker reads the score identified by the manifest. To edit a pitched clip, the timeline uses the SDK track and clip identities to select the saved notes and MIDI events. Studio constructs a separate Core 5.2 score and runs its normal schema validator and editable reader before replacing the destination. Scale targets referring only to omitted tracks, clips or notes are excluded. This path supplies an editable clip while whole-arrangement editing of the newer versions remains in progress.
+
 ## Public Alpha 3 distribution
 
 The supported product builds share source for Windows x64 and macOS arm64. Each combined installer carries the standalone workstation and the 58 catalogue VST3s. Release compilation, automated tests, installation and physical-device checks are tracked separately. [Release verification](RELEASING.md)

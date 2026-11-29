@@ -53,6 +53,41 @@ def companion_review_lines(reviews):
     return [f"{row.document_path}  ({row.role})  {', '.join(row.reasons)}" for row in reviews]
 
 
+def midi_take_diagnostics(core, candidate):
+    from ostf_sdk import validate_candidate_core_take_groups, validate_core_take_groups
+
+    validate = validate_candidate_core_take_groups if candidate else validate_core_take_groups
+    return validate(core, len(core), 100000).diagnostics
+
+
+def score_checks(source, candidate, package_limits=None):
+    from ostf_sdk import (SdkError, inspect_ostfp, inspect_native_ostfp_candidate,
+                          inspect_core_migration_source, inspect_ostfp_migration_source, plan_native_ostfp_migration)
+
+    checks = {}
+    try:
+        core = source
+        if package_limits is not None:
+            inspect = inspect_native_ostfp_candidate if candidate else inspect_ostfp
+            core = inspect(source, package_limits).score.original.copy_bytes()
+        issues = midi_take_diagnostics(core, candidate)
+        checks["midiTakes"] = {"count": len(issues), "rows": [{"code": row.code, "pointer": row.pointer} for row in issues[:64]]}
+    except SdkError as exc:
+        checks["midiTakes"] = {"error": str(exc)}
+    if not candidate:
+        try:
+            if package_limits is None:
+                inventory = inspect_core_migration_source(source, len(source))
+            else:
+                inventory = plan_native_ostfp_migration(inspect_ostfp_migration_source(source, package_limits))
+            issues = inventory.blockers
+            checks["migration"] = {"count": len(issues), "rows": [
+                {"code": row.code, "path": getattr(row, "path", None), "pointer": row.pointer} for row in issues[:64]]}
+        except SdkError as exc:
+            checks["migration"] = {"error": str(exc)}
+    return checks
+
+
 def apply_audio_comps(original, limits, selections, candidate):
     from uuid import uuid4
     from ostf_sdk import write_candidate_audio_comp_selection, write_ostfp_audio_comp_selection
@@ -137,6 +172,9 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
+    if request.get("operation") == "inspect-midi-takes":
+        (folder / "report.json").write_text(json.dumps(score_checks(original.copy_bytes(), candidate)), encoding="utf-8")
+        return
     if request.get("operation") == "inspect-audio-comp":
         if not packaged:
             raise ValueError("Saved Audio Comp selection requires a project.")
@@ -205,6 +243,7 @@ def main():
             "deferred": len(report.deferred_renders), "messages": messages,
             "production": groups.production_present, "takeIssues": len(groups.diagnostics),
             "groups": choices, "velocityScope": velocity,
+            **score_checks(source, candidate, limits),
         }, ensure_ascii=False), encoding="utf-8")
         return
     output = original

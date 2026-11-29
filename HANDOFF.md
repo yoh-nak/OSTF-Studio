@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — MIDI take diagnostics and editable clip extraction
+
+`codex/sdk-musical-context` pins the public SDK at `dc02dd26d7d5756e813d964a1fd6eb96a7db0973`. The score worker calls `validate_core_take_groups` for 5.4 and `validate_candidate_core_take_groups` for candidate 6. A standalone score exposes **Check MIDI takes**. The package audio model report includes the same diagnostics for its verified score. The report lists the issue count and the first 64 codes and JSON pointers.
+
+In **Clip and note timeline**, choose an individual pitched MIDI clip and **Save editable clip**. Opening the new Core 5.2 score in Studio enables ordinary arrangement and piano-roll editing. The copy uses the saved clip's notes, MIDI events, source timing and applicable harmony. A muted alternate becomes playable in the copy. The original take selection and package stay intact. Whole-arrangement editing for these newer versions and MIDI state recovery for arbitrary transport seeks remain open.
+
+For a fixed score, `inspect_core_migration_source` supplies the migration blockers. For a fixed package, Studio inspects the source and calls `plan_native_ostfp_migration` to include the affected package member and field. These operations are read-only. Subsequent upstream changes at `d4ec448` and `ade0410` refine the loss report for strict Lite conversion. Studio has no Lite conversion workflow yet.
+
+Reproduce with the SDK writer tests (`ostf_studio_ostfp_tests --sdk-writer <repo> <python>`, Python 3.11+). The candidate silent-comp fixture exercises both source versions, unresolved comp pointers, scale targets and the normal editable reader. Windows x64 Release built the standalone application and Studio VST3. The SDK writer suite and the visit MIDI export regression passed with Python 3.13.9. Verified 23 upstream files and reproduced all three generated SDK artifacts. macOS and physical MIDI hardware remain unverified for this change.
+
+Nine CTests passed, including transport, external VST3 hosting, candidate opening and the SDK timeline. `tests/sdk_copy_tools.py <studio-exe> <StudioEffects/Release>` passed all 16 standalone and package combinations plus its rejection cases with the installed Note Split and Scale Editor. The range tests drive the clip selector and verify that the editable-copy button selects the expected track and clip.
+
 ## 2026-11-30 — Visit MIDI setup and velocity edit review
 
 On `codex/sdk-musical-context`, Studio pins the official SDK’s `develop` at `070c08caecffe9043751b816cd015c2c87711c7e`. The upstream changes since `ed3e261` cover CLI diagnostics and verification. Studio calls the public package APIs directly. In **Audio model and comps…**, enter a visit tick to review ordered setup messages and resulting state per logical bus. At the run entry, export SMF or choose a standalone MIDI output. The package report also identifies companion documents requiring review for velocity edits.

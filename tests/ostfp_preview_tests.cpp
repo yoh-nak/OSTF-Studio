@@ -1285,6 +1285,7 @@ static int checkSdkSavedAudioComp(const juce::File& fixtures, const juce::File& 
         juce::Array<juce::var> groups;
         juce::var review;
         if (inspectSdkAudioModel(original, python, report, &groups).failed() || groups.size() != 1
+            || !report.contains("MIDI take and clip choice diagnostics   0")
             || inspectSdkAudioComp(original, python, "group", {}, review).failed()
             || bool(review["canRetire"]) || review["previous"].toString() != "comp") return 65;
         juce::TemporaryFile copy(juce::String(".ostfp"));
@@ -1400,9 +1401,70 @@ static int checkSdkEntryMidi(const juce::File& file, const juce::File& python) {
     return 0;
 }
 
+static int checkSdkTakeAndClip(const juce::File& fixtures, const juce::File& python) {
+    using namespace ostfstudio;
+    const auto fixture = fixtures.getChildFile("midi-take-selection.candidate.ostf");
+    const auto original = fixture.loadFileAsString();
+    for (const auto* version : {"5.4.0", "6.0.0"}) {
+        auto source = juce::JSON::parse(original);
+        source.getDynamicObject()->setProperty("version", version);
+        auto track = source["tracks"][0];
+        track.getDynamicObject()->setProperty("midi", juce::JSON::parse(R"({"mode":"multiChannel"})"));
+        auto* tracks = source["tracks"].getArray();
+        tracks->add(juce::JSON::parse(R"({"id":"other","name":"Other track","trackType":"melodic","clips":[]})"));
+        source["harmony"].getDynamicObject()->setProperty("scales", juce::JSON::parse(R"([
+            {"id":"shared","start":0,"duration":960,"tonic":{"step":"C","alter":0},"intervals":[0,2,4,5,7,9,11],
+             "targets":[{"type":"track","id":"other"},{"type":"clip","id":"recording"}]},
+            {"id":"other-only","start":0,"duration":960,"tonic":{"step":"D","alter":0},"intervals":[0,2,3,5,7,9,10],
+             "targets":[{"type":"track","id":"other"}]}])"));
+        auto clip = track["clips"][0];
+        auto note = clip["notes"][0];
+        note.getDynamicObject()->setProperty("releaseVelocity", 53);
+        note.getDynamicObject()->setProperty("channel", 3);
+        clip.getDynamicObject()->setProperty("midiEvents", juce::JSON::parse(
+            R"([{"id":"expression","start":120,"type":"controlChange","channel":3,"controller":11,"value":84}])"));
+        const auto inspect = [&] {
+            const auto text = juce::JSON::toString(source);
+            return inspectSdkScore(juce::MemoryBlock(text.toRawUTF8(), text.getNumBytesAsUTF8()));
+        };
+        const auto doc = inspect();
+        juce::String report;
+        auto status = inspectSdkMidiTakes(doc, python, report);
+        if (status.failed() || !report.contains("MIDI take and clip choice diagnostics   0")
+            || report.contains("Candidate migration blockers") != (juce::String(version) == "5.4.0")) {
+            std::cerr << status.getErrorMessage() << report; return 91;
+        }
+        juce::TemporaryFile copy(juce::String(".ostf"));
+        const auto dest = copy.getFile();
+        if (!dest.replaceWithText("existing") || saveSdkClipCopy(dest, fixture, doc, 0, 1).wasOk()
+            || dest.loadFileAsString() != "existing" || saveSdkClipCopy(dest, dest, doc, 0, 0).wasOk()) return 92;
+        status = saveSdkClipCopy(dest, fixture, doc, 0, 0);
+        if (status.failed()) { std::cerr << status.getErrorMessage(); return 93; }
+        const auto saved = juce::JSON::parse(dest);
+        const auto savedClip = saved["tracks"][0]["clips"][0];
+        juce::FileInputStream stream(dest);
+        std::unique_ptr<OstfpPreview> editable;
+        if (saved["version"] != "5.2.0" || saved.hasProperty("takeGroups") || saved["tracks"].size() != 1
+            || savedClip["id"] != "recording" || savedClip.getProperty("enabled", true) != juce::var(true)
+            || juce::JSON::toString(savedClip["notes"]) != juce::JSON::toString(clip["notes"])
+            || juce::JSON::toString(savedClip["midiEvents"]) != juce::JSON::toString(clip["midiEvents"])
+            || saved["ppq"] != source["ppq"] || savedClip["duration"] != clip["duration"]
+            || saved["harmony"]["scales"].size() != 1 || saved["harmony"]["scales"][0]["targets"].size() != 1
+            || saved["harmony"]["scales"][0]["targets"][0]["id"] != "recording"
+            || readOstfPreview(stream, editable).failed() || !editable) return 94;
+        source["takeGroups"][0].getDynamicObject()->setProperty("activeCompId", "missing");
+        status = inspectSdkMidiTakes(inspect(), python, report);
+        if (status.failed() || !report.contains("unresolved-active-comp   /takeGroups/0/activeCompId")) {
+            std::cerr << status.getErrorMessage() << report; return 95;
+        }
+    }
+    return 0;
+}
+
 static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     using namespace ostfstudio;
     const auto fixtures = root.getChildFile("tests/fixtures/sdk");
+    if (const int error = checkSdkTakeAndClip(fixtures, python)) return error;
     if (const int error = checkSdkSavedAudioComp(fixtures, python)) return error;
     const auto baseline = fixtures.getChildFile("03-musical-expression.ostfp");
     juce::FileInputStream original(baseline);

@@ -36,8 +36,9 @@ struct VelocityRange {
 class Timeline final : public juce::Component, private juce::ListBoxModel {
 public:
     Timeline(std::shared_ptr<const ostf::OstfScoreOverview> s, juce::var groups, std::shared_ptr<SdkCopyEdits> pending,
-             SdkCopyTool tool, std::function<void()> onEdit)
-        : score(std::move(s)), takeGroups(std::move(groups)), edits(std::move(pending)), propose(std::move(tool)), changed(std::move(onEdit)) {
+             SdkCopyTool tool, std::function<void(size_t, size_t)> save, std::function<void()> onEdit)
+        : score(std::move(s)), takeGroups(std::move(groups)), edits(std::move(pending)), propose(std::move(tool)),
+          saveClip(std::move(save)), changed(std::move(onEdit)) {
         for (auto* box : {&tracks, &clips, &rate, &velocityTarget}) addAndMakeVisible(*box);
         velocityTarget.setName(TRANS("Velocity target"));
         velocityTarget.setComponentID("velocityTarget");
@@ -87,6 +88,13 @@ public:
         rate.onChange = [this] { updateSelection(); };
         tracks.onChange = [this] { updateClips(); };
         clips.onChange = [this] { updateRows(); };
+        addAndMakeVisible(copyClip);
+        copyClip.setButtonText(TRANS("Save editable clip..."));
+        copyClip.setComponentID("saveEditableClip");
+        copyClip.setTooltip(TRANS("Select one saved clip to copy its pitched notes and MIDI events into an editable score."));
+        copyClip.onClick = [this] {
+            if (copyClip.isEnabled()) saveClip(size_t(tracks.getSelectedItemIndex()), size_t(clips.getSelectedId() - 2));
+        };
         list.setModel(this);
         list.setName(TRANS("Clip and note timeline"));
         list.setRowHeight(26);
@@ -129,6 +137,7 @@ public:
         tracks.setBounds(controls.removeFromLeft(controls.getWidth() / 2).reduced(2, 0));
         clips.setBounds(controls.reduced(2, 0));
         auto targets = area.removeFromTop(28);
+        copyClip.setBounds(targets.removeFromRight(150).reduced(2, 1));
         if (owners.isVisible()) owners.setBounds(targets.removeFromLeft(targets.getWidth() / 2).reduced(2, 1));
         velocityTarget.setBounds(targets.reduced(2, 1));
         auto tools = area.removeFromBottom(28);
@@ -348,6 +357,7 @@ private:
                 }));
     }
     void updateSelection() {
+        copyClip.setEnabled(saveClip && canCopySdkClip(*score, size_t(tracks.getSelectedItemIndex()), size_t(clips.getSelectedId() - 2)));
         juce::String info, positions;
         const auto* range = selectedRange();
         setVelocity.setButtonText(range ? TRANS("Apply offset") : TRANS("Set note velocity"));
@@ -422,10 +432,11 @@ private:
     juce::var takeGroups;
     std::shared_ptr<SdkCopyEdits> edits;
     SdkCopyTool propose;
+    std::function<void(size_t, size_t)> saveClip;
     std::function<void()> changed;
     juce::Slider velocity;
     juce::TextButton setVelocity, resetVelocity;
-    juce::TextButton split, scales, clearTools;
+    juce::TextButton split, scales, clearTools, copyClip;
     juce::ComboBox owners, velocityTarget;
     std::vector<ClipOwner> ownerList;
     std::vector<VelocityRange> ranges;
@@ -474,16 +485,21 @@ private:
 class OverviewWindow final : public juce::AlertWindow {
 public:
     OverviewWindow(const juce::String& title, const SdkScoreInspection& inspection, juce::Component& owner,
-                   std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool propose)
+                   std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool propose, SdkClipSaver saveClip)
         : AlertWindow(title, inspection.description, juce::MessageBoxIconType::InfoIcon, &owner) {
         timeline.setButtonText(TRANS("Clip and note timeline"));
         timeline.setSize(320, 28);
-        timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, edits, propose] {
+        timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, edits, propose, saveClip] {
             if (timelineWindow) { timelineWindow->toFront(true); return; }
             juce::DialogWindow::LaunchOptions options;
             options.dialogTitle = TRANS("Clip and note timeline") + " / " + displayText(score->title);
             options.dialogBackgroundColour = juce::Colour(0xff222c34);
-            options.content.setOwned(new Timeline(score, groups, edits, propose, [safe = juce::Component::SafePointer<OverviewWindow>(this), edits] {
+            juce::Component::SafePointer<OverviewWindow> safe(this);
+            std::function<void(size_t, size_t)> save;
+            if (saveClip) save = [safe, saveClip](size_t track, size_t clip) {
+                if (safe) saveClip(track, clip, *safe.getComponent());
+            };
+            options.content.setOwned(new Timeline(score, groups, edits, propose, std::move(save), [safe, edits] {
                 auto text = TRANS("Clip and note timeline");
                 if (!edits->velocities.empty()) text += "  /  " + TRANS("Edited notes") + " " + juce::String(edits->velocities.size());
                 if (!edits->proposals.empty()) text += "  /  " + TRANS("Tool proposals") + " " + juce::String(edits->proposals.size());
@@ -528,8 +544,8 @@ private:
 }
 
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
-    const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool tool) {
-    return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool));
+    const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool tool, SdkClipSaver saveClip) {
+    return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool), std::move(saveClip));
 }
 
 namespace {

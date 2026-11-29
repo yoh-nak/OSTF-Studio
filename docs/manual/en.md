@@ -34,6 +34,14 @@ Consider an eight-bar guitar solo. In **Scale Editor**, select the guitar and th
 
 Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or its matching OSTFP package. The overview lists the title, timing information and up to eight tracks. Close the overview to resume work in the current project with its undo history. When the score declares its duration, the window shows it in ticks. If its tempo map covers the interval, it also shows the elapsed time in seconds, including tempo changes.
 
+<a name="editable-sdk-clip"></a>
+
+**Edit a clip from a 5.4 or candidate 6.0 score.** Open the score or project, choose **Clip and note timeline**, select a track and an individual pitched MIDI clip, then choose **Save editable clip…**. Open the resulting `.ostf` to move or resize its notes in the normal piano roll. The clip keeps its score position, tempo, harmony and saved MIDI events. You can extract an inactive take this way and audition it on its own. The new file contains the saved notes of that clip. Pending overview edits, other tracks, lyrics, take groups and audio assets stay in the original document.
+
+**Check a saved MIDI take.** In a standalone score overview, choose **Check MIDI takes…**. For a project, open **Audio model and comps…**. The report shows the SDK diagnostic code and field path for each finding. For example, a missing selected comp points to `/takeGroups/0/activeCompId`. An intentionally silent comp is valid. These checks use Python 3.11 or later.
+
+For a fixed 5.4 score or OSTFP 1.4 project, the same report also lists the public SDK's candidate migration blockers. A package finding can include both the member path and the field inside it. This check is read-only.
+
 <a name="saved-audio-comp"></a>
 
 **Compare saved audio comps in the development build.** Open an OSTFP and choose **Audio model and comps…** in the overview. Choose a performance plan and visit, then **Inspect saved playback** to see which comp each group uses there. A visit can explicitly select silence or choose its own comp. Repeated visits to the same bars can therefore sound different.
