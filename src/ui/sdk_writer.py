@@ -19,6 +19,62 @@ def verify_velocity_ranges(core, score, selections):
                 raise ValueError("The notes no longer match the selected section or chord")
 
 
+def audio_comp_catalog(source, limits, candidate):
+    from ostf_sdk import inspect_native_ostfp_candidate, inspect_ostfp
+
+    package = (inspect_native_ostfp_candidate if candidate else inspect_ostfp)(source, limits)
+    manifest = json.loads(package.read_member("manifest.json").copy_bytes())
+    member = next((doc for doc in manifest["documents"] if doc["role"] == "productionSession"), None)
+    if not member:
+        return []
+    production = json.loads(package.read_member(member["path"]).copy_bytes())
+    rows = []
+    for group in production.get("audioTakeGroups", []):
+        choices = [comp["id"] for comp in group["comps"]]
+        if any("\0" in identifier for identifier in [group["id"], *choices]):
+            raise ValueError("This comp identifier cannot be represented in the selection menu.")
+        rows.append({"group": group["id"], "active": group["activeCompId"], "choices": choices})
+    return rows
+
+
+def audio_comp_review(source, limits, group, comp, candidate):
+    from ostf_sdk import inspect_candidate_audio_comp_selection, inspect_ostfp_audio_comp_selection
+
+    inspect = inspect_candidate_audio_comp_selection if candidate else inspect_ostfp_audio_comp_selection
+    review = inspect(source, limits, group, comp)
+    return {"group": group, "comp": comp, "previous": review.existing_comp_id,
+            "digest": review.archive_identity.sha256, "document": review.document_path,
+            "requiresReview": review.requires_review, "canRetire": candidate,
+            "references": [{"render": ref.render_id, "region": ref.region_id, "pointer": ref.pointer}
+                           for ref in review.render_references]}
+
+
+def apply_audio_comps(original, limits, selections, candidate):
+    from uuid import uuid4
+    from ostf_sdk import write_candidate_audio_comp_selection, write_ostfp_audio_comp_selection
+
+    output = original
+    seen = set()
+    for selection in selections:
+        group, comp = selection["group"], selection["comp"]
+        reviewed = audio_comp_review(original.copy_bytes(), limits, group, comp, candidate)
+        current = reviewed if output is original else audio_comp_review(output.copy_bytes(), limits, group, comp, candidate)
+        if group in seen or reviewed["requiresReview"] or any(k not in selection or selection[k] != v for k, v in reviewed.items()):
+            raise ValueError("The saved comp selection needs a new review.")
+        seen.add(group)
+        if any(current[k] != v for k, v in reviewed.items() if k != "digest"):
+            raise ValueError("Another comp edit changed the reviewed dependencies. Save and reopen the copy first.")
+        renders = sorted({ref["render"] for ref in current["references"]})
+        if renders and not candidate:
+            raise ValueError("OSTFP 1.4 retains referenced renders and cannot save this change.")
+        if renders and selection.get("retire") is not True:
+            raise ValueError("Review and confirm retirement of the affected renders first.")
+        options = {"retire_render_ids": renders, "retirement_history_id": "comp-" + uuid4().hex} if renders else {}
+        write = write_candidate_audio_comp_selection if candidate else write_ostfp_audio_comp_selection
+        output = write(output.copy_bytes(), output.identify(), limits, group, comp, **options)
+    return output
+
+
 def main():
     folder = Path(__file__).resolve().parent
     if sys.version_info < (3, 11):
@@ -40,6 +96,39 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
+    if request.get("operation") == "inspect-audio-comp":
+        if not packaged:
+            raise ValueError("Saved Audio Comp selection requires a project.")
+        review = audio_comp_review(original.copy_bytes(), limits, request["group"], request["comp"], candidate)
+        (folder / "report.json").write_text(json.dumps(review), encoding="utf-8")
+        return
+    if request.get("operation") == "inspect-audio-visit":
+        if not packaged:
+            raise ValueError("Visit inspection requires a project.")
+        inspect = inspect_native_ostfp_candidate if candidate else inspect_ostfp
+        package = inspect(original.copy_bytes(), limits)
+        position = request.get("tick", "")
+        info = {}
+        if position:
+            if not position.isascii() or not position.isdecimal() or len(position) > 16 or int(position) > 2**53 - 1:
+                raise ValueError("Enter a non-negative visit tick within the SDK integer range.")
+            point = package.inspect_visit_playback(request["plan"], request["visit"], int(position), 100000)
+            visit = point.visit
+            events = point.fixed_events
+            info.update({"sourceTick": point.playback.source_tick, "visitTick": point.visit_tick,
+                         "gateCount": len(events.gates), "midiCount": len(events.midi_events),
+                         "trackCount": len(point.score_tracks),
+                         "tracks": [{"id": row.track_id, "status": row.status, "role": row.playing_role}
+                                    for row in point.score_tracks[:64]],
+                         "gates": [{"id": row.note_id, "track": row.track_id, "clip": row.clip_id,
+                                    "on": row.source_attack_tick, "off": row.source_release_tick, "conditional": row.conditional}
+                                   for row in events.gates[:64]]})
+        else:
+            visit = package.inspect_audio_visit(request["plan"], request["visit"], 100000)
+        info.update({"groups": [{"group": row.group_id, "comp": row.comp_id, "source": row.source} for row in visit.groups],
+                     "segments": len(visit.segments), "slices": len(visit.slices)})
+        (folder / "report.json").write_text(json.dumps(info), encoding="utf-8")
+        return
     if request.get("operation") == "inspect-audio-model":
         from ostf_sdk import (validate_candidate_audio_model, validate_ostfp_audio_model,
                               validate_candidate_audio_take_groups, validate_ostfp_audio_take_groups)
@@ -56,19 +145,31 @@ def main():
             messages.append(f"{render.render_id}  {render.document_path}{render.pointer}  {render.blocked_by.code}"[:800])
         for issue in groups.diagnostics[:64 - len(messages)]:
             messages.append(f"{issue.code}  {issue.document_path}{issue.pointer}  {issue.subject_id}"[:800])
+        choices = []
+        if request.get("includeGroups") and groups.production_present and not groups.diagnostics:
+            from ostf_sdk import SdkError
+            try:
+                choices = audio_comp_catalog(source, limits, candidate)
+            except (SdkError, ValueError) as exc:
+                messages.append(str(exc))
         (folder / "report.json").write_text(json.dumps({
             "scope": report.scope, "diagnostics": len(report.diagnostics),
             "deferred": len(report.deferred_renders), "messages": messages,
             "production": groups.production_present, "takeIssues": len(groups.diagnostics),
+            "groups": choices,
         }, ensure_ascii=False), encoding="utf-8")
         return
     output = original
+    if selections := request.get("audioComps"):
+        if not packaged:
+            raise ValueError("Saved Audio Comp selection requires a project.")
+        output = apply_audio_comps(original, limits, selections, candidate)
     if request["title"] is not None:
         title = request["title"]
         if packaged and candidate:
-            output = replace_candidate_score_title(original.copy_bytes(), limits, title)["output"]
+            output = replace_candidate_score_title(output.copy_bytes(), limits, title)["output"]
         elif packaged:
-            output = replace_ostfp_score_title(original.copy_bytes(), original.identify(), title, limits)
+            output = replace_ostfp_score_title(output.copy_bytes(), output.identify(), title, limits)
         else:
             replace = replace_candidate_core_title if candidate else replace_core_title
             output = replace(original.copy_bytes(), original.identify(), title, budget)
@@ -165,5 +266,6 @@ if __name__ == "__main__":
         main()
     except Exception as exc:
         diagnostic = getattr(exc, "diagnostic", None)
-        print((diagnostic.code + " / " if diagnostic else "") + str(exc)[:500], file=sys.stderr)
+        pointer = getattr(diagnostic, "pointer", None)
+        print((diagnostic.code + " / " if diagnostic else "") + str(exc)[:500] + (" / " + pointer[:200] if pointer else ""), file=sys.stderr)
         sys.exit(1)

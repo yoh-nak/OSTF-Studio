@@ -37,7 +37,7 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
-Open a 5.4 score or a 6.0 candidate and choose **Musical context** in the score overview to inspect harmony, performance directions, vocal assignments and ordered visits. A prepared candidate session identifies its starting visit. For an OSTFP, **Check audio model…** shows diagnostics and deferred renders using Python 3.11 or later. [SDK integration](third_party/ostf-sdk/README.md)
+Open a 5.4 score or a 6.0 candidate and choose **Musical context** to inspect harmony, vocal assignments and ordered visits. In a package, **Audio model and comps…** shows diagnostics and which comp a visit will use. In OSTFP 1.4 and candidate OSTFP 2.0, you can select or clear the default comp and save a separate project copy. These package operations use Python 3.11 or later. [Read the guide](docs/manual/en.md#saved-audio-comp)
 
 ## Feedback
 

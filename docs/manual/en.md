@@ -34,6 +34,14 @@ Consider an eight-bar guitar solo. In **Scale Editor**, select the guitar and th
 
 Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or its matching OSTFP package. The overview lists the title, timing information and up to eight tracks. Close the overview to resume work in the current project with its undo history. When the score declares its duration, the window shows it in ticks. If its tempo map covers the interval, it also shows the elapsed time in seconds, including tempo changes.
 
+<a name="saved-audio-comp"></a>
+
+**Compare saved audio comps in the development build.** Open an OSTFP and choose **Audio model and comps…** in the overview. Choose a performance plan and visit, then **Inspect saved playback** to see which comp each group uses there. A visit can explicitly select silence or choose its own comp. Repeated visits to the same bars can therefore sound different.
+
+Enter a visit-relative tick to see its original score position, track realization and active notes. Leave the field blank to inspect the entire visit.
+
+For an OSTFP 1.4 or a candidate OSTFP 2.0 with existing audio comps, choose **Select comp for project copy…**, open the group and choose a comp or **No active comp**. Review the selection and choose **Save project copy…** in the overview. The original and its per-visit choices are preserved. If saved renders depend on the change, the review lists their region references. OSTFP 1.4 retains those renders and blocks the change. Candidate 2.0 can retire eligible renders and inactive outputs after confirmation and retains the preceding package in the copy’s history. The SDK reports dependencies it cannot safely update. Reopen the copy to inspect its saved playback.
+
 To make a titled copy, enter the new name in **Song title for score copy**, choose **Save score copy…**, and select a different .ostf file. Open the copy to check its new title. This also works on the score inside a package. Select **Save project copy…** to keep supported production documents and assets together in an OSTFP. An unchanged package copy preserves the original archive byte for byte. Some companions require separate review. If the SDK declines the edit, the overview displays its reason and keeps your pending changes.
 
 On tracks with takes, choose the **Take** or **Comp output** above the event list before changing a velocity. Editing an inactive comp preserves the active comp selection and its linked source notes.

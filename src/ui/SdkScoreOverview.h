@@ -25,7 +25,13 @@ struct SdkScoreInspection {
     std::vector<Detail> details;
 };
 juce::String sdkEffectiveScale(const ostf::OstfScoreOverview&, std::uint64_t tick);
-juce::Result inspectSdkAudioModel(const SdkScoreInspection&, const juce::File& python, juce::String& report);
+juce::Result inspectSdkAudioModel(const SdkScoreInspection&, const juce::File& python, juce::String& report,
+                                 juce::Array<juce::var>* groups = nullptr);
+juce::Result inspectSdkAudioComp(const SdkScoreInspection&, const juce::File& python,
+                                const juce::String& group, const juce::var& comp, juce::var& review);
+juce::Result inspectSdkAudioVisit(const SdkScoreInspection&, const juce::File& python,
+                                 const juce::String& plan, const juce::String& visit, juce::var& result,
+                                 const juce::String& tick = {});
 
 struct SdkVelocityEdit {
     std::string trackId, clipId, noteId;
@@ -43,11 +49,14 @@ struct SdkCopyProposal {
 struct SdkCopyEdits {
     std::vector<SdkVelocityEdit> velocities;
     std::vector<SdkCopyProposal> proposals;
-    bool empty() const { return velocities.empty() && proposals.empty(); }
+    juce::Array<juce::var> audioComps;
+    bool hasScoreEdits() const { return !velocities.empty() || !proposals.empty(); }
+    bool empty() const { return !hasScoreEdits() && audioComps.isEmpty(); }
 };
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
     const SdkScoreInspection&, const juce::String& title, const std::vector<SdkVelocityEdit>&,
-    bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals = {});
+    bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals = {},
+    const juce::Array<juce::var>& audioComps = {});
 
 // The File > Open path can return either an editable project or an SDK inspection.
 // Callers that require an editable project keep using the original two-argument readers.

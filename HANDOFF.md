@@ -1,6 +1,16 @@
 # OSTF Studio development handoff
 
-## SDK musical context and package audio inspection
+## Saved Audio Comps and playback inspection
+
+On `codex/sdk-musical-context`, Studio embeds official SDK revision `ed3e261c676e91e56c97c3b4536dacf0d94613cd`. The public Python readers and writers cover OSTFP 1.4 / Core 5.4 and candidate OSTFP 2.0 / Core 6. The released Production 0.7 schema defines the group selection and visit overrides. The 5.4 baseline archive SHA-256 is `49e3e9dcc372a83603fc52383598c9429e90b94d8cd3d88e2c84fc2718f7d1cd`.
+
+Open `tests/fixtures/sdk/audio-comps.candidate.ostfp` and choose **Audio model and comps…**. Stage `alternate-comp` for group `group`, save a project copy and reopen it. In plan `linear`, the first visit explicitly chooses silence, the second follows the new default and the third explicitly chooses `comp`. At tick 120 of the second visit, the source tick is 920 and `n2.split` is active. Tick 240 is outside that visit. The two render fixtures exercise the version-specific refusal and explicit retirement paths. [Fixture provenance](tests/fixtures/sdk/README.md)
+
+For local verification, configure Python 3.11+ in Settings, or run `ostf_studio_ostfp_tests --sdk-writer <repo> <absolute-python>` against the Release build. Check `ostf_studio_sdk_timeline`, `ostf_studio_open_sdk_candidate` and `ostf_studio_external_host` for Studio and hosted integration. The new inspection runs on the song worker. MIDI entry-state restoration during transport and hosting newer-format projects in the editable arrangement remain separate work.
+
+Windows x64 Release standalone, workstation VST3 and reader-test builds passed. All nine targeted CTests passed, including hosted VST3, newer-score overview, timeline, languages, legacy 5.2 and candidate package opening. The Python-backed native writer suite passed for both package versions, including stale and blocked writes, byte-exact retirement history, visit overrides and the exclusive visit-end boundary. The real VST3 copy-tools harness passed 16 save/reopen cases and its negative checks. All 22 upstream files and three generated artifacts matched the pin. macOS, packaging and hands-on playback on audio hardware were not verified in this change.
+
+## Previous SDK integration at ad6215c — musical context and package audio inspection
 
 Branch `codex/sdk-musical-context` updates the product-independent SDK pin to `ad6215c37573ac8a39aeb5a779c2f5d8e740e21e`. In **File → Open**, select a 5.4 or candidate 6 score and open **Musical context**. For the prepared-route fixture, compare the first visit's source tick 480 with performance tick 0 and the session anchor on the second visit. On a package, **Check audio model…** shows model issues, deferred renders and Audio Take Group diagnostics. Configure Python under Settings if needed. The entire operation uses the immutable opened snapshot.
 

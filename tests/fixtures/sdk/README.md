@@ -1,5 +1,14 @@
 # SDK reader fixtures
 
+The Audio Comp regression projects are the exact inputs to the public inspection and write calls in the upstream Python SDK test. The 1.4 fixtures come from the `audio` and `related` cases at `ed3e261`. The candidate fixtures come from `two_comps` and the successful `comp-review` retirement at `a108286`. Each package contains the test score and synthetic assets. [Fixed-package fixtures](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/ed3e261c676e91e56c97c3b4536dacf0d94613cd/sdk/python/tests/test_tool_negotiation.py) · [Candidate fixtures](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/a108286160e356d52da6d995dede8145c6ea6e00/sdk/python/tests/test_tool_negotiation.py)
+
+| Project | SHA-256 |
+| --- | --- |
+| `audio-comps.ostfp` | `9ded06982d9f39c6fff95d6b10a2543cb0224d8dd172ddd5497a1e087ebd57b9` |
+| `audio-comp-render.ostfp` | `80c2fb8208dfb353ebe91725369aab93bc815ef7f0a3c34131b2d38548319845` |
+| `audio-comps.candidate.ostfp` | `6b1b6459c24e7c26d647d6c45e9d97845f8dcc9c98468e123aba237195afd05c` |
+| `audio-comp-render.candidate.ostfp` | `256235b0038fd51550e712d9e092cea9036a7b80049d6e0ef72e6f3df2bf3fd8` |
+
 `prepared-route.candidate.ostfp` is the output of the official [candidate interoperability fixture](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/ad6215c37573ac8a39aeb5a779c2f5d8e740e21e/sdk/rust/tests/candidate_interop_fixture.mjs). With the upstream TypeScript SDK built, run `node sdk/rust/tests/candidate_interop_fixture.mjs <output.ostfp>`. Its SHA-256 is `64e3eaf3fb09cee53390d7f7ae44bb49c077f4fc48de0b0bdcc82c39de86eea7`. Its first visit starts at source tick 480 and performance tick 0. The prepared session selects the second visit.
 
 `direct-clips.ostfp` is the score-only copy of the CC0 `03-musical-expression.ostfp` fixture used to test supported 1.4 writes. It retains the original `mimetype` and `score.ostf` bytes and uses an empty `documents` list in the manifest. All three members are stored. Its SHA-256 is `f9f97af544226650c1296c32c0d8e17aba2f349f0cf966f515e700aa35782aa5`. The original fixture exercises the SDK’s refusal to change documents that require separate review.

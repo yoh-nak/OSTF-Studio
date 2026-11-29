@@ -1,6 +1,6 @@
 # OSTF Tools C++ SDK
 
-`tools_vst3_draft.hpp` is an unmodified copy from the official SDK at commit `ad6215c37573ac8a39aeb5a779c2f5d8e740e21e`. Studio and its SDK-capable tools compile against this copy. The header depends on the VST3 headers already provided by JUCE. [Upstream source](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/ad6215c37573ac8a39aeb5a779c2f5d8e740e21e/sdk/cpp/include/ostf/tools_vst3_draft.hpp) · [MIT license](../../licenses/OSTF-Tools-SDK-MIT.txt)
+`tools_vst3_draft.hpp` is an unmodified copy from the official SDK at commit `ed3e261c676e91e56c97c3b4536dacf0d94613cd`. Studio and its SDK-capable tools compile against this copy. The header depends on the VST3 headers already provided by JUCE. [Upstream source](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/ed3e261c676e91e56c97c3b4536dacf0d94613cd/sdk/cpp/include/ostf/tools_vst3_draft.hpp) · [MIT license](../../licenses/OSTF-Tools-SDK-MIT.txt)
 
 The header and package reader share one [verified SDK pin](../ostf-sdk/upstream.json). When updating, compare the official discovery revision, interface IDs, size limits and ownership rules, then run the Studio track-tool host test against the rebuilt module. The upstream Python and TypeScript velocity proposals describe a different operation. Studio uses its own selection, audition and take transactions for motif variations.
 

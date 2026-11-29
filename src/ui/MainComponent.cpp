@@ -3631,7 +3631,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 if (!plainScore) dialog->addButton(TRANS("Save project copy..."), 4);
                 if (!plainScore) {
                     dialog->addButton(TRANS("Extract score..."), 1);
-                    dialog->addButton(TRANS("Check audio model..."), 5);
+                    dialog->addButton(TRANS("Audio model and comps..."), 5);
                 }
                 if (!inspected->waveAssets.empty()) {
                     juce::StringArray choices;
@@ -3686,26 +3686,37 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                 package ? TRANS("Saved project copy") : TRANS("Saved score copy"),
                                 [inspected, sourceFile, newTitle, package, runtime, changes](const juce::File& file) {
                                     return ostfstudio::saveSdkEditedCopy(file, sourceFile, *inspected, newTitle, changes.velocities,
-                                                                       package, runtime, changes.proposals);
+                                                                       package, runtime, changes.proposals,
+                                                                       package ? changes.audioComps : juce::Array<juce::var>{});
                                 }, owner);
                         };
-                        withPython(!edits->empty() || (package && newTitle != ostfstudio::sdkScoreTitle(*inspected)), save);
+                        withPython(edits->hasScoreEdits() || (package && (!edits->audioComps.isEmpty()
+                            || newTitle != ostfstudio::sdkScoreTitle(*inspected))), save);
                     } else if (choice == 5) {
-                        withPython(true, [safe, owner, inspected](juce::File runtime) {
+                        withPython(true, [safe, owner, inspected, edits](juce::File runtime) {
                             if (!safe || !owner) return;
-                            juce::Component::SafePointer<juce::Button> button(owner->getButton(TRANS("Check audio model...")));
+                            juce::Component::SafePointer<juce::Button> button(owner->getButton(TRANS("Audio model and comps...")));
                             if (!button || !button->isEnabled()) return;
                             button->setEnabled(false);
-                            safe->songReader_.addJob([owner, button, inspected, runtime] {
+                            safe->songReader_.addJob([safe, owner, button, inspected, runtime, edits] {
                                 juce::String report;
-                                const auto status = ostfstudio::inspectSdkAudioModel(*inspected, runtime, report);
-                                juce::MessageManager::callAsync([owner, button, status, report] {
-                                    if (!owner) return;
+                                juce::Array<juce::var> groups;
+                                const auto status = ostfstudio::inspectSdkAudioModel(*inspected, runtime, report, &groups);
+                                juce::MessageManager::callAsync([safe, owner, button, status, report, groups, inspected, runtime, edits] {
+                                    if (!owner || !safe) return;
                                     if (button) button->setEnabled(true);
-                                    auto* result = new juce::AlertWindow(TRANS("Audio model"), {}, juce::MessageBoxIconType::NoIcon, owner.getComponent());
-                                    result->addTextBlock(status.failed() ? status.getErrorMessage() : report);
-                                    result->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
-                                    result->enterModalState(true, nullptr, true);
+                                    ostfstudio::showSdkAudioReport(*owner.getComponent(), status.failed() ? status.getErrorMessage() : report,
+                                        *inspected, groups, edits, [safe, inspected, runtime](ostfstudio::SdkAudioQuery query, juce::String id,
+                                                                                             juce::var choice, ostfstudio::SdkCompReviewCallback done) {
+                                            if (!safe) return;
+                                            safe->songReader_.addJob([inspected, runtime, query, id, choice, done] {
+                                                juce::var review;
+                                                auto checked = query == ostfstudio::SdkAudioQuery::savedComp
+                                                    ? ostfstudio::inspectSdkAudioComp(*inspected, runtime, id, choice, review)
+                                                    : ostfstudio::inspectSdkAudioVisit(*inspected, runtime, id, choice[0].toString(), review, choice[1].toString());
+                                                juce::MessageManager::callAsync([done, checked, review] { done(checked, review); });
+                                            });
+                                        });
                                 });
                             });
                         });

@@ -421,19 +421,60 @@ static juce::Result runSdkWorker(const SdkScoreInspection& inspected, const juce
     return juce::Result::ok();
 }
 
-juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juce::File& python, juce::String& report) {
-    report.clear();
+static juce::Result readSdkAudioReport(const SdkScoreInspection& inspected, const juce::File& python,
+                                      std::unique_ptr<juce::DynamicObject> request, juce::var& data) {
     if (!inspected.score || !inspected.package) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
-    auto request = std::make_unique<juce::DynamicObject>();
-    request->setProperty("operation", "inspect-audio-model");
     request->setProperty("package", true);
     request->setProperty("version", juce::String(inspected.score->version));
     AnalysisWorkspace workspace;
     auto result = runSdkWorker(inspected, python, true, juce::var(request.release()), workspace);
     if (result.failed()) return result;
     const auto output = workspace.dir.getChildFile("report.json");
-    if (output.getSize() <= 0 || output.getSize() > 256 * 1024) return juce::Result::fail("SDK.RESOURCE_LIMIT");
-    const auto data = juce::JSON::parse(output);
+    if (output.getSize() <= 0 || output.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    data = juce::JSON::parse(output);
+    return data.isObject() ? juce::Result::ok() : juce::Result::fail("SDK.INVALID_STRUCTURE");
+}
+
+juce::Result inspectSdkAudioComp(const SdkScoreInspection& inspected, const juce::File& python,
+                                const juce::String& group, const juce::var& comp, juce::var& review) {
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "inspect-audio-comp");
+    request->setProperty("group", group);
+    request->setProperty("comp", comp);
+    auto status = readSdkAudioReport(inspected, python, std::move(request), review);
+    if (status.failed()) return status;
+    if (!review["references"].isArray() || !review["requiresReview"].isBool() || !review["canRetire"].isBool()
+        || review["digest"].toString().length() != 64)
+        return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    return juce::Result::ok();
+}
+
+juce::Result inspectSdkAudioVisit(const SdkScoreInspection& inspected, const juce::File& python,
+                                 const juce::String& plan, const juce::String& visit, juce::var& result, const juce::String& tick) {
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "inspect-audio-visit");
+    request->setProperty("plan", plan);
+    request->setProperty("visit", visit);
+    request->setProperty("tick", tick);
+    auto status = readSdkAudioReport(inspected, python, std::move(request), result);
+    if (status.failed()) return status;
+    if (!result["groups"].isArray() || !result["segments"].isInt() || !result["slices"].isInt())
+        return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    if (tick.isNotEmpty() && (!result["tracks"].isArray() || !result["gates"].isArray() || !result.hasProperty("sourceTick")))
+        return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    return juce::Result::ok();
+}
+
+juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juce::File& python, juce::String& report,
+                                 juce::Array<juce::var>* groups) {
+    report.clear();
+    if (groups) groups->clear();
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "inspect-audio-model");
+    request->setProperty("includeGroups", groups != nullptr);
+    juce::var data;
+    if (auto status = readSdkAudioReport(inspected, python, std::move(request), data); status.failed()) return status;
+    if (groups && data["groups"].isArray()) *groups = *data["groups"].getArray();
     if (!data["scope"].isString() || !data["messages"].isArray() || !data["diagnostics"].isInt()
         || !data["deferred"].isInt() || !data["takeIssues"].isInt() || !data["production"].isBool())
         return juce::Result::fail("SDK.INVALID_STRUCTURE");
@@ -452,8 +493,12 @@ juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juc
 
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
         const SdkScoreInspection& inspected, const juce::String& title, const std::vector<SdkVelocityEdit>& velocities,
-        bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals) {
-    const bool hasEdits = !velocities.empty() || !proposals.empty();
+        bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals,
+        const juce::Array<juce::var>& audioComps) {
+    if (!audioComps.isEmpty() && (!savePackage || !inspected.score
+        || (inspected.score->version != "6.0.0" && inspected.score->version != "5.4.0")))
+        return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    const bool hasEdits = !velocities.empty() || !proposals.empty() || !audioComps.isEmpty();
     if (!savePackage && !hasEdits) return saveRetitledScore(destination, original, inspected, title);
     if (auto status = checkCopyDestination(destination, original); status.failed()) return status;
     const auto extension = savePackage ? "ostfp" : "ostf";
@@ -503,6 +548,7 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
         tools.add(juce::var(row.release()));
     }
     request->setProperty("proposals", tools);
+    request->setProperty("audioComps", audioComps);
     AnalysisWorkspace workspace;
     const auto run = runSdkWorker(inspected, python, savePackage, juce::var(request.release()), workspace);
     if (run.failed()) return run;

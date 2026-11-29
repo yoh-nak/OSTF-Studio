@@ -531,4 +531,148 @@ std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& tit
     const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool tool) {
     return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool));
 }
+
+namespace {
+using AudioWindow = juce::Component::SafePointer<juce::AlertWindow>;
+
+void showVisitDetail(juce::Component& parent, const juce::String& caption, const juce::Result& status, const juce::var& info) {
+    juce::StringArray lines;
+    if (status.failed()) lines.add(status.getErrorMessage());
+    else {
+        for (const auto& row : *info["groups"].getArray())
+            lines.add(row["group"].toString() + " / " + (row["comp"].isVoid() ? TRANS("No active comp") : row["comp"].toString())
+                + " / " + (row["source"].toString() == "visit" ? TRANS("Visit override") : TRANS("Saved selection")));
+        if (lines.isEmpty()) lines.add(TRANS("No audio take groups intersect this visit."));
+        lines.add(TRANS("Segments") + "  " + info["segments"].toString() + "    " + TRANS("Audio slices") + "  " + info["slices"].toString());
+        if (info.hasProperty("visitTick")) {
+            lines.add(TRANS("Visit tick / source tick") + "  " + info["visitTick"].toString() + " / " + info["sourceTick"].toString());
+            lines.add(TRANS("Tracks") + "  " + info["trackCount"].toString());
+            for (const auto& track : *info["tracks"].getArray())
+                lines.add(track["id"].toString() + "   " + track["status"].toString() + "   " + track["role"].toString());
+            lines.add(TRANS("Active note gates") + "  " + info["gateCount"].toString() + "    MIDI  " + info["midiCount"].toString());
+            for (const auto& gate : *info["gates"].getArray())
+                lines.add(gate["track"].toString() + " / " + gate["clip"].toString() + " / " + gate["id"].toString()
+                    + "    " + gate["on"].toString() + " - " + gate["off"].toString()
+                    + (bool(gate["conditional"]) ? "   " + TRANS("Conditional") : juce::String{}));
+            const auto omitted = int(info["trackCount"]) - info["tracks"].size() + int(info["gateCount"]) - info["gates"].size();
+            if (omitted > 0) lines.add(TRANS("Additional rows") + "  " + juce::String(omitted));
+        }
+    }
+    auto* detail = new juce::AlertWindow(caption, {}, juce::MessageBoxIconType::NoIcon, &parent);
+    detail->addTextBlock(lines.joinIntoString("\n"));
+    detail->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    detail->enterModalState(true, nullptr, true);
+}
+
+void reviewSavedComp(AudioWindow dialog, AudioWindow owner, std::shared_ptr<SdkCopyEdits> edits,
+                     const juce::Result& status, juce::var review) {
+    const auto* refs = review["references"].getArray();
+    const bool hasRenders = refs && !refs->isEmpty();
+    const bool retire = hasRenders && bool(review["canRetire"]);
+    const bool blocked = status.failed() || bool(review["requiresReview"]) || (hasRenders && !retire);
+    const auto name = [](const juce::var& v) { return v.isVoid() ? TRANS("No active comp") : v.toString(); };
+    auto* confirm = new juce::AlertWindow(TRANS("Review saved comp"), {}, juce::MessageBoxIconType::NoIcon, dialog.getComponent());
+    juce::StringArray lines;
+    if (status.failed()) lines.add(status.getErrorMessage());
+    else {
+        lines.add(review["group"].toString() + "   " + name(review["previous"]) + "  ->  " + name(review["comp"]));
+        if (bool(review["requiresReview"])) lines.add(TRANS("Additional package dependencies require review before this selection can be saved."));
+    }
+    if (hasRenders) {
+        lines.add(TRANS("Affected renders (render / region / location)"));
+        for (const auto& ref : *refs)
+            lines.add(ref["render"].toString() + " / " + ref["region"].toString() + " / " + ref["pointer"].toString());
+        if (!retire) lines.add(TRANS("This package version retains referenced renders and cannot save this change."));
+        else if (!blocked) lines.add(TRANS("Retirement removes the listed renders and eligible inactive outputs or comps. The copy keeps the preceding package in its history."));
+    }
+    confirm->addTextBlock(lines.joinIntoString("\n"));
+    if (!blocked) confirm->addButton(retire ? TRANS("Retire listed renders in copy") : TRANS("Use in project copy"), 1);
+    confirm->addButton(blocked ? TRANS("Close") : TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    confirm->enterModalState(true, juce::ModalCallbackFunction::create([dialog, owner, edits, review, retire](int ok) mutable {
+        if (!dialog || !owner || ok != 1) return;
+        for (int i = edits->audioComps.size(); --i >= 0;)
+            if (edits->audioComps.getReference(i)["group"] == review["group"]) edits->audioComps.remove(i);
+        if (review["previous"] != review["comp"]) {
+            review.getDynamicObject()->setProperty("retire", retire);
+            edits->audioComps.add(review);
+        }
+        owner->setMessage(owner->getProperties()["scoreOverview"].toString() + "\n"
+            + TRANS("Pending comp selections for Save project copy") + "  " + juce::String(edits->audioComps.size()));
+        dialog->exitModalState(0);
+    }), true);
+}
+}
+
+void showSdkAudioReport(juce::AlertWindow& overview, const juce::String& report, const SdkScoreInspection& inspected,
+                        juce::Array<juce::var> groups, std::shared_ptr<SdkCopyEdits> edits, SdkAudioInspector inspect) {
+    AudioWindow owner(&overview);
+    AudioWindow dialog(new juce::AlertWindow(TRANS("Audio model"), {}, juce::MessageBoxIconType::NoIcon, &overview));
+    dialog->addTextBlock(report);
+    if (inspected.score) {
+        juce::StringArray labels;
+        std::vector<std::pair<juce::String, juce::String>> visits;
+        for (const auto& plan : inspected.score->performancePlans)
+            for (const auto& visit : plan.visits) {
+                if (plan.id.find('\0') != std::string::npos || visit.id.find('\0') != std::string::npos) continue;
+                visits.emplace_back(juce::String(plan.id), juce::String(visit.id));
+                labels.add(visits.back().first + " / " + visits.back().second);
+            }
+        if (!visits.empty()) {
+            dialog->addComboBox("visit", labels, TRANS("Performance plan / visit"));
+            dialog->getComboBoxComponent("visit")->setSelectedItemIndex(0, juce::dontSendNotification);
+            dialog->addTextEditor("visitTick", {}, TRANS("Visit tick (blank for whole visit)"));
+            const auto label = TRANS("Inspect saved playback");
+            dialog->addButton(label, 2);
+            dialog->getButton(label)->onClick = [dialog, visits = std::move(visits), inspect, label] {
+                const auto index = dialog->getComboBoxComponent("visit")->getSelectedItemIndex();
+                if (!juce::isPositiveAndBelow(index, int(visits.size()))) return;
+                const auto [plan, visit] = visits[size_t(index)];
+                dialog->getButton(label)->setEnabled(false);
+                const auto tick = dialog->getTextEditorContents("visitTick").trim();
+                inspect(SdkAudioQuery::visit, plan, juce::Array<juce::var>{visit, tick}, [dialog, label, caption = plan + " / " + visit](juce::Result status, juce::var info) {
+                    if (!dialog) return;
+                    dialog->getButton(label)->setEnabled(true);
+                    showVisitDetail(*dialog.getComponent(), caption, status, info);
+                });
+            };
+        }
+    }
+    if (!groups.isEmpty()) {
+        const auto editButton = TRANS("Select comp for project copy...");
+        dialog->addButton(editButton, 1);
+        dialog->getButton(editButton)->onClick = [dialog, owner, groups = std::move(groups), edits, inspect, editButton] {
+            juce::PopupMenu menu;
+            struct Choice { juce::String group; juce::var comp; };
+            std::vector<Choice> choices;
+            for (const auto& group : groups) {
+                const auto id = group["group"].toString();
+                auto selected = group["active"];
+                for (const auto& pending : edits->audioComps)
+                    if (pending["group"].toString() == id) selected = pending["comp"];
+                juce::PopupMenu options;
+                const auto add = [&](juce::var comp) {
+                    choices.push_back({id, comp});
+                    options.addItem(int(choices.size()), comp.isVoid() ? TRANS("No active comp") : comp.toString(),
+                                    true, selected == comp);
+                };
+                add({});
+                if (const auto* available = group["choices"].getArray()) for (const auto& comp : *available) add(comp);
+                menu.addSubMenu(id, options);
+            }
+            menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(dialog->getButton(editButton)),
+                [dialog, owner, edits, inspect, editButton, choices = std::move(choices)](int index) {
+                    if (!dialog || !owner || index < 1 || size_t(index) > choices.size()) return;
+                    dialog->getButton(editButton)->setEnabled(false);
+                    const auto& choice = choices[size_t(index - 1)];
+                    inspect(SdkAudioQuery::savedComp, choice.group, choice.comp, [dialog, owner, edits, editButton](juce::Result status, juce::var review) {
+                        if (!dialog || !owner) return;
+                        dialog->getButton(editButton)->setEnabled(true);
+                        reviewSavedComp(dialog, owner, edits, status, review);
+                    });
+                });
+        };
+    }
+    dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    dialog->enterModalState(true, nullptr, true);
+}
 }
