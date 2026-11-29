@@ -34,19 +34,23 @@ Studio uses draft VST3 discovery and shared proposals for scale, velocity and no
 
 Note Splitter proposal validation now runs in the desktop app without installing Node or Python. Studio checks the captured project, take and selection, and commits the staged notes as one undoable edit. Older tool/host combinations and generated previews beyond the draft's 65,536-byte single-proposal limit use Studio's deterministic settings path. An invalid submitted proposal fails the edit.
 
-Before committing a validated proposal, Studio reserves the additional note IDs and calls `stageDraftNoteSplits` against the captured edit revision. Studio checks those IDs against every stored track before it inserts the duplicates. The SDK's standalone and package writers target direct notes in Core 5.4.0 and selected 6.0 formats. Studio's editable projects currently go up to Core 5.2.0. The copy editor now maps direct clip notes by their original IDs. Editing an explicitly chosen take or comp output and saving note splits or scale additions into these newer files remain open. The browser and the bundled Note Split use the shared `IToolProposal` transport. Older hosts and devices can use the revision-1 Note Split interface. [Upstream transaction APIs at the reviewed revision](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/090659e4fb05beaba04ac0470528125c990bcffb/sdk/API_REFERENCE.md)
+Before applying a Note Split in the arrangement, Studio reserves the additional note IDs and calls `stageDraftNoteSplits` against the captured edit revision. It checks those IDs against every stored track before inserting the new notes. The browser and the bundled tool exchange the proposal through `IToolProposal`. Older hosts and devices can use the revision-1 Note Split interface. [Upstream transaction APIs at the reviewed revision](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/090659e4fb05beaba04ac0470528125c990bcffb/sdk/API_REFERENCE.md)
 
-The remaining copy-editor connections have public SDK entry points:
+The copy editor uses the following public SDK operations. The full arrangement editor and its undo history still support files through Core 5.2.
 
-| User action | Public SDK operation | Studio work still needed |
+| User action | Public SDK operation | Studio selection and persistence |
 | --- | --- | --- |
-| Adjust an explicitly selected comp output | `resolve_draft_core_comp_output_notes` and `write_ostfp_comp_output_velocities` | Present the take group and comp IDs and distinguish the materialized output from linked source notes. |
-| Save a Note Split tool proposal into a newer file | `write_draft_core_note_splits` and `write_ostfp_note_splits` | Pass the reviewed strokes from the tool, the original note IDs and the IDs reserved for the new notes from the copy editor. |
-| Save Scale Editor additions into a newer file | `write_draft_core_scale_additions` and `write_ostfp_scale_additions` | Share the selected tick range and reviewed scale proposal with the copy editor. |
+| Adjust an explicitly selected comp output | `resolve_draft_core_comp_output_notes`, `write_draft_core_comp_output_velocities` and `write_ostfp_comp_output_velocities` | The owner selector lists source takes and comp outputs, including inactive comps. The worker checks the group, clip and note identity before writing. |
+| Save a Note Split tool proposal into a newer file | `write_draft_core_note_splits` and `write_ostfp_note_splits` | The host requests a proposal from the installed Note Split VST3 for a selected direct note, displays its strokes and retains their new IDs across save retries. |
+| Save Scale Editor additions into a newer file | `write_draft_core_scale_additions` and `write_ostfp_scale_additions` | The host uses the selected clip’s score-tick interval and authored harmony to request additions from the Scale Editor VST3. The worker commits the accepted proposal and reopens the result. |
+
+One remaining integration point is section- or chord-wide velocity editing in the newer-file timeline. The public `resolve_draft_velocity_target_range` can resolve the authored span for a selected section or chord ID in 5.4 and the 6.0 candidate. The current timeline accepts a selected note. The ordinary arrangement editor also needs a version-preserving editable document and undo path before it can adopt either version.
 
 The embedded modules contain the pinned SDK's discovery, negotiation, scale, velocity, split and Core title-edit functions, including their JSON checks and diagnostics. To reproduce both modules, use a checkout of the official SDK with its TypeScript 5.9.3 development dependency installed. Run `node tools/generate_sdk_proposals.mjs ../Open-Song-Timeline-Format --check` from Studio. Normal Studio builds use the checked-in output. The shared proposal fixture, both generated modules and the Python SDK archive are covered by the pin check.
 
 ## Reviewing a change
+
+Run `python tests/sdk_copy_tools.py <Studio-executable> <StudioEffects-directory>` to exercise the installed VST3s, the take selector and the saved copies across Core 5.4 / OSTFP 1.4 and candidate Core 6 / OSTFP 2. On supported GUI builds with Python configured this is also the `ostf_studio_sdk_copy_tools` CTest.
 
 With Python 3.11+ detected at configure time, run `ctest --test-dir <gui-build> -C Release -R "^ostf_studio_sdk_writer$" --output-on-failure`. For an existing build configured without Python, run `ostf_studio_ostfp_tests --sdk-writer <absolute-Studio-checkout> <absolute-python-executable>`. This covers unchanged copies, edited standalone and packaged scores, preserved embedded assets and destinations protected after a rejected edit.
 

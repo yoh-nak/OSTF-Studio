@@ -3,6 +3,7 @@
 #include "ui/MotifSession.h"
 #include "ui/ScaleProposal.h"
 #include "ui/NoteSplitProposal.h"
+#include "ui/SdkCopyTool.h"
 #include "plugins/tools/PhraseDynamics.h"
 #include "plugins/tools/TrackTool.h"
 #include <pluginterfaces/vst/ivstcomponent.h>
@@ -11,6 +12,39 @@ namespace {
 juce::String classKey(const juce::PluginDescription& type) {
     return type.pluginFormatName + "|" + type.manufacturerName + "|" + juce::String::toHexString(type.uniqueId);
 }
+}
+juce::Result ostfstudio::readSdkCopyTool(juce::AudioPluginFormatManager& formats, const juce::PluginDescription& type,
+        const SdkScoreInspection& inspection, SdkCopyProposal& edit, juce::String& preview) {
+    juce::String error;
+    auto plugin = formats.createPluginInstance(type, 44100, 512, error);
+    auto* client = plugin ? plugin->getVST3Client() : nullptr;
+    auto* component = client ? client->getIComponentPtr() : nullptr;
+    if (!component) return juce::Result::fail(error.isEmpty() ? TRANS("Unsupported OSTF tool contract.") : error);
+    if (edit.kind == SdkCopyProposal::split) {
+        const auto note = tools::toolObject({{"id", edit.note}, {"start", edit.start}, {"end", edit.end}});
+        const auto snapshot = tools::toolObject({{"notes", juce::Array<juce::var>{note}}});
+        juce::var request;
+        if (auto r = sdktool::prepareNoteSplit(*component, snapshot, request, preview); r.failed()) return r;
+        edit.wire = request["proposal"].toString();
+        const auto groups = juce::JSON::parse(edit.wire);
+        for (int i = 1; i < groups[0]["strokes"].size(); ++i)
+            edit.newNoteIds.add("split-" + juce::Uuid().toString());
+    } else {
+        std::string wire;
+        juce::Array<juce::var> rows;
+        if (auto r = scaleproposal::read(*component, inspection.harmonyContext, {edit.start, edit.end}, 0, wire, rows); r.failed()) return r;
+        edit.wire = juce::String::fromUTF8(wire.data(), int(wire.size()));
+        juce::StringArray lines;
+        for (const auto& row : rows) {
+            const auto tonic = row["tonic"];
+            const int alter = tonic["alter"];
+            lines.add(row["start"].toString() + " - " + juce::String(juce::int64(row["start"]) + juce::int64(row["duration"]))
+                + "   " + tonic["step"].toString() + juce::String::repeatedString(alter < 0 ? "b" : "#", std::abs(alter))
+                + "   " + juce::JSON::toString(row["intervals"], true));
+        }
+        preview = lines.joinIntoString("\n");
+    }
+    return juce::Result::ok();
 }
 void MainComponent::showSdkToolMenu(const juce::PluginDescription& type) {
     if (!canEditTracks() || recordTrack_) return;

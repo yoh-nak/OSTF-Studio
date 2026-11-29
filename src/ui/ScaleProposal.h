@@ -50,7 +50,7 @@ inline juce::Result read(Steinberg::FUnknown& component, const juce::var& score,
     const auto compact = juce::JSON::FormatOptions{}.withSpacing(juce::JSON::Spacing::none);
     const auto status = sdktool::requestProposal(component, "edit-scale", "harmony-range",
         juce::JSON::toString(context, compact).toStdString(), bytes, sdk::readScaleProposal);
-    if (status == Steinberg::kResultFalse) return juce::Result::fail(TRANS("No unassigned chord range in this bar."));
+    if (status == Steinberg::kResultFalse) return juce::Result::fail(TRANS("No unassigned chord range in this selection."));
     if (status != Steinberg::kResultOk) return juce::Result::fail(TRANS("The scale tool could not read this harmony range."));
     const auto rows = sdktool::stageScaleAdditions(bytes, range, score["harmony"]["scales"], revision, revision);
     if (!rows.isArray()) return juce::Result::fail(TRANS("Invalid or conflicting scale proposal."));

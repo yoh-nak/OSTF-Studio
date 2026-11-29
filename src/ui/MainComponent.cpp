@@ -6,6 +6,7 @@
 #include "plugins/HardwarePanel.h"
 #include "ui/DawProject.h"
 #include "ui/SdkTimelineView.h"
+#include "ui/SdkCopyTool.h"
 #include "ui/InstrumentProgramWatch.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/ExternalAudioEdit.h"
@@ -3610,13 +3611,21 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 safe->loadingOverlay_.dismiss();
                 const auto title = TRANS("Score overview");
                 safe->statusLabel_.setText(title + " / " + filename, juce::dontSendNotification);
-                auto edits = std::make_shared<std::vector<ostfstudio::SdkVelocityEdit>>();
-                auto dialog = ostfstudio::makeSdkOverviewWindow(title, overview, *safe.getComponent(), edits);
-                dialog->getProperties().set("scoreOverview", overview.description);
+                auto edits = std::make_shared<ostfstudio::SdkCopyEdits>();
+                auto inspected = std::make_shared<const ostfstudio::SdkScoreInspection>(std::move(overview));
+                auto dialog = ostfstudio::makeSdkOverviewWindow(title, *inspected, *safe.getComponent(), edits,
+                    [safe, inspected](ostfstudio::SdkCopyProposal& edit, juce::String& preview) {
+                        const auto name = edit.kind == ostfstudio::SdkCopyProposal::split ? "OSTF Note Split" : "OSTF Scale Editor";
+                        if (safe) for (const auto& type : safe->ensurePluginBrowser().types()) {
+                            if (type.pluginFormatName == "VST3" && type.name == name && type.manufacturerName == "OSTF Studio")
+                                return ostfstudio::readSdkCopyTool(safe->pluginFormats_, type, *inspected, edit, preview);
+                        }
+                        return juce::Result::fail(TRANS("Scan this tool in the plug-in browser") + ": " + name);
+                    });
+                dialog->getProperties().set("scoreOverview", inspected->description);
                 const auto folder = sourceFolder == juce::File{} ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory) : sourceFolder;
                 const auto sourceFile = folder.getChildFile(filename);
                 const auto suggested = sourceFile.withFileExtension("ostf").getNonexistentSibling();
-                auto inspected = std::make_shared<const ostfstudio::SdkScoreInspection>(std::move(overview));
                 dialog->addTextEditor("copyTitle", ostfstudio::sdkScoreTitle(*inspected), TRANS("Song title for score copy"));
                 dialog->addButton(TRANS("Save score copy..."), 3);
                 if (!plainScore) dialog->addButton(TRANS("Save project copy..."), 4);
@@ -3664,7 +3673,8 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                             safe->chooseExtraction(copy, package ? TRANS("Save project copy...") : TRANS("Save score copy..."),
                                 package ? TRANS("Saved project copy") : TRANS("Saved score copy"),
                                 [inspected, sourceFile, newTitle, package, runtime, changes](const juce::File& file) {
-                                    return ostfstudio::saveSdkEditedCopy(file, sourceFile, *inspected, newTitle, changes, package, runtime);
+                                    return ostfstudio::saveSdkEditedCopy(file, sourceFile, *inspected, newTitle, changes.velocities,
+                                                                       package, runtime, changes.proposals);
                                 }, owner);
                         };
                         if (!python.existsAsFile() && (!edits->empty() || (package && newTitle != ostfstudio::sdkScoreTitle(*inspected)))) {

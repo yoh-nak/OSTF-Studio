@@ -376,6 +376,12 @@ if (OSTF_STUDIO_BUILD_GUI)
         add_test(NAME ostf_scale_host_resize COMMAND OSTFStudio --plugin-focus-smoke
             "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>/OSTF Scale Editor.vst3")
         set_tests_properties(ostf_scale_host_resize PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
+        if(Python3_Interpreter_FOUND AND Python3_VERSION VERSION_GREATER_EQUAL "3.11")
+            add_test(NAME ostf_studio_sdk_copy_tools COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/sdk_copy_tools.py" "$<TARGET_FILE:OSTFStudio>"
+                "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>")
+            set_tests_properties(ostf_studio_sdk_copy_tools PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+        endif()
         add_test(NAME ostf_studio_track_tools COMMAND OSTFStudio --plugin-focus-smoke
             "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>/OSTF Velocity Shaper.vst3")
         set_tests_properties(ostf_studio_track_tools PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)

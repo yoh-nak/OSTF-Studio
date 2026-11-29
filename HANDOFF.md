@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Take and comp velocities, Note Split and Scale Editor in saved copies
+
+On `codex/ostf-tools-design`, the 5.4 and candidate 6.0 copy editor now offers the three operations identified in the previous handoff. Select a take group’s source take or materialized comp output before setting note velocities. The output path calls the public comp resolver and writer with the group and comp IDs. Choosing an inactive comp leaves its adoption and links intact. A source clip with conflicting ownership is ineligible for a take-only velocity write.
+
+For direct notes, the copy editor requests a reviewed Note Split from the installed VST3. Scale Editor receives the selected clip’s absolute tick range and its harmony context. The worker writes accepted proposals using the pinned public standalone or OSTFP APIs. Split-generated notes retain the IDs reserved at preview across save retries. Unsupported companions and references can make an individual file ineligible. Complete the workflow through File → Open → Clip and note timeline, then save a separate score or project.
+
+The official default branch and its status, registry, 5.4 release materials and SDK source were reviewed. The existing SDK pin is sufficient for these operations. The full arrangement editor still works through Core 5.2. Broader editing and undo for 5.4/6.0 in that editor are outstanding. [SDK coverage and test commands](third_party/ostf-sdk/README.md)
+
+Windows x64 Release built the standalone app and the Studio VST3. The actual Note Split and Scale Editor VST3s and the source-take/comp edits passed all eight combinations of operation, score version and file type. The tests reopened the copies and checked the remaining score fields and package members. A rejected split on a lyric-bearing score, ambiguous source ownership and a wrong comp selection preserved the existing destination. All 15 targeted CTests and the separate writer regression passed. The SDK pin matched 22 upstream files and three generated artifacts. The illustrated manual shows the rebuilt timeline. macOS, CI, commercial DAW playback and distribution packaging were unverified for this change.
+
 ## 2026-11-29 — SDK project copies and clip velocities
 
 On `codex/ostf-tools-design`, File → Open keeps the verified original archive for OSTFP 1.4 and candidate 2.0. **Save project copy…** can retain the archive exactly or save a changed song title and direct-note velocities. **Clip and note timeline** stages notes from multiple clips using the original track, clip and note IDs. Restoring a pending velocity also restores an inherited value. Save, cancellation and a declined write leave the overview open, so the same edits can be saved as a standalone score. A title change or edited notes do not rename the manifest's project title.

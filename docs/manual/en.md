@@ -10,6 +10,10 @@ Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or i
 
 To make a titled copy, enter the new name in **Song title for score copy**, choose **Save score copy…**, and select a different .ostf file. Open the copy to check its new title. This also works on the score inside a package. Select **Save project copy…** to keep supported production documents and assets together in an OSTFP. An unchanged package copy preserves the original archive byte for byte. Some companions require separate review. If the SDK declines the edit, the overview displays its reason and keeps your pending changes.
 
+On tracks with takes, choose the **Take** or **Comp output** above the event list before changing a velocity. Editing an inactive comp preserves the active comp selection and its linked source notes.
+
+On a direct clip, select a note and choose **Preview note split…** to review the stroke intervals and velocities. **Suggest scales for this clip…** uses the chords in the selected row’s clip. Select **Use in saved copy**, then close the timeline and save the score or project copy. Both operations require their corresponding VST3 and Python 3.11 or later. If Studio cannot locate the tool, scan it in the plug-in browser.
+
 For note dynamics, open **Clip and note timeline**, select a note, set a value from 1 to 127 and click **Set note velocity**. Repeat for other clips or tracks. **Restore note velocity** removes the pending edit for that note, including one whose original velocity was inherited. Close the timeline and save a score or project copy. Studio uses the original track, clip and note IDs. Python 3.11 or later is required for velocity writes and changed project copies. Studio bundles the SDK. If Studio cannot find Python on PATH, it asks you to choose the interpreter on the first write that needs it. You can change it later under **Settings → SDK writer Python…**.
 
 For an OSTFP 1.4.0 package with a 5.4.0 score, or an OSTFP 2.0.0 candidate with a 6.0.0 score, choose **Extract score…** to save the exact score bytes verified against the package manifest. Standalone scores up to 4 MiB reopen in the same overview.

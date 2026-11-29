@@ -92,6 +92,14 @@ SdkScoreInspection inspectScore(const ostf::ByteSequence& bytes) {
     result.score = std::make_shared<const ostf::OstfScoreOverview>(ostf::inspectOstfScoreOverview(bytes));
     result.description = describe(*result.score);
     result.scoreBytes = bytes.copyBytes();
+    // Project the additional fields on the same worker that reads the score.
+    const auto data = juce::JSON::parse(juce::String::fromUTF8(reinterpret_cast<const char*>(result.scoreBytes.data()),
+                                                               int(result.scoreBytes.size())));
+    auto harmony = std::make_unique<juce::DynamicObject>();
+    harmony->setProperty("ppq", data["ppq"]);
+    harmony->setProperty("harmony", data["harmony"]);
+    result.harmonyContext = juce::var(harmony.release());
+    result.takeGroups = data["takeGroups"];
     return result;
 }
 }
@@ -250,15 +258,16 @@ function editScoreTitle(text, version, title, budget, keepTitle) {
 
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
         const SdkScoreInspection& inspected, const juce::String& title, const std::vector<SdkVelocityEdit>& velocities,
-        bool savePackage, const juce::File& python) {
-    if (!savePackage && velocities.empty()) return saveRetitledScore(destination, original, inspected, title);
+        bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals) {
+    const bool hasEdits = !velocities.empty() || !proposals.empty();
+    if (!savePackage && !hasEdits) return saveRetitledScore(destination, original, inspected, title);
     if (auto status = checkCopyDestination(destination, original); status.failed()) return status;
     const auto extension = savePackage ? "ostfp" : "ostf";
     if (!destination.hasFileExtension(extension))
         return juce::Result::fail(TRANS("Choose a .") + juce::String(extension) + TRANS(" filename"));
     if (!inspected.score || (savePackage && !inspected.package)) return juce::Result::fail("SDK.INVALID_STRUCTURE");
     const auto sameTitle = title == sdkScoreTitle(inspected);
-    if (savePackage && sameTitle && velocities.empty())
+    if (savePackage && sameTitle && !hasEdits)
         return writeExtractedFile(destination, inspected.package->original.copyBytes());
 
     const auto needPython = TRANS("Select Python 3.11 or later in Settings > SDK writer Python.");
@@ -294,9 +303,26 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
         row->setProperty("note", juce::String(edit.noteId));
         row->setProperty("before", edit.before ? juce::var(*edit.before) : juce::var{});
         row->setProperty("after", edit.after);
+        row->setProperty("group", edit.group);
+        row->setProperty("take", edit.take);
+        row->setProperty("comp", edit.comp);
         changes.add(juce::var(row.release()));
     }
     request->setProperty("velocities", changes);
+    juce::Array<juce::var> tools;
+    for (const auto& proposal : proposals) {
+        auto row = std::make_unique<juce::DynamicObject>();
+        row->setProperty("operation", proposal.kind == SdkCopyProposal::split ? "split-notes" : "edit-scale");
+        row->setProperty("track", proposal.track);
+        row->setProperty("clip", proposal.clip);
+        row->setProperty("note", proposal.note);
+        row->setProperty("start", proposal.start);
+        row->setProperty("end", proposal.end);
+        row->setProperty("wire", proposal.wire);
+        row->setProperty("newIds", proposal.newNoteIds);
+        tools.add(juce::var(row.release()));
+    }
+    request->setProperty("proposals", tools);
     if (!dir.getChildFile("request.json").replaceWithText(juce::JSON::toString(juce::var(request.release()))))
         return juce::Result::fail(TRANS("Could not prepare the SDK writer."));
     juce::ChildProcess worker;

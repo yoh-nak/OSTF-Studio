@@ -410,6 +410,8 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
 
 void PluginBrowser::registerBundledPlugins() {
     registerBundledVst3(plugins_, "OSTF GM Sound Module.vst3");
+    for (auto* bundle : {"OSTF Note Split.vst3", "OSTF Scale Editor.vst3"})
+        registerBundledVst3(plugins_, bundle);
     for (const auto& instrument : ostfstudio::stockInstruments) registerBundledVst3(plugins_, juce::String(instrument.name) + ".vst3");
     for (const auto& fx : ostfstudio::stockEffects) registerBundledVst3(plugins_, juce::String(fx.name) + ".vst3");
     catalog_ = pluginCatalog(plugins_.getTypes(),

@@ -10,8 +10,12 @@ def main():
         raise ValueError("Python 3.11+ required")
     sys.path.insert(0, str(folder / "sdk.zip"))
     from ostf_sdk import (ByteSequence, DraftClipVelocityEdit, DraftVelocityChange, OstfpLimits,
+                          inspect_native_ostfp_candidate, inspect_ostfp, resolve_draft_core_comp_output_notes,
                           replace_candidate_core_title, replace_candidate_score_title, replace_core_title,
-                          replace_ostfp_score_title, write_draft_core_velocity_batch, write_ostfp_velocity_batch)
+                          replace_ostfp_score_title, write_draft_core_velocity_batch, write_ostfp_velocity_batch,
+                          write_draft_core_comp_output_velocities, write_ostfp_comp_output_velocities,
+                          write_draft_core_note_splits, write_ostfp_note_splits,
+                          write_draft_core_scale_additions, write_ostfp_scale_additions)
     request = json.loads((folder / "request.json").read_bytes())
     limits = OstfpLimits(max_archive_bytes=64 << 20, max_members=1024, max_expanded_bytes=128 << 20)
     packaged = request["package"]
@@ -31,9 +35,40 @@ def main():
             replace = replace_candidate_core_title if candidate else replace_core_title
             output = replace(original.copy_bytes(), original.identify(), title, budget)
     groups = {}
+    comps = {}
+    edited_notes = set()
+    owners = {}
+    if request["velocities"]:
+        if packaged:
+            inspect = inspect_native_ostfp_candidate if candidate else inspect_ostfp
+            core = inspect(original.copy_bytes(), limits).score.original.copy_bytes()
+        else:
+            core = original.copy_bytes()
+        for group in json.loads(core).get("takeGroups", []):
+            for field, clips in (("takes", "clipIds"), ("comps", "outputClipIds")):
+                for owner in group.get(field, []):
+                    for clip in owner.get(clips, []):
+                        key = (group["trackId"], clip)
+                        owners.setdefault(key, []).append((group["id"], field, owner["id"]))
     for note in request["velocities"]:
-        changes = groups.setdefault((note["track"], note["clip"]), [])
-        changes.append(DraftVelocityChange(note["note"], note["before"], note["after"]))
+        key = (note["track"], note["clip"])
+        target = (*key, note["note"])
+        if target in edited_notes:
+            raise ValueError("Duplicate velocity edit for the same note")
+        edited_notes.add(target)
+        take, comp = note.get("take"), note.get("comp")
+        if key in owners or take or comp or note.get("group"):
+            owner = (note.get("group"), "comps" if comp else "takes", comp or take)
+            candidates = owners.get(key, [])
+            if bool(take) == bool(comp) or candidates.count(owner) != 1:
+                raise ValueError("Select the take or comp that owns this clip")
+            if take and len(candidates) != 1:
+                raise ValueError("The source clip belongs to more than one take or comp")
+        change = DraftVelocityChange(note["note"], note["before"], note["after"])
+        if comp:
+            comps.setdefault((note["group"], comp), []).append((key, change))
+        else:
+            groups.setdefault(key, []).append(change)
     if groups:
         edits = [DraftClipVelocityEdit(track, clip, [c.note_id for c in changes], changes)
                  for (track, clip), changes in groups.items()]
@@ -41,6 +76,35 @@ def main():
             output = write_ostfp_velocity_batch(output.copy_bytes(), output.identify(), limits, edits, candidate=candidate)
         else:
             output = write_draft_core_velocity_batch(output.copy_bytes(), output.identify(), budget, edits).output
+    for (group, comp), rows in comps.items():
+        changes = [change for _, change in rows]
+        ids = [change.note_id for change in changes]
+        located = resolve_draft_core_comp_output_notes(core, len(core), 100000, group, comp, ids)
+        if [(row["trackId"], row["clipId"]) for row in located] != [owner for owner, _ in rows]:
+            raise ValueError("Comp output no longer matches the selected clips")
+        args = (100000, group, comp, ids, changes)
+        if packaged:
+            output = write_ostfp_comp_output_velocities(output.copy_bytes(), output.identify(), limits, *args, candidate=candidate)
+        else:
+            output = write_draft_core_comp_output_velocities(output.copy_bytes(), output.identify(), budget, *args).output
+    for proposal in request.get("proposals", []):
+        wire = proposal["wire"].encode("utf-8")
+        if proposal["operation"] == "split-notes":
+            target = (proposal["track"], proposal["clip"], proposal["note"])
+            if target in edited_notes:
+                raise ValueError("A note cannot have both a pending split and another edit")
+            edited_notes.add(target)
+            args = (*target[:2], [target[2]], wire, proposal["newIds"])
+            pack_writer, core_writer = write_ostfp_note_splits, write_draft_core_note_splits
+        elif proposal["operation"] == "edit-scale":
+            args = (proposal["start"], proposal["end"], wire)
+            pack_writer, core_writer = write_ostfp_scale_additions, write_draft_core_scale_additions
+        else:
+            raise ValueError("Unknown tool proposal")
+        if packaged:
+            output = pack_writer(output.copy_bytes(), output.identify(), limits, *args, candidate=candidate)
+        else:
+            output = core_writer(output.copy_bytes(), output.identify(), budget, *args).output
     (folder / "output").write_bytes(output.copy_bytes())
 
 
