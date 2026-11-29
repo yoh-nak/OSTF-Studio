@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — SDK proposals from the plug-in browser
+
+Right-click a scanned VST3 in an editable project to request a scale for the selected or cursor bar, or velocity changes for the selected notes. Both use the official revision-1 interface. The existing global scale command and the Velocity Shaper/Velocity Range editors share the same host validation. The browser stages the actual changes before showing the confirmation. Changes to the note selection, active take or project invalidate a velocity preview. A single Undo restores the previous score.
+
+The upstream develop checkout reviewed at 3b43af22a8e6b10d25db5239e010ad1249bdf1c1 had no changes to the adopted C++ sources or interfaces relative to the Studio pin. All 21 pinned file hashes matched. The Windows external SDK probe and Python host also passed the Scale Editor proposal, package commit, reopen and byte-exact Undo check. The browser requires a VST3 class that JUCE can instantiate. Persistent tool editors, audition and take-specific operations continue to use Studio’s host interfaces. [SDK integration and checks](third_party/ostf-sdk/README.md)
+
+Windows x64 Release built the standalone and Studio VST3. All 16 targeted CTests passed after the build, including the project-open check that timed out during an earlier concurrent build. The track-tool test caught an assigned-instance mismatch. Using the rack’s existing class key now preserves its configured instance. A test provider exposing only the public SDK interfaces exercises both proposals, malformed payloads, selection changes and one-step Undo. Independent vendors’ modules, macOS and physical hardware were not tested. To repeat the host checks, run:
+
+~~~sh
+ctest --test-dir build-win-plugins -C Release -R "^(ostf_scale_.*|ostf_studio_(sdk_overview|52|track_tools|languages|piano_edits|plugin_focus|open_project|open_score))$" --output-on-failure
+~~~
+
 ## 2026-11-29 — Scale Editor through the official VST3 SDK
 
 On `codex/ostf-tools-design`, the global scale lane’s **Suggest scales for this bar…** command calls the packaged Scale Editor through the official revision-1 `edit-scale` proposal. The VST3 uses its existing chord-scale adviser. Studio checks the entire reply, asks the user to review the placements and commits them as a single timeline edit. Replacements, deletion, audition and track-specific scale directions still use the Studio bridge. The supported reader and writer versions are unchanged. [SDK integration and reproduction commands](third_party/ostf-sdk/README.md)

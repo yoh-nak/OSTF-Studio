@@ -12,29 +12,60 @@ juce::String classKey(const juce::PluginDescription& type) {
     return type.pluginFormatName + "|" + type.manufacturerName + "|" + juce::String::toHexString(type.uniqueId);
 }
 }
-void MainComponent::reviewScaleProposal(juce::Range<juce::int64> range) {
-    if (!canEditTracks() || recordTrack_ || range.isEmpty()) return;
+void MainComponent::showSdkToolMenu(const juce::PluginDescription& type) {
+    if (!canEditTracks() || recordTrack_) return;
+    const auto tick = selectedGlobal_ ? selectedGlobalTick_ : std::max<juce::int64>(0, cursorTick_);
+    const auto bar = project_->measureRange(tick).getIntersectionWith({0, project_->durationTicks});
+    const auto track = selectedTrack_;
+    juce::String owner;
+    if (track && *track < project_->sourceTrackCount()) owner = toolOwnerId(*track);
+    uint64_t revision = 0;
+    juce::PopupMenu menu;
+    menu.addSectionHeader(type.name);
+    menu.addItem(1, TRANS("Suggest scales for this bar..."), !bar.isEmpty());
+    menu.addItem(2, TRANS("Suggest velocities for selected notes..."), owner.isNotEmpty() && toolVelocity(owner, revision, {}) > 0);
+    menu.showMenuAsync(juce::PopupMenu::Options{}, [safe = juce::Component::SafePointer<MainComponent>(this),
+                       generation = projectGeneration_, type, track, owner, revision, bar](int choice) {
+        if (!choice || !safe || safe->projectGeneration_ != generation || !safe->canEditTracks() || safe->recordTrack_) return;
+        if (choice == 1) safe->reviewScaleProposal(bar, &type);
+        if (choice == 2 && track) {
+            uint64_t current = 0;
+            if (safe->selectedTrack_ == track && safe->toolVelocity(owner, current, {}) && current == revision)
+                safe->reviewSdkVelocity(*track, type);
+            else safe->statusLabel_.setText(TRANS("The target has changed. Preview again."), juce::dontSendNotification);
+        }
+    });
+}
+
+void MainComponent::withSdkTool(std::size_t track, const juce::PluginDescription* requested,
+                                const std::function<void(Steinberg::Vst::IComponent&)>& use) {
+    if (!canEditTracks() || recordTrack_ || (track != globalToolOwner && track >= trackControls_.size())) return;
     auto report = [this](const juce::String& message) { statusLabel_.setText(message, juce::dontSendNotification); };
     ToolSlot* assigned = nullptr;
-    for (auto& slot : globalTools_.toolSlots) {
-        if (slot->name == "OSTF Scale Editor") {
+    for (auto& slot : toolChain(track).toolSlots) {
+        if (requested ? slot->key == classKey(*requested) : slot->name == "OSTF Scale Editor") {
             assigned = slot.get();
             if (slot->enabled) break;
         }
     }
-    if (assigned && !assigned->enabled) { report(TRANS("Enable the global Scale Editor to request a proposal.")); return; }
+    if (assigned && !assigned->enabled) { report(TRANS("Enable this tool to request a proposal.")); return; }
     auto* plugin = assigned ? assigned->plugin.get() : nullptr;
     std::unique_ptr<juce::AudioPluginInstance> temporary;
     if (!plugin) {
         juce::String error;
-        for (const auto& type : ensurePluginBrowser().types()) {
-            if (type.pluginFormatName != "VST3" || type.name != "OSTF Scale Editor" || type.manufacturerName != "OSTF Studio" ||
-                (assigned && classKey(type) != assigned->key)) continue;
-            temporary = pluginFormats_.createPluginInstance(type, 44100, 512, error);
-            plugin = temporary.get();
+        if (!requested) for (const auto& type : ensurePluginBrowser().types()) {
+            if (type.pluginFormatName != "VST3" || type.name != "OSTF Scale Editor" ||
+                type.manufacturerName != "OSTF Studio" || (assigned && classKey(type) != assigned->key)) continue;
+            requested = &type;
             break;
         }
-        if (!plugin) { report(error.isNotEmpty() ? error : TRANS("Scan OSTF Scale Editor in the plug-in browser.")); return; }
+        if (requested) temporary = pluginFormats_.createPluginInstance(*requested, 44100, 512, error);
+        plugin = temporary.get();
+        if (!plugin) {
+            if (error.isEmpty()) error = requested ? TRANS("Could not load the selected VST3.") : TRANS("Scan OSTF Scale Editor in the plug-in browser.");
+            report(error);
+            return;
+        }
         if (assigned && assigned->state.isNotEmpty()) {
             juce::MemoryBlock state;
             if (state.fromBase64Encoding(assigned->state)) plugin->setStateInformation(state.getData(), int(state.getSize()));
@@ -43,10 +74,18 @@ void MainComponent::reviewScaleProposal(juce::Range<juce::int64> range) {
     auto* client = plugin->getVST3Client();
     auto* component = client ? client->getIComponentPtr() : nullptr;
     if (!component) { report(TRANS("Unsupported OSTF tool contract.")); return; }
+    use(*component);
+}
+
+void MainComponent::reviewScaleProposal(juce::Range<juce::int64> range, const juce::PluginDescription* requested) {
+    if (!range.isEmpty()) withSdkTool(globalToolOwner, requested, [this, range](auto& component) { showScaleProposal(component, range); });
+}
+
+void MainComponent::showScaleProposal(Steinberg::Vst::IComponent& component, juce::Range<juce::int64> range) {
     auto source = project_->sourceScore;
     juce::Array<juce::var> additions;
-    const auto result = ostfstudio::scaleproposal::read(*component, juce::JSON::parse(source.toString()), range, additions);
-    if (result.failed()) { report(result.getErrorMessage()); return; }
+    const auto result = ostfstudio::scaleproposal::read(component, juce::JSON::parse(source.toString()), range, additions);
+    if (result.failed()) { statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification); return; }
     juce::StringArray summary;
     for (const auto& row : additions) {
         const auto& tonic = row["tonic"];
@@ -132,25 +171,11 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     }
     auto* connection=static_cast<TrackTool*>(raw);
     const auto flags=connection->capabilities();
-    if (flags & motifNotes) {
-        std::string bytes;
-        bool usable=false;
-        if (draft::readToolDescription(*component,bytes)==Steinberg::kResultOk) {
-            const auto descriptor=juce::JSON::parse(juce::String::fromUTF8(bytes.data(),int(bytes.size())));
-            const auto* revisions=descriptor["revisions"].getArray();
-            const auto* ops=descriptor["operations"].getArray();
-            if (revisions && revisions->contains(1) && ops) for (const auto& op:*ops) {
-                const auto* features=op["requiredHostFeatures"].getArray();
-                if (op["operation"]==juce::String(motifOperation) && op["target"]=="note-selection" && features &&
-                    std::all_of(features->begin(),features->end(),[](const auto& f){return f=="edit-transaction" || f=="org.ostf.studio.section-tool";}))
-                    usable=true;
-            }
-        }
-        if (!usable) {
-            connection->release();
-            statusLabel_.setText(TRANS("Unsupported OSTF tool contract."),juce::dontSendNotification);
-            return;
-        }
+    if ((flags & motifNotes) && !ostfstudio::sdktool::supports(*component, juce::String(motifOperation), "note-selection",
+                                                              {"edit-transaction", "org.ostf.studio.section-tool"})) {
+        connection->release();
+        statusLabel_.setText(TRANS("Unsupported OSTF tool contract."), juce::dontSendNotification);
+        return;
     }
     if (global ? !(flags & globalScope) : project_->chordVoicingTrack==track ? !(flags & voicingScope) : audio ? !(flags & audioScope) :
         !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes|motifNotes|practiceNotes|patternTools)) || ((flags & (guitarNotes|motifNotes|transposeNotes|chordNotes|arpeggioNotes|legatoNotes)) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
@@ -249,67 +274,102 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     row.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
     openToolWindow(track,slot);
 }
-juce::var MainComponent::runVelocityProposal(const juce::String& owner, Steinberg::Vst::IComponent& component,const juce::var& request) {
+juce::Result MainComponent::prepareVelocityProposal(const juce::String& owner, Steinberg::FUnknown& component,
+                                                     VelocityEditProposal& proposal) {
+    using namespace ostfstudio;
     using namespace ostfstudio::tools;
-    auto error=[](juce::String message){return toolObject({{"error",message}});};
-    std::string descriptor;
-    if (draft::readToolDescription(component,descriptor)!=Steinberg::kResultOk)
-        return error(TRANS("Unsupported OSTF tool contract."));
-    const auto contract=juce::JSON::parse(juce::String::fromUTF8(descriptor.data(),int(descriptor.size())));
-    const auto* revisions=contract["revisions"].getArray();
-    const auto* operations=contract["operations"].getArray();
-    if (!revisions || !revisions->contains(1) || !operations ||
-        !std::any_of(operations->begin(),operations->end(),[](const auto& op) {
-            const auto* required=op["requiredHostFeatures"].getArray();
-            return op["operation"]=="edit-note-velocity" && op["target"]=="note-selection" && required &&
-                std::all_of(required->begin(),required->end(),[](const auto& f){return f=="edit-transaction";});
-        })) return error(TRANS("Unsupported OSTF tool contract."));
-    uint64_t revision=0;
-    if (!toolVelocity(owner,revision,{})) return error(TRANS("Select notes in the piano roll."));
-    std::map<juce::String,ostfstudio::PitchedNote> selected;
+    if (!sdktool::supports(component, "edit-note-velocity", "note-selection"))
+        return juce::Result::fail(TRANS("Unsupported OSTF tool contract."));
+    uint64_t revision = 0;
+    if (!toolVelocity(owner, revision, {})) return juce::Result::fail(TRANS("Select notes in the piano roll."));
+    std::map<juce::String, PitchedNote> selected;
     juce::Array<juce::var> input;
-    for (const auto& note:pianoGrid_.notes) {
+    for (const auto& note : pianoGrid_.notes) {
         if (!pianoGrid_.selection.contains(note.id) || !pianoGrid_.acceptsOnset(note.startTick)) continue;
-        selected.emplace(note.id,note);
-        input.add(toolObject({{"noteId",note.id},{"before",note.velocity ? juce::var(*note.velocity) : juce::var{}}}));
+        if (!selected.emplace(note.id, note).second) return juce::Result::fail(TRANS("The selection contains ambiguous note IDs."));
+        input.add(toolObject({{"noteId", note.id}, {"before", note.velocity ? juce::var(*note.velocity) : juce::var{}}}));
     }
     std::string bytes;
-    if (draft::readVelocityProposal(component,juce::JSON::toString(input,true).toStdString(),bytes)!=Steinberg::kResultOk)
-        return error(TRANS("Cannot read velocity proposal. Try a smaller selection."));
-    if (bytes.find(char(0))!=std::string::npos || !juce::CharPointer_UTF8::isValidString(bytes.data(),int(bytes.size())))
-        return error(TRANS("Invalid velocity proposal."));
-    const auto changes=juce::JSON::parse(juce::String::fromUTF8(bytes.data(),int(bytes.size())));
-    if (!changes.isArray()) return error(TRANS("Invalid velocity proposal."));
-    std::vector<ostfstudio::NoteEdit> edits;
-    for (const auto& row:*changes.getArray()) {
-        const auto* object=row.getDynamicObject();
-        if (!object || object->getProperties().size()!=3) return error(TRANS("Invalid velocity proposal."));
-        auto it=selected.find(row["noteId"].toString());
-        if (it==selected.end() || !row["noteId"].isString() || !row.hasProperty("before") ||
-            (it->second.velocity ? !row["before"].isInt() || int(row["before"])!=*it->second.velocity : !row["before"].isVoid()) ||
-            !row["after"].isInt() || int(row["after"])<1 || int(row["after"])>127) return error(TRANS("Invalid velocity proposal."));
-        auto note=it->second;
+    if (draft::readVelocityProposal(component, juce::JSON::toString(input, true).toStdString(), bytes) != Steinberg::kResultOk)
+        return juce::Result::fail(TRANS("Cannot read velocity proposal. Try a smaller selection."));
+    const auto changes = sdktool::parsePayload(bytes);
+    const auto invalid = [] { return juce::Result::fail(TRANS("Invalid velocity proposal.")); };
+    if (!changes.isArray()) return invalid();
+    VelocityEditProposal staged;
+    staged.revision = revision;
+    for (const auto& row : *changes.getArray()) {
+        const auto* object = row.getDynamicObject();
+        if (!object || object->getProperties().size() != 3 || !row["noteId"].isString() || !row.hasProperty("before") ||
+            !sdktool::integerIn(row["after"], 1, 127)) return invalid();
+        auto it = selected.find(row["noteId"].toString());
+        if (it == selected.end()) return invalid();
+        auto note = it->second;
         selected.erase(it);
-        if (note.velocity==int(row["after"])) continue;
-        note.velocity=int(row["after"]);
-        edits.push_back({ostfstudio::NoteEdit::change,std::move(note)});
-    }
-    const auto stamp=juce::String::toHexString(juce::int64(revision))+"-"+juce::String::toHexString(juce::String::fromUTF8(bytes.data(),int(bytes.size())).hashCode64());
-    if (request["action"]=="applyVelocityProposal") {
-        uint64_t current=0;
-        if (!toolVelocity(owner,current,{}) || current!=revision || request["stamp"].toString()!=stamp)
-            return error(TRANS("The target has changed. Preview again."));
-        if (!edits.empty()) {
-            const auto previous=historyRevision_;
-            const auto selection=pianoGrid_.selection;
-            applyNoteGesture(edits);
-            if (previous==historyRevision_) return error(TRANS("Invalid note edit."));
-            pianoGrid_.selection=selection;
-            if (pianoGrid_.selectionChanged) pianoGrid_.selectionChanged();
-            pianoGrid_.repaint();
+        if (note.velocity ? !sdktool::integerIn(row["before"], *note.velocity, *note.velocity) : !row["before"].isVoid())
+            return invalid();
+        const int after = int(row["after"]);
+        if (note.velocity == after) continue;
+        if (staged.examples.size() < 8) {
+            const auto before = note.velocity ? juce::String(*note.velocity) : TRANS("Inherited");
+            staged.examples.add(juce::MidiMessage::getMidiNoteName(note.pitch, true, true, 4) + "    " + before +
+                                juce::String::fromUTF8(" \xe2\x86\x92 ") + juce::String(after));
         }
+        note.velocity = after;
+        staged.edits.push_back({NoteEdit::change, std::move(note)});
     }
-    return toolObject({{"count",int(edits.size())},{"stamp",stamp}});
+    staged.stamp = juce::String::toHexString(juce::int64(revision)) + "-" +
+                   juce::String::toHexString(juce::String::fromUTF8(bytes.data(), int(bytes.size())).hashCode64());
+    proposal = std::move(staged);
+    return juce::Result::ok();
+}
+
+juce::Result MainComponent::commitVelocityProposal(const juce::String& owner, const VelocityEditProposal& proposal) {
+    uint64_t revision = 0;
+    if (!toolVelocity(owner, revision, {}) || revision != proposal.revision)
+        return juce::Result::fail(TRANS("The target has changed. Preview again."));
+    if (proposal.edits.empty()) return juce::Result::ok();
+    const auto previous = historyRevision_;
+    const auto selection = pianoGrid_.selection;
+    applyNoteGesture(proposal.edits);
+    if (previous == historyRevision_) return juce::Result::fail(TRANS("Invalid note edit."));
+    pianoGrid_.selection = selection;
+    if (pianoGrid_.selectionChanged) pianoGrid_.selectionChanged();
+    pianoGrid_.repaint();
+    return juce::Result::ok();
+}
+
+juce::var MainComponent::runVelocityProposal(const juce::String& owner, Steinberg::Vst::IComponent& component, const juce::var& request) {
+    using namespace ostfstudio::tools;
+    VelocityEditProposal proposal;
+    auto result = prepareVelocityProposal(owner, component, proposal);
+    if (result.wasOk() && request["action"] == "applyVelocityProposal") {
+        if (request["stamp"].toString() != proposal.stamp) result = juce::Result::fail(TRANS("The target has changed. Preview again."));
+        else result = commitVelocityProposal(owner, proposal);
+    }
+    if (result.failed()) return toolObject({{"error", result.getErrorMessage()}});
+    return toolObject({{"count", int(proposal.edits.size())}, {"stamp", proposal.stamp}});
+}
+
+void MainComponent::reviewSdkVelocity(std::size_t track, const juce::PluginDescription& type) {
+    const auto owner = toolOwnerId(track);
+    withSdkTool(track, &type, [this, owner](auto& component) {
+        VelocityEditProposal proposal;
+        const auto result = prepareVelocityProposal(owner, component, proposal);
+        if (result.failed() || proposal.edits.empty()) {
+            statusLabel_.setText(result.failed() ? result.getErrorMessage() : TRANS("No velocity changes for the selected notes."),
+                                 juce::dontSendNotification);
+            return;
+        }
+        juce::String summary = TRANS("Notes") + "  " + juce::String(int(proposal.edits.size())) + "\n\n" + proposal.examples.joinIntoString("\n");
+        if (int(proposal.edits.size()) > proposal.examples.size()) summary += "\n+" + juce::String(int(proposal.edits.size()) - proposal.examples.size());
+        juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS("Suggest velocities for selected notes..."),
+            summary, TRANS("Apply"), TRANS("Cancel"), this,
+            juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<MainComponent>(this), owner, proposal = std::move(proposal)](int accepted) {
+                if (!safe || !accepted) return;
+                const auto applied = safe->commitVelocityProposal(owner, proposal);
+                if (applied.failed()) safe->statusLabel_.setText(applied.getErrorMessage(), juce::dontSendNotification);
+            }));
+    });
 }
 
 int MainComponent::toolVelocity(const juce::String& trackId,uint64_t& revision,const std::function<int(double,int,int,int)>& map) {

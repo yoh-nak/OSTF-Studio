@@ -45,8 +45,17 @@ public:
     Item(juce::String label, juce::String id = {}, Kind category = Kind::all)
         : label_(std::move(label)), id_(std::move(id)), category_(category) {}
     bool mightContainSubItems() override { return id_.isEmpty(); }
+    std::function<void()> openMenu;
+    void itemClicked(const juce::MouseEvent& e) override {
+        if (e.mods.isPopupMenu() && openMenu) openMenu();
+        else juce::TreeViewItem::itemClicked(e);
+    }
     juce::String getUniqueName() const override { return id_.isEmpty() ? label_ : id_; }
-    juce::String getTooltip() override { return id_.isEmpty() ? label_ : label_ + " · " + kindLabel(category_); }
+    juce::String getTooltip() override {
+        if (id_.isEmpty()) return label_;
+        const auto description = label_ + " · " + kindLabel(category_);
+        return openMenu ? description + "\n" + TRANS("Right-click for OSTF SDK proposals.") : description;
+    }
     juce::var getDragSourceDescription() override {
         return id_.isEmpty() ? juce::var{} : juce::var("ostf-vst3:" + id_);
     }
@@ -438,8 +447,12 @@ void PluginBrowser::refreshTree() {
         for (const auto& plugin : types)
             if (displayManufacturer(plugin) == maker) matches.push_back(plugin);
         std::sort(matches.begin(), matches.end(), [](const auto& a, const auto& b) { return a.name.compareNatural(b.name) < 0; });
-        for (const auto& plugin : matches)
-            group->addSubItem(new Item(plugin.name, plugin.createIdentifierString(), browserCategory(plugin)));
+        for (const auto& plugin : matches) {
+            auto item = std::make_unique<Item>(plugin.name, plugin.createIdentifierString(), browserCategory(plugin));
+            if (plugin.pluginFormatName == "VST3")
+                item->openMenu = [this, plugin] { if (onToolMenu) onToolMenu(plugin); };
+            group->addSubItem(item.release());
+        }
         next->addSubItem(group.release());
     }
     tree_.setRootItem(next.get());

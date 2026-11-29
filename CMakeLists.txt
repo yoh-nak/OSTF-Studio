@@ -183,7 +183,7 @@ if (OSTF_STUDIO_BUILD_GUI)
     target_link_libraries(ostf_analysis_provider PRIVATE juce::juce_recommended_config_flags)
 
     set(ostf_sdk_dir "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ostf-sdk")
-    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp
+    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkToolJson.cpp
         ${ostf_sdk_dir}/src/ostfp_deflate_zlib.cpp ${ostf_sdk_dir}/src/ostfp_manifest_json.cpp
         ${ostf_sdk_dir}/src/ostfp_manifest_members.cpp ${ostf_sdk_dir}/src/ostfp_member_identity.cpp
         ${ostf_sdk_dir}/src/ostfp_read_only.cpp ${ostf_sdk_dir}/src/ostfp_stored_zip.cpp

@@ -102,6 +102,12 @@ In the Windows development build, open **wrench → OSTF Scale Editor** on a MID
 
 For a quick suggestion, right-click the **Scale** lane at the bar you want and choose **Suggest scales for this bar…**. Review the tonic, intervals and tick range for each placement, then choose **Apply**. A chord crossing the bar line contributes only the portion inside the bar. Existing scales are kept. Use **Undo** to remove all additions from that review in one step. If Studio cannot find the device, scan the installed Scale Editor VST3 in the plug-in browser.
 
+<a id="sdk-tools"></a>
+
+**Use another SDK tool.** In an editable project, select a bar on the global timeline or select notes in the current take’s piano roll. Right-click the scanned VST3 in the plug-in browser and choose **Suggest scales for this bar…** or **Suggest velocities for selected notes…**. With no global selection, the scale command uses the bar at the cursor. Studio checks whether the plug-in supports the requested operation. An assigned, enabled instance supplies its current settings. A device used directly from the browser starts with its defaults.
+
+The velocity review shows the changed-note count and up to eight before-and-after examples. Choose **Apply** to commit the reviewed changes together, or **Cancel** to keep the performance. If you change the selection or edit the song, request a fresh preview. One **Undo** restores the previous values.
+
 If you choose the DAW installer preset, also select **OSTF Scale Editor** under **Composition**.
 
 Choose the section in the header, then click **Play section**, or use **Play song** to start from the beginning. The header shows the sounding scale. A completely unassigned range plays suggested scales. A gap between saved assignments stays silent. In Public Alpha 2, to check the audio route, select the reference tone or an instrument in the header and play a test note.

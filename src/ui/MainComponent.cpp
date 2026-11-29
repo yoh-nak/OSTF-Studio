@@ -1978,6 +1978,7 @@ void MainComponent::chooseHardwareOutput(bool cue, juce::Component* anchor) {
 PluginBrowser& MainComponent::ensurePluginBrowser() {
     if (!pluginBrowser_) {
         pluginBrowser_ = std::make_unique<PluginBrowser>();
+        pluginBrowser_->onToolMenu = [this](const auto& type) { showSdkToolMenu(type); };
         pluginBrowser_->onTabChanged = [this](bool samples) {
             pluginBrowserButton_.setToggleState(!samples, juce::dontSendNotification);
             sampleBrowserButton_.setToggleState(samples, juce::dontSendNotification);

@@ -20,6 +20,38 @@
 #endif
 
 namespace {
+// Leave only the SDK's revision-1 interfaces visible to the Studio host.
+class PublicToolProbe final : public ostf::tools::vst3_draft::IToolDiscovery {
+public:
+    explicit PublicToolProbe(Steinberg::FUnknown& provider) : provider_(provider) {}
+    std::string declaration;
+    bool unexpectedQuery = false;
+    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID iid, void** out) override {
+        using namespace ostf::tools::vst3_draft;
+        if (!out) return Steinberg::kInvalidArgument;
+        *out = nullptr;
+        if (std::memcmp(iid, discovery_iid, sizeof(discovery_iid)) == 0 && !declaration.empty()) {
+            *out = static_cast<IToolDiscovery*>(this);
+            addRef();
+            return Steinberg::kResultOk;
+        }
+        if (std::memcmp(iid, discovery_iid, sizeof(discovery_iid)) == 0 ||
+            std::memcmp(iid, velocity_proposal_iid, sizeof(velocity_proposal_iid)) == 0 ||
+            std::memcmp(iid, scale_proposal_iid, sizeof(scale_proposal_iid)) == 0)
+            return provider_.queryInterface(iid, out);
+        unexpectedQuery = true;
+        return Steinberg::kNoInterface;
+    }
+    Steinberg::uint32 PLUGIN_API addRef() override { return ++references_; }
+    Steinberg::uint32 PLUGIN_API release() override { return --references_; }
+    Steinberg::tresult PLUGIN_API getToolDescription(char* data, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
+        return ostf::tools::vst3_draft::writeToolDescription(declaration, data, capacity, size);
+    }
+private:
+    Steinberg::FUnknown& provider_;
+    Steinberg::uint32 references_ = 1;
+};
+
 template <typename T>
 T* descendant(juce::Component& parent) {
     for (auto* child : parent.getChildren()) {
@@ -747,7 +779,15 @@ private:
         if (!component) return false;
         const scaleproposal::TickRange range(480, 1440);
         juce::Array<juce::var> rows;
-        const auto read = scaleproposal::read(*component, score, range, rows);
+        bool loaded = false;
+        const auto browserType = plugin.getPluginDescription();
+        studio.withSdkTool(MainComponent::globalToolOwner, &browserType, [&](auto& selected) {
+            loaded = sdktool::supports(selected, "edit-scale", "harmony-range");
+        });
+        if (!loaded) return false;
+        PublicToolProbe independent(*component);
+        const auto read = scaleproposal::read(independent, score, range, rows);
+        if (independent.unexpectedQuery) return false;
         if (read.failed()) { std::cerr << read.getErrorMessage() << '\n'; return false; }
         if (rows.size() != 2 || int(rows[0]["start"]) != 480 || int(rows[0]["duration"]) != 240 ||
             int(rows[1]["start"]) != 960 || int(rows[1]["duration"]) != 480 || rows[0]["tonic"]["step"] != "G") return false;
@@ -1194,6 +1234,40 @@ private:
             studio.applyNoteGesture({{ostfstudio::NoteEdit::change,quiet},{ostfstudio::NoteEdit::change,loud}});
             grid.selection={grid.notes.front().id,grid.notes.back().id};
             const auto beforeRange=studio.project_->sourceScore;
+            const auto owner = studio.toolOwnerId(0);
+            bool reused = false;
+            studio.withSdkTool(0, &*range, [&](auto& component) {
+                reused = &component == tool.plugin->getVST3Client()->getIComponentPtr();
+            });
+            if (!reused) {
+                std::cerr << "Assigned SDK instance was not reused: " << tool.key << ", " << studio.statusLabel_.getText() << '\n';
+                return 301;
+            }
+            PublicToolProbe independent(*tool.plugin->getVST3Client()->getIComponentPtr());
+            MainComponent::VelocityEditProposal staged;
+            for (const auto* descriptor : {
+                    R"({"revisions":[2],"operations":[]})",
+                    R"({"revisions":[1],"operations":[{"operation":"edit-note-velocity","target":"note-selection","requiredHostFeatures":["something-else"]}]})",
+                    R"({"revisions":[1],"operations":[{"operation":"edit-note-velocity","target":"note-selection","requiredHostFeatures":[]},{}]})"}) {
+                independent.declaration = descriptor;
+                if (studio.prepareVelocityProposal(owner, independent, staged).wasOk()) return 302;
+            }
+            for (const auto* invalid : {R"({"x":1,"x":2})", "[] []", R"({"x":"\u0000"})", "[1,]", "[", "\x80",
+                                       "[1.00000000000000001]", "[1e-500]", "[9007199254740992]", "[18446744073709551617]"}) {
+                if (!ostfstudio::sdktool::parsePayload(invalid).isVoid()) return 303;
+            }
+            if (!ostfstudio::sdktool::parsePayload("[1.0,1e2,-0.00120,0.1]").isArray()) return 308;
+            independent.declaration = R"({"revisions":[2,1],"operations":[{"operation":"unrelated","target":"note-selection","requiredHostFeatures":["unknown"]},{"operation":"edit-note-velocity","target":"note-selection","requiredHostFeatures":["edit-transaction"]}]})";
+            if (studio.prepareVelocityProposal(owner, independent, staged).failed() || staged.edits.size() != 2 ||
+                independent.unexpectedQuery || studio.project_->sourceScore != beforeRange) return 304;
+            grid.selection = {quiet.id};
+            if (studio.commitVelocityProposal(owner, staged).wasOk() || studio.project_->sourceScore != beforeRange) return 305;
+            grid.selection = {quiet.id, loud.id};
+            independent.declaration = "{}";
+            if (studio.commitVelocityProposal(owner, staged).failed() || grid.notes.front().velocity != 48 || grid.notes.back().velocity != 112) return 306;
+            studio.undoPianoEdit(false);
+            if (studio.project_->sourceScore != beforeRange) return 307;
+            grid.selection = {quiet.id, loud.id};
             auto request=juce::JSON::parse(R"({"action":"previewVelocityProposal"})");
             auto preview=tool.sectionRequest(request);
             if (int(preview["count"])!=2 || beforeRange!=studio.project_->sourceScore) return 282;

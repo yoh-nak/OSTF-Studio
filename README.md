@@ -47,6 +47,8 @@ In the development build, **File → Open** also shows a read-only overview for 
 
 To fill gaps in an editable song’s harmony, right-click a bar on the global scale lane and choose **Suggest scales for this bar…**. Studio asks the Scale Editor VST3 for chord-based suggestions through the official SDK. Review the placements and apply them together. One Undo restores the previous scales.
 
+Right-click a scanned VST3 in the plug-in browser to request scales for a bar or velocities for selected piano-roll notes. Studio checks the device’s official OSTF Tools interface and shows its proposal for review. [Using an SDK tool](docs/manual/en.md#sdk-tools)
+
 In Public Alpha 2, choose **File → Export Synthesizer V (.svp)** and select the lead melody, chorus, or both. The combined file opens as one song with separate vocal tracks. Notes retain their pitches, timing and lyrics, including the saved arrangement take. Select the singers and adjust their expression in Synthesizer V.
 
 The transport retains the last key at the end of the score. Click its coloured Camelot number to see the 24 major and minor keys with the current key highlighted. Switch **Bypass** on in an FX chain, the instrument destination menu, or a rack to audition the mix with an individual device inactive. Save the session as an OSTFP to recall the assignments and switch settings.

@@ -283,6 +283,8 @@ alpha 3 では、各トラックの横メーターとミキサーの縦メータ
 
 編集中の曲でグローバルのスケールレーンを右クリックし、**「この小節のスケールを提案…」**を選ぶと、Scale Editor が公式SDKを通じて、その小節のコードに合うスケールを提案します。既存の指定がある区間は保持されます。候補をまとめて適用でき、1回の「元に戻す」で編集前に戻れます。
 
+プラグインブラウザーでスキャン済みのVST3を右クリックすると、公式OSTF Tools SDKに対応したツールに、小節のスケールや選択したノートのベロシティーを提案させられます。候補を確認してから適用します。[SDK対応ツールの使い方](docs/manual/README.md#sdk-tools)
+
 **Save as OSTF** はスコアと Studio のミキサー設定を保存します。リンクした WAV は隣の `<曲名>.media` にコピーし、相対パスで参照します。曲を移動するときはこのフォルダーも一緒に移動してください。**Save as OSTFP** はスコア、Production Session の設定、WAV を1ファイルにまとめます。[公式仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format-5.0/tree/d8ce48ca6c873a5a24a94bcc80d847bf33135b46)
 
 alpha 3 の Windows Setup は、共有 VST3 の項目を選ぶと管理者の許可を受け、音源2種とエフェクト9種を `%CommonProgramFiles%\VST3\OSTF Studio` に配置します。他の DAW では VST3 のシステムフォルダーを有効にして再スキャンしてください。同じバージョンで内容も一致する VST3 バイナリは使用中でもそのまま使い、不足ファイルを補います。使用中のプラグインに更新が必要なときは、本体だけ先にインストールできます。後で DAW の作業を保存して閉じ、Setup を再実行して共有 VST3 を選んでください。旧版のプラグインは共有 VST3 のインストール成功後に `%LOCALAPPDATA%\OSTF Studio\Previous VST3` に退避します。共有プラグインは Windows のアプリ一覧から個別にアンインストールできます。Mac では DMG 内の PKG を実行すると `/Library/Audio/Plug-Ins/VST3` に入ります。

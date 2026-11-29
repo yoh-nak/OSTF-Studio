@@ -1,4 +1,5 @@
 #pragma once
+namespace Steinberg { class FUnknown; }
 namespace Steinberg::Vst { class IComponent; }
 #include "ui/ControlTargetButton.h"
 #include "ui/ConsoleLookAndFeel.h"
@@ -151,7 +152,10 @@ private:
     bool globalToolDropHighlight_=false;
     juce::int64 arrangementTickAt(int x, bool endBoundary = false) const;
     void globalCommand(int command);
-    void reviewScaleProposal(juce::Range<juce::int64>);
+    void reviewScaleProposal(juce::Range<juce::int64>, const juce::PluginDescription* = nullptr);
+    void showScaleProposal(Steinberg::Vst::IComponent&, juce::Range<juce::int64>);
+    void showSdkToolMenu(const juce::PluginDescription&);
+    void withSdkTool(std::size_t, const juce::PluginDescription*, const std::function<void(Steinberg::Vst::IComponent&)>&);
     void editGlobalBoundary(bool split);
     ChordReviewLane chordReview_;
     ostfstudio::ChordDecisions pendingReview_;
@@ -282,6 +286,15 @@ private:
     juce::var saveTools(std::size_t) const;
     void restoreTools(std::size_t,const juce::var&);
     juce::var runVelocityProposal(const juce::String&, Steinberg::Vst::IComponent&, const juce::var&);
+    struct VelocityEditProposal {
+        uint64_t revision = 0;
+        juce::String stamp;
+        juce::StringArray examples;
+        std::vector<ostfstudio::NoteEdit> edits;
+    };
+    juce::Result prepareVelocityProposal(const juce::String&, Steinberg::FUnknown&, VelocityEditProposal&);
+    juce::Result commitVelocityProposal(const juce::String&, const VelocityEditProposal&);
+    void reviewSdkVelocity(std::size_t, const juce::PluginDescription&);
     int toolVelocity(const juce::String&,uint64_t&,const std::function<int(double,int,int,int)>&);
     juce::var sectionToolRequest(const juce::String& track,const juce::String& auditionId,unsigned flags,const juce::var&,
                                  std::vector<ostfstudio::NoteEdit>* boundaryEdits=nullptr);

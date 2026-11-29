@@ -8,4 +8,6 @@ Velocity Shaper implements the SDK’s discovery and velocity proposal interface
 
 Velocity Range also implements discovery and the velocity proposal. Studio calls the pinned SDK’s two-pass reader on the VST3 component, validates the returned edits against its selected notes and takes ownership of undo. This uses existing note velocity fields on save. The Studio-specific track-slot attachment is still required to open an interactive tool in Studio.
 
+The plug-in browser can run either public proposal directly for a scanned VST3. The user chooses a class, reviews the placements or velocity changes, and applies the result as one Studio edit. The host checks capability declarations and bounded JSON replies before opening the review dialog. Persistent rack editors and take audition use the track-slot attachment. [Browser workflow](../../docs/manual/en.md#sdk-tools)
+
 Practice Drummer and Transpose reuse this pinned discovery interface. Their operation IDs are `org.ostf.studio.generate-practice-drums` and `org.ostf.studio.transpose-notes`. Both declare the Studio section-tool and edit-transaction requirements. Their committed results are ordinary OSTF MIDI score data.

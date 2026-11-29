@@ -13,6 +13,7 @@ public:
     void scan();
     void showSamples(bool);
     std::function<void(bool)> onTabChanged;
+    std::function<void(const juce::PluginDescription&)> onToolMenu;
     static bool supportsSample(const juce::File& file) { return file.hasFileExtension("wav;aif;aiff;flac;mp3;mid;midi;ostf;ostfp"); }
     std::optional<juce::PluginDescription> find(const juce::String& identifier) const;
     const juce::Array<juce::PluginDescription>& types() const { return catalog_; }
