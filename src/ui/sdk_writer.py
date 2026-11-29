@@ -326,22 +326,34 @@ def project_history(folder, source, limits, request):
 def project_exchange(folder, original, packaged, limits, options):
     from uuid import uuid4
     from ostf_sdk import (ArtifactIdentity, ByteSequence, assemble_efficient_blob, inspect_bound_inventory,
-                          inspect_efficient_blob_request, make_full_project_inventory, read_blob_range,
+                          inspect_efficient_blob_request, make_full_project_inventory, make_musical_snapshot_inventory,
+                          project_ostfp_musical_snapshot, read_blob_range,
                           restore_efficient_blob_chunk)
 
     record_limit, chunk_limit, message_limit = 4 << 20, 1 << 20, 2 << 20
     project = None
+    omitted = ()
     if packaged:
-        closed = make_full_project_inventory(original.copy_bytes(), limits, 1 << 20, record_limit)
+        if options.get("musicalSnapshot"):
+            projection = project_ostfp_musical_snapshot(original.copy_bytes(), limits)
+            omitted = projection.omitted_member_paths
+            closed = make_musical_snapshot_inventory(projection.snapshot.original.copy_bytes(), limits, 1 << 20, record_limit)
+        else:
+            closed = make_full_project_inventory(original.copy_bytes(), limits, 1 << 20, record_limit)
         project, inventory = closed.project, closed.inventory
     else:
         inventory = inspect_bound_inventory(original.copy_bytes(), record_limit, 1 << 20)
     action = options["action"]
     report = {"project": inventory.project_id, "kind": inventory.kind}
     if action == "inventory":
+        report["omitted"] = list(omitted)
         report["members"] = [{"path": row.path, **ArtifactIdentity(row.sha256, row.byte_length).as_dict()}
                              for row in inventory.members]
         output = inventory.original
+    elif action == "snapshot":
+        if project is None or inventory.kind != "musical-snapshot":
+            raise ValueError("Open the source project and choose Musical snapshot before saving the archive.")
+        output = project.original
     else:
         member = next((row for row in inventory.members if row.path == options["member"]), None)
         if member is None or member.byte_length > limits.max_archive_bytes:

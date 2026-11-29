@@ -1,5 +1,13 @@
 # SDK reader fixtures
 
+The exchange regression uses the four archives named in the official `musical-snapshot-projection.json` vectors. Examples 03, 09, 10 and 12 are unmodified CC0 files from the locked 5.4.0 baseline. The test checks the exact output archive and the omitted members for each example. [Pinned SDK inputs](../../../third_party/ostf-sdk/upstream.json)
+
+| Additional exchange fixture | SHA-256 |
+| --- | --- |
+| `09-reproducibility.ostfp` | `5849324777a744608eff8801e06923becea4cb64dadd6968d85a85657f104ae8` |
+| `10-generative-portable-project.ostfp` | `314929837f4ab1940016f8d1416d0f1395e8f410bbc7064a97aec007f5781873` |
+| `12-generation-candidate.ostfp` | `61d637038b1c257d8ec1d0cfe44bfddef8080b0358a578e28712ed696bf92ded` |
+
 `05-dsp-fallback.ostfp` is the unmodified CC0 example from the same locked 5.4.0 baseline archive as `04-portable-dsp.ostfp` (file SHA-256 `55a5ddf6280ff6d279cce3689e089e969f752ead8d17f6609aab3e41a21c42a1`). The Studio regression checks the retained audio asset, its relationship to the DSP graph, the basis for that declaration and its saved region count.
 
 `lite-collapse-cases.json` is the official SDK conversion vector, byte-pinned in the SDK manifest. The native bridge regression uses its Lite song, expanded Core score, wrapper identity and examples that would lose musical data. [Pinned source paths and hashes](../../../third_party/ostf-sdk/upstream.json)

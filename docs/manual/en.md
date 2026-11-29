@@ -60,6 +60,10 @@ For a fixed 5.4 score or OSTFP 1.4 project, the same report also lists the publi
 
 In the development build, use **File → Open** with a self-contained OSTFP 1.4 project. Choose **Project exchange…** in the overview. If prompted, select a Python 3.11 or later executable.
 
+Choose **Exchange contents** before sending anything. **Full project** is selected when you open the window. Choose **Musical snapshot** to share the score, its supported musical documents and assets while omitting generation and verification history. Review the member list. **Save musical snapshot…** saves a separate `.ostfp` you can send directly. If Studio reports an unsupported document or dependency, review the diagnostic before choosing what to share.
+
+For a collaborator who only needs one file, keep the same scope when saving the inventory and answering requests, then follow these steps.
+
 1. The sender chooses **Save inventory…** and shares the JSON file. It contains the project manifest, member names, sizes and hashes. The WAV itself is sent in a later step.
 2. The recipient opens that JSON in Studio, picks a member and chooses **Save range request…**. The start is zero-based. For a file larger than 1 MiB, saving a request fills in the start and size of the next range. Keep each request and send a copy to the sender. Studio supports members up to 64 MiB.
 3. In the original project's exchange window, the sender selects the member, chooses **Answer request…** and opens the request. Review the member, offset and byte count in the Save dialog, then share the resulting reply.

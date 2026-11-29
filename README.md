@@ -43,7 +43,7 @@ Open a 5.4 score or a 6.0 candidate and choose **Musical context** to inspect ha
 
 To edit the whole song in the arrangement, open a compatible Core 5.4 or candidate 6 score and choose **Score copy format → Editable arrangement (Core 5.2)**. The copy keeps the tracks, lyrics, MIDI events and take groups together. To work on just one alternate take, select its clip in the SDK timeline. [Edit a score, extract a clip or check a take](docs/manual/en.md#editable-sdk-clip)
 
-In the development build, collaborators can exchange one WAV, score or companion document from a self-contained OSTFP 1.4 project. Share its inventory, request the desired bytes and recover the selected file from verified replies. [Exchange a project member](docs/manual/en.md#sdk-file-exchange)
+In the development build, open a self-contained OSTFP 1.4 project and choose what to share. **Full project** lists every member. **Musical snapshot** creates a separate project containing the score and its supported musical documents and assets, omitting generation and verification history. You can share that project directly or send an inventory so collaborators can request individual files. [Share a project or an individual file](docs/manual/en.md#sdk-file-exchange)
 
 Candidate OSTFP 2.0 projects can keep restore points and recover the exact earlier project. Fixed 1.4 and candidate 2.0 projects can show mixer automation, signal routes and earlier MIDI events at a chosen performance tick. [Project history and playback inspection](docs/manual/en.md#sdk-project-history)
 

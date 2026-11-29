@@ -10,6 +10,16 @@ public:
         : AlertWindow(TRANS("Project exchange"), {}, juce::MessageBoxIconType::NoIcon, &owner),
           project_(std::move(project)), source_(source), python_(python), schedule_(std::move(schedule)), opened_(std::move(opened)) {
         catalog_->bytes = std::move(record);
+        if (project_) {
+            addComboBox("scope", {TRANS("Full project"), TRANS("Musical snapshot")}, TRANS("Exchange contents"));
+            auto* scope = getComboBoxComponent("scope");
+            scope->setSelectedId(1, juce::dontSendNotification);
+            scope->onChange = [this] {
+                catalog_ = std::make_shared<SdkExchangeFile>();
+                getComboBoxComponent("member")->clear(juce::dontSendNotification);
+                run("inventory", {});
+            };
+        }
         addComboBox("member", {}, TRANS("Project member"));
         addTextEditor("offset", "0", TRANS("Start byte"));
         addTextEditor("length", "0", TRANS("Bytes to request (up to 1048576)"));
@@ -19,6 +29,8 @@ public:
             getButton(TRANS("Save inventory..."))->onClick = [this] { save("inventory", catalog_, {}); };
             addButton(TRANS("Answer request..."), 2);
             getButton(TRANS("Answer request..."))->onClick = [this] { pick(false); };
+            addButton(TRANS("Save musical snapshot..."), 5);
+            getButton(TRANS("Save musical snapshot..."))->onClick = [this] { run("snapshot", {}); };
         }
         addButton(TRANS("Save range request..."), 3);
         getButton(TRANS("Save range request..."))->onClick = [this] { run("request", {}); };
@@ -45,11 +57,15 @@ private:
     void updateButtons(bool busy) {
         const auto row = selected();
         const bool hasMember = row.isObject() && juce::int64(row["byteLength"]) <= (64 << 20);
+        const bool ready = catalog_->report.isObject();
         for (int i = 0; i < getNumButtons(); ++i) {
             auto* button = getButton(i);
             const int id = button->getCommandID();
-            button->setEnabled(id == 0 || (!busy && (id == 1 ? catalog_->report.isObject() : hasMember)));
+            const bool available = id == 5 ? ready && catalog_->report["kind"].toString() == "musical-snapshot"
+                                           : id == 1 ? ready : hasMember;
+            button->setEnabled(id == 0 || (!busy && available));
         }
+        if (project_) getComboBoxComponent("scope")->setEnabled(!busy);
         getComboBoxComponent("member")->setEnabled(!busy);
         for (auto field : {"offset", "length"}) getTextEditor(field)->setEnabled(!busy && hasMember);
     }
@@ -71,11 +87,12 @@ private:
         setMessage(TRANS("Checking exchange data..."));
         updateButtons(true);
         schedule_([self = juce::Component::SafePointer(this), action, messages, path = row["path"].toString(),
-                   project = (action == "inventory" || action == "reply") ? project_ : nullptr,
+                   project = (action == "inventory" || action == "reply" || action == "snapshot") ? project_ : nullptr,
+                   musical = project_ && getComboBoxComponent("scope")->getSelectedId() == 2,
                    catalog = catalog_, python = python_, offset, length] {
             auto file = std::make_shared<SdkExchangeFile>();
             auto status = prepareSdkExchange(project.get(), catalog->bytes, python, action, path,
-                                             offset.getIntValue(), length.getIntValue(), messages, *file);
+                                             offset.getIntValue(), length.getIntValue(), messages, *file, musical);
             juce::MessageManager::callAsync([self, status, action, messages, path, file] {
                 if (!self) return;
                 if (status.failed()) self->setMessage(status.getErrorMessage());
@@ -84,7 +101,10 @@ private:
                     auto* choices = self->getComboBoxComponent("member");
                     if (auto* rows = file->report["members"].getArray())
                         for (const auto& item : *rows) choices->addItem(item["path"].toString() + "  (" + item["byteLength"].toString() + " B)", choices->getNumItems() + 1);
-                    self->setMessage(file->report["project"].toString() + "  /  " + TRANS("Select a project member."));
+                    auto summary = file->report["project"].toString() + "  /  " + file->report["kind"].toString();
+                    if (const auto* omitted = file->report["omitted"].getArray(); omitted && !omitted->isEmpty())
+                        summary += "  /  " + TRANS("Files omitted") + " " + juce::String(omitted->size());
+                    self->setMessage(summary + "\n" + TRANS("Select a project member."));
                 } else {
                     auto description = path;
                     if (action == "reply") description += "  /  " + TRANS("Start byte") + " " + file->report["offset"].toString()
@@ -102,7 +122,8 @@ private:
     }
     void save(const juce::String& action, std::shared_ptr<const SdkExchangeFile> file, juce::Array<juce::File> inputs,
               juce::String description = {}) {
-        const auto leaf = action == "recover" ? juce::File::createLegalFileName(selected()["path"].toString().fromLastOccurrenceOf("/", false, false))
+        const auto leaf = action == "snapshot" ? source_.getFileNameWithoutExtension() + "-musical.ostfp"
+            : action == "recover" ? juce::File::createLegalFileName(selected()["path"].toString().fromLastOccurrenceOf("/", false, false))
             : action + ".json";
         auto target = source_.getSiblingFile(leaf.isEmpty() || leaf == "." || leaf == ".." ? "member.bin" : leaf).getNonexistentSibling();
         picker_ = std::make_unique<juce::FileChooser>(TRANS("Save exchange file") + "  " + description, target, "*");

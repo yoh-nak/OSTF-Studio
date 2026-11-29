@@ -15,9 +15,10 @@ project = fixtures / "04-portable-dsp.ostfp"
 member = "assets/source.wav"
 
 
-def exchange(source, action, target, name=member, offset=0, length=0, files=(), error=None):
+def exchange(source, action, target, name=member, offset=0, length=0, files=(), error=None, musical=False):
     before = target.read_bytes() if target.exists() else None
-    result = subprocess.run([host, "--sdk-exchange", source, sys.executable, action, target, name,
+    mode = "--sdk-snapshot-exchange" if musical else "--sdk-exchange"
+    result = subprocess.run([host, mode, source, sys.executable, action, target, name,
                              str(offset), str(length), *files], capture_output=True, timeout=135)
     if error is not None:
         assert result.returncode != 0 and error in result.stderr, result.stderr
@@ -44,6 +45,8 @@ with TemporaryDirectory() as directory:
     assert hashlib.sha256(raw).hexdigest() == record["sha256"] and len(raw) == record["byteLength"]
     assert {m["path"] for m in record["value"]["members"]} == expected_paths
     assert exchange(catalog, "inventory", folder / "copy.json") == original
+    exchange(project, "snapshot", restored, error=b"choose Musical snapshot")
+    exchange(catalog, "snapshot", restored, error=b"source project")
     split = 15373
     req = json.loads(exchange(catalog, "request", request1, length=split))
     assert req["payload"]["blob"] == {"byteLength": len(expected), "sha256": hashlib.sha256(expected).hexdigest()}
@@ -70,6 +73,33 @@ with TemporaryDirectory() as directory:
     exchange(damaged, "inventory", restored, error=b"SDK.")
     exchange(fixtures / "portable-dsp.candidate.ostfp", "inventory", restored, error=b"SDK.UNSUPPORTED_VERSION")
     assert project.read_bytes() == project_bytes and catalog.read_bytes() == original
+    # A sender and recipient must both see the projected manifest bytes, even when
+    # the sender is answering from the unprojected source with the same member name.
+    vectors = json.loads((fixtures / "musical-snapshot-projection.json").read_bytes())
+    for vector in vectors:
+        parent = fixtures / (vector["source"] + ".ostfp")
+        before = parent.read_bytes()
+        snapshot = folder / "musical.ostfp"
+        projected = exchange(parent, "snapshot", snapshot, musical=True)
+        assert hashlib.sha256(projected).hexdigest() == vector["outputSha256"]
+        inventory = json.loads(exchange(parent, "inventory", catalog, musical=True))["value"]
+        assert inventory["kind"] == "musical-snapshot"
+        with ZipFile(parent) as full, ZipFile(snapshot) as music:
+            assert set(music.namelist()) == set(full.namelist()) - set(vector["omitted"])
+            assert {m["path"] for m in inventory["members"]} == set(music.namelist())
+            for path in set(music.namelist()) - {"manifest.json"}:
+                assert full.read(path) == music.read(path)
+            manifest = music.read("manifest.json")
+            exchange(catalog, "request", request1, name="manifest.json", length=len(manifest))
+            exchange(parent, "reply", reply1, name="manifest.json", files=[request1], musical=True)
+            assert exchange(catalog, "recover", restored, name="manifest.json", files=[reply1, request1]) == manifest
+            if vector["omitted"]:
+                history = vector["omitted"][0]
+                exchange(parent, "request", request1, name=history, length=1)
+                exchange(parent, "reply", restored, name=history, files=[request1], musical=True, error=b"listed member")
+                exchange(parent, "reply", restored, name="manifest.json", files=[request1], musical=True, error=b"SDK.UNRESOLVED_RESOURCE")
+        assert parent.read_bytes() == before
+    exchange(project, "snapshot", snapshot, musical=True, error=b"SDK.UNSUPPORTED_FORMAT")
     # A declared, empty local asset has one legal zero-byte range.
     empty_project, empty_catalog = folder / "empty.ostfp", folder / "empty.json"
     empty_path = "resources/empty.bin"
@@ -90,7 +120,7 @@ with TemporaryDirectory() as directory:
     if len(sys.argv) > 2:
         studio = Path(sys.argv[2]).resolve()
         env = dict(os.environ, OSTF_SDK_PYTHON=sys.executable)
-        for file, expected_exit in ((catalog, 0), (damaged, 1)):
+        for file, expected_exit in ((empty_catalog, 0), (catalog, 0), (snapshot, 0), (damaged, 1)):
             result = subprocess.run([studio, "--startup-smoke", file], env=env, timeout=150)
             assert result.returncode == expected_exit, (file, result.returncode)
-print("SDK project exchange passed: inventory, exact WAV, range authorization, file integrity and refusal paths.")
+print("Full project and musical snapshot exchange passed, including archive identity, manifest recovery and refusal paths.")

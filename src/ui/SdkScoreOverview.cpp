@@ -460,11 +460,12 @@ static juce::Result runSdkWorker(const SdkScoreInspection& inspected, const juce
 
 juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::MemoryBlock& inventory,
         const juce::File& python, juce::String action, juce::String member, int offset, int length,
-        const juce::Array<juce::File>& messages, SdkExchangeFile& result) {
+        const juce::Array<juce::File>& messages, SdkExchangeFile& result, bool musicalSnapshot) {
     if (project && (!project->package || isSdkCandidateScore(*project))) return juce::Result::fail("SDK.UNSUPPORTED_VERSION");
     if (!project && inventory.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "project-exchange");
+    request->setProperty("musicalSnapshot", musicalSnapshot);
     request->setProperty("package", project != nullptr);
     request->setProperty("action", action);
     request->setProperty("member", member);

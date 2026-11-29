@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Share the musical contents of a project
+
+On `codex/sdk-musical-context`, the project exchange window uses the public Python SDK 0.1.0-rc.1 at `ab3ec815a6201c764da9194e00a287dff4fb59e2`. Open `tests/fixtures/sdk/10-generative-portable-project.ostfp` with **File → Open**, then choose **Project exchange… → Exchange contents → Musical snapshot**. Save the snapshot to share an OSTFP directly, or save its inventory and answer individual requests in the same scope. The official vector for this project removes the nested base project, generation document and generation request. The score and retained DSP assets keep their original bytes.
+
+Run `tests/sdk_exchange.py <ostf_studio_ostfp_tests> <OSTF Studio executable>` with Python 3.11 or newer. The native test uses the embedded worker and compares archives from examples 03, 09, 10 and 12 with the official SHA-256 vectors, recovers each projected manifest by exchanging files, and checks refusals and preservation of the input. The optional executable argument also exercises opening the resulting files. The English and Japanese manuals describe both scopes.
+
+Windows x64 Release built with Visual Studio 2022. The exchange regression passed with the standalone executable, including full and musical inventories, opening the saved OSTFP, and rejecting a damaged inventory. Eight related CTest cases passed for project reading, Core 5.2, SDK overview, writing, Lite, arrangement copy, history and MIDI entry. The SDK source and asset pins and both bundle generators passed their reproducibility checks. macOS compilation, packaging and manual device testing remain unverified for this change.
+
+The next related API is `make_efficient_proposal`, which compares an original and an edited musical snapshot with an explicit edit intent. Studio still needs a sender workflow and a recipient review step for such a proposal. Other available SDK operations include sampling Expression curves at a score tick, interpreting a scoped note velocity and rendering supported serial gain/delay DSP graphs offline.
+
 ## 2026-11-30 — File-based project member exchange
 
 Branch `codex/sdk-musical-context` pins official SDK `develop` at `e8bdac6a23dacd24a3d69f3239cb1fd234d1f3d7`. The new Python binding supplies `make_full_project_inventory` and `read_blob_range`. The reader, tools header, licenses and reproducible Python bundle are tracked by the pin manifest. The reviewed package profile is fixed OSTFP 1.4 / Core 5.4, with the Efficient Exchange 1.0 wire example in `reference/ostf-5.4.0/examples/08-efficient-exchange.json`. This change adds no score or container fields.

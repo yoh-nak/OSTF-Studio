@@ -1,0 +1,22 @@
+[
+  {
+    "source": "03-musical-expression",
+    "omitted": [],
+    "outputSha256": "61736b1d4599b92235adf739dd3d16661430e9ae1b71b8be6dcb060bc6c17dfe"
+  },
+  {
+    "source": "09-reproducibility",
+    "omitted": ["reproducibility.json", "resources/reference-a.json", "resources/reference-b.json"],
+    "outputSha256": "4b4748ccefe029431489e0bdd6ffb6e3433fa973adfaaa07773ac160585894ab"
+  },
+  {
+    "source": "10-generative-portable-project",
+    "omitted": ["contexts/base.ostfp", "generation.json", "resources/request.json"],
+    "outputSha256": "cdb7d8f4820ab73745cb7b15c225aaa7840285d9b66a1ba694522d731e939640"
+  },
+  {
+    "source": "12-generation-candidate",
+    "omitted": ["contexts/base.ostfp", "contexts/output.ostfp", "generation.json", "resources/request.json"],
+    "outputSha256": "42f6b30bfc69d7a279ee481c1981450e37c5793a516825b750b73cb1f52e28e2"
+  }
+]
