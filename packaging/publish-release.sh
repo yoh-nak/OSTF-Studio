@@ -11,9 +11,7 @@ esac
 prefix="dist/OSTF_Studio_${RELEASE_TAG#v}_"
 assets=(
   "${prefix}Windows_x64_Setup.exe"
-  "${prefix}Windows_x64_Portable.zip"
   "${prefix}macOS_arm64.dmg"
-  "${prefix}macOS_x86_64.dmg"
   "${prefix}Corresponding_Source.tar.gz"
 )
 for asset in "${assets[@]}"; do

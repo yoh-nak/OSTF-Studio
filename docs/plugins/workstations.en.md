@@ -32,7 +32,7 @@ Check a chord on either side of a section boundary before applying a scale acros
 
 ## OSTF Velocity Shaper
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Select **Sections**, the section and its take. In **Dynamics**, set **Overall level** to balance the section against the rest of the song. Shape **Entry** and **Ending** to build or relax inside the section. The graph shows one bar per note, with a line for its original velocity. Click **Listen A / B**, then **Apply**.
 
@@ -58,7 +58,7 @@ Listen to a verse and a chorus at the same fader setting to judge the difference
 
 ## OSTF Guitar Voicer
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 After creating a take, find its lane below the source track over the same section. The highlight marks the adopted performance. Click the lane to open the take menu.
 
@@ -74,7 +74,7 @@ Click a section tab to see its first fingering. Try Open, Low, Middle or High, o
 
 ## OSTF Motif Expander
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 You can capture and audition a vocal melody with linked lyrics. Place the variation as MIDI in a gap. Linked vocal clips require an authored take map to fork their lyrics.
 
@@ -89,7 +89,7 @@ Try just the last few notes of a sung line as the source. Compare the resulting 
 
 ## OSTF Note Split
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Choose **Tools → OSTF Note Split** on a MIDI track. Select notes in its piano roll. A bright outline and check mark identify the selection. Each note is divided within its original duration, including when several notes overlap.
 
@@ -147,7 +147,7 @@ Sustain a chord while moving through the table to hear which positions leave roo
 
 ## Drum Machine
 
-In the Windows development build, click any of the twelve pads to audition its voice. The pad also lights when its MIDI note arrives. Choose a kit in the header and use the output fader to match levels.
+In the Public Alpha 3, click any of the twelve pads to audition its voice. The pad also lights when its MIDI note arrives. Choose a kit in the header and use the output fader to match levels.
 
 A drum instrument that maps MIDI notes to percussion voices. Play the same beat with **Studio Kit** and **Tight Machine** to compare the length and tone of the hits.
 
@@ -177,7 +177,7 @@ Test a sustained note and a two-note leap when choosing a preset. The leap makes
 
 ## SUPER KNOBBER PAD
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Choose **GM → GM 093 Pad 5 bowed** and sustain a chord. On the Oscillators page, String Mix blends the bowed layer, Bow Noise adds bow texture and Ensemble changes its stereo motion. The bank contains 188 factory programs from the PAD v1.0 device.
 
@@ -189,7 +189,7 @@ Change chords before the previous one fades to hear how the release fills the tr
 
 ## SUPER KNOBBER PIANO
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Choose **GM → GM 001 Acoustic Grand Piano**. Play a three-note chord, hold the sustain pedal and release the keys. **Damper**, **Sympathetic** and **Pedal Resonance** shape the tail. Compare **GM 005 Electric Piano 1** for a different attack. The instrument ports 119 programs across 38 banks from PIANO v1.5. It shares LEAD’s quality selector, MIDI CC learn and effects layout.
 
@@ -199,7 +199,7 @@ Play the same chord softly and firmly before adjusting the tone for a verse or c
 
 ## OSTF Chord Trigger
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Select the root notes in the piano roll, open Chord Trigger from the track wrench and choose Major, Minor, Sus2, Sus4, 7, Maj7, m7, Dim or Aug. Set an inversion, check the additional pitches, then press **Apply**. The roots retain their timing and velocity. Existing pitches at the same onset are skipped.
 
@@ -209,7 +209,7 @@ Try the generated notes against the chord names above the piano roll before appl
 
 ## OSTF Rhythm Generator
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Place the edit cursor in a complete bar on a MIDI or drum track. Choose the step count, hits per bar and MIDI pitch or kit sound. The tool spreads the hits across the actual meter and accents the first hit. Press **Read cursor bar** after moving the cursor. **Apply** writes the pattern to the editing take. An empty selection is valid. Use Rotate to shift the hits and first accent around the bar while retaining the pulse count.
 
@@ -219,7 +219,7 @@ Loop one bar while choosing the pulse pattern so you can hear how the last hit l
 
 ## OSTF Quantize
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Select pitched or drum notes and choose a straight or triplet grid. **Strength** sets how far the attacks move. **Swing** delays every other grid point. The amber marks show original attacks and the green notes show the proposed positions. Press **Apply** to keep the new timing. Durations and velocities are retained.
 
@@ -229,7 +229,7 @@ Start with the notes that should lock to the beat. Leave expressive pickups outs
 
 ## SUPER KNOBBER ORGAN
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Select **GM / Core → GM 017 Drawbar Organ**. Pull the 16-foot and 8-foot drawbars toward you to bring out the lower harmonics, then raise Rotary Mix and change Rotary Speed while holding a chord. Compare the rock, church and reed programs. The v1.0 factory bank contains 242 programs in 40 categories. The three-voice instrument shares LEAD’s effects, MIDI CC Learn and 2× quality switch.
 
@@ -239,7 +239,7 @@ Compare the same registration on a held chord and a short offbeat stab.
 
 ## OSTF Arpeggiator
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Select simultaneous notes in one clip. Choose Up, Down or Up / Down, set the number of steps per quarter and the gate, then press Apply. The pattern repeats until the shortest selected note ends. Chords too short for one pass and chords with lyrics are skipped.
 
@@ -249,7 +249,7 @@ Use a held triad for the first pass. Its three distinct pitches make the note or
 
 ## OSTF Velocity Range
 
-**Windows development preview** · Select notes in the piano roll and open this tool from the track wrench. Read the selection, set the floor and ceiling, and check how many notes will change. Quiet notes rise to the floor, loud notes fall to the ceiling, and notes in between keep their original dynamics. Both limits can meet at one fixed velocity. Notes with inherited velocity keep that inheritance.
+**New in Public Alpha 3** · Select notes in the piano roll and open this tool from the track wrench. Read the selection, set the floor and ceiling, and check how many notes will change. Quiet notes rise to the floor, loud notes fall to the ceiling, and notes in between keep their original dynamics. Both limits can meet at one fixed velocity. Notes with inherited velocity keep that inheritance.
 
 Try a phrase with one quiet pickup and one loud accent to hear both ends of the mapping.
 
@@ -257,7 +257,7 @@ Try a phrase with one quiet pickup and one loud accent to hear both ends of the 
 
 ## OSTF Legato
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Select a phrase, choose 100%, 90% or 75%, then set the largest interval to connect in quarter notes. The last selected onset in each clip keeps its release. For a quick 100% connection with a four-quarter limit, press Legato in the piano-roll inspector.
 
@@ -267,7 +267,7 @@ Listen to the gap before the next phrase when setting the maximum interval to co
 
 ## SUPER KNOBBER GUITAR
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Choose a genre and preset, then play a riff. The bank contains 296 sounds across 37 genres. Use **Strings / Body** for pickup and string colour, **Pick / Articulation** for muting and slides, and **Amp / Cabinet** for the amp and microphone. Turn on **Manual wah** in **Pedalboard** to sweep the pedal with MIDI CC11.
 
@@ -277,7 +277,7 @@ Compare the same short riff with the wah parked at two pedal positions before re
 
 ## OSTF Practice Drummer
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Assign a drum instrument to the track and open Practice Drummer from its wrench. Pick a preset, then choose Drums, Click or Drums + click. The grid previews the hits in the bars starting at the cursor. Loop audition plays them through the track instrument. Write MIDI inserts those notes into the editing take. Adjust the drum and click pitches at the bottom for your kit.
 
@@ -287,7 +287,7 @@ Use Click to check the meter, then audition Drums + click through the assigned k
 
 ## OSTF Transpose
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Select pitched notes in the piano roll. Choose a fifth or octave up or down, adjust the semitone offset and compare the pitches in the preview. Audition the phrase through the track instrument, then apply. In the piano roll, Alt/Option + Up or Down moves selected notes by a fifth.
 

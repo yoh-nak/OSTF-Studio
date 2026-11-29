@@ -21,21 +21,22 @@ Build a cross-platform, AI-native OSTF-based DAW. OSTF is the canonical musical 
 - Support standalone `.ostf` save/import/export alongside `.ostfp` projects. Prioritize OSTF TEXT copy, paste and partial import. Keep DAW production settings separate from the canonical score, and preserve OSTF portability and compatibility.
 
 ## Build + tooling
-- C++20, JUCE 9.0.5, CMake 3.22+. Use shared source for Windows x64, macOS arm64 and macOS x86_64. Keep platform-specific code at its integration boundary.
+- C++20, JUCE 9.0.5, CMake 3.22+. Use shared source for Windows x64 and macOS arm64. Keep platform-specific code at its integration boundary.
 - Keep core/model code independent of OS and JUCE wherever practical.
 - Use the persistent Ninja tree by default. Run `python tools/build.py`, or pass `--target OSTFStudio` or a device target. Run `python tools/build.py --core --test` for the JUCE-free core. Use the same generator and toolchain in each tree.
 - Follow [Incremental builds](docs/BUILDING.md) for parallel job budgets, compiler caches, release validation and isolated clean builds. Keep existing build directories during normal development. Keep version strings, device wrappers, DSP, validation and future SDK code in their own dependency scopes. Benchmark PCH changes before enabling them.
 - Investigate and fix reproducible Windows or macOS build failures where possible. CI compilation, test results, and package generation are separate from real-device app behavior.
 
 ## Builds, distribution and updates
-- Build Windows and macOS in GitHub Actions. Store development packages in Actions Artifacts for seven days. Artifact expiration applies only to those build outputs.
+- Run lightweight development checks on pushes and pull requests. Build product installers only on explicit dispatch, in Release, using standard Windows x64 and Apple silicon runners. Reuse pinned dependencies, compiler caches and valid artifacts for the same commit, configuration and version. Keep temporary packages for three days.
 - Publish only explicitly authorized releases, using a unique Git tag for each version. Preserve all previous tags, Releases, assets and release history. Reject duplicate releases. Support stable releases and explicit pre-releases.
 - Publish the current 1.0.0 public alpha series as numbered GitHub pre-releases, starting with `v1.0.0-public-alpha.1`. The experimental tags `v1.0.0-alpha.1` through `v1.0.0-alpha.3` identify earlier builds. Increment the public alpha number for the next authorized publication. Switch to a stable release only on explicit instruction.
-- Advance the public alpha number only for an authorized publication. Keep the same number and revision when retrying an upload. Preserve prior downloads. Build and test each native Mac architecture and Windows from the same revision, verify versioned assets in a draft, and publish the alpha as a pre-release with Latest disabled.
-- Refresh the bilingual illustrated guides, catalogue, CHANGELOG and limitations against the release candidate. Reuse current screenshots when the UI matches. Verify the public asset downloads after publication.
+- Advance the public alpha number only for an authorized publication. Keep the same number and revision when retrying an upload. Preserve prior downloads. Build and test Apple silicon and Windows x64 from the same revision, verify versioned assets in a draft, and publish the alpha as a pre-release with Latest disabled.
+- Compare against the previous published alpha. Update affected illustrated guide sections, catalogue entries, translations, CHANGELOG and limitations against the release candidate. Reuse current screenshots when the UI matches. Verify the public asset downloads after publication.
 - License original Studio application and bundled VST3 code under GPL-3.0-only. Distribute JUCE under AGPLv3 and the Windows ASIO SDK under GPLv3, retaining third-party notices. Include the matching corresponding-source archive in each Release.
-- Publish only after both platform builds and required tests succeed. Include Windows Setup.exe, Windows Portable ZIP, macOS DMG and release notes in the same Release. Track the product version, CI build number and publication date as described in `docs/RELEASING.md`.
-- Detect existing installs and update safely. Preserve OSTF, OSTFP, audio assets and local settings. Uninstall only installer-owned files and shortcuts. Preserve external plugins and user data. The Portable ZIP runs without installing OSTF Studio.
+- Publish only after both platform builds and required tests succeed. Include one combined Windows Setup.exe, one native arm64 DMG containing the combined installer, the corresponding source and release notes in the same Release. Track the product version, CI build number and publication date as described in `docs/RELEASING.md`.
+- Detect existing installs and update safely. Preserve OSTF, OSTFP, audio assets and local settings. Uninstall only installer-owned files and shortcuts. Preserve external plugins and user data.
+- Preserve old Intel and Portable downloads. New Intel, Universal, Portable, additional architectures and plug-in formats require a separate explicit request. Keep normal alpha numbers unchanged across retries. Re-run failed jobs for the same SHA and record the run ID, SHA and outstanding work when interrupted. Keep existing fast regressions and use targeted tests for changes; run broader coverage when shared systems change.
 - Document signing and validation for each platform. Track Windows Authenticode, macOS Developer ID and macOS notarization separately.
 
 ## Architecture expectations

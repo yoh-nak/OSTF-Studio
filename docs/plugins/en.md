@@ -2,11 +2,11 @@
 
 [日本語](README.md) · [Studio user manual](../manual/en.md)
 
-Explore the 41 VST3s in Public Alpha 2 and seventeen additions in the Windows development build. Each entry shows the editor and a first control to try.
+Public Alpha 3 includes all 58 VST3s shown here. The 17 devices introduced since Alpha 2 are marked in the guide. Each entry shows the editor and a first control to try.
 
 In another DAW, load an instrument on an instrument track or put a reverb or tuner in an audio effect slot. To edit a Studio project’s notes and takes, load **OSTF Studio (VST3)** in your DAW and open its tools inside the workstation. [Set up Studio in another DAW](../manual/en.md#studio-vst3)
 
-To try the new MIDI tools, start with [Velocity Range](workstations.en.md#ostf-velocity-range) for dynamics, [Arpeggiator](workstations.en.md#ostf-arpeggiator) for held chords or [Rhythm Generator](workstations.en.md#ostf-rhythm-generator) for pulses. Each of the seventeen additional devices carries a **Windows development preview** label.
+To try the new MIDI tools, start with [Velocity Range](workstations.en.md#ostf-velocity-range) for dynamics, [Arpeggiator](workstations.en.md#ostf-arpeggiator) for held chords or [Rhythm Generator](workstations.en.md#ostf-rhythm-generator) for pulses. Each of the seventeen additional devices carries a **New in Public Alpha 3** label.
 
 To rehearse a part with your own drum sound, use [Practice Drummer](workstations.en.md#ostf-practice-drummer). To move an existing phrase into another register, use [Transpose](workstations.en.md#ostf-transpose). For a playable electric guitar sound with CC11 wah, load [SUPER KNOBBER GUITAR](workstations.en.md#super-knobber-guitar) as the instrument.
 

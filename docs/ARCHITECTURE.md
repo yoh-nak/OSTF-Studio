@@ -1,5 +1,9 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
+## Public Alpha 3 distribution
+
+The supported product builds share source for Windows x64 and macOS arm64. Each combined installer carries the standalone workstation and the 58 catalogue VST3s. Release compilation, automated tests, installation and physical-device checks are tracked separately. [Release verification](RELEASING.md)
+
 ## SDK integration
 
 The newer-format copy editor stages section and chord velocity offsets in the same per-note edit list as individual changes. It retains the last range ID on each affected note. On save, the public SDK resolves each distinct range from the immutable score and checks the original velocity and absolute onset of each requested note per clip. Existing take and comp-output writers enforce ownership. Pending adjustments stay in the open overview, outside the audio callback.

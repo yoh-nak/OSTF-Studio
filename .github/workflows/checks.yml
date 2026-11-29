@@ -1,0 +1,44 @@
+name: Studio development checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+concurrency:
+  group: studio-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python tools/check_ostf_sdk.py
+      - run: python tests/illustrated_guides.py
+      - run: python tests/installer_choices.py
+      - shell: bash
+        run: bash tests/release-version.sh
+      - name: Identify changes affecting the core tests
+        id: changes
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE^{commit}" && git diff --quiet "$BASE" HEAD -- CMakeLists.txt src/core tests third_party tools/build.py; then
+            echo "core=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "core=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test the Windows core
+        if: steps.changes.outputs.core == 'true'
+        run: |
+          cmake -S . -B build-core -A x64 -DOSTF_STUDIO_BUILD_GUI=OFF
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build-core --config Release --parallel 2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir build-core -C Release --output-on-failure --no-tests=error

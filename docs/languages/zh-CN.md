@@ -1,6 +1,6 @@
 # OSTF Studio
 
-🌐 [English](../../README.md) · [日本語](../../README.ja.md) · [Español](es.md) · [Français](fr.md) · [Deutsch](de.md) · [Português (Brasil)](pt-BR.md) · **简体中文** · [한국어](ko.md)
+🌐 [<img src="../images/flags/gb.svg" width="28" alt="English" title="English">](../../README.md) · [<img src="../images/flags/jp.svg" width="28" alt="日本語" title="日本語">](../../README.ja.md) · [<img src="../images/flags/es.svg" width="28" alt="Español" title="Español">](es.md) · [<img src="../images/flags/fr.svg" width="28" alt="Français" title="Français">](fr.md) · [<img src="../images/flags/de.svg" width="28" alt="Deutsch" title="Deutsch">](de.md) · [<img src="../images/flags/br.svg" width="28" alt="Português (Brasil)" title="Português (Brasil)">](pt-BR.md) · <img src="../images/flags/cn.svg" width="28" alt="简体中文" title="简体中文"> **简体中文** · [<img src="../images/flags/kr.svg" width="28" alt="한국어" title="한국어">](ko.md) · [<img src="../images/flags/tw.svg" width="28" alt="繁體中文" title="繁體中文">](zh-TW.md) · [<img src="../images/flags/it.svg" width="28" alt="Italiano" title="Italiano">](it.md) · [<img src="../images/flags/nl.svg" width="28" alt="Nederlands" title="Nederlands">](nl.md) · [<img src="../images/flags/ua.svg" width="28" alt="Українська" title="Українська">](uk.md) · [<img src="../images/flags/tr.svg" width="28" alt="Türkçe" title="Türkçe">](tr.md) · [<img src="../images/flags/id.svg" width="28" alt="Bahasa Indonesia" title="Bahasa Indonesia">](id.md)
 
 在同一条时间线上编排和弦、歌词和不同的演奏版本（Take）。你可以独立运行 OSTF Studio，也可以把它作为 VST3 乐器载入常用的数字音频工作站（DAW）。
 
@@ -10,13 +10,13 @@
 
 <a name="downloads"></a>
 
-## 下载公开 Alpha 2 版
+## 下载公开 Alpha 3 版
 
-在 Windows x64 上，选择 Setup 安装 Studio 和插件，或选择 Portable 免安装试用。在 Mac 上，请按处理器类型选择对应的 DMG。
+Windows x64 用户请选择安装程序，使用 Apple 芯片的 Mac 用户请选择 DMG。两者都包含独立应用，并可单独选择插件。
 
-[![Windows Setup (exe)](../../docs/images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Setup.exe) [![Windows Portable (zip)](../../docs/images/navigation/win-portable.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Portable.zip) [![Mac · Apple silicon (dmg)](../../docs/images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_arm64.dmg) [![Mac · Intel (dmg)](../../docs/images/navigation/mac-intel.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_x86_64.dmg)
+[![Windows x64 Setup](../images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_Windows_x64_Setup.exe) [![macOS Apple silicon](../images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_macOS_arm64.dmg)
 
-[发行说明和源代码](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.2)
+[发行说明和源代码](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3)
 
 ## 播放第一首示例曲
 
@@ -24,7 +24,7 @@
 
 ## 版本与插件
 
-公开 Alpha 2 版包含独立应用和 41 个 VST3 插件。图鉴还收录了 Windows 开发版新增的 17 个插件。在开发版中，可以拖动机架模块调整效果器顺序，也可以点击鼓机上的 12 个打击垫试听。 在 Copper Mile 中，可以伴随乐队试听两条吉他录音，并分别写下试听笔记。
+公开 Alpha 3 版包含 58 个 VST3 插件，比 Alpha 2 多 17 个。在 Copper Mile 中，可以跟着乐队伴奏对比两遍吉他演奏，并记下听感。
 
 [图文手册（英语）](../manual/en.md) · [全部 58 个插件的图鉴（英语）](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
 

@@ -2,11 +2,37 @@
 
 [日本語](README.md) · [Illustrated plug-in guide](../plugins/en.md) · [Project home](../../README.md)
 
-Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show the Windows development build. Where the controls differ, follow the instructions for your version.
+Public Alpha 3 includes the standalone application and 58 VST3s for Windows x64 and Apple silicon. The screenshots show Studio running on Windows.
+
+<a name="ostf-in-practice"></a>
+
+## Making music with a shared OSTF score
+
+### Share the changes and the song form
+
+If the last chord of the chorus changes, send the pianist and bassist a score that places the new chord at the same musical position for both players. Open **File → Demo songs → Paper Lantern Replies** and select a section in Live Session. Read the current and upcoming chords while you listen to the parts in that section. Share an **.ostf** for the score, or an **.ostfp** containing the session and the recordings your collaborator needs.
+
+![Paper Lantern Replies in Live Session, with the current and upcoming chords above the section and take grid](../images/ostf-studio-live-session.png)
+
+**From exchanging parts to a distributed session.** Today a guitarist can work from your score and send back a recording for you to audition as another take. The official distributed-session profile provides a way to describe participants and device roles around a shared score. One future use is a remote synth and a drum machine receiving the same cue to enter the chorus, each playing its own sounds. Networked live synchronization and simultaneous collaborative editing remain future Studio work.
+
+### Give an improviser musical instructions
+
+Consider an eight-bar guitar solo. In **Scale Editor**, select the guitar and the passage, audition a scale against its chords and save the assignment. A compatible generator can use that direction to choose notes for the solo. To try a variation today, give **Motif Expander** a short phrase, audition its proposal and keep it as another take. An improviser that plays chorus after chorus in real time is a future application of the same musical information.
+
+![The scale lane places each scale assignment on the same timeline as the chord changes](../images/scale-lane.png)
+
+### Ask AI for two bars or start with an image for the whole song
+
+**For a partial arrangement**, try “Give the bass a busier rhythm in the last two bars of the verse. Keep the chords and vocal pitches.” Naming the passage, part and elements to keep makes it easier to compare the proposal with the original. In Studio, select source notes and use an AI-connected tool to propose a motif variation or a change in dynamics. Audition the result before adopting it. The screenshot shows the arrangement prompt guide.
+
+![AI Arrangement Studio's prompt guide with controls for browsing musical requests](../images/ai-prompt-guide.png)
+
+**For a whole-song sketch**, start with “A station at dawn. Open with a quiet waltz and let the last chorus open out.” Ask an external AI that can write OSTF for the form and chords, then for the parts aligned to that score. Open a supported version in Studio to revise one chorus or replace the bass with a player's take. In this workflow the external AI supplies the composition. One-click whole-song composition inside Studio remains a future feature.
 
 ## Inspect a newer score
 
-Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or its matching OSTFP package. The overview lists the title, timing information and up to eight tracks. Close the overview to resume work in the current project with its undo history. This feature is in the development build. When the score declares its duration, the window shows it in ticks. If its tempo map covers the interval, it also shows the elapsed time in seconds, including tempo changes.
+Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or its matching OSTFP package. The overview lists the title, timing information and up to eight tracks. Close the overview to resume work in the current project with its undo history. When the score declares its duration, the window shows it in ticks. If its tempo map covers the interval, it also shows the elapsed time in seconds, including tempo changes.
 
 To make a titled copy, enter the new name in **Song title for score copy**, choose **Save score copy…**, and select a different .ostf file. Open the copy to check its new title. This also works on the score inside a package. Select **Save project copy…** to keep supported production documents and assets together in an OSTFP. An unchanged package copy preserves the original archive byte for byte. Some companions require separate review. If the SDK declines the edit, the overview displays its reason and keeps your pending changes.
 
@@ -48,7 +74,7 @@ The project-wide note uses the standard OSTFP Production Session `notes` field. 
 
 ## Edit a vocal line against another part
 
-1. Open **Paper Lantern Replies** in the Windows development build and select a **Lead Vocal** clip. Use **First lyric** to jump to the vocal entrance.
+1. Open **Paper Lantern Replies** in the Public Alpha 3 and select a **Lead Vocal** clip. Use **First lyric** to jump to the vocal entrance.
 2. Turn on **Overlay vocal parts**. The other voices appear as outlines in their track colours. Note edits act on the selected voice. Select a **Backing Vocal Harmony** clip to edit the harmony instead.
 3. Select a note and choose **Enter pronunciation**. Type its reading and press **Enter** or **Tab** to save and advance. **Shift+Tab** saves and goes back. The arrow buttons do the same. **Esc** discards the current uncommitted reading. Existing written lyrics stay in the score.
 4. Click a note's position in the **Vocal expression** row to set its delivery and strength. **Fall** lowers the pitch at the end of the note. **Accent** boosts the attack. Play the part with **OSTF Formant Singer** to hear the result. Choose **Fall depth** or **Accent strength** in the lower parameter lane to adjust individual notes by dragging points.
@@ -77,7 +103,7 @@ Use the selector inside the master strip to change its display independently of 
 
 ## Edit recorded MIDI expression
 
-Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in the Windows development build. The first eight bars are a piano introduction in 3/4. **Acoustic Piano Comp** plays 24 expression changes on MIDI channel 2. The steps over the MIDI clips show where CC11 changes. The dots below the piano roll represent the same events.
+Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in the Public Alpha 3. The first eight bars are a piano introduction in 3/4. **Acoustic Piano Comp** plays 24 expression changes on MIDI channel 2. The steps over the MIDI clips show where CC11 changes. The dots below the piano roll represent the same events.
 
 ![Recorded CC11 over the piano clips and in the piano-roll editor](../images/cc-expression.png)
 
@@ -120,7 +146,7 @@ Use **Remove boundary / join clips** beside the scissors, right-click a boundary
 
 In Public Alpha 2, load **OSTF Scale Editor** on an instrument track **inside OSTF Studio**. In another DAW, load **OSTF Studio (VST3)** first and open the project there. Choose a chord in the left pane, audition candidates, then choose **Set scale**. The check mark and scale name show the assignment for the selected target. **Harmony** updates Studio’s global scale lane. A pitched track receives its own scale direction. Save the project in Studio or in the DAW containing it.
 
-In the Windows development build, open **wrench → OSTF Scale Editor** on a MIDI track to audition through its assigned instrument. For shared harmony you can also open it from the wrench beside the prompt guide arrows.
+In the Public Alpha 3, open **wrench → OSTF Scale Editor** on a MIDI track to audition through its assigned instrument. For shared harmony you can also open it from the wrench beside the prompt guide arrows.
 
 For a quick suggestion, right-click the **Scale** lane at the bar you want and choose **Suggest scales for this bar…**. Review the tonic, intervals and tick range for each placement, then choose **Apply**. A chord crossing the bar line contributes only the portion inside the bar. Existing scales are kept. Use **Undo** to remove all additions from that review in one step. If Studio cannot find the device, scan the installed Scale Editor VST3 in the plug-in browser.
 
@@ -142,11 +168,11 @@ Choose the section in the header, then click **Play section**, or use **Play son
 
 Open the Studio application, choose your audio output under **Settings**, then choose a project under **File → Demo songs** and press Play. To add devices, scan VST3s in the plug-in browser and drag an instrument or effect to the corresponding mixer slot.
 
-In the development build, select **Plug-ins → OSTF Tools** to show devices marked with a blue wrench. In a narrow browser the button reads **Tools**. You can also choose a manufacturer or enter a search term, then drag the tool onto a compatible MIDI track.
+In Public Alpha 3, select **Plug-ins → OSTF Tools** to show devices marked with a blue wrench. In a narrow browser the button reads **Tools**. You can also choose a manufacturer or enter a search term, then drag the tool onto a compatible MIDI track.
 
 <a name="fx-rack"></a>
 
-### Reorder and bypass effects (Windows development build)
+### Reorder and bypass effects (Public Alpha 3)
 
 Open **FX** on a track to see its signal path from top to bottom. Drag a slot by the left grip to move it. Bypassing a slot lights its amber indicator and changes the button label. A processor with a sidechain input has a key selector on its rack unit.
 
@@ -154,7 +180,7 @@ Open **FX** on a track to see its signal path from top to bottom. Drag a slot by
 
 <a name="track-tools"></a>
 
-### Try a phrase in a different take (Windows development build)
+### Try a phrase in a different take (Public Alpha 3)
 
 In a track header, the keyboard opens the instrument slot, the wrench opens OSTF Tools, **FX** opens the effect chain and the faders open mix settings. Drop Scale Editor on the scale or chord lane, then open it from the wrench beside the prompt guide arrows. The voicing and audio track wrenches list tools compatible with those tracks.
 
@@ -174,7 +200,7 @@ For a harmony part, select root notes and use **Chord Trigger**. For a beat, pla
 
 <a name="velocity"></a>
 
-### Balance a phrase’s dynamics (Windows development build)
+### Balance a phrase’s dynamics (Public Alpha 3)
 
 To lift quiet notes or tame loud accents, select the phrase in the take you are editing. Open **OSTF Velocity Range** from the track wrench and read the selection. For example, with a floor of 60 and a ceiling of 100, a velocity of 45 rises to 60, 112 falls to 100, and 80 stays at 80.
 
@@ -226,7 +252,7 @@ In the drum step editor, drag across the bar ruler to mark the range. Drag the l
 
 ### Compare takes in Live Session
 
-**Try the Windows development build.** Open **File → Demo songs → Copper Mile**. In **Riff Intro**, the **Overdrive Lead** track has two lanes. Click a lane and open **Adopt take** to switch between **Original riff** and **Octave accents**. The latter lifts selected notes an octave and uses shorter releases. The adopted take appears first. Both lanes follow the parent track height, pitch scale and overlay selection. Click the headphones in a take to loop that passage with the arrangement. Click the other take to switch at the current position, or click the lit headphones to stop. Right-click an alternative and choose **Move to top of alternatives** to keep it close. The guitar belongs to the arrangement. The Lead Vocal sings the Japanese lyrics from the verse.
+**Try the Public Alpha 3.** Open **File → Demo songs → Copper Mile**. In **Riff Intro**, the **Overdrive Lead** track has two lanes. Click a lane and open **Adopt take** to switch between **Original riff** and **Octave accents**. The latter lifts selected notes an octave and uses shorter releases. The adopted take appears first. Both lanes follow the parent track height, pitch scale and overlay selection. Click the headphones in a take to loop that passage with the arrangement. Click the other take to switch at the current position, or click the lit headphones to stop. Right-click an alternative and choose **Move to top of alternatives** to keep it close. The guitar belongs to the arrangement. The Lead Vocal sings the Japanese lyrics from the verse.
 
 In Live Session, find **Riff Intro × Overdrive Lead**. **T1/2** means the first of two performances. Hover for the name, use **Audition take** to pick the alternative and press the cell’s play button to listen. **Adopt take** commits the choice to the arrangement. The opening Warm Electric Piano part in **Paper Lantern Replies** offers the same comparison with chords.
 
@@ -282,7 +308,7 @@ Open **Mixer** to see the track instruments, inserts, sends, output routing and 
 
 ![Studio mixer with the track faders, sends and output meters](../images/mixer.png)
 
-**Windows development build.** The arrangement shows a knob and number for each configured return. Match the number to the mixer return strip to see its name and the send percentage. Each mixer track has separate full-width input and output selectors. MIDI Capture sits below the routes on MIDI tracks.
+**Public Alpha 3.** The arrangement shows a knob and number for each configured return. Match the number to the mixer return strip to see its name and the send percentage. Each mixer track has separate full-width input and output selectors. MIDI Capture sits below the routes on MIDI tracks.
 
 ![Full-width input and output selectors, with MIDI Capture below](../images/mixer-routing.png)
 
@@ -296,7 +322,7 @@ Use the **Mode** menu to choose arrangement, lyric or vocal work. The prompt gui
 
 ## DAWproject exchange
 
-In the development build, choose **File → Import DAWproject** or drop a `.dawproject` file onto Studio. Embed the audio when exporting from the source DAW. Studio reads WAV, AIFF and FLAC and converts the latter two to WAV. Studio opens a new editable arrangement. Use **Save as OSTFP** to keep the converted song and its audio together.
+In Public Alpha 3, choose **File → Import DAWproject** or drop a `.dawproject` file onto Studio. Embed the audio when exporting from the source DAW. Studio reads WAV, AIFF and FLAC and converts the latter two to WAV. Studio opens a new editable arrangement. Use **Save as OSTFP** to keep the converted song and its audio together.
 
 Choose **File → Export DAWproject** to send the arrangement to another DAW. MIDI parts retain their clip positions, note lengths, channels and velocities. The exchange also carries track names and colours, volume, pan, mute and solo, section markers, meter and stepped tempo changes. Pan automation supports both linear transitions and held values. Imported loops and linked clips become editable clip instances. Audio with Studio pitch, warp or loop edits is rendered into an embedded WAV so the recipient hears those edits.
 

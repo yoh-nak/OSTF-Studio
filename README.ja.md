@@ -1,8 +1,8 @@
 # OSTF Studio
 
-🌐 [English](README.md) · **日本語** · [Español](docs/languages/es.md) · [Français](docs/languages/fr.md) · [Deutsch](docs/languages/de.md) · [Português (Brasil)](docs/languages/pt-BR.md) · [简体中文](docs/languages/zh-CN.md) · [한국어](docs/languages/ko.md)
+🌐 [<img src="docs/images/flags/gb.svg" width="28" alt="English" title="English">](README.md) · <img src="docs/images/flags/jp.svg" width="28" alt="日本語" title="日本語"> **日本語** · [<img src="docs/images/flags/es.svg" width="28" alt="Español" title="Español">](docs/languages/es.md) · [<img src="docs/images/flags/fr.svg" width="28" alt="Français" title="Français">](docs/languages/fr.md) · [<img src="docs/images/flags/de.svg" width="28" alt="Deutsch" title="Deutsch">](docs/languages/de.md) · [<img src="docs/images/flags/br.svg" width="28" alt="Português (Brasil)" title="Português (Brasil)">](docs/languages/pt-BR.md) · [<img src="docs/images/flags/cn.svg" width="28" alt="简体中文" title="简体中文">](docs/languages/zh-CN.md) · [<img src="docs/images/flags/kr.svg" width="28" alt="한국어" title="한국어">](docs/languages/ko.md) · [<img src="docs/images/flags/tw.svg" width="28" alt="繁體中文" title="繁體中文">](docs/languages/zh-TW.md) · [<img src="docs/images/flags/it.svg" width="28" alt="Italiano" title="Italiano">](docs/languages/it.md) · [<img src="docs/images/flags/nl.svg" width="28" alt="Nederlands" title="Nederlands">](docs/languages/nl.md) · [<img src="docs/images/flags/ua.svg" width="28" alt="Українська" title="Українська">](docs/languages/uk.md) · [<img src="docs/images/flags/tr.svg" width="28" alt="Türkçe" title="Türkçe">](docs/languages/tr.md) · [<img src="docs/images/flags/id.svg" width="28" alt="Bahasa Indonesia" title="Bahasa Indonesia">](docs/languages/id.md)
 
-コード、歌詞、テイクを一つのタイムラインで編集・演奏するデスクトップDAWです。単体でも、普段のDAWのVST3音源としても使えます。
+コード、歌詞、テイクを一つのタイムラインで編集・演奏するデスクトップDAWです。単体でも、普段のDAWのVST3音源としても使えます。 [OSTFで広がる曲作りを画像で見る](docs/manual/README.md#ostf-in-practice)
 
 [![ダウンロード](docs/images/navigation/download-ja.svg)](#downloads) [![操作マニュアル](docs/images/navigation/manual-ja.svg)](docs/manual/README.md) [![プラグイン図鑑](docs/images/navigation/plugins-ja.svg)](docs/plugins/README.md) [![Buy Me a CoffeeでOSTF Studioの開発を応援する](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
 
@@ -12,17 +12,17 @@ OSTF Studioは無料です。Buy Me a Coffeeからのご支援は、音源の開
 
 <a name="downloads"></a>
 
-## 公開アルファ2をダウンロード
+## 公開アルファ3をダウンロード
 
-単体版と41本のVST3を配布しています。Windows x64でインストールする場合はSetup、そのまま試す場合はPortableを選びます。Macではプロセッサーに合うDMGを選んでください。
+Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単体アプリと選択してインストールできる58本のVST3が含まれます。
 
-[![Windows Setup (exe)](docs/images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Setup.exe) [![Windows Portable (zip)](docs/images/navigation/win-portable.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Portable.zip) [![Mac · Apple silicon (dmg)](docs/images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_arm64.dmg) [![Mac · Intel (dmg)](docs/images/navigation/mac-intel.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_x86_64.dmg)
+[![Windows x64 Setup](docs/images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_Windows_x64_Setup.exe) [![macOS Apple silicon](docs/images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_macOS_arm64.dmg)
 
-[リリースノートと対応ソース](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.2) · [公開アルファ1](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.1) · [変更履歴](CHANGELOG.md)
+[リリースノートと対応ソース](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) · [公開アルファ2（Intel Mac・Windows Portable を含む）](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.2) · [変更履歴](CHANGELOG.md)
 
-## 開発版の画面と操作
+## 公開アルファ3の画面と操作
 
-図鑑にはWindows開発版の**全58本**を掲載しています。うち17本は公開アルファ2以降の追加です。開発版の **ファイル → デモソング** から、次の操作を試せます。
+図鑑には全58本のVST3を掲載しています。うち17本は公開アルファ2以降の追加です。**ファイル → デモ曲** で次の操作を試せます。
 
 | デモ | 試せる操作 |
 | --- | --- |
@@ -213,9 +213,9 @@ PDF楽譜の「ロジック解析」には、このコンピューターにイ�
 
 ## インストール
 
-Windows は Setup.exe を実行するか、Portable ZIP を展開してください。Mac はAppleシリコン用またはIntel用のDMGを選んで開き、中の **Install OSTF Studio and VST3.pkg** でアプリと VST3 をインストールします。macOS の Developer ID 署名・公証は未設定です。公開版のインストーラーと対応ソースは [GitHub Releases](https://github.com/yoh-nak/OSTF-Studio/releases) の各リリースの **Assets** にあります。
+Windows x64ではSetup.exeを開きます。Apple Silicon MacではDMG内の **Install OSTF Studio and VST3.pkg** を開きます。WindowsのAuthenticode署名、MacのDeveloper ID署名・公証は未設定です。[リリースと対応ソース](https://github.com/yoh-nak/OSTF-Studio/releases)
 
-開発ビルドは **Actions → 各ビルドの実行結果 → Artifacts** に7日間保存されます。公開版の履歴・配布ファイルは Releases から取得できます。
+手動の製品ビルドの成果物は **Actions → 各ビルドの実行結果 → Artifacts** に3日間保存されます。公開版はReleasesから取得できます。
 
 ## MIDI書き出し・言語設定・表示切り替え
 
@@ -305,7 +305,7 @@ cmake --build build-core --config Release
 ctest --test-dir build-core -C Release --output-on-failure --no-tests=error
 ```
 
-GUI をビルドするには `build-core` を `build` に、`OSTF_STUDIO_BUILD_GUI=OFF` を `ON` に変更します。GUI の構成時に JUCE 9.0.5 を取得します。配布版と同じ GM 音源を使用する場合は先に `python packaging/prepare_fluid_r3.py` を実行してください。Windows x64・macOS arm64・macOS x86_64のCI がビルドと自動テストを行います。実機のオーディオ、外部プラグインとの連携は別途検証します。[ビルドと配布の手順](docs/RELEASING.md)
+GUI をビルドするには `build-core` を `build` に、`OSTF_STUDIO_BUILD_GUI=OFF` を `ON` に変更します。GUI の構成時に JUCE 9.0.5 を取得します。配布版と同じ GM 音源を使用する場合は先に `python packaging/prepare_fluid_r3.py` を実行してください。Windows x64・macOS arm64のCI がビルドと自動テストを行います。実機のオーディオ、外部プラグインとの連携は別途検証します。[ビルドと配布の手順](docs/RELEASING.md)
 
 ## ライセンス
 

@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Public Alpha 3
+
+Candidate branch `codex/public-alpha-3` integrates the SDK work through `a854f85` with public main `6195934`. The prior published tag was `v1.0.0-public-alpha.2`. Reuse `v1.0.0-public-alpha.3` for this release. The product workflow builds Windows x64 Setup and the Apple silicon DMG and stages them with corresponding source. The installers include the same 58 VST3s as the illustrated guides. The homepage now links 14 languages and the bilingual manual distinguishes score-based collaboration and external AI workflows from future networked playback. To resume, check the dispatch on main for this release tag, its head SHA and failed jobs before starting a build. [Workflow history](https://github.com/yoh-nak/OSTF-Studio/actions/workflows/build.yml) · [Release notes](docs/releases/v1.0.0-public-alpha.3.md)
+
 ## 2026-11-29 — SDK section and chord velocity ranges
 
 On `codex/ostf-tools-design`, **File → Open → Clip and note timeline** can offset a section or chord in a 5.4 score, a 6.0 candidate or their matching packages. The range menu filters notes by absolute onset, including pickups in other clips. Repeated offsets build on pending values and clamp to 1–127. Restoring a range restores its original values and inheritance. Track, clip and explicit take/comp ownership continue to limit the edit.

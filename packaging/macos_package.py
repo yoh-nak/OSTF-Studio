@@ -79,8 +79,6 @@ def build(build_dir, output, version, display_version=None, arch="arm64"):
         work = Path(temporary)
         dmgroot = work / "image"
         dmgroot.mkdir()
-        run("ditto", app, dmgroot / app.name)
-        (dmgroot / "Applications").symlink_to("/Applications")
         run("ditto", ROOT / "third_party/tinysoundfont/LICENSE.txt", dmgroot / "TinySoundFont-License.txt")
         build_component(app, "/Applications", "application", version, work)
         for p in plugins:
@@ -111,7 +109,7 @@ if __name__ == "__main__":
     parser.add_argument("version")
     parser.add_argument("--display-version", help="Version shown in Installer, including the prerelease suffix")
     parser.add_argument("--build", type=Path, default=Path("build"))
-    parser.add_argument("--arch", choices=("arm64", "x86_64"), default="arm64")
+    parser.add_argument("--arch", choices=("arm64",), default="arm64")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     build(args.build, args.output or Path(f"dist/OSTF_Studio_macOS_{args.arch}.dmg"),

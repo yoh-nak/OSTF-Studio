@@ -2,11 +2,11 @@
 
 [English](en.md) · [Studio操作マニュアル](../manual/README.md)
 
-公開アルファ2で使える41本と、Windows開発版で加わった17本を用途別に紹介します。各項目には操作画面と、音や編集結果を確かめるために最初に試す操作があります。
+公開アルファ3に同梱する58本のVST3を用途別に紹介します。「公開アルファ3で追加」はアルファ2以降に加わった17本の目印です。各項目には実際の操作画面と、最初に試す操作があります。
 
 他のDAWを使う場合、音源はインストゥルメントトラックに、リバーブやチューナーは音声を通すFXスロットに挿します。Studioの音符やテイクを編集するときは、DAWに **OSTF Studio (VST3)** を読み込み、その中でツールを開きます。 [他のDAWでの起動手順](../manual/README.md#studio-vst3)
 
-新しいツールを試すなら、フレーズの強弱は [Velocity Range](workstations.md#ostf-velocity-range)、和音の分散は [Arpeggiator](workstations.md#ostf-arpeggiator)、拍の配置は [Rhythm Generator](workstations.md#ostf-rhythm-generator) から始められます。各機種の「Windows開発版」が追加機種の目印です。
+新しいツールを試すなら、フレーズの強弱は [Velocity Range](workstations.md#ostf-velocity-range)、和音の分散は [Arpeggiator](workstations.md#ostf-arpeggiator)、拍の配置は [Rhythm Generator](workstations.md#ostf-rhythm-generator) から始められます。各機種の「公開アルファ3で追加」が追加機種の目印です。
 
 自分のドラム音源で練習するには [Practice Drummer](workstations.md#ostf-practice-drummer)、既存のフレーズを別の音域で試すには [Transpose](workstations.md#ostf-transpose) を開きます。CC11でワウを演奏できるギター音源は [SUPER KNOBBER GUITAR](workstations.md#super-knobber-guitar) です。
 

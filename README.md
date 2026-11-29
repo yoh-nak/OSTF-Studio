@@ -1,8 +1,8 @@
 # OSTF Studio
 
-🌐 **English** · [日本語](README.ja.md) · [Español](docs/languages/es.md) · [Français](docs/languages/fr.md) · [Deutsch](docs/languages/de.md) · [Português (Brasil)](docs/languages/pt-BR.md) · [简体中文](docs/languages/zh-CN.md) · [한국어](docs/languages/ko.md)
+🌐 <img src="docs/images/flags/gb.svg" width="28" alt="English" title="English"> **English** · [<img src="docs/images/flags/jp.svg" width="28" alt="日本語" title="日本語">](README.ja.md) · [<img src="docs/images/flags/es.svg" width="28" alt="Español" title="Español">](docs/languages/es.md) · [<img src="docs/images/flags/fr.svg" width="28" alt="Français" title="Français">](docs/languages/fr.md) · [<img src="docs/images/flags/de.svg" width="28" alt="Deutsch" title="Deutsch">](docs/languages/de.md) · [<img src="docs/images/flags/br.svg" width="28" alt="Português (Brasil)" title="Português (Brasil)">](docs/languages/pt-BR.md) · [<img src="docs/images/flags/cn.svg" width="28" alt="简体中文" title="简体中文">](docs/languages/zh-CN.md) · [<img src="docs/images/flags/kr.svg" width="28" alt="한국어" title="한국어">](docs/languages/ko.md) · [<img src="docs/images/flags/tw.svg" width="28" alt="繁體中文" title="繁體中文">](docs/languages/zh-TW.md) · [<img src="docs/images/flags/it.svg" width="28" alt="Italiano" title="Italiano">](docs/languages/it.md) · [<img src="docs/images/flags/nl.svg" width="28" alt="Nederlands" title="Nederlands">](docs/languages/nl.md) · [<img src="docs/images/flags/ua.svg" width="28" alt="Українська" title="Українська">](docs/languages/uk.md) · [<img src="docs/images/flags/tr.svg" width="28" alt="Türkçe" title="Türkçe">](docs/languages/tr.md) · [<img src="docs/images/flags/id.svg" width="28" alt="Bahasa Indonesia" title="Bahasa Indonesia">](docs/languages/id.md)
 
-Arrange chords, lyrics and takes on one musical timeline. Play the song in standalone Studio or load the workstation as a VST3 instrument in your usual DAW.
+Arrange chords, lyrics and takes on one musical timeline. Play the song in standalone Studio or load the workstation as a VST3 instrument in your usual DAW. [Explore what a shared OSTF score makes possible.](docs/manual/en.md#ostf-in-practice)
 
 [![Download](docs/images/navigation/download-en.svg)](#downloads) [![User manual](docs/images/navigation/manual-en.svg)](docs/manual/en.md) [![Plug-in guide](docs/images/navigation/plugins-en.svg)](docs/plugins/en.md) [![Support OSTF Studio on Buy Me a Coffee](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
 
@@ -12,17 +12,17 @@ Studio is free to download. A coffee helps fund the next round of instrument dev
 
 <a name="downloads"></a>
 
-## Download Public Alpha 2
+## Download Public Alpha 3
 
-The release includes the standalone workstation and 41 VST3s. On Windows x64, choose Setup to install Studio or Portable to try it without installation. On Mac, choose the disk image for your processor.
+Choose Setup for Windows x64 or the disk image for a Mac with Apple silicon. Both include the standalone application and 58 selectable VST3 plug-ins.
 
-[![Windows Setup (exe)](docs/images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Setup.exe) [![Windows Portable (zip)](docs/images/navigation/win-portable.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_Windows_x64_Portable.zip) [![Mac · Apple silicon (dmg)](docs/images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_arm64.dmg) [![Mac · Intel (dmg)](docs/images/navigation/mac-intel.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.2/OSTF_Studio_1.0.0-public-alpha.2_macOS_x86_64.dmg)
+[![Windows x64 Setup](docs/images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_Windows_x64_Setup.exe) [![macOS Apple silicon](docs/images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_macOS_arm64.dmg)
 
-[Release notes and corresponding source](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.2) · [Previous Public Alpha 1](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.1) · [Changelog](CHANGELOG.md)
+[Release notes and corresponding source](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) · [Public Alpha 2, including Intel Mac and Windows Portable](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.2) · [Changelog](CHANGELOG.md)
 
-## In the development build
+## Try Public Alpha 3
 
-The illustrated guides cover **58 devices on Windows**, including 17 added since Public Alpha 2. Open **File → Demo songs** in the development build to try these workflows.
+The illustrated guides cover **58 VST3s**, including 17 introduced since Public Alpha 2. Open **File → Demo songs** to try these workflows.
 
 | Demo | What to try |
 | --- | --- |
@@ -261,9 +261,9 @@ New drum tracks have 16 GM assignments. In the drum editor, choose a pad and a M
 
 ## Install OSTF Studio
 
-On Windows, run the Setup executable or extract the portable ZIP. On a Mac, open the DMG for your Apple silicon or Intel processor and run **Install OSTF Studio and VST3.pkg**. Public installers and matching source archives are listed under **Assets** on each [GitHub Release](https://github.com/yoh-nak/OSTF-Studio/releases). Development packages are available for seven days under **Actions → build run → Artifacts**.
+Run Setup on Windows x64. On an Apple silicon Mac, open the DMG and run **Install OSTF Studio and VST3.pkg**. The installers and matching sources are listed under **Assets** on each [GitHub Release](https://github.com/yoh-nak/OSTF-Studio/releases).
 
-Windows Setup and both macOS packages let you uncheck individual VST3s or whole categories. On a fresh install all stock plug-ins are selected. Scale Editor appears under **Composition tools** and Wave Analyzer and Stem Separator under **Utilities**. To add a plug-in later, rerun the installer and select it. The Windows portable ZIP includes the full set.
+Windows Setup and the macOS package let you uncheck individual VST3s or whole categories. On a fresh install all stock plug-ins are selected. Scale Editor appears under **Composition tools** and Wave Analyzer and Stem Separator under **Utilities**. To add a plug-in later, rerun the installer and select it.
 
 For use in another DAW, clear **OSTF Studio application** and select the VST3s you want. Selecting Scale Editor also selects the Studio application. Selecting a plug-in that requires the application automatically checks and locks Studio until the last such plug-in is deselected.
 
@@ -419,7 +419,7 @@ Install CMake 3.22 or later and Git for the JUCE download. On Windows use MSVC w
 For Windows, use the `Visual Studio 17 2022` generator with `-A x64` for incremental builds, as in CI. When using MSVC/Ninja, check that `ninja -t deps` lists the project's headers before relying on incremental output. If localized compiler include lines are unrecognized, use the Visual Studio generator in a fresh directory. The Windows GUI CTest runs a startup smoke test through the splash screen.
 
 ## Build outputs
-The [build workflow](.github/workflows/build.yml) runs standalone core tests and builds the JUCE GUI on Windows x64 (Visual Studio 2022) and both macOS architectures. Successful jobs upload a Windows installer and Portable ZIP, and native Apple silicon and Intel DMGs, under **Actions > run > Artifacts** for seven days. Publishing a stable release or pre-release requires an explicit workflow dispatch on `main`. See [Packaging and releases](docs/RELEASING.md) for version tags, installation behavior and macOS signing requirements. GUI interaction and audio-device behavior require separate real-device validation.
+Manual product builds compile and test the standalone workstation and VST3s on Windows x64 and Apple silicon. Development checks run separately. Product artifacts are available for three days. [Packaging and releases](docs/RELEASING.md)
 
 See the [development roadmap](docs/ARCHITECTURE.md#user-visible-milestones) for the official OSTF 5.0 intake requirements and the sequence for implementing DAW features.
 

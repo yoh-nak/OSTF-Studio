@@ -22,13 +22,13 @@ def anchors(text):
 
 def verify():
     devices = {p["name"] if p["code"] == "Osd1" else display_name(p) for p in catalog()}
-    # Both guides also cover explicitly labelled devices from Windows development builds.
+    # Both guides identify the devices introduced in this public alpha.
     inventories = []
     for suffix, index in ((".en.md", "en.md"), (".md", "README.md")):
         overview = (GALLERY / index).read_text(encoding="utf-8")
         seen = set()
         preview = set()
-        preview_label = "**Windows development preview**" if index == "en.md" else "**Windows開発版**"
+        preview_label = "**New in Public Alpha 3**" if index == "en.md" else "**公開アルファ3で追加**"
         for group in GROUPS:
             page = GALLERY / (group + suffix)
             sections = re.split(r"^## ([^\n]+)\n", page.read_text(encoding="utf-8"), flags=re.MULTILINE)
@@ -42,7 +42,7 @@ def verify():
                     preview.add(name)
                 assert f"({page.name}#{slug})" in overview, (page, name)
                 assert f"](../images/plugins/{slug}.png)" in body, (page, name)
-        assert seen == devices | preview, (index, seen ^ (devices | preview))
+        assert seen == devices, (index, seen ^ devices)
         inventories.append((seen, preview))
     assert inventories[0] == inventories[1], "The two guides disagree on devices or preview status"
 
@@ -57,11 +57,14 @@ def verify():
         links = {link for link in re.findall(r"\]\(([^)]+)\)", body) if "/releases/download/" in link}
         if assets is None:
             assets = links
-            assert len(assets) == 4, "Expected two Windows and two macOS downloads"
+            alpha = re.search(r"^set\(OSTF_STUDIO_ALPHA_NUMBER (\d+)\)", (ROOT / "CMakeLists.txt").read_text(), re.M)[1]
+            version = f"1.0.0-public-alpha.{alpha}"
+            base = f"https://github.com/yoh-nak/OSTF-Studio/releases/download/v{version}/OSTF_Studio_{version}_"
+            assert assets == {base + "Windows_x64_Setup.exe", base + "macOS_arm64.dmg"}, assets
         assert links == assets, (home, "download links")
         if home.parent.name == "languages":
             entries, previews = inventories[0]
-            release_count = str(len(entries - previews))
+            release_count = str(len(entries))
             preview_count = str(len(previews))
             inventory_line = next((line for line in body.splitlines()
                                    if "VST3" in line and release_count in re.findall(r"\d+", line)), "")
@@ -70,6 +73,8 @@ def verify():
             assert gallery_link, (home, "translated gallery link")
             assert str(len(entries)) in re.findall(r"\d+", gallery_link[1]), (home, "translated gallery count")
         nav = next(line for line in body.splitlines() if line.startswith("🌐 "))
+        flags = re.findall(r'<img src="([^"]+)" width="28" alt="([^"]+)"', nav)
+        assert len({name for _, name in flags}) == len(homepages) == len(flags), (home, "language flags")
         targets = {(home.parent / link).resolve() for link in re.findall(r"\]\(([^)]+)\)", nav)}
         assert targets == set(homepages) - {home}, (home, "language navigation")
 

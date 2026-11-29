@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased documentation
+## 1.0.0-public-alpha.3
+
+The bundle grows from 41 to 58 VST3s. Compare guitar takes during playback, edit vocal pronunciation against harmony parts, overlay CC data, audition audio note edits and switch between track and master analyzers. The public OSTF SDK handles newer-score inspection and scoped copy edits. Windows plug-in maintenance supports individual additions and removals. Each platform has one combined installer. [Release notes, compatibility and known limits](docs/releases/v1.0.0-public-alpha.3.md)
+
+## Earlier documentation updates
 
 The English and Japanese illustrated guides now cover 58 devices. The updated Windows walkthroughs show take audition and notes, vocal pronunciation, MIDI expression, audio note editing, eight sends and the master analyzers. Public Alpha 2 downloads contain 41 VST3s.
 

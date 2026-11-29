@@ -38,7 +38,7 @@ try {
         $bundle
     })
     # Some persistent development trees also stage the GM bundle beside the effects.
-    # Setup and the ZIP both use the separately validated GmBundle above.
+    # Setup uses the separately validated GmBundle above.
     $gmName = Split-Path -Leaf $GmBundle
     $extra = Get-ChildItem -LiteralPath $EffectsDir -Force | Where-Object {
         $_.FullName -notin $fxBundles -and !($_.PSIsContainer -and $_.Name -eq $gmName)
@@ -66,7 +66,3 @@ try {
     }
     [IO.Directory]::Delete($stage)
 }
-
-if ($ForDAW) { return }
-$portableZip = Join-Path $OutputDir 'OSTF_Studio_Windows_x64_Portable.zip'
-Compress-Archive -LiteralPath (@($AppExe, $GmBundle, $GmLicense, $Licenses) + $fxBundles) -DestinationPath $portableZip -Force

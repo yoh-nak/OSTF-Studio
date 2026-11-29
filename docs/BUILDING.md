@@ -38,7 +38,9 @@ A display-version-only change on the same warm Windows x64 Release tree (MSBuild
 
 The precompiled-header experiment built the two production sources of `ostf_studio_core` in fresh Ninja Release trees using MSVC 19.44 and two compile jobs. Three runs without a PCH took 20.23, 6.02 and 10.02 seconds. With `<algorithm>`, `<cmath>` and `<vector>` precompiled they took 11.34, 9.77 and 11.84 seconds. Medians were 10.02 and 11.34 seconds respectively. Another workstation build was active during the experiment. The core keeps ordinary includes. Before introducing a GUI or device PCH, measure that target separately with its real compiler definitions.
 
-## CI measurements
+Product packaging runs on explicit dispatch for Windows x64 and macOS arm64. Each platform builds the application, VST3s and tests in one Release tree. CI also checks the installers. See [Packaging and releases](RELEASING.md).
+
+## Historical CI measurements
 
 The table shows wall time for the GUI workflow’s **Build** step. Configure, tests and packaging are separate steps. The earlier run built the public-alpha-2 candidate with two jobs per platform. The first optimized run built the boundary-edit changes and could reuse compiler entries from earlier PR runs. Source revisions and cache warmth differ. Use the controlled Windows display-version experiment above for a like-for-like comparison. [Earlier run](https://github.com/yoh-nak/OSTF-Studio/actions/runs/46035768915) · [First optimized run](https://github.com/yoh-nak/OSTF-Studio/actions/runs/46059771237)
 

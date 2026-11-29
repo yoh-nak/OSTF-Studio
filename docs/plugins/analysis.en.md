@@ -20,7 +20,7 @@ The screenshot shows a stereo signal being measured. Read the loudness and true 
 
 ## Universal Tuner
 
-**Windows development preview**
+**New in Public Alpha 3**
 
 Insert the effect on a monitored audio input or after a software instrument. Play one note at a time. The LCD shows its octave, measured frequency and cent offset. The marker moves left for flat and right for sharp. **IN TUNE** lights within two cents of the note.
 
