@@ -20,6 +20,73 @@ def verify_velocity_ranges(core, score, selections):
                 raise ValueError("The notes no longer match the selected section or chord")
 
 
+def performance_catalog(project):
+    from ostf_sdk import inspect_ostfp_host_inventory
+
+    catalog = {"expression": [], "dsp": []}
+    for member in inspect_ostfp_host_inventory(project)["documents"]:
+        role = member["role"]
+        if role not in catalog:
+            continue
+        doc = json.loads(project.read_member(member["path"]).copy_bytes())
+        key = "lanes" if role == "expression" else "graphs"
+        rows = doc[key]
+        if len(rows) > 4096:
+            raise ValueError("SDK.RESOURCE_LIMIT: too many lanes or graphs for the selector.")
+        for row in rows:
+            identifier = row["id"]
+            if not isinstance(identifier, str) or not identifier or "\0" in identifier:
+                raise ValueError("SDK.INVALID_STRUCTURE: invalid lane or graph ID.")
+            if role == "dsp":
+                label = f'{identifier}  /  {row["sampleRateHz"]} Hz  /  {row["channels"]} ch'
+            else:
+                label = identifier
+            catalog[role].append({"id": identifier, "label": label})
+    return catalog
+
+
+def performance_operation(folder, project, request):
+    from ostf_sdk import ByteSequence, render_portable_dsp_serial, sample_expression_source_lane
+
+    operation = request["operation"]
+    if operation == "performance-catalog":
+        report = performance_catalog(project)
+    elif operation == "sample-expression":
+        tick = request["tick"]
+        if not isinstance(tick, str) or not re.fullmatch(r"[0-9]{1,16}", tick):
+            raise ValueError("Enter a nonnegative whole Source Tick.")
+        report = sample_expression_source_lane(project, request["id"], int(tick), 100000)
+    else:
+        from array import array
+        import struct
+
+        rate, channels = request["rate"], request["channels"]
+        result = render_portable_dsp_serial(project, request["id"], (folder / "render-input").read_bytes(),
+            dict(sampleRateHz=rate, channels=channels, includeTail=request["tail"], maxFrames=4194304,
+                 maxNodeSamples=32000000, maxDelaySamples=4194304))
+        if result["status"] != "complete":
+            failure = result["failure"]
+            raise ValueError(f'DSP stopped at frame {failure["frame"]}, channel {failure["channel"] + 1}.')
+        doubles = array("d")
+        doubles.frombytes(result["output"].copy_bytes())
+        if sys.byteorder != "little":
+            doubles.byteswap()
+        if any(abs(value) > 3.4028234663852886e38 for value in doubles):
+            raise ValueError("Output exceeds the 32-bit float WAV range.")
+        samples = array("f", doubles)
+        if sys.byteorder != "little":
+            samples.byteswap()
+        # IEEE float WAV, including a fact chunk for the frame count. Keep unity and raw delay alignment.
+        size = len(samples) * 4
+        header = struct.pack("<4sI4s4sIHHIIHHH4sII4sI", b"RIFF", 50 + size, b"WAVE", b"fmt ", 18,
+                             3, channels, rate, rate * channels * 4, channels * 4, 32, 0,
+                             b"fact", 4, result["completedFrames"], b"data", size)
+        wave = header + samples.tobytes()
+        (folder / "output").write_bytes(wave)
+        report = ByteSequence.capture(wave, 64 << 20).identify().as_dict()
+    (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
+
+
 def read_production_document(package, source, limits):
     from ostf_sdk import read_ostfp_document_bytes
 
@@ -603,6 +670,11 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
+    if request.get("operation") in ("performance-catalog", "sample-expression", "render-serial-dsp"):
+        if not packaged:
+            raise ValueError("Open an OSTFP project.")
+        performance_operation(folder, open_review_source(original.copy_bytes(), limits, True, candidate), request)
+        return
     if request.get("operation") == "extract-document":
         from ostf_sdk import read_ostfp_document_bytes
         if not packaged:
@@ -818,8 +890,8 @@ def main():
     if "newProjectTitle" in request:
         from uuid import uuid4
         from ostf_sdk import package_score
-        if packaged or candidate or target:
-            raise ValueError("Expected a standalone Core 5.4 score for a new project.")
+        if packaged or target:
+            raise ValueError("Expected a standalone score in its original edition for a new project.")
         data = package_score(data, limits, "project-" + uuid4().hex, request["newProjectTitle"]).original.copy_bytes()
     (folder / "output").write_bytes(data)
 

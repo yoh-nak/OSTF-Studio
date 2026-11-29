@@ -2,6 +2,7 @@
 #include "ui/SdkExchange.h"
 #include "ui/SdkLite.h"
 #include "ui/SdkProjectHistory.h"
+#include "ui/SdkPerformanceTools.h"
 #include "ui/OstfpPreview.h"
 #include "ToolSdkData.h"
 #include "WriterSdkData.h"
@@ -12,6 +13,9 @@
 #include "ostf/ostfp_deflate_zlib.hpp"
 #include "ostf/ostfp_unicode15.hpp"
 #include <map>
+#include <bit>
+#include <cmath>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <filesystem>
 #include <span>
 #include <juce_cryptography/juce_cryptography.h>
@@ -409,7 +413,7 @@ function editScoreTitle(text, version, title, budget, keepTitle) {
 
 static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce::File& python,
         const juce::var& request, AnalysisWorkspace& workspace, const juce::Array<juce::File>& messages = {},
-        int projectAttachments = 0) {
+        int projectAttachments = 0, const juce::MemoryBlock* renderInput = nullptr) {
     const auto needPython = TRANS("Select Python 3.11 or later in Settings > SDK writer Python.");
     if (!python.existsAsFile()) return juce::Result::fail(needPython);
     const auto& dir = workspace.dir;
@@ -421,6 +425,8 @@ static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce
     if (ec) return juce::Result::fail(TRANS("Could not prepare the SDK writer."));
 #endif
     const auto input = dir.getChildFile("input");
+    if (renderInput && !dir.getChildFile("render-input").replaceWithData(renderInput->getData(), renderInput->getSize()))
+        return juce::Result::fail("SDK.INPUT_READ_FAILED");
     if (messages.size() > 256) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     juce::int64 total = 0;
     for (int i = 0; i < messages.size(); ++i) {
@@ -524,7 +530,7 @@ static juce::Result readLiteOutput(const juce::File& folder, juce::MemoryBlock& 
 }
 
 bool canCreateSdkProject(const SdkScoreInspection& inspected) {
-    return !inspected.package && inspected.score && inspected.score->version == "5.4.0";
+    return !inspected.package && inspected.score && (inspected.score->version == "5.4.0" || inspected.score->version == "6.0.0");
 }
 
 bool supportsSdkLiteCopy(const SdkScoreInspection& inspected) {
@@ -630,11 +636,12 @@ juce::Result inspectSdkProjectHistory(const SdkScoreInspection& inspected, const
 }
 
 static juce::Result saveSdkVerifiedMember(const juce::File& destination, const SdkScoreInspection& inspected,
-                                         const juce::File& python, std::unique_ptr<juce::DynamicObject> request) {
+                                         const juce::File& python, std::unique_ptr<juce::DynamicObject> request,
+                                         const juce::MemoryBlock* renderInput = nullptr) {
     request->setProperty("package", true);
     request->setProperty("version", juce::String(inspected.score->version));
     AnalysisWorkspace workspace;
-    auto run = runSdkWorker(inspected, python, true, juce::var(request.release()), workspace);
+    auto run = runSdkWorker(inspected.package->original.copyBytes(), python, juce::var(request.release()), workspace, {}, 0, renderInput);
     if (run.failed()) return run;
     const auto output = workspace.dir.getChildFile("output");
     const auto size = output.getSize();
@@ -645,6 +652,59 @@ static juce::Result saveSdkVerifiedMember(const juce::File& destination, const S
     if (juce::int64(identity["byteLength"]) != size || juce::SHA256(bytes).toHexString() != identity["sha256"].toString())
         return juce::Result::fail("SDK.IDENTITY_MISMATCH");
     return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(bytes.getData()), bytes.getSize()});
+}
+
+juce::Result sdkPerformanceCatalog(const SdkScoreInspection& inspected, const juce::File& python, juce::var& catalog) {
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "performance-catalog");
+    return readSdkReport(inspected, python, std::move(request), catalog);
+}
+
+juce::Result sampleSdkExpression(const SdkScoreInspection& inspected, const juce::File& python,
+                                 const juce::String& lane, const juce::String& tick, juce::var& sample) {
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "sample-expression");
+    request->setProperty("id", lane);
+    request->setProperty("tick", tick);
+    return readSdkReport(inspected, python, std::move(request), sample);
+}
+
+juce::Result renderSdkDspWave(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& graph,
+                              const juce::File& project, const juce::File& wave, const juce::File& destination, bool tail) {
+    if (!inspected.package || !inspected.score) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    if (!destination.hasFileExtension("wav")) return juce::Result::fail(TRANS("Choose a .") + juce::String("wav") + TRANS(" filename"));
+    for (const auto& source : {project, wave})
+        if (auto status = checkSdkCopyDestination(destination, source); status.failed()) return status;
+    auto stream = wave.createInputStream();
+    if (!stream) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    std::unique_ptr<juce::AudioFormatReader> audio(juce::WavAudioFormat{}.createReaderFor(stream.release(), true));
+    if (!audio || audio->numChannels < 1 || audio->numChannels > 2 || audio->lengthInSamples < 1)
+        return juce::Result::fail(TRANS("Select a mono or stereo WAV containing audio."));
+    if (audio->lengthInSamples > 4194304 || audio->sampleRate < 1 || audio->sampleRate > 768000)
+        return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    juce::MemoryBlock raw;
+    juce::MemoryOutputStream out(raw, false);
+    out.preallocate(size_t(audio->lengthInSamples) * audio->numChannels * sizeof(double));
+    constexpr int block = 4096;
+    int data[2][block];
+    int* channels[]{data[0], data[1]};
+    for (juce::int64 offset = 0; offset < audio->lengthInSamples; offset += block) {
+        const int count = int(std::min<juce::int64>(block, audio->lengthInSamples - offset));
+        if (!audio->read(channels, int(audio->numChannels), offset, count, false)) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+        for (int frame = 0; frame < count; ++frame)
+            for (unsigned channel = 0; channel < audio->numChannels; ++channel) {
+                const int sample = data[channel][frame];
+                out.writeDouble(audio->usesFloatingPointData ? double(std::bit_cast<float>(sample)) : std::ldexp(double(sample), -31));
+            }
+    }
+    out.flush();
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "render-serial-dsp");
+    request->setProperty("id", graph);
+    request->setProperty("rate", int(audio->sampleRate));
+    request->setProperty("channels", int(audio->numChannels));
+    request->setProperty("tail", tail);
+    return saveSdkVerifiedMember(destination, inspected, python, std::move(request), &raw);
 }
 
 juce::Result saveSdkHistoryCopy(const juce::File& destination, const juce::File& source, const SdkScoreInspection& inspected,

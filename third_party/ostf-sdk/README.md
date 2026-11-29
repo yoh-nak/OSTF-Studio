@@ -1,12 +1,13 @@
 # Official OSTF SDK in Studio
 
-The bundled Python source identifies itself as SDK `0.1.0` at the pinned release-preparation revision. The copy editor uses its common `open_project` reader for both supported editions. File exchange uses the product-neutral fixed-profile APIs for OSTFP 1.4 and Core 5.4.
+The bundled Python source is pinned to the published SDK `0.1.0` tag. The copy editor uses its common `open_project` reader for both supported editions. File exchange uses the product-neutral fixed-profile APIs for OSTFP 1.4 and Core 5.4. [Release and source provenance](https://github.com/yoh-nak/Open-Song-Timeline-Format/releases/tag/ostf-v6.0.0)
 
 Studio builds the C++ reader and VST3 tool interfaces and follows the JUCE stream example from revision `d64393976ac76e5874f2ac4789f5e077de8994b3` of the official repository. The package sources and interface header are unmodified. Each file’s upstream path, destination and SHA-256 are in the [pin manifest](upstream.json). [Official SDK developer guide](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/d64393976ac76e5874f2ac4789f5e077de8994b3/sdk/DEVELOPER_GUIDE.ja.md) · [SDK scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/d64393976ac76e5874f2ac4789f5e077de8994b3/sdk/SCOPE.json)
 
 | Studio operation | Where the SDK applies |
 | --- | --- |
-| Create a project from a standalone score | `package_score` wraps the reviewed Core 5.4 bytes in a new OSTFP 1.4. The baseline archive includes the released 1.4 manifest schema at `schema/ostf-package-manifest-1.4.schema.json`. Studio reopens the result before saving. |
+| Create a project from a standalone score | `package_score` wraps Core 5.4 in OSTFP 1.4 and Core 6.0 in OSTFP 2.0. Studio reopens the result before saving. |
+| Inspect Expression and render Portable DSP | `inspect_ostfp_host_inventory` identifies the bound documents. `sample_expression_source_lane` evaluates a selected Source Tick. `render_portable_dsp_serial` processes an explicitly selected WAV from reset. The native adapter supplies the samples, and the worker encodes a complete result to WAV. |
 | Exchange a decision on a proposal | `make_efficient_proposal_status` reports the locally retained decision. The sender uses `inspect_efficient_proposal_status` and `advance_efficient_proposal_status` to inspect and compare the replies for the original transaction and proposal digest. |
 | Exchange individual project files | `make_full_project_inventory` and `inspect_bound_inventory` supply the sender and recipient views. `inspect_efficient_blob_request`, `read_blob_range`, `restore_efficient_blob_chunk` and `assemble_efficient_blob` check selected ranges and the recovered member. |
 | Share a musical snapshot | `project_ostfp_musical_snapshot` derives the fixed OSTFP 1.4 archive and lists omitted members. `make_musical_snapshot_inventory` binds the projected manifest and assets for individual file requests. |

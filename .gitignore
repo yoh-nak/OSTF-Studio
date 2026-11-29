@@ -37,6 +37,7 @@ secrets.json
 
 # Local projects and archives
 *.ostfp
+!tests/fixtures/sdk/serial-delay.ostfp
 !tests/fixtures/*.ostfp
 !tests/fixtures/legacy/4.3.0.ostfp
 !tests/fixtures/ostf52/*.ostfp

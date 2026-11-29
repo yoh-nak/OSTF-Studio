@@ -3,6 +3,7 @@
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/OstfpPreview.h"
 #include "ui/SdkScoreOverview.h"
+#include "ui/SdkPerformanceTools.h"
 #include "ui/SdkLite.h"
 #include "ui/SdkExchange.h"
 #include "ui/SdkProjectHistory.h"
@@ -1495,13 +1496,17 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
         if (contents.score->version != "5.4.0" || sdkScoreTitle(contents) != title
             || (title == sdkScoreTitle(score) && contents.scoreBytes != score.scoreBytes)) return 92;
     }
-    const juce::SHA256 wrapped(destination);
     const auto candidateFile = fixtures.getChildFile("portable-dsp.candidate.ostf");
     juce::MemoryBlock candidateBytes;
     if (!candidateFile.loadFileAsData(candidateBytes)) return 93;
     const auto candidateScore = inspectSdkScore(candidateBytes);
-    if (saveSdkEditedCopy(destination, candidateFile, candidateScore, sdkScoreTitle(candidateScore), {}, true, python).wasOk()
-        || juce::SHA256(destination) != wrapped || juce::SHA256(standalone) != juce::SHA256(raw)) return 94;
+    if (saveSdkEditedCopy(destination, candidateFile, candidateScore, sdkScoreTitle(candidateScore), {}, true, python).failed()
+        || juce::SHA256(standalone) != juce::SHA256(raw) || juce::SHA256(candidateFile) != juce::SHA256(candidateBytes)) return 94;
+    {
+        juce::FileInputStream stream(destination);
+        const auto reopened = inspectSdkPackage(stream);
+        if (reopened.score->version != "6.0.0" || reopened.scoreBytes != candidateScore.scoreBytes) return 95;
+    }
     const auto baseline = fixtures.getChildFile("03-musical-expression.ostfp");
     juce::FileInputStream original(baseline);
     const auto protectedPackage = inspectSdkPackage(original);
@@ -1629,6 +1634,24 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     return 0;
 }
 int main(int argc, char** argv) {
+    if (argc >= 5 && std::string_view(argv[1]) == "--sdk-performance") {
+        using namespace ostfstudio;
+        try {
+            const juce::File source(argv[2]), python(argv[3]);
+            juce::FileInputStream input(source);
+            const auto project = inspectSdkPackage(input);
+            const std::string_view action(argv[4]);
+            juce::var report;
+            auto status = juce::Result::fail("Invalid arguments");
+            if (action == "catalog" && argc == 5) status = sdkPerformanceCatalog(project, python, report);
+            if (action == "sample" && argc == 7) status = sampleSdkExpression(project, python, argv[5], argv[6], report);
+            if (action == "render" && argc == 9) status = renderSdkDspWave(project, python, argv[5], source,
+                juce::File(argv[6]), juce::File(argv[7]), std::string_view(argv[8]) == "tail");
+            if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+            if (report.isObject()) std::cout << juce::JSON::toString(report);
+            return 0;
+        } catch (const std::exception& e) { std::cerr << e.what(); return 1; }
+    }
     const bool localReview = argc >= 9 && std::string_view(argv[1]) == "--sdk-review-exchange";
     if (argc >= 9 && (localReview || std::string_view(argv[1]) == "--sdk-exchange" || std::string_view(argv[1]) == "--sdk-snapshot-exchange")) {
         const juce::File source(argv[2]), python(argv[3]), destination(argv[5]);

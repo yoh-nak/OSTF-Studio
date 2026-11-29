@@ -54,11 +54,22 @@ This workflow requires Python 3.11 or later. A standalone score copy contains th
 
 For a fixed 5.4 score or OSTFP 1.4 project, the same report also lists the public SDK's candidate migration blockers. A package finding can include both the member path and the field inside it. This check is read-only.
 
+<a id="sdk-expression-dsp"></a>
+
+### Read an Expression lane or render a Portable DSP graph
+
+In the development build, open an OSTFP with **File → Open** and choose **Expression and Portable DSP** in the overview. The window lists the lanes and graphs in the project. If prompted, choose a Python 3.11 or newer executable.
+
+- **Read a curve.** Select `energy.main` in the Expression example. Enter Source Tick `15360` and choose **Read lane value** to see normalized energy `0.5`. At the end tick `61440` the window reports that the position is outside the lane. Use ticks from the start of the score. [Expression example](../../tests/fixtures/sdk/03-musical-expression.ostfp)
+- **Render a WAV.** Select `delayed-inversion` in the delay example and choose **Include the graph tail**. Click **Render a WAV…**, select a 48 kHz stereo WAV and choose the output path. This graph multiplies amplitude by −2 and delays both channels by two frames. **Input duration only** trims the result to the input length. Studio writes a separate 32-bit float WAV. [Delay example](../../tests/fixtures/sdk/serial-delay.ostfp)
+
+The input must match the graph's sample rate and channel count. The offline renderer supports static gain and integer-frame delay chains, preserves raw output alignment and writes samples at their rendered level.
+
 <a id="sdk-file-exchange"></a>
 
 ### Exchange individual project files
 
-If you have a standalone Core 5.4 `.ostf`, open it with **File → Open** and choose **Create project from score…** in the score overview. Choose a destination ending in `.ostfp`. Each new OSTFP 1.4 has its own project ID and contains the score. Without pending edits, the embedded score is byte-for-byte identical to your original. If you edit the title or notes in the overview first, the project contains that edit. Supply any separately referenced media to your collaborator as well.
+Open a standalone `.ostf` with **File → Open**, then choose **Create project from score…** in the overview. Save to a destination ending in `.ostfp`. Core 5.4 produces OSTFP 1.4 and Core 6.0 produces OSTFP 2.0. Each new project has its own ID. Pending overview edits are included. Without edits, the embedded score is byte-for-byte identical to the original. Supply any separately referenced media to your collaborator as well.
 
 In the development build, use **File → Open** with a self-contained OSTFP 1.4 project. Choose **Project exchange…** in the overview. If prompted, select a Python 3.11 or later executable.
 

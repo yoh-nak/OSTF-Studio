@@ -6,6 +6,7 @@
 #include "plugins/HardwarePanel.h"
 #include "ui/DawProject.h"
 #include "ui/SdkTimelineView.h"
+#include "ui/SdkPerformanceTools.h"
 #include "ui/SdkExchangeView.h"
 #include "ui/SdkCopyTool.h"
 #include "ui/SdkLite.h"
@@ -3723,6 +3724,9 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         dialog->addButton(TRANS("Extract document..."), 1);
                     }
                     dialog->addButton(TRANS("Audio model and comps..."), 5);
+                    if (std::any_of(inspected->companions.begin(), inspected->companions.end(), [](const auto& doc) {
+                            return doc.role == "expression" || doc.role == "dsp";
+                        })) dialog->addButton(TRANS("Expression and Portable DSP"), 9);
                 } else dialog->addButton(TRANS("Check MIDI takes..."), 5);
                 if (!inspected->waveAssets.empty()) {
                     juce::StringArray choices;
@@ -3854,6 +3858,11 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                     }), true);
                                 });
                             });
+                        });
+                    } else if (choice == 9) {
+                        withPython(true, [safe, owner, inspected, sourceFile](juce::File runtime) {
+                            if (safe && owner) ostfstudio::showSdkPerformanceTools(*owner.getComponent(), inspected, runtime, sourceFile,
+                                [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
                         });
                     } else if (choice == 5) {
                         withPython(true, [safe, owner, inspected, edits](juce::File runtime) {

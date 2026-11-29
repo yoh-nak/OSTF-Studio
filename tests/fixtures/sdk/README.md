@@ -1,5 +1,7 @@
 # SDK reader fixtures
 
+`serial-delay.ostfp` is the official SDK example for a 48 kHz stereo graph with gain −2 and a two-frame delay. The tests use its exact released bytes and generate the 2.0 test project with the same SDK. The file hash and source location are recorded in the pin manifest. [Original SDK example](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/d64393976ac76e5874f2ac4789f5e077de8994b3/examples/sdk/serial-delay.ostfp) · [Upstream license policy](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/d64393976ac76e5874f2ac4789f5e077de8994b3/LICENSE-POLICY.md)
+
 The exchange regression uses the four archives named in the official `musical-snapshot-projection.json` vectors. Examples 03, 09, 10 and 12 are unmodified CC0 files from the locked 5.4.0 baseline. The test checks the exact output archive and the omitted members for each example. [Pinned SDK inputs](../../../third_party/ostf-sdk/upstream.json)
 
 | Additional exchange fixture | SHA-256 |

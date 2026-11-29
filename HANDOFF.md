@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Read an Expression curve, render a Portable DSP graph and package Core 6.0
+
+On `codex/sdk-musical-context`, **File → Open → Expression and Portable DSP** uses the checked OSTFP inventory and the SDK’s `sample_expression_source_lane` and `render_portable_dsp_serial` operations. Open `tests/fixtures/sdk/03-musical-expression.ostfp` and read `energy.main` at Source Tick 15360 to get 0.5 normalized. Open `tests/fixtures/sdk/serial-delay.ostfp` and choose a 48 kHz stereo WAV to hear the inverted, doubled signal two frames later. The offline export preserves headroom and optionally includes the graph tail. [Japanese manual](docs/manual/README.md#sdk-expression-dsp) · [English manual](docs/manual/en.md#sdk-expression-dsp)
+
+The official default branch at `b8c2ac89a1c2d4ac2b694ae9b4242fd0c6caf861` records publication of OSTF 6.0.0 and SDK 0.1.0. Both version tags resolve to Studio’s existing pin `d64393976ac76e5874f2ac4789f5e077de8994b3`. The published version binding pairs Core 6.0 with OSTFP 2.0. Standalone 6.0 scores can now use **Create project from score…** through `package_score`. Both 5.4 and 6.0 copy tests check the embedded score bytes.
+
+The native tests `ostf_studio_sdk_performance_tools` and `ostf_studio_sdk_writer` cover both editions. The former uses the original SDK curve and DSP examples and generates the 2.0 versions locally. It checks end-exclusive lane ranges, interpolation, actual stereo samples, tail on/off, float WAV re-input, rate mismatch, partial-render refusal and source/destination preservation. Further host-independent APIs include authorized interpretation of Expression as note velocity and recording reproducibility observations for compared project artifacts.
+
+Windows x64 Release built. All 19 selected SDK, package and historical-reader tests passed. The rebuilt standalone opened the Expression project, the serial delay project and the 2.0 DSP fixture through its normal file-open path. The SDK pin check matched 26 original files and three generated files. Both bundle reproducibility checks passed. macOS, hosted operation in an external DAW, installer packaging and listening on audio hardware remain unverified for this change.
+
 ## 2026-11-30 — Return a proposal decision and create a project from a score
 
 On `codex/sdk-musical-context`, Studio uses the public SDK 0.1.0 source at `d64393976ac76e5874f2ac4789f5e077de8994b3`. The subsequent release-readiness revision `80a655a` changes upstream status and documentation. The binding sources match the pin. This integration uses the fixed Core 5.4 and OSTFP 1.4 specifications from the official 5.4 baseline archive.
