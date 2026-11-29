@@ -9,6 +9,7 @@ Studio builds the C++ reader and VST3 tool interfaces and follows the JUCE strea
 | Extract the original score | The inspection retains the bytes verified against the Manifest. **Extract score…** writes that snapshot as a standalone .ostf. No reserialization, version upgrade or reread of the source file is needed. |
 | Extract an embedded WAV | `decodeOstfpManifestJson` lists assets declared as `audio/wav`. Studio resolves the chosen document reference with `readOstfpDeclaredResource` or an unbound asset with `readOstfpEmbeddedAsset`. An unresolved declared reference fails the export and preserves the destination. |
 | Inspect the song structure | The overview displays SDK section names, the initial key and the first key change with its source tick. |
+| Inspect clips, notes and exact frame positions | The timeline uses the retained native track, clip and note projections from the opened score. It calls `ostfElapsedSampleFrames` for the selected event's start and end. The displayed rate is local to the inspector. |
 | Display the declared score length | The overview uses `ostfElapsedScoreSeconds` over the declared tick span when the tempo map resolves it. |
 | Edit, save and reopen supported older projects | Studio owns its existing schema-pinned readers, writers and undo transactions. The SDK overview does not provide an editable document or a version migration. |
 | Discover OSTF Tools and adjust selected-note velocity | Studio and the devices use the [draft VST3 interface](../ostf-tools-sdk/README.md). The host validates proposals against the current selection before editing. |
@@ -18,7 +19,9 @@ Studio builds the C++ reader and VST3 tool interfaces and follows the JUCE strea
 
 ## Remaining integration points
 
-The SDK also exposes clip and note positions and exact sample-frame fractions. These can serve a read-only clip timeline or comparison against a chosen audio sample rate. The current package inspector extracts scores and WAVs. Other local asset types need a Studio operation that consumes them. The public VST3 header currently provides discovery, scale and velocity proposals. Studio uses all three interfaces. The pinned native SDK has no editor for Studio's historical writable project versions. Broader package transactions available in the Python and TypeScript hosts would need a host integration and compatibility tests before use in the desktop writer.
+Studio now uses all three published draft VST3 interfaces (discovery, scale and velocity), the native read-only timeline and exact frame conversion. The package inspector extracts scores and WAVs. Additional local asset types need a Studio operation that consumes them.
+
+The TypeScript and Python SDKs also stage and write bounded Note Splitter edits. Their Core writer accepts direct notes in 5.4.0 and selected 6.0 formats. Studio's editable projects currently go up to Core 5.2.0. A desktop connection needs a runtime bridge and a version-compatible path for selection, take references, revision checks and Undo. The pinned native SDK has no corresponding writer. [Upstream transaction APIs at the reviewed revision](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/6a70aa83c953dd85b5a0f7405d660fae1d8d170b/sdk/API_REFERENCE.md)
 
 ## Reviewing a change
 

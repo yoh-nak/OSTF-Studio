@@ -12,6 +12,12 @@ For an OSTFP 1.4.0 package with a 5.4.0 score, or an OSTFP 2.0.0 candidate with 
 
 The overview also shows up to four section names, the initial key and the first key change with its source tick when present.
 
+Choose **Clip and note timeline** to inspect a track. The clip selector zooms the time axis to that clip and its notes, including pickups. Select a row to see its start and exclusive end in source ticks and in sample frames measured from the beginning of the score. Change the Hz selector to compare rates. A fraction preserves a position between two frames. An outline marks a disabled clip or note. **Unavailable** means the SDK could not resolve the frame position, for example when the initial tempo is missing. Closing the timeline returns to the overview.
+
+![Lead melody in the SDK timeline, with a MIDI note selected at 44.1 kHz](../images/sdk-timeline.png)
+
+Try the timeline with the [Musical Expression example](../../tests/fixtures/sdk/03-musical-expression.ostfp).
+
 To reuse a WAV from the package, select its entry under **Embedded audio**, then choose **Extract WAV…** and a destination. Each entry shows the package path. If a document references the asset, its document path and resource ID distinguish that source. Studio verifies the selected reference before writing the original bytes. Try the [Portable DSP example](../../tests/fixtures/sdk/04-portable-dsp.ostfp) and select the source from production.json.
 
 <a name="take-notes"></a>

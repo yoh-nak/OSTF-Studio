@@ -79,6 +79,24 @@ juce::String describe(const ostf::OstfScoreOverview& score) {
     if (score.tracks.size() > maxRows) lines.add("+ " + juce::String(score.tracks.size() - maxRows) + " " + TRANS("more tracks"));
     return lines.joinIntoString("\n");
 }
+
+SdkScoreInspection inspectScore(const ostf::ByteSequence& bytes) {
+    SdkScoreInspection result;
+    result.score = std::make_shared<const ostf::OstfScoreOverview>(ostf::inspectOstfScoreOverview(bytes));
+    result.description = describe(*result.score);
+    return result;
+}
+}
+
+juce::String sdkFramePosition(const ostf::OstfScoreOverview& score, std::uint64_t tick, std::uint32_t sampleRate) {
+    try {
+        const auto frame = ostf::ostfElapsedSampleFrames(score, 0, tick, sampleRate);
+        auto text = juce::String(frame.numerator);
+        if (frame.denominator != 1) text += "/" + juce::String(frame.denominator);
+        return text;
+    } catch (const ostf::ByteError&) {
+        return TRANS("Unavailable");
+    }
 }
 
 bool hasSdkPackageOverview(const juce::var& manifest) {
@@ -114,7 +132,8 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
     if (ostf::classifyOstfpVersions(versions.packageVersion, versions.scoreVersion) == ostf::OstfpVersionFamily::unsupported)
         throw ostf::ByteError("SDK.UNSUPPORTED_VERSION");
     const auto verified = ostf::prepareOstfpReadOnlyScore(archive, limits.manifestBytes, limits.memberBytes);
-    SdkScoreInspection inspection{describe(ostf::inspectOstfScoreOverview(verified.score)), verified.score.copyBytes()};
+    auto inspection = inspectScore(verified.score);
+    inspection.embeddedScore = verified.score.copyBytes();
     const auto manifest = ostf::decodeOstfpManifestJson(archive.readMember("manifest.json", limits.manifestBytes));
     std::multimap<std::string, const ostf::OstfpResourceBinding*> bindings;
     for (const auto& binding : manifest.bindings) bindings.emplace(binding.assetId, &binding);
@@ -170,8 +189,8 @@ juce::Result saveInspectedWave(const juce::File& destination, const SdkWaveAsset
     }
 }
 
-juce::String inspectSdkScore(const juce::MemoryBlock& bytes) {
+SdkScoreInspection inspectSdkScore(const juce::MemoryBlock& bytes) {
     const auto* data = static_cast<const std::uint8_t*>(bytes.getData());
-    return describe(ostf::inspectOstfScoreOverview(ostf::ByteSequence::capture({data, data + bytes.getSize()}, 4 * mib)));
+    return inspectScore(ostf::ByteSequence::capture({data, data + bytes.getSize()}, 4 * mib));
 }
 }

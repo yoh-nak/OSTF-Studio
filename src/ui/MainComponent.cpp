@@ -5,7 +5,7 @@
 #include "ui/MainComponent.h"
 #include "plugins/HardwarePanel.h"
 #include "ui/DawProject.h"
-#include "ui/SdkScoreOverview.h"
+#include "ui/SdkTimelineView.h"
 #include "ui/InstrumentProgramWatch.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/ExternalAudioEdit.h"
@@ -3593,14 +3593,14 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 safe->loadingOverlay_.dismiss();
                 const auto title = TRANS("Read-only score overview");
                 safe->statusLabel_.setText(title + " / " + filename, juce::dontSendNotification);
+                auto dialog = ostfstudio::makeSdkOverviewWindow(title, overview, *safe.getComponent());
                 if (overview.embeddedScore.empty()) {
-                    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, title, overview.description, {}, safe.getComponent());
+                    dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+                    dialog.release()->enterModalState(true, nullptr, true);
                 } else {
                     const auto folder = sourceFolder == juce::File{} ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory) : sourceFolder;
                     const auto suggested = folder.getChildFile(filename).withFileExtension("ostf").getNonexistentSibling();
                     auto inspected = std::make_shared<const ostfstudio::SdkScoreInspection>(std::move(overview));
-                    auto dialog = std::make_unique<juce::AlertWindow>(title, inspected->description,
-                        juce::MessageBoxIconType::InfoIcon, safe.getComponent());
                     dialog->addButton(TRANS("Extract score..."), 1);
                     if (!inspected->waveAssets.empty()) {
                         juce::StringArray choices;

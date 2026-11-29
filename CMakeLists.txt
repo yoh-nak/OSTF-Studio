@@ -166,7 +166,7 @@ if (OSTF_STUDIO_BUILD_GUI)
         VST3_COPY_DIR "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>" COPY_PLUGIN_AFTER_BUILD FALSE)
     target_sources(OSTFStudioPlugin PRIVATE src/plugins/studio/StudioProcessor.cpp)
     target_compile_definitions(OSTFStudioPlugin PRIVATE OSTF_STUDIO_HOSTED=1)
-    target_sources(OSTFStudio PRIVATE src/app/Main.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp
+    target_sources(OSTFStudio PRIVATE src/app/Main.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp tests/sdk_timeline_smoke.cpp
         tests/notation_smoke.cpp tests/transport_smoke.cpp tests/piano_edit_smoke.cpp tests/theory_guide_smoke.cpp)
     set_property(SOURCE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SectionToolEdits.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${ostf_vst_sdk}")
     if (WIN32)
@@ -183,7 +183,7 @@ if (OSTF_STUDIO_BUILD_GUI)
     target_link_libraries(ostf_analysis_provider PRIVATE juce::juce_recommended_config_flags)
 
     set(ostf_sdk_dir "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ostf-sdk")
-    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkToolJson.cpp
+    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkTimelineView.cpp src/ui/SdkToolJson.cpp
         ${ostf_sdk_dir}/src/ostfp_deflate_zlib.cpp ${ostf_sdk_dir}/src/ostfp_manifest_json.cpp
         ${ostf_sdk_dir}/src/ostfp_manifest_members.cpp ${ostf_sdk_dir}/src/ostfp_member_identity.cpp
         ${ostf_sdk_dir}/src/ostfp_read_only.cpp ${ostf_sdk_dir}/src/ostfp_stored_zip.cpp
@@ -309,6 +309,9 @@ if (OSTF_STUDIO_BUILD_GUI)
     endif()
     if (WIN32 OR APPLE)
         add_test(NAME ostf_studio_startup COMMAND OSTFStudio --startup-smoke)
+        add_test(NAME ostf_studio_sdk_timeline COMMAND OSTFStudio --sdk-timeline-smoke
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/sdk/02-expanded-song.ostf")
+        set_tests_properties(ostf_studio_sdk_timeline PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
         add_test(NAME ostf_studio_open_sdk_candidate COMMAND OSTFStudio --startup-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/sdk/portable-dsp.candidate.ostfp")
         set_tests_properties(ostf_studio_open_sdk_candidate PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)

@@ -1069,7 +1069,7 @@ static int checkSdkOverview(const juce::File& root) {
         const bool package = file.hasFileExtension("ostfp");
         const auto result = package ? ostfstudio::readOstfpPreview(input, project, &overview)
                                     : ostfstudio::readOstfPreview(input, project, &overview);
-        if (result.failed() || (package == overview.embeddedScore.empty()) || overview.waveAssets.size() != size_t(package && candidate) ||
+        if (result.failed() || !overview.score || (package == overview.embeddedScore.empty()) || overview.waveAssets.size() != size_t(package && candidate) ||
             (candidate ? overview.description.contains("Score duration") : !overview.description.contains("30.000 s"))
             || !overview.description.contains(candidate ? "6.0.0 (candidate)" : "5.4.0")
             || !overview.description.contains(candidate ? "Portable DSP processing-plan fixture" : "A path into the chorus")
@@ -1112,8 +1112,11 @@ static int checkSdkOverview(const juce::File& root) {
         return ostfstudio::readOstfPreview(stream, project, &overview).wasOk();
     };
     if (!summarize() || !overview.description.contains("1.500 s") || !overview.description.contains("Bb major  (960")) return 11;
+    if (!overview.score || ostfstudio::sdkFramePosition(*overview.score, 1920, 48000) != "72000" ||
+        ostfstudio::sdkFramePosition(*overview.score, 1, 44100) != "735/32") return 13;
     timeline->setProperty("tempoChanges", juce::JSON::parse(R"([{"at":10,"bpm":120}])"));
     if (!summarize() || !overview.description.contains("1920") || overview.description.contains(" s\n")) return 12;
+    if (ostfstudio::sdkFramePosition(*overview.score, 1920, 48000) != "Unavailable") return 14;
 
     // A correct ZIP checksum cannot substitute for the Manifest digest of the score or a companion.
     juce::ZipFile baseline(fixtures.getChildFile("03-musical-expression.ostfp"));

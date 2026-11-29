@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Read-only SDK clip and note timeline
+
+The 5.4 and candidate 6.0 standalone and package readers retain the immutable native score overview. From File → Open, choose **Clip and note timeline** to select tracks, focus a clip and inspect pitched or sound-slot notes. The SDK integrates tempo changes to report exact source-frame boundaries at the chosen rate. Returning to the overview retains its extraction actions. The audio device, transport and editable song use their existing paths.
+
+Official develop was reviewed at 6a70aa83c953dd85b5a0f7405d660fae1d8d170b. All 21 vendored files matched the Studio pin. Changes to upstream scope and installed Node/Python compatibility evidence are recorded separately from the native reader. [SDK coverage and remaining integration points](third_party/ostf-sdk/README.md)
+
+Windows x64 Release built the standalone and Studio VST3. All 13 targeted CTests passed, including `ostf_studio_sdk_timeline`, which opens the official standalone fixture, selects the second clip and checks the same note at 48 kHz and 44.1 kHz. The SDK overview tests also cover tempo changes, fractional positions and missing tempo. To repeat the packaged UI check and capture, run the built standalone with `--sdk-timeline-smoke tests/fixtures/sdk/03-musical-expression.ostfp docs/images/sdk-timeline.png` from the repository root. The capture is in both manuals. macOS, external VST3 hosts and distribution packages were not verified for this change.
+
 ## 2026-11-29 — SDK audio resource extraction and musical overview
 
 File → Open now lists WAV sources from the SDK manifest projection. Each bound entry is verified against its specific document and resource when selected. An unbound entry uses the manifest asset ID. The chooser writes the exact verified bytes from the inspection snapshot. The overview also reads the song form and key changes from the native Score projection. [SDK coverage and remaining integration points](third_party/ostf-sdk/README.md)

@@ -43,7 +43,7 @@ Posts are public. English and Japanese are welcome. [Read existing feedback](htt
 
 ## OSTF 5.2 studio preview
 
-In the development build, **File → Open** also shows a read-only overview for OSTF 5.4.0 and the OSTF 6.0.0 candidate, as standalone scores or their matching OSTFP packages. You can check the title, first tempo and meter, and each listed track’s clip and note counts while keeping your current song open. For a package, choose **Extract score…** to save the verified original score as a standalone .ostf file. When a package declares an embedded WAV, select the source and choose **Extract WAV…** to save its original audio. [SDK coverage and file versions](third_party/ostf-sdk/README.md)
+In the development build, **File → Open** also shows a read-only overview for OSTF 5.4.0 and the OSTF 6.0.0 candidate, as standalone scores or their matching OSTFP packages. You can check the title, first tempo and meter, and each listed track’s clip and note counts while keeping your current song open. **Clip and note timeline** lets you inspect each event against the score clock and compare its sample-frame positions at a selected rate. For a package, choose **Extract score…** to save the verified original score as a standalone .ostf file. When a package declares an embedded WAV, select the source and choose **Extract WAV…** to save its original audio. [SDK coverage and file versions](third_party/ostf-sdk/README.md)
 
 To fill gaps in an editable song’s harmony, right-click a bar on the global scale lane and choose **Suggest scales for this bar…**. Studio asks the Scale Editor VST3 for chord-based suggestions through the official SDK. Review the placements and apply them together. One Undo restores the previous scales.
 

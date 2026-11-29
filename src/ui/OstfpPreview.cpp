@@ -3765,7 +3765,7 @@ juce::Result readOstfPreview(juce::InputStream& input, std::unique_ptr<OstfpPrev
         require(input.readIntoMemoryBlock(bytes, maxBytes + 1) == static_cast<std::size_t>(length), "Could not read OSTF score");
         const auto score = parseObject(bytes);
         if (inspection && (score["version"] == "5.4.0" || score["version"] == "6.0.0")) {
-            inspection->description = inspectSdkScore(bytes);
+            *inspection = inspectSdkScore(bytes);
             return juce::Result::ok();
         }
         if (score["version"] != "5.0.0") validateVersion(score["version"].toString(), bytes);

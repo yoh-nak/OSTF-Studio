@@ -226,6 +226,7 @@ private:
 int checkStockEffects(const juce::StringArray&);
 int checkStudioInstruments(const juce::StringArray&);
 int checkTrackView(const juce::File&);
+int checkSdkTimeline(const juce::String& screenshot);
 int checkLiveSession(const juce::File&);
 std::unique_ptr<juce::Timer> startPluginFocusCheck(const juce::File&, std::function<void(int)>);
 std::unique_ptr<juce::Timer> startVocalTrackCheck(const juce::File&, const juce::File&, bool, std::function<void(int)>);
@@ -323,20 +324,24 @@ public:
             return;
         }
         ostfstudio::loadStudioLanguage();
-        const bool startupSmoke = !args.isEmpty() && args[0] == "--startup-smoke";
+        const bool timelineSmoke = args[0] == "--sdk-timeline-smoke";
+        const bool startupSmoke = timelineSmoke || args[0] == "--startup-smoke";
+        const auto screenshot = timelineSmoke ? args[2] : juce::String{};
         if (const auto path = args[startupSmoke ? 1 : 0]; path.isNotEmpty())
             queueDocument(path);
         startup_ = std::make_unique<StartupScreen>();
-        juce::Timer::callAfterDelay(45, [this, startupSmoke] {
+        juce::Timer::callAfterDelay(45, [this, startupSmoke, timelineSmoke, screenshot] {
             if (!startup_) return;
             startup_->setStage(TRANS("Preparing workspace..."), 0.65f);
-            juce::Timer::callAfterDelay(45, [this, startupSmoke] {
+            juce::Timer::callAfterDelay(45, [this, startupSmoke, timelineSmoke, screenshot] {
                 if (!startup_) return;
                 mainWindow_ = createStudioWindow();
                 startup_.reset();
-                openQueuedDocument([this, startupSmoke](bool opened) {
+                openQueuedDocument([this, startupSmoke, timelineSmoke, screenshot](bool opened) {
                     if (startupSmoke) {
-                        setApplicationReturnValue(mainWindow_ && mainWindow_->isShowing() && opened ? 0 : 1);
+                        int result = mainWindow_ && mainWindow_->isShowing() && opened ? 0 : 1;
+                        if (result == 0 && timelineSmoke) result = checkSdkTimeline(screenshot);
+                        setApplicationReturnValue(result);
                         quit();
                     }
                 });
