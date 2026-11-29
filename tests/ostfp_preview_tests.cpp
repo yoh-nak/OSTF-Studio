@@ -1588,7 +1588,24 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     return 0;
 }
 int main(int argc, char** argv) {
-    if ((argc == 5 || (argc == 6 && std::string_view(argv[5]) == "--omit-project-id")) && std::string_view(argv[1]) == "--sdk-lite") {
+    if (argc == 4 && std::string_view(argv[1]) == "--edit-first-note") {
+        juce::FileInputStream input{juce::File(argv[2])};
+        std::unique_ptr<ostfstudio::OstfpPreview> project;
+        auto result = ostfstudio::readOstfPreview(input, project);
+        if (result.failed() || project->pitchedNotes.empty() || project->pitchedNotes.front().empty()) return 1;
+        auto note = project->pitchedNotes.front().front();
+        note.pitch += note.pitch < 127 ? 1 : -1;
+        juce::MemoryBlock undo;
+        juce::StringArray ids;
+        result = project->editNotes(0, {{ostfstudio::NoteEdit::change, note}}, undo, ids);
+        if (result.failed() || ids.isEmpty()) return 2;
+        juce::MemoryOutputStream output;
+        result = ostfstudio::writeOstfPreview(*project, output);
+        return result.wasOk() && juce::File(argv[3]).replaceWithData(output.getData(), output.getDataSize()) ? 0 : 3;
+    }
+    const bool scoreCopy = (argc == 6 || argc == 7) && std::string_view(argv[1]) == "--sdk-score-copy";
+    if (scoreCopy || ((argc == 5 || (argc == 6 && std::string_view(argv[5]) == "--omit-project-id"))
+                     && std::string_view(argv[1]) == "--sdk-lite")) {
         const juce::File source(argv[2]), python(argv[3]), destination(argv[4]);
         try {
             juce::FileInputStream input(source);
@@ -1602,6 +1619,14 @@ int main(int argc, char** argv) {
                 juce::MemoryBlock bytes;
                 if (!source.loadFileAsData(bytes)) return 1;
                 doc = ostfstudio::inspectSdkScore(bytes);
+            }
+            if (scoreCopy) {
+                using Format = ostfstudio::SdkScoreCopyFormat;
+                const auto format = std::string_view(argv[5]) == "5.2.0" ? Format::editable52 : Format::baseline54;
+                const auto title = argc == 7 ? juce::String::fromUTF8(argv[6]) : ostfstudio::sdkScoreTitle(doc);
+                const auto saved = ostfstudio::saveSdkEditedCopy(destination, source, doc, title, {}, false, python, {}, {}, format);
+                if (saved.failed()) { std::cerr << saved.getErrorMessage(); return 1; }
+                return 0;
             }
             ostfstudio::SdkLiteCopy copy;
             const auto reviewed = ostfstudio::reviewSdkLiteCopy(doc, python, argc == 6, copy);

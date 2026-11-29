@@ -44,6 +44,10 @@ Packages default to **Keep project ID**. To share just the score, choose **Omit 
 
 <a name="editable-sdk-clip"></a>
 
+**Edit the whole song.** Open a Core 5.4 or candidate 6 score or project. In the overview, choose **Score copy format → Editable arrangement (Core 5.2)**, then **Save score copy…**. Open the new file to edit its tracks together in the arrangement and piano roll. The copy includes the score's lyrics, tempo, chords, MIDI events, take groups and supported edits staged in the overview. A candidate score also offers **Exchange score (Core 5.4)** when the SDK can reconstruct the original candidate exactly.
+
+This workflow requires Python 3.11 or later. A standalone score copy contains the musical score. Use **Save project copy…** to keep mixer settings, audio and other project documents together. Studio checks that the editable copy opens before writing it and reports incompatible content. If the score refers to package-bound material, keep it in its project. For a standalone score with a relative resource path, save the copy in the original folder.
+
 **Edit a clip from a 5.4 or candidate 6.0 score.** Open the score or project, choose **Clip and note timeline**, select a track and an individual pitched MIDI clip, then choose **Save editable clip…**. Open the resulting `.ostf` to move or resize its notes in the normal piano roll. The clip keeps its score position, tempo, harmony and saved MIDI events. You can extract an inactive take this way and audition it on its own. The new file contains the saved notes of that clip. Pending overview edits, other tracks, lyrics, take groups and audio assets stay in the original document.
 
 **Check a saved MIDI take.** In a standalone score overview, choose **Check MIDI takes…**. For a project, open **Audio model and comps…**. The report shows the SDK diagnostic code and field path for each finding. For example, a missing selected comp points to `/takeGroups/0/activeCompId`. An intentionally silent comp is valid. These checks use Python 3.11 or later.

@@ -69,6 +69,13 @@ const juce::Array<juce::var>& array(const juce::var& value) {
 }
 
 juce::int64 integer(const juce::var& value) {
+    if (value.isDouble()) {
+        // JSON Schema accepts integral numbers such as MIDI velocity 55.0.
+        const double number = double(value);
+        require(std::abs(number) <= 9007199254740991.0 && std::trunc(number) == number,
+                "Expected an exactly representable integer OSTF value");
+        return static_cast<juce::int64>(number);
+    }
     require(value.isInt() || value.isInt64(), "Expected an integer OSTF position or meter");
     return static_cast<juce::int64>(value);
 }

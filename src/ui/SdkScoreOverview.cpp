@@ -1,5 +1,6 @@
 #include "ui/SdkScoreOverview.h"
 #include "ui/SdkLite.h"
+#include "ui/OstfpPreview.h"
 #include "ToolSdkData.h"
 #include "WriterSdkData.h"
 #include "ui/AnalysisService.h"
@@ -222,6 +223,10 @@ juce::String sdkEffectiveScale(const ostf::OstfScoreOverview& score, std::uint64
     return {};
 }
 
+bool isSdkCandidateScore(const SdkScoreInspection& inspection) {
+    return inspection.score && inspection.score->version == "6.0.0";
+}
+
 juce::String sdkScoreTitle(const SdkScoreInspection& inspection) {
     if (!inspection.score) return {};
     const auto& title = inspection.score->title;
@@ -280,6 +285,8 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
     const auto verified = ostf::prepareOstfpReadOnlyScore(archive, limits.manifestBytes, limits.memberBytes);
     auto inspection = inspectScore(verified.score);
     const auto manifest = ostf::decodeOstfpManifestJson(archive.readMember("manifest.json", limits.manifestBytes));
+    inspection.scoreUsesPackageAssets = std::any_of(manifest.bindings.begin(), manifest.bindings.end(),
+        [&](const auto& binding) { return binding.documentPath == manifest.score.path; });
     if (verified.family == ostf::OstfpVersionFamily::candidate60 &&
         std::any_of(manifest.documents.begin(), manifest.documents.end(), [](const auto& doc) { return doc.role == "distributedSession"; })) {
         juce::String anchor;
@@ -487,6 +494,8 @@ juce::Result reviewSdkLiteCopy(const SdkScoreInspection& inspected, const juce::
     if (file.getSize() <= 0 || file.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     const auto data = juce::JSON::parse(file);
     const auto report = data["conversion"];
+    const auto provider = data["provider"].toString();
+    const auto providerLine = provider.isEmpty() ? juce::String{} : "\n" + TRANS("SDK capability declaration") + "  " + provider;
     if (report["policy"] != "strict" || !report["losses"].isArray()) return juce::Result::fail("SDK.INVALID_STRUCTURE");
     if (report["status"] == "rejected") {
         juce::StringArray lines{TRANS("OSTF Lite cannot preserve these parts of the saved document.")};
@@ -495,7 +504,7 @@ juce::Result reviewSdkLiteCopy(const SdkScoreInspection& inspected, const juce::
         for (const auto& loss : *report["losses"].getArray())
             lines.add(loss["code"].toString() + "   " + loss["documentPath"].toString() + "   " + loss["pointer"].toString());
         if (report["details"].toString().isNotEmpty()) lines.add(report["details"].toString());
-        copy.summary = lines.joinIntoString("\n");
+        copy.summary = lines.joinIntoString("\n") + providerLine;
         return juce::Result::ok();
     }
     if (report["status"] != "completed" || report["losses"].size() != 0 ||
@@ -506,7 +515,7 @@ juce::Result reviewSdkLiteCopy(const SdkScoreInspection& inspected, const juce::
     const auto identity = ostf::ByteSequence::capture({begin, begin + output.getSize()}, 4 * mib).identify();
     if (report["output"]["sha256"].toString().toStdString() != identity.sha256)
         return juce::Result::fail("SDK.IDENTITY_MISMATCH");
-    copy.summary = TRANS("The saved score can be reconstructed exactly from this Lite copy.");
+    copy.summary = TRANS("The saved score can be reconstructed exactly from this Lite copy.") + providerLine;
     if (packaged) copy.summary += "\n" + TRANS("Saving omits the package wrapper and its project ID:") + " " + data["wrapperId"].toString();
     copy.bytes = std::move(output);
     return juce::Result::ok();
@@ -638,12 +647,16 @@ juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juc
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
         const SdkScoreInspection& inspected, const juce::String& title, const std::vector<SdkVelocityEdit>& velocities,
         bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals,
-        const juce::Array<juce::var>& audioComps) {
+        const juce::Array<juce::var>& audioComps, SdkScoreCopyFormat format) {
+    const bool convert = format != SdkScoreCopyFormat::original;
+    if (convert && savePackage) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    if (convert && inspected.scoreUsesPackageAssets)
+        return juce::Result::fail(TRANS("This score uses assets bound inside the project. Save a project copy to keep them."));
     if (!audioComps.isEmpty() && (!savePackage || !inspected.score
         || (inspected.score->version != "6.0.0" && inspected.score->version != "5.4.0")))
         return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     const bool hasEdits = !velocities.empty() || !proposals.empty() || !audioComps.isEmpty();
-    if (!savePackage && !hasEdits) return saveRetitledScore(destination, original, inspected, title);
+    if (!savePackage && !hasEdits && !convert) return saveRetitledScore(destination, original, inspected, title);
     if (auto status = checkSdkCopyDestination(destination, original); status.failed()) return status;
     const auto extension = savePackage ? "ostfp" : "ostf";
     if (!destination.hasFileExtension(extension))
@@ -657,6 +670,10 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
     request->setProperty("package", savePackage);
     request->setProperty("version", juce::String(inspected.score->version));
     request->setProperty("title", sameTitle ? juce::var{} : juce::var(title));
+    if (convert) {
+        request->setProperty("copyVersion", format == SdkScoreCopyFormat::editable52 ? "5.2.0" : "5.4.0");
+        request->setProperty("relocating", inspected.package != nullptr || original.getParentDirectory() != destination.getParentDirectory());
+    }
     juce::Array<juce::var> changes;
     for (const auto& edit : velocities) {
         // These IDs come from the immutable projection. Never truncate an identifier at an embedded NUL.
@@ -704,9 +721,17 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
     if (!output.loadFileAsData(data) || data.getSize() != size_t(size)) return juce::Result::fail("SDK.INPUT_READ_FAILED");
     try {
         juce::MemoryInputStream stream(data, false);
-        const auto reopened = savePackage ? inspectSdkPackage(stream) : inspectSdkScore(data);
-        if (reopened.score->version != inspected.score->version || sdkScoreTitle(reopened) != title)
-            return juce::Result::fail("SDK.INVALID_STRUCTURE");
+        if (format == SdkScoreCopyFormat::editable52) {
+            std::unique_ptr<OstfpPreview> editable;
+            if (auto read = readOstfPreview(stream, editable); read.failed()) return read;
+            if (editable->sourceVersion != "5.2.0" || editable->title != title)
+                return juce::Result::fail("SDK.INVALID_STRUCTURE");
+        } else {
+            const auto reopened = savePackage ? inspectSdkPackage(stream) : inspectSdkScore(data);
+            const auto expected = format == SdkScoreCopyFormat::baseline54 ? "5.4.0" : inspected.score->version;
+            if (reopened.score->version != expected || sdkScoreTitle(reopened) != title)
+                return juce::Result::fail("SDK.INVALID_STRUCTURE");
+        }
     } catch (const std::exception& e) { return juce::Result::fail(juce::String::fromUTF8(e.what())); }
     const auto* bytes = static_cast<const std::uint8_t*>(data.getData());
     return writeExtractedFile(destination, {bytes, data.getSize()});

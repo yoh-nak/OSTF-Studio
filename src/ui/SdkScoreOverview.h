@@ -20,6 +20,7 @@ struct SdkScoreInspection {
     std::vector<SdkWaveAsset> waveAssets{};
     std::shared_ptr<const ostf::OstfScoreOverview> score;
     std::shared_ptr<const ostf::OstfpStoredZipInspection> package;
+    bool scoreUsesPackageAssets = false;
     juce::var harmonyContext, takeGroups;
     struct Detail { juce::String title, text; };
     std::vector<Detail> details;
@@ -54,10 +55,11 @@ struct SdkCopyEdits {
     bool hasScoreEdits() const { return !velocities.empty() || !proposals.empty(); }
     bool empty() const { return !hasScoreEdits() && audioComps.isEmpty(); }
 };
+enum class SdkScoreCopyFormat { original = 1, editable52, baseline54 };
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
     const SdkScoreInspection&, const juce::String& title, const std::vector<SdkVelocityEdit>&,
     bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals = {},
-    const juce::Array<juce::var>& audioComps = {});
+    const juce::Array<juce::var>& audioComps = {}, SdkScoreCopyFormat format = SdkScoreCopyFormat::original);
 
 // The File > Open path can return either an editable project or an SDK inspection.
 // Callers that require an editable project keep using the original two-argument readers.
@@ -75,5 +77,6 @@ juce::Result saveRetitledScore(const juce::File& destination, const juce::File& 
 juce::Result saveInspectedWave(const juce::File& destination, const SdkWaveAsset& asset);
 SdkScoreInspection inspectSdkScore(const juce::MemoryBlock&);
 juce::String sdkScoreTitle(const SdkScoreInspection&);
+bool isSdkCandidateScore(const SdkScoreInspection&);
 juce::String sdkFramePosition(const ostf::OstfScoreOverview&, std::uint64_t tick, std::uint32_t sampleRate);
 }

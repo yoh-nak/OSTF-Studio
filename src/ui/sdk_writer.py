@@ -1,6 +1,7 @@
 """Studio's worker adapter for the public, product-independent OSTF Python SDK."""
 import json
 from pathlib import Path
+import re
 import sys
 
 
@@ -151,9 +152,51 @@ def visit_entry_midi(events, source_tick, visit_tick):
             "unsupportedTracks": len(events.unsupported_track_ids), "buses": result}
 
 
+def compatible_score_copy(data, candidate, target, relocating):
+    from urllib.parse import urlsplit
+    from ostf_sdk import inspect_core, project_candidate_core_to_baseline
+
+    if candidate:
+        # The SDK also bounds its intermediate 6.0.0-draft.1 migration and replay.
+        data = project_candidate_core_to_baseline(data, 4 << 20).output.copy_bytes()
+    else:
+        inspect_core(data, len(data))
+    if relocating:
+        for resource in json.loads(data)["resources"]:
+            uri = resource.get("uri")
+            if uri and not urlsplit(uri).scheme and not uri.startswith("/"):
+                raise ValueError("The standalone copy would change the base of this relative resource URI: " + uri)
+    if target == "5.4.0":
+        return data
+    if target != "5.2.0":
+        raise ValueError("Unsupported score copy version")
+    issues = midi_take_diagnostics(data, False)
+    if issues:
+        raise ValueError(issues[0].code + " / " + issues[0].pointer)
+
+    # The SDK has validated the root and rejected duplicate keys. Locate its version value
+    # without reserializing any other token (including numbers, IDs and extension payloads).
+    text = data.decode("utf-8")
+    decoder = json.JSONDecoder()
+    whitespace = re.compile(r"[ \t\r\n]*").match
+    pos = whitespace(text, 0).end() + 1
+    while True:
+        key, end = decoder.raw_decode(text, whitespace(text, pos).end())
+        colon = whitespace(text, end).end()
+        start = whitespace(text, colon + 1).end()
+        value, end = decoder.raw_decode(text, start)
+        if key == "version" and value == "5.4.0":
+            return (text[:start] + '"5.2.0"' + text[end:]).encode("utf-8")
+        comma = whitespace(text, end).end()
+        if text[comma] != ",":
+            raise ValueError("Missing Core 5.4 version")
+        pos = comma + 1
+
+
 def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id):
     from ostf_sdk import (LiteCollapseError, LiteConversionLocations, convert_core_to_lite,
-                          convert_ostfp_to_lite, inspect_ostfp)
+                          convert_ostfp_to_lite, describe_capabilities, inspect_implementation_profile, inspect_ostfp,
+                          select_offer)
 
     source = original.copy_bytes()
     locations = LiteConversionLocations("source.ostfp" if packaged else "source.ostf", "copy.ostfl.json")
@@ -172,7 +215,26 @@ def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id):
         if error.report is None:
             raise
         report = error.report
-    (folder / "report.json").write_text(json.dumps({"conversion": report, "wrapperId": wrapper_id}), encoding="utf-8")
+    result = {"conversion": report, "wrapperId": wrapper_id}
+    if not packaged:
+        declaration = describe_capabilities()
+        requirement = {"module": "lite", "family": "OSTF", "version": "5.4.0", "action": "convert",
+                       "featureIds": ["lite.collapse"]}
+        selection = select_offer(declaration, 1 << 20, {"requirements": [requirement]})
+        profile = inspect_implementation_profile(declaration, 1 << 20)
+        offer_id = selection["selectedOfferId"]
+        if offer_id is None:
+            # A bounded claim describes the converter, but cannot guarantee this score is convertible.
+            offer_id = next((row["offerId"] for row in selection["assessments"] if row["status"] == "unknown"
+                             and {f["code"] for f in row["findings"]} == {"bounded-claim-scope"}), None)
+        offer = next((row for row in profile["offers"] if row["id"] == offer_id), None)
+        if offer:
+            features = [feature for claim in profile["claims"] if claim["id"] in offer["claimIds"]
+                        and claim["module"] == "lite" and "convert" in claim["actions"]
+                        for feature in claim["featureIds"]]
+            if features:
+                result["provider"] = f'{profile["implementationId"]} {profile["implementationVersion"]} ({", ".join(features)})'
+    (folder / "report.json").write_text(json.dumps(result), encoding="utf-8")
 
 
 def main():
@@ -382,6 +444,10 @@ def main():
     else:
         core = data
     validate_core_vocal_references(core, len(core))
+    if target := request.get("copyVersion"):
+        if packaged:
+            raise ValueError("Choose a standalone score destination for a compatible copy.")
+        data = compatible_score_copy(data, candidate, target, request["relocating"])
     (folder / "output").write_bytes(data)
 
 

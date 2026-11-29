@@ -121,6 +121,9 @@ int checkSdkTimeline(const juce::String& screenshot) {
     for (int i = 0; i < overview->getNumButtons(); ++i)
         if (overview->getButton(i)->getButtonText() == TRANS("Save score copy...")) hasCopy = true;
     if (overview->getTextEditorContents("copyTitle").isEmpty() || !hasCopy) return 11;
+    auto* formats = overview->getComboBoxComponent("scoreCopyFormat");
+    if (!formats || formats->getSelectedId() != 1 || formats->getNumItems() < 2
+        || formats->getItemText(1) != TRANS("Editable arrangement (Core 5.2)")) return 26;
     auto* button = dynamic_cast<juce::TextButton*>(overview->getCustomComponent(0));
     if (!button || !button->onClick) return 2;
     button->onClick();

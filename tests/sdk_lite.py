@@ -58,7 +58,7 @@ with TemporaryDirectory() as directory:
     score.write_text(json.dumps(core), encoding="utf-8")
     package(project, core, core["song"]["title"])
     run(lite, dest, 0)
-    run(score, dest, 0)
+    run(score, dest, 0, "org.ostf.sdk.python", "lite.collapse")
     run(project, dest, 3, "identity-change", "manifest.json   /projectId")
     run(project, dest, 0, vectors["wrapper"]["projectId"], omit_id=True)
     run(root / "tests/fixtures/sdk/audio-comps.ostfp", dest, 3, "unsupported-companion   production.json", omit_id=True)
@@ -77,7 +77,7 @@ with TemporaryDirectory() as directory:
     package(project, written, "Package title")
     run(project, dest, 3, "manifest.json   /title", vectors["wrapper"]["scorePath"] + "   /notation", "midi-expression")
     score.write_text(json.dumps({**core, "tracks": core["tracks"] + [vectors["additionalTrack"]]}), encoding="utf-8")
-    run(score, dest, 3, "multiple-tracks", "/tracks")
+    run(score, dest, 3, "multiple-tracks", "/tracks", "org.ostf.sdk.python", "lite.collapse")
     score.write_text(json.dumps({**core, "song": {**core["song"], "primaryLyricDocumentId": "lite.lyrics"},
                                  "lyrics": vectors["parallelLyrics"]}), encoding="utf-8")
     run(score, dest, 3, "lyrics-structure")

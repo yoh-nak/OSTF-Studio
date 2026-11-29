@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "10af7a619d1c245e5ffbb2816e622e0059d0cc60",
+  "revision": "0abc364434ce01494e4e1491cfe33f219493fe2e",
   "files": [
     {
       "upstream": "sdk/fixtures/lite-collapse-cases.json",
@@ -126,7 +126,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "161427b6644eb7a1e513a560a0dd960c5e3e0440f6805ac62c4e64802c749a7d",
+      "sha256": "623e2c9cffe6d7a01db7b9d4f784dd9818a4054b4031dfd9ab5e0e392057d646",
       "sources": ["sdk/python/src/ostf_sdk", "LICENSE-CODE", "sdk/cpp/UNICODE-LICENSE"]
     },
     {

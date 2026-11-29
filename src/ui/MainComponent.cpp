@@ -3591,38 +3591,42 @@ void MainComponent::openSongFile(const juce::File& file, std::function<void(bool
             }));
         return;
     }
-    const bool lite = file.getFileName().endsWithIgnoreCase(".ostfl.json");
-    if (file.hasFileExtension("json") && !lite) {
-        const bool ok = openDocument(file);
-        if (finished) finished(ok);
-        return;
-    }
     loadSong([file] { return file.createInputStream(); }, file.getFileName(),
-             lite || file.hasFileExtension("ostf"), file.getParentDirectory(), std::move(finished));
+             file.hasFileExtension("ostf;json"), file.getParentDirectory(), std::move(finished));
 }
 
 void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()> openStream,
                              juce::String filename, bool plainScore, juce::File sourceFolder,
                              std::function<void(bool)> finished) {
     const auto request = ++songRequest_;
-    const auto lite = filename.endsWithIgnoreCase(".ostfl.json");
-    const auto python = lite ? configuredSdkPython(*viewPreferences_.getUserSettings()) : juce::File{};
+    const bool jsonFile = filename.endsWithIgnoreCase(".json");
+    const auto python = jsonFile ? configuredSdkPython(*viewPreferences_.getUserSettings()) : juce::File{};
     loadingOverlay_.show(filename);
     songReader_.addJob([safe = juce::Component::SafePointer<MainComponent>(this), request,
-                        openStream = std::move(openStream), filename, plainScore, sourceFolder, finished, lite, python] {
+                        openStream = std::move(openStream), filename, plainScore, sourceFolder, finished, jsonFile, python] {
         auto input = openStream();
         std::unique_ptr<ostfstudio::OstfpPreview> next;
         const bool exchange = filename.endsWithIgnoreCase(".dawproject");
         juce::StringArray report;
         ostfstudio::SdkScoreInspection overview;
         auto result = juce::Result::ok();
+        bool genericJson = false;
         if (!input) result = juce::Result::fail(TRANS("Could not read: ") + filename);
-        else if (lite) result = ostfstudio::readSdkLiteScore(*input, python, overview);
+        else if (filename.endsWithIgnoreCase(".ostfl.json")) result = ostfstudio::readSdkLiteScore(*input, python, overview);
+        else if (jsonFile) {
+            juce::var document;
+            result = juce::JSON::parse(input->readEntireStreamAsString(), document);
+            if (result.failed() || document.isVoid()) result = juce::Result::fail(TRANS("Expected a JSON object or array: ") + filename);
+            else if (document["format"] != "OSTF-Lite") genericJson = true;
+            else if (document["version"] != "1.0.0") result = juce::Result::fail("SDK.UNSUPPORTED_VERSION");
+            else if (!input->setPosition(0)) result = juce::Result::fail("SDK.INPUT_READ_FAILED");
+            else result = ostfstudio::readSdkLiteScore(*input, python, overview);
+        }
         else if (exchange) result = ostfstudio::readDawProject(*input, filename, next, report);
         else if (plainScore) result = ostfstudio::readOstfPreview(*input, next, &overview);
         else result = ostfstudio::readOstfpPreview(*input, next, &overview);
         juce::MessageManager::callAsync([safe, request, filename, plainScore, sourceFolder, finished,
-                                         result, exchange, report, overview = std::move(overview), next = std::move(next)]() mutable {
+                                         result, exchange, genericJson, report, overview = std::move(overview), next = std::move(next)]() mutable {
             if (!safe) return;
             if (safe->songRequest_ != request) { if (finished) finished(false); return; }
             if (result.wasOk() && overview.description.isNotEmpty()) {
@@ -3654,6 +3658,10 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     ? folder.getNonexistentChildFile(filename.dropLastCharacters(11), ".ostf", false)
                     : sourceFile.withFileExtension("ostf").getNonexistentSibling();
                 dialog->addTextEditor("copyTitle", ostfstudio::sdkScoreTitle(*inspected), TRANS("Song title for score copy"));
+                juce::StringArray formats{ TRANS("Original score version"), TRANS("Editable arrangement (Core 5.2)") };
+                if (ostfstudio::isSdkCandidateScore(*inspected)) formats.add(TRANS("Exchange score (Core 5.4)"));
+                dialog->addComboBox("scoreCopyFormat", formats, TRANS("Score copy format"));
+                dialog->getComboBoxComponent("scoreCopyFormat")->setSelectedItemIndex(0, juce::dontSendNotification);
                 dialog->addButton(TRANS("Save score copy..."), 3);
                 if (ostfstudio::supportsSdkLiteCopy(*inspected)) {
                     if (inspected->package) {
@@ -3701,19 +3709,27 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     } else if (choice == 3 || choice == 4) {
                         const auto newTitle = window->getTextEditorContents("copyTitle");
                         const bool package = choice == 4;
-                        const auto copy = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension()
-                            + (package ? "-edited.ostfp" : "-edited.ostf")).getNonexistentSibling();
-                        const auto save = [safe, owner, copy, package, inspected, sourceFile, newTitle, changes = *edits](juce::File runtime) {
+                        using CopyFormat = ostfstudio::SdkScoreCopyFormat;
+                        const auto format = package ? CopyFormat::original
+                            : static_cast<CopyFormat>(window->getComboBoxComponent("scoreCopyFormat")->getSelectedId());
+                        juce::String suffix = "-edited.ostf";
+                        if (package) suffix = "-edited.ostfp";
+                        else if (format == CopyFormat::editable52) suffix = "-editable.ostf";
+                        else if (format == CopyFormat::baseline54) suffix = "-5.4.ostf";
+                        auto stem = sourceFile.getFileNameWithoutExtension();
+                        if (sourceFile.getFileName().endsWithIgnoreCase(".ostfl.json")) stem = stem.dropLastCharacters(6);
+                        const auto copy = sourceFile.getSiblingFile(stem + suffix).getNonexistentSibling();
+                        const auto save = [safe, owner, copy, package, format, inspected, sourceFile, newTitle, changes = *edits](juce::File runtime) {
                             if (!safe || !owner) return;
                             safe->chooseExtraction(copy, package ? TRANS("Save project copy...") : TRANS("Save score copy..."),
                                 package ? TRANS("Saved project copy") : TRANS("Saved score copy"),
-                                [inspected, sourceFile, newTitle, package, runtime, changes](const juce::File& file) {
+                                [inspected, sourceFile, newTitle, package, format, runtime, changes](const juce::File& file) {
                                     return ostfstudio::saveSdkEditedCopy(file, sourceFile, *inspected, newTitle, changes.velocities,
                                                                        package, runtime, changes.proposals,
-                                                                       package ? changes.audioComps : juce::Array<juce::var>{});
+                                                                       package ? changes.audioComps : juce::Array<juce::var>{}, format);
                                 }, owner);
                         };
-                        withPython(edits->hasScoreEdits() || (package && (!edits->audioComps.isEmpty()
+                        withPython(format != CopyFormat::original || edits->hasScoreEdits() || (package && (!edits->audioComps.isEmpty()
                             || newTitle != ostfstudio::sdkScoreTitle(*inspected))), save);
                     } else if (choice == 6) {
                         withPython(true, [safe, owner, inspected, sourceFile](juce::File runtime) {
@@ -3802,7 +3818,10 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 if (finished) finished(true);
                 return;
             }
-            if (result.wasOk() && exchange) {
+            if (result.wasOk() && genericJson) {
+                safe->loadingOverlay_.dismiss();
+                safe->statusLabel_.setText(TRANS("JSON object or array read: ") + filename, juce::dontSendNotification);
+            } else if (result.wasOk() && exchange) {
                 safe->openImportedSong(std::move(next));
                 safe->statusLabel_.setText(TRANS("Imported DAWproject") + " / " + filename, juce::dontSendNotification);
                 if (!report.isEmpty()) juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,

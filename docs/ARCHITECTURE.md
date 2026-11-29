@@ -1,12 +1,14 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
-For 5.4 and candidate 6 scores, take diagnostics run on the saved score bytes through the version-specific public SDK validator. The package worker reads the score identified by the manifest. To edit a pitched clip, the timeline uses the SDK track and clip identities to select the saved notes and MIDI events. Studio constructs a separate Core 5.2 score and runs its normal schema validator and editable reader before replacing the destination. Scale targets referring only to omitted tracks, clips or notes are excluded. This path supplies an editable clip while whole-arrangement editing of the newer versions remains in progress.
+For 5.4 and candidate 6 scores, take diagnostics run on the saved score bytes through the version-specific public SDK validator. The package worker reads the score identified by the manifest. To edit a pitched clip, the timeline uses the SDK track and clip identities to select the saved notes and MIDI events. Studio constructs a separate Core 5.2 score and runs its normal schema validator and editable reader before replacing the destination. Scale targets referring only to omitted tracks, clips or notes are excluded. Use a single-clip copy to audition an isolated part, or export a compatible full arrangement as described below.
 
 ## Public Alpha 3 distribution
 
 The supported product builds share source for Windows x64 and macOS arm64. Each combined installer carries the standalone workstation and the 58 catalogue VST3s. Release compilation, automated tests, installation and physical-device checks are tracked separately. [Release verification](RELEASING.md)
 
 ## SDK integration
+
+The overview can also export the complete score of a compatible arrangement. At SDK revision `0abc364`, the fixed 5.4 reference archive's Core 5.4 and 5.2 schemas use the same score fields and definitions. Studio inspects fixed bytes with `inspect_core` or projects a candidate with `project_candidate_core_to_baseline`, whose migration must recreate the candidate bytes exactly. For editable copies it checks take references, replaces the root version value, and opens the result through Studio's pinned Core 5.2 schema and arrangement reader before committing the output. Embedded score resource bindings prevent detaching the score. The project stays in its original version. Native arrangement editing and undo in that version, and MIDI state chase at arbitrary transport starts, remain open.
 
 File Open passes named Lite 1.0 documents to the bundled public Python SDK. The native score inspector reads the resulting Core 5.4 snapshot. The reverse workflow runs the strict Core 5.4 or OSTFP 1.4 converter on saved bytes, reports loss codes with member names and JSON pointers, and checks the digest of the proposed output. Users see the package wrapper identity before saving a separate Lite file. The ordinary editable score writer retains its existing version boundary.
 

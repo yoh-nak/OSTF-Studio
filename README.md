@@ -41,7 +41,7 @@ To set up an external instrument for a saved visit, open its MIDI setup in **Aud
 
 Open a 5.4 score or a 6.0 candidate and choose **Musical context** to inspect harmony, vocal assignments and ordered visits. In a package, **Audio model and comps…** shows diagnostics and which comp a visit will use. In OSTFP 1.4 and candidate OSTFP 2.0, you can select or clear the default comp and save a separate project copy. These package operations use Python 3.11 or later. [Read the guide](docs/manual/en.md#saved-audio-comp)
 
-To edit an alternate take in the normal piano roll, select its pitched MIDI clip in the SDK timeline and save an editable copy. The overview can also locate broken MIDI take references. [Edit a clip or check a take](docs/manual/en.md#editable-sdk-clip)
+To edit the whole song in the arrangement, open a compatible Core 5.4 or candidate 6 score and choose **Score copy format → Editable arrangement (Core 5.2)**. The copy keeps the tracks, lyrics, MIDI events and take groups together. To work on just one alternate take, select its clip in the SDK timeline. [Edit a score, extract a clip or check a take](docs/manual/en.md#editable-sdk-clip)
 
 Open an OSTF Lite song in the score overview, or check whether a saved Core 5.4 score or OSTFP 1.4 project can be shared as Lite. The review identifies material the smaller format cannot carry before you save. [Share a Lite score](docs/manual/en.md#sdk-lite)
 
