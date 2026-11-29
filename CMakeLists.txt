@@ -306,6 +306,8 @@ if (OSTF_STUDIO_BUILD_GUI)
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_exchange COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_exchange.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_proposals COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_proposal_exchange.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_entry_midi COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_midi_entry.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
     endif()

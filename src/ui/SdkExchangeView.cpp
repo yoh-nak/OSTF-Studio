@@ -3,6 +3,154 @@
 namespace ostfstudio {
 namespace {
 using Schedule = std::function<void(std::function<void()>)>;
+class ProposalWindow final : public juce::AlertWindow {
+public:
+    ProposalWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> project, juce::MemoryBlock record,
+                   juce::File source, juce::File python, Schedule schedule, std::function<void(bool)> opened = {})
+        : AlertWindow(TRANS("Edit proposal"), {}, juce::MessageBoxIconType::NoIcon, &owner),
+          project_(std::move(project)), record_(std::move(record)), source_(source), python_(python),
+          schedule_(std::move(schedule)), opened_(std::move(opened)) {
+        if (project_) {
+            addComboBox("intent", {TRANS("Song title"), TRANS("Use an SDK intent file")}, TRANS("Proposed change"));
+            auto* intent = getComboBoxComponent("intent");
+            intent->setSelectedId(1, juce::dontSendNotification);
+            intent->onChange = [this] {
+                prepared_.reset();
+                details_.clear();
+                setMessage(TRANS("Choose the edited copy to compare with the open project."));
+                setBusy(false);
+            };
+        }
+        details_.setReadOnly(true);
+        details_.setMultiLine(true);
+        details_.setScrollbarsShown(true);
+        details_.setSize(520, 200);
+        addCustomComponent(&details_);
+        addButton(project_ ? TRANS("Choose edited project...") : TRANS("Verify against two projects..."), 1);
+        addButton(project_ ? TRANS("Save proposal...") : TRANS("Save verified project copy..."), 2);
+        addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        getButton(0)->onClick = [this] { selectInputs(); };
+        getButton(1)->onClick = [this] { save(); };
+        if (project_) {
+            setMessage(TRANS("Choose the edited copy to compare with the open project."));
+            setBusy(false);
+        } else run("inspect-proposal", {});
+    }
+private:
+    void setBusy(bool busy) {
+        getButton(0)->setEnabled(!busy && (project_ || inspected_));
+        getButton(1)->setEnabled(!busy && prepared_ != nullptr);
+        if (project_) getComboBoxComponent("intent")->setEnabled(!busy);
+    }
+    void choose(juce::String title, juce::String filter, std::function<void(juce::File)> next) {
+        chooser_ = std::make_unique<juce::FileChooser>(title, source_.getParentDirectory(), filter);
+        chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [self = juce::Component::SafePointer(this), next](const juce::FileChooser& chooser) {
+                juce::MessageManager::callAsync([self, next, file = chooser.getResult()] {
+                    if (!self) return;
+                    if (file != juce::File{}) next(file);
+                    else self->setBusy(false);
+                });
+            });
+    }
+    void selectInputs() {
+        setBusy(true);
+        choose(project_ ? TRANS("Choose edited project...") : TRANS("Choose original project..."), "*.ostfp",
+            [this](juce::File first) {
+                if (project_ && getComboBoxComponent("intent")->getSelectedId() == 1) {
+                    run("propose-title", {first});
+                    return;
+                }
+                choose(project_ ? TRANS("Choose SDK intent JSON...") : TRANS("Choose edited project..."),
+                       project_ ? "*.json" : "*.ostfp", [this, first](juce::File second) {
+                           run(project_ ? "propose-intent" : "verify-proposal", {first, second});
+                       });
+            });
+    }
+    void run(juce::String action, juce::Array<juce::File> files) {
+        prepared_.reset();
+        details_.clear();
+        setBusy(true);
+        setMessage(TRANS("Checking exchange data..."));
+        schedule_([self = juce::Component::SafePointer(this), project = project_, record = record_,
+                   python = python_, action, files] {
+            auto result = std::make_shared<SdkExchangeFile>();
+            auto status = prepareSdkExchange(project.get(), record, python, action, {}, 0, 0, files, *result);
+            juce::MessageManager::callAsync([self, status, result, action, files] {
+                if (!self) return;
+                if (status.failed()) self->setMessage(status.getErrorMessage());
+                else {
+                    self->inspected_ = true;
+                    self->inputs_ = files;
+                    self->display(result->report);
+                    if (action == "inspect-proposal")
+                        self->setMessage(TRANS("Declared changes. Select both projects to verify their contents."));
+                    else {
+                        self->prepared_ = result;
+                        self->setMessage(TRANS("The SDK verified the change against both projects."));
+                    }
+                }
+                self->setBusy(false);
+                if (auto opened = std::move(self->opened_)) opened(status.wasOk());
+            });
+        });
+    }
+    void display(const juce::var& report) {
+        juce::StringArray lines { report["id"].toString() };
+        if (report["description"].toString().isNotEmpty()) lines.add(report["description"].toString());
+        if (const auto* titles = report["titles"].getArray(); titles && titles->size() == 2 && (*titles)[0] != (*titles)[1])
+            lines.add(titles->getReference(0).toString() + "  →  " + titles->getReference(1).toString());
+        for (auto key : {"documents", "assets"})
+            if (auto* rows = report[key].getArray()) for (const auto& change : *rows) {
+                lines.add(change["operation"].toString() + "  " + change["path"].toString());
+                for (auto field : {"allowedPointers", "protectedPointers"})
+                    if (auto* pointers = change[field].getArray(); pointers && !pointers->isEmpty()) {
+                        juce::StringArray paths;
+                        for (const auto& ptr : *pointers)
+                            paths.add(ptr.toString().isEmpty() ? TRANS("Entire document") : ptr.toString());
+                        lines.add("    " + (juce::String(field) == "allowedPointers" ? TRANS("Allowed") : TRANS("Protected"))
+                                  + "  " + paths.joinIntoString(", "));
+                    }
+            }
+        details_.setText(lines.joinIntoString("\n"), false);
+        details_.setCaretPosition(0);
+    }
+    void save() {
+        if (!prepared_) return;
+        auto target = source_.getSiblingFile(source_.getFileNameWithoutExtension()
+                       + (project_ ? "-proposal.json" : "-verified.ostfp")).getNonexistentSibling();
+        chooser_ = std::make_unique<juce::FileChooser>(project_ ? TRANS("Save proposal...") : TRANS("Save verified project copy..."),
+                                                       target, project_ ? "*.json" : "*.ostfp");
+        setBusy(true);
+        using Browser = juce::FileBrowserComponent;
+        chooser_->launchAsync(Browser::saveMode | Browser::canSelectFiles | Browser::warnAboutOverwriting,
+            [self = juce::Component::SafePointer(this)](const juce::FileChooser& picker) {
+                if (!self) return;
+                const auto destination = picker.getResult();
+                if (destination == juce::File{}) { self->setBusy(false); return; }
+                self->schedule_([self, prepared = self->prepared_, source = self->source_, inputs = self->inputs_, destination] {
+                    auto status = saveSdkExchange(*prepared, destination, source, inputs);
+                    juce::MessageManager::callAsync([self, status, destination] {
+                        if (self) {
+                            self->setMessage(status.wasOk() ? TRANS("Saved") + "  " + destination.getFileName() : status.getErrorMessage());
+                            self->setBusy(false);
+                        }
+                    });
+                });
+            });
+    }
+    std::shared_ptr<const SdkScoreInspection> project_;
+    juce::MemoryBlock record_;
+    juce::File source_, python_;
+    Schedule schedule_;
+    std::function<void(bool)> opened_;
+    juce::TextEditor details_;
+    juce::Array<juce::File> inputs_;
+    std::shared_ptr<SdkExchangeFile> prepared_;
+    std::unique_ptr<juce::FileChooser> chooser_;
+    bool inspected_ = false;
+};
+
 class ExchangeWindow final : public juce::AlertWindow {
 public:
     ExchangeWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> project,
@@ -11,6 +159,13 @@ public:
           project_(std::move(project)), source_(source), python_(python), schedule_(std::move(schedule)), opened_(std::move(opened)) {
         catalog_->bytes = std::move(record);
         if (project_) {
+            createProposal_.setButtonText(TRANS("Create an edit proposal..."));
+            createProposal_.setSize(250, 26);
+            createProposal_.onClick = [this] {
+                auto* dialog = new ProposalWindow(*this, project_, {}, source_, python_, schedule_);
+                dialog->enterModalState(true, nullptr, true);
+            };
+            addCustomComponent(&createProposal_);
             addComboBox("scope", {TRANS("Full project"), TRANS("Musical snapshot")}, TRANS("Exchange contents"));
             auto* scope = getComboBoxComponent("scope");
             scope->setSelectedId(1, juce::dontSendNotification);
@@ -157,7 +312,14 @@ private:
     Schedule schedule_;
     std::function<void(bool)> opened_;
     std::unique_ptr<juce::FileChooser> picker_;
+    juce::TextButton createProposal_;
 };
+}
+
+void reviewSdkProposal(juce::Component& owner, juce::MemoryBlock proposal, juce::File source, juce::File python,
+                       Schedule schedule, std::function<void(bool)> opened) {
+    auto* window = new ProposalWindow(owner, {}, std::move(proposal), source, python, std::move(schedule), std::move(opened));
+    window->enterModalState(true, nullptr, true);
 }
 
 void showSdkExchange(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> project,

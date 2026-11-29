@@ -408,7 +408,8 @@ function editScoreTitle(text, version, title, budget, keepTitle) {
 }
 
 static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce::File& python,
-        const juce::var& request, AnalysisWorkspace& workspace, const juce::Array<juce::File>& messages = {}) {
+        const juce::var& request, AnalysisWorkspace& workspace, const juce::Array<juce::File>& messages = {},
+        int projectAttachments = 0) {
     const auto needPython = TRANS("Select Python 3.11 or later in Settings > SDK writer Python.");
     if (!python.existsAsFile()) return juce::Result::fail(needPython);
     const auto& dir = workspace.dir;
@@ -426,7 +427,8 @@ static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce
         juce::FileInputStream stream(messages.getReference(i));
         const auto size = stream.getTotalLength();
         if (!stream.openedOk() || size <= 0) return juce::Result::fail("SDK.INPUT_READ_FAILED");
-        if (size > 2 * mib || (total += size) > 128 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+        const auto limit = (i < projectAttachments ? 64 : 2) * mib;
+        if (size > limit || (total += size) > 128 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
         juce::MemoryBlock raw;
         if (stream.readIntoMemoryBlock(raw, size_t(size)) != size_t(size) || !stream.isExhausted()
             || !dir.getChildFile("message-" + juce::String(i)).replaceWithData(raw.getData(), raw.getSize()))
@@ -463,6 +465,12 @@ juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::M
         const juce::Array<juce::File>& messages, SdkExchangeFile& result, bool musicalSnapshot) {
     if (project && (!project->package || isSdkCandidateScore(*project))) return juce::Result::fail("SDK.UNSUPPORTED_VERSION");
     if (!project && inventory.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    const bool author = action == "propose-title" || action == "propose-intent";
+    const bool review = action == "verify-proposal" || action == "inspect-proposal";
+    if ((author && (!project || messages.size() != (action == "propose-title" ? 1 : 2)))
+        || (review && (project || messages.size() != (action == "verify-proposal" ? 2 : 0))))
+        return juce::Result::fail("SDK.INVALID_ARGUMENT");
+    if (review && inventory.getSize() > 2 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "project-exchange");
     request->setProperty("musicalSnapshot", musicalSnapshot);
@@ -474,8 +482,9 @@ juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::M
     request->setProperty("messageCount", messages.size());
     const juce::var command(request.release());
     AnalysisWorkspace workspace;
-    const auto run = project ? runSdkWorker(project->package->original.copyBytes(), python, command, workspace, messages)
-        : runSdkWorker({static_cast<const std::uint8_t*>(inventory.getData()), inventory.getSize()}, python, command, workspace, messages);
+    const auto run = project ? runSdkWorker(project->package->original.copyBytes(), python, command, workspace, messages, author ? 1 : 0)
+        : runSdkWorker({static_cast<const std::uint8_t*>(inventory.getData()), inventory.getSize()}, python, command, workspace, messages,
+                       action == "verify-proposal" ? 2 : 0);
     if (run.failed()) return run;
     SdkExchangeFile verified;
     verified.report = juce::JSON::parse(workspace.dir.getChildFile("report.json"));

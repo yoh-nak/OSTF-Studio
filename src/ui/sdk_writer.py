@@ -323,6 +323,71 @@ def project_history(folder, source, limits, request):
     (folder / "report.json").write_text(json.dumps(identity.as_dict()), encoding="utf-8")
 
 
+def project_proposal(folder, original, limits, options):
+    from uuid import uuid4
+    from ostf_sdk import (check_efficient_proposal_resources, inspect_efficient_proposal,
+                          make_efficient_proposal, make_musical_snapshot_inventory, project_ostfp_musical_snapshot)
+
+    action = options["action"]
+    def archive(raw):
+        return project_ostfp_musical_snapshot(raw, limits).snapshot
+
+    def title(project):
+        return json.loads(project.read_member(project.score_path).copy_bytes()).get("song", {}).get("title", "")
+
+    def attachment(index):
+        return (folder / f"message-{index}").read_bytes()
+
+    proposal_limit, inventory_limit, message_limit = 1 << 20, 1 << 20, 2 << 20
+    titles = None
+    if action in ("propose-title", "propose-intent"):
+        base, edited = archive(original.copy_bytes()), archive(attachment(0))
+        if action == "propose-title":
+            titles = [title(base), title(edited)]
+            if titles[0] == titles[1]:
+                raise ValueError("The edited project has the same song title.")
+            token = uuid4().hex
+            intent = json.dumps({"messageId": "msg-" + token, "transactionId": "tx-" + token,
+                                 "idempotencyKey": token, "id": "edit-" + token, "origin": "user-authored",
+                                 "documents": [{"path": base.score_path, "operation": "replace",
+                                                "allowedPointers": ["/song/title", "/document/revisionId"],
+                                                "protectedPointers": []}], "assets": []}).encode()
+        else:
+            intent = attachment(1)
+        proposal = make_efficient_proposal(base.original.copy_bytes(), edited.original.copy_bytes(), intent, limits,
+                                          max_proposal_bytes=proposal_limit, max_inventory_bytes=inventory_limit,
+                                          max_record_bytes=4 << 20, max_message_bytes=message_limit)
+        output = proposal.original
+    else:
+        message = original.copy_bytes()
+        proposal = inspect_efficient_proposal(message, message_limit, proposal_limit, inventory_limit)
+        output = proposal.original
+        if action == "verify-proposal":
+            payload = json.loads(proposal.proposal_bytes.copy_bytes())
+            inventories, blobs, titles = [], {}, []
+            for index, key in enumerate(("baseInventory", "resultInventory")):
+                snapshot = archive(attachment(index))
+                closed = make_musical_snapshot_inventory(snapshot.original.copy_bytes(), limits, inventory_limit, 4 << 20)
+                if closed.inventory.inventory_identity.as_dict() != payload[key]:
+                    raise ValueError("The selected project does not match the proposal's " + key + ".")
+                inventories.append(closed.inventory)
+                for row in closed.inventory.members:
+                    if row.sha256 not in blobs:
+                        blobs[row.sha256] = snapshot.read_member(row.path)
+                titles.append(title(snapshot))
+            evidence = check_efficient_proposal_resources(message, message_limit, proposal_limit, inventory_limit,
+                                                         inventories, blobs, limits)
+            if evidence.state != "local-checks-passed" or any(state != "checked" for _, state in evidence.document_scopes):
+                raise ValueError("The proposal's resources or document scopes could not be verified.")
+            output = snapshot.original
+    payload = json.loads(proposal.proposal_bytes.copy_bytes())
+    report = {"id": proposal.proposal_id, "description": payload.get("description", ""),
+              "documents": payload["documents"], "assets": payload["assets"], "titles": titles,
+              "output": output.identify().as_dict()}
+    (folder / "output").write_bytes(output.copy_bytes())
+    (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
+
+
 def project_exchange(folder, original, packaged, limits, options):
     from uuid import uuid4
     from ostf_sdk import (ArtifactIdentity, ByteSequence, assemble_efficient_blob, inspect_bound_inventory,
@@ -433,6 +498,9 @@ def main():
     budget = limits.max_archive_bytes if packaged else 4 << 20
     original = ByteSequence.capture((folder / "input").read_bytes(), budget)
     if request.get("operation") == "project-exchange":
+        if request["action"] in ("propose-title", "propose-intent", "inspect-proposal", "verify-proposal"):
+            project_proposal(folder, original, limits, request)
+            return
         project_exchange(folder, original, packaged, limits, request)
         return
     if request.get("operation") == "expand-lite" and not packaged:

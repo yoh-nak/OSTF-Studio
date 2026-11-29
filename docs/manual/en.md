@@ -71,6 +71,17 @@ For a collaborator who only needs one file, keep the same scope when saving the 
 
 Each person chooses how to deliver the files. Projects with unresolved external dependencies cannot publish a full inventory here.
 
+<a id="sdk-edit-proposal"></a>
+
+### Send and review an edit proposal
+
+For a first example, open a self-contained OSTFP 1.4, edit the song title in its overview and choose **Save project copy…**. Keep the original and the edited file. These operations use Python 3.11 or later.
+
+1. In the **original** project's overview, choose **Project exchange… → Create an edit proposal…**. Leave **Proposed change** on **Song title** and select the edited project. The SDK allows the score title and its revision ID to change. Check the two titles and choose **Save proposal…**.
+2. For an edit to other fields or assets, select **Use an SDK intent file**. Choose the edited project, then the intent JSON. It names the files, operations, allowed JSON pointers and protected pointers. Give a new proposal its own message, transaction, idempotency and proposal IDs. [Official example intent](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/ab3ec815a6201c764da9194e00a287dff4fb59e2/examples/sdk/score-proposal-intent.json)
+3. Send the proposal JSON and the edited musical snapshot to your collaborator. They also need the matching original for verification. **File → Open** on the JSON displays the declared change. **Verify against two projects…** asks for the original first, then the edited copy. Studio checks their inventories, member bytes and document scopes.
+4. After verification, **Save verified project copy…** writes the edited musical snapshot to a separate OSTFP. Open that copy to listen. If the project identities or edit scope differ, Studio displays the diagnostic.
+
 <a id="sdk-project-history"></a>
 
 **Recover an earlier project.** Open a candidate OSTFP 2.0 project and choose **Project history…**. Each entry shows its ID, package version and size. Select an entry and choose **Restore a copy…** to recover the exact stored ZIP, including its score, mixer and embedded assets. **Migration source** identifies the project from before the format migration. Recovery supports stored OSTFP 1.4, 2.0 draft 1 and 2.0 candidate projects.

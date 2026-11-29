@@ -3615,17 +3615,20 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
         ostfstudio::SdkScoreInspection overview;
         auto result = juce::Result::ok();
         bool genericJson = false;
+        bool editProposal = false;
         juce::MemoryBlock inventory;
         if (!input) result = juce::Result::fail(TRANS("Could not read: ") + filename);
         else if (filename.endsWithIgnoreCase(".ostfl.json")) result = ostfstudio::readSdkLiteScore(*input, python, overview);
         else if (jsonFile) {
             juce::var document;
             result = juce::JSON::parse(input->readEntireStreamAsString(), document);
+            editProposal = document["protocol"] == "OSTF-Efficient-Exchange" && document["operation"] == "propose";
             if (result.failed() || document.isVoid()) result = juce::Result::fail(TRANS("Expected a JSON object or array: ") + filename);
-            else if (document["value"]["format"] == "OSTF-Transfer-Inventory") {
-                if (!input->setPosition(0) || input->readIntoMemoryBlock(inventory, (4 << 20) + 1) == 0)
+            else if (editProposal || document["value"]["format"] == "OSTF-Transfer-Inventory") {
+                const size_t limit = editProposal ? 2 << 20 : 4 << 20;
+                if (!input->setPosition(0) || input->readIntoMemoryBlock(inventory, limit + 1) == 0)
                     result = juce::Result::fail("SDK.INPUT_READ_FAILED");
-                else if (inventory.getSize() > (4 << 20)) result = juce::Result::fail("SDK.RESOURCE_LIMIT");
+                else if (inventory.getSize() > limit) result = juce::Result::fail("SDK.RESOURCE_LIMIT");
             }
             else if (document["format"] != "OSTF-Lite") genericJson = true;
             else if (document["version"] != "1.0.0") result = juce::Result::fail("SDK.UNSUPPORTED_VERSION");
@@ -3636,7 +3639,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
         else if (plainScore) result = ostfstudio::readOstfPreview(*input, next, &overview);
         else result = ostfstudio::readOstfpPreview(*input, next, &overview);
         juce::MessageManager::callAsync([safe, request, filename, plainScore, sourceFolder, finished,
-                                         result, exchange, genericJson, report, inventory = std::move(inventory),
+                                         result, exchange, genericJson, editProposal, report, inventory = std::move(inventory),
                                          overview = std::move(overview), next = std::move(next)]() mutable {
             if (!safe) return;
             if (safe->songRequest_ != request) { if (finished) finished(false); return; }
@@ -3644,9 +3647,12 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
             if (result.wasOk() && inventory.getSize() != 0) {
                 safe->loadingOverlay_.dismiss();
                 const auto source = sourceFolder.getChildFile(filename);
-                auto open = [safe, source, schedule, finished, inventory = std::move(inventory)](juce::File runtime) mutable {
+                auto open = [safe, source, schedule, finished, editProposal, inventory = std::move(inventory)](juce::File runtime) mutable {
                     if (!safe) return;
-                    ostfstudio::showSdkExchange(*safe.getComponent(), {}, std::move(inventory), source, runtime, schedule, finished);
+                    if (editProposal)
+                        ostfstudio::reviewSdkProposal(*safe.getComponent(), std::move(inventory), source, runtime, schedule, finished);
+                    else
+                        ostfstudio::showSdkExchange(*safe.getComponent(), {}, std::move(inventory), source, runtime, schedule, finished);
                 };
                 const auto runtime = configuredSdkPython(*safe->viewPreferences_.getUserSettings());
                 if (runtime.existsAsFile()) open(runtime);

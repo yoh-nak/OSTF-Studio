@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Exchange and verify an edit proposal
+
+On `codex/sdk-musical-context`, project exchange and **File → Open** use the product-neutral SDK 0.1.0-rc.1 at `ab3ec815a6201c764da9194e00a287dff4fb59e2`. During this integration the upstream default branch reached `4408634d9033167dae868aefdbc13c2ab1f06269`; its Python, TypeScript and C++ binding sources match the pinned revision. The SDK owns proposal wire encoding, inventory identities and document scope checks. Studio owns local file selection, review and writing the verified result as a separate project.
+
+Start with `tests/fixtures/sdk/direct-clips.ostfp`, change the title in the score overview and save an edited project copy. Open **Project exchange… → Create an edit proposal…** on the original. Select the edited copy and save the proposal JSON. Open that JSON, choose the original and edited projects in order, then save the verified musical snapshot. The same workflow accepts an explicit SDK intent covering selected fields and assets. [English instructions](docs/manual/en.md#sdk-edit-proposal) · [Japanese instructions](docs/manual/README.md#sdk-edit-proposal)
+
+Run `tests/sdk_proposal_exchange.py <ostf_studio_ostfp_tests> <OSTF Studio executable>` with Python 3.11 or newer. It exercises title and note velocity edits, refusal of mismatched inputs, protected source files, explicit intent scope, and invalid proposal JSON. The executable argument adds File → Open smoke checks. Realtime collaboration and transaction approval remain separate integration opportunities, alongside Expression sampling and offline serial DSP rendering.
+
+Windows x64 Release compiled with Visual Studio 2022. The native proposal test and the standalone open-file smoke checks passed for the valid proposal, damaged envelope and verified OSTFP. The source check matched 25 upstream files and three generated SDK files. macOS compilation, packaging and interactive device testing remain unverified for this change.
+
 ## 2026-11-30 — Share the musical contents of a project
 
 On `codex/sdk-musical-context`, the project exchange window uses the public Python SDK 0.1.0-rc.1 at `ab3ec815a6201c764da9194e00a287dff4fb59e2`. Open `tests/fixtures/sdk/10-generative-portable-project.ostfp` with **File → Open**, then choose **Project exchange… → Exchange contents → Musical snapshot**. Save the snapshot to share an OSTFP directly, or save its inventory and answer individual requests in the same scope. The official vector for this project removes the nested base project, generation document and generation request. The score and retained DSP assets keep their original bytes.
