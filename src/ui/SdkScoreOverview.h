@@ -60,6 +60,7 @@ struct SdkCopyEdits {
     bool empty() const { return !hasScoreEdits() && audioComps.isEmpty(); }
 };
 enum class SdkScoreCopyFormat { original = 1, editable52, baseline54 };
+bool canCreateSdkProject(const SdkScoreInspection&);
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
     const SdkScoreInspection&, const juce::String& title, const std::vector<SdkVelocityEdit>&,
     bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals = {},

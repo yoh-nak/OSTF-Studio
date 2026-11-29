@@ -30,8 +30,11 @@ public:
             decisions_.setSize(520, 28);
             decisions_.addAndMakeVisible(approve_);
             decisions_.addAndMakeVisible(discard_);
-            approve_.setBounds(0, 0, 175, 26);
-            discard_.setBounds(182, 0, 175, 26);
+            decisions_.addAndMakeVisible(saveReply_);
+            approve_.setBounds(0, 0, 160, 26);
+            discard_.setBounds(166, 0, 160, 26);
+            saveReply_.setBounds(332, 0, 188, 26);
+            saveReply_.onClick = [this] { save(true); };
             approve_.onClick = [this] { run("approve-proposal", inputs_); };
             discard_.onClick = [this] {
                 juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS("Discard this proposal?"),
@@ -62,6 +65,7 @@ private:
             const bool canDecide = !busy && inspected_ && review_ != "discarded" && review_ != "unavailable";
             approve_.setEnabled(canDecide && prepared_ != nullptr && review_ != "ready");
             discard_.setEnabled(canDecide);
+            saveReply_.setEnabled(!busy && reply_ != nullptr);
         }
     }
     void choose(juce::String title, juce::String filter, std::function<void(juce::File)> next) {
@@ -91,6 +95,7 @@ private:
     }
     void run(juce::String action, juce::Array<juce::File> files) {
         prepared_.reset();
+        reply_.reset();
         details_.clear();
         setBusy(true);
         setMessage(TRANS("Checking exchange data..."));
@@ -107,6 +112,11 @@ private:
                     self->inspected_ = true;
                     self->inputs_ = files;
                     self->review_ = result->report["review"].toString();
+                    auto reply = result->statusReplyBytes();
+                    if (reply.getSize() != 0) {
+                        self->reply_ = std::make_shared<SdkExchangeFile>();
+                        self->reply_->bytes.swapWith(reply);
+                    }
                     self->display(result->report);
                     if (action == "inspect-proposal")
                         self->setMessage(TRANS("Declared changes. Select both projects to verify their contents."));
@@ -148,20 +158,21 @@ private:
         details_.setText(lines.joinIntoString("\n"), false);
         details_.setCaretPosition(0);
     }
-    void save() {
-        if (!prepared_) return;
-        auto target = source_.getSiblingFile(source_.getFileNameWithoutExtension()
-                       + (project_ ? "-proposal.json" : "-verified.ostfp")).getNonexistentSibling();
-        chooser_ = std::make_unique<juce::FileChooser>(project_ ? TRANS("Save proposal...") : TRANS("Save verified project copy..."),
-                                                       target, project_ ? "*.json" : "*.ostfp");
+    void save(bool reply = false) {
+        auto prepared = reply ? reply_ : prepared_;
+        if (!prepared) return;
+        const auto suffix = reply ? "-status.json" : (project_ ? "-proposal.json" : "-verified.ostfp");
+        const auto caption = reply ? TRANS("Save status reply...") : (project_ ? TRANS("Save proposal...") : TRANS("Save verified project copy..."));
+        auto target = source_.getSiblingFile(source_.getFileNameWithoutExtension() + suffix).getNonexistentSibling();
+        chooser_ = std::make_unique<juce::FileChooser>(caption, target, project_ || reply ? "*.json" : "*.ostfp");
         setBusy(true);
         using Browser = juce::FileBrowserComponent;
         chooser_->launchAsync(Browser::saveMode | Browser::canSelectFiles | Browser::warnAboutOverwriting,
-            [self = juce::Component::SafePointer(this)](const juce::FileChooser& picker) {
+            [self = juce::Component::SafePointer(this), prepared](const juce::FileChooser& picker) {
                 if (!self) return;
                 const auto destination = picker.getResult();
                 if (destination == juce::File{}) { self->setBusy(false); return; }
-                self->schedule_([self, prepared = self->prepared_, source = self->source_, inputs = self->inputs_, destination] {
+                self->schedule_([self, prepared, source = self->source_, inputs = self->inputs_, destination] {
                     auto status = saveSdkExchange(*prepared, destination, source, inputs);
                     juce::MessageManager::callAsync([self, status, destination] {
                         if (self) {
@@ -180,11 +191,88 @@ private:
     juce::TextEditor details_;
     juce::Component decisions_;
     juce::TextButton approve_ {TRANS("Approve locally")}, discard_ {TRANS("Discard locally")};
+    juce::TextButton saveReply_ {TRANS("Save status reply...")};
     juce::String review_;
     juce::Array<juce::File> inputs_;
-    std::shared_ptr<SdkExchangeFile> prepared_;
+    std::shared_ptr<SdkExchangeFile> prepared_, reply_;
     std::unique_ptr<juce::FileChooser> chooser_;
     bool inspected_ = false;
+};
+
+class StatusWindow final : public juce::AlertWindow {
+public:
+    StatusWindow(juce::Component& owner, juce::MemoryBlock reply, juce::File source, juce::File python,
+                 Schedule schedule, std::function<void(bool)> opened)
+        : AlertWindow(TRANS("Proposal status reply"), {}, juce::MessageBoxIconType::NoIcon, &owner),
+          current_(std::move(reply)), source_(source), python_(python), schedule_(std::move(schedule)), opened_(std::move(opened)) {
+        details_.setMultiLine(true);
+        details_.setReadOnly(true);
+        details_.setSize(520, 120);
+        addCustomComponent(&details_);
+        addButton(TRANS("Match original proposal..."), 1);
+        addButton(TRANS("Compare another reply..."), 2);
+        addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        getButton(0)->onClick = [this] { choose("match-reply", TRANS("Choose the original proposal JSON")); };
+        getButton(1)->onClick = [this] { choose("advance-reply", TRANS("Choose another reply from the same reviewer")); };
+        run("inspect-reply", {});
+    }
+private:
+    void setBusy(bool busy) {
+        getButton(0)->setEnabled(!busy && inspected_);
+        getButton(1)->setEnabled(!busy && matched_);
+    }
+    void choose(juce::String action, juce::String caption) {
+        setBusy(true);
+        chooser_ = std::make_unique<juce::FileChooser>(caption, source_.getParentDirectory(), "*.json");
+        chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [self = juce::Component::SafePointer(this), action](const juce::FileChooser& picker) {
+                if (!self) return;
+                const auto file = picker.getResult();
+                if (file == juce::File{}) self->setBusy(false);
+                else self->run(action, {file});
+            });
+    }
+    void run(juce::String action, juce::Array<juce::File> files) {
+        setBusy(true);
+        schedule_([self = juce::Component::SafePointer(this), record = current_, python = python_, action, files] {
+            auto result = std::make_shared<SdkExchangeFile>();
+            const auto status = prepareSdkExchange(nullptr, record, python, action, {}, 0, 0, files, *result);
+            juce::MessageManager::callAsync([self, status, action, result] {
+                if (!self) return;
+                if (status.failed()) self->setMessage(status.getErrorMessage());
+                else {
+                    self->inspected_ = true;
+                    if (action == "match-reply") self->matched_ = true;
+                    const bool kept = action == "advance-reply" && self->current_ == result->bytes;
+                    self->current_.swapWith(result->bytes);
+                    const auto& report = result->report;
+                    juce::StringArray rows {
+                        TRANS("Reported state") + "   " + juce::translate(report["state"].toString()),
+                        TRANS("Sequence") + "   " + report["sequence"].toString(),
+                        TRANS("Transaction") + "   " + report["transaction"].toString(),
+                        "SHA-256   " + report["proposalSha256"].toString()
+                    };
+                    if (int(report["missing"]) > 0) rows.add(TRANS("Missing resources") + "   " + report["missing"].toString());
+                    if (auto* diagnostics = report["diagnostics"].getArray())
+                        for (const auto& item : *diagnostics) rows.add(item.toString());
+                    self->details_.setText(rows.joinIntoString("\n"), false);
+                    self->details_.setCaretPosition(0);
+                    self->setMessage(kept ? TRANS("Kept the same or newer reply already displayed.")
+                        : self->matched_ ? TRANS("This reply matches the original proposal.")
+                                         : TRANS("Choose the original proposal to check which edit this reply concerns."));
+                }
+                self->setBusy(false);
+                if (auto opened = std::move(self->opened_)) opened(status.wasOk());
+            });
+        });
+    }
+    juce::MemoryBlock current_;
+    juce::File source_, python_;
+    Schedule schedule_;
+    std::function<void(bool)> opened_;
+    juce::TextEditor details_;
+    std::unique_ptr<juce::FileChooser> chooser_;
+    bool inspected_ = false, matched_ = false;
 };
 
 class ExchangeWindow final : public juce::AlertWindow {
@@ -355,6 +443,12 @@ private:
 void reviewSdkProposal(juce::Component& owner, juce::MemoryBlock proposal, juce::File source, juce::File python,
                        Schedule schedule, std::function<void(bool)> opened) {
     auto* window = new ProposalWindow(owner, {}, std::move(proposal), source, python, std::move(schedule), std::move(opened));
+    window->enterModalState(true, nullptr, true);
+}
+
+void readSdkProposalStatus(juce::Component& owner, juce::MemoryBlock reply, juce::File source, juce::File python,
+                           Schedule schedule, std::function<void(bool)> opened) {
+    auto* window = new StatusWindow(owner, std::move(reply), source, python, std::move(schedule), std::move(opened));
     window->enterModalState(true, nullptr, true);
 }
 

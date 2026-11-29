@@ -45,7 +45,7 @@ To edit the whole song in the arrangement, open a compatible Core 5.4 or candida
 
 In the development build, open a self-contained OSTFP 1.4 project and choose what to share. **Full project** lists every member. **Musical snapshot** creates a separate project containing the score and its supported musical documents and assets, omitting generation and verification history. You can share that project directly or send an inventory so collaborators can request individual files. [Share a project or an individual file](docs/manual/en.md#sdk-file-exchange)
 
-To propose an edit, compare the original project with an edited copy. The recipient can verify both projects, save the musical snapshot and record a local decision. Reopening the proposal shows a previous approval or discard. [Create and review an edit proposal](docs/manual/en.md#sdk-edit-proposal)
+Starting with a standalone Core 5.4 score? Choose **Create project from score…** in its overview to save an OSTFP 1.4. A collaborator can verify a proposed edit against the original and edited projects and send back a decision. Open their reply and choose **Match original proposal…** to see which edit it covers. [Create a project](docs/manual/en.md#sdk-file-exchange) · [Exchange an edit proposal and reply](docs/manual/en.md#sdk-edit-proposal)
 
 Candidate OSTFP 2.0 projects can keep restore points and recover the exact earlier project. Fixed 1.4 and candidate 2.0 projects can show mixer automation, signal routes and earlier MIDI events at a chosen performance tick. [Project history and playback inspection](docs/manual/en.md#sdk-project-history)
 

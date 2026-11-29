@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Return a proposal decision and create a project from a score
+
+On `codex/sdk-musical-context`, Studio uses the public SDK 0.1.0 source at `d64393976ac76e5874f2ac4789f5e077de8994b3`. The subsequent release-readiness revision `80a655a` changes upstream status and documentation. The binding sources match the pin. This integration uses the fixed Core 5.4 and OSTFP 1.4 specifications from the official 5.4 baseline archive.
+
+Open a proposal, verify and approve it or discard it, then save the status reply. Open the reply in Studio and select the original proposal. The SDK compares follow-up replies by transaction, proposal digest, state and sequence. The receiving window displays the reviewer’s decision without writing to the recipient’s own transaction database. Open `tests/fixtures/sdk/02-expanded-song.ostf` to try creating a score-only OSTFP from the overview. The native regression also checks a retitled score, original bytes and refusal to package a standalone 6.0 candidate. [Japanese guide](docs/manual/README.md#sdk-edit-proposal) · [English guide](docs/manual/en.md#sdk-file-exchange)
+
+Reproduce the native checks with the SDK, OSTFP and pinned-reader tests in CTest. Build `OSTFToolNoteSplit_VST3` and `OSTFSynthScaleEditor_VST3` alongside Studio for the copy-tool case. Run `tests/sdk_proposal_exchange.py <native test executable> <standalone Studio executable>` for standalone file opening. Remaining public APIs with concrete Studio uses include source-tick Expression sampling and offline serial gain/delay rendering.
+
+Windows x64 Release built successfully. All 18 selected CTests passed. The rebuilt standalone executable opened the original proposal, an approved status reply and the verified project, and rejected the damaged proposal and malformed reply. Upstream verification matched 25 original files and three generated files. Both bundle reproducibility checks passed. macOS, installer packaging and manual hardware checks were not run for this change.
+
 ## 2026-11-30 — Restore a local proposal review and read both SDK editions
 
 On `codex/sdk-musical-context`, the bundled SDK is 0.1.0-rc.2 at upstream `7aac15d11471654845186ab3830cb9fe0d4028d7`. The Python worker uses the new public `open_project` reader in package inspection, note editing and readback of edited scores or packages. It matches the returned type and edition to the file the user reviewed. The historical editable readers and individual format writers retain their version boundaries.

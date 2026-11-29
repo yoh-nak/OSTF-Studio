@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "third_party/ostf-sdk/writer-sdk.zip"))
-from ostf_sdk import (DraftClipVelocityEdit, DraftVelocityChange, OstfpLimits, inspect_ostfp,
+from ostf_sdk import (DraftClipVelocityEdit, DraftVelocityChange, OstfpLimits, inspect_efficient_proposal_status, inspect_ostfp,
                       replace_ostfp_score_title, write_ostfp_velocity_batch)
 
 host = Path(sys.argv[1]).resolve()
@@ -28,8 +28,8 @@ def exchange(source, action, dest, *files, error=None):
         return dest.read_bytes()
 
 
-def review(source, database, action, *files, error=None):
-    result = subprocess.run([host, "--sdk-review-exchange", source, sys.executable, action, source,
+def review(source, database, action, *files, reply=None, error=None):
+    result = subprocess.run([host, "--sdk-review-exchange", source, sys.executable, action, reply or source,
                              database, "0", "0", *files], capture_output=True, timeout=150)
     if error:
         assert result.returncode != 0 and error in result.stderr, result.stderr
@@ -76,15 +76,24 @@ with TemporaryDirectory() as directory:
     assert review(custom, database, "verify-proposal", base, edited) == "unreviewed"
     review(custom, database, "approve-proposal", edited, base, error=b"baseInventory")
     assert not database.parent.exists()
-    assert review(custom, database, "approve-proposal", base, edited) == "ready"
+    ready = folder / "ready.json"
+    assert review(custom, database, "approve-proposal", base, edited, reply=ready) == "ready"
+    ready_bytes = ready.read_bytes()
+    status = inspect_efficient_proposal_status(ready_bytes, 2 << 20)
+    assert status.state == "ready" and status.transaction_id == intent["transactionId"] and status.in_reply_to == intent["messageId"]
+    assert exchange(ready, "inspect-reply", received) == ready_bytes
+    assert exchange(ready, "match-reply", received, custom) == ready_bytes
+    exchange(ready, "match-reply", received, authored, error=b"different transaction or proposal")
     # Each invocation opens a fresh host and worker, just as reopening Studio does.
-    assert review(custom, database, "inspect-proposal") == "awaiting-host"
+    assert review(custom, database, "inspect-proposal", reply=ready) == "awaiting-host"
+    assert ready.read_bytes() == ready_bytes
     review(custom, database, "approve-proposal", base, base, error=b"resultInventory")
     assert review(custom, database, "approve-proposal", base, edited) == "ready"
     conflict = folder / "conflicting.json"
     intent["description"] = "Another proposal using the retained identifiers"
     intent_file.write_text(json.dumps(intent))
     exchange(base, "propose-intent", conflict, edited, intent_file)
+    exchange(ready, "match-reply", received, conflict, error=b"different transaction or proposal")
     review(conflict, database, "discard-proposal", error=b"SDK.IDEMPOTENCY_CONFLICT")
     # A different transaction cannot acquire the retained idempotency key either.
     intent["transactionId"] = "other-transaction"
@@ -96,7 +105,29 @@ with TemporaryDirectory() as directory:
         discard = pool.submit(review, custom, database, "discard-proposal")
         assert approve.result() in ("ready", "discarded")
         assert discard.result() == "discarded"
-    assert review(custom, database, "inspect-proposal") == "discarded"
+    discarded = folder / "discarded.json"
+    assert review(custom, database, "inspect-proposal", reply=discarded) == "discarded"
+    discarded_bytes = discarded.read_bytes()
+    closed = inspect_efficient_proposal_status(discarded_bytes, 2 << 20)
+    assert closed.state == "discarded" and closed.sequence > status.sequence and closed.proposal_sha256 == status.proposal_sha256
+    assert exchange(discarded, "match-reply", received, custom) == discarded_bytes
+    assert exchange(ready, "advance-reply", received, discarded) == discarded_bytes
+    assert exchange(discarded, "advance-reply", received, ready) == discarded_bytes
+    assert exchange(discarded, "advance-reply", received, discarded) == discarded_bytes
+    other_reply = folder / "other-reply.json"
+    def change_reply(**updates):
+        wire = json.loads(ready_bytes)
+        wire["payload"].update(updates)
+        other_reply.write_text(json.dumps(wire), encoding="utf-8")
+    change_reply(transactionId="other-transaction")
+    exchange(other_reply, "match-reply", received, custom, error=b"different transaction or proposal")
+    exchange(ready, "advance-reply", received, other_reply, error=b"SDK.STALE_ARTIFACT")
+    change_reply(state="discarded")
+    exchange(ready, "advance-reply", received, other_reply, error=b"SDK.INVALID_STRUCTURE")
+    change_reply(sequence=closed.sequence + 1)
+    exchange(discarded, "advance-reply", received, other_reply, error=b"SDK.INVALID_STRUCTURE")
+    change_reply(sequence=-1)
+    exchange(other_reply, "inspect-reply", received, error=b"SDK.")
     assert review(custom, database, "approve-proposal", base, edited) == "discarded"
     assert review(custom, database, "discard-proposal") == "discarded"
     assert review(authored, database, "inspect-proposal") == "unreviewed"
@@ -126,8 +157,8 @@ with TemporaryDirectory() as directory:
 
     if len(sys.argv) > 2:
         studio = Path(sys.argv[2]).resolve()
-        for file, expected in ((authored, 0), (damaged, 1), (output, 0)):
+        for file, expected in ((authored, 0), (damaged, 1), (ready, 0), (other_reply, 1), (output, 0)):
             result = subprocess.run([studio, "--startup-smoke", file],
                                     env=dict(os.environ, OSTF_SDK_PYTHON=sys.executable), timeout=150)
             assert result.returncode == expected, (file, result.returncode)
-print("Verified proposal authoring, scoped copies, local approval, restart, conflicts and terminal discard.")
+print("Verified proposal authoring, scoped copies, local decisions, bound replies and status ordering.")

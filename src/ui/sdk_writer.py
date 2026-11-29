@@ -344,7 +344,7 @@ def local_proposal_review(path, action, proposal, evidence):
     if not path or (not deciding and not Path(path).exists()):
         if deciding:
             raise ValueError("Local proposal storage is unavailable.")
-        return "unreviewed"
+        return None
     if deciding:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     storage = SqliteEfficientCheckpointStorage(path, max_bytes)
@@ -354,10 +354,10 @@ def local_proposal_review(path, action, proposal, evidence):
             store = (EfficientTransactionStore.restore(previous.bytes.copy_bytes(), max_bytes, max_records, namespace)
                      if previous else EfficientTransactionStore(max_records, namespace))
             if not deciding and not any(row.transaction_id == proposal.transaction_id for row in store.snapshots()):
-                return "unreviewed"
+                return None
             row = store.retain(proposal, evidence)
             if not deciding or row.phase == "discarded":
-                return row.phase
+                return row
             if action == "approve-proposal":
                 store.refresh(row.transaction_id, evidence)
                 row = store.accept(row.transaction_id, proposal.proposal_identity)
@@ -368,7 +368,7 @@ def local_proposal_review(path, action, proposal, evidence):
             # transaction checkpoint; it never represents an applied commit.
             written = storage.replace(namespace, previous.revision if previous else None, checkpoint)
             if written.state == "saved":
-                return row.phase
+                return row
             if written.state != "conflict":
                 break
         raise ValueError("The local review changed. Reopen the proposal to read its latest decision.")
@@ -376,11 +376,32 @@ def local_proposal_review(path, action, proposal, evidence):
         storage.close()
 
 
+def read_proposal_reply(folder, original, action):
+    from ostf_sdk import (advance_efficient_proposal_status, inspect_efficient_proposal,
+                          inspect_efficient_proposal_status)
+
+    limit = 2 << 20
+    reply = inspect_efficient_proposal_status(original.copy_bytes(), limit)
+    if action == "match-reply":
+        proposal = inspect_efficient_proposal((folder / "message-0").read_bytes(), limit, 1 << 20, 1 << 20)
+        if (reply.transaction_id, reply.proposal_sha256) != (proposal.transaction_id, proposal.proposal_identity.sha256):
+            raise ValueError("The status belongs to a different transaction or proposal.")
+    elif action == "advance-reply":
+        incoming = inspect_efficient_proposal_status((folder / "message-0").read_bytes(), limit)
+        reply = advance_efficient_proposal_status(reply, incoming)
+    report = {"state": reply.state, "sequence": reply.sequence, "transaction": reply.transaction_id,
+              "proposalSha256": reply.proposal_sha256, "missing": len(reply.missing_blobs),
+              "diagnostics": [item.code for item in reply.diagnostics[:16]], "output": reply.original.identify().as_dict()}
+    (folder / "output").write_bytes(reply.original.copy_bytes())
+    (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
+
+
 def project_proposal(folder, original, limits, options):
     import sqlite3
     from uuid import uuid4
     from ostf_sdk import (SdkError, check_efficient_proposal_resources, inspect_efficient_proposal,
-                          make_efficient_proposal, make_musical_snapshot_inventory, project_ostfp_musical_snapshot)
+                          make_efficient_proposal, make_efficient_proposal_status, make_musical_snapshot_inventory,
+                          project_ostfp_musical_snapshot)
 
     action = options["action"]
     def archive(raw):
@@ -393,7 +414,7 @@ def project_proposal(folder, original, limits, options):
         return (folder / f"message-{index}").read_bytes()
 
     proposal_limit, inventory_limit, message_limit = 1 << 20, 1 << 20, 2 << 20
-    titles = review = review_error = None
+    titles = review = review_error = reply = None
     if action in ("propose-title", "propose-intent"):
         base, edited = archive(original.copy_bytes()), archive(attachment(0))
         if action == "propose-title":
@@ -438,7 +459,11 @@ def project_proposal(folder, original, limits, options):
             evidence = check_efficient_proposal_resources(message, message_limit, proposal_limit, inventory_limit,
                                                          [], {}, limits)
         try:
-            review = local_proposal_review(options.get("reviewDatabase"), action, proposal, evidence)
+            row = local_proposal_review(options.get("reviewDatabase"), action, proposal, evidence)
+            review = row.phase if row else "unreviewed"
+            if review in ("ready", "discarded"):
+                reply = make_efficient_proposal_status(row, "reply-" + uuid4().hex, message_limit,
+                                                      in_reply_to=proposal.message_id).copy_bytes().decode("utf-8")
         except (OSError, sqlite3.Error, SdkError) as exc:
             if action in ("approve-proposal", "discard-proposal"):
                 raise
@@ -446,7 +471,7 @@ def project_proposal(folder, original, limits, options):
     payload = json.loads(proposal.proposal_bytes.copy_bytes())
     report = {"id": proposal.proposal_id, "description": payload.get("description", ""),
               "documents": payload["documents"], "assets": payload["assets"], "titles": titles,
-              "review": review, "reviewError": review_error, "output": output.identify().as_dict()}
+              "review": review, "reviewError": review_error, "statusReply": reply, "output": output.identify().as_dict()}
     (folder / "output").write_bytes(output.copy_bytes())
     (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
 
@@ -561,6 +586,9 @@ def main():
     budget = limits.max_archive_bytes if packaged else 4 << 20
     original = ByteSequence.capture((folder / "input").read_bytes(), budget)
     if request.get("operation") == "project-exchange":
+        if request["action"] in ("inspect-reply", "match-reply", "advance-reply"):
+            read_proposal_reply(folder, original, request["action"])
+            return
         if request["action"] in ("propose-title", "propose-intent", "inspect-proposal", "verify-proposal",
                                 "approve-proposal", "discard-proposal"):
             project_proposal(folder, original, limits, request)
@@ -787,6 +815,12 @@ def main():
         if packaged:
             raise ValueError("Choose a standalone score destination for a compatible copy.")
         data = compatible_score_copy(data, candidate, target, request["relocating"])
+    if "newProjectTitle" in request:
+        from uuid import uuid4
+        from ostf_sdk import package_score
+        if packaged or candidate or target:
+            raise ValueError("Expected a standalone Core 5.4 score for a new project.")
+        data = package_score(data, limits, "project-" + uuid4().hex, request["newProjectTitle"]).original.copy_bytes()
     (folder / "output").write_bytes(data)
 
 

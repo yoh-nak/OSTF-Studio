@@ -469,10 +469,12 @@ juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::M
     const bool author = action == "propose-title" || action == "propose-intent";
     const bool verifyProjects = action == "verify-proposal" || action == "approve-proposal";
     const bool review = verifyProjects || action == "inspect-proposal" || action == "discard-proposal";
+    const bool reply = action == "inspect-reply" || action == "match-reply" || action == "advance-reply";
     if ((author && (!project || messages.size() != (action == "propose-title" ? 1 : 2)))
-        || (review && (project || messages.size() != (verifyProjects ? 2 : 0))))
+        || (review && (project || messages.size() != (verifyProjects ? 2 : 0)))
+        || (reply && (project || messages.size() != (action == "inspect-reply" ? 0 : 1))))
         return juce::Result::fail("SDK.INVALID_ARGUMENT");
-    if (review && inventory.getSize() > 2 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    if ((review || reply) && inventory.getSize() > 2 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "project-exchange");
     request->setProperty("musicalSnapshot", musicalSnapshot);
@@ -519,6 +521,10 @@ static juce::Result readLiteOutput(const juce::File& folder, juce::MemoryBlock& 
     if (size <= 0 || size > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     return file.loadFileAsData(bytes) && bytes.getSize() == size_t(size)
         ? juce::Result::ok() : juce::Result::fail("SDK.INPUT_READ_FAILED");
+}
+
+bool canCreateSdkProject(const SdkScoreInspection& inspected) {
+    return !inspected.package && inspected.score && inspected.score->version == "5.4.0";
 }
 
 bool supportsSdkLiteCopy(const SdkScoreInspection& inspected) {
@@ -809,13 +815,17 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
     const auto extension = savePackage ? "ostfp" : "ostf";
     if (!destination.hasFileExtension(extension))
         return juce::Result::fail(TRANS("Choose a .") + juce::String(extension) + TRANS(" filename"));
-    if (!inspected.score || (savePackage && !inspected.package)) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    if (!inspected.score) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    const bool newPackage = savePackage && !inspected.package;
+    if (newPackage && (!canCreateSdkProject(inspected) || !audioComps.isEmpty()))
+        return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     const auto sameTitle = title == sdkScoreTitle(inspected);
-    if (savePackage && sameTitle && !hasEdits)
+    if (savePackage && !newPackage && sameTitle && !hasEdits)
         return writeExtractedFile(destination, inspected.package->original.copyBytes());
 
     auto request = std::make_unique<juce::DynamicObject>();
-    request->setProperty("package", savePackage);
+    request->setProperty("package", savePackage && !newPackage);
+    if (newPackage) request->setProperty("newProjectTitle", title.trim().isEmpty() ? destination.getFileNameWithoutExtension() : title);
     request->setProperty("version", juce::String(inspected.score->version));
     request->setProperty("title", sameTitle ? juce::var{} : juce::var(title));
     if (convert) {
@@ -859,7 +869,7 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
     request->setProperty("proposals", tools);
     request->setProperty("audioComps", audioComps);
     AnalysisWorkspace workspace;
-    const auto run = runSdkWorker(inspected, python, savePackage, juce::var(request.release()), workspace);
+    const auto run = runSdkWorker(inspected, python, savePackage && !newPackage, juce::var(request.release()), workspace);
     if (run.failed()) return run;
     const auto output = workspace.dir.getChildFile("output");
     const auto size = output.getSize();
@@ -879,6 +889,8 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
             const auto expected = format == SdkScoreCopyFormat::baseline54 ? "5.4.0" : inspected.score->version;
             if (reopened.score->version != expected || sdkScoreTitle(reopened) != title)
                 return juce::Result::fail("SDK.INVALID_STRUCTURE");
+            if (newPackage && sameTitle && !hasEdits && reopened.scoreBytes != inspected.scoreBytes)
+                return juce::Result::fail("SDK.IDENTITY_MISMATCH");
         }
     } catch (const std::exception& e) { return juce::Result::fail(juce::String::fromUTF8(e.what())); }
     const auto* bytes = static_cast<const std::uint8_t*>(data.getData());

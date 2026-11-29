@@ -1481,6 +1481,27 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     const auto fixtures = root.getChildFile("tests/fixtures/sdk");
     if (const int error = checkSdkTakeAndClip(fixtures, python)) return error;
     if (const int error = checkSdkSavedAudioComp(fixtures, python)) return error;
+    const auto standalone = fixtures.getChildFile("02-expanded-song.ostf");
+    juce::MemoryBlock raw;
+    if (!standalone.loadFileAsData(raw)) return 90;
+    const auto score = inspectSdkScore(raw);
+    juce::TemporaryFile projectFromScore(juce::String(".ostfp"));
+    const auto destination = projectFromScore.getFile();
+    for (const auto& title : {sdkScoreTitle(score), juce::String("Rehearsal score")}) {
+        const auto result = saveSdkEditedCopy(destination, standalone, score, title, {}, true, python);
+        if (result.failed()) { std::cerr << result.getErrorMessage(); return 91; }
+        juce::FileInputStream stream(destination);
+        const auto contents = inspectSdkPackage(stream);
+        if (contents.score->version != "5.4.0" || sdkScoreTitle(contents) != title
+            || (title == sdkScoreTitle(score) && contents.scoreBytes != score.scoreBytes)) return 92;
+    }
+    const juce::SHA256 wrapped(destination);
+    const auto candidateFile = fixtures.getChildFile("portable-dsp.candidate.ostf");
+    juce::MemoryBlock candidateBytes;
+    if (!candidateFile.loadFileAsData(candidateBytes)) return 93;
+    const auto candidateScore = inspectSdkScore(candidateBytes);
+    if (saveSdkEditedCopy(destination, candidateFile, candidateScore, sdkScoreTitle(candidateScore), {}, true, python).wasOk()
+        || juce::SHA256(destination) != wrapped || juce::SHA256(standalone) != juce::SHA256(raw)) return 94;
     const auto baseline = fixtures.getChildFile("03-musical-expression.ostfp");
     juce::FileInputStream original(baseline);
     const auto protectedPackage = inspectSdkPackage(original);
@@ -1627,7 +1648,9 @@ int main(int argc, char** argv) {
                 std::string_view(argv[1]) == "--sdk-snapshot-exchange", localReview ? juce::File(argv[6]) : juce::File{});
             if (localReview && status.wasOk()) {
                 std::cout << result.report["review"].toString();
-                return 0;
+                if (destination == source) return 0;
+                result.bytes = result.statusReplyBytes();
+                if (result.bytes.getSize() == 0) return 0;
             }
             if (status.wasOk()) status = ostfstudio::saveSdkExchange(result, destination, source, files);
             if (status.wasOk()) return 0;

@@ -58,6 +58,8 @@ For a fixed 5.4 score or OSTFP 1.4 project, the same report also lists the publi
 
 ### Exchange individual project files
 
+If you have a standalone Core 5.4 `.ostf`, open it with **File → Open** and choose **Create project from score…** in the score overview. Choose a destination ending in `.ostfp`. Each new OSTFP 1.4 has its own project ID and contains the score. Without pending edits, the embedded score is byte-for-byte identical to your original. If you edit the title or notes in the overview first, the project contains that edit. Supply any separately referenced media to your collaborator as well.
+
 In the development build, use **File → Open** with a self-contained OSTFP 1.4 project. Choose **Project exchange…** in the overview. If prompted, select a Python 3.11 or later executable.
 
 Choose **Exchange contents** before sending anything. **Full project** is selected when you open the window. Choose **Musical snapshot** to share the score, its supported musical documents and assets while omitting generation and verification history. Review the member list. **Save musical snapshot…** saves a separate `.ostfp` you can send directly. If Studio reports an unsupported document or dependency, review the diagnostic before choosing what to share.
@@ -82,6 +84,9 @@ For a first example, open a self-contained OSTFP 1.4, edit the song title in its
 3. Send the proposal JSON and the edited musical snapshot to your collaborator. They also need the matching original for verification. **File → Open** on the JSON displays the declared change. **Verify against two projects…** asks for the original first, then the edited copy. Studio checks their inventories, member bytes and document scopes.
 4. After verification, **Save verified project copy…** writes the edited musical snapshot to a separate OSTFP. Open that copy to listen. If the project identities or edit scope differ, Studio displays the diagnostic.
 5. Choose **Approve locally** to record your decision under your computer account. When you reopen a previously approved proposal, choose **Verify against two projects…** and **Approve locally** again to renew approval against the files you have now. **Discard locally** permanently closes the local decision for that proposal after confirmation. You can still inspect it and save a verified listening copy. To submit a revision after discard, the sender creates a new proposal with fresh identifiers. Your open song changes only when you explicitly open another project.
+
+6. To send your decision back, choose **Save status reply…** after approval or discard. Share that JSON with the person who sent the proposal. You can save a discard reply again when you reopen the proposal. For an approval reply, verify and approve again after reopening.
+7. As the sender, open the reply with **File → Open**, then **Match original proposal…** and select the proposal JSON you sent. Studio matches the transaction ID and the SHA-256 of the proposal. To follow up, use **Compare another reply…** for the same reviewer's next reply. Studio keeps the latest consistent state in this window, even if a reply arrives late. The sender of the file is identified through your own sharing channel. Opening a reply only displays the other person's decision.
 
 <a id="sdk-project-history"></a>
 
