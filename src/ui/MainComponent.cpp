@@ -3629,7 +3629,10 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 dialog->addTextEditor("copyTitle", ostfstudio::sdkScoreTitle(*inspected), TRANS("Song title for score copy"));
                 dialog->addButton(TRANS("Save score copy..."), 3);
                 if (!plainScore) dialog->addButton(TRANS("Save project copy..."), 4);
-                if (!plainScore) dialog->addButton(TRANS("Extract score..."), 1);
+                if (!plainScore) {
+                    dialog->addButton(TRANS("Extract score..."), 1);
+                    dialog->addButton(TRANS("Check audio model..."), 5);
+                }
                 if (!inspected->waveAssets.empty()) {
                     juce::StringArray choices;
                     for (const auto& asset : inspected->waveAssets) choices.add(asset.label);
@@ -3642,6 +3645,27 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 const auto action = [safe, sourceFile, suggested, inspected, edits, window](int choice) {
                     if (!safe) return;
                     juce::Component::SafePointer<juce::AlertWindow> owner(window);
+                    const auto withPython = [safe](bool needed, std::function<void(juce::File)> run) {
+                        const auto configured = safe->viewPreferences_.getUserSettings()->getValue("sdkWriterPython",
+                            juce::SystemStats::getEnvironmentVariable("OSTF_SDK_PYTHON", {}));
+                        auto python = juce::File::isAbsolutePath(configured) ? juce::File(configured) : juce::File{};
+                        if (configured.isEmpty()) {
+#if JUCE_WINDOWS
+                            python = ostfstudio::analysisTool("python");
+                            if (python.getFullPathName().containsIgnoreCase("\\Microsoft\\WindowsApps\\"))
+                                python = juce::File{};
+#else
+                            python = ostfstudio::analysisTool("python3");
+#endif
+                        }
+                        if (needed && !python.existsAsFile()) {
+                            selectSdkPython(safe->chooser_, [safe, run](juce::File selected) {
+                                if (!safe) return;
+                                safe->viewPreferences_.getUserSettings()->setValue("sdkWriterPython", selected.getFullPathName());
+                                run(selected);
+                            });
+                        } else run(python);
+                    };
                     if (choice == 1) {
                         safe->chooseExtraction(suggested, TRANS("Extract score..."), TRANS("Extracted score"),
                             [inspected](const juce::File& file) { return ostfstudio::saveInspectedScore(file, inspected->scoreBytes); }, owner);
@@ -3656,18 +3680,6 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         const bool package = choice == 4;
                         const auto copy = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension()
                             + (package ? "-edited.ostfp" : "-edited.ostf")).getNonexistentSibling();
-                        const auto configured = safe->viewPreferences_.getUserSettings()->getValue("sdkWriterPython",
-                            juce::SystemStats::getEnvironmentVariable("OSTF_SDK_PYTHON", {}));
-                        auto python = juce::File::isAbsolutePath(configured) ? juce::File(configured) : juce::File{};
-                        if (configured.isEmpty()) {
-#if JUCE_WINDOWS
-                            python = ostfstudio::analysisTool("python");
-                            if (python.getFullPathName().containsIgnoreCase("\\Microsoft\\WindowsApps\\"))
-                                python = juce::File{};
-#else
-                            python = ostfstudio::analysisTool("python3");
-#endif
-                        }
                         const auto save = [safe, owner, copy, package, inspected, sourceFile, newTitle, changes = *edits](juce::File runtime) {
                             if (!safe || !owner) return;
                             safe->chooseExtraction(copy, package ? TRANS("Save project copy...") : TRANS("Save score copy..."),
@@ -3677,13 +3689,26 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                                                        package, runtime, changes.proposals);
                                 }, owner);
                         };
-                        if (!python.existsAsFile() && (!edits->empty() || (package && newTitle != ostfstudio::sdkScoreTitle(*inspected)))) {
-                            selectSdkPython(safe->chooser_, [safe, save](juce::File selected) {
-                                if (!safe) return;
-                                safe->viewPreferences_.getUserSettings()->setValue("sdkWriterPython", selected.getFullPathName());
-                                save(selected);
+                        withPython(!edits->empty() || (package && newTitle != ostfstudio::sdkScoreTitle(*inspected)), save);
+                    } else if (choice == 5) {
+                        withPython(true, [safe, owner, inspected](juce::File runtime) {
+                            if (!safe || !owner) return;
+                            juce::Component::SafePointer<juce::Button> button(owner->getButton(TRANS("Check audio model...")));
+                            if (!button || !button->isEnabled()) return;
+                            button->setEnabled(false);
+                            safe->songReader_.addJob([owner, button, inspected, runtime] {
+                                juce::String report;
+                                const auto status = ostfstudio::inspectSdkAudioModel(*inspected, runtime, report);
+                                juce::MessageManager::callAsync([owner, button, status, report] {
+                                    if (!owner) return;
+                                    if (button) button->setEnabled(true);
+                                    auto* result = new juce::AlertWindow(TRANS("Audio model"), {}, juce::MessageBoxIconType::NoIcon, owner.getComponent());
+                                    result->addTextBlock(status.failed() ? status.getErrorMessage() : report);
+                                    result->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+                                    result->enterModalState(true, nullptr, true);
+                                });
                             });
-                        } else save(python);
+                        });
                     }
                 };
                 for (int i = 0; i < window->getNumButtons(); ++i) {

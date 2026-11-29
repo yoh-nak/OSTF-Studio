@@ -1,5 +1,7 @@
 # SDK reader fixtures
 
+`prepared-route.candidate.ostfp` is the output of the official [candidate interoperability fixture](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/ad6215c37573ac8a39aeb5a779c2f5d8e740e21e/sdk/rust/tests/candidate_interop_fixture.mjs). With the upstream TypeScript SDK built, run `node sdk/rust/tests/candidate_interop_fixture.mjs <output.ostfp>`. Its SHA-256 is `64e3eaf3fb09cee53390d7f7ae44bb49c077f4fc48de0b0bdcc82c39de86eea7`. Its first visit starts at source tick 480 and performance tick 0. The prepared session selects the second visit.
+
 `direct-clips.ostfp` is the score-only copy of the CC0 `03-musical-expression.ostfp` fixture used to test supported 1.4 writes. It retains the original `mimetype` and `score.ostf` bytes and uses an empty `documents` list in the manifest. All three members are stored. Its SHA-256 is `f9f97af544226650c1296c32c0d8e17aba2f349f0cf966f515e700aa35782aa5`. The original fixture exercises the SDK’s refusal to change documents that require separate review.
 
 The audio extraction tests use the released `04-portable-dsp.ostfp` (8,282 bytes, SHA-256 `52c50de7fcb95843be67192e8030ca3447d5bdf49c43af2e5ad32be7b0db6a31`) and the candidate generated from it. Both embed the same 96,044-byte WAV and declare its Production resource binding. The release fixture matches the official baseline lock and shares the examples’ CC0 license.

@@ -43,11 +43,71 @@ struct OstfClipOverview final {
     std::vector<OstfNoteOverview> notes{};
 };
 
+struct OstfPitchRangeDirectionOverview final {
+    std::uint8_t lowPitch;
+    std::uint8_t highPitch;
+    std::string constraint;
+};
+
+struct OstfSpelledPitchClass final {
+    char step;
+    std::int8_t alter;
+};
+
+struct OstfImprovisationOverview final {
+    std::string adherence;
+    std::string sourceType;
+    std::vector<std::string> scaleIds;
+    std::optional<OstfSpelledPitchClass> explicitTonic{};
+    std::vector<std::uint8_t> explicitIntervals{};
+    std::optional<std::string> explicitLabel{};
+};
+
+struct OstfPhrasingOverview final {
+    std::string adherence;
+    std::optional<std::pair<std::uint64_t, std::uint64_t>> phraseLengthTicks{};
+    std::optional<std::pair<double, double>> onsetGroupsPerQuarter{};
+    std::optional<std::string> development{};
+    std::optional<std::string> contour{};
+    std::optional<std::string> energyShape{};
+    std::optional<std::string> motifRef{};
+};
+
+struct OstfVocalFreedomOverview final {
+    std::string voiceId;
+    std::string textPolicy;
+    std::string melodyPolicy;
+    std::string adherence;
+    std::optional<std::string> vocalizationKind;
+    std::vector<std::vector<std::string>> candidatePhraseSets;
+};
+
+struct OstfVendorDirectionOverview final {
+    std::string namespaceId;
+    std::string name;
+    std::optional<std::string> version;
+};
+
+struct OstfDirectionOverview final {
+    std::string id;
+    std::string type;
+    std::uint64_t startTick;
+    std::optional<std::uint64_t> durationTicks;
+    std::optional<std::string> label;
+    std::optional<std::string> playingRole{};
+    std::optional<OstfPitchRangeDirectionOverview> pitchRange{};
+    std::optional<OstfImprovisationOverview> improvisation{};
+    std::optional<OstfPhrasingOverview> phrasing{};
+    std::optional<OstfVocalFreedomOverview> vocalFreedom{};
+    std::optional<OstfVendorDirectionOverview> vendor{};
+};
+
 struct OstfTrackOverview final {
     std::string id;
     std::string name;
     std::size_t clipCount;
     std::vector<OstfClipOverview> clips{};
+    std::vector<OstfDirectionOverview> directions{};
 };
 
 struct OstfTempoOverview final {
@@ -70,10 +130,7 @@ struct OstfSectionOverview final {
     std::optional<std::string> role;
 };
 
-struct OstfSpelledPitchClass final {
-    char step;
-    std::int8_t alter;
-};
+
 
 struct OstfKeyOverview final {
     std::string state;
@@ -99,16 +156,97 @@ struct OstfTimelineOverview final {
     std::vector<OstfKeyChangeOverview> keyChanges;
 };
 
+struct OstfSpecialTrackOverview final {
+    std::string id;
+    std::string name;
+    std::string kind;
+    std::optional<std::string> documentId{};
+    std::optional<std::string> voiceId{};
+    std::optional<std::string> trackId{};
+    std::vector<std::string> voiceIds{};
+    std::vector<std::string> memberTrackIds{};
+};
+
+struct OstfHarmonyTarget final {
+    std::string type;
+    std::string id;
+};
+
+struct OstfChordVoicing final {
+    std::vector<std::uint8_t> pitches;
+    std::optional<std::vector<std::optional<std::uint8_t>>> velocities;
+};
+
+struct OstfHarmonySpan final {
+    std::string id;
+    std::uint64_t startTick;
+    std::uint64_t durationTicks;
+    std::optional<std::string> label;
+    std::vector<OstfHarmonyTarget> targets{};
+    std::optional<OstfSpelledPitchClass> tonic{};
+    std::optional<OstfSpelledPitchClass> root{};
+    std::optional<OstfSpelledPitchClass> bass{};
+    std::vector<std::uint8_t> intervals{};
+    std::optional<OstfChordVoicing> voicing{};
+};
+
+struct OstfSongScaleOverview final {
+    std::string id;
+    OstfSpelledPitchClass tonic;
+    std::vector<std::uint8_t> intervals;
+    std::optional<std::string> label;
+};
+
+struct OstfVisitSegmentOverview final {
+    std::uint64_t sourceStartTick;
+    std::uint64_t performanceStartTick;
+    std::uint64_t durationTicks;
+};
+
+struct OstfVisitPartOverview final {
+    std::string trackId;
+    std::string realization;
+    std::optional<std::string> role;
+    std::optional<std::vector<std::string>> replacesDirectionIds;
+};
+
+struct OstfVisitOverview final {
+    std::string id;
+    std::vector<OstfVisitSegmentOverview> segments;
+    std::vector<OstfVisitPartOverview> parts;
+};
+
+struct OstfPerformancePlanOverview final {
+    std::string id;
+    std::string defaultRealization;
+    std::vector<OstfVisitOverview> visits;
+};
+
 struct OstfScoreOverview final {
     std::string version;
     std::string title;
     std::uint32_t ppq;
     std::vector<OstfTrackOverview> tracks;
     OstfTimelineOverview timeline{};
+    std::optional<std::string> primaryMelodyTrackId{};
+    std::optional<std::string> primaryLyricDocumentId{};
+    std::vector<OstfSpecialTrackOverview> specialTracks{};
+    std::vector<OstfHarmonySpan> chords{};
+    std::vector<OstfHarmonySpan> scales{};
+    std::optional<OstfSongScaleOverview> songScale{};
+    std::vector<OstfPerformancePlanOverview> performancePlans{};
 };
 
 /// Validate the fields needed for a read-only Score overview.
 OstfScoreOverview inspectOstfScoreOverview(const ByteSequence& score);
+
+struct OstfEffectiveKeyScale final {
+    OstfSpelledPitchClass tonic;
+    std::vector<std::uint8_t> intervals;
+};
+
+/// Resolve a canonical effective Key scale at a Score tick. An ambiguous, absent or unsupported key returns nullopt.
+std::optional<OstfEffectiveKeyScale> ostfEffectiveKeyScale(const OstfScoreOverview& score, std::uint64_t tick);
 
 /// Integrate authored tempos over a half-open Score tick range for host display, in seconds.
 /// Throws if no tempo is effective at the start or the map cannot describe the interval.
@@ -122,6 +260,19 @@ struct OstfSampleFrameFraction final {
 /// Return elapsed sample frames as a reduced exact fraction, subject to uint64 arithmetic limits.
 OstfSampleFrameFraction ostfElapsedSampleFrames(const OstfScoreOverview& score,
     std::uint64_t startTick, std::uint64_t endTick, std::uint32_t sampleRateHz);
+
+struct OstfpPreparedSessionRoute final {
+    OstfPerformancePlanOverview plan;
+    std::size_t anchorIndex;
+};
+
+/// Verify candidate companion pins and return the selected session route, if present.
+std::optional<OstfpPreparedSessionRoute> inspectCandidatePreparedSessionRoute(
+    const OstfpStoredZipInspection& archive, std::uint64_t maxManifestBytes, std::uint64_t maxMemberBytes);
+
+/// Verify candidate Production, Expression, DSP and Prepared Distributed Session Score pins.
+void verifyCandidateCompanionScorePins(const OstfpStoredZipInspection& archive,
+    std::uint64_t maxManifestBytes, std::uint64_t maxMemberBytes);
 
 /// Verify the package members and Score header before handing exact Score bytes to a read-only host view.
 OstfpReadOnlyScore prepareOstfpReadOnlyScore(const OstfpStoredZipInspection& archive,

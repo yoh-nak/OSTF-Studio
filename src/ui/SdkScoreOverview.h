@@ -21,7 +21,11 @@ struct SdkScoreInspection {
     std::shared_ptr<const ostf::OstfScoreOverview> score;
     std::shared_ptr<const ostf::OstfpStoredZipInspection> package;
     juce::var harmonyContext, takeGroups;
+    struct Detail { juce::String title, text; };
+    std::vector<Detail> details;
 };
+juce::String sdkEffectiveScale(const ostf::OstfScoreOverview&, std::uint64_t tick);
+juce::Result inspectSdkAudioModel(const SdkScoreInspection&, const juce::File& python, juce::String& report);
 
 struct SdkVelocityEdit {
     std::string trackId, clipId, noteId;

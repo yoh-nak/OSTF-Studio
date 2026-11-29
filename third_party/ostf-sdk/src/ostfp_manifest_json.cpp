@@ -3,6 +3,7 @@
 #include <jsoncons/json.hpp>
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <iterator>
 #include <limits>
 #include <numeric>
@@ -276,12 +277,15 @@ std::string identifyOstfScoreVersion(const ByteSequence& score) {
 namespace {
 constexpr std::int64_t maxScoreTick = 9'007'199'254'740'991LL;
 
-std::int64_t integerField(const Json& object, const char* name, std::int64_t minimum, std::int64_t maximum) {
-    const auto& field = required(object, name);
+std::int64_t integerValue(const Json& field, std::int64_t minimum, std::int64_t maximum) {
     if (!field.is_number()) invalid();
     const auto number = field.as<double>();
     if (!(number >= minimum && number <= maximum) || std::floor(number) != number) invalid();
     return static_cast<std::int64_t>(number);
+}
+
+std::int64_t integerField(const Json& object, const char* name, std::int64_t minimum, std::int64_t maximum) {
+    return integerValue(required(object, name), minimum, maximum);
 }
 
 bool enabledField(const Json& object) {
@@ -296,18 +300,79 @@ std::optional<std::string> optionalString(const Json& object, const char* name) 
     return text(object, name);
 }
 
+OstfSpelledPitchClass spelledPitchClass(const Json& pitch) {
+    const auto step = text(pitch, "step");
+    if (step.size() != 1 || step.front() < 'A' || step.front() > 'G') invalid();
+    return {step.front(), static_cast<std::int8_t>(integerField(pitch, "alter", -2, 2))};
+}
+
+void checkIntervals(const Json& owner, unsigned maximum) {
+    const auto& intervals = required(owner, "intervals");
+    if (!intervals.is_array() || intervals.empty() || intervals.size() > maximum + 1) invalid();
+    std::uint64_t seen = 0;
+    for (const auto& interval : intervals.array_range()) {
+        const auto bit = std::uint64_t{1} << integerValue(interval, 0, maximum);
+        if ((seen & bit) != 0) invalid();
+        seen |= bit;
+    }
+    if ((seen & 1) == 0) invalid();
+}
+
+void checkScalePitch(const Json& scale) {
+    spelledPitchClass(required(scale, "tonic"));
+    checkIntervals(scale, 11);
+}
+
+std::optional<OstfChordVoicing> chordVoicing(const Json& chord) {
+    if (text(chord, "label").empty() || chord.contains("root") != chord.contains("intervals")) invalid();
+    if (chord.contains("root")) {
+        spelledPitchClass(required(chord, "root"));
+        checkIntervals(chord, 35);
+    }
+    if (chord.contains("bass")) spelledPitchClass(required(chord, "bass"));
+    if (chord.contains("voicing")) {
+        OstfChordVoicing result;
+        const auto& voicing = required(chord, "voicing");
+        const auto& pitches = required(voicing, "pitches");
+        if (!pitches.is_array() || pitches.empty()) invalid();
+        for (const auto& pitch : pitches.array_range())
+            result.pitches.push_back(static_cast<std::uint8_t>(integerValue(pitch, 0, 127)));
+        if (voicing.contains("velocities")) {
+            const auto& velocities = required(voicing, "velocities");
+            if (!velocities.is_array() || velocities.size() != pitches.size()) invalid();
+            auto& values = result.velocities.emplace();
+            for (const auto& velocity : velocities.array_range()) {
+                if (velocity.is_null()) values.push_back(std::nullopt);
+                else values.push_back(static_cast<std::uint8_t>(integerValue(velocity, 1, 127)));
+            }
+        }
+        return result;
+    }
+    return std::nullopt;
+}
+
 OstfKeyOverview keyOverview(const Json& key) {
     OstfKeyOverview result{text(key, "state"), {}, {}, optionalString(key, "label")};
     if (result.state == "tonal") {
-        const auto& tonic = required(key, "tonic");
-        const auto step = text(tonic, "step");
-        if (step.size() != 1 || step.front() < 'A' || step.front() > 'G') invalid();
-        result.tonic = OstfSpelledPitchClass{step.front(), static_cast<std::int8_t>(integerField(tonic, "alter", -2, 2))};
+        result.tonic = spelledPitchClass(required(key, "tonic"));
         result.mode = text(key, "mode");
         if (result.mode->empty()) invalid();
     } else if ((result.state != "atonal" && result.state != "unspecified") ||
                key.contains("tonic") || key.contains("mode")) invalid();
     return result;
+}
+
+std::optional<OstfEffectiveKeyScale> canonicalKeyScale(const OstfKeyOverview* key) {
+    if (!key || key->state != "tonal" || !key->tonic || !key->mode) return std::nullopt;
+    const auto& mode = *key->mode;
+    if (mode == "major") return OstfEffectiveKeyScale{*key->tonic, {0, 2, 4, 5, 7, 9, 11}};
+    if (mode == "minor") return OstfEffectiveKeyScale{*key->tonic, {0, 2, 3, 5, 7, 8, 10}};
+    if (mode == "dorian") return OstfEffectiveKeyScale{*key->tonic, {0, 2, 3, 5, 7, 9, 10}};
+    if (mode == "phrygian") return OstfEffectiveKeyScale{*key->tonic, {0, 1, 3, 5, 7, 8, 10}};
+    if (mode == "lydian") return OstfEffectiveKeyScale{*key->tonic, {0, 2, 4, 6, 7, 9, 11}};
+    if (mode == "mixolydian") return OstfEffectiveKeyScale{*key->tonic, {0, 2, 4, 5, 7, 9, 10}};
+    if (mode == "locrian") return OstfEffectiveKeyScale{*key->tonic, {0, 1, 3, 5, 6, 8, 10}};
+    return std::nullopt;
 }
 
 OstfTimelineOverview timelineOverview(const Json& timeline, const Json& song) {
@@ -384,7 +449,401 @@ OstfNoteOverview noteOverview(const Json& note, std::int64_t clipStart,
         if (!slots.count(slotId)) throw ByteError("SDK.UNRESOLVED_RESOURCE");
         result.soundSlotId = std::move(slotId);
     }
+    if (note.contains("channel")) integerField(note, "channel", 1, 16);
     if (note.contains("velocity")) result.velocity = static_cast<std::uint8_t>(integerField(note, "velocity", 1, 127));
+    return result;
+}
+}
+
+namespace {
+std::vector<std::string> orderedIds(const Json& row, const char* field, bool allowEmpty = false) {
+    const auto& values = required(row, field);
+    if (!values.is_array() || (!allowEmpty && values.empty())) invalid();
+    std::vector<std::string> ids;
+    std::unordered_set<std::string> seen;
+    for (const auto& value : values.array_range()) {
+        if (!value.is_string()) invalid();
+        auto id = value.as<std::string>();
+        if (id.empty() || !seen.insert(id).second) invalid();
+        ids.push_back(std::move(id));
+    }
+    return ids;
+}
+
+void checkSpecialTrackIdCollisions(const Json& root, const std::unordered_set<std::string>& ids) {
+    const auto check = [&ids](const Json& row) {
+        if (row.is_object() && row.contains("id") && row.at("id").is_string() &&
+            ids.count(row.at("id").as<std::string>())) invalid();
+    };
+    const auto checkArray = [&check](const Json& owner, const char* field) {
+        if (!owner.contains(field)) return;
+        const auto& rows = required(owner, field);
+        if (!rows.is_array()) invalid();
+        for (const auto& row : rows.array_range()) check(row);
+    };
+    for (const auto* field : {"soundSlots", "drumKits", "resources", "contributors", "takeGroups",
+                             "ensembleInteractions", "performancePlans", "tracks"}) checkArray(root, field);
+    const auto& song = required(root, "song");
+    for (const auto* field : {"alternateTitles", "credits", "genres", "moods"}) checkArray(song, field);
+    if (song.contains("scale")) check(song.at("scale"));
+    const auto& lyrics = required(root, "lyrics");
+    for (const auto* field : {"documents", "phrases", "units", "alignments", "voices"}) checkArray(lyrics, field);
+    const auto& timeline = required(root, "timeline");
+    for (const auto* field : {"tempoChanges", "meterChanges", "keyChanges", "sections"}) checkArray(timeline, field);
+    if (root.contains("harmony")) {
+        const auto& harmony = root.at("harmony");
+        checkArray(harmony, "chords");
+        checkArray(harmony, "scales");
+    }
+    if (root.contains("midi")) checkArray(root.at("midi"), "buses");
+    if (root.contains("provenance")) checkArray(root.at("provenance"), "records");
+    if (root.contains("presentation")) checkArray(root.at("presentation"), "roleDefinitions");
+    if (root.contains("phraseLibrary")) {
+        const auto& library = root.at("phraseLibrary");
+        checkArray(library, "templates");
+        checkArray(library, "instances");
+    }
+    if (root.contains("generation")) checkArray(root.at("generation"), "processes");
+    if (root.contains("clipChoices")) {
+        const auto& groups = required(root.at("clipChoices"), "groups");
+        if (!groups.is_array()) invalid();
+        for (const auto& group : groups.array_range()) {
+            check(group);
+            checkArray(group, "candidates");
+        }
+    }
+    if (root.contains("performancePlans"))
+        for (const auto& plan : root.at("performancePlans").array_range()) checkArray(plan, "visits");
+    for (const auto& track : required(root, "tracks").array_range()) {
+        checkArray(track, "directions");
+        checkArray(track, "clips");
+        for (const auto& clip : required(track, "clips").array_range()) {
+            for (const auto* field : {"notes", "midiEvents", "vocalPerformances"}) checkArray(clip, field);
+            if (!clip.contains("vocalPerformances")) continue;
+            for (const auto& performance : clip.at("vocalPerformances").array_range())
+                for (const auto* field : {"phonemeEvents", "pitchCurves", "expressionCurves", "techniques", "breathEvents"})
+                    checkArray(performance, field);
+        }
+    }
+}
+
+OstfVendorDirectionOverview vendorDirectionOverview(const Json& direction) {
+    const auto& parameters = required(direction, "parameters");
+    OstfVendorDirectionOverview result{text(parameters, "namespace"), text(parameters, "name"),
+        optionalString(parameters, "version")};
+    const auto& name = result.namespaceId;
+    if (name == "org.ostf" || name.rfind("org.ostf.", 0) == 0 || result.name.empty() ||
+        (result.version && result.version->empty()) || !required(parameters, "data").is_object()) invalid();
+    unsigned segments = 0;
+    bool first = true;
+    for (const auto ch : name) {
+        const bool letter = ch >= 'a' && ch <= 'z';
+        if (first) {
+            if (!letter) invalid();
+            ++segments;
+            first = false;
+        } else if (ch == '.') first = true;
+        else if (!letter && !(ch >= '0' && ch <= '9') && ch != '-') invalid();
+    }
+    if (first || segments < 3) invalid();
+    return result;
+}
+
+void checkMidiEventValues(const Json& event) {
+    if (event.contains("order")) integerField(event, "order", -maxScoreTick, maxScoreTick);
+    const auto type = text(event, "type");
+    if ((type == "programChange" || type == "channelMode") && event.contains("targetNoteId")) invalid();
+    if (type == "programChange") {
+        integerField(event, "program", 0, 127);
+    } else if (type == "pitchBend") {
+        integerField(event, "value14", 0, 16383);
+    } else if (type == "controlChange" || type == "channelMode") {
+        if (type == "controlChange") integerField(event, "controller", 0, 119);
+        else integerField(event, "controller", 120, 127);
+        integerField(event, "value", 0, 127);
+    } else if (type == "channelPressure" || type == "polyPressure") {
+        if (type == "polyPressure") integerField(event, "pitch", 0, 127);
+        integerField(event, "value", 0, 127);
+    } else invalid();
+}
+
+void checkVocalCurvePoints(const Json& event, std::int64_t clipStart, std::int64_t clipDuration,
+                           const std::pair<std::int64_t, std::int64_t>* pitchGate) {
+    const bool pitch = pitchGate != nullptr;
+    const auto interpolation = text(event, "interpolation");
+    if (interpolation != "linear" && interpolation != "step") invalid();
+    if (pitch) {
+        if (text(event, "unit") != "cents") invalid();
+    } else {
+        const auto parameter = text(event, "parameter");
+        if (parameter != "dynamics" && parameter != "breathiness" &&
+            parameter != "tension" && parameter != "brightness" && parameter != "voicing") invalid();
+    }
+    const auto& points = required(event, "points");
+    if (!points.is_array() || points.empty()) invalid();
+    std::optional<std::int64_t> previous;
+    for (const auto& point : points.array_range()) {
+        const auto at = integerField(point, "at", -clipStart, clipDuration);
+        const auto& valueField = required(point, "value");
+        if (!valueField.is_number()) invalid();
+        const auto value = valueField.as<double>();
+        if (!std::isfinite(value) || (!pitch && (value < 0 || value > 1))) invalid();
+        if ((previous && at <= *previous) ||
+            (pitch && (at < pitchGate->first || at >= pitchGate->second))) invalid();
+        previous = at;
+    }
+}
+
+std::vector<OstfSpecialTrackOverview> lyricAndSpecialTrackOverview(const Json& root, const Json& lyrics,
+    const std::unordered_set<std::string>& documents, const std::unordered_set<std::string>& tracks,
+    std::unordered_set<std::string>& entityIds, std::vector<OstfTrackOverview>& trackOverview) {
+    std::unordered_map<std::string, std::string> phraseDocuments;
+    std::unordered_map<std::string, std::string> unitDocuments;
+    for (const auto* field : {"phrases", "units"}) {
+        if (!lyrics.contains(field)) continue;
+        const auto& rows = required(lyrics, field);
+        if (!rows.is_array()) invalid();
+        for (const auto& row : rows.array_range()) {
+            const auto id = text(row, "id");
+            if (id.empty() || !entityIds.insert(id).second) invalid();
+            if (std::string_view(field) == "phrases") {
+                const auto document = text(row, "documentId");
+                if (!documents.count(document)) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                phraseDocuments.emplace(id, document);
+            } else {
+                const auto phrase = phraseDocuments.find(text(row, "phraseId"));
+                if (phrase == phraseDocuments.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                unitDocuments.emplace(id, phrase->second);
+            }
+        }
+    }
+    std::unordered_map<std::string, std::pair<std::string, std::string>> voices;
+    if (lyrics.contains("voices")) {
+        const auto& voiceRows = required(lyrics, "voices");
+        if (!voiceRows.is_array()) invalid();
+        for (const auto& row : voiceRows.array_range()) {
+            const auto id = text(row, "id");
+            const auto document = text(row, "documentId");
+            const auto track = text(row, "trackId");
+            if (id.empty() || !entityIds.insert(id).second) invalid();
+            voices.emplace(id, std::make_pair(document, track));
+            if (!documents.count(document) || !tracks.count(track)) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+        }
+    }
+    std::unordered_map<std::string, std::unordered_set<std::string>> alignedNotes;
+    if (lyrics.contains("alignments")) {
+        const auto& alignments = required(lyrics, "alignments");
+        if (!alignments.is_array()) invalid();
+        std::unordered_map<std::string_view, std::string_view> noteTracks;
+        for (const auto& track : trackOverview)
+            for (const auto& clip : track.clips)
+                for (const auto& note : clip.notes) noteTracks.emplace(note.id, track.id);
+        for (const auto& alignment : alignments.array_range()) {
+            const auto id = text(alignment, "id");
+            if (id.empty() || !entityIds.insert(id).second) invalid();
+            auto voice = voices.end();
+            if (alignment.contains("voiceId")) {
+                voice = voices.find(text(alignment, "voiceId"));
+                if (voice == voices.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+            }
+            for (const auto& unitId : orderedIds(alignment, "unitIds")) {
+                const auto unit = unitDocuments.find(unitId);
+                if (unit == unitDocuments.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                if (voice != voices.end() && unit->second != voice->second.first) invalid();
+            }
+            for (const auto& noteId : orderedIds(alignment, "noteIds")) {
+                const auto note = noteTracks.find(noteId);
+                if (note == noteTracks.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                if (voice != voices.end()) {
+                    if (note->second != voice->second.second) invalid();
+                    alignedNotes[voice->first].insert(noteId);
+                }
+            }
+        }
+    }
+    std::size_t vocalTrackIndex = 0;
+    for (const auto& track : required(root, "tracks").array_range()) {
+        auto& directions = trackOverview[vocalTrackIndex++].directions;
+        if (track.contains("directions")) {
+            std::size_t directionIndex = 0;
+            for (const auto& direction : required(track, "directions").array_range()) {
+                auto& projected = directions[directionIndex++];
+                if (projected.type != "vocalFreedom") continue;
+                const auto& parameters = required(direction, "parameters");
+                const auto voice = voices.find(text(parameters, "voiceId"));
+                if (voice == voices.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                if (voice->second.second != text(track, "id")) invalid();
+                const auto textPolicy = text(parameters, "textPolicy");
+                const auto melody = text(parameters, "melodyPolicy");
+                const auto adherence = text(parameters, "adherence");
+                if ((textPolicy != "fixed" && textPolicy != "alternatives" && textPolicy != "open") ||
+                    (melody != "fixed" && melody != "ornamentable" && melody != "open") ||
+                    (adherence != "strict" && adherence != "preferred")) invalid();
+                const auto kind = optionalString(parameters, "vocalizationKind");
+                if (kind)
+                    if (*kind != "lexical" && *kind != "scat" && *kind != "humming" && *kind != "nonLexical") invalid();
+                auto& freedom = projected.vocalFreedom.emplace(OstfVocalFreedomOverview{
+                    voice->first, textPolicy, melody, adherence, kind, {}});
+                if (textPolicy != "alternatives") {
+                    if (parameters.contains("candidatePhraseSets")) invalid();
+                    continue;
+                }
+                const auto& sets = required(parameters, "candidatePhraseSets");
+                if (!sets.is_array() || sets.size() < 2) invalid();
+                for (const auto& set : sets.array_range()) {
+                    auto ids = orderedIds(set, "phraseIds");
+                    for (const auto& id : ids) {
+                        const auto phrase = phraseDocuments.find(id);
+                        if (phrase == phraseDocuments.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                        if (phrase->second != voice->second.first) invalid();
+                    }
+                    freedom.candidatePhraseSets.push_back(std::move(ids));
+                }
+            }
+        }
+        for (const auto& clip : required(track, "clips").array_range()) {
+            if (!clip.contains("vocalPerformances")) continue;
+            const auto& performances = required(clip, "vocalPerformances");
+            if (!performances.is_array()) invalid();
+            std::unordered_set<std::string> noteIds;
+            const auto clipStart = integerField(clip, "start", 0, maxScoreTick);
+            const auto clipDuration = integerField(clip, "duration", 1, maxScoreTick);
+            const auto checkTiming = [clipStart, clipDuration](const Json& event) {
+                const auto start = integerField(event, "start", -clipStart, clipDuration);
+                integerField(event, "duration", 1, clipDuration - start);
+                return start;
+            };
+            std::unordered_map<std::string, std::pair<std::int64_t, std::int64_t>> pitchGates;
+            for (const auto& note : required(clip, "notes").array_range()) {
+                const auto noteId = text(note, "id");
+                noteIds.insert(noteId);
+                if (note.contains("pitch")) {
+                    const auto start = integerField(note, "start", -clipStart, maxScoreTick - clipStart);
+                    const auto duration = integerField(note, "duration", 1, maxScoreTick);
+                    pitchGates.emplace(noteId, std::make_pair(start, start + duration));
+                }
+            }
+            std::unordered_set<std::string> clipVoices;
+            for (const auto& performance : performances.array_range()) {
+                const auto id = text(performance, "id");
+                if (id.empty() || !entityIds.insert(id).second) invalid();
+                const auto voiceId = text(performance, "voiceId");
+                const auto voice = voices.find(voiceId);
+                if (voice == voices.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                if (voice->second.second != text(track, "id") || !clipVoices.insert(voiceId).second) invalid();
+                std::unordered_set<std::string> ownedNotes;
+                const auto aligned = alignedNotes.find(voiceId);
+                if (performance.contains("noteIds")) {
+                    const auto explicitIds = orderedIds(performance, "noteIds");
+                    for (const auto& noteId : explicitIds) {
+                        if (!noteIds.count(noteId)) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                        ownedNotes.insert(noteId);
+                    }
+                    if (aligned != alignedNotes.end())
+                        for (const auto& noteId : noteIds)
+                            if (aligned->second.count(noteId) && !ownedNotes.count(noteId)) invalid();
+                } else if (aligned != alignedNotes.end()) {
+                    for (const auto& noteId : noteIds)
+                        if (aligned->second.count(noteId)) ownedNotes.insert(noteId);
+                }
+                if (performance.contains("phonemeEvents")) {
+                    std::unordered_map<std::int64_t, std::unordered_set<std::int64_t>> explicitOrders;
+                    std::unordered_set<std::int64_t> omittedOrders;
+                    const auto& events = required(performance, "phonemeEvents");
+                    if (!events.is_array()) invalid();
+                    for (const auto& event : events.array_range()) {
+                        const auto eventId = text(event, "id");
+                        if (eventId.empty() || !entityIds.insert(eventId).second) invalid();
+                        const auto unit = unitDocuments.find(text(event, "unitId"));
+                        if (unit == unitDocuments.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                        if (unit->second != voice->second.first) invalid();
+                        if (event.contains("noteId") && !ownedNotes.count(text(event, "noteId")))
+                            throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                        const auto start = checkTiming(event);
+                        auto& orders = explicitOrders[start];
+                        if (event.contains("order")) {
+                            const auto order = integerField(event, "order", -maxScoreTick, maxScoreTick);
+                            if (omittedOrders.count(start) || !orders.insert(order).second) invalid();
+                        } else {
+                            if (!orders.empty()) invalid();
+                            omittedOrders.insert(start);
+                        }
+                    }
+                }
+                std::unordered_set<std::string> pitchTargets;
+                for (const auto* field : {"pitchCurves", "expressionCurves", "techniques", "breathEvents"}) {
+                    if (!performance.contains(field)) continue;
+                    const auto& events = required(performance, field);
+                    if (!events.is_array()) invalid();
+                    const std::string_view kind(field);
+                    for (const auto& event : events.array_range()) {
+                        const auto eventId = text(event, "id");
+                        if (eventId.empty() || !entityIds.insert(eventId).second) invalid();
+                        if (kind == "techniques" || kind == "breathEvents") {
+                            checkTiming(event);
+                            if (event.contains("intensity")) {
+                                const auto& fieldValue = required(event, "intensity");
+                                if (!fieldValue.is_number()) invalid();
+                                const auto intensity = fieldValue.as<double>();
+                                if (!(intensity >= 0 && intensity <= 1)) invalid();
+                            }
+                        }
+                        const bool pitch = kind == "pitchCurves";
+                        auto gate = pitchGates.end();
+                        if (pitch || (kind != "breathEvents" && event.contains("targetNoteId"))) {
+                            const auto target = text(event, "targetNoteId");
+                            if (!ownedNotes.count(target)) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                            if (pitch) {
+                                gate = pitchGates.find(target);
+                                if (gate == pitchGates.end() || !pitchTargets.insert(target).second) invalid();
+                            }
+                        }
+                        if (!pitch && kind != "expressionCurves") continue;
+                        checkVocalCurvePoints(event, clipStart, clipDuration, pitch ? &gate->second : nullptr);
+                    }
+                }
+            }
+        }
+    }
+    if (!root.contains("specialTracks")) return {};
+    const auto& profile = required(root, "specialTracks");
+    const auto profileId = text(profile, "id");
+    if (profileId.empty() || text(profile, "profileVersion") != "1.0.0") invalid();
+    const auto& rows = required(profile, "tracks");
+    if (!rows.is_array()) invalid();
+    std::unordered_set<std::string> ids{profileId};
+    std::unordered_set<std::string> vocalIds;
+    std::unordered_set<std::string> declaredVoices;
+    std::vector<OstfSpecialTrackOverview> result;
+    for (const auto& row : rows.array_range()) {
+        OstfSpecialTrackOverview entry{text(row, "id"), text(row, "name"), text(row, "kind")};
+        if (entry.id.empty() || !ids.insert(entry.id).second) invalid();
+        if (entry.kind == "lyrics") {
+            entry.documentId = text(row, "documentId");
+            if (!documents.count(*entry.documentId)) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+            if (row.contains("voiceIds")) entry.voiceIds = orderedIds(row, "voiceIds");
+            for (const auto& id : entry.voiceIds) {
+                const auto voice = voices.find(id);
+                if (voice == voices.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                if (voice->second.first != *entry.documentId) invalid();
+            }
+        } else if (entry.kind == "vocal") {
+            entry.voiceId = text(row, "voiceId");
+            const auto voice = voices.find(*entry.voiceId);
+            if (voice == voices.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+            if (!declaredVoices.insert(*entry.voiceId).second) invalid();
+            entry.documentId = voice->second.first;
+            entry.trackId = voice->second.second;
+            vocalIds.insert(entry.id);
+        } else if (entry.kind == "chorus") {
+            entry.memberTrackIds = orderedIds(row, "memberTrackIds");
+        } else invalid();
+        result.push_back(std::move(entry));
+    }
+    for (const auto& entry : result)
+        for (const auto& id : entry.memberTrackIds)
+            if (!vocalIds.count(id)) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+    checkSpecialTrackIdCollisions(root, ids);
     return result;
 }
 }
@@ -410,30 +869,427 @@ OstfScoreOverview inspectOstfScoreOverview(const ByteSequence& score) {
                 if (id.empty() || !slots.insert(std::move(id)).second) invalid();
             }
             std::unordered_set<std::string> ids;
+            auto entityIds = slots;
+            if (song.contains("scale")) {
+                const auto& scale = required(song, "scale");
+                const auto scaleId = text(scale, "id");
+                if (scaleId.empty() || !entityIds.insert(scaleId).second) invalid();
+                checkScalePitch(scale);
+                OstfSongScaleOverview definition{scaleId, spelledPitchClass(scale.at("tonic")), {},
+                    optionalString(scale, "label")};
+                for (const auto& interval : scale.at("intervals").array_range())
+                    definition.intervals.push_back(interval.as<std::uint8_t>());
+                overview.songScale = std::move(definition);
+            }
+            std::unordered_map<std::string, std::unordered_set<std::string>> drumKits;
+            if (root.contains("drumKits")) {
+                const auto& kits = required(root, "drumKits");
+                if (!kits.is_array()) invalid();
+                for (const auto& kit : kits.array_range()) {
+                    const auto id = text(kit, "id");
+                    if (id.empty() || !entityIds.insert(id).second) invalid();
+                    const auto members = orderedIds(kit, "soundSlotIds", true);
+                    for (const auto& member : members)
+                        if (!slots.count(member)) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                    drumKits.emplace(id, std::unordered_set<std::string>(members.begin(), members.end()));
+                }
+            }
+            std::unordered_set<std::string> midiBuses;
+            if (root.contains("midi")) {
+                const auto& buses = required(root.at("midi"), "buses");
+                if (!buses.is_array()) invalid();
+                for (const auto& bus : buses.array_range()) {
+                    auto id = text(bus, "id");
+                    if (id.empty() || !entityIds.insert(id).second) invalid();
+                    midiBuses.insert(std::move(id));
+                }
+            }
+            std::unordered_set<std::string> noteIds;
+            std::vector<std::string> midiNoteTargets;
             overview.tracks.reserve(tracks.size());
             for (const auto& track : tracks.array_range()) {
                 auto id = text(track, "id");
                 const auto& clips = required(track, "clips");
-                if (id.empty() || !ids.insert(id).second || !clips.is_array()) invalid();
+                if (id.empty() || !entityIds.insert(id).second || !clips.is_array()) invalid();
+                ids.insert(id);
+                const auto trackType = optionalString(track, "trackType");
+                auto kit = drumKits.end();
+                if (const auto kitId = optionalString(track, "drumKitId")) {
+                    kit = drumKits.find(*kitId);
+                    if (kit == drumKits.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                    if (trackType == "melodic") invalid();
+                }
+                std::optional<std::pair<std::int64_t, std::int64_t>> mpeMembers;
+                if (track.contains("midi")) {
+                    const auto& routing = required(track, "midi");
+                    if (!routing.is_object()) invalid();
+                    const auto mode = text(routing, "mode");
+                    if (mode == "singleChannel") {
+                        if (routing.contains("mpe")) invalid();
+                        integerField(routing, "channel", 1, 16);
+                    } else if (mode == "multiChannel") {
+                        if (routing.contains("channel") || routing.contains("mpe")) invalid();
+                    } else if (mode == "mpe") {
+                        if (routing.contains("channel")) invalid();
+                        const auto& mpe = required(routing, "mpe");
+                        const auto zone = text(mpe, "zone");
+                        if (zone != "lower" && zone != "upper") invalid();
+                        const auto count = integerField(mpe, "memberChannelCount", 1, 15);
+                        mpeMembers = zone == "lower" ? std::make_pair(std::int64_t{2}, 1 + count)
+                                                     : std::make_pair(16 - count, std::int64_t{15});
+                    } else invalid();
+                    const auto bus = optionalString(routing, "busId");
+                    if (bus && !midiBuses.count(*bus)) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                }
                 OstfTrackOverview entry{std::move(id), text(track, "name"), clips.size()};
                 entry.clips.reserve(clips.size());
-                std::unordered_set<std::string> clipIds;
+                bool hasPitch = false, hasSlot = false;
                 for (const auto& clip : clips.array_range()) {
                     auto clipId = text(clip, "id");
                     const auto& notes = required(clip, "notes");
-                    if (clipId.empty() || !clipIds.insert(clipId).second || !notes.is_array()) invalid();
+                    if (clipId.empty() || !entityIds.insert(clipId).second || !notes.is_array()) invalid();
                     std::optional<std::string> name;
                     if (clip.contains("name")) name = text(clip, "name");
                     const auto start = integerField(clip, "start", 0, maxScoreTick);
                     OstfClipOverview clipEntry{std::move(clipId), std::move(name), static_cast<std::uint64_t>(start),
-                        static_cast<std::uint64_t>(integerField(clip, "duration", 1, maxScoreTick)),
+                        static_cast<std::uint64_t>(integerField(clip, "duration", 1, maxScoreTick - start)),
                         enabledField(clip), notes.size()};
                     clipEntry.notes.reserve(notes.size());
-                    for (const auto& note : notes.array_range()) clipEntry.notes.push_back(noteOverview(note, start, slots));
+                    for (const auto& note : notes.array_range()) {
+                        auto noteEntry = noteOverview(note, start, slots);
+                        if (mpeMembers && note.contains("channel"))
+                            integerField(note, "channel", mpeMembers->first, mpeMembers->second);
+                        if (!entityIds.insert(noteEntry.id).second) invalid();
+                        if (kit != drumKits.end() && noteEntry.soundSlotId &&
+                            !kit->second.count(*noteEntry.soundSlotId)) invalid();
+                        hasPitch |= noteEntry.pitch.has_value();
+                        hasSlot |= noteEntry.soundSlotId.has_value();
+                        noteIds.insert(noteEntry.id);
+                        clipEntry.notes.push_back(std::move(noteEntry));
+                    }
+                    if (clip.contains("midiEvents")) {
+                        const auto& events = required(clip, "midiEvents");
+                        if (!events.is_array()) invalid();
+                        for (const auto& event : events.array_range()) {
+                            const auto id = text(event, "id");
+                            if (id.empty() || !entityIds.insert(id).second) invalid();
+                            integerField(event, "start", -start, maxScoreTick - start);
+                            if (event.contains("channel")) integerField(event, "channel", 1, 16);
+                            checkMidiEventValues(event);
+                            if (event.contains("targetNoteId")) midiNoteTargets.push_back(text(event, "targetNoteId"));
+                        }
+                    }
                     entry.clips.push_back(std::move(clipEntry));
                 }
+                if (kit != drumKits.end() && !trackType && hasPitch && !hasSlot) invalid();
                 overview.tracks.push_back(std::move(entry));
             }
+            for (const auto& target : midiNoteTargets)
+                if (!noteIds.count(target)) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+            for (const auto& section : overview.timeline.sections)
+                if (!entityIds.insert(section.id).second) invalid();
+            for (const auto& change : overview.timeline.keyChanges)
+                if (!entityIds.insert(change.id).second) invalid();
+            if (root.contains("harmony")) {
+                const auto& harmony = required(root, "harmony");
+                std::unordered_map<std::string, std::string_view> targetKinds;
+                for (const auto& section : overview.timeline.sections) targetKinds.emplace(section.id, "section");
+                for (const auto& track : overview.tracks) {
+                    targetKinds.emplace(track.id, "track");
+                    for (const auto& clip : track.clips) {
+                        targetKinds.emplace(clip.id, "clip");
+                        for (const auto& note : clip.notes) targetKinds.emplace(note.id, "note");
+                    }
+                }
+                for (const auto* field : {"chords", "scales"}) {
+                    const auto& events = required(harmony, field);
+                    if (!events.is_array()) invalid();
+                    for (const auto& event : events.array_range()) {
+                        const auto id = text(event, "id");
+                        if (id.empty() || !entityIds.insert(id).second) invalid();
+                        const auto start = integerField(event, "start", 0, maxScoreTick);
+                        const auto duration = integerField(event, "duration", 1, maxScoreTick - start);
+                        auto& spans = std::string_view(field) == "chords" ? overview.chords : overview.scales;
+                        spans.push_back({id, static_cast<std::uint64_t>(start), static_cast<std::uint64_t>(duration),
+                            optionalString(event, "label")});
+                        if (std::string_view(field) == "scales") checkScalePitch(event);
+                        if (std::string_view(field) == "chords") {
+                            spans.back().voicing = chordVoicing(event);
+                            targetKinds.emplace(id, "chord");
+                        } else if (event.contains("targets")) {
+                            const auto& targets = required(event, "targets");
+                            if (!targets.is_array() || targets.empty()) invalid();
+                            std::unordered_set<std::string> seen;
+                            for (const auto& target : targets.array_range()) {
+                                const auto targetId = text(target, "id");
+                                const auto kind = text(target, "type");
+                                const auto found = targetKinds.find(targetId);
+                                if (found == targetKinds.end() || found->second != kind)
+                                    throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                                if (!seen.insert(targetId).second) invalid();
+                                spans.back().targets.push_back({kind, targetId});
+                            }
+                        }
+                        auto& span = spans.back();
+                        if (event.contains("tonic")) span.tonic = spelledPitchClass(event.at("tonic"));
+                        if (event.contains("root")) span.root = spelledPitchClass(event.at("root"));
+                        if (event.contains("bass")) span.bass = spelledPitchClass(event.at("bass"));
+                        if (event.contains("intervals"))
+                            for (const auto& interval : event.at("intervals").array_range())
+                                span.intervals.push_back(interval.as<std::uint8_t>());
+                    }
+                }
+            }
+            std::unordered_set<std::string> phraseTemplates;
+            if (root.contains("phraseLibrary")) {
+                const auto& templates = required(root.at("phraseLibrary"), "templates");
+                if (!templates.is_array()) invalid();
+                for (const auto& item : templates.array_range()) {
+                    const auto id = text(item, "id");
+                    if (id.empty() || !entityIds.insert(id).second) invalid();
+                    phraseTemplates.insert(id);
+                }
+            }
+            std::unordered_map<std::string_view, const OstfHarmonySpan*> scalesById;
+            for (const auto& scale : overview.scales) scalesById.emplace(scale.id, &scale);
+            std::size_t trackIndex = 0;
+            for (const auto& track : tracks.array_range()) {
+                auto& projected = overview.tracks[trackIndex++].directions;
+                if (!track.contains("directions")) continue;
+                const auto& directions = required(track, "directions");
+                if (!directions.is_array()) invalid();
+                for (const auto& direction : directions.array_range()) {
+                    const auto id = text(direction, "id");
+                    if (id.empty() || !entityIds.insert(id).second) invalid();
+                    const auto directionType = text(direction, "type");
+                    if (direction.contains("at")) {
+                        if (directionType != "vendor" || direction.contains("start") ||
+                            direction.contains("duration")) invalid();
+                        const auto at = integerField(direction, "at", 0, maxScoreTick);
+                        projected.push_back({id, directionType, static_cast<std::uint64_t>(at), {},
+                            optionalString(direction, "label")});
+                        projected.back().vendor = vendorDirectionOverview(direction);
+                        continue;
+                    }
+                    const auto start = static_cast<std::uint64_t>(integerField(direction, "start", 0, maxScoreTick));
+                    const auto end = start + integerField(direction, "duration", 1, maxScoreTick - start);
+                    projected.push_back({id, directionType, start, end - start, optionalString(direction, "label")});
+                    if (directionType == "vendor") projected.back().vendor = vendorDirectionOverview(direction);
+                    if (directionType == "pitchRange") {
+                        const auto& range = required(direction, "parameters");
+                        const auto low = integerField(range, "lowPitch", 0, 127);
+                        const auto high = integerField(range, "highPitch", 0, 127);
+                        const auto constraint = text(range, "constraint");
+                        if (low > high || (constraint != "strict" && constraint != "preferred")) invalid();
+                        projected.back().pitchRange = OstfPitchRangeDirectionOverview{
+                            static_cast<std::uint8_t>(low), static_cast<std::uint8_t>(high), constraint};
+                    } else if (directionType == "playingRole") {
+                        auto role = text(required(direction, "parameters"), "role");
+                        if (role.empty()) invalid();
+                        projected.back().playingRole = std::move(role);
+                    }
+                    if (directionType == "phrasing") {
+                        const auto& phrase = required(direction, "parameters");
+                        const auto adherence = text(phrase, "adherence");
+                        if (adherence != "strict" && adherence != "preferred") invalid();
+                        auto& phrasing = projected.back().phrasing.emplace(OstfPhrasingOverview{adherence});
+                        if (!phrase.contains("phraseLengthTicks") && !phrase.contains("onsetGroupsPerQuarter") &&
+                            !phrase.contains("development") && !phrase.contains("contour") &&
+                            !phrase.contains("energyShape") && !phrase.contains("motifRef")) invalid();
+                        if (phrase.contains("phraseLengthTicks")) {
+                            const auto& length = required(phrase, "phraseLengthTicks");
+                            const auto minimum = integerField(length, "min", 1, maxScoreTick);
+                            const auto maximum = integerField(length, "max", minimum, maxScoreTick);
+                            phrasing.phraseLengthTicks.emplace(minimum, maximum);
+                        }
+                        if (phrase.contains("onsetGroupsPerQuarter")) {
+                            const auto& range = required(phrase, "onsetGroupsPerQuarter");
+                            const auto& low = required(range, "min");
+                            const auto& high = required(range, "max");
+                            if (!low.is_number() || !high.is_number()) invalid();
+                            const auto minimum = low.as<double>(), maximum = high.as<double>();
+                            if (!(minimum >= 0 && maximum <= 128 && minimum <= maximum)) invalid();
+                            phrasing.onsetGroupsPerQuarter.emplace(minimum, maximum);
+                        }
+                        const auto checkOption = [&phrase](const char* name, std::initializer_list<std::string_view> values) {
+                            const auto value = optionalString(phrase, name);
+                            if (value && std::find(values.begin(), values.end(), *value) == values.end()) invalid();
+                            return value;
+                        };
+                        phrasing.development = checkOption("development", {"repetition", "motivicVariation", "sequence", "contrast", "free"});
+                        phrasing.contour = checkOption("contour", {"ascending", "descending", "arch", "valley", "stable", "free"});
+                        phrasing.energyShape = checkOption("energyShape", {"rising", "falling", "arch", "valley", "stable", "free"});
+                        phrasing.motifRef = optionalString(phrase, "motifRef");
+                        if (phrasing.motifRef && !phraseTemplates.count(*phrasing.motifRef))
+                            throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                    }
+                    if (directionType != "improvisation") continue;
+                    const auto& parameters = required(direction, "parameters");
+                    const auto adherence = text(parameters, "adherence");
+                    if (adherence != "strict" && adherence != "preferred") invalid();
+                    const auto& source = required(parameters, "pitchSource");
+                    const auto type = text(source, "type");
+                    auto& improvisation = projected.back().improvisation.emplace(OstfImprovisationOverview{adherence, type, {}});
+                    if (type == "effectiveKeyScale") {
+                        if (!ostfEffectiveKeyScale(overview, start)) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                        std::unordered_set<std::uint64_t> changes;
+                        for (const auto& change : overview.timeline.keyChanges) {
+                            if (change.atTick <= start || change.atTick >= end) continue;
+                            if (!changes.insert(change.atTick).second || !canonicalKeyScale(&change.key))
+                                throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                        }
+                        continue;
+                    }
+                    if (type == "songScale") {
+                        if (!overview.songScale) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                        continue;
+                    }
+                    if (type == "explicitScale") {
+                        const auto& scale = required(source, "scale");
+                        checkScalePitch(scale);
+                        improvisation.explicitTonic = spelledPitchClass(scale.at("tonic"));
+                        improvisation.explicitLabel = optionalString(scale, "label");
+                        for (const auto& interval : scale.at("intervals").array_range())
+                            improvisation.explicitIntervals.push_back(interval.as<std::uint8_t>());
+                        continue;
+                    }
+                    if (type != "harmonyScales") invalid();
+                    std::vector<std::pair<std::uint64_t, std::uint64_t>> ranges;
+                    improvisation.scaleIds = orderedIds(source, "scaleIds");
+                    for (const auto& id : improvisation.scaleIds) {
+                        const auto found = scalesById.find(id);
+                        if (found == scalesById.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                        const auto& scale = *found->second;
+                        const auto lo = std::max(start, scale.startTick);
+                        const auto hi = std::min(end, scale.startTick + scale.durationTicks);
+                        if (lo < hi) ranges.emplace_back(lo, hi);
+                    }
+                    std::sort(ranges.begin(), ranges.end());
+                    for (std::size_t i = 1; i < ranges.size(); ++i)
+                        if (ranges[i].first < ranges[i - 1].second) invalid();
+                }
+            }
+            if (root.contains("performancePlans")) {
+                const auto& plans = required(root, "performancePlans");
+                if (!plans.is_array()) invalid();
+                std::unordered_map<std::string_view, const OstfSectionOverview*> sections;
+                for (const auto& section : overview.timeline.sections) sections.emplace(section.id, &section);
+                std::unordered_map<std::string_view, const OstfTrackOverview*> planTracks;
+                for (const auto& track : overview.tracks) planTracks.emplace(track.id, &track);
+                for (const auto& plan : plans.array_range()) {
+                    const auto planId = text(plan, "id");
+                    if (planId.empty() || !entityIds.insert(planId).second ||
+                        text(plan, "mode") != "orderedFinite") invalid();
+                    const auto policy = text(plan, "defaultRealization");
+                    if (policy != "fixed" && policy != "silent" && policy != "unspecified") invalid();
+                    const auto& visits = required(plan, "visits");
+                    if (!visits.is_array() || visits.empty()) invalid();
+                    std::unordered_set<std::int64_t> ordinals;
+                    std::uint64_t performanceDuration = 0;
+                    OstfPerformancePlanOverview planOverview{planId, policy, std::vector<OstfVisitOverview>(visits.size())};
+                    for (const auto& visit : visits.array_range()) {
+                        const auto id = text(visit, "id");
+                        const auto ordinal = integerField(visit, "ordinal", 0, visits.size() - 1);
+                        if (id.empty() || !entityIds.insert(id).second || !ordinals.insert(ordinal).second) invalid();
+                        const auto& parts = required(visit, "parts");
+                        if (!parts.is_array() ||
+                            visit.contains("sourceRange") == visit.contains("sourceSectionIds")) invalid();
+                        std::vector<std::pair<std::uint64_t, std::uint64_t>> sourceRanges;
+                        if (visit.contains("sourceRange")) {
+                            const auto& range = required(visit, "sourceRange");
+                            const auto start = static_cast<std::uint64_t>(integerField(range, "start", 0, maxScoreTick));
+                            sourceRanges.emplace_back(start, start + integerField(range, "duration", 1, maxScoreTick - start));
+                        } else {
+                            for (const auto& sectionId : orderedIds(visit, "sourceSectionIds")) {
+                                const auto section = sections.find(sectionId);
+                                if (section == sections.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                                const auto& span = *section->second;
+                                sourceRanges.emplace_back(span.startTick, span.startTick + span.durationTicks);
+                            }
+                        }
+                        auto& visitOverview = planOverview.visits[static_cast<std::size_t>(ordinal)];
+                        visitOverview.id = id;
+                        for (const auto& range : sourceRanges)
+                            visitOverview.segments.push_back({range.first, 0, range.second - range.first});
+                        std::sort(sourceRanges.begin(), sourceRanges.end());
+                        std::uint64_t previousEnd = 0;
+                        for (const auto& range : sourceRanges) {
+                            if (range.first < previousEnd ||
+                                (overview.timeline.durationTicks && range.second > *overview.timeline.durationTicks)) invalid();
+                            const auto duration = range.second - range.first;
+                            if (duration > static_cast<std::uint64_t>(maxScoreTick) - performanceDuration) invalid();
+                            performanceDuration += duration;
+                            previousEnd = range.second;
+                        }
+                        std::unordered_set<std::string> partTracks;
+                        for (const auto& part : parts.array_range()) {
+                            const auto trackId = text(part, "trackId");
+                            const auto track = planTracks.find(trackId);
+                            if (track == planTracks.end()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+                            const auto realization = text(part, "realization");
+                            const auto role = optionalString(part, "role");
+                            if (!partTracks.insert(trackId).second || (role && role->empty()) ||
+                                (realization != "fixed" && realization != "open" && realization != "silent")) invalid();
+                            auto& partOverview = visitOverview.parts.emplace_back(
+                                OstfVisitPartOverview{trackId, realization, role, std::nullopt});
+                            std::unordered_set<std::string> replacements;
+                            if (part.contains("replacesDirectionIds")) {
+                                partOverview.replacesDirectionIds = orderedIds(part, "replacesDirectionIds", true);
+                                for (const auto& target : *partOverview.replacesDirectionIds)
+                                    replacements.insert(target);
+                            }
+                            if (!role && !replacements.empty()) invalid();
+                            if (!role) continue;
+                            for (const auto& direction : track->second->directions) {
+                                if (!direction.playingRole || !direction.durationTicks) continue;
+                                const auto start = direction.startTick;
+                                const auto end = start + *direction.durationTicks;
+                                const auto intersects = std::any_of(sourceRanges.begin(), sourceRanges.end(),
+                                    [start, end](const auto& range) { return start < range.second && range.first < end; });
+                                if (!intersects) continue;
+                                const bool replaced = replacements.erase(direction.id) != 0;
+                                if (*direction.playingRole != *role && !replaced) invalid();
+                            }
+                            if (!replacements.empty()) invalid();
+                        }
+                    }
+                    std::uint64_t performanceTick = 0;
+                    for (auto& visit : planOverview.visits)
+                        for (auto& segment : visit.segments) {
+                            segment.performanceStartTick = performanceTick;
+                            performanceTick += segment.durationTicks;
+                        }
+                    overview.performancePlans.push_back(std::move(planOverview));
+                }
+            }
+            if (root.contains("resources")) {
+                const auto& resources = required(root, "resources");
+                if (!resources.is_array()) invalid();
+                for (const auto& resource : resources.array_range()) {
+                    const auto id = text(resource, "id");
+                    if (id.empty() || !entityIds.insert(id).second) invalid();
+                }
+            }
+            overview.primaryMelodyTrackId = optionalString(song, "primaryMelodyTrackId");
+            if (overview.primaryMelodyTrackId && ids.count(*overview.primaryMelodyTrackId) == 0)
+                throw ByteError("SDK.UNRESOLVED_RESOURCE");
+            overview.primaryLyricDocumentId = optionalString(song, "primaryLyricDocumentId");
+            std::unordered_set<std::string> documentIds;
+            const Json emptyLyrics(jsoncons::json_object_arg);
+            const bool hasLyrics = root.contains("lyrics") || root.contains("specialTracks");
+            const auto& lyrics = hasLyrics ? required(root, "lyrics") : emptyLyrics;
+            if (hasLyrics) {
+                const auto& documents = required(lyrics, "documents");
+                if (!documents.is_array()) invalid();
+                for (const auto& document : documents.array_range()) {
+                    auto id = text(document, "id");
+                    if (id.empty() || !entityIds.insert(id).second) invalid();
+                    documentIds.insert(std::move(id));
+                }
+            }
+            if (overview.primaryLyricDocumentId && !documentIds.count(*overview.primaryLyricDocumentId))
+                throw ByteError("SDK.UNRESOLVED_RESOURCE");
+            overview.specialTracks = lyricAndSpecialTrackOverview(root, lyrics, documentIds, ids, entityIds, overview.tracks);
             return overview;
         });
     } catch (const ByteError& error) {
@@ -516,6 +1372,22 @@ OstfSampleFrameFraction frameSegment(std::uint64_t ticks, double bpm, std::uint3
 }
 }
 
+std::optional<OstfEffectiveKeyScale> ostfEffectiveKeyScale(const OstfScoreOverview& score, std::uint64_t tick) {
+    if (tick > static_cast<std::uint64_t>(maxScoreTick)) return std::nullopt;
+    const OstfKeyOverview* key = score.timeline.initialKey ? &*score.timeline.initialKey : nullptr;
+    std::optional<std::uint64_t> latest;
+    bool ambiguous = false;
+    for (const auto& change : score.timeline.keyChanges) {
+        if (change.atTick > tick) continue;
+        if (!latest || change.atTick > *latest) {
+            latest = change.atTick;
+            key = &change.key;
+            ambiguous = false;
+        } else if (change.atTick == *latest) ambiguous = true;
+    }
+    return ambiguous ? std::nullopt : canonicalKeyScale(key);
+}
+
 double ostfElapsedScoreSeconds(const OstfScoreOverview& score, std::uint64_t startTick, std::uint64_t endTick) {
     long double seconds = 0;
     forEachTempoSegment(score, startTick, endTick, [&](std::uint64_t ticks, double bpm) {
@@ -557,6 +1429,126 @@ OstfpReadOnlyScore prepareOstfpReadOnlyScore(const OstfpStoredZipInspection& arc
     }, maxManifestBytes, maxMemberBytes);
     if (identifyOstfScoreVersion(score) != versions.scoreVersion) invalid();
     return {classifyOstfpVersions(versions.packageVersion, versions.scoreVersion), std::move(score)};
+}
+
+namespace {
+bool validPreparedSessionId(std::string_view id) {
+    const auto alphanumeric = [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    };
+    return !id.empty() && id.size() <= 128 && alphanumeric(id.front()) &&
+        std::all_of(id.begin(), id.end(), [&](char c) {
+            return alphanumeric(c) || c == '.' || c == '_' || c == ':' || c == '-';
+        });
+}
+
+void verifyPreparedSessionRoster(const Json& session, const OstfScoreOverview& overview) {
+    const auto authority = text(session, "authorityParticipantId");
+    if (!validPreparedSessionId(authority) || !validPreparedSessionId(text(session, "sessionId"))) invalid();
+    if (!session.contains("participants")) return;
+    const auto& participants = required(session, "participants");
+    if (!participants.is_array()) invalid();
+    std::unordered_set<std::string_view> tracks;
+    for (const auto& track : overview.tracks) tracks.insert(track.id);
+    std::unordered_set<std::string> participantsSeen;
+    for (const auto& participant : participants.array_range()) {
+        const auto id = text(participant, "participantId");
+        const auto kind = text(participant, "kind");
+        const auto& assigned = required(participant, "assignedTrackIds");
+        if (participant.size() != 3 || !validPreparedSessionId(id) || !participantsSeen.insert(id).second ||
+            (kind != "human" && kind != "softwareAgent" && kind != "physicalRobot") || !assigned.is_array()) invalid();
+        std::unordered_set<std::string> assignedSeen;
+        for (const auto& track : assigned.array_range()) {
+            if (!track.is_string()) invalid();
+            auto trackId = track.as<std::string>();
+            if (!validPreparedSessionId(trackId) || !tracks.count(trackId) ||
+                !assignedSeen.insert(std::move(trackId)).second) invalid();
+        }
+    }
+    if (!participantsSeen.count(authority)) invalid();
+}
+} // namespace
+
+std::optional<OstfpPreparedSessionRoute> inspectCandidatePreparedSessionRoute(const OstfpStoredZipInspection& archive,
+    std::uint64_t maxManifestBytes, std::uint64_t maxMemberBytes) {
+    OstfpManifestProjection manifest;
+    const auto score = verifyOstfpManifestMembers(archive, [&](const ByteSequence& bytes) {
+        manifest = decodeOstfpManifestJson(bytes);
+        if (classifyOstfpVersions(manifest.packageVersion, manifest.scoreVersion) != OstfpVersionFamily::candidate60)
+            throw ByteError("SDK.UNSUPPORTED_FORMAT");
+        return manifest;
+    }, maxManifestBytes, maxMemberBytes);
+
+    const auto identity = readManifestJson(score, [&](const Json& root) {
+        if (text(root, "format") != manifest.scoreFormat || text(root, "version") != manifest.scoreVersion)
+            invalid();
+        const auto& document = required(root, "document");
+        if (!document.is_object()) invalid();
+        return document;
+    });
+    const auto production = std::find_if(manifest.documents.begin(), manifest.documents.end(),
+        [](const auto& document) { return document.role == "productionSession"; });
+    std::optional<OstfpPreparedSessionRoute> route;
+    std::unordered_set<std::string_view> roles;
+    for (const auto& document : manifest.documents) {
+        if (document.role == "distributedSession") {
+            if (!roles.insert(document.role).second || document.family != "OSTF-Prepared-Distributed-Session" ||
+                document.version != "0.1.0") invalid();
+            route = readManifestJson(archive.readMember(document.path, maxMemberBytes), [&](const Json& session) {
+                const auto& pin = required(session, "score");
+                const auto& length = required(pin, "byteLength");
+                const auto& revision = required(session, "stateRevision");
+                if (text(session, "profile") != document.family || text(session, "profileVersion") != document.version ||
+                    text(session, "recordType") != "snapshot" || text(session, "sessionStatus") != "prepared" ||
+                    !revision.is_uint64() || revision.as<std::uint64_t>() != 0 ||
+                    text(session, "documentId") != text(identity, "id") ||
+                    text(session, "revisionId") != text(identity, "revisionId") ||
+                    text(pin, "sha256") != manifest.score.sha256 ||
+                    !length.is_uint64() || length.as<std::uint64_t>() != score.byteLength()) invalid();
+                if (session.size() != (session.contains("participants") ? 13 : 12) || pin.size() != 2 ||
+                    !validPreparedSessionId(text(session, "documentId")) ||
+                    !validPreparedSessionId(text(session, "revisionId"))) invalid();
+                const auto planId = text(session, "performancePlanId");
+                const auto visitId = text(session, "visitId");
+                if (!validPreparedSessionId(planId) || !validPreparedSessionId(visitId)) invalid();
+                auto overview = inspectOstfScoreOverview(score);
+                const auto plan = std::find_if(overview.performancePlans.begin(), overview.performancePlans.end(),
+                    [&](const auto& entry) { return entry.id == planId; });
+                if (plan == overview.performancePlans.end()) invalid();
+                const auto anchor = std::find_if(plan->visits.begin(), plan->visits.end(),
+                    [&](const auto& visit) { return visit.id == visitId; });
+                if (anchor == plan->visits.end()) invalid();
+                verifyPreparedSessionRoster(session, overview);
+                const auto anchorIndex = static_cast<std::size_t>(anchor - plan->visits.begin());
+                return OstfpPreparedSessionRoute{std::move(*plan), anchorIndex};
+            });
+            continue;
+        }
+        const auto profile = std::find_if(std::begin(profiles), std::end(profiles),
+            [&](const auto& entry) { return entry.role == document.role && !entry.candidate.empty(); });
+        if (profile == std::end(profiles)) continue;
+        if (!roles.insert(document.role).second || document.family != profile->family ||
+            document.version != profile->candidate) invalid();
+        readManifestJson(archive.readMember(document.path, maxMemberBytes), [&](const Json& companion) {
+            if (text(companion, "profile") != document.family ||
+                text(companion, "profileVersion") != document.version) invalid();
+            const auto& pin = required(companion, "score");
+            if (text(pin, "formatVersion") != manifest.scoreVersion ||
+                text(pin, "sha256") != manifest.score.sha256) invalid();
+            if ((pin.contains("documentId") && text(pin, "documentId") != text(identity, "id")) ||
+                (pin.contains("revisionId") && text(pin, "revisionId") != text(identity, "revisionId"))) invalid();
+            if (companion.contains("productionSha256") &&
+                (production == manifest.documents.end() ||
+                    text(companion, "productionSha256") != production->sha256)) invalid();
+            return true;
+        });
+    }
+    return route;
+}
+
+void verifyCandidateCompanionScorePins(const OstfpStoredZipInspection& archive,
+    std::uint64_t maxManifestBytes, std::uint64_t maxMemberBytes) {
+    (void)inspectCandidatePreparedSessionRoute(archive, maxManifestBytes, maxMemberBytes);
 }
 
 ByteSequence readOstfpEmbeddedAsset(const OstfpStoredZipInspection& archive, std::string_view assetId,

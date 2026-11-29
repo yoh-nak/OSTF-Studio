@@ -35,7 +35,7 @@ struct VelocityRange {
 
 class Timeline final : public juce::Component, private juce::ListBoxModel {
 public:
-    Timeline(std::shared_ptr<const ostf::OstfScoreOverview> s, juce::var groups, const juce::var& chords, std::shared_ptr<SdkCopyEdits> pending,
+    Timeline(std::shared_ptr<const ostf::OstfScoreOverview> s, juce::var groups, std::shared_ptr<SdkCopyEdits> pending,
              SdkCopyTool tool, std::function<void()> onEdit)
         : score(std::move(s)), takeGroups(std::move(groups)), edits(std::move(pending)), propose(std::move(tool)), changed(std::move(onEdit)) {
         for (auto* box : {&tracks, &clips, &rate, &velocityTarget}) addAndMakeVisible(*box);
@@ -54,18 +54,10 @@ public:
             if (section.id.find('\0') == std::string::npos)
                 addTarget("section", displayText(section.name.empty() ? section.id : section.name), juce::String(section.id),
                           section.startTick, section.durationTicks);
-        if (auto* entries = chords.getArray()) for (const auto& chord : *entries) {
-            const auto start = chord["start"], duration = chord["duration"];
-            const auto validTick = [](const juce::var& tick) {
-                const double v = tick;
-                return (tick.isInt() || tick.isInt64() || tick.isDouble()) && v >= 0
-                    && v <= 9007199254740991.0 && v == std::floor(v);
-            };
-            if (!chord["id"].isString() || !validTick(start) || !validTick(duration)) continue;
-            const auto id = chord["id"].toString();
-            addTarget("chord", chord["label"].toString().isEmpty() ? id : chord["label"].toString(), id,
-                      std::uint64_t(juce::int64(start)), std::uint64_t(juce::int64(duration)));
-        }
+        for (const auto& chord : score->chords)
+            if (chord.id.find('\0') == std::string::npos)
+                addTarget("chord", displayText(chord.label.value_or(chord.id)), juce::String(chord.id),
+                          chord.startTick, chord.durationTicks);
         velocityTarget.setSelectedId(1, juce::dontSendNotification);
         velocityTarget.onChange = [this] {
             const bool bulk = selectedRange() != nullptr;
@@ -401,6 +393,8 @@ private:
             if (!row.enabled()) info += "    " + TRANS("Disabled");
             const auto hz = static_cast<std::uint32_t>(rate.getSelectedId());
             positions = TRANS("Sample frames") + "   " + sdkFramePosition(*score, row.start(), hz) + " - " + sdkFramePosition(*score, row.end(), hz);
+            const auto key = sdkEffectiveScale(*score, row.start());
+            if (key.isNotEmpty()) positions += "    " + TRANS("Key scale") + "   " + key;
         }
         if (range) {
             const bool hasSplit = std::any_of(edits->proposals.begin(), edits->proposals.end(), [&](const auto& proposal) {
@@ -444,6 +438,39 @@ private:
     juce::ListBox list;
 };
 
+class ScoreDetails final : public juce::Component {
+public:
+    explicit ScoreDetails(const std::vector<SdkScoreInspection::Detail>& pages) : details(pages) {
+        addAndMakeVisible(section);
+        addAndMakeVisible(body);
+        section.setComponentID("contextSection");
+        body.setComponentID("contextText");
+        section.setName(TRANS("Musical context"));
+        for (const auto& page : details) section.addItem(page.title, section.getNumItems() + 1);
+        body.setMultiLine(true);
+        body.setReadOnly(true);
+        body.setScrollbarsShown(true);
+        section.onChange = [this] {
+            const auto& page = details.at(size_t(section.getSelectedItemIndex()));
+            body.setText(page.text, false);
+            body.setCaretPosition(0);
+            body.setName(page.title);
+        };
+        section.setSelectedItemIndex(0, juce::sendNotificationSync);
+        setSize(680, 380);
+    }
+    void resized() override {
+        auto area = getLocalBounds().reduced(10);
+        section.setBounds(area.removeFromTop(28));
+        area.removeFromTop(6);
+        body.setBounds(area);
+    }
+private:
+    std::vector<SdkScoreInspection::Detail> details;
+    juce::ComboBox section;
+    juce::TextEditor body;
+};
+
 class OverviewWindow final : public juce::AlertWindow {
 public:
     OverviewWindow(const juce::String& title, const SdkScoreInspection& inspection, juce::Component& owner,
@@ -451,11 +478,12 @@ public:
         : AlertWindow(title, inspection.description, juce::MessageBoxIconType::InfoIcon, &owner) {
         timeline.setButtonText(TRANS("Clip and note timeline"));
         timeline.setSize(320, 28);
-        timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, chords = inspection.harmonyContext["harmony"]["chords"], edits, propose] {
+        timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, edits, propose] {
+            if (timelineWindow) { timelineWindow->toFront(true); return; }
             juce::DialogWindow::LaunchOptions options;
             options.dialogTitle = TRANS("Clip and note timeline") + " / " + displayText(score->title);
             options.dialogBackgroundColour = juce::Colour(0xff222c34);
-            options.content.setOwned(new Timeline(score, groups, chords, edits, propose, [safe = juce::Component::SafePointer<OverviewWindow>(this), edits] {
+            options.content.setOwned(new Timeline(score, groups, edits, propose, [safe = juce::Component::SafePointer<OverviewWindow>(this), edits] {
                 auto text = TRANS("Clip and note timeline");
                 if (!edits->velocities.empty()) text += "  /  " + TRANS("Edited notes") + " " + juce::String(edits->velocities.size());
                 if (!edits->proposals.empty()) text += "  /  " + TRANS("Tool proposals") + " " + juce::String(edits->proposals.size());
@@ -469,14 +497,33 @@ public:
             if (timelineWindow) timelineWindow->setResizeLimits(460, 260, 3200, 2000);
         };
         addCustomComponent(&timeline);
+        if (!inspection.details.empty()) {
+            context.setButtonText(TRANS("Musical context"));
+            context.setSize(320, 28);
+            context.onClick = [this, pages = inspection.details] {
+                if (contextWindow) { contextWindow->toFront(true); return; }
+                juce::DialogWindow::LaunchOptions options;
+                options.dialogTitle = TRANS("Musical context");
+                options.dialogBackgroundColour = juce::Colour(0xff222c34);
+                options.content.setOwned(new ScoreDetails(pages));
+                options.componentToCentreAround = this;
+                options.associatedComponent = this;
+                options.useNativeTitleBar = true;
+                options.resizable = true;
+                contextWindow = options.launchAsync();
+            };
+            addCustomComponent(&context);
+        }
     }
     ~OverviewWindow() override {
         if (timelineWindow) timelineWindow->exitModalState(0);
+        if (contextWindow) contextWindow->exitModalState(0);
+        if (getNumCustomComponents() > 1) removeCustomComponent(1);
         removeCustomComponent(0);
     }
 private:
-    juce::TextButton timeline;
-    juce::Component::SafePointer<juce::DialogWindow> timelineWindow;
+    juce::TextButton timeline, context;
+    juce::Component::SafePointer<juce::DialogWindow> timelineWindow, contextWindow;
 };
 }
 

@@ -6,6 +6,10 @@ The supported product builds share source for Windows x64 and macOS arm64. Each 
 
 ## SDK integration
 
+The 5.4 and candidate 6 score inspector uses the native SDK projections for chord ranges, scale intervals, primary melody and lyric references, special tracks, authored directions and ordered visits. It resolves the effective key scale at the selected event's source tick. The Scale Editor receives the original harmony event objects so tool requests retain fields outside the native projection. The package worker verifies a candidate prepared-session anchor against its companion pins before displaying it. A failed route check is reported separately from the verified score. Performance ticks are inspection data. Live distributed transport and general 6.0 editing remain open.
+
+**Check audio model…** passes the inspected OSTFP snapshot to the public version-specific Python validator on the song worker. Diagnostics retain the SDK code, document path and JSON pointer, and deferred renders retain their blocking code. The check does not invoke audio playback or write a project. [Pinned interfaces and test fixtures](../third_party/ostf-sdk/README.md)
+
 The newer-format copy editor stages section and chord velocity offsets in the same per-note edit list as individual changes. It retains the last range ID on each affected note. On save, the public SDK resolves each distinct range from the immutable score and checks the original velocity and absolute onset of each requested note per clip. Existing take and comp-output writers enforce ownership. Pending adjustments stay in the open overview, outside the audio callback.
 
 After editing, the copy writer validates the score’s lyric and voice references before replacing the destination. Standalone title edits use the embedded TypeScript validator. Edits made through the Python SDK use its matching validator on the resulting standalone or manifest-selected score. An unchanged copy preserves the original bytes.

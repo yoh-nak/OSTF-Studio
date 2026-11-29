@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "a577b5ae469e72ad587ad8d5c6058dfb273d3d08",
+  "revision": "ad6215c37573ac8a39aeb5a779c2f5d8e740e21e",
   "files": [
     {
       "upstream": "LICENSE-CODE",
@@ -30,7 +30,7 @@
     {
       "upstream": "sdk/cpp/include/ostf/ostfp_manifest_json.hpp",
       "path": "third_party/ostf-sdk/include/ostf/ostfp_manifest_json.hpp",
-      "sha256": "446b38a164c48843c4f2b341e86db855dc2122b4bd68d60feff1902ffd532bf4"
+      "sha256": "f6c7451ec9d617564de77aec3108e7b81d8da0ec433b995cfb638072071b860c"
     },
     {
       "upstream": "sdk/cpp/include/ostf/ostfp_manifest_members.hpp",
@@ -75,7 +75,7 @@
     {
       "upstream": "sdk/cpp/src/ostfp_manifest_json.cpp",
       "path": "third_party/ostf-sdk/src/ostfp_manifest_json.cpp",
-      "sha256": "95c0ef576a5579112e30b35c3f9c591033ca026384984f5b6b96729e01f445e9"
+      "sha256": "3eb39b401445b41d1b18899500c8d5f87fd91c040848da559a72dd68cb996946"
     },
     {
       "upstream": "sdk/cpp/src/ostfp_manifest_members.cpp",
@@ -116,7 +116,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "fe4bd00c226253e4e56a2d906fa79215617b7d5abaa32f2fa460589d483926b0",
+      "sha256": "e8ff4c617513b3c359274776a5e943a02779ec7dae96b40d0337b052ccfcb590",
       "sources": ["sdk/python/src/ostf_sdk", "LICENSE-CODE", "sdk/cpp/UNICODE-LICENSE"]
     },
     {
@@ -133,7 +133,7 @@
     },
     {
       "path": "third_party/ostf-sdk/score-metadata.js",
-      "sha256": "dca00fda423e94d2ab1f0afe37e05b7fdb3cca5b4ae95aad62ef9ba075fb493a",
+      "sha256": "c7bb19bf9bf701a0f6ea5eb62c158c76b6bfb7f45835183008d5492d49505b28",
       "sources": [
         "sdk/typescript/src/errors.ts",
         "sdk/typescript/src/index.ts",

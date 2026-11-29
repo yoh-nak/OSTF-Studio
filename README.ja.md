@@ -35,6 +35,10 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 新しい音源や編集ツールにはSUPER KNOBBER GUITAR、Practice Drummer、Transposeがあります。WindowsではVST3を1本ずつ追加・削除できます。[画像付き図鑑](docs/plugins/README.md) · [プラグインの追加と削除](docs/manual/README.md#plugin-manager)
 
+## 開発版で試せること
+
+5.4の楽譜または6.0候補の楽譜を開き、「楽譜の概要」から「楽曲の構成と演奏指示」を選ぶと、コードやスケール、トラックの演奏指示、主旋律と歌詞の対応、演奏計画の区間順を確認できます。準備済みの候補版セッションでは開始区間も表示します。OSTFPの「オーディオモデルを検証…」では、Python 3.11以降を使って診断内容と保留中のレンダーを確認できます。[SDKの接続状況](third_party/ostf-sdk/README.md)
+
 ## ご意見・不具合報告
 
 [![意見・要望を送る](docs/images/navigation/feedback-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml) [![不具合を報告](docs/images/navigation/bug-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml)

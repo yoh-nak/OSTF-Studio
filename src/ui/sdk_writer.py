@@ -40,6 +40,28 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
+    if request.get("operation") == "inspect-audio-model":
+        from ostf_sdk import (validate_candidate_audio_model, validate_ostfp_audio_model,
+                              validate_candidate_audio_take_groups, validate_ostfp_audio_take_groups)
+
+        validate = validate_candidate_audio_model if candidate else validate_ostfp_audio_model
+        validate_groups = validate_candidate_audio_take_groups if candidate else validate_ostfp_audio_take_groups
+        source = original.copy_bytes()
+        report = validate(source, limits)
+        groups = validate_groups(source, limits)
+        messages = []
+        for issue in report.diagnostics[:64]:
+            messages.append(f"{issue.code}  {issue.document_path}{issue.pointer}  {issue.message}"[:800])
+        for render in report.deferred_renders[:64 - len(messages)]:
+            messages.append(f"{render.render_id}  {render.document_path}{render.pointer}  {render.blocked_by.code}"[:800])
+        for issue in groups.diagnostics[:64 - len(messages)]:
+            messages.append(f"{issue.code}  {issue.document_path}{issue.pointer}  {issue.subject_id}"[:800])
+        (folder / "report.json").write_text(json.dumps({
+            "scope": report.scope, "diagnostics": len(report.diagnostics),
+            "deferred": len(report.deferred_renders), "messages": messages,
+            "production": groups.production_present, "takeIssues": len(groups.diagnostics),
+        }, ensure_ascii=False), encoding="utf-8")
+        return
     output = original
     if request["title"] is not None:
         title = request["title"]

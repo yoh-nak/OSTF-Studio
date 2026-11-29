@@ -35,6 +35,10 @@ The track and mixer displays offer Spectrum, VU and Spectrogram. The master has 
 
 To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practice Drummer or Transpose. The Windows plug-in manager lets you add or remove individual VST3s. [Illustrated catalogue](docs/plugins/en.md) · [Plug-in installation](docs/manual/en.md#add-or-remove-windows-plug-ins-individually)
 
+## In development
+
+Open a 5.4 score or a 6.0 candidate and choose **Musical context** in the score overview to inspect harmony, performance directions, vocal assignments and ordered visits. A prepared candidate session identifies its starting visit. For an OSTFP, **Check audio model…** shows diagnostics and deferred renders using Python 3.11 or later. [SDK integration](third_party/ostf-sdk/README.md)
+
 ## Feedback
 
 [![Share feedback](docs/images/navigation/feedback-en.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=feedback.yml) [![Report a bug](docs/images/navigation/bug-en.svg)](https://github.com/yoh-nak/OSTF-Studio/issues/new?template=bug.yml)

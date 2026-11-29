@@ -308,10 +308,10 @@ function keyed(items, path) {
     }
     return result;
 }
-function resolve(index, key, path) {
+function resolve(index, key, path, exactPath = false) {
     const value = typeof key === "string" ? index.get(key) : undefined;
     if (value === undefined)
-        throw new SdkError("SDK.UNRESOLVED_RESOURCE", `Missing or ambiguous Core reference at ${path}.`);
+        throw new SdkError("SDK.UNRESOLVED_RESOURCE", `Missing or ambiguous Core reference at ${path}.`, exactPath ? path : undefined);
     return value;
 }
 function ids(value, path) {
@@ -366,7 +366,7 @@ function inspectCoreVocalReferences(score, checkMidi = false) {
     const pitched = (note) => typeof note.pitch === "number" && note.pitchRole !== "fixedTrigger";
     for (const [i, row] of rows(lyrics.alignments, "/lyrics/alignments").entries()) {
         const path = `/lyrics/alignments/${i}`;
-        const voice = row.voiceId === undefined ? undefined : resolve(voices, row.voiceId, `${path}/voiceId`);
+        const voice = row.voiceId === undefined ? undefined : resolve(voices, row.voiceId, `${path}/voiceId`, true);
         for (const id of ids(row.unitIds, `${path}/unitIds`)) {
             const document = resolve(documentOfUnit, id, `${path}/unitIds`);
             if (voice && voice.documentId !== document)
@@ -390,7 +390,7 @@ function inspectCoreVocalReferences(score, checkMidi = false) {
         const used = new Set();
         for (const [i, performance] of rows(clip.vocalPerformances, `${path}/vocalPerformances`).entries()) {
             const owner = `${path}/vocalPerformances/${i}`;
-            const voice = resolve(voices, performance.voiceId, `${owner}/voiceId`);
+            const voice = resolve(voices, performance.voiceId, `${owner}/voiceId`, true);
             if (track.id !== voice.trackId || used.has(performance.voiceId))
                 malformed(`${owner}/voiceId`);
             used.add(performance.voiceId);

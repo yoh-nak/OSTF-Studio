@@ -182,5 +182,19 @@ int checkSdkTimeline(const juce::String& screenshot) {
             !juce::PNGImageFormat().writeImageToStream(pixels, output)) return 8;
     }
     window->exitModalState(0);
-    return overview->isShowing() ? 0 : 9;
+    if (!overview->isShowing()) return 9;
+    auto* context = dynamic_cast<juce::TextButton*>(overview->getCustomComponent(1));
+    if (!context || !context->onClick) return 26;
+    context->onClick();
+    auto* detailWindow = dynamic_cast<juce::DialogWindow*>(juce::Component::getCurrentlyModalComponent());
+    if (!detailWindow) return 27;
+    auto* detailView = detailWindow->getContentComponent();
+    auto* sections = dynamic_cast<juce::ComboBox*>(detailView->findChildWithID("contextSection"));
+    auto* text = dynamic_cast<juce::TextEditor*>(detailView->findChildWithID("contextText"));
+    if (!sections || !text || !text->isReadOnly() || !text->getText().contains("Am   [0, 3840)")) return 28;
+    for (int i = 0; i < sections->getNumItems(); ++i)
+        if (sections->getItemText(i) == TRANS("Melody and lyrics")) sections->setSelectedItemIndex(i, juce::sendNotificationSync);
+    if (!text->getText().contains("lite.lyrics")) return 29;
+    detailWindow->exitModalState(0);
+    return 0;
 }

@@ -12,6 +12,7 @@
 #include <juce_cryptography/juce_cryptography.h>
 #include <algorithm>
 #include <iostream>
+#include <map>
 #include <string_view>
 
 static int checkGallery(const juce::File& directory) {
@@ -1054,6 +1055,43 @@ static int checkSdkWaveExtraction(const juce::File& file) {
     }
     return 0;
 }
+// Keep member hashes consistent so the checks exercise the document semantics.
+static juce::MemoryBlock changedSdkCompanion(const juce::File& file, const juce::String& path,
+        const juce::String& before, const juce::String& after) {
+    juce::ZipFile zip(file);
+    const auto read = [&](const juce::String& name) {
+        std::unique_ptr<juce::InputStream> input(zip.createStreamForEntry(zip.getIndexOfFileName(name)));
+        return input->readEntireStreamAsString();
+    };
+    auto manifest = juce::JSON::parse(read("manifest.json"));
+    const auto original = read(path);
+    const auto changed = original.replaceFirstOccurrenceOf(before, after);
+    if (changed == original) return {};
+    const auto digest = [](const juce::String& s) { return juce::SHA256(s.toRawUTF8(), s.getNumBytesAsUTF8()).toHexString(); };
+    const auto oldHash = digest(original), newHash = digest(changed);
+    std::map<juce::String, juce::String> replacements;
+    for (auto& doc : *manifest["documents"].getArray()) {
+        const auto name = doc["path"].toString();
+        const auto source = read(name);
+        const auto content = name == path ? changed : source.replace(oldHash, newHash);
+        if (content == source) continue;
+        replacements[name] = content;
+        doc.getDynamicObject()->setProperty("sha256", digest(content));
+    }
+    replacements["manifest.json"] = juce::JSON::toString(manifest);
+    juce::ZipFile::Builder builder;
+    for (int i = 0; i < zip.getNumEntries(); ++i) {
+        const auto name = zip.getEntry(i)->filename;
+        std::unique_ptr<juce::InputStream> stream(zip.createStreamForEntry(i));
+        if (const auto it = replacements.find(name); it != replacements.end())
+            stream = std::make_unique<juce::MemoryInputStream>(it->second.toRawUTF8(), it->second.getNumBytesAsUTF8(), true);
+        builder.addEntry(std::move(stream), 0, name, {});
+    }
+    juce::MemoryOutputStream packed;
+    if (!builder.writeToStream(packed, nullptr)) return {};
+    return packed.getMemoryBlock();
+}
+
 static int checkSdkOverview(const juce::File& root) {
     ostfstudio::SdkScoreInspection overview{"stale", {42}};
     std::unique_ptr<ostfstudio::OstfpPreview> project;
@@ -1062,6 +1100,22 @@ static int checkSdkOverview(const juce::File& root) {
     const auto* original = project.get();
     const auto originalBytes = project->sourceScore;
     const auto fixtures = root.getChildFile("tests/fixtures/sdk");
+    const auto page = [](const ostfstudio::SdkScoreInspection& doc, const juce::String& name) {
+        for (const auto& item : doc.details) if (item.title == name) return item.text;
+        return juce::String{};
+    };
+    juce::FileInputStream prepared(fixtures.getChildFile("prepared-route.candidate.ostfp"));
+    const auto route = ostfstudio::inspectSdkPackage(prepared);
+    if (!page(route, "Prepared session").contains("Starting visit   visit")
+        || !page(route, "Performance plans").contains("Source ticks 480   /   Performance tick 0")
+        || !page(route, "Performance directions").contains("playingRole   solo")
+        || !page(route, "Melody and lyrics").contains("lyric-doc")) return 42;
+    auto stale = changedSdkCompanion(fixtures.getChildFile("prepared-route.candidate.ostfp"), "session.json",
+        R"("visitId":"visit")", R"("visitId":"other")");
+    juce::MemoryInputStream staleStream(stale, false);
+    const auto staleRoute = ostfstudio::inspectSdkPackage(staleStream);
+    if (!page(staleRoute, "Prepared session").contains("Could not verify the session route.")
+        || page(staleRoute, "Prepared session").contains("Starting visit") || staleRoute.scoreBytes != route.scoreBytes) return 45;
     for (const auto* name : {"02-expanded-song.ostf", "03-musical-expression.ostfp",
                              "portable-dsp.candidate.ostf", "portable-dsp.candidate.ostfp"}) {
         const auto file = fixtures.getChildFile(name);
@@ -1081,6 +1135,9 @@ static int checkSdkOverview(const juce::File& root) {
             return 2;
         }
         juce::TemporaryFile titled(juce::String(".ostf"));
+        if (!candidate && (!page(overview, "Harmony").contains("Am   [0, 3840)")
+            || !page(overview, "Melody and lyrics").contains("lite.melody")
+            || ostfstudio::sdkEffectiveScale(*overview.score, 0) != "A   [0 2 3 5 7 8 10]")) return 43;
         const auto newTitle = "edited " + juce::String::charToString(0x97f3) + " \"A\"";
         auto saved = ostfstudio::saveRetitledScore(titled.getFile(), file, overview, newTitle);
         if (saved.failed()) { std::cerr << name << " / title copy: " << saved.getErrorMessage() << '\n'; return 30; }
@@ -1134,8 +1191,16 @@ static int checkSdkOverview(const juce::File& root) {
         broken["lyrics"].getDynamicObject()->setProperty("phrases", juce::JSON::parse(
             R"([{"id":"phrase","documentId":"missing-document","text":"test"}])"));
         const auto source = juce::JSON::toString(broken);
-        const auto inspected = ostfstudio::inspectSdkScore({source.toRawUTF8(), source.getNumBytesAsUTF8()});
-        if (!inspected.score) return 39;
+        juce::MemoryInputStream invalid(source.toRawUTF8(), source.getNumBytesAsUTF8(), false);
+        const auto rejected = ostfstudio::readOstfPreview(invalid, project, &overview);
+        if (!rejected.getErrorMessage().contains("SDK.UNRESOLVED_RESOURCE") || overview.score
+            || project.get() != original || project->sourceScore != originalBytes) return 39;
+        // Exercise the independent writer guard even though File > Open now rejects the source earlier.
+        juce::MemoryBlock valid;
+        if (!fixtures.getChildFile(name).loadFileAsData(valid)) return 39;
+        auto inspected = ostfstudio::inspectSdkScore(valid);
+        const auto* bytes = reinterpret_cast<const std::uint8_t*>(source.toRawUTF8());
+        inspected.scoreBytes.assign(bytes, bytes + source.getNumBytesAsUTF8());
         const auto refusal = ostfstudio::saveRetitledScore(protectedCopy.getFile(), {}, inspected, "new title");
         if (!refusal.getErrorMessage().contains("SDK.UNRESOLVED_RESOURCE") ||
             protectedCopy.getFile().loadFileAsString() != "original destination") return 40;
@@ -1161,6 +1226,8 @@ static int checkSdkOverview(const juce::File& root) {
         return ostfstudio::readOstfPreview(stream, project, &overview).wasOk();
     };
     if (!summarize() || !overview.description.contains("1.500 s") || !overview.description.contains("Bb major  (960")) return 11;
+    if (ostfstudio::sdkEffectiveScale(*overview.score, 959) != "A   [0 2 3 5 7 8 10]"
+        || ostfstudio::sdkEffectiveScale(*overview.score, 960) != "Bb   [0 2 4 5 7 9 11]") return 47;
     if (!overview.score || ostfstudio::sdkFramePosition(*overview.score, 1920, 48000) != "72000" ||
         ostfstudio::sdkFramePosition(*overview.score, 1, 44100) != "735/32") return 13;
     timeline->setProperty("tempoChanges", juce::JSON::parse(R"([{"at":10,"bpm":120}])"));
@@ -1212,6 +1279,33 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     const auto baseline = fixtures.getChildFile("03-musical-expression.ostfp");
     juce::FileInputStream original(baseline);
     const auto protectedPackage = inspectSdkPackage(original);
+    juce::FileInputStream scoreOnly(fixtures.getChildFile("direct-clips.ostfp"));
+    juce::String noProduction;
+    if (inspectSdkAudioModel(inspectSdkPackage(scoreOnly), python, noProduction).failed()
+        || !noProduction.contains("No production document")) return 48;
+    const auto broken = changedSdkCompanion(fixtures.getChildFile("04-portable-dsp.ostfp"), "production.json", "{",
+        R"({"audioTakeGroups":[{"id":"a","channelId":"source","startTick":0,"durationTicks":960,"takes":[{"id":"t","kind":"take","audioRegionIds":["source-region"]}],"comps":[],"activeCompId":"missing"}],)");
+    juce::MemoryInputStream brokenInput(broken, false);
+    const auto brokenDoc = inspectSdkPackage(brokenInput);
+    juce::String issue;
+    const auto checked = inspectSdkAudioModel(brokenDoc, python, issue);
+    if (checked.failed() || !issue.contains("missing-active-comp") || !issue.contains("production.json/audioTakeGroups/0/activeCompId")) {
+        std::cerr << checked.getErrorMessage() << " / " << issue << "\n";
+        return 46;
+    }
+    for (const auto* name : {"04-portable-dsp.ostfp", "portable-dsp.candidate.ostfp"}) {
+        const auto file = fixtures.getChildFile(name);
+        const juce::SHA256 before(file);
+        juce::FileInputStream input(file);
+        const auto doc = inspectSdkPackage(input);
+        juce::String report;
+        const auto status = inspectSdkAudioModel(doc, python, report);
+        if (status.failed() || !report.contains(file.getFileName().contains("candidate") ? "candidate-audio-model" : "ostfp-5.4-audio-model")
+            || !report.contains("Diagnostics  0") || juce::SHA256(file) != before) {
+            std::cerr << status.getErrorMessage() << " / " << report << "\n";
+            return 44;
+        }
+    }
     juce::TemporaryFile projectCopy(juce::String(".ostfp")), scoreCopy(juce::String(".ostf"));
     const auto copy = projectCopy.getFile();
     const auto title = juce::String::fromUTF8("New ") + juce::String::charToString(0x97f3);

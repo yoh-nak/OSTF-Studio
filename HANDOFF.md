@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## SDK musical context and package audio inspection
+
+Branch `codex/sdk-musical-context` updates the product-independent SDK pin to `ad6215c37573ac8a39aeb5a779c2f5d8e740e21e`. In **File → Open**, select a 5.4 or candidate 6 score and open **Musical context**. For the prepared-route fixture, compare the first visit's source tick 480 with performance tick 0 and the session anchor on the second visit. On a package, **Check audio model…** shows model issues, deferred renders and Audio Take Group diagnostics. Configure Python under Settings if needed. The entire operation uses the immutable opened snapshot.
+
+Regression coverage includes the released song, changes of key at a note boundary, a verified candidate route, a stale starting visit, a missing saved Audio Comp, and a score-only package without Production. Run `ostf_studio_sdk_overview`, `ostf_studio_sdk_timeline` and `ostf_studio_sdk_writer` in a GUI-enabled build. When CMake did not discover Python, run `ostf_studio_ostfp_tests --sdk-writer <repo> <absolute-python>` directly. The legacy editor, authoring new Performance Plans and live distributed playback are separate. [SDK connections and remaining work](third_party/ostf-sdk/README.md)
+
+Windows x64 Release standalone and workstation VST3 builds passed. Ten targeted CTests passed, including the JUCE context page, SDK overview, 5.2 reader, external VST3 host, Scale Editor and Note Split. The Python-backed writer suite passed, including the missing-comp pointer and absent Production document. The copy-tools harness passed all 16 edit/save/reopen combinations plus its refusal checks. Verified all 22 upstream files and all three generated artifacts against the pin. macOS and package generation were not tested in this change.
+
 ## 2026-11-29 — Public Alpha 3
 
 Published [Public Alpha 3](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) on November 29 at 08:20 UTC. The tag identifies `d4fa21076647648e30f24e1f53dd28d013028a9c`. In the [release run](https://github.com/yoh-nak/OSTF-Studio/actions/runs/46240948279), Windows x64 passed all 82 CTests and Apple silicon passed all 81. Compilation took 3m52s and 4m04s respectively. Both compiler caches reported 99% hits. Both packages passed selective and full installation checks. The publication job reused those artifacts on its second attempt after the newly created draft took time to appear in the API list.

@@ -119,7 +119,8 @@ def main():
                         untouched = output.read_bytes()
                         refused = subprocess.run([studio, "--sdk-copy-tools-smoke", source, bundles, sys.executable, output],
                                                  capture_output=True, timeout=90)
-                        assert refused.returncode == 4 and b"SDK.UNRESOLVED_RESOURCE" in refused.stderr, refused.stderr
+                        # The native inspector now rejects the unresolved lyric before an edit is staged.
+                        assert refused.returncode == 6 and b"SDK.UNRESOLVED_RESOURCE" in refused.stderr, refused.stderr
                         assert output.read_bytes() == untouched
         # Either refusal must leave a pre-existing destination intact.
         output = work / "protected.ostf"

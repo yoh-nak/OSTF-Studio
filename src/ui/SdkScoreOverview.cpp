@@ -37,6 +37,115 @@ juce::String keyLabel(const ostf::OstfKeyOverview& key) {
            + " " + shortLabel(key.mode.value_or(""));
 }
 
+juce::String spelled(ostf::OstfSpelledPitchClass p) {
+    return juce::String::charToString(p.step) + juce::String::repeatedString(p.alter < 0 ? "b" : "#", std::abs(int(p.alter)));
+}
+
+juce::String pitches(const std::vector<std::uint8_t>& values) {
+    juce::StringArray result;
+    for (auto value : values) result.add(juce::String(int(value)));
+    return result.joinIntoString(" ");
+}
+
+// Bound the text handed to JUCE without limiting the underlying score or edit targets.
+class DetailPage {
+public:
+    void add(juce::String line) {
+        if (lines.size() < 256) lines.add(line.substring(0, 1024));
+        else ++omitted;
+    }
+    void finish(SdkScoreInspection& result, const juce::String& title) {
+        if (lines.isEmpty()) return;
+        if (omitted) lines.add(TRANS("Additional rows") + "  " + juce::String(omitted));
+        result.details.push_back({title, lines.joinIntoString("\n")});
+    }
+private:
+    juce::StringArray lines;
+    int omitted = 0;
+};
+
+void describeMusicalContext(SdkScoreInspection& result) {
+    const auto& score = *result.score;
+    DetailPage harmony, directions, voices, plans;
+    if (score.songScale) {
+        const auto& scale = *score.songScale;
+        harmony.add(TRANS("Song scale") + "  " + shortLabel(scale.label.value_or(scale.id)) + "   "
+                    + spelled(scale.tonic) + "  [" + pitches(scale.intervals) + "]");
+    }
+    const auto addSpans = [&](const auto& spans, const juce::String& kind) {
+        for (const auto& span : spans) {
+            auto line = kind + "  " + shortLabel(span.label.value_or(span.id)) + "   [" + juce::String(span.startTick)
+                + ", " + juce::String(span.startTick + span.durationTicks) + ") " + TRANS("Ticks");
+            if (span.root) line += "   " + spelled(*span.root);
+            if (span.bass) line += "/" + spelled(*span.bass);
+            if (span.tonic) line += "   " + spelled(*span.tonic);
+            if (!span.intervals.empty()) line += "   [" + pitches(span.intervals) + "]";
+            if (span.voicing) line += "   MIDI " + pitches(span.voicing->pitches);
+            for (const auto& target : span.targets) {
+                if (line.length() > 1000) { line += " ..."; break; }
+                line += "   " + shortLabel(target.type) + "/" + shortLabel(target.id);
+            }
+            harmony.add(line);
+        }
+    };
+    addSpans(score.chords, TRANS("Chord"));
+    addSpans(score.scales, TRANS("Scale"));
+    harmony.finish(result, TRANS("Harmony"));
+    for (const auto& track : score.tracks) {
+        if (track.directions.empty()) continue;
+        directions.add(shortLabel(track.name.empty() ? track.id : track.name));
+        for (const auto& d : track.directions) {
+            auto line = "    " + juce::String(d.startTick);
+            if (d.durationTicks) line += " + " + juce::String(*d.durationTicks);
+            line += "   " + shortLabel(d.type);
+            if (d.label) line += "   " + shortLabel(*d.label);
+            if (d.playingRole) line += "   " + shortLabel(*d.playingRole);
+            if (d.pitchRange) line += "   MIDI " + juce::String(int(d.pitchRange->lowPitch)) + " - "
+                + juce::String(int(d.pitchRange->highPitch)) + "   " + shortLabel(d.pitchRange->constraint);
+            if (d.improvisation) {
+                line += "   " + shortLabel(d.improvisation->sourceType) + " / " + shortLabel(d.improvisation->adherence);
+                if (d.improvisation->explicitTonic) line += "   " + spelled(*d.improvisation->explicitTonic)
+                    + " [" + pitches(d.improvisation->explicitIntervals) + "]";
+                for (const auto& id : d.improvisation->scaleIds) {
+                    if (line.length() > 1000) break;
+                    line += "   " + shortLabel(id);
+                }
+            }
+            if (d.phrasing) for (const auto* text : {&d.phrasing->development, &d.phrasing->contour, &d.phrasing->energyShape})
+                if (*text) line += "   " + shortLabel(**text);
+            if (d.vocalFreedom) line += "   " + shortLabel(d.vocalFreedom->voiceId) + " / "
+                + shortLabel(d.vocalFreedom->textPolicy) + " / " + shortLabel(d.vocalFreedom->melodyPolicy);
+            if (d.vendor) line += "   " + shortLabel(d.vendor->namespaceId) + "/" + shortLabel(d.vendor->name);
+            directions.add(line);
+        }
+    }
+    directions.finish(result, TRANS("Performance directions"));
+    if (score.primaryMelodyTrackId) voices.add(TRANS("Primary melody") + "   " + shortLabel(*score.primaryMelodyTrackId));
+    if (score.primaryLyricDocumentId) voices.add(TRANS("Primary lyrics") + "   " + shortLabel(*score.primaryLyricDocumentId));
+    for (const auto& track : score.specialTracks) {
+        auto line = shortLabel(track.name.empty() ? track.id : track.name) + "   " + shortLabel(track.kind);
+        for (const auto* id : {&track.documentId, &track.voiceId, &track.trackId}) if (*id) line += "   " + shortLabel(**id);
+        for (const auto* ids : {&track.memberTrackIds, &track.voiceIds}) for (const auto& id : *ids) {
+            if (line.length() > 1000) break;
+            line += "   " + shortLabel(id);
+        }
+        voices.add(line);
+    }
+    voices.finish(result, TRANS("Melody and lyrics"));
+    for (const auto& plan : score.performancePlans) {
+        plans.add(shortLabel(plan.id) + "   " + shortLabel(plan.defaultRealization));
+        for (const auto& visit : plan.visits) {
+            plans.add("    " + shortLabel(visit.id));
+            for (const auto& segment : visit.segments) plans.add("        " + TRANS("Source ticks") + " " + juce::String(segment.sourceStartTick)
+                + "   /   " + TRANS("Performance tick") + " " + juce::String(segment.performanceStartTick)
+                + "   /   " + TRANS("Duration") + " " + juce::String(segment.durationTicks));
+            for (const auto& part : visit.parts) plans.add("        " + shortLabel(part.trackId) + "   " + shortLabel(part.realization)
+                + (part.role ? "   " + shortLabel(*part.role) : juce::String{}));
+        }
+    }
+    plans.finish(result, TRANS("Performance plans"));
+}
+
 juce::String describe(const ostf::OstfScoreOverview& score) {
     juce::StringArray lines;
     auto version = "OSTF " + juce::String(score.version);
@@ -91,17 +200,25 @@ SdkScoreInspection inspectScore(const ostf::ByteSequence& bytes) {
     SdkScoreInspection result;
     result.score = std::make_shared<const ostf::OstfScoreOverview>(ostf::inspectOstfScoreOverview(bytes));
     result.description = describe(*result.score);
+    describeMusicalContext(result);
     result.scoreBytes = bytes.copyBytes();
     // Project the additional fields on the same worker that reads the score.
     const auto data = juce::JSON::parse(juce::String::fromUTF8(reinterpret_cast<const char*>(result.scoreBytes.data()),
                                                                int(result.scoreBytes.size())));
     auto harmony = std::make_unique<juce::DynamicObject>();
-    harmony->setProperty("ppq", data["ppq"]);
+    harmony->setProperty("ppq", static_cast<juce::int64>(result.score->ppq));
+    // Public Scale Editor requests carry complete authored events, including fields outside the native projection.
     harmony->setProperty("harmony", data["harmony"]);
     result.harmonyContext = juce::var(harmony.release());
     result.takeGroups = data["takeGroups"];
     return result;
 }
+}
+
+juce::String sdkEffectiveScale(const ostf::OstfScoreOverview& score, std::uint64_t tick) {
+    if (const auto key = ostf::ostfEffectiveKeyScale(score, tick))
+        return spelled(key->tonic) + "   [" + pitches(key->intervals) + "]";
+    return {};
 }
 
 juce::String sdkScoreTitle(const SdkScoreInspection& inspection) {
@@ -162,6 +279,18 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
     const auto verified = ostf::prepareOstfpReadOnlyScore(archive, limits.manifestBytes, limits.memberBytes);
     auto inspection = inspectScore(verified.score);
     const auto manifest = ostf::decodeOstfpManifestJson(archive.readMember("manifest.json", limits.manifestBytes));
+    if (verified.family == ostf::OstfpVersionFamily::candidate60 &&
+        std::any_of(manifest.documents.begin(), manifest.documents.end(), [](const auto& doc) { return doc.role == "distributedSession"; })) {
+        juce::String anchor;
+        try {
+            if (const auto route = ostf::inspectCandidatePreparedSessionRoute(archive, limits.manifestBytes, limits.memberBytes))
+                anchor = TRANS("Performance plan") + "   " + shortLabel(route->plan.id) + "\n" + TRANS("Starting visit")
+                    + "   " + shortLabel(route->plan.visits.at(route->anchorIndex).id);
+        } catch (const ostf::ByteError& error) {
+            anchor = TRANS("Could not verify the session route.") + "   " + juce::String(error.what());
+        }
+        if (anchor.isNotEmpty()) inspection.details.push_back({TRANS("Prepared session"), anchor});
+    }
     std::multimap<std::string, const ostf::OstfpResourceBinding*> bindings;
     for (const auto& binding : manifest.bindings) bindings.emplace(binding.assetId, &binding);
     const auto snapshot = std::make_shared<const ostf::OstfpStoredZipInspection>(std::move(archive));
@@ -258,23 +387,10 @@ function editScoreTitle(text, version, title, budget, keepTitle) {
     return saveInspectedScore(destination, {begin, begin + text.getNumBytesAsUTF8()});
 }
 
-juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
-        const SdkScoreInspection& inspected, const juce::String& title, const std::vector<SdkVelocityEdit>& velocities,
-        bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals) {
-    const bool hasEdits = !velocities.empty() || !proposals.empty();
-    if (!savePackage && !hasEdits) return saveRetitledScore(destination, original, inspected, title);
-    if (auto status = checkCopyDestination(destination, original); status.failed()) return status;
-    const auto extension = savePackage ? "ostfp" : "ostf";
-    if (!destination.hasFileExtension(extension))
-        return juce::Result::fail(TRANS("Choose a .") + juce::String(extension) + TRANS(" filename"));
-    if (!inspected.score || (savePackage && !inspected.package)) return juce::Result::fail("SDK.INVALID_STRUCTURE");
-    const auto sameTitle = title == sdkScoreTitle(inspected);
-    if (savePackage && sameTitle && !hasEdits)
-        return writeExtractedFile(destination, inspected.package->original.copyBytes());
-
+static juce::Result runSdkWorker(const SdkScoreInspection& inspected, const juce::File& python,
+        bool savePackage, const juce::var& request, AnalysisWorkspace& workspace) {
     const auto needPython = TRANS("Select Python 3.11 or later in Settings > SDK writer Python.");
     if (!python.existsAsFile()) return juce::Result::fail(needPython);
-    AnalysisWorkspace workspace;
     const auto& dir = workspace.dir;
     if (auto result = dir.createDirectory(); result.failed()) return result;
 #if ! JUCE_WINDOWS
@@ -290,6 +406,64 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
         || !dir.getChildFile("sdk.zip").replaceWithData(WriterSdkData::writersdk_zip, WriterSdkData::writersdk_zipSize)
         || !script.replaceWithData(WriterSdkData::sdk_writer_py, WriterSdkData::sdk_writer_pySize))
         return juce::Result::fail(TRANS("Could not prepare the SDK writer."));
+    if (!dir.getChildFile("request.json").replaceWithText(juce::JSON::toString(request)))
+        return juce::Result::fail(TRANS("Could not prepare the SDK writer."));
+    juce::ChildProcess worker;
+    if (!worker.start({python.getFullPathName(), "-I", "-S", "-X", "utf8", script.getFullPathName()}))
+        return juce::Result::fail(needPython);
+    if (!worker.waitForProcessToFinish(120000)) {
+        worker.kill();
+        worker.waitForProcessToFinish(2000);
+        return juce::Result::fail(TRANS("The SDK writer timed out."));
+    }
+    const auto diagnostic = worker.readAllProcessOutput().trim().substring(0, 750);
+    if (worker.getExitCode() != 0) return juce::Result::fail(diagnostic.isEmpty() ? needPython : diagnostic);
+    return juce::Result::ok();
+}
+
+juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juce::File& python, juce::String& report) {
+    report.clear();
+    if (!inspected.score || !inspected.package) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "inspect-audio-model");
+    request->setProperty("package", true);
+    request->setProperty("version", juce::String(inspected.score->version));
+    AnalysisWorkspace workspace;
+    auto result = runSdkWorker(inspected, python, true, juce::var(request.release()), workspace);
+    if (result.failed()) return result;
+    const auto output = workspace.dir.getChildFile("report.json");
+    if (output.getSize() <= 0 || output.getSize() > 256 * 1024) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    const auto data = juce::JSON::parse(output);
+    if (!data["scope"].isString() || !data["messages"].isArray() || !data["diagnostics"].isInt()
+        || !data["deferred"].isInt() || !data["takeIssues"].isInt() || !data["production"].isBool())
+        return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    juce::StringArray lines;
+    lines.add(data["scope"].toString());
+    lines.add(TRANS("Diagnostics") + "  " + data["diagnostics"].toString() + "    "
+        + TRANS("Deferred renders") + "  " + data["deferred"].toString());
+    lines.add(bool(data["production"]) ? TRANS("Audio take and comp diagnostics") + "  " + data["takeIssues"].toString()
+                                       : TRANS("No production document in this package."));
+    for (const auto& message : *data["messages"].getArray()) lines.add(message.toString());
+    const auto omitted = int(data["diagnostics"]) + int(data["deferred"]) + int(data["takeIssues"]) - data["messages"].getArray()->size();
+    if (omitted > 0) lines.add(TRANS("Additional rows") + "  " + juce::String(omitted));
+    report = lines.joinIntoString("\n");
+    return juce::Result::ok();
+}
+
+juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
+        const SdkScoreInspection& inspected, const juce::String& title, const std::vector<SdkVelocityEdit>& velocities,
+        bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals) {
+    const bool hasEdits = !velocities.empty() || !proposals.empty();
+    if (!savePackage && !hasEdits) return saveRetitledScore(destination, original, inspected, title);
+    if (auto status = checkCopyDestination(destination, original); status.failed()) return status;
+    const auto extension = savePackage ? "ostfp" : "ostf";
+    if (!destination.hasFileExtension(extension))
+        return juce::Result::fail(TRANS("Choose a .") + juce::String(extension) + TRANS(" filename"));
+    if (!inspected.score || (savePackage && !inspected.package)) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    const auto sameTitle = title == sdkScoreTitle(inspected);
+    if (savePackage && sameTitle && !hasEdits)
+        return writeExtractedFile(destination, inspected.package->original.copyBytes());
+
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("package", savePackage);
     request->setProperty("version", juce::String(inspected.score->version));
@@ -329,19 +503,10 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
         tools.add(juce::var(row.release()));
     }
     request->setProperty("proposals", tools);
-    if (!dir.getChildFile("request.json").replaceWithText(juce::JSON::toString(juce::var(request.release()))))
-        return juce::Result::fail(TRANS("Could not prepare the SDK writer."));
-    juce::ChildProcess worker;
-    if (!worker.start({python.getFullPathName(), "-I", "-S", "-X", "utf8", script.getFullPathName()}))
-        return juce::Result::fail(needPython);
-    if (!worker.waitForProcessToFinish(120000)) {
-        worker.kill();
-        worker.waitForProcessToFinish(2000);
-        return juce::Result::fail(TRANS("The SDK writer timed out."));
-    }
-    const auto diagnostic = worker.readAllProcessOutput().trim().substring(0, 750);
-    if (worker.getExitCode() != 0) return juce::Result::fail(diagnostic.isEmpty() ? needPython : diagnostic);
-    const auto output = dir.getChildFile("output");
+    AnalysisWorkspace workspace;
+    const auto run = runSdkWorker(inspected, python, savePackage, juce::var(request.release()), workspace);
+    if (run.failed()) return run;
+    const auto output = workspace.dir.getChildFile("output");
     const auto size = output.getSize();
     if (size <= 0 || size > static_cast<juce::int64>(savePackage ? limits.archiveBytes : 4 * mib))
         return juce::Result::fail("SDK.RESOURCE_LIMIT");
