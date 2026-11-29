@@ -26,6 +26,23 @@ public:
         details_.setScrollbarsShown(true);
         details_.setSize(520, 200);
         addCustomComponent(&details_);
+        if (!project_) {
+            decisions_.setSize(520, 28);
+            decisions_.addAndMakeVisible(approve_);
+            decisions_.addAndMakeVisible(discard_);
+            approve_.setBounds(0, 0, 175, 26);
+            discard_.setBounds(182, 0, 175, 26);
+            approve_.onClick = [this] { run("approve-proposal", inputs_); };
+            discard_.onClick = [this] {
+                juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS("Discard this proposal?"),
+                    TRANS("Discarding is permanent for this proposal on this computer."),
+                    TRANS("Discard locally"), TRANS("Cancel"), this,
+                    juce::ModalCallbackFunction::create([self = juce::Component::SafePointer(this)](int answer) {
+                        if (answer && self) self->run("discard-proposal", {});
+                    }));
+            };
+            addCustomComponent(&decisions_);
+        }
         addButton(project_ ? TRANS("Choose edited project...") : TRANS("Verify against two projects..."), 1);
         addButton(project_ ? TRANS("Save proposal...") : TRANS("Save verified project copy..."), 2);
         addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
@@ -41,6 +58,11 @@ private:
         getButton(0)->setEnabled(!busy && (project_ || inspected_));
         getButton(1)->setEnabled(!busy && prepared_ != nullptr);
         if (project_) getComboBoxComponent("intent")->setEnabled(!busy);
+        else {
+            const bool canDecide = !busy && inspected_ && review_ != "discarded" && review_ != "unavailable";
+            approve_.setEnabled(canDecide && prepared_ != nullptr && review_ != "ready");
+            discard_.setEnabled(canDecide);
+        }
     }
     void choose(juce::String title, juce::String filter, std::function<void(juce::File)> next) {
         chooser_ = std::make_unique<juce::FileChooser>(title, source_.getParentDirectory(), filter);
@@ -75,20 +97,31 @@ private:
         schedule_([self = juce::Component::SafePointer(this), project = project_, record = record_,
                    python = python_, action, files] {
             auto result = std::make_shared<SdkExchangeFile>();
-            auto status = prepareSdkExchange(project.get(), record, python, action, {}, 0, 0, files, *result);
+            const auto database = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                .getChildFile("OSTF Studio").getChildFile("proposal-review.sqlite3");
+            auto status = prepareSdkExchange(project.get(), record, python, action, {}, 0, 0, files, *result, false, database);
             juce::MessageManager::callAsync([self, status, result, action, files] {
                 if (!self) return;
                 if (status.failed()) self->setMessage(status.getErrorMessage());
                 else {
                     self->inspected_ = true;
                     self->inputs_ = files;
+                    self->review_ = result->report["review"].toString();
                     self->display(result->report);
                     if (action == "inspect-proposal")
                         self->setMessage(TRANS("Declared changes. Select both projects to verify their contents."));
-                    else {
+                    else if (action != "discard-proposal") {
                         self->prepared_ = result;
                         self->setMessage(TRANS("The SDK verified the change against both projects."));
                     }
+                    if (self->review_ == "ready") self->setMessage(TRANS("Approved locally."));
+                    else if (self->review_ == "unavailable")
+                        self->setMessage(TRANS("Local review unavailable.") + " " + result->report["reviewError"].toString());
+                    else if (self->review_ == "discarded") self->setMessage(TRANS("Discarded on this computer."));
+                    else if (self->review_ == "awaiting-host")
+                        self->setMessage(action == "verify-proposal"
+                            ? TRANS("Files rechecked. You can approve this proposal again.")
+                            : TRANS("Previously approved here. Verify both projects again to renew approval."));
                 }
                 self->setBusy(false);
                 if (auto opened = std::move(self->opened_)) opened(status.wasOk());
@@ -145,6 +178,9 @@ private:
     Schedule schedule_;
     std::function<void(bool)> opened_;
     juce::TextEditor details_;
+    juce::Component decisions_;
+    juce::TextButton approve_ {TRANS("Approve locally")}, discard_ {TRANS("Discard locally")};
+    juce::String review_;
     juce::Array<juce::File> inputs_;
     std::shared_ptr<SdkExchangeFile> prepared_;
     std::unique_ptr<juce::FileChooser> chooser_;

@@ -1,6 +1,7 @@
 """Exercise sender and recipient through the native Studio exchange worker."""
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
 import sys
@@ -25,6 +26,16 @@ def exchange(source, action, dest, *files, error=None):
     else:
         assert result.returncode == 0, result.stderr
         return dest.read_bytes()
+
+
+def review(source, database, action, *files, error=None):
+    result = subprocess.run([host, "--sdk-review-exchange", source, sys.executable, action, source,
+                             database, "0", "0", *files], capture_output=True, timeout=150)
+    if error:
+        assert result.returncode != 0 and error in result.stderr, result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
+        return result.stdout.decode().strip()
 
 
 with TemporaryDirectory() as directory:
@@ -60,6 +71,43 @@ with TemporaryDirectory() as directory:
     payload = json.loads(exchange(base, "propose-intent", custom, edited, intent_file))["payload"]["proposal"]["value"]
     assert payload["description"] == intent["description"] and payload["documents"][0]["protectedPointers"] == ["/tracks"]
     assert exchange(custom, "verify-proposal", output, base, edited) == edit_bytes
+    database = folder / "local-settings" / "review.sqlite3"
+    assert review(custom, database, "inspect-proposal") == "unreviewed"
+    assert review(custom, database, "verify-proposal", base, edited) == "unreviewed"
+    review(custom, database, "approve-proposal", edited, base, error=b"baseInventory")
+    assert not database.parent.exists()
+    assert review(custom, database, "approve-proposal", base, edited) == "ready"
+    # Each invocation opens a fresh host and worker, just as reopening Studio does.
+    assert review(custom, database, "inspect-proposal") == "awaiting-host"
+    review(custom, database, "approve-proposal", base, base, error=b"resultInventory")
+    assert review(custom, database, "approve-proposal", base, edited) == "ready"
+    conflict = folder / "conflicting.json"
+    intent["description"] = "Another proposal using the retained identifiers"
+    intent_file.write_text(json.dumps(intent))
+    exchange(base, "propose-intent", conflict, edited, intent_file)
+    review(conflict, database, "discard-proposal", error=b"SDK.IDEMPOTENCY_CONFLICT")
+    # A different transaction cannot acquire the retained idempotency key either.
+    intent["transactionId"] = "other-transaction"
+    intent_file.write_text(json.dumps(intent))
+    exchange(base, "propose-intent", conflict, edited, intent_file)
+    review(conflict, database, "approve-proposal", base, edited, error=b"SDK.IDEMPOTENCY_CONFLICT")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        approve = pool.submit(review, custom, database, "approve-proposal", base, edited)
+        discard = pool.submit(review, custom, database, "discard-proposal")
+        assert approve.result() in ("ready", "discarded")
+        assert discard.result() == "discarded"
+    assert review(custom, database, "inspect-proposal") == "discarded"
+    assert review(custom, database, "approve-proposal", base, edited) == "discarded"
+    assert review(custom, database, "discard-proposal") == "discarded"
+    assert review(authored, database, "inspect-proposal") == "unreviewed"
+    assert review(authored, database, "discard-proposal") == "discarded"
+    assert review(custom, folder / "another-user.sqlite3", "inspect-proposal") == "unreviewed"
+    damaged_db = folder / "damaged.sqlite3"
+    damaged_db.write_bytes(b"not a checkpoint database")
+    assert review(custom, damaged_db, "inspect-proposal") == "unavailable"
+    assert review(custom, damaged_db, "verify-proposal", base, edited) == "unavailable"
+    review(custom, damaged_db, "approve-proposal", base, edited, error=b"database")
+    assert damaged_db.read_bytes() == b"not a checkpoint database"
     intent["documents"][0]["allowedPointers"] = ["/timeline"]
     intent_file.write_text(json.dumps(intent))
     exchange(base, "propose-intent", authored, edited, intent_file, error=b"SDK.INVALID_STRUCTURE")
@@ -82,4 +130,4 @@ with TemporaryDirectory() as directory:
             result = subprocess.run([studio, "--startup-smoke", file],
                                     env=dict(os.environ, OSTF_SDK_PYTHON=sys.executable), timeout=150)
             assert result.returncode == expected, (file, result.returncode)
-print("Verified SDK proposal authoring, scoped review, exact result copies and refused changes.")
+print("Verified proposal authoring, scoped copies, local approval, restart, conflicts and terminal discard.")

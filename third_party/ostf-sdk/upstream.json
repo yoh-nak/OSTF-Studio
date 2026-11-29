@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "ab3ec815a6201c764da9194e00a287dff4fb59e2",
+  "revision": "7aac15d11471654845186ab3830cb9fe0d4028d7",
   "files": [
     {
       "upstream": "sdk/fixtures/musical-snapshot-projection.json",
@@ -131,7 +131,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "4e39633d1813847caa198e512065477891a65d1f5512f14e5b3603c9dd718615",
+      "sha256": "12dec24b39d0718d42d84d3be5cff7952f2c95c80e5cf0b5bfe0b3e2cf39ea49",
       "sources": ["sdk/python/src/ostf_sdk", "LICENSE-CODE", "sdk/cpp/UNICODE-LICENSE"]
     },
     {

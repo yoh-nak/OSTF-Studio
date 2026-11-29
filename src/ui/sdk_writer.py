@@ -75,16 +75,27 @@ def midi_take_diagnostics(core, candidate):
     return validate(core, len(core), 100000).diagnostics
 
 
+def open_review_source(source, limits, packaged, candidate):
+    from ostf_sdk import OstfpInspection, open_project
+
+    opened = open_project(source, limits)
+    if isinstance(opened, OstfpInspection) != packaged:
+        raise ValueError("The reviewed file type has changed.")
+    score = opened.score if packaged else opened
+    if score.version != ("6.0.0" if candidate else "5.4.0"):
+        raise ValueError("The reviewed score edition has changed.")
+    return opened
+
+
 def score_checks(source, candidate, package_limits=None):
-    from ostf_sdk import (SdkError, inspect_ostfp, inspect_native_ostfp_candidate,
+    from ostf_sdk import (SdkError,
                           inspect_core_migration_source, inspect_ostfp_migration_source, plan_native_ostfp_migration)
 
     checks = {}
     try:
         core = source
         if package_limits is not None:
-            inspect = inspect_native_ostfp_candidate if candidate else inspect_ostfp
-            core = inspect(source, package_limits).score.original.copy_bytes()
+            core = open_review_source(source, package_limits, True, candidate).score.original.copy_bytes()
         issues = midi_take_diagnostics(core, candidate)
         checks["midiTakes"] = {"count": len(issues), "rows": [{"code": row.code, "pointer": row.pointer} for row in issues[:64]]}
     except SdkError as exc:
@@ -323,9 +334,52 @@ def project_history(folder, source, limits, request):
     (folder / "report.json").write_text(json.dumps(identity.as_dict()), encoding="utf-8")
 
 
+def local_proposal_review(path, action, proposal, evidence):
+    from ostf_sdk import EfficientTransactionStore, SqliteEfficientCheckpointStorage
+
+    # All decisions by this OS user share one host-assigned namespace. The
+    # envelope cannot select the database, namespace, or retention budget.
+    namespace, max_records, max_bytes = "ostf-studio/local-proposal-review/v1", 8192, 8 << 20
+    deciding = action in ("approve-proposal", "discard-proposal")
+    if not path or (not deciding and not Path(path).exists()):
+        if deciding:
+            raise ValueError("Local proposal storage is unavailable.")
+        return "unreviewed"
+    if deciding:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+    storage = SqliteEfficientCheckpointStorage(path, max_bytes)
+    try:
+        for _ in range(3):
+            previous = storage.read(namespace)
+            store = (EfficientTransactionStore.restore(previous.bytes.copy_bytes(), max_bytes, max_records, namespace)
+                     if previous else EfficientTransactionStore(max_records, namespace))
+            if not deciding and not any(row.transaction_id == proposal.transaction_id for row in store.snapshots()):
+                return "unreviewed"
+            row = store.retain(proposal, evidence)
+            if not deciding or row.phase == "discarded":
+                return row.phase
+            if action == "approve-proposal":
+                store.refresh(row.transaction_id, evidence)
+                row = store.accept(row.transaction_id, proposal.proposal_identity)
+            else:
+                row = store.end(row.transaction_id, proposal.proposal_identity, "discarded", "Discarded by local reviewer.")
+            checkpoint = store.checkpoint(max_bytes)
+            # The adapter stores opaque bytes. This namespace holds only an SDK
+            # transaction checkpoint; it never represents an applied commit.
+            written = storage.replace(namespace, previous.revision if previous else None, checkpoint)
+            if written.state == "saved":
+                return row.phase
+            if written.state != "conflict":
+                break
+        raise ValueError("The local review changed. Reopen the proposal to read its latest decision.")
+    finally:
+        storage.close()
+
+
 def project_proposal(folder, original, limits, options):
+    import sqlite3
     from uuid import uuid4
-    from ostf_sdk import (check_efficient_proposal_resources, inspect_efficient_proposal,
+    from ostf_sdk import (SdkError, check_efficient_proposal_resources, inspect_efficient_proposal,
                           make_efficient_proposal, make_musical_snapshot_inventory, project_ostfp_musical_snapshot)
 
     action = options["action"]
@@ -339,7 +393,7 @@ def project_proposal(folder, original, limits, options):
         return (folder / f"message-{index}").read_bytes()
 
     proposal_limit, inventory_limit, message_limit = 1 << 20, 1 << 20, 2 << 20
-    titles = None
+    titles = review = review_error = None
     if action in ("propose-title", "propose-intent"):
         base, edited = archive(original.copy_bytes()), archive(attachment(0))
         if action == "propose-title":
@@ -362,7 +416,7 @@ def project_proposal(folder, original, limits, options):
         message = original.copy_bytes()
         proposal = inspect_efficient_proposal(message, message_limit, proposal_limit, inventory_limit)
         output = proposal.original
-        if action == "verify-proposal":
+        if action in ("verify-proposal", "approve-proposal"):
             payload = json.loads(proposal.proposal_bytes.copy_bytes())
             inventories, blobs, titles = [], {}, []
             for index, key in enumerate(("baseInventory", "resultInventory")):
@@ -380,10 +434,19 @@ def project_proposal(folder, original, limits, options):
             if evidence.state != "local-checks-passed" or any(state != "checked" for _, state in evidence.document_scopes):
                 raise ValueError("The proposal's resources or document scopes could not be verified.")
             output = snapshot.original
+        else:
+            evidence = check_efficient_proposal_resources(message, message_limit, proposal_limit, inventory_limit,
+                                                         [], {}, limits)
+        try:
+            review = local_proposal_review(options.get("reviewDatabase"), action, proposal, evidence)
+        except (OSError, sqlite3.Error, SdkError) as exc:
+            if action in ("approve-proposal", "discard-proposal"):
+                raise
+            review, review_error = "unavailable", str(exc)[:350]
     payload = json.loads(proposal.proposal_bytes.copy_bytes())
     report = {"id": proposal.proposal_id, "description": payload.get("description", ""),
               "documents": payload["documents"], "assets": payload["assets"], "titles": titles,
-              "output": output.identify().as_dict()}
+              "review": review, "reviewError": review_error, "output": output.identify().as_dict()}
     (folder / "output").write_bytes(output.copy_bytes())
     (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
 
@@ -485,7 +548,7 @@ def main():
         raise ValueError("Python 3.11+ required")
     sys.path.insert(0, str(folder / "sdk.zip"))
     from ostf_sdk import (ByteSequence, DraftClipVelocityEdit, DraftVelocityChange, OstfpLimits,
-                          inspect_native_ostfp_candidate, inspect_ostfp, resolve_draft_core_comp_output_notes,
+                          resolve_draft_core_comp_output_notes,
                           validate_core_vocal_references,
                           replace_candidate_core_title, replace_candidate_score_title, replace_core_title,
                           replace_ostfp_score_title, write_draft_core_velocity_batch, write_ostfp_velocity_batch,
@@ -498,7 +561,8 @@ def main():
     budget = limits.max_archive_bytes if packaged else 4 << 20
     original = ByteSequence.capture((folder / "input").read_bytes(), budget)
     if request.get("operation") == "project-exchange":
-        if request["action"] in ("propose-title", "propose-intent", "inspect-proposal", "verify-proposal"):
+        if request["action"] in ("propose-title", "propose-intent", "inspect-proposal", "verify-proposal",
+                                "approve-proposal", "discard-proposal"):
             project_proposal(folder, original, limits, request)
             return
         project_exchange(folder, original, packaged, limits, request)
@@ -541,8 +605,7 @@ def main():
     if request.get("operation") == "inspect-audio-visit":
         if not packaged:
             raise ValueError("Visit inspection requires a project.")
-        inspect = inspect_native_ostfp_candidate if candidate else inspect_ostfp
-        package = inspect(original.copy_bytes(), limits)
+        package = open_review_source(original.copy_bytes(), limits, True, candidate)
         position = request.get("tick", "")
         info = {}
         if position:
@@ -600,7 +663,7 @@ def main():
         want_groups = request.get("includeGroups") and not groups.diagnostics
         if groups.production_present:
             try:
-                package = (inspect_native_ostfp_candidate if candidate else inspect_ostfp)(source, limits)
+                package = open_review_source(source, limits, True, candidate)
                 if not candidate and package.stored_renderers is not None:
                     rows = package.stored_renderers.alternatives
                     alternatives = {"count": len(rows), "rows": [
@@ -647,11 +710,8 @@ def main():
     owners = {}
     ranges = {}
     if request["velocities"]:
-        if packaged:
-            inspect = inspect_native_ostfp_candidate if candidate else inspect_ostfp
-            core = inspect(original.copy_bytes(), limits).score.original.copy_bytes()
-        else:
-            core = original.copy_bytes()
+        opened = open_review_source(original.copy_bytes(), limits, packaged, candidate)
+        core = (opened.score if packaged else opened).original.copy_bytes()
         score = json.loads(core)
         for group in score.get("takeGroups", []):
             for field, clips in (("takes", "clipIds"), ("comps", "outputClipIds")):
@@ -720,11 +780,8 @@ def main():
         else:
             output = core_writer(output.copy_bytes(), output.identify(), budget, *args).output
     data = output.copy_bytes()
-    if packaged:
-        inspect = inspect_native_ostfp_candidate if candidate else inspect_ostfp
-        core = inspect(data, limits).score.original.copy_bytes()
-    else:
-        core = data
+    opened = open_review_source(data, limits, packaged, candidate)
+    core = (opened.score if packaged else opened).original.copy_bytes()
     validate_core_vocal_references(core, len(core))
     if target := request.get("copyVersion"):
         if packaged:

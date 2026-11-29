@@ -9,7 +9,8 @@ struct SdkExchangeFile {
 };
 juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::MemoryBlock& inventory,
     const juce::File& python, juce::String action, juce::String member, int offset, int length,
-    const juce::Array<juce::File>& messages, SdkExchangeFile&, bool musicalSnapshot = false);
+    const juce::Array<juce::File>& messages, SdkExchangeFile&, bool musicalSnapshot = false,
+    const juce::File& reviewDatabase = {});
 juce::Result saveSdkExchange(const SdkExchangeFile&, const juce::File& destination,
     const juce::File& source, const juce::Array<juce::File>& messages);
 }

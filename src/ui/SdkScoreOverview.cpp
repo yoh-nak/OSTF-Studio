@@ -462,13 +462,15 @@ static juce::Result runSdkWorker(const SdkScoreInspection& inspected, const juce
 
 juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::MemoryBlock& inventory,
         const juce::File& python, juce::String action, juce::String member, int offset, int length,
-        const juce::Array<juce::File>& messages, SdkExchangeFile& result, bool musicalSnapshot) {
+        const juce::Array<juce::File>& messages, SdkExchangeFile& result, bool musicalSnapshot,
+        const juce::File& reviewDatabase) {
     if (project && (!project->package || isSdkCandidateScore(*project))) return juce::Result::fail("SDK.UNSUPPORTED_VERSION");
     if (!project && inventory.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     const bool author = action == "propose-title" || action == "propose-intent";
-    const bool review = action == "verify-proposal" || action == "inspect-proposal";
+    const bool verifyProjects = action == "verify-proposal" || action == "approve-proposal";
+    const bool review = verifyProjects || action == "inspect-proposal" || action == "discard-proposal";
     if ((author && (!project || messages.size() != (action == "propose-title" ? 1 : 2)))
-        || (review && (project || messages.size() != (action == "verify-proposal" ? 2 : 0))))
+        || (review && (project || messages.size() != (verifyProjects ? 2 : 0))))
         return juce::Result::fail("SDK.INVALID_ARGUMENT");
     if (review && inventory.getSize() > 2 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     auto request = std::make_unique<juce::DynamicObject>();
@@ -480,11 +482,13 @@ juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::M
     request->setProperty("offset", offset);
     request->setProperty("length", length);
     request->setProperty("messageCount", messages.size());
+    if (review && reviewDatabase != juce::File{})
+        request->setProperty("reviewDatabase", reviewDatabase.getFullPathName());
     const juce::var command(request.release());
     AnalysisWorkspace workspace;
     const auto run = project ? runSdkWorker(project->package->original.copyBytes(), python, command, workspace, messages, author ? 1 : 0)
         : runSdkWorker({static_cast<const std::uint8_t*>(inventory.getData()), inventory.getSize()}, python, command, workspace, messages,
-                       action == "verify-proposal" ? 2 : 0);
+                       verifyProjects ? 2 : 0);
     if (run.failed()) return run;
     SdkExchangeFile verified;
     verified.report = juce::JSON::parse(workspace.dir.getChildFile("report.json"));
