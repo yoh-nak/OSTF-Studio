@@ -28,6 +28,7 @@ public:
     explicit PublicToolProbe(Steinberg::FUnknown& provider) : provider_(provider) {}
     std::string declaration;
     bool unexpectedQuery = false;
+    bool legacyOnly = false;
     Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID iid, void** out) override {
         using namespace ostf::tools::vst3_draft;
         if (!out) return Steinberg::kInvalidArgument;
@@ -37,10 +38,12 @@ public:
             addRef();
             return Steinberg::kResultOk;
         }
-        if (std::memcmp(iid, discovery_iid, sizeof(discovery_iid)) == 0 ||
+        if (!std::memcmp(iid, tool_proposal_iid, sizeof(tool_proposal_iid)))
+            return legacyOnly ? Steinberg::kNoInterface : provider_.queryInterface(iid, out);
+        if (std::memcmp(iid, discovery_iid, sizeof(discovery_iid)) == 0 || (legacyOnly && (
             std::memcmp(iid, velocity_proposal_iid, sizeof(velocity_proposal_iid)) == 0 ||
             std::memcmp(iid, scale_proposal_iid, sizeof(scale_proposal_iid)) == 0 ||
-            std::memcmp(iid, note_split_proposal_iid, sizeof(note_split_proposal_iid)) == 0)
+            std::memcmp(iid, note_split_proposal_iid, sizeof(note_split_proposal_iid)) == 0)))
             return provider_.queryInterface(iid, out);
         unexpectedQuery = true;
         return Steinberg::kNoInterface;
@@ -785,7 +788,9 @@ private:
         bool loaded = false;
         const auto browserType = plugin.getPluginDescription();
         studio.withSdkTool(MainComponent::globalToolOwner, &browserType, [&](auto& selected) {
-            loaded = sdktool::supports(selected, "edit-scale", "harmony-range");
+            std::string description;
+            loaded = ostf::tools::vst3_draft::readToolDescription(selected, description) == Steinberg::kResultOk
+                && sdktool::negotiate(description, "edit-scale", "harmony-range", {"edit-transaction"});
         });
         if (!loaded) return false;
         PublicToolProbe independent(*component);
@@ -794,6 +799,12 @@ private:
         const auto read = scaleproposal::read(independent, score, range, revision, wire, rows);
         if (independent.unexpectedQuery) return false;
         if (read.failed()) { std::cerr << read.getErrorMessage() << '\n'; return false; }
+        PublicToolProbe legacy(*component);
+        legacy.legacyOnly = true;
+        std::string legacyWire;
+        juce::Array<juce::var> legacyRows;
+        if (scaleproposal::read(legacy, score, range, revision, legacyWire, legacyRows).failed()
+            || legacy.unexpectedQuery || legacyWire != wire) return false;
         if (rows.size() != 2 || int(rows[0]["start"]) != 480 || int(rows[0]["duration"]) != 240 ||
             int(rows[1]["start"]) != 960 || int(rows[1]["duration"]) != 480 || rows[0]["tonic"]["step"] != "G") return false;
         auto outside = rows[1].clone();

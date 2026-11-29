@@ -184,7 +184,7 @@ if (OSTF_STUDIO_BUILD_GUI)
 
     set(ostf_sdk_dir "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ostf-sdk")
     juce_add_binary_data(OSTFToolSdkData HEADER_NAME ToolSdkData.h NAMESPACE ToolSdkData
-        SOURCES "${ostf_sdk_dir}/tool-proposals.js")
+        SOURCES "${ostf_sdk_dir}/tool-proposals.js" "${ostf_sdk_dir}/score-metadata.js")
     add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkTimelineView.cpp
         src/ui/SdkToolProposals.cpp "${JUCE_MODULES_DIR}/juce_javascript/juce_javascript.cpp"
         ${ostf_sdk_dir}/src/ostfp_deflate_zlib.cpp ${ostf_sdk_dir}/src/ostfp_manifest_json.cpp

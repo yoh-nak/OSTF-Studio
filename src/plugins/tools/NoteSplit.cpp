@@ -1,5 +1,6 @@
 #include "SelectionToolProcessor.h"
 #include "NoteSplitPlan.h"
+#include "SharedToolProposal.h"
 #include "SectionToolPanel.h"
 #include "ToolTabs.h"
 #include "../StudioPluginEditor.h"
@@ -31,7 +32,7 @@ juce::String encodeSplitProposal(const SplitPlan& plan) {
 
 namespace draft = ostf::tools::vst3_draft;
 
-class PublicNoteSplit final : public draft::IToolDiscovery, public draft::INoteSplitProposal {
+class PublicNoteSplit final : public draft::IToolDiscovery, public draft::INoteSplitProposal, public draft::IToolProposal {
 public:
     explicit PublicNoteSplit(std::shared_ptr<const SectionSettings> settings) : saved(std::move(settings)) {}
 
@@ -41,6 +42,8 @@ public:
         *out = nullptr;
         if (!std::memcmp(iid, draft::discovery_iid, 16) || !std::memcmp(iid, FUnknown_iid, 16))
             *out = static_cast<draft::IToolDiscovery*>(this);
+        else if (!std::memcmp(iid, draft::tool_proposal_iid, 16))
+            *out = static_cast<draft::IToolProposal*>(this);
         else if (!std::memcmp(iid, draft::note_split_proposal_iid, 16))
             *out = static_cast<draft::INoteSplitProposal*>(this);
         else return kNoInterface;
@@ -55,6 +58,11 @@ public:
     }
     Steinberg::tresult PLUGIN_API getToolDescription(char* out, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
         return draft::writeToolDescription(R"({"revisions":[1],"operations":[{"operation":"split-notes","target":"note-selection","requiredHostFeatures":["edit-transaction"]}]})", out, capacity, size);
+    }
+    Steinberg::tresult PLUGIN_API getProposal(const char* request, Steinberg::uint32 length,
+            char* output, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
+        return ostfstudio::tools::dispatchProposal(*this, &PublicNoteSplit::getNoteSplitProposal, "split-notes", "note-selection",
+                                                   request, length, output, capacity, size);
     }
     Steinberg::tresult PLUGIN_API getNoteSplitProposal(const char* input, Steinberg::uint32 length,
             char* out, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
@@ -92,7 +100,7 @@ class Splitter final : public SelectionToolProcessor<splitNotes> {
 public:
     Splitter():SelectionToolProcessor("OSTF Note Split") {}
     int32_t queryIAudioProcessor(const Steinberg::TUID iid, void** out) override {
-        if (std::memcmp(iid,draft::discovery_iid,16) && std::memcmp(iid,draft::note_split_proposal_iid,16))
+        if (std::memcmp(iid,draft::discovery_iid,16) && std::memcmp(iid,draft::note_split_proposal_iid,16) && std::memcmp(iid,draft::tool_proposal_iid,16))
             return SelectionToolProcessor::queryIAudioProcessor(iid,out);
         auto api = Steinberg::owned(new PublicNoteSplit(settingsStore));
         return api->queryInterface(iid,out);

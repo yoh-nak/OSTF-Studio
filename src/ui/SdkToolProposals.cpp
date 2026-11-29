@@ -1,4 +1,5 @@
 #include "ui/SdkToolProposals.h"
+#include "ui/SdkJavascriptText.h"
 #include "ToolSdkData.h"
 #include "plugins/tools/NoteSplitPlan.h"
 #include <juce_javascript/juce_javascript.h>
@@ -6,23 +7,7 @@
 
 namespace ostfstudio {
 namespace {
-// JUCE's embedded JS engine has typed arrays but no Web TextDecoder.
-// decodeURIComponent performs strict UTF-8 decoding, including BOM preservation.
 constexpr auto adapter = R"js(
-// The SDK's JSON tokenizer uses the ES2022 Array.at method.
-if (!Array.prototype.at) {
-    Object.defineProperty(Array.prototype, "at", { value(index) {
-        const offset = Math.trunc(Number(index)) || 0;
-        return this[offset < 0 ? this.length + offset : offset];
-    } });
-}
-class TextDecoder {
-    decode(bytes) {
-        let escaped = "";
-        for (const byte of bytes) escaped += "%" + byte.toString(16).padStart(2, "0");
-        return decodeURIComponent(escaped);
-    }
-}
 function checkHostStrings(value) {
     // JUCE strings cannot carry NUL or isolated UTF-16 surrogates. With the
     // Unicode flag the pair making up a supplementary character stays intact.
@@ -54,8 +39,17 @@ function validateProposal(kind, hex, contextJson) {
         if (kind === "stageSplit") return JSON.stringify(stageDraftNoteSplits(bytes, ...context));
         if (kind === "velocity") return JSON.stringify(parseDraftVelocityChanges(bytes));
         if (kind === "stageScale") return JSON.stringify(stageDraftScaleAdditions(bytes, ...context));
-        const [operation, target, features] = context;
+        if (kind === "request") {
+            const r = parseDraftToolProposalRequest(bytes);
+            return JSON.stringify([r.revision, r.operation, r.target, JSON.stringify(r.input)]);
+        }
+        const [operation, target, features, input] = context;
         const host = { revisions: [1], operations: [{ operation, target, requiredHostFeatures: [] }] };
+        if (kind === "encode") {
+            const wire = encodeDraftToolProposalRequest(host, parseDraftToolDescription(bytes), target,
+                new Set(features), operation, new TextEncoder().encode(input));
+            return JSON.stringify([new TextDecoder().decode(wire)]);
+        }
         const match = negotiateDraftTool(host, parseDraftToolDescription(bytes), target, new Set(features));
         return JSON.stringify(match ? match.operations : []);
     } catch (error) {
@@ -68,7 +62,7 @@ juce::Result readProposal(const char* kind, const std::string& bytes, const juce
     if (bytes.size() > tools::splitProposalByteLimit) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     juce::JavascriptEngine engine;
     auto script = juce::String::fromUTF8(ToolSdkData::toolproposals_js, ToolSdkData::toolproposals_jsSize);
-    auto result = engine.execute(script + adapter);
+    auto result = engine.execute(script + sdkJavascriptText + adapter);
     if (result.failed()) return result;
     const juce::var args[]{kind, juce::String::toHexString(bytes.data(), int(bytes.size()), 0),
                            juce::JSON::toString(context, true)};
@@ -80,6 +74,25 @@ juce::Result readProposal(const char* kind, const std::string& bytes, const juce
 }
 
 namespace sdktool {
+juce::Result encodeRequest(const std::string& description, const char* operation, const char* target,
+                           const std::string& input, std::string& request) {
+    if (input.size() > tools::splitProposalByteLimit) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    if (input.empty() || input.find('\0') != std::string::npos
+        || !juce::CharPointer_UTF8::isValidString(input.data(), int(input.size()))) return juce::Result::fail("SDK.INVALID_JSON");
+    const juce::Array<juce::var> features{"edit-transaction"};
+    juce::var result;
+    const juce::Array<juce::var> context{operation, target, features, juce::String::fromUTF8(input.data(), int(input.size()))};
+    if (auto status = readProposal("encode", description, context, result); status.failed()) return status;
+    request = result[0].toString().toStdString();
+    return juce::Result::ok();
+}
+
+juce::var decodeRequest(const std::string& request) {
+    juce::var fields;
+    readProposal("request", request, {}, fields);
+    return fields;
+}
+
 juce::Result stageSplitIds(const std::string& bytes, const juce::Array<juce::var>& selectedNotes,
                            juce::int64 expectedRevision, juce::int64 currentRevision,
                            const juce::Array<juce::var>& occupied, const juce::Array<juce::var>& fresh,

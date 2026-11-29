@@ -35,7 +35,8 @@ def main():
                              {source for entry in pin.get("generated", []) for source in entry["sources"]} |
                              {"sdk/cpp/include", "sdk/cpp/src", "sdk/SCOPE.json", "sdk/API_REFERENCE.md",
                               "sdk/cpp/tests/tools_vst3_fixture.cpp", "sdk/cpp/tests/tools_vst3_loader_win.cpp",
-                              "spec/6.0/OSTF_TOOLS_DRAFT.ja.md", "docs/STUDIO_INTEGRATION.ja.md",
+                              "spec/6.0/OSTF_TOOLS_DRAFT.ja.md", "sdk/DEVELOPER_GUIDE.ja.md",
+                              "docs/DEVELOPMENT_PLAN.ja.md",
                               "STATUS.json", "registry"})
             changed = subprocess.check_output(
                 ["git", "-C", args.upstream, "diff", "--name-only", revision, head, "--", *watched], text=True

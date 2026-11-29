@@ -9,15 +9,13 @@ inline juce::Result prepareNoteSplit(Steinberg::FUnknown& component, const juce:
     if (snapshot.hasProperty("error")) return juce::Result::fail(snapshot["error"].toString());
     const auto* notes = snapshot["notes"].getArray();
     if (!notes || notes->isEmpty()) return juce::Result::fail(TRANS("Select notes in the piano roll."));
-    if (!supports(component, "split-notes", "note-selection"))
-        return juce::Result::fail(TRANS("Unsupported OSTF tool contract."));
     namespace draft = ostf::tools::vst3_draft;
     const auto compact = juce::JSON::FormatOptions{}.withSpacing(juce::JSON::Spacing::none);
     const auto input = juce::JSON::toString(sdkSplitIntervals(*notes), compact).toStdString();
     if (input.size() > draft::max_description_bytes)
         return juce::Result::fail(TRANS("Select fewer notes or reduce split density."));
     std::string bytes;
-    if (draft::readNoteSplitProposal(component, input, bytes) != Steinberg::kResultOk)
+    if (requestProposal(component, "split-notes", "note-selection", input, bytes, draft::readNoteSplitProposal) != Steinberg::kResultOk)
         return juce::Result::fail(TRANS("Could not read the note split proposal."));
     tools::SplitPlan plan;
     if (auto r = readSdkNoteSplits(bytes, *notes, plan); r.failed())

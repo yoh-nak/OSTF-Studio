@@ -3,7 +3,6 @@
 #include "ui/MotifSession.h"
 #include "ui/ScaleProposal.h"
 #include "ui/NoteSplitProposal.h"
-#include "plugins/tools/MotifDiscovery.h"
 #include "plugins/tools/PhraseDynamics.h"
 #include "plugins/tools/TrackTool.h"
 #include <pluginterfaces/vst/ivstcomponent.h>
@@ -209,16 +208,18 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     }
     auto* connection=static_cast<TrackTool*>(raw);
     const auto flags=connection->capabilities();
-    if ((flags & motifNotes) && !ostfstudio::sdktool::supports(*component, juce::String(motifOperation), "note-selection",
-                                                              {"edit-transaction", "org.ostf.studio.section-tool"})) {
-        connection->release();
-        statusLabel_.setText(TRANS("Unsupported OSTF tool contract."), juce::dontSendNotification);
-        return;
-    }
     if (global ? !(flags & globalScope) : project_->chordVoicingTrack==track ? !(flags & voicingScope) : audio ? !(flags & audioScope) :
         !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes|motifNotes|practiceNotes|patternTools)) || ((flags & (guitarNotes|motifNotes|transposeNotes|chordNotes|arpeggioNotes|legatoNotes)) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
         connection->release();
         statusLabel_.setText(TRANS("This tool does not support this target."),juce::dontSendNotification);
+        return;
+    }
+    void* sectionInterface=nullptr;
+    auto* scoped=component->queryInterface(sectionToolId,&sectionInterface)==Steinberg::kResultOk
+        ? static_cast<SectionTool*>(sectionInterface) : nullptr;
+    if ((flags & motifNotes) && !scoped) {
+        connection->release();
+        statusLabel_.setText(TRANS("Unsupported OSTF tool contract."),juce::dontSendNotification);
         return;
     }
     auto& row=toolChain(track);
@@ -246,9 +247,7 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     };
     connection->attach(&host);
     connection->release();
-    raw=nullptr;
-    if (component->queryInterface(sectionToolId,&raw)==Steinberg::kResultOk && raw) {
-        auto* scoped=static_cast<SectionTool*>(raw);
+    if (scoped) {
         auto motif=(flags & motifNotes)?std::make_shared<MotifSession>():nullptr;
         slot.sectionRequest=[component,motif,velocityReply=std::shared_ptr<MotifAiReply>{},safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,flags](const juce::var& request) mutable {
             if (safe && motif) return safe->motifToolRequest(id,audition,motif,request);
@@ -316,8 +315,6 @@ juce::Result MainComponent::prepareVelocityProposal(const juce::String& owner, S
                                                      VelocityEditProposal& proposal) {
     using namespace ostfstudio;
     using namespace ostfstudio::tools;
-    if (!sdktool::supports(component, "edit-note-velocity", "note-selection"))
-        return juce::Result::fail(TRANS("Unsupported OSTF tool contract."));
     uint64_t revision = 0;
     if (!toolVelocity(owner, revision, {})) return juce::Result::fail(TRANS("Select notes in the piano roll."));
     std::map<juce::String, PitchedNote> selected;
@@ -328,7 +325,9 @@ juce::Result MainComponent::prepareVelocityProposal(const juce::String& owner, S
         input.add(toolObject({{"noteId", note.id}, {"before", note.velocity ? juce::var(*note.velocity) : juce::var{}}}));
     }
     std::string bytes;
-    if (draft::readVelocityProposal(component, juce::JSON::toString(input, true).toStdString(), bytes) != Steinberg::kResultOk)
+    const auto compact = juce::JSON::FormatOptions{}.withSpacing(juce::JSON::Spacing::none);
+    if (sdktool::requestProposal(component, "edit-note-velocity", "note-selection", juce::JSON::toString(input, compact).toStdString(),
+                                 bytes, ostf::tools::vst3_draft::readVelocityProposal) != Steinberg::kResultOk)
         return juce::Result::fail(TRANS("Cannot read velocity proposal. Try a smaller selection."));
     const auto changes = sdktool::readVelocityChanges(bytes);
     const auto invalid = [] { return juce::Result::fail(TRANS("Invalid velocity proposal.")); };

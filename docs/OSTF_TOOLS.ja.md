@@ -116,7 +116,7 @@ StudioのAUTOは、イベントのソース位置における拍子と小節頭�
 
 **現在のStudioで試す場合**　VST3クラスのサブカテゴリーに、大小文字を含めて `OstfTool` を追加する。JUCEで音声エフェクトとして公開する例は `VST3_CATEGORIES Fx Tools OstfTool`。Studioのブラウザーはこのトークンを持つクラスにスパナを表示し、「OSTFツール」で絞り込める。メーカー名や製品名は自由。挿入時にStudioは実際のプロセッサーの `IComponent` にStudio固有の `trackToolId` を照会し、使用可能な能力とトラックを確認する。カテゴリーだけを宣言したクラスは一覧に出ても装着できない。[Studioのインターフェース](../src/plugins/tools/TrackTool.h)・[Velocity Shaperの実装例](../src/plugins/tools/VelocityShaper.cpp)
 
-**Motif Expanderの実装**　公式SDKのC++発見ヘッダーを使い、Studioは装着時に契約リビジョン、対象、必須機能を照合します。変奏の識別子はStudio拡張の `org.ostf.studio.vary-motif` です。現時点の生成・試聴・テイク確定にはStudioの選択・編集接続も必要です。[採用したSDKとライセンス](../third_party/ostf-tools-sdk/README.md)
+**Motif Expanderの実装**　ラックへの装着にはStudioのトラック／セクション編集インターフェースを使います。生成・試聴・テイク確定はStudio側が担当します。既存の検出クライアントには引き続き `org.ostf.studio.vary-motif` を通知します。この製品固有の識別子は装着条件から外しました。[採用したSDKとライセンス](../third_party/ostf-tools-sdk/README.md)
 
 **別のホストとも共通化する場合**　公式6.0の任意仕様「OSTF Tools」には、VST3コンポーネントの共通IID、対応リビジョン、操作・対象・必須ホスト機能を宣言する発見契約のドラフトがある。開発者はC++ヘッダーと最小の試験プラグインを参照できる。Studio固有の編集接続とこのドラフトは異なる段階にあり、ドラフトだけを実装した第三者製VST3の装着・編集は今後の相互運用試験の対象。ブラウザーの表示を変えるための楽譜スキーマ改定は不要。[公式ドラフト](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/c6493acac1fac43d5a8d2fd74a1490cd17238cd9/spec/6.0/OSTF_TOOLS_DRAFT.ja.md)・[C++ヘッダー](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/c6493acac1fac43d5a8d2fd74a1490cd17238cd9/sdk/cpp/include/ostf/tools_vst3_draft.hpp)・[最小VST3の例](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/c6493acac1fac43d5a8d2fd74a1490cd17238cd9/sdk/cpp/tests/tools_vst3_fixture.cpp)
 

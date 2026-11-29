@@ -13,6 +13,7 @@ juce_add_plugin(OSTFSynthScaleEditor COMPANY_NAME "OSTF Studio" BUNDLE_ID "org.o
     IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT TRUE NEEDS_WEBVIEW2 TRUE NEEDS_WEB_BROWSER TRUE FORMATS VST3 VST3_CATEGORIES Instrument Synth OstfTool OstfGlobal OstfAudio OstfVoicing
     VST3_COPY_DIR "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>" COPY_PLUGIN_AFTER_BUILD FALSE)
 target_sources(OSTFSynthScaleEditor PRIVATE ScaleEditor.cpp)
+target_link_libraries(OSTFSynthScaleEditor PRIVATE ostf_sdk_reader)
 if(MSVC)
     set_property(SOURCE ScaleEditor.cpp APPEND PROPERTY COMPILE_OPTIONS /utf-8)
 endif()

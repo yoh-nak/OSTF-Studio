@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Host-independent SDK proposals and score copies
+
+On `codex/ostf-tools-design`, the SDK is pinned at `d787e460d96eb221e92efcdcdca60c78b92498a7`. This revision removes the upstream Studio integration guide and its product acceptance path. Studio owns these adapters and tests. Scale Editor, Velocity Shaper, Velocity Range and Note Split expose the shared draft `IToolProposal`. The browser negotiates each operation and target and uses the SDK request encoder. An older component can serve the existing per-operation interface if it lacks the shared IID. Studio keeps rack attachment, audition, take edits and pattern generation local. Motif Expander requires the actual section-edit interface without requiring its Studio-specific discovery entry.
+
+File → Open accepts **Save score copy…** for standalone Core 5.4 and candidate 6.0 scores and verified scores inside matching packages. Editing the title preserves all other source tokens. A candidate with a current document-dependent extension requires review before changing its title. The general editor still writes through Core 5.2. Saving newer complete production packages and applying general clip/take edits to those files remain open. [SDK boundaries and reproduction commands](third_party/ostf-sdk/README.md)
+
+Windows x64 Release built the standalone app, Studio VST3 and all four tool VST3s. All 24 targeted CTests passed. The independent Windows SDK host compared non-empty proposals from the common and legacy interfaces for every tool, including restored velocity settings. The four official score-copy fixtures matched the public Python SDK output byte for byte. The pin check verified 22 upstream files and both embedded JavaScript modules matched regeneration from the pinned TypeScript. macOS, commercial DAWs, CI and packaging remain unverified for this change.
+
 ## 2026-11-29 — Public Note Split proposals and SDK staging
 
 On `codex/ostf-tools-design`, both the Note Split VST3 and the Studio browser use the SDK's revision-1 `INoteSplitProposal`. Select notes in an editable take, then right-click the scanned tool and choose **Suggest splits for selected notes…**. Studio displays the proposed timing and velocity and preserves that proposal until Apply. The default public operation splits each source into four. The assigned track editor also supports patterns that require meter and PPQ.

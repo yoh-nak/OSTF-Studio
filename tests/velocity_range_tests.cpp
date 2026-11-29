@@ -41,6 +41,9 @@ int main(int argc,char** argv) {
     const auto result=juce::JSON::parse(juce::String(out));
     if (result.size()!=2 || result[0]["noteId"]!="lo" || int(result[0]["after"])!=55 ||
         result[1]["noteId"]!="hi" || int(result[1]["after"])!=100) return 8;
+    std::string request, shared;
+    if (ostfstudio::sdktool::encodeRequest(declaration, "edit-note-velocity", "note-selection", selection, request).failed()
+        || velocityDraft::readToolProposal(*discovery, request, shared) != Steinberg::kResultOk || shared != out) return 9;
     discovery->release();
     return 0;
 }

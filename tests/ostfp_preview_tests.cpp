@@ -1057,7 +1057,7 @@ static int checkSdkOverview(const juce::File& root) {
     ostfstudio::SdkScoreInspection overview{"stale", {42}};
     std::unique_ptr<ostfstudio::OstfpPreview> project;
     juce::FileInputStream demo(root.getChildFile("examples/demo-songs/four-notes-pitch-study.ostfp"));
-    if (ostfstudio::readOstfpPreview(demo, project, &overview).failed() || !project || overview.description.isNotEmpty() || !overview.embeddedScore.empty()) return 1;
+    if (ostfstudio::readOstfpPreview(demo, project, &overview).failed() || !project || overview.description.isNotEmpty() || !overview.scoreBytes.empty()) return 1;
     const auto* original = project.get();
     const auto originalBytes = project->sourceScore;
     const auto fixtures = root.getChildFile("tests/fixtures/sdk");
@@ -1069,7 +1069,7 @@ static int checkSdkOverview(const juce::File& root) {
         const bool package = file.hasFileExtension("ostfp");
         const auto result = package ? ostfstudio::readOstfpPreview(input, project, &overview)
                                     : ostfstudio::readOstfPreview(input, project, &overview);
-        if (result.failed() || !overview.score || (package == overview.embeddedScore.empty()) || overview.waveAssets.size() != size_t(package && candidate) ||
+        if (result.failed() || !overview.score || overview.scoreBytes.empty() || overview.waveAssets.size() != size_t(package && candidate) ||
             (candidate ? overview.description.contains("Score duration") : !overview.description.contains("30.000 s"))
             || !overview.description.contains(candidate ? "6.0.0 (candidate)" : "5.4.0")
             || !overview.description.contains(candidate ? "Portable DSP processing-plan fixture" : "A path into the chorus")
@@ -1079,6 +1079,26 @@ static int checkSdkOverview(const juce::File& root) {
             std::cerr << name << ": " << result.getErrorMessage() << "\n" << overview.description << "\n";
             return 2;
         }
+        juce::TemporaryFile titled(juce::String(".ostf"));
+        const auto newTitle = "edited " + juce::String::charToString(0x97f3) + " \"A\"";
+        auto saved = ostfstudio::saveRetitledScore(titled.getFile(), file, overview, newTitle);
+        if (saved.failed()) { std::cerr << name << " / title copy: " << saved.getErrorMessage() << '\n'; return 30; }
+        juce::MemoryBlock modified;
+        if (!titled.getFile().loadFileAsData(modified)) return 31;
+        // Output from the public Python SDK title writers for the same four official inputs.
+        const auto expectedDigest = candidate ? "4f6623c55023a76474746cecf953ed821abfdb9761d9c984252de97ef80747d9"
+            : package ? "0399909c29ac811faded95524428addc7514681c051c8842efaf94bd59b9e95d"
+                      : "bde71cb1a7f213e29d9e97faf855468e0b69a377d3ad715a2c0452120b2eaac1";
+        if (juce::SHA256(modified).toHexString() != expectedDigest) return 37;
+        const auto reopenedTitle = ostfstudio::inspectSdkScore(modified);
+        if (ostfstudio::sdkScoreTitle(reopenedTitle) != newTitle || originalBytes != project->sourceScore) return 32;
+        const auto origin = juce::String::fromUTF8(reinterpret_cast<const char*>(overview.scoreBytes.data()), int(overview.scoreBytes.size()));
+        const auto token = "\"" + newTitle.replace("\"", "\\\"") + "\"";
+        if (!modified.toString().contains(token) || modified.toString().replace(token, "\"" + ostfstudio::sdkScoreTitle(overview) + "\"") != origin) return 35;
+        if (ostfstudio::saveRetitledScore(file, file, overview, newTitle).wasOk()) return 33;
+        modified.reset();
+        if (ostfstudio::saveRetitledScore(titled.getFile(), file, overview, ostfstudio::sdkScoreTitle(overview)).failed()
+            || !titled.getFile().loadFileAsData(modified) || modified != juce::MemoryBlock(overview.scoreBytes.data(),overview.scoreBytes.size())) return 34;
         if (package) {
             // Compare against the actual manifest-selected member, including whitespace and line endings.
             juce::ZipFile zip(file);
@@ -1088,19 +1108,33 @@ static int checkSdkOverview(const juce::File& root) {
             juce::MemoryBlock expected;
             member->readIntoMemoryBlock(expected);
             juce::TemporaryFile exported(juce::String(".ostf"));
-            if (ostfstudio::saveInspectedScore(exported.getFile(), overview.embeddedScore).failed()) return 7;
+            if (ostfstudio::saveInspectedScore(exported.getFile(), overview.scoreBytes).failed()) return 7;
             juce::MemoryBlock bytes;
             if (!exported.getFile().loadFileAsData(bytes) || bytes != expected ||
                 juce::SHA256(bytes).toHexString() != descriptor["sha256"].toString()) return 8;
             juce::FileInputStream copy(exported.getFile());
             ostfstudio::SdkScoreInspection reopened;
             if (ostfstudio::readOstfPreview(copy, project, &reopened).failed() || reopened.description != overview.description ||
-                !reopened.embeddedScore.empty() || originalBytes != project->sourceScore) return 9;
+                reopened.scoreBytes != overview.scoreBytes || originalBytes != project->sourceScore) return 9;
             bytes.reset();
             if (ostfstudio::saveInspectedScore(exported.getFile(), {}).wasOk() ||
                 !exported.getFile().loadFileAsData(bytes) || bytes != expected) return 10;
         }
     }
+    const auto dependency = fixtures.getChildFile("portable-dsp.candidate.ostf").loadFileAsString().replaceFirstOccurrenceOf("{",
+        R"({"extensions":{"org.example.review":{"status":"current","dependencies":{"scope":"document"}}},)");
+    const auto protectedScore = ostfstudio::inspectSdkScore({dependency.toRawUTF8(), dependency.getNumBytesAsUTF8()});
+    juce::TemporaryFile protectedCopy(juce::String(".ostf"));
+    if (!protectedCopy.getFile().replaceWithText("original destination") ||
+        ostfstudio::saveRetitledScore(protectedCopy.getFile(), {}, protectedScore, "new title").wasOk() ||
+        protectedCopy.getFile().loadFileAsString() != "original destination") return 36;
+    const auto zeroTitle = fixtures.getChildFile("02-expanded-song.ostf").loadFileAsString().replace(
+        "A path into the chorus", R"(lead\u0000vocal)");
+    const auto zeroScore = ostfstudio::inspectSdkScore({zeroTitle.toRawUTF8(), zeroTitle.getNumBytesAsUTF8()});
+    const auto displayed = ostfstudio::sdkScoreTitle(zeroScore);
+    if (displayed != "lead" + juce::String::charToString(0x2400) + "vocal" ||
+        ostfstudio::saveRetitledScore(protectedCopy.getFile(), {}, zeroScore, displayed).failed() ||
+        protectedCopy.getFile().loadFileAsString() != zeroTitle) return 38;
     auto timed = juce::JSON::parse(fixtures.getChildFile("02-expanded-song.ostf"));
     auto* timeline = timed["timeline"].getDynamicObject();
     timeline->setProperty("duration", 1920);
@@ -1140,14 +1174,14 @@ static int checkSdkOverview(const juce::File& root) {
         overview = {"stale", {42}};
         auto rejected = ostfstudio::readOstfpPreview(badPackage, project, &overview);
         if (rejected.getErrorMessage() != "SDK.INVALID_MANIFEST" || overview.description.isNotEmpty() ||
-            !overview.embeddedScore.empty() || project.get() != original) {
+            !overview.scoreBytes.empty() || project.get() != original) {
             std::cerr << changedPath << " / " << rejected.getErrorMessage() << "\n";
             return 4;
         }
     }
     juce::String bad = R"({"format":"OSTF","version":"6.0.0","ppq":0})";
     juce::MemoryInputStream badScore(bad.toRawUTF8(), bad.getNumBytesAsUTF8(), false);
-    if (ostfstudio::readOstfPreview(badScore, project, &overview).wasOk() || overview.description.isNotEmpty() || !overview.embeddedScore.empty()) return 5;
+    if (ostfstudio::readOstfPreview(badScore, project, &overview).wasOk() || overview.description.isNotEmpty() || !overview.scoreBytes.empty()) return 5;
     juce::FileInputStream readOnly(fixtures.getChildFile("03-musical-expression.ostfp"));
     if (ostfstudio::readOstfpPreview(readOnly, project).wasOk() || project.get() != original || project->sourceScore != originalBytes) return 6;
     for (const auto* file : {"04-portable-dsp.ostfp", "portable-dsp.candidate.ostfp"}) {

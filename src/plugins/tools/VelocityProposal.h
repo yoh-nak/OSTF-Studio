@@ -1,6 +1,7 @@
 #pragma once
 #include "../../../third_party/ostf-tools-sdk/tools_vst3_draft.hpp"
 #include "SectionPlan.h"
+#include "SharedToolProposal.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <set>
 
@@ -17,7 +18,7 @@ struct VelocityCurve {
     int apply(int velocity) const { return std::clamp(velocity+offset, floor, ceiling); }
 };
 
-class VelocityProposal final : public velocityDraft::IToolDiscovery, public velocityDraft::IVelocityProposal {
+class VelocityProposal final : public velocityDraft::IToolDiscovery, public velocityDraft::IVelocityProposal, public velocityDraft::IToolProposal {
 public:
     explicit VelocityProposal(std::shared_ptr<const VelocityOffset> value)
         : curve([value=std::move(value)] { return VelocityCurve{value->value.load(),1,127}; }) {}
@@ -28,6 +29,8 @@ public:
         *out=nullptr;
         if (!std::memcmp(id,velocityDraft::discovery_iid,16) || !std::memcmp(id,FUnknown_iid,16))
             *out=static_cast<velocityDraft::IToolDiscovery*>(this);
+        else if (!std::memcmp(id, velocityDraft::tool_proposal_iid, 16))
+            *out = static_cast<velocityDraft::IToolProposal*>(this);
         else if (!std::memcmp(id,velocityDraft::velocity_proposal_iid,16))
             *out=static_cast<velocityDraft::IVelocityProposal*>(this);
         else return kNoInterface;
@@ -42,6 +45,11 @@ public:
     }
     Steinberg::tresult PLUGIN_API getToolDescription(char* out,Steinberg::uint32 capacity,Steinberg::uint32* size) override {
         return velocityDraft::writeToolDescription(R"({"revisions":[1],"operations":[{"operation":"edit-note-velocity","target":"note-selection","requiredHostFeatures":["edit-transaction"]}]})",out,capacity,size);
+    }
+    Steinberg::tresult PLUGIN_API getProposal(const char* request, Steinberg::uint32 length,
+            char* output, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
+        return ostfstudio::tools::dispatchProposal(*this, &VelocityProposal::getVelocityProposal, "edit-note-velocity", "note-selection",
+                                                   request, length, output, capacity, size);
     }
     Steinberg::tresult PLUGIN_API getVelocityProposal(const char* input,Steinberg::uint32 length,char* out,
                                                        Steinberg::uint32 capacity,Steinberg::uint32* size) override {

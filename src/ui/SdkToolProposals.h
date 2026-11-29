@@ -11,6 +11,9 @@ juce::Result readSdkNoteSplits(const std::string& proposal, const juce::Array<ju
 }
 
 namespace ostfstudio::sdktool {
+juce::Result encodeRequest(const std::string& description, const char* operation, const char* target,
+                           const std::string& input, std::string& request);
+juce::var decodeRequest(const std::string& request);
 juce::Result stageSplitIds(const std::string& bytes, const juce::Array<juce::var>& selectedNotes,
                            juce::int64 expectedRevision, juce::int64 currentRevision,
                            const juce::Array<juce::var>& occupied, const juce::Array<juce::var>& fresh,

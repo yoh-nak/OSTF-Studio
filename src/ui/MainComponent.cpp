@@ -3594,37 +3594,42 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 const auto title = TRANS("Read-only score overview");
                 safe->statusLabel_.setText(title + " / " + filename, juce::dontSendNotification);
                 auto dialog = ostfstudio::makeSdkOverviewWindow(title, overview, *safe.getComponent());
-                if (overview.embeddedScore.empty()) {
-                    dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
-                    dialog.release()->enterModalState(true, nullptr, true);
-                } else {
-                    const auto folder = sourceFolder == juce::File{} ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory) : sourceFolder;
-                    const auto suggested = folder.getChildFile(filename).withFileExtension("ostf").getNonexistentSibling();
-                    auto inspected = std::make_shared<const ostfstudio::SdkScoreInspection>(std::move(overview));
-                    dialog->addButton(TRANS("Extract score..."), 1);
-                    if (!inspected->waveAssets.empty()) {
-                        juce::StringArray choices;
-                        for (const auto& asset : inspected->waveAssets) choices.add(asset.label);
-                        dialog->addComboBox("wav", choices, TRANS("Embedded audio"));
-                        dialog->getComboBoxComponent("wav")->setSelectedItemIndex(0, juce::dontSendNotification);
-                        dialog->addButton(TRANS("Extract WAV..."), 2);
-                    }
-                    dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
-                    auto* window = dialog.release();
-                    window->enterModalState(true, juce::ModalCallbackFunction::create([safe, suggested, inspected, window](int choice) {
-                        if (!safe) return;
-                        if (choice == 1) {
-                            safe->chooseExtraction(suggested, TRANS("Extract score..."), TRANS("Extracted score"),
-                                [inspected](const juce::File& file) { return ostfstudio::saveInspectedScore(file, inspected->embeddedScore); });
-                        } else if (choice == 2) {
-                            const int index = window->getComboBoxComponent("wav")->getSelectedItemIndex();
-                            if (!juce::isPositiveAndBelow(index, int(inspected->waveAssets.size()))) return;
-                            auto wave = suggested.withFileExtension("wav").getNonexistentSibling();
-                            safe->chooseExtraction(wave, TRANS("Extract WAV..."), TRANS("Extracted WAV"),
-                                [asset = inspected->waveAssets[size_t(index)]](const juce::File& file) { return ostfstudio::saveInspectedWave(file, asset); });
-                        }
-                    }), true);
+                const auto folder = sourceFolder == juce::File{} ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory) : sourceFolder;
+                const auto sourceFile = folder.getChildFile(filename);
+                const auto suggested = sourceFile.withFileExtension("ostf").getNonexistentSibling();
+                auto inspected = std::make_shared<const ostfstudio::SdkScoreInspection>(std::move(overview));
+                dialog->addTextEditor("copyTitle", ostfstudio::sdkScoreTitle(*inspected), TRANS("Song title for score copy"));
+                dialog->addButton(TRANS("Save score copy..."), 3);
+                if (!plainScore) dialog->addButton(TRANS("Extract score..."), 1);
+                if (!inspected->waveAssets.empty()) {
+                    juce::StringArray choices;
+                    for (const auto& asset : inspected->waveAssets) choices.add(asset.label);
+                    dialog->addComboBox("wav", choices, TRANS("Embedded audio"));
+                    dialog->getComboBoxComponent("wav")->setSelectedItemIndex(0, juce::dontSendNotification);
+                    dialog->addButton(TRANS("Extract WAV..."), 2);
                 }
+                dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+                auto* window = dialog.release();
+                window->enterModalState(true, juce::ModalCallbackFunction::create([safe, sourceFile, suggested, inspected, window](int choice) {
+                    if (!safe) return;
+                    if (choice == 1) {
+                        safe->chooseExtraction(suggested, TRANS("Extract score..."), TRANS("Extracted score"),
+                            [inspected](const juce::File& file) { return ostfstudio::saveInspectedScore(file, inspected->scoreBytes); });
+                    } else if (choice == 2) {
+                        const int index = window->getComboBoxComponent("wav")->getSelectedItemIndex();
+                        if (!juce::isPositiveAndBelow(index, int(inspected->waveAssets.size()))) return;
+                        auto wave = suggested.withFileExtension("wav").getNonexistentSibling();
+                        safe->chooseExtraction(wave, TRANS("Extract WAV..."), TRANS("Extracted WAV"),
+                            [asset = inspected->waveAssets[size_t(index)]](const juce::File& file) { return ostfstudio::saveInspectedWave(file, asset); });
+                    } else if (choice == 3) {
+                        const auto newTitle = window->getTextEditorContents("copyTitle");
+                        const auto copy = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension() + "-edited.ostf").getNonexistentSibling();
+                        safe->chooseExtraction(copy, TRANS("Save score copy..."), TRANS("Saved score copy"),
+                            [inspected, sourceFile, newTitle](const juce::File& file) {
+                                return ostfstudio::saveRetitledScore(file, sourceFile, *inspected, newTitle);
+                            });
+                    }
+                }), true);
                 if (finished) finished(true);
                 return;
             }

@@ -1,8 +1,12 @@
 #include "ui/SdkScoreOverview.h"
+#include "ToolSdkData.h"
+#include "ui/SdkJavascriptText.h"
+#include <juce_javascript/juce_javascript.h>
 #include "ostf/ostfp_read_only.hpp"
 #include "ostf/ostfp_deflate_zlib.hpp"
 #include "ostf/ostfp_unicode15.hpp"
 #include <map>
+#include <filesystem>
 #if ! JUCE_WINDOWS
 #include <juce_cryptography/juce_cryptography.h>
 
@@ -84,8 +88,21 @@ SdkScoreInspection inspectScore(const ostf::ByteSequence& bytes) {
     SdkScoreInspection result;
     result.score = std::make_shared<const ostf::OstfScoreOverview>(ostf::inspectOstfScoreOverview(bytes));
     result.description = describe(*result.score);
+    result.scoreBytes = bytes.copyBytes();
     return result;
 }
+}
+
+juce::String sdkScoreTitle(const SdkScoreInspection& inspection) {
+    if (!inspection.score) return {};
+    const auto& title = inspection.score->title;
+    if (title.find('\0') == std::string::npos) return juce::String::fromUTF8(title.c_str());
+    std::string display;
+    for (const char c : title) {
+        if (c == '\0') display += "\xe2\x90\x80"; // Visible U+2400 for a JSON-escaped NUL in a text field.
+        else display += c;
+    }
+    return juce::String::fromUTF8(display.c_str());
 }
 
 juce::String sdkFramePosition(const ostf::OstfScoreOverview& score, std::uint64_t tick, std::uint32_t sampleRate) {
@@ -133,7 +150,6 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
         throw ostf::ByteError("SDK.UNSUPPORTED_VERSION");
     const auto verified = ostf::prepareOstfpReadOnlyScore(archive, limits.manifestBytes, limits.memberBytes);
     auto inspection = inspectScore(verified.score);
-    inspection.embeddedScore = verified.score.copyBytes();
     const auto manifest = ostf::decodeOstfpManifestJson(archive.readMember("manifest.json", limits.manifestBytes));
     std::multimap<std::string, const ostf::OstfpResourceBinding*> bindings;
     for (const auto& binding : manifest.bindings) bindings.emplace(binding.assetId, &binding);
@@ -177,6 +193,51 @@ juce::Result saveInspectedScore(const juce::File& destination, const std::vector
     if (!destination.hasFileExtension("ostf"))
         return juce::Result::fail(TRANS("Choose a .") + juce::String("ostf") + TRANS(" filename"));
     return writeExtractedFile(destination, bytes);
+}
+
+juce::Result saveRetitledScore(const juce::File& destination, const juce::File& sourceFile,
+                              const SdkScoreInspection& inspected, const juce::String& title) {
+    if (destination == sourceFile) return juce::Result::fail(TRANS("Choose a different file from the open project."));
+    if (destination.exists() && sourceFile.exists()) {
+        std::error_code ec;
+        if (std::filesystem::equivalent(std::filesystem::u8path(destination.getFullPathName().toRawUTF8()),
+                                        std::filesystem::u8path(sourceFile.getFullPathName().toRawUTF8()), ec) || ec)
+            return juce::Result::fail(TRANS("Choose a different file from the open project."));
+    }
+    if (!inspected.score || inspected.scoreBytes.empty()) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    if (inspected.scoreBytes.size() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    const auto& bytes = inspected.scoreBytes;
+    auto source = juce::String::fromUTF8(reinterpret_cast<const char*>(bytes.data()), static_cast<int>(bytes.size()));
+    if (source.getNumBytesAsUTF8() != bytes.size() || std::memcmp(source.toRawUTF8(), bytes.data(), bytes.size()) != 0)
+        return juce::Result::fail("SDK.INVALID_JSON");
+    // The input is the immutable snapshot retained by File > Open. Only the original title
+    // token is replaced, preserving unrelated number spellings, whitespace and references.
+    static constexpr auto bridge = R"js(
+function editScoreTitle(text, version, title, budget, keepTitle) {
+    if (version !== "5.4.0" && version !== "6.0.0") throw Error("SDK.UNSUPPORTED_FORMAT");
+    try {
+        requireCoreTitle(title);
+        const bytes = new TextEncoder().encode(text);
+        const original = ByteSequence.capture(bytes, budget);
+        const core = inspectCoreVersion(original, parseJson(bytes), version);
+        const edited = titleEditedBytes(core, keepTitle ? core.title : title, budget);
+        if (edited === original) return text;
+        if (version === "6.0.0") requireCandidateMetadataExtensionReview(bytes);
+        return new TextDecoder().decode(edited.copyBytes());
+    } catch (err) { throw Error(err.diagnostic ? err.diagnostic.code + " / " + err.message : String(err)); }
+}
+)js";
+    juce::JavascriptEngine engine;
+    auto result = engine.execute(juce::String::fromUTF8(ToolSdkData::scoremetadata_js, ToolSdkData::scoremetadata_jsSize) + sdkJavascriptText + bridge);
+    if (result.failed()) return result;
+    const juce::var args[]{source, juce::String(inspected.score->version), title, static_cast<juce::int64>(4 * mib),
+                           title == sdkScoreTitle(inspected)};
+    const auto edited = engine.callFunction("editScoreTitle", {juce::var{}, args, 5}, &result);
+    if (result.failed()) return result;
+    if (!edited.isString()) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    const auto text = edited.toString();
+    const auto* begin = reinterpret_cast<const std::uint8_t*>(text.toRawUTF8());
+    return saveInspectedScore(destination, {begin, begin + text.getNumBytesAsUTF8()});
 }
 
 juce::Result saveInspectedWave(const juce::File& destination, const SdkWaveAsset& asset) {

@@ -18,6 +18,13 @@ static bool checkPublicSplit(juce::AudioProcessor& processor) {
         !ostfstudio::sdktool::negotiate(description,"split-notes","note-selection",{"edit-transaction"})) return false;
     const std::string selection = R"([{"noteId":"n1","startTick":120,"endTick":360}])";
     if (draft::readNoteSplitProposal(*discovery, selection, bytes) != Steinberg::kResultOk) return false;
+    std::string request, common;
+    if (ostfstudio::sdktool::encodeRequest(description, "split-notes", "note-selection", selection, request).failed()
+        || draft::readToolProposal(*discovery, request, common) != Steinberg::kResultOk || common != bytes) return false;
+    const auto unsupported = R"({"revision":1,"operation":"other","target":"note-selection","input":[]})";
+    if (draft::readToolProposal(*discovery, unsupported, common) != Steinberg::kResultFalse) return false;
+    const auto duplicate = R"({"revision":1,"revision":1,"operation":"split-notes","target":"note-selection","input":[]})";
+    if (draft::readToolProposal(*discovery, duplicate, common) != Steinberg::kInvalidArgument) return false;
     const auto first = juce::JSON::parse(juce::String(bytes));
     if (first[0]["strokes"].size()!=4 || int(first[0]["strokes"][0]["startTick"])!=120) return false;
     for (const auto& bad : {selection+char(0), selection+char(255), selection.substr(0,selection.size()-1)+","+selection.substr(1),

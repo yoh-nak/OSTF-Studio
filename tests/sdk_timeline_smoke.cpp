@@ -3,6 +3,10 @@
 int checkSdkTimeline(const juce::String& screenshot) {
     auto* overview = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
     if (!overview || overview->getNumCustomComponents() == 0) return 1;
+    bool hasCopy = false;
+    for (int i = 0; i < overview->getNumButtons(); ++i)
+        if (overview->getButton(i)->getButtonText() == TRANS("Save score copy...")) hasCopy = true;
+    if (overview->getTextEditorContents("copyTitle").isEmpty() || !hasCopy) return 11;
     auto* button = dynamic_cast<juce::TextButton*>(overview->getCustomComponent(0));
     if (!button || !button->onClick) return 2;
     button->onClick();

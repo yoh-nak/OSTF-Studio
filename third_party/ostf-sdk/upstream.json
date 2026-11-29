@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "f498d071a10b6e1ea2ec63e6940b1079061c6ec2",
+  "revision": "d787e460d96eb221e92efcdcdca60c78b92498a7",
   "files": [
     {
       "upstream": "LICENSE-CODE",
@@ -60,7 +60,7 @@
     {
       "upstream": "sdk/cpp/include/ostf/tools_vst3_draft.hpp",
       "path": "third_party/ostf-tools-sdk/tools_vst3_draft.hpp",
-      "sha256": "241c20b43ea50b688899875750fe1647757f9dc6ac6434d9db536e32cda89f24"
+      "sha256": "c22790ec0bc457c7fa2cdf7a0f1c99ad25f990331223ac0f50d59222bb0d0270"
     },
     {
       "upstream": "sdk/cpp/src/byte_identity_win.cpp",
@@ -116,7 +116,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/tool-proposals.js",
-      "sha256": "052b3238660a3dec8683eaf6a9ab16c2d1fc270463407efd3019c3810571f303",
+      "sha256": "8bb5f4072e286fb9a24fe6d0a61cdaa661dcb212bbbe36dc8133d2b0657d0067",
       "sources": [
         "sdk/typescript/src/errors.ts",
         "sdk/typescript/src/json.ts",
@@ -124,6 +124,16 @@
         "sdk/typescript/src/tool-negotiation.ts",
         "sdk/typescript/src/tool-scale.ts",
         "sdk/typescript/src/tool-velocity-host.ts"
+      ]
+    },
+    {
+      "path": "third_party/ostf-sdk/score-metadata.js",
+      "sha256": "fe00b7070d39198b83bd9bcf45c8901594c821ceba8e0c9e0713bce72449bdfc",
+      "sources": [
+        "sdk/typescript/src/errors.ts",
+        "sdk/typescript/src/index.ts",
+        "sdk/typescript/src/json.ts",
+        "sdk/typescript/src/core.ts"
       ]
     }
   ]

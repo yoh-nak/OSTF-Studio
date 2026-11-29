@@ -193,6 +193,36 @@ function negotiateDraftTool(host, tool, target, features) {
         operations: Object.freeze([...new Set(operations.map(operation => operation.operation))]),
     });
 }
+function parseDraftToolProposalRequest(source) {
+    if (source.byteLength > 65536)
+        throw new SdkError("SDK.RESOURCE_LIMIT", "OSTF Tools request exceeds 65536 bytes.");
+    const value = parseJson(source, "round-trip");
+    if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== 4 ||
+        typeof value.revision !== "number" || !Number.isSafeInteger(value.revision) || value.revision < 1 ||
+        typeof value.operation !== "string" || !value.operation || typeof value.target !== "string" || !value.target ||
+        !Object.hasOwn(value, "input")) {
+        throw new SdkError("SDK.INVALID_STRUCTURE", "Invalid OSTF Tools proposal request.");
+    }
+    return { revision: value.revision, operation: value.operation, target: value.target, input: value.input };
+}
+function encodeDraftToolProposalRequest(host, tool, target, features, operation, input) {
+    const agreement = negotiateDraftTool(host, tool, target, features);
+    if (!agreement?.operations.includes(operation)) {
+        throw new SdkError("SDK.INVALID_ARGUMENT", "OSTF Tools operation was not negotiated for this target.");
+    }
+    if (input.byteLength > 65536)
+        throw new SdkError("SDK.RESOURCE_LIMIT", "OSTF Tools request exceeds 65536 bytes.");
+    const prefix = new TextEncoder().encode(`{"revision":${agreement.revision},"operation":${JSON.stringify(operation)},"target":${JSON.stringify(target)},"input":`);
+    if (prefix.byteLength + input.byteLength + 1 > 65536) {
+        throw new SdkError("SDK.RESOURCE_LIMIT", "OSTF Tools request exceeds 65536 bytes.");
+    }
+    const request = new Uint8Array(prefix.byteLength + input.byteLength + 1);
+    request.set(prefix);
+    request.set(input, prefix.byteLength);
+    request[request.byteLength - 1] = 0x7d;
+    parseDraftToolProposalRequest(request);
+    return request;
+}
 function parseDraftScaleAdditions(source, startTick, endTick) {
     if (!Number.isSafeInteger(startTick) || !Number.isSafeInteger(endTick) || startTick < 0 || endTick <= startTick) {
         throw new SdkError("SDK.INVALID_ARGUMENT", "Expected a nonempty score tick range.");

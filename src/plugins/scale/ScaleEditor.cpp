@@ -4,6 +4,7 @@
 #include "ScoreExchange.h"
 #include "../../../third_party/ostf-tools-sdk/tools_vst3_draft.hpp"
 #include "../tools/TrackTool.h"
+#include "../tools/SharedToolProposal.h"
 #include "InstrumentRack.h"
 #include "InstrumentPicker.h"
 #include "ScaleAssets.h"
@@ -19,13 +20,15 @@ using namespace ostfstudio::scale;
 namespace draft = ostf::tools::vst3_draft;
 
 // Owned by the VST3 caller; neither interface borrows the processor or its window.
-class ScaleProposal final : public draft::IToolDiscovery, public draft::IScaleProposal {
+class ScaleProposal final : public draft::IToolDiscovery, public draft::IScaleProposal, public draft::IToolProposal {
 public:
     Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID id, void** out) override {
         if (!out || !id) return Steinberg::kInvalidArgument;
         *out = nullptr;
         if (!std::memcmp(id, draft::discovery_iid, 16) || !std::memcmp(id, Steinberg::FUnknown_iid, 16))
             *out = static_cast<draft::IToolDiscovery*>(this);
+        else if (!std::memcmp(id, draft::tool_proposal_iid, 16))
+            *out = static_cast<draft::IToolProposal*>(this);
         else if (!std::memcmp(id, draft::scale_proposal_iid, 16))
             *out = static_cast<draft::IScaleProposal*>(this);
         else return Steinberg::kNoInterface;
@@ -41,6 +44,11 @@ public:
     Steinberg::tresult PLUGIN_API getToolDescription(char* buffer, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
         return draft::writeToolDescription(R"({"revisions":[1],"operations":[{"operation":"edit-scale","target":"harmony-range","requiredHostFeatures":["edit-transaction"]}]})",
                                            buffer, capacity, size);
+    }
+    Steinberg::tresult PLUGIN_API getProposal(const char* request, Steinberg::uint32 length,
+            char* output, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
+        return ostfstudio::tools::dispatchProposal(*this, &ScaleProposal::getScaleProposal, "edit-scale", "harmony-range",
+                                                   request, length, output, capacity, size);
     }
     Steinberg::tresult PLUGIN_API getScaleProposal(const char* data, Steinberg::uint32 length, char* buffer,
                                                   Steinberg::uint32 capacity, Steinberg::uint32* size) override {
@@ -169,7 +177,7 @@ public:
         sendChangeMessage();
     }
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
-        if (out && (!std::memcmp(id,draft::discovery_iid,16) || !std::memcmp(id,draft::scale_proposal_iid,16))) {
+        if (out && (!std::memcmp(id,draft::discovery_iid,16) || !std::memcmp(id,draft::scale_proposal_iid,16) || !std::memcmp(id,draft::tool_proposal_iid,16))) {
             auto proposal = Steinberg::owned(new ScaleProposal);
             return proposal->queryInterface(id, out);
         }

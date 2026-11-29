@@ -8,7 +8,9 @@ Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show t
 
 Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or its matching OSTFP package. A read-only window lists the title, timing information and up to eight tracks. Close the overview to resume work in the current project with its undo history. This feature is in the development build. When the score declares its duration, the window shows it in ticks. If its tempo map covers the interval, it also shows the elapsed time in seconds, including tempo changes.
 
-For an OSTFP 1.4.0 package with a 5.4.0 score, or an OSTFP 2.0.0 candidate with a 6.0.0 score, choose **Extract score…** and select an .ostf destination. The saved file contains the exact score bytes verified against the package manifest. Audio assets and production documents stay in the package. Standalone scores up to 4 MiB reopen in the same read-only overview.
+To make a titled copy, enter the new name in **Song title for score copy**, choose **Save score copy…**, and select a different .ostf file. Open the copy to check its new title. This also works on the score inside a package. Audio assets and production documents stay in the original package.
+
+For an OSTFP 1.4.0 package with a 5.4.0 score, or an OSTFP 2.0.0 candidate with a 6.0.0 score, choose **Extract score…** to save the exact score bytes verified against the package manifest. Standalone scores up to 4 MiB reopen in the same overview.
 
 The overview also shows up to four section names, the initial key and the first key change with its source tick when present.
 

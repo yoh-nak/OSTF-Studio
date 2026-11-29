@@ -18,6 +18,8 @@ inline constexpr Steinberg::TUID scale_proposal_iid =
     INLINE_UID(0xB0C2B047, 0x58984963, 0xB3F84338, 0xBD236222);
 inline constexpr Steinberg::TUID note_split_proposal_iid =
     INLINE_UID(0xC05C4ED0, 0x50BE4BC6, 0x88BBB72A, 0x6FE8DAD0);
+inline constexpr Steinberg::TUID tool_proposal_iid =
+    INLINE_UID(0x3F0C1B63, 0x0C314662, 0x8D38F14A, 0xFC3E2453);
 inline constexpr Steinberg::uint32 max_description_bytes = 65536;
 
 class IToolDiscovery : public Steinberg::FUnknown {
@@ -52,6 +54,14 @@ public:
         Steinberg::uint32 capacity, Steinberg::uint32* size) = 0;
 };
 
+class IToolProposal : public Steinberg::FUnknown {
+public:
+    // Shared control-thread transport. The adapter validates the JSON request.
+    virtual Steinberg::tresult PLUGIN_API getProposal(
+        const char* request, Steinberg::uint32 requestSize, char* buffer,
+        Steinberg::uint32 capacity, Steinberg::uint32* size) = 0;
+};
+
 namespace detail {
 template<class Interface, class Method>
 inline Steinberg::tresult readProposal(Steinberg::FUnknown& component, const Steinberg::TUID& iid,
@@ -78,6 +88,12 @@ inline Steinberg::tresult readProposal(Steinberg::FUnknown& component, const Ste
     return kResultOk;
 }
 } // namespace detail
+
+inline Steinberg::tresult readToolProposal(Steinberg::FUnknown& component, std::string_view request,
+                                          std::string& proposal) {
+    return detail::readProposal<IToolProposal>(component, tool_proposal_iid,
+        &IToolProposal::getProposal, request, proposal);
+}
 
 inline Steinberg::tresult readVelocityProposal(Steinberg::FUnknown& component, std::string_view selection,
                                                std::string& proposal) {

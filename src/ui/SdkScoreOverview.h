@@ -14,7 +14,7 @@ struct SdkWaveAsset {
 };
 struct SdkScoreInspection {
     juce::String description;
-    std::vector<std::uint8_t> embeddedScore;
+    std::vector<std::uint8_t> scoreBytes;
     std::vector<SdkWaveAsset> waveAssets{};
     std::shared_ptr<const ostf::OstfScoreOverview> score;
 };
@@ -26,7 +26,10 @@ juce::Result readOstfpPreview(juce::InputStream&, std::unique_ptr<OstfpPreview>&
 bool hasSdkPackageOverview(const juce::var& manifest);
 SdkScoreInspection inspectSdkPackage(juce::InputStream&);
 juce::Result saveInspectedScore(const juce::File& destination, const std::vector<std::uint8_t>& bytes);
+juce::Result saveRetitledScore(const juce::File& destination, const juce::File& sourceFile,
+                              const SdkScoreInspection&, const juce::String& title);
 juce::Result saveInspectedWave(const juce::File& destination, const SdkWaveAsset& asset);
 SdkScoreInspection inspectSdkScore(const juce::MemoryBlock&);
+juce::String sdkScoreTitle(const SdkScoreInspection&);
 juce::String sdkFramePosition(const ostf::OstfScoreOverview&, std::uint64_t tick, std::uint32_t sampleRate);
 }

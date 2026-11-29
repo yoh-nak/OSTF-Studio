@@ -45,11 +45,11 @@ inline juce::Result read(Steinberg::FUnknown& component, const juce::var& score,
                          juce::int64 revision, std::string& wire, juce::Array<juce::var>& additions) {
     namespace sdk = ostf::tools::vst3_draft;
     std::string bytes;
-    if (!sdktool::supports(component, "edit-scale", "harmony-range"))
-        return juce::Result::fail(TRANS("Unsupported OSTF tool contract."));
     juce::var context;
     if (const auto result = makeContext(score, range, context); result.failed()) return result;
-    const auto status = sdk::readScaleProposal(component, juce::JSON::toString(context, true).toStdString(), bytes);
+    const auto compact = juce::JSON::FormatOptions{}.withSpacing(juce::JSON::Spacing::none);
+    const auto status = sdktool::requestProposal(component, "edit-scale", "harmony-range",
+        juce::JSON::toString(context, compact).toStdString(), bytes, sdk::readScaleProposal);
     if (status == Steinberg::kResultFalse) return juce::Result::fail(TRANS("No unassigned chord range in this bar."));
     if (status != Steinberg::kResultOk) return juce::Result::fail(TRANS("The scale tool could not read this harmony range."));
     const auto rows = sdktool::stageScaleAdditions(bytes, range, score["harmony"]["scales"], revision, revision);

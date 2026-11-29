@@ -14,10 +14,20 @@ inline bool integerIn(const juce::var& value, juce::int64 low, juce::int64 high)
 }
 
 // Studio supports revision 1. Negotiate only features available for this invocation.
-inline bool supports(Steinberg::FUnknown& component, const juce::String& operation, const char* target,
-                     std::initializer_list<const char*> features = {"edit-transaction"}) {
-    std::string bytes;
-    if (ostf::tools::vst3_draft::readToolDescription(component, bytes) != Steinberg::kResultOk) return false;
-    return negotiate(bytes, operation, target, features);
+inline Steinberg::tresult requestProposal(Steinberg::FUnknown& component, const char* operation, const char* target,
+        const std::string& input, std::string& output, decltype(&ostf::tools::vst3_draft::readVelocityProposal) legacy) {
+    namespace draft = ostf::tools::vst3_draft;
+    std::string description;
+    if (draft::readToolDescription(component, description) != Steinberg::kResultOk
+        || !negotiate(description, operation, target, {"edit-transaction"})) return Steinberg::kNoInterface;
+    void* raw = nullptr;
+    const auto status = component.queryInterface(draft::tool_proposal_iid, &raw);
+    if (status == Steinberg::kNoInterface) return legacy(component, input, output);
+    if (status != Steinberg::kResultOk) return status;
+    if (!raw) return Steinberg::kInternalError;
+    auto shared = Steinberg::owned(static_cast<draft::IToolProposal*>(raw));
+    std::string request;
+    if (encodeRequest(description, operation, target, input, request).failed()) return Steinberg::kInvalidArgument;
+    return draft::readToolProposal(*shared, request, output);
 }
 }

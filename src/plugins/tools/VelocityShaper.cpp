@@ -43,7 +43,7 @@ public:
     void attachTool(const Host* h) { host=h ? *h : Host{}; }
     juce::VST3ClientExtensions* getVST3ClientExtensions() override { return this; }
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
-        if (!std::memcmp(id,velocityDraft::discovery_iid,16) || !std::memcmp(id,velocityDraft::velocity_proposal_iid,16)) {
+        if (!std::memcmp(id,velocityDraft::discovery_iid,16) || !std::memcmp(id,velocityDraft::velocity_proposal_iid,16) || !std::memcmp(id,velocityDraft::tool_proposal_iid,16)) {
             if (!out) return Steinberg::kInvalidArgument;
             auto* proposal=new VelocityProposal(sdkOffset);
             const auto result=proposal->queryInterface(id,out);
