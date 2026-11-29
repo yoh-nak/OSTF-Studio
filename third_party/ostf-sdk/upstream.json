@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "58ce1897cc3bfd777deee193c1d5b3129e27eaf0",
+  "revision": "f498d071a10b6e1ea2ec63e6940b1079061c6ec2",
   "files": [
     {
       "upstream": "LICENSE-CODE",
@@ -60,7 +60,7 @@
     {
       "upstream": "sdk/cpp/include/ostf/tools_vst3_draft.hpp",
       "path": "third_party/ostf-tools-sdk/tools_vst3_draft.hpp",
-      "sha256": "f2531dd64189bd70837be0ba344197597bf76b5b0c6f0fc585f18968e1c62fac"
+      "sha256": "241c20b43ea50b688899875750fe1647757f9dc6ac6434d9db536e32cda89f24"
     },
     {
       "upstream": "sdk/cpp/src/byte_identity_win.cpp",
@@ -116,7 +116,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/tool-proposals.js",
-      "sha256": "b2896e92285dc43e21fe401c397a2d14fd3be10b566c9e9dc2e754007b6dd614",
+      "sha256": "052b3238660a3dec8683eaf6a9ab16c2d1fc270463407efd3019c3810571f303",
       "sources": [
         "sdk/typescript/src/errors.ts",
         "sdk/typescript/src/json.ts",

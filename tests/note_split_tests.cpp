@@ -3,9 +3,46 @@
 #include "../src/plugins/tools/MotifPlan.h"
 #include "../src/plugins/tools/TrackTool.h"
 #include "ui/SdkToolProposals.h"
+#include "../third_party/ostf-tools-sdk/tools_vst3_draft.hpp"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <iostream>
 using namespace ostfstudio::tools;
+
+static bool checkPublicSplit(juce::AudioProcessor& processor) {
+    namespace draft = ostf::tools::vst3_draft;
+    void* raw = nullptr;
+    if (processor.getVST3ClientExtensions()->queryIAudioProcessor(draft::discovery_iid, &raw) != Steinberg::kResultOk) return false;
+    auto discovery = Steinberg::owned(static_cast<draft::IToolDiscovery*>(raw));
+    std::string description, bytes;
+    if (draft::readToolDescription(*discovery, description) != Steinberg::kResultOk ||
+        !ostfstudio::sdktool::negotiate(description,"split-notes","note-selection",{"edit-transaction"})) return false;
+    const std::string selection = R"([{"noteId":"n1","startTick":120,"endTick":360}])";
+    if (draft::readNoteSplitProposal(*discovery, selection, bytes) != Steinberg::kResultOk) return false;
+    const auto first = juce::JSON::parse(juce::String(bytes));
+    if (first[0]["strokes"].size()!=4 || int(first[0]["strokes"][0]["startTick"])!=120) return false;
+    for (const auto& bad : {selection+char(0), selection+char(255), selection.substr(0,selection.size()-1)+","+selection.substr(1),
+                              std::string(R"([{"noteId":"n1","startTick":8,"endTick":8}])"),std::string(65537,' ')})
+        if (draft::readNoteSplitProposal(*discovery, bad, bytes) == Steinberg::kResultOk) return false;
+    raw=nullptr;
+    if (discovery->queryInterface(draft::note_split_proposal_iid,&raw)!=Steinberg::kResultOk) return false;
+    auto api=Steinberg::owned(static_cast<draft::INoteSplitProposal*>(raw));
+    const auto length=static_cast<Steinberg::uint32>(selection.size());
+    Steinberg::uint32 size=0;
+    if (api->getNoteSplitProposal(selection.data(),length,nullptr,0,&size)!=Steinberg::kResultOk) return false;
+    juce::MemoryBlock original;
+    processor.getStateInformation(original);
+    SplitSettings changed;
+    changed.v[SplitSettings::first]=2;
+    auto state=juce::JSON::toString(changed.encode(),true);
+    processor.setStateInformation(state.toRawUTF8(),int(state.getNumBytesAsUTF8()));
+    std::string retained(size,'\0');
+    const bool stable = api->getNoteSplitProposal(selection.data(),length,retained.data(),size,&size)==Steinberg::kResultOk
+                     && retained==bytes;
+    const bool refreshed = draft::readNoteSplitProposal(*discovery, selection, bytes)==Steinberg::kResultOk
+                        && juce::JSON::parse(juce::String(bytes))[0]["strokes"].size()==2;
+    processor.setStateInformation(original.getData(),int(original.getSize()));
+    return stable && refreshed;
+}
 
 static int checkOfficialSplits(const juce::File& fixture) {
     const auto data=juce::JSON::parse(fixture);
@@ -15,7 +52,7 @@ static int checkOfficialSplits(const juce::File& fixture) {
     for (const auto& n:*intervals)
         selection.add(toolObject({{"id",n["noteId"]},{"start",n["startTick"]},{"end",n["endTick"]}}));
     SplitPlan plan;
-    auto check=[&](const juce::String& wire) { return ostfstudio::readSdkNoteSplits(wire,selection,plan); };
+    auto check=[&](const juce::String& wire) { return ostfstudio::readSdkNoteSplits(wire.toStdString(),selection,plan); };
     const auto valid=juce::JSON::toString(data["proposal"],true);
     auto result=check(valid);
     if (result.failed()) { std::cerr<<result.getErrorMessage(); return 21; }
@@ -27,6 +64,13 @@ static int checkOfficialSplits(const juce::File& fixture) {
         check(juce::String::repeatedString(" ",65535)+"[]").wasOk() || plan.total!=2) return 23;
     if (!check("[]").wasOk() || !plan.groups.empty()) return 24;
     using namespace ostfstudio::sdktool;
+    juce::StringArray ids;
+    auto stage = [&](int revision, const juce::Array<juce::var>& fresh) {
+        return stageSplitIds(valid.toStdString(), selection, revision, 3, {"elsewhere"}, fresh, ids);
+    };
+    if (stage(3,{"note.new"}).failed() || ids!=juce::StringArray{"note.new"}) return 28;
+    if (stage(2,{"note.new"}).wasOk() || stage(3,{"n2"}).wasOk() || stage(3,{"elsewhere"}).wasOk() ||
+        stage(3,{}).wasOk() || stage(3,{"bad id"}).wasOk() || ids!=juce::StringArray{"note.new"}) return 29;
     const std::string description=R"({"revisions":[2,1],"operations":[{"operation":"edit-scale","target":"harmony-range","requiredHostFeatures":["edit-transaction"]}]})";
     if (!negotiate(description,"edit-scale","harmony-range",{"edit-transaction"}) ||
         negotiate(description,"edit-scale","harmony-range",{}) ||
@@ -35,7 +79,8 @@ static int checkOfficialSplits(const juce::File& fixture) {
     if (int(readVelocityChanges(velocity)[0]["after"])!=81 ||
         readVelocityChanges(R"([{"noteId":"n1","before":null,"after":128}])").isArray()) return 26;
     const std::string scale=R"([{"id":"s1","start":100,"duration":5,"tonic":{"step":"D","alter":-1},"intervals":[0,2,7]}])";
-    if (readScaleAdditions(scale,{100,105}).size()!=1 || readScaleAdditions(scale,{100,104}).isArray()) return 27;
+    if (stageScaleAdditions(scale,{100,105},{},4,4).size()!=1 || stageScaleAdditions(scale,{100,104},{},4,4).isArray()
+        || stageScaleAdditions(scale,{100,105},{},4,5).isArray()) return 27;
     return 0;
 }
 
@@ -86,6 +131,7 @@ int main(int argc,char** argv) {
     auto three=splitPlan(odd,s);
     if(three.total!=3 || three.groups[0].strokes[1].at!=240) return 8;
     std::unique_ptr<juce::AudioProcessor> plugin(createPluginFilter());
+    if (!checkPublicSplit(*plugin)) return 42;
     void* raw=nullptr;
     if(plugin->getVST3ClientExtensions()->queryIAudioProcessor(sectionToolId,&raw)!=Steinberg::kResultOk) return 9;
     auto* tool=static_cast<SectionTool*>(raw);
@@ -100,7 +146,7 @@ int main(int argc,char** argv) {
             SplitPlan received;
             f.applied=q["stamp"]=="selection" && q["section"]=="selected" && q["settings"].size()==SplitSettings::count;
             if (f.expectProposal)
-                f.applied=f.applied && q["proposal"].isString() && ostfstudio::readSdkNoteSplits(q["proposal"].toString(),
+                f.applied=f.applied && q["proposal"].isString() && ostfstudio::readSdkNoteSplits(q["proposal"].toString().toStdString(),
                     *f.snapshot["notes"].getArray(),received).wasOk() && received.total>0;
             else
                 f.applied=f.applied && !q.hasProperty("proposal");

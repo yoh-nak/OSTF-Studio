@@ -34,7 +34,9 @@ def main():
             watched = sorted({entry["upstream"] for entry in pin["files"]} |
                              {source for entry in pin.get("generated", []) for source in entry["sources"]} |
                              {"sdk/cpp/include", "sdk/cpp/src", "sdk/SCOPE.json", "sdk/API_REFERENCE.md",
-                              "docs/STUDIO_INTEGRATION.ja.md", "STATUS.json", "registry"})
+                              "sdk/cpp/tests/tools_vst3_fixture.cpp", "sdk/cpp/tests/tools_vst3_loader_win.cpp",
+                              "spec/6.0/OSTF_TOOLS_DRAFT.ja.md", "docs/STUDIO_INTEGRATION.ja.md",
+                              "STATUS.json", "registry"})
             changed = subprocess.check_output(
                 ["git", "-C", args.upstream, "diff", "--name-only", revision, head, "--", *watched], text=True
             ).strip()

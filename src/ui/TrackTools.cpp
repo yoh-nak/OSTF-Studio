@@ -2,6 +2,7 @@
 #include "ui/PluginRoles.h"
 #include "ui/MotifSession.h"
 #include "ui/ScaleProposal.h"
+#include "ui/NoteSplitProposal.h"
 #include "plugins/tools/MotifDiscovery.h"
 #include "plugins/tools/PhraseDynamics.h"
 #include "plugins/tools/TrackTool.h"
@@ -23,17 +24,44 @@ void MainComponent::showSdkToolMenu(const juce::PluginDescription& type) {
     juce::PopupMenu menu;
     menu.addSectionHeader(type.name);
     menu.addItem(1, TRANS("Suggest scales for this bar..."), !bar.isEmpty());
-    menu.addItem(2, TRANS("Suggest velocities for selected notes..."), owner.isNotEmpty() && toolVelocity(owner, revision, {}) > 0);
+    const bool hasNotes = owner.isNotEmpty() && toolVelocity(owner, revision, {}) > 0;
+    menu.addItem(2, TRANS("Suggest velocities for selected notes..."), hasNotes);
+    menu.addItem(3, TRANS("Suggest splits for selected notes..."), hasNotes);
     menu.showMenuAsync(juce::PopupMenu::Options{}, [safe = juce::Component::SafePointer<MainComponent>(this),
                        generation = projectGeneration_, type, track, owner, revision, bar](int choice) {
         if (!choice || !safe || safe->projectGeneration_ != generation || !safe->canEditTracks() || safe->recordTrack_) return;
         if (choice == 1) safe->reviewScaleProposal(bar, &type);
-        if (choice == 2 && track) {
+        if ((choice == 2 || choice == 3) && track) {
             uint64_t current = 0;
-            if (safe->selectedTrack_ == track && safe->toolVelocity(owner, current, {}) && current == revision)
-                safe->reviewSdkVelocity(*track, type);
-            else safe->statusLabel_.setText(TRANS("The target has changed. Preview again."), juce::dontSendNotification);
+            if (safe->selectedTrack_ != track || !safe->toolVelocity(owner, current, {}) || current != revision) {
+                safe->statusLabel_.setText(TRANS("The target has changed. Preview again."), juce::dontSendNotification);
+                return;
+            }
+            if (choice == 2) safe->reviewSdkVelocity(*track, type);
+            else safe->reviewSdkNoteSplit(*track, type);
         }
+    });
+}
+
+void MainComponent::reviewSdkNoteSplit(std::size_t track, const juce::PluginDescription& type) {
+    using namespace ostfstudio::tools;
+    const auto owner = toolOwnerId(track);
+    withSdkTool(track, &type, [this, owner](auto& component) {
+        const auto snapshot = sectionToolRequest(owner, {}, splitNotes, toolObject({{"action","read"},{"section","selected"}}));
+        juce::var request;
+        juce::String summary;
+        auto result = ostfstudio::sdktool::prepareNoteSplit(component, snapshot, request, summary);
+        if (result.failed()) {
+            statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification);
+            return;
+        }
+        juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS("Suggest splits for selected notes..."),
+            summary, TRANS("Apply"), TRANS("Cancel"), this,
+            juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<MainComponent>(this), owner, request](int accepted) {
+                if (!safe || !accepted) return;
+                const auto reply = safe->sectionToolRequest(owner, {}, splitNotes, request);
+                if (reply.hasProperty("error")) safe->statusLabel_.setText(reply["error"].toString(), juce::dontSendNotification);
+            }));
     });
 }
 
@@ -83,8 +111,12 @@ void MainComponent::reviewScaleProposal(juce::Range<juce::int64> range, const ju
 
 void MainComponent::showScaleProposal(Steinberg::Vst::IComponent& component, juce::Range<juce::int64> range) {
     auto source = project_->sourceScore;
+    const auto generation = projectGeneration_;
+    const auto revision = static_cast<juce::int64>(historyRevision_);
+    const auto score = juce::JSON::parse(source.toString());
     juce::Array<juce::var> additions;
-    const auto result = ostfstudio::scaleproposal::read(component, juce::JSON::parse(source.toString()), range, additions);
+    std::string wire;
+    const auto result = ostfstudio::scaleproposal::read(component, score, range, revision, wire, additions);
     if (result.failed()) { statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification); return; }
     juce::StringArray summary;
     for (const auto& row : additions) {
@@ -106,14 +138,20 @@ void MainComponent::showScaleProposal(Steinberg::Vst::IComponent& component, juc
     }
     juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS("Suggest scales for this bar..."),
         summary.joinIntoString("\n"), TRANS("Apply"), TRANS("Cancel"), this,
-        juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_,
-                                             revision = historyRevision_, source = std::move(source), additions](int accepted) {
+        juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<MainComponent>(this), generation, revision, range,
+                                             source = std::move(source), wire = std::move(wire), existing = score["harmony"]["scales"]](int accepted) {
             if (!accepted || !safe || !safe->canEditTracks() || safe->recordTrack_) return;
-            if (safe->projectGeneration_ != generation || safe->historyRevision_ != revision || safe->project_->sourceScore != source) {
+            if (safe->projectGeneration_ != generation || safe->project_->sourceScore != source) {
                 safe->statusLabel_.setText(TRANS("The project has changed."), juce::dontSendNotification);
                 return;
             }
-            safe->applyGlobalChange(ostfstudio::TimelineLane::scale, {}, additions);
+            const auto staged = ostfstudio::sdktool::stageScaleAdditions(wire, range, existing, revision,
+                                                                        static_cast<juce::int64>(safe->historyRevision_));
+            if (!staged.isArray()) {
+                safe->statusLabel_.setText(TRANS("The project has changed."), juce::dontSendNotification);
+                return;
+            }
+            safe->applyGlobalChange(ostfstudio::TimelineLane::scale, {}, *staged.getArray());
         }));
 }
 juce::var MainComponent::saveTools(std::size_t track) const {

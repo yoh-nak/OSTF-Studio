@@ -116,7 +116,9 @@ For a quick suggestion, right-click the **Scale** lane at the bar you want and c
 
 <a id="sdk-tools"></a>
 
-**Use another SDK tool.** In an editable project, select a bar on the global timeline or select notes in the current take’s piano roll. Right-click the scanned VST3 in the plug-in browser and choose **Suggest scales for this bar…** or **Suggest velocities for selected notes…**. With no global selection, the scale command uses the bar at the cursor. Studio checks whether the plug-in supports the requested operation. An assigned, enabled instance supplies its current settings. A device used directly from the browser starts with its defaults.
+**Use another SDK tool.** In an editable project, select a bar on the global timeline or select notes in the current take’s piano roll. Right-click the scanned VST3 in the plug-in browser and choose **Suggest scales for this bar…**, **Suggest velocities for selected notes…** or **Suggest splits for selected notes…**. With no global selection, the scale command uses the bar at the cursor. Studio checks whether the plug-in supports the requested operation. An assigned, enabled instance supplies its current settings. A device used directly from the browser starts with its defaults.
+
+The split review lists the total strokes and examples of start tick, end tick and velocity. Apply uses the reviewed intervals in the current take. Changing the take or selection requires another review.
 
 The velocity review shows the changed-note count and up to eight before-and-after examples. Choose **Apply** to commit the reviewed changes together, or **Cancel** to keep the performance. If you change the selection or edit the song, request a fresh preview. One **Undo** restores the previous values.
 

@@ -3475,6 +3475,14 @@ juce::Result OstfpPreview::editNotes(std::size_t index, const std::vector<NoteEd
     std::map<juce::String, std::pair<juce::var, juce::var>> existing;
     for (const auto& owner : array(clips)) if (owner["notes"].isArray())
         for (const auto& n : array(owner["notes"])) existing.emplace(n["id"].toString(), std::make_pair(owner, n));
+    // Check SDK reservations against the full stored score, including inactive takes and other tracks.
+    std::set<juce::String> reserved;
+    for (const auto& edit : edits) if (edit.reservedDuplicateId.isNotEmpty())
+        require(edit.action == NoteEdit::duplicate && reserved.insert(edit.reservedDuplicateId).second, "Invalid duplicate note ID.");
+    if (!reserved.empty()) for (const auto& owner : array(score["tracks"])) if (owner["clips"].isArray())
+        for (const auto& clip : array(owner["clips"])) if (clip["notes"].isArray())
+            for (const auto& note : array(clip["notes"]))
+                require(!reserved.contains(note["id"].toString()), "Duplicate note ID is already in use.");
     for (const auto& edit : edits) {
         const auto& n = edit.note;
         juce::var clip, event;
@@ -3505,7 +3513,8 @@ juce::Result OstfpPreview::editNotes(std::size_t index, const std::vector<NoteEd
                 require(!referencesNote(score, {n.id}), "A linked note must stay in its clip.");
             } else {
                 event = fresh ? object({}) : event.clone();
-                event.getDynamicObject()->setProperty("id", "note-" + juce::Uuid().toString());
+                const auto id = edit.reservedDuplicateId.isEmpty() ? "note-" + juce::Uuid().toString() : edit.reservedDuplicateId;
+                event.getDynamicObject()->setProperty("id", id);
                 const int number=fresh ? (editingTake && (newClipRange.isEmpty() || newClipRange.contains(n.startTick)) ? editingTake : takeState.adoptedAt(n.startTick)) : takeState.takeOf(n.id);
                 if (number>1) takeState.owners[event["id"].toString()]=number;
                 if (!fresh && takeState.suppressed.contains(n.id)) event.getDynamicObject()->setProperty("enabled",true);

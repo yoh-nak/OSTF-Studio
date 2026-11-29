@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Public Note Split proposals and SDK staging
+
+On `codex/ostf-tools-design`, both the Note Split VST3 and the Studio browser use the SDK's revision-1 `INoteSplitProposal`. Select notes in an editable take, then right-click the scanned tool and choose **Suggest splits for selected notes…**. Studio displays the proposed timing and velocity and preserves that proposal until Apply. The default public operation splits each source into four. The assigned track editor also supports patterns that require meter and PPQ.
+
+On Apply, Studio verifies the project, take and selected notes. The SDK checks the edit revision and the host's reserved IDs with `stageDraftNoteSplits`. Studio inserts the new notes in the source take and checks all stored tracks for ID collisions. One Undo restores the original score. For global Scale Editor proposals, Studio now calls `stageDraftScaleAdditions` when preparing the review and again at Apply to check existing placements and the current edit revision.
+
+The official SDK pin is `f498d071a10b6e1ea2ec63e6940b1079061c6ec2`. Reviewed official develop through `f1da73fa06e4c06fe2461918ae0e55c22b456084`, including its later interoperability and persistence tests. The pin check matched 22 upstream files and the generated JavaScript matched regeneration from the pinned TypeScript. The external Windows SDK probe obtained the shipping VST3's proposal for two notes. The official Python SDK wrote and reopened standalone and packaged versions of the eight strokes for Core 5.4 / OSTFP 1.4 and candidate Core 6.0 / OSTFP 2.0. Each reopened package contained the exact standalone score. Studio's interactive editor still writes through its supported Core 5.2 path. [Reproduction and remaining writer integration](third_party/ostf-sdk/README.md)
+
+Windows x64 Release built the standalone, Studio VST3 and Note Split VST3. All 18 targeted CTests passed, including VST3 hosting, rejection of stale and conflicting proposals, take ownership, package reopen, Undo, the demo gallery and opening a 6.0 candidate. macOS, distribution packages and commercial DAW hosts remain unverified for this change.
+
 ## 2026-11-29 — SDK proposal validation in the desktop editor
 
 OSTF Note Split sends its previewed strokes through the assigned tool's existing Studio connection. On Apply, Studio rechecks the selection revision and validates the bounded proposal against the original intervals with the official SDK. The first stroke keeps the source ID, additional strokes inherit the source take, and one Undo restores the score. Omitted notes and empty stroke lists stay in the selection. A malformed or stale proposal leaves the project untouched. Older tool versions and previews over 65,536 UTF-8 bytes use the existing settings transaction.

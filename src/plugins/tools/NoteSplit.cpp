@@ -3,6 +3,8 @@
 #include "SectionToolPanel.h"
 #include "ToolTabs.h"
 #include "../StudioPluginEditor.h"
+#include "ui/SdkToolProposals.h"
+#include "../../../third_party/ostf-tools-sdk/tools_vst3_draft.hpp"
 namespace {
 using namespace ostfstudio::tools;
 using S=SplitSettings;
@@ -10,6 +12,7 @@ using S=SplitSettings;
 juce::String encodeSplitProposal(const SplitPlan& plan) {
     juce::String proposal = "[";
     size_t bytes = 2; // The surrounding array brackets.
+    const auto compact = juce::JSON::FormatOptions{}.withSpacing(juce::JSON::Spacing::none);
     constexpr size_t smallestStroke = sizeof(R"({"startTick":0,"endTick":1,"velocity":1})") - 1;
     for (const auto& group : plan.groups) {
         if (group.strokes.empty()) continue;
@@ -17,7 +20,7 @@ juce::String encodeSplitProposal(const SplitPlan& plan) {
         juce::Array<juce::var> strokes;
         for (const auto& stroke : group.strokes)
             strokes.add(toolObject({{"startTick", stroke.at}, {"endTick", stroke.end}, {"velocity", stroke.velocity}}));
-        const auto row = juce::JSON::toString(toolObject({{"noteId", group.id}, {"strokes", strokes}}), true);
+        const auto row = juce::JSON::toString(toolObject({{"noteId", group.id}, {"strokes", strokes}}), compact);
         if (bytes > 2) { proposal += ","; ++bytes; }
         bytes += row.getNumBytesAsUTF8();
         if (bytes > splitProposalByteLimit) return {};
@@ -26,9 +29,74 @@ juce::String encodeSplitProposal(const SplitPlan& plan) {
     return proposal + "]";
 }
 
+namespace draft = ostf::tools::vst3_draft;
+
+class PublicNoteSplit final : public draft::IToolDiscovery, public draft::INoteSplitProposal {
+public:
+    explicit PublicNoteSplit(std::shared_ptr<const SectionSettings> settings) : saved(std::move(settings)) {}
+
+    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID iid, void** out) override {
+        using namespace Steinberg;
+        if (!out) return kInvalidArgument;
+        *out = nullptr;
+        if (!std::memcmp(iid, draft::discovery_iid, 16) || !std::memcmp(iid, FUnknown_iid, 16))
+            *out = static_cast<draft::IToolDiscovery*>(this);
+        else if (!std::memcmp(iid, draft::note_split_proposal_iid, 16))
+            *out = static_cast<draft::INoteSplitProposal*>(this);
+        else return kNoInterface;
+        addRef();
+        return kResultOk;
+    }
+    Steinberg::uint32 PLUGIN_API addRef() override { return ++refs; }
+    Steinberg::uint32 PLUGIN_API release() override {
+        const auto count = --refs;
+        if (!count) delete this;
+        return count;
+    }
+    Steinberg::tresult PLUGIN_API getToolDescription(char* out, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
+        return draft::writeToolDescription(R"({"revisions":[1],"operations":[{"operation":"split-notes","target":"note-selection","requiredHostFeatures":["edit-transaction"]}]})", out, capacity, size);
+    }
+    Steinberg::tresult PLUGIN_API getNoteSplitProposal(const char* input, Steinberg::uint32 length,
+            char* out, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
+        if (!input || !length || length > draft::max_description_bytes || !size || (!out && capacity))
+            return Steinberg::kInvalidArgument;
+        const std::string bytes(input, length);
+        if (!out || bytes != sizedInput) {
+            const auto selection = ostfstudio::sdktool::readSplitSelection(bytes);
+            if (!selection.isArray()) return Steinberg::kInvalidArgument;
+            juce::Array<juce::var> notes;
+            for (const auto& interval : *selection.getArray())
+                notes.add(toolObject({{"id",interval["noteId"]},{"start",interval["startTick"]},{"end",interval["endTick"]}}));
+            SplitSettings settings;
+            settings.decode(saved->read());
+            // The public request supplies intervals only. Even division is independent of meter and PPQ.
+            settings.v[S::mode] = 0;
+            const auto plan = splitPlan(toolObject({{"notes",notes}}), settings);
+            if (plan.overflow) return Steinberg::kResultFalse;
+            auto wire = encodeSplitProposal(plan).toStdString();
+            if (wire.empty()) return Steinberg::kResultFalse;
+            sizedInput = bytes;
+            sizedReply = std::move(wire);
+        }
+        const auto result = draft::writeToolDescription(sizedReply, out, capacity, size);
+        if (out && result == Steinberg::kResultOk) sizedInput.clear();
+        return result;
+    }
+private:
+    std::shared_ptr<const SectionSettings> saved;
+    std::string sizedInput, sizedReply;
+    std::atomic<Steinberg::uint32> refs{1};
+};
+
 class Splitter final : public SelectionToolProcessor<splitNotes> {
 public:
     Splitter():SelectionToolProcessor("OSTF Note Split") {}
+    int32_t queryIAudioProcessor(const Steinberg::TUID iid, void** out) override {
+        if (std::memcmp(iid,draft::discovery_iid,16) && std::memcmp(iid,draft::note_split_proposal_iid,16))
+            return SelectionToolProcessor::queryIAudioProcessor(iid,out);
+        auto api = Steinberg::owned(new PublicNoteSplit(settingsStore));
+        return api->queryInterface(iid,out);
+    }
     juce::AudioProcessorEditor* createEditor() override;
 };
 class SplitEditor final : public ostfstudio::StudioPluginEditor,private juce::Timer {
@@ -54,7 +122,11 @@ public:
             auto request=toolObject({{"action","split"},{"section","selected"},{"stamp",snapshot["stamp"]},{"settings",settings.encode()}});
             if (int(snapshot["splitProposalBytes"]) == splitProposalByteLimit) {
                 const auto wire = encodeSplitProposal(plan);
-                if (wire.isNotEmpty()) request.getDynamicObject()->setProperty("proposal",wire);
+                if (wire.isNotEmpty()) {
+                    request.getDynamicObject()->setProperty("proposal",wire);
+                    if (snapshot.hasProperty("editRevision"))
+                        request.getDynamicObject()->setProperty("editRevision",snapshot["editRevision"]);
+                }
             }
             auto r=send(request);
             refresh();

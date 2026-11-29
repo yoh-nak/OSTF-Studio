@@ -285,7 +285,7 @@ alpha 3 では、各トラックの横メーターとミキサーの縦メータ
 
 開発版の Note Split は、プレビューした分割案を公式SDKで検証してから、編集中のテイクに適用できます。「元に戻す」1回で分割前のフレーズに戻ります。[Note Split の使い方](docs/plugins/workstations.md#ostf-note-split)
 
-プラグインブラウザーでスキャン済みのVST3を右クリックすると、公式OSTF Tools SDKに対応したツールに、小節のスケールや選択したノートのベロシティーを提案させられます。候補を確認してから適用します。[SDK対応ツールの使い方](docs/manual/README.md#sdk-tools)
+プラグインブラウザーでスキャン済みのVST3を右クリックすると、公式OSTF Tools SDKに対応したツールに、小節のスケール、選択したノートのベロシティーや分割を提案させられます。候補を確認してから適用します。[SDK対応ツールの使い方](docs/manual/README.md#sdk-tools)
 
 **Save as OSTF** はスコアと Studio のミキサー設定を保存します。リンクした WAV は隣の `<曲名>.media` にコピーし、相対パスで参照します。曲を移動するときはこのフォルダーも一緒に移動してください。**Save as OSTFP** はスコア、Production Session の設定、WAV を1ファイルにまとめます。[公式仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format-5.0/tree/d8ce48ca6c873a5a24a94bcc80d847bf33135b46)
 

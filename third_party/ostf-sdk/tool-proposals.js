@@ -135,6 +135,30 @@ function parseDraftNoteSplits(source, selectedNotes) {
         return Object.freeze({ noteId: row.noteId, strokes: Object.freeze(strokes) });
     }));
 }
+function planNoteSplits(source, selectedNotes, reservedIds, newNoteIds) {
+    const groups = parseDraftNoteSplits(source, selectedNotes).filter(group => group.strokes.length > 0);
+    const needed = groups.reduce((total, group) => total + group.strokes.length - 1, 0);
+    if (newNoteIds.length !== needed)
+        throw new SdkError("SDK.INVALID_ARGUMENT", "Incorrect number of new Note IDs.");
+    const occupied = new Set([...reservedIds, ...selectedNotes.map(note => note.noteId)]);
+    for (const id of newNoteIds) {
+        if (typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\s\S])/u.test(id) || occupied.has(id)) {
+            throw new SdkError("SDK.INVALID_ARGUMENT", "Invalid or occupied new Note ID.");
+        }
+        occupied.add(id);
+    }
+    let next = 0;
+    return Object.freeze(groups.map(group => Object.freeze({ sourceNoteId: group.noteId,
+        notes: Object.freeze(group.strokes.map((stroke, index) => Object.freeze({ ...stroke, noteId: index === 0 ? group.noteId : newNoteIds[next++] }))) })));
+}
+function stageDraftNoteSplits(source, selectedNotes, expectedRevision, currentRevision, reservedIds, newNoteIds) {
+    if (![expectedRevision, currentRevision].every(revision => Number.isSafeInteger(revision) && revision >= 0)) {
+        throw new SdkError("SDK.INVALID_ARGUMENT", "Expected nonnegative safe revisions.");
+    }
+    if (expectedRevision !== currentRevision)
+        throw new SdkError("SDK.STALE_ARTIFACT", "Note split selection revision changed.");
+    return planNoteSplits(source, selectedNotes, reservedIds, newNoteIds);
+}
 function parseDraftToolDescription(source) {
     if (source.byteLength > 65536)
         throw new SdkError("SDK.RESOURCE_LIMIT", "OSTF Tools descriptor exceeds 65536 bytes.");
@@ -197,6 +221,51 @@ function parseDraftScaleAdditions(source, startTick, endTick) {
         return Object.freeze({ id: row.id, start: row.start, duration: row.duration,
             tonic: Object.freeze({ step: tonic.step, alter: tonic.alter }), intervals: Object.freeze([...row.intervals]) });
     }));
+}
+function checkScalePlacements(additions, existing) {
+    if (!Array.isArray(existing))
+        throw new SdkError("SDK.INVALID_STRUCTURE", "Expected existing Scale placements.");
+    const existingIds = new Set();
+    for (const row of existing) {
+        if (!row || typeof row.id !== "string" || !row.id || existingIds.has(row.id)) {
+            throw new SdkError("SDK.INVALID_STRUCTURE", "Invalid or ambiguous existing Scale ID.");
+        }
+        existingIds.add(row.id);
+    }
+    const placements = [
+        ...existing.map(row => ({ row, added: false })),
+        ...additions.map(row => ({ row, added: true })),
+    ];
+    for (const { row, added } of placements) {
+        if (!Number.isSafeInteger(row.start) || row.start < 0 || !Number.isSafeInteger(row.duration) ||
+            row.duration <= 0 || row.duration > Number.MAX_SAFE_INTEGER - row.start) {
+            throw new SdkError("SDK.INVALID_STRUCTURE", "Invalid existing Scale placement.");
+        }
+        if (added && existingIds.has(row.id))
+            throw new SdkError("SDK.INVALID_STRUCTURE", "Scale ID already exists.");
+    }
+    placements.sort((a, b) => a.row.start - b.row.start);
+    let existingEnd = 0;
+    let additionEnd = 0;
+    for (const { row, added } of placements) {
+        if (row.start < additionEnd || (added && row.start < existingEnd)) {
+            throw new SdkError("SDK.INVALID_STRUCTURE", "Scale addition overlaps another Scale.");
+        }
+        const end = row.start + row.duration;
+        if (added)
+            additionEnd = end;
+        else
+            existingEnd = Math.max(existingEnd, end);
+    }
+    return additions;
+}
+function stageDraftScaleAdditions(source, startTick, endTick, expectedRevision, currentRevision, existing) {
+    if (![expectedRevision, currentRevision].every(value => Number.isSafeInteger(value) && value >= 0)) {
+        throw new SdkError("SDK.INVALID_ARGUMENT", "Expected nonnegative safe revisions.");
+    }
+    if (expectedRevision !== currentRevision)
+        throw new SdkError("SDK.STALE_ARTIFACT", "Scale selection revision changed.");
+    return checkScalePlacements(parseDraftScaleAdditions(source, startTick, endTick), existing);
 }
 function validVelocity(value) {
     return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 127;

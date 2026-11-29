@@ -41,26 +41,8 @@ inline juce::Result makeContext(const juce::var& score, TickRange range, juce::v
     return juce::Result::ok();
 }
 
-// Check decoded SDK additions against IDs and spans in the current project.
-inline bool canStage(const juce::var& rows, const juce::var& existing, TickRange range) {
-    if (!rows.isArray() || rows.getArray()->isEmpty()) return false;
-    std::set<juce::String> ids;
-    std::vector<TickRange> occupied;
-    if (const auto* list = existing.getArray()) for (const auto& row : *list) {
-        TickRange span;
-        if (!placement(row, span) || !ids.insert(row["id"].toString()).second) return false;
-        if (span.intersects(range)) occupied.push_back(span);
-    }
-    for (const auto& row : *rows.getArray()) {
-        TickRange span;
-        if (!placement(row, span) || !range.contains(span) || !ids.insert(row["id"].toString()).second ||
-            std::any_of(occupied.begin(), occupied.end(), [span](auto other) { return span.intersects(other); })) return false;
-        occupied.push_back(span);
-    }
-    return true;
-}
-
-inline juce::Result read(Steinberg::FUnknown& component, const juce::var& score, TickRange range, juce::Array<juce::var>& additions) {
+inline juce::Result read(Steinberg::FUnknown& component, const juce::var& score, TickRange range,
+                         juce::int64 revision, std::string& wire, juce::Array<juce::var>& additions) {
     namespace sdk = ostf::tools::vst3_draft;
     std::string bytes;
     if (!sdktool::supports(component, "edit-scale", "harmony-range"))
@@ -70,8 +52,9 @@ inline juce::Result read(Steinberg::FUnknown& component, const juce::var& score,
     const auto status = sdk::readScaleProposal(component, juce::JSON::toString(context, true).toStdString(), bytes);
     if (status == Steinberg::kResultFalse) return juce::Result::fail(TRANS("No unassigned chord range in this bar."));
     if (status != Steinberg::kResultOk) return juce::Result::fail(TRANS("The scale tool could not read this harmony range."));
-    const auto rows = sdktool::readScaleAdditions(bytes, range);
-    if (!canStage(rows, score["harmony"]["scales"], range)) return juce::Result::fail(TRANS("Invalid or conflicting scale proposal."));
+    const auto rows = sdktool::stageScaleAdditions(bytes, range, score["harmony"]["scales"], revision, revision);
+    if (!rows.isArray()) return juce::Result::fail(TRANS("Invalid or conflicting scale proposal."));
+    wire = std::move(bytes);
     additions = *rows.getArray();
     return juce::Result::ok();
 }

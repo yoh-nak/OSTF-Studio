@@ -37,7 +37,7 @@ inline SplitPlan splitPlan(const juce::var& snapshot,const SplitSettings& settin
     SplitPlan plan;
     auto* notes=snapshot["notes"].getArray();
     const int ppq=snapshot["ppq"];
-    if (!notes || ppq<=0) return plan;
+    if (!notes || (settings.v[S::mode]!=0 && ppq<=0)) return plan;
     const auto& v=settings.v;
     size_t attempts=0;
     for (const auto& note:*notes) {

@@ -14,9 +14,9 @@ const pin = JSON.parse(readFileSync(resolve(root, "third_party/ostf-sdk/upstream
 const sources = {
     "errors.ts": ["SdkError"],
     "json.ts": ["parseJson", "tokenPattern", "decimalIdentity", "inspectJsonTokens", "inspectNumber"],
-    "tool-note-split.ts": ["parseDraftNoteSplits"],
+    "tool-note-split.ts": ["parseDraftNoteSplits", "planNoteSplits", "stageDraftNoteSplits"],
     "tool-negotiation.ts": ["parseDraftToolDescription", "negotiateDraftTool"],
-    "tool-scale.ts": ["parseDraftScaleAdditions"],
+    "tool-scale.ts": ["parseDraftScaleAdditions", "checkScalePlacements", "stageDraftScaleAdditions"],
     "tool-velocity-host.ts": ["validVelocity", "parseDraftVelocityChanges"],
 };
 const declarations = [];

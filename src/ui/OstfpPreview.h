@@ -30,6 +30,7 @@ struct PitchedNote {
 struct NoteEdit {
     enum Action { insert, change, duplicate, erase } action;
     PitchedNote note;
+    juce::String reservedDuplicateId{};
 };
 
 struct VocalNote {

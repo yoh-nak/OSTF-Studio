@@ -5,6 +5,7 @@
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/PluginRoles.h"
 #include "ui/ScaleProposal.h"
+#include "ui/NoteSplitProposal.h"
 #include <pluginterfaces/vst/ivstcomponent.h>
 #include "plugins/scale/ScoreExchange.h"
 #include "plugins/studio/HostAudio.h"
@@ -38,7 +39,8 @@ public:
         }
         if (std::memcmp(iid, discovery_iid, sizeof(discovery_iid)) == 0 ||
             std::memcmp(iid, velocity_proposal_iid, sizeof(velocity_proposal_iid)) == 0 ||
-            std::memcmp(iid, scale_proposal_iid, sizeof(scale_proposal_iid)) == 0)
+            std::memcmp(iid, scale_proposal_iid, sizeof(scale_proposal_iid)) == 0 ||
+            std::memcmp(iid, note_split_proposal_iid, sizeof(note_split_proposal_iid)) == 0)
             return provider_.queryInterface(iid, out);
         unexpectedQuery = true;
         return Steinberg::kNoInterface;
@@ -787,7 +789,9 @@ private:
         });
         if (!loaded) return false;
         PublicToolProbe independent(*component);
-        const auto read = scaleproposal::read(independent, score, range, rows);
+        std::string wire;
+        const auto revision = static_cast<juce::int64>(studio.historyRevision_);
+        const auto read = scaleproposal::read(independent, score, range, revision, wire, rows);
         if (independent.unexpectedQuery) return false;
         if (read.failed()) { std::cerr << read.getErrorMessage() << '\n'; return false; }
         if (rows.size() != 2 || int(rows[0]["start"]) != 480 || int(rows[0]["duration"]) != 240 ||
@@ -797,13 +801,17 @@ private:
         auto collision = rows[0].clone();
         collision.getDynamicObject()->setProperty("id", "keep");
         const auto& scales = score["harmony"]["scales"];
-        for (const auto& bad : {outside, collision, rows[0]})
-            if (scaleproposal::canStage(juce::Array<juce::var>{rows[0],bad}, scales, range)) return false;
+        if (sdktool::stageScaleAdditions(wire, range, scales, revision, revision + 1).isArray()) return false;
+        for (const auto& bad : {outside, collision, rows[0]}) {
+            const auto mixed = juce::JSON::toString(juce::Array<juce::var>{rows[0],bad}, true).toStdString();
+            if (sdktool::stageScaleAdditions(mixed, range, scales, revision, revision).isArray()) return false;
+        }
 
         studio.applyGlobalChange(TimelineLane::scale, {}, rows);
         const auto edited = studio.project_->sourceScore;
         const auto after = juce::JSON::parse(edited.toString());
-        if (after["harmony"]["scales"].size() != 3 || scaleproposal::read(*component, after, range, rows).wasOk()) return false;
+        if (after["harmony"]["scales"].size() != 3 || scaleproposal::read(*component, after, range,
+                static_cast<juce::int64>(studio.historyRevision_), wire, rows).wasOk()) return false;
         juce::MemoryOutputStream package;
         if (writeOstfpPreview(*studio.project_, studio.sessionMix(), package).failed()) return false;
         juce::MemoryInputStream input(package.getData(), package.getDataSize(), false);
@@ -1297,6 +1305,41 @@ private:
         grid.selection={grid.notes.front().id,grid.notes.back().id};
         const auto beforeSplit=studio.project_->sourceScore;
         auto query=juce::JSON::parse(R"({"action":"read","section":"selected"})");
+        {
+            auto* component = row.toolSlots.back()->plugin->getVST3Client()->getIComponentPtr();
+            PublicToolProbe publicOnly(*component);
+            juce::var apply;
+            juce::String summary;
+            if (ostfstudio::sdktool::prepareNoteSplit(publicOnly,ask(query),apply,summary).failed() ||
+                summary.isEmpty() || publicOnly.unexpectedQuery) return 432;
+            auto stale=apply.clone();
+            stale.getDynamicObject()->setProperty("editRevision",static_cast<juce::int64>(apply["editRevision"])+1);
+            if (!ask(stale).hasProperty("error") || studio.project_->sourceScore!=beforeSplit) return 439;
+            juce::MemoryBlock original;
+            juce::StringArray ids;
+            const ostfstudio::NoteEdit colliding{ostfstudio::NoteEdit::duplicate,grid.notes.front(),grid.notes.back().id};
+            if (studio.project_->editNotes(0,{colliding},original,ids).wasOk() || !ids.isEmpty() ||
+                studio.project_->sourceScore!=beforeSplit) return 440;
+            grid.selection={grid.notes.front().id};
+            if (!ask(apply).hasProperty("error") || studio.project_->sourceScore!=beforeSplit) return 433;
+            grid.selection={grid.notes.front().id,grid.notes.back().id};
+            if (!bool(ask(apply)["ok"]) || grid.notes.size()!=8) return 434;
+            juce::MemoryOutputStream saved;
+            if (ostfstudio::writeOstfpPreview(*studio.project_, studio.sessionMix(), saved).failed()) return 435;
+            juce::MemoryInputStream input(saved.getData(),saved.getDataSize(),false);
+            std::unique_ptr<ostfstudio::OstfpPreview> reopened;
+            if (ostfstudio::readOstfpPreview(input,reopened).failed() || reopened->pitchedNotes[0].size()!=8) return 436;
+            for (const auto& note : grid.notes) {
+                const auto& persisted=reopened->pitchedNotes[0];
+                if (std::none_of(persisted.begin(),persisted.end(),[&](const auto& n) {
+                    return n.id==note.id && n.clipId==note.clipId && n.startTick==note.startTick &&
+                           n.endTick==note.endTick && n.velocity==note.velocity;
+                })) return 437;
+            }
+            studio.undoPianoEdit(false);
+            if (studio.project_->sourceScore!=beforeSplit) return 438;
+            grid.selection={grid.notes.front().id,grid.notes.back().id};
+        }
         const auto splitSnapshot=ask(query);
         if (splitSnapshot["notes"].size()!=2) return 122;
         query.getDynamicObject()->setProperty("action","split");

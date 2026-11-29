@@ -5,13 +5,16 @@
 namespace ostfstudio::tools {
 template<unsigned capability>
 class SelectionToolProcessor : public juce::AudioProcessor,public juce::VST3ClientExtensions {
+protected:
+    // A retained proposal interface can outlive the processor that published its settings.
+    const std::shared_ptr<SectionSettings> settingsStore = std::make_shared<SectionSettings>();
 public:
     explicit SelectionToolProcessor(juce::String title):AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true)
                                            .withOutput("Output",juce::AudioChannelSet::stereo(),true)),name(std::move(title)) {}
     juce::String name;
     Host selectionHost;
     SectionHost host;
-    SectionSettings settings;
+    SectionSettings& settings = *settingsStore;
     void attachTool(const Host* h) {selectionHost=h?*h:Host{};}
     void attachTool(const SectionHost* h) {host=h?*h:SectionHost{};}
     juce::VST3ClientExtensions* getVST3ClientExtensions() override {return this;}

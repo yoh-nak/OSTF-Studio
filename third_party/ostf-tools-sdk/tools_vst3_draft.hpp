@@ -16,6 +16,8 @@ inline constexpr Steinberg::TUID velocity_proposal_iid =
     INLINE_UID(0x78219BE3, 0xBD454255, 0x8BA1A3C4, 0x39356FC8);
 inline constexpr Steinberg::TUID scale_proposal_iid =
     INLINE_UID(0xB0C2B047, 0x58984963, 0xB3F84338, 0xBD236222);
+inline constexpr Steinberg::TUID note_split_proposal_iid =
+    INLINE_UID(0xC05C4ED0, 0x50BE4BC6, 0x88BBB72A, 0x6FE8DAD0);
 inline constexpr Steinberg::uint32 max_description_bytes = 65536;
 
 class IToolDiscovery : public Steinberg::FUnknown {
@@ -39,6 +41,14 @@ public:
     // Control-thread request. The host supplies a bounded harmony context.
     virtual Steinberg::tresult PLUGIN_API getScaleProposal(
         const char* context, Steinberg::uint32 contextSize, char* buffer,
+        Steinberg::uint32 capacity, Steinberg::uint32* size) = 0;
+};
+
+class INoteSplitProposal : public Steinberg::FUnknown {
+public:
+    // Control-thread request with selected Note intervals in Score ticks.
+    virtual Steinberg::tresult PLUGIN_API getNoteSplitProposal(
+        const char* selection, Steinberg::uint32 selectionSize, char* buffer,
         Steinberg::uint32 capacity, Steinberg::uint32* size) = 0;
 };
 
@@ -79,6 +89,12 @@ inline Steinberg::tresult readScaleProposal(Steinberg::FUnknown& component, std:
                                             std::string& proposal) {
     return detail::readProposal<IScaleProposal>(component, scale_proposal_iid,
         &IScaleProposal::getScaleProposal, context, proposal);
+}
+
+inline Steinberg::tresult readNoteSplitProposal(Steinberg::FUnknown& component, std::string_view selection,
+                                                std::string& proposal) {
+    return detail::readProposal<INoteSplitProposal>(component, note_split_proposal_iid,
+        &INoteSplitProposal::getNoteSplitProposal, selection, proposal);
 }
 
 /** Serve a stable UTF-8 declaration prepared by the plug-in. */

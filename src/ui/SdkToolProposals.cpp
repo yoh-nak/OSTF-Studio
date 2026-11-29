@@ -43,9 +43,17 @@ function validateProposal(kind, hex, contextJson) {
         // Only an escaped string can encode these characters in valid UTF-8 JSON.
         // Check extension fields too, before the SDK projects the recognized keys.
         if (bytes.includes(92)) checkHostStrings(parseJson(bytes, "round-trip"));
+        if (kind === "splitSelection") {
+            const intervals = parseJson(bytes, "round-trip");
+            if (!Array.isArray(intervals)) throw new Error("Invalid split selection.");
+            // The official split reader checks every source ID and interval, even with no strokes.
+            parseDraftNoteSplits(new Uint8Array([91, 93]), intervals);
+            return JSON.stringify(intervals);
+        }
         if (kind === "split") return JSON.stringify(parseDraftNoteSplits(bytes, context));
+        if (kind === "stageSplit") return JSON.stringify(stageDraftNoteSplits(bytes, ...context));
         if (kind === "velocity") return JSON.stringify(parseDraftVelocityChanges(bytes));
-        if (kind === "scale") return JSON.stringify(parseDraftScaleAdditions(bytes, context[0], context[1]));
+        if (kind === "stageScale") return JSON.stringify(stageDraftScaleAdditions(bytes, ...context));
         const [operation, target, features] = context;
         const host = { revisions: [1], operations: [{ operation, target, requiredHostFeatures: [] }] };
         const match = negotiateDraftTool(host, parseDraftToolDescription(bytes), target, new Set(features));
@@ -72,6 +80,27 @@ juce::Result readProposal(const char* kind, const std::string& bytes, const juce
 }
 
 namespace sdktool {
+juce::Result stageSplitIds(const std::string& bytes, const juce::Array<juce::var>& selectedNotes,
+                           juce::int64 expectedRevision, juce::int64 currentRevision,
+                           const juce::Array<juce::var>& occupied, const juce::Array<juce::var>& fresh,
+                           juce::StringArray& duplicateIds) {
+    juce::var staged;
+    const juce::Array<juce::var> context{sdkSplitIntervals(selectedNotes), expectedRevision, currentRevision, occupied, fresh};
+    if (auto r = readProposal("stageSplit", bytes, context, staged); r.failed()) return r;
+    juce::StringArray ids;
+    for (const auto& group : *staged.getArray()) {
+        const auto& strokes = group["notes"];
+        // The first stroke reuses the source event. Subsequent strokes become duplicates in order.
+        for (int i = 1; i < strokes.size(); ++i) ids.add(strokes[i]["noteId"].toString());
+    }
+    duplicateIds = std::move(ids);
+    return juce::Result::ok();
+}
+juce::var readSplitSelection(const std::string& bytes) {
+    juce::var intervals;
+    readProposal("splitSelection", bytes, juce::Array<juce::var>{}, intervals);
+    return intervals;
+}
 bool negotiate(const std::string& bytes, const juce::String& operation, const char* target,
                std::initializer_list<const char*> features) {
     juce::Array<juce::var> available;
@@ -87,29 +116,35 @@ juce::var readVelocityChanges(const std::string& bytes) {
     return rows;
 }
 
-juce::var readScaleAdditions(const std::string& bytes, juce::Range<juce::int64> range) {
+juce::var stageScaleAdditions(const std::string& bytes, juce::Range<juce::int64> range, const juce::var& existing,
+                             juce::int64 expectedRevision, juce::int64 currentRevision) {
     juce::var rows;
-    readProposal("scale", bytes, juce::Array<juce::var>{range.getStart(), range.getEnd()}, rows);
+    // Historical scores can omit the optional harmony.scales list.
+    const auto scales = existing.isVoid() ? juce::var(juce::Array<juce::var>{}) : existing;
+    readProposal("stageScale", bytes, juce::Array<juce::var>{range.getStart(), range.getEnd(), expectedRevision, currentRevision, scales}, rows);
     return rows;
 }
 }
 
-juce::Result readSdkNoteSplits(const juce::String& proposal, const juce::Array<juce::var>& selectedNotes,
-                               tools::SplitPlan& output) {
-    const auto bytes = proposal.getNumBytesAsUTF8();
-    if (bytes > tools::splitProposalByteLimit) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+juce::Array<juce::var> sdkSplitIntervals(const juce::Array<juce::var>& selectedNotes) {
     juce::Array<juce::var> selection;
-    std::map<juce::String, juce::Range<juce::int64>> spans;
     for (const auto& note : selectedNotes) {
         auto* interval = new juce::DynamicObject;
         interval->setProperty("noteId", note["id"]);
         interval->setProperty("startTick", note["start"]);
         interval->setProperty("endTick", note["end"]);
         selection.add(juce::var(interval));
-        spans.try_emplace(note["id"].toString(), static_cast<juce::int64>(note["start"]), static_cast<juce::int64>(note["end"]));
     }
+    return selection;
+}
+
+juce::Result readSdkNoteSplits(const std::string& proposal, const juce::Array<juce::var>& selectedNotes,
+                               tools::SplitPlan& output) {
     juce::var groups;
-    if (auto r = readProposal("split", proposal.toStdString(), selection, groups); r.failed()) return r;
+    if (auto r = readProposal("split", proposal, sdkSplitIntervals(selectedNotes), groups); r.failed()) return r;
+    std::map<juce::String, juce::Range<juce::int64>> spans;
+    for (const auto& note : selectedNotes)
+        spans.try_emplace(note["id"].toString(), static_cast<juce::int64>(note["start"]), static_cast<juce::int64>(note["end"]));
     tools::SplitPlan plan;
     for (const auto& row : *groups.getArray()) {
         const auto id = row["noteId"].toString();

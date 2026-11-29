@@ -426,14 +426,35 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
         for (const auto& m:song.meters)
             meters.add(fields({{"at",m.tick},{"n",m.numerator},{"d",m.denominator},{"bar",m.firstBar}}));
         auto snapshot=fields({{"notes",notes},{"ppq",song.ppq},{"meters",meters},{"stamp",stamp},
+                              {"editRevision",static_cast<juce::int64>(historyRevision_)},
                               {"splitProposalBytes",tools::splitProposalByteLimit}});
         if (command=="read") return snapshot;
         if (request["stamp"]!=stamp || included.empty()) return failure(TRANS("The target has changed. Preview again."));
         if (!project_->addedClips.empty()) return failure(TRANS("Save recorded clips before editing with a tool."));
         tools::SplitPlan plan;
+        juce::StringArray stagedIds;
         if (request.hasProperty("proposal")) {
             if (!request["proposal"].isString()) return failure(TRANS("Invalid note edit."));
-            if (auto r=readSdkNoteSplits(request["proposal"].toString(),notes,plan); r.failed())
+            const auto wire=request["proposal"].toString().toStdString();
+            if (auto r=readSdkNoteSplits(wire,notes,plan); r.failed())
+                return failure(TRANS("Invalid note edit.") + " (" + r.getErrorMessage() + ")");
+            juce::Array<juce::var> occupied, fresh;
+            for (const auto& group : plan.groups)
+                for (size_t i=1; i<group.strokes.size(); ++i) fresh.add("note-" + juce::Uuid().toString());
+            if (!fresh.isEmpty()) {
+                // Only existing IDs colliding with the proposed reservations affect the SDK result.
+                // Keep large song inventories out of the embedded JS call.
+                std::set<juce::String> proposed;
+                for (const auto& id : fresh) proposed.insert(id.toString());
+                for (const auto* tracks : {&song.pitchedNotes,&song.drumNotes})
+                    for (const auto& events : *tracks)
+                        for (const auto& note : events) if (proposed.contains(note.id)) occupied.add(note.id);
+            }
+            // Earlier tools returned only the stamp, which has already matched the live selection above.
+            const auto expected=request.getProperty("editRevision",snapshot["editRevision"]);
+            if ((!expected.isInt() && !expected.isInt64()) || static_cast<juce::int64>(expected)<0)
+                return failure(TRANS("Invalid note edit."));
+            if (auto r=sdktool::stageSplitIds(wire,notes,expected,static_cast<juce::int64>(historyRevision_),occupied,fresh,stagedIds); r.failed())
                 return failure(TRANS("Invalid note edit.") + " (" + r.getErrorMessage() + ")");
         } else {
             tools::SplitSettings settings;
@@ -443,6 +464,7 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
         }
         std::vector<NoteEdit> edits;
         auto keep=pianoGrid_.selection;
+        int nextId=0;
         for (const auto& group:plan.groups) {
             if (group.strokes.empty()) continue;
             // Allocate duplicates in proposal order, then update the source ID.
@@ -455,7 +477,8 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
                 }
                 if (i==0) keep.removeString(group.id);
                 note.startTick=stroke.at; note.endTick=stroke.end; note.velocity=stroke.velocity;
-                edits.push_back({i?NoteEdit::duplicate:NoteEdit::change,std::move(note)});
+                const auto id=i && !stagedIds.isEmpty() ? stagedIds[nextId++] : juce::String{};
+                edits.push_back({i?NoteEdit::duplicate:NoteEdit::change,std::move(note),id});
             }
         }
         if (edits.empty()) return fields({{"ok",true}});

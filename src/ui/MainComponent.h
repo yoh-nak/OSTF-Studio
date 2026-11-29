@@ -297,6 +297,7 @@ private:
     juce::Result prepareVelocityProposal(const juce::String&, Steinberg::FUnknown&, VelocityEditProposal&);
     juce::Result commitVelocityProposal(const juce::String&, const VelocityEditProposal&);
     void reviewSdkVelocity(std::size_t, const juce::PluginDescription&);
+    void reviewSdkNoteSplit(std::size_t, const juce::PluginDescription&);
     int toolVelocity(const juce::String&,uint64_t&,const std::function<int(double,int,int,int)>&);
     juce::var sectionToolRequest(const juce::String& track,const juce::String& auditionId,unsigned flags,const juce::var&,
                                  std::vector<ostfstudio::NoteEdit>* boundaryEdits=nullptr);
