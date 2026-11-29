@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Scale Editor through the official VST3 SDK
+
+On `codex/ostf-tools-design`, the global scale lane’s **Suggest scales for this bar…** command calls the packaged Scale Editor through the official revision-1 `edit-scale` proposal. The VST3 uses its existing chord-scale adviser. Studio checks the entire reply, asks the user to review the placements and commits them as a single timeline edit. Replacements, deletion, audition and track-specific scale directions still use the Studio bridge. The supported reader and writer versions are unchanged. [SDK integration and reproduction commands](third_party/ostf-sdk/README.md)
+
+The external Windows SDK probe loaded the actual Studio module. The official Python reference host committed its two chord placements to a score-only OSTFP 1.4 / Core 5.4 archive, reopened it and restored the exact original bytes with Undo. The official musical-expression package with companion documents triggered the SDK’s separate-review requirement. This external host check is distinct from Studio’s editable 5.2 round trip. All 21 pin hashes matched; at upstream `cab2ce203e044b18ddd4ce7d47bc09d0e4f451d0` only the tracked status and conformance inventory differed from the pin comparison.
+
+Windows x64 Release built the standalone workstation, Studio VST3 and Scale Editor VST3. Fourteen targeted CTests passed in `build-win-plugins`, including the native host edit, save/reopen and Undo/Redo regression, scale workspace recall, SDK overview and existing track tools. The two OSTFP reader fixtures are now tracked for fresh clones; the release sample matched the upstream baseline lock and the candidate matched the documented generator digest. macOS builds, installers and hardware audition were not exercised in this pass.
+
 ## 2026-11-29 — SDK-backed score inspection
 
 On `codex/ostf-tools-design`, File → Open routes 5.4.0 and 6.0.0 candidate scores and matching packages to the pinned native reader. The overview completes on the existing song worker and displays in a separate window. Editable imports, drag-to-insert, plug-in state restore and save continue to use their version-specific project model. The 6.0 candidate is for inspection. [SDK pin, compatibility table and update steps](third_party/ostf-sdk/README.md)

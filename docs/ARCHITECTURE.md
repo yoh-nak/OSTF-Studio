@@ -2,6 +2,8 @@
 
 ## SDK integration
 
+The Scale Editor VST3 exposes the pinned `IToolDiscovery` and `IScaleProposal` interfaces before any editor window opens. Studio sends the selected bar's tick bounds and intersecting authored chords and scales on the message thread. The adviser ranks scales per chord and fills unassigned spans. The host validates the entire reply, checks the project again after user review and records the additions in one global timeline edit. Track directions, named assignments, replacement and deletion use the existing version-specific editor.
+
 File → Open reads editable projects on the song worker. For a 5.4.0 score or a 6.0.0 candidate, the worker returns an SDK overview to the requesting window. Package inspection uses the SDK's declared version pair and verifies local member identities before displaying the embedded score. Inspection finishes before the project adoption step, so the open song, its save destination and its undo history survive. The standalone and hosted Studio use the same dispatch. The historic readers still own editable sessions and their version-specific writers. See the [SDK adoption table and pin](../third_party/ostf-sdk/README.md).
 
 The [illustrated inventory](plugins/en.md) documents all 58 Windows development devices, including 17 development previews. The manual demonstrates [take and project notes](manual/en.md#take-notes), [master metering](manual/en.md#master-analysis) and the difference between an individual MIDI part and a shared instrument output.

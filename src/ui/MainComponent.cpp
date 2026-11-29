@@ -7184,6 +7184,10 @@ void MainComponent::globalCommand(int command) {
     if (!project_ || !selectedGlobal_ || recordTrack_)
         return;
     const auto lane = *selectedGlobal_;
+    if (command == 10 && lane == TimelineLane::scale) {
+        reviewScaleProposal(project_->measureRange(selectedGlobalTick_).getIntersectionWith({0, project_->durationTicks}));
+        return;
+    }
     auto score = juce::JSON::parse(project_->sourceScore.toString());
     auto event = globalEventAt(score, lane, selectedGlobalTick_);
     auto safe = juce::Component::SafePointer<MainComponent>(this);
@@ -7519,9 +7523,11 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
             bool hasEvent = !ostfstudio::globalEventAt(score, *lane, selectedGlobalTick_).isVoid();
             menu.addItem(1, TRANS("Edit value..."),
                          hasEvent || *lane == TimelineLane::key || *lane == TimelineLane::scale);
-            if (*lane == TimelineLane::scale)
+            if (*lane == TimelineLane::scale) {
                 menu.addItem(9, TRANS("Set scale for this bar"),
                     !ostfstudio::sharedScaleGap(score, selectedGlobalTick_, project_->measureRange(selectedGlobalTick_)).isEmpty());
+                menu.addItem(10, TRANS("Suggest scales for this bar..."), canEditTracks() && !recordTrack_);
+            }
             menu.addItem(2, TRANS("Copy"), hasEvent);
             menu.addItem(5, TRANS("Split here"));
             juce::PopupMenu bars;

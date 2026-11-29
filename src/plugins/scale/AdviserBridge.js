@@ -1,6 +1,52 @@
 // Native adapter for the supplied Max device's read-only analysis and audition modules.
 // All writes to OSTF go through the Studio schema-validated ScaleDocument.
 let score, flow, currentChord, candidates, reference, pinned;
+
+// Revision 1 of edit-scale shares the intersecting harmony events in score ticks.
+// Use the same chord-scale ranking as the editor, with only that musical context.
+function proposeHarmonyScales(json) {
+    const c = JSON.parse(json);
+    const tick = n => Number.isSafeInteger(n) && n >= 0;
+    if (!tick(c.ppq) || !c.ppq || !tick(c.startTick) || !tick(c.endTick) || c.startTick >= c.endTick)
+        throw Error('Invalid harmony range');
+    for (const rows of [c.chords, c.scales]) {
+        if (!Array.isArray(rows)) throw Error('Expected harmony events');
+        const ids = new Set();
+        for (const row of rows) {
+            if (!row || typeof row.id !== 'string' || !row.id || ids.has(row.id) ||
+                !tick(row.start) || !tick(row.duration) || !row.duration || !tick(row.start + row.duration))
+                throw Error('Invalid harmony event');
+            ids.add(row.id);
+        }
+    }
+    const doc = {ppq:c.ppq, harmony:{chords:c.chords, scales:c.scales}, song:{}, timeline:{}, tracks:[]};
+    const occupied = c.scales.slice().sort((a,b) => a.start-b.start);
+    const chords = c.chords.slice().sort((a,b) => a.start-b.start);
+    const additions = [];
+    let previousEnd = c.startTick;
+    for (const chord of chords) {
+        let start = Math.max(c.startTick, chord.start);
+        const end = Math.min(c.endTick, chord.start + chord.duration);
+        if (start >= end) continue;
+        if (start < previousEnd) throw Error('Overlapping chords');
+        previousEnd = end;
+        const choice = SA.candidates(doc, chord).items[0];
+        if (!choice) continue;
+        const add = (a,b) => {
+            if (b > a) additions.push({id:'scale.sdk.'+a, start:a, duration:b-a,
+                tonic:{step:choice.tonic.step, alter:choice.tonic.alter || 0}, intervals:choice.intervals});
+        };
+        for (const span of occupied) {
+            if (span.start >= end) break;
+            if (span.start+span.duration <= start) continue;
+            add(start, span.start);
+            start = Math.max(start, span.start+span.duration);
+            if (start >= end) break;
+        }
+        add(start,end);
+    }
+    return JSON.stringify(additions);
+}
 function openScore(bytes) {
     score = JSON.parse(bytes);
     flow = null;

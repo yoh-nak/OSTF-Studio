@@ -8,7 +8,7 @@ Studio builds the C++ reader, JUCE stream example and VST3 tool interfaces from 
 | Open an OSTFP containing one of those scores | `classifyOstfpVersions` selects 1.4.0 + 5.4.0 or 2.0.0 + 6.0.0. The upstream JUCE stream example calls `readOstfpReadOnly` and the SDK checks local member identities before returning the overview. |
 | Edit, save and reopen supported older projects | Studio owns its existing schema-pinned readers, writers and undo transactions. The SDK overview does not provide an editable document or a version migration. |
 | Discover OSTF Tools and adjust selected-note velocity | Studio and the devices use the [draft VST3 interface](../ostf-tools-sdk/README.md). The host validates proposals against the current selection before editing. |
-| Scale Editor | The pinned interface offers a scale proposal. Adopting it for bounded additions is a future integration. Existing operations also replace scales across ranges and tracks, and need equivalent selection, conflict and undo behaviour. |
+| Scale Editor | The VST3 advertises revision 1 `edit-scale` for `harmony-range`. On the global scale lane, **Suggest scales for this bar…** uses `readScaleProposal`. Studio checks the range, IDs, intervals, occupied spans and source bytes before committing one undoable edit. Replacement, deletion and track-specific directions use the Studio editor. |
 | Playback, metering, hardware and audio DSP | Studio owns the real-time engine. SDK file inspection, JSON and hashing run on the song-loading worker. |
 
 ## Reviewing a change
@@ -21,6 +21,12 @@ Studio builds the C++ reader, JUCE stream example and VST3 tool interfaces from 
 python tools/check_ostf_sdk.py
 python tools/check_ostf_sdk.py --upstream ../Open-Song-Timeline-Format
 ctest --test-dir <gui-build> -C Release -R "ostf_sdk_pin|ostf_studio_sdk_overview|ostf_studio_52|ostf_studio_demo_gallery" --output-on-failure
+```
+
+For the Scale Editor, run the Windows SDK probe that supports `--scale-context` against the built module. This check feeds the official Python host a Core 5.4 score in a score-only OSTFP 1.4 archive, requests two chord placements from the VST3, commits and reopens the archive, then compares the bytes after Undo. The Studio host test `ostf_scale_host_resize` also exercises existing assignments, an editable Studio project and Redo.
+
+```sh
+python tools/check_scale_sdk.py --upstream ../Open-Song-Timeline-Format --probe <path-to-sdk-probe.exe> --module "<bundle>/Contents/x86_64-win/OSTF Scale Editor.vst3"
 ```
 
 The reader accepts a 4 MiB standalone score. Its OSTFP budget is 64 MiB on disk, 1,024 members, 128 MiB expanded, 4 MiB for the manifest and 64 MiB per member. Embedded sources stay in memory during inspection. No external audio or plug-in is loaded. The overview checks the subset of score fields it displays. The released 5.4 samples and the upstream migration fixture exercise the native integration. [Fixture provenance](../../tests/fixtures/sdk/README.md)

@@ -1,6 +1,7 @@
 #include "ui/MainComponent.h"
 #include "ui/PluginRoles.h"
 #include "ui/MotifSession.h"
+#include "ui/ScaleProposal.h"
 #include "plugins/tools/MotifDiscovery.h"
 #include "plugins/tools/PhraseDynamics.h"
 #include "plugins/tools/TrackTool.h"
@@ -10,6 +11,71 @@ namespace {
 juce::String classKey(const juce::PluginDescription& type) {
     return type.pluginFormatName + "|" + type.manufacturerName + "|" + juce::String::toHexString(type.uniqueId);
 }
+}
+void MainComponent::reviewScaleProposal(juce::Range<juce::int64> range) {
+    if (!canEditTracks() || recordTrack_ || range.isEmpty()) return;
+    auto report = [this](const juce::String& message) { statusLabel_.setText(message, juce::dontSendNotification); };
+    ToolSlot* assigned = nullptr;
+    for (auto& slot : globalTools_.toolSlots) {
+        if (slot->name == "OSTF Scale Editor") {
+            assigned = slot.get();
+            if (slot->enabled) break;
+        }
+    }
+    if (assigned && !assigned->enabled) { report(TRANS("Enable the global Scale Editor to request a proposal.")); return; }
+    auto* plugin = assigned ? assigned->plugin.get() : nullptr;
+    std::unique_ptr<juce::AudioPluginInstance> temporary;
+    if (!plugin) {
+        juce::String error;
+        for (const auto& type : ensurePluginBrowser().types()) {
+            if (type.pluginFormatName != "VST3" || type.name != "OSTF Scale Editor" || type.manufacturerName != "OSTF Studio" ||
+                (assigned && classKey(type) != assigned->key)) continue;
+            temporary = pluginFormats_.createPluginInstance(type, 44100, 512, error);
+            plugin = temporary.get();
+            break;
+        }
+        if (!plugin) { report(error.isNotEmpty() ? error : TRANS("Scan OSTF Scale Editor in the plug-in browser.")); return; }
+        if (assigned && assigned->state.isNotEmpty()) {
+            juce::MemoryBlock state;
+            if (state.fromBase64Encoding(assigned->state)) plugin->setStateInformation(state.getData(), int(state.getSize()));
+        }
+    }
+    auto* client = plugin->getVST3Client();
+    auto* component = client ? client->getIComponentPtr() : nullptr;
+    if (!component) { report(TRANS("Unsupported OSTF tool contract.")); return; }
+    auto source = project_->sourceScore;
+    juce::Array<juce::var> additions;
+    const auto result = ostfstudio::scaleproposal::read(*component, juce::JSON::parse(source.toString()), range, additions);
+    if (result.failed()) { report(result.getErrorMessage()); return; }
+    juce::StringArray summary;
+    for (const auto& row : additions) {
+        const auto& tonic = row["tonic"];
+        const int alter = tonic["alter"];
+        auto name = tonic["step"].toString() + juce::String::repeatedString(alter < 0 ? "b" : "#", std::abs(alter));
+        const auto& intervals = *row["intervals"].getArray();
+        for (size_t i = 0; i < std::size(SongBasicsPanel::scaleNames); ++i) {
+            const auto& steps = SongBasicsPanel::scaleSteps[i];
+            if (std::equal(intervals.begin(), intervals.end(), std::begin(steps), std::end(steps),
+                           [](const juce::var& interval, int step) { return int(interval) == step; })) {
+                name += " " + juce::String(SongBasicsPanel::scaleNames[i]);
+                break;
+            }
+        }
+        const auto start = static_cast<juce::int64>(row["start"]);
+        summary.add(TRANS("Ticks") + " " + juce::String(start) + " - " + juce::String(start + static_cast<juce::int64>(row["duration"])) +
+                    "    " + name + "   " + juce::JSON::toString(row["intervals"], true));
+    }
+    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS("Suggest scales for this bar..."),
+        summary.joinIntoString("\n"), TRANS("Apply"), TRANS("Cancel"), this,
+        juce::ModalCallbackFunction::create([safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_,
+                                             revision = historyRevision_, source = std::move(source), additions](int accepted) {
+            if (!accepted || !safe || !safe->canEditTracks() || safe->recordTrack_) return;
+            if (safe->projectGeneration_ != generation || safe->historyRevision_ != revision || safe->project_->sourceScore != source) {
+                safe->statusLabel_.setText(TRANS("The project has changed."), juce::dontSendNotification);
+                return;
+            }
+            safe->applyGlobalChange(ostfstudio::TimelineLane::scale, {}, additions);
+        }));
 }
 juce::var MainComponent::saveTools(std::size_t track) const {
     juce::Array<juce::var> entries;

@@ -151,6 +151,7 @@ private:
     bool globalToolDropHighlight_=false;
     juce::int64 arrangementTickAt(int x, bool endBoundary = false) const;
     void globalCommand(int command);
+    void reviewScaleProposal(juce::Range<juce::int64>);
     void editGlobalBoundary(bool split);
     ChordReviewLane chordReview_;
     ostfstudio::ChordDecisions pendingReview_;

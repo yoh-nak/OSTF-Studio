@@ -3,6 +3,8 @@
 #include "ui/AudioRegionPlayback.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/PluginRoles.h"
+#include "ui/ScaleProposal.h"
+#include <pluginterfaces/vst/ivstcomponent.h>
 #include "plugins/scale/ScoreExchange.h"
 #include "plugins/studio/HostAudio.h"
 #include "ui/SongMidi.h"
@@ -732,6 +734,48 @@ public:
         startTimer(150);
     }
 private:
+    bool checkScaleProposal(juce::AudioPluginInstance& plugin) {
+        using namespace ostfstudio;
+        const auto chord = juce::JSON::parse(R"({"id":"sdk-chord","start":240,"duration":1920,"label":"G7","root":{"step":"G","alter":0},"intervals":[0,4,7,10]})");
+        const auto authored = juce::JSON::parse(R"({"id":"keep","start":720,"duration":240,"tonic":{"step":"D","alter":0},"intervals":[0,2,3,5,7,9,10]})");
+        studio.applyGlobalChange(TimelineLane::chord, {}, {chord});
+        studio.applyGlobalChange(TimelineLane::scale, {}, {authored});
+        const auto original = studio.project_->sourceScore;
+        const auto score = juce::JSON::parse(original.toString());
+        auto* client = plugin.getVST3Client();
+        auto* component = client ? client->getIComponentPtr() : nullptr;
+        if (!component) return false;
+        const scaleproposal::TickRange range(480, 1440);
+        juce::Array<juce::var> rows;
+        const auto read = scaleproposal::read(*component, score, range, rows);
+        if (read.failed()) { std::cerr << read.getErrorMessage() << '\n'; return false; }
+        if (rows.size() != 2 || int(rows[0]["start"]) != 480 || int(rows[0]["duration"]) != 240 ||
+            int(rows[1]["start"]) != 960 || int(rows[1]["duration"]) != 480 || rows[0]["tonic"]["step"] != "G") return false;
+        auto outside = rows[1].clone();
+        outside.getDynamicObject()->setProperty("duration", 481);
+        auto collision = rows[0].clone();
+        collision.getDynamicObject()->setProperty("id", "keep");
+        const auto& scales = score["harmony"]["scales"];
+        for (const auto& bad : {outside, collision, rows[0]})
+            if (scaleproposal::canStage(juce::Array<juce::var>{rows[0],bad}, scales, range)) return false;
+
+        studio.applyGlobalChange(TimelineLane::scale, {}, rows);
+        const auto edited = studio.project_->sourceScore;
+        const auto after = juce::JSON::parse(edited.toString());
+        if (after["harmony"]["scales"].size() != 3 || scaleproposal::read(*component, after, range, rows).wasOk()) return false;
+        juce::MemoryOutputStream package;
+        if (writeOstfpPreview(*studio.project_, studio.sessionMix(), package).failed()) return false;
+        juce::MemoryInputStream input(package.getData(), package.getDataSize(), false);
+        std::unique_ptr<OstfpPreview> reopened;
+        if (readOstfpPreview(input, reopened).failed() || reopened->contextAt(TimelineLane::scale,720) != "keep" ||
+            reopened->contextAt(TimelineLane::scale,480) != rows[0]["id"].toString() ||
+            reopened->contextAt(TimelineLane::scale,960) != rows[1]["id"].toString()) return false;
+        studio.undoPianoEdit(false);
+        if (studio.project_->sourceScore != original) return false;
+        studio.undoPianoEdit(true);
+        return studio.project_->sourceScore == edited;
+    }
+
     int openFromChain() {
         juce::OwnedArray<juce::PluginDescription> types;
         studio.pluginFormats_.getFormat(0)->findAllTypesForFile(types, file.getFullPathName());
@@ -1390,6 +1434,7 @@ private:
             juce::String error;
             track.instance=studio.pluginFormats_.createPluginInstance(*types[0],48000,256,error);
             if (!track.instance) {finished(21); return;}
+            if (!checkScaleProposal(*track.instance)) {std::cerr << "Scale proposal transaction failed\n"; finished(24); return;}
             studio.openTrackPluginEditor(0);
             auto* window=track.editor.get();
             if (!window || !window->isResizable()) {finished(22); return;}

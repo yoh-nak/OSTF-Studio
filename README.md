@@ -45,6 +45,8 @@ Posts are public. English and Japanese are welcome. [Read existing feedback](htt
 
 In the development build, **File → Open** also shows a read-only overview for OSTF 5.4.0 and the OSTF 6.0.0 candidate, as standalone scores or their matching OSTFP packages. You can check the title, first tempo and meter, and each listed track’s clip and note counts while keeping your current song open. [SDK coverage and file versions](third_party/ostf-sdk/README.md)
 
+To fill gaps in an editable song’s harmony, right-click a bar on the global scale lane and choose **Suggest scales for this bar…**. Studio asks the Scale Editor VST3 for chord-based suggestions through the official SDK. Review the placements and apply them together. One Undo restores the previous scales.
+
 In Public Alpha 2, choose **File → Export Synthesizer V (.svp)** and select the lead melody, chorus, or both. The combined file opens as one song with separate vocal tracks. Notes retain their pitches, timing and lyrics, including the saved arrangement take. Select the singers and adjust their expression in Synthesizer V.
 
 The transport retains the last key at the end of the score. Click its coloured Camelot number to see the 24 major and minor keys with the current key highlighted. Switch **Bypass** on in an FX chain, the instrument destination menu, or a rack to audition the mix with an individual device inactive. Save the session as an OSTFP to recall the assignments and switch settings.

@@ -2,6 +2,7 @@
 #include "ScaleDocument.h"
 #include "FlowView.h"
 #include "ScoreExchange.h"
+#include "../../../third_party/ostf-tools-sdk/tools_vst3_draft.hpp"
 #include "../tools/TrackTool.h"
 #include "InstrumentRack.h"
 #include "InstrumentPicker.h"
@@ -11,9 +12,65 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cstring>
+#include <mutex>
 
 namespace {
 using namespace ostfstudio::scale;
+namespace draft = ostf::tools::vst3_draft;
+
+// Owned by the VST3 caller; neither interface borrows the processor or its window.
+class ScaleProposal final : public draft::IToolDiscovery, public draft::IScaleProposal {
+public:
+    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID id, void** out) override {
+        if (!out || !id) return Steinberg::kInvalidArgument;
+        *out = nullptr;
+        if (!std::memcmp(id, draft::discovery_iid, 16) || !std::memcmp(id, Steinberg::FUnknown_iid, 16))
+            *out = static_cast<draft::IToolDiscovery*>(this);
+        else if (!std::memcmp(id, draft::scale_proposal_iid, 16))
+            *out = static_cast<draft::IScaleProposal*>(this);
+        else return Steinberg::kNoInterface;
+        addRef();
+        return Steinberg::kResultOk;
+    }
+    Steinberg::uint32 PLUGIN_API addRef() override { return ++refs; }
+    Steinberg::uint32 PLUGIN_API release() override {
+        const auto left = --refs;
+        if (!left) delete this;
+        return left;
+    }
+    Steinberg::tresult PLUGIN_API getToolDescription(char* buffer, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
+        return draft::writeToolDescription(R"({"revisions":[1],"operations":[{"operation":"edit-scale","target":"harmony-range","requiredHostFeatures":["edit-transaction"]}]})",
+                                           buffer, capacity, size);
+    }
+    Steinberg::tresult PLUGIN_API getScaleProposal(const char* data, Steinberg::uint32 length, char* buffer,
+                                                  Steinberg::uint32 capacity, Steinberg::uint32* size) override {
+        if (!size || (!buffer && capacity) || !data || !length || length > 65536 || std::memchr(data, 0, length)
+            || !juce::CharPointer_UTF8::isValidString(data, int(length))) return Steinberg::kInvalidArgument;
+        try {
+            const std::lock_guard lock(cacheMutex);
+            const std::string_view request(data, length);
+            if (request != cachedRequest) {
+                juce::JavascriptEngine js;
+                if (js.execute(juce::String::fromUTF8(ScaleAssets::Adviser_js, ScaleAssets::Adviser_jsSize)).failed() ||
+                    js.execute(juce::String::fromUTF8(ScaleAssets::AdviserBridge_js, ScaleAssets::AdviserBridge_jsSize)).failed())
+                    return Steinberg::kInternalError;
+                const juce::var input(juce::String::fromUTF8(data, int(length)));
+                auto result = juce::Result::ok();
+                auto proposal = js.callFunction("proposeHarmonyScales", {juce::var{}, &input, 1}, &result);
+                if (result.failed() || !proposal.isString()) return Steinberg::kInvalidArgument;
+                auto bytes = proposal.toString().toStdString();
+                if (bytes == "[]") return Steinberg::kResultFalse;
+                cachedProposal = std::move(bytes);
+                cachedRequest = request;
+            }
+            return draft::writeToolDescription(cachedProposal, buffer, capacity, size);
+        } catch (const std::exception&) { return Steinberg::kInternalError; }
+    }
+private:
+    std::atomic<Steinberg::uint32> refs{1};
+    std::mutex cacheMutex;
+    std::string cachedRequest, cachedProposal;
+};
 class WorkspaceBrowser final : public juce::WebBrowserComponent {
 public:
     using WebBrowserComponent::WebBrowserComponent;
@@ -112,6 +169,10 @@ public:
         sendChangeMessage();
     }
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
+        if (out && (!std::memcmp(id,draft::discovery_iid,16) || !std::memcmp(id,draft::scale_proposal_iid,16))) {
+            auto proposal = Steinberg::owned(new ScaleProposal);
+            return proposal->queryInterface(id, out);
+        }
         if (out && !std::memcmp(id,ostfstudio::tools::trackToolId,16)) {
             using namespace ostfstudio::tools;
             *out=static_cast<TrackTool*>(new Connection<Processor,scaleAudition|globalScope|audioScope|voicingScope>(*this));

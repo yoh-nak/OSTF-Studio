@@ -1,5 +1,7 @@
 # OSTFツールとVelocity Shaperの設計案
 
+Scale Editor の小節単位の提案は、公式SDKの `edit-scale` と `harmony-range` に対応しています。Studioでスケールレーンを右クリックすると、選んだ小節に重なるコードと既存スケールをツールに渡します。確定した候補は曲の `harmony.scales` に追加されます。トラック固有のスケール指定、既存の割り当ての置き換え、試聴は従来の編集画面で操作できます。[スケール編集の操作](manual/README.md)
+
 Windows開発版では、グローバル欄の「グローバルツール」と各オーディオトラックの「Tools」からScale Editorを装着できます。スキャン時は `OstfTool` に加え、対応先を `OstfGlobal`、`OstfAudio` で宣言します。装着時はStudioの能力フラグ `globalScope`、`audioScope` も照合します。いずれも現段階ではStudioの拡張です。ノートを扱うNote SplitはMIDIトラックのToolsに追加し、ピアノロールの選択ノートに適用します。
 
 Chord TriggerとQuantizeは、編集中のテイクでピアノロールに選択したノートを対象にする。Chord Triggerは音程トラックに対応し、同じ発音位置にすでにある音は追加しない。Quantizeはドラムにも対応し、拍子に応じた小節頭を基準に発音位置を補正する。Rhythm Generatorはカーソルのある1小節を対象とし、ドラムトラックではキットの音色を選ぶ。同じMIDIキーに複数の音色が割り当てられていても音色IDで区別する。
