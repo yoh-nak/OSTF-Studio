@@ -49,6 +49,8 @@ Choose **Create project from score…** to package a standalone Core 5.4 or 6.0 
 
 Open **Expression and Portable DSP** in a project overview to read an authored expression curve at a score position or render a WAV through a saved gain and delay graph. The guide includes a curve with known values and a stereo delay you can try. [Expression and DSP examples](docs/manual/en.md#sdk-expression-dsp)
 
+Preview the velocity an Expression curve suggests for a particular note. For a project with a Reproducibility report, compare its packaged resources and save the measured result alongside the author's observations. [Preview a velocity](docs/manual/en.md#sdk-expression-dsp) · [Compare resources](docs/manual/en.md#sdk-resource-comparison)
+
 OSTFP 2.0 projects can keep restore points and recover the exact earlier project. OSTFP 1.4 and 2.0 projects can show mixer automation, signal routes and earlier MIDI events at a chosen performance tick. [Project history and playback inspection](docs/manual/en.md#sdk-project-history)
 
 In the project overview, extract a companion such as a Production session or Portable DSP document in its original form. The audio report lists effects in channel order, including their saved bypass state. [Saved device chains and companion documents](docs/manual/en.md#saved-audio-comp)

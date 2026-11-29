@@ -6,6 +6,8 @@ Studio builds the C++ reader and VST3 tool interfaces and follows the JUCE strea
 
 | Studio operation | Where the SDK applies |
 | --- | --- |
+| Preview an Expression note velocity | `interpret_expression_velocity` resolves an authored interpretation on a pinned package. Studio checks companion review scope and applicable Core constraints, and tries the public Core velocity writer in memory before accepting a proposed value for display. |
+| Measure a resource equality claim | `record_packaged_equality_observation` checks the bound local resources in OSTFP 1.4. Studio adds the returned environment and observation to a detached copy of the native Reproducibility report, following the SDK's [example](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/d64393976ac76e5874f2ac4789f5e077de8994b3/examples/sdk/observe_equality.py). |
 | Create a project from a standalone score | `package_score` wraps Core 5.4 in OSTFP 1.4 and Core 6.0 in OSTFP 2.0. Studio reopens the result before saving. |
 | Inspect Expression and render Portable DSP | `inspect_ostfp_host_inventory` identifies the bound documents. `sample_expression_source_lane` evaluates a selected Source Tick. `render_portable_dsp_serial` processes an explicitly selected WAV from reset. The native adapter supplies the samples, and the worker encodes a complete result to WAV. |
 | Exchange a decision on a proposal | `make_efficient_proposal_status` reports the locally retained decision. The sender uses `inspect_efficient_proposal_status` and `advance_efficient_proposal_status` to inspect and compare the replies for the original transaction and proposal digest. |

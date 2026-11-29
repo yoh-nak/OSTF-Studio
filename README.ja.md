@@ -49,6 +49,8 @@ Core 5.4または6.0の楽譜を開き、「楽曲の構成と演奏指示」を
 
 概要の「演奏表現とポータブルDSP」では、曲中の指定位置で表現レーンの値を読んだり、保存されたゲイン・ディレイでWAVを処理したりできます。ガイドにエネルギーカーブとステレオディレイの作例を用意しています。[作例と操作手順](docs/manual/README.md#sdk-expression-dsp)
 
+演奏表現をノートの強さに変換した提案を、保存済みのベロシティーと見比べられます。再現性レポート付きのプロジェクトでは、同梱素材を照合して実測結果をJSONに保存できます。[ベロシティーの試算](docs/manual/README.md#sdk-expression-dsp) · [プロジェクト素材の照合](docs/manual/README.md#sdk-resource-comparison)
+
 OSTFP 2.0では、プロジェクト履歴から移行前の原本や復元ポイントを別ファイルに取り出せます。OSTFP 1.4と2.0では、演奏位置を指定して、ミキサーのオートメーション、信号経路、区間の手前のMIDIイベントも確認できます。[履歴の復元と演奏位置の確認](docs/manual/README.md#sdk-project-history)
 
 プロジェクト概要では、ミキサー設定を含むProduction文書やPortable DSP文書を元のまま取り出せます。「オーディオモデルとコンプ…」では、各チャンネルに保存されたエフェクトの順番とバイパス状態も確認できます。[デバイスチェーンと同梱文書](docs/manual/README.md#saved-audio-comp)

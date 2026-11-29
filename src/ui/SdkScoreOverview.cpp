@@ -637,7 +637,7 @@ juce::Result inspectSdkProjectHistory(const SdkScoreInspection& inspected, const
 
 static juce::Result saveSdkVerifiedMember(const juce::File& destination, const SdkScoreInspection& inspected,
                                          const juce::File& python, std::unique_ptr<juce::DynamicObject> request,
-                                         const juce::MemoryBlock* renderInput = nullptr) {
+                                         const juce::MemoryBlock* renderInput = nullptr, juce::var* receipt = nullptr) {
     request->setProperty("package", true);
     request->setProperty("version", juce::String(inspected.score->version));
     AnalysisWorkspace workspace;
@@ -651,13 +651,34 @@ static juce::Result saveSdkVerifiedMember(const juce::File& destination, const S
     if (!output.loadFileAsData(bytes) || bytes.getSize() != size_t(size)) return juce::Result::fail("SDK.INPUT_READ_FAILED");
     if (juce::int64(identity["byteLength"]) != size || juce::SHA256(bytes).toHexString() != identity["sha256"].toString())
         return juce::Result::fail("SDK.IDENTITY_MISMATCH");
-    return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(bytes.getData()), bytes.getSize()});
+    const auto saved = writeExtractedFile(destination, {static_cast<const std::uint8_t*>(bytes.getData()), bytes.getSize()});
+    if (saved.wasOk() && receipt) *receipt = identity;
+    return saved;
 }
 
-juce::Result sdkPerformanceCatalog(const SdkScoreInspection& inspected, const juce::File& python, juce::var& catalog) {
+juce::Result sdkPerformanceCatalog(const SdkScoreInspection& inspected, const juce::File& python, juce::var& catalog, bool equalityOnly) {
     auto request = std::make_unique<juce::DynamicObject>();
-    request->setProperty("operation", "performance-catalog");
+    request->setProperty("operation", equalityOnly ? "equality-catalog" : "performance-catalog");
     return readSdkReport(inspected, python, std::move(request), catalog);
+}
+
+juce::Result reviewSdkExpressionVelocity(const SdkScoreInspection& inspected, const juce::File& python,
+                                        const juce::String& plan, juce::var& review) {
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "interpret-velocity");
+    request->setProperty("id", plan);
+    return readSdkReport(inspected, python, std::move(request), review);
+}
+
+juce::Result saveSdkEqualityReport(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& claim,
+                                  const juce::File& source, const juce::File& destination, juce::var& receipt) {
+    if (!inspected.package || !inspected.score) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    if (!destination.hasFileExtension("json")) return juce::Result::fail(TRANS("Choose a .") + juce::String("json") + TRANS(" filename"));
+    if (auto status = checkSdkCopyDestination(destination, source); status.failed()) return status;
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "verify-equality");
+    request->setProperty("id", claim);
+    return saveSdkVerifiedMember(destination, inspected, python, std::move(request), nullptr, &receipt);
 }
 
 juce::Result sampleSdkExpression(const SdkScoreInspection& inspected, const juce::File& python,

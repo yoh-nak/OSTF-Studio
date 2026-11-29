@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import uuid
 
 
 def verify_velocity_ranges(core, score, selections):
@@ -20,37 +21,126 @@ def verify_velocity_ranges(core, score, selections):
                 raise ValueError("The notes no longer match the selected section or chord")
 
 
-def performance_catalog(project):
+def performance_catalog(project, equality_only=False):
     from ostf_sdk import inspect_ostfp_host_inventory
 
-    catalog = {"expression": [], "dsp": []}
-    for member in inspect_ostfp_host_inventory(project)["documents"]:
+    inventory = inspect_ostfp_host_inventory(project)
+    catalog = {"claims": []} if equality_only else {"expression": [], "dsp": [], "velocity": []}
+    fields = ({"reproducibility": [("claims", "claims")]} if equality_only else
+              {"expression": [("expression", "lanes"), ("velocity", "interpretations")], "dsp": [("dsp", "graphs")]})
+    for member in inventory["documents"]:
         role = member["role"]
-        if role not in catalog:
+        if role not in fields:
+            continue
+        if equality_only and (inventory["packageVersion"] != "1.4.0" or member["version"] != "1.0.0"):
             continue
         doc = json.loads(project.read_member(member["path"]).copy_bytes())
-        key = "lanes" if role == "expression" else "graphs"
-        rows = doc[key]
-        if len(rows) > 4096:
-            raise ValueError("SDK.RESOURCE_LIMIT: too many lanes or graphs for the selector.")
-        for row in rows:
-            identifier = row["id"]
-            if not isinstance(identifier, str) or not identifier or "\0" in identifier:
-                raise ValueError("SDK.INVALID_STRUCTURE: invalid lane or graph ID.")
-            if role == "dsp":
-                label = f'{identifier}  /  {row["sampleRateHz"]} Hz  /  {row["channels"]} ch'
-            else:
+        for key, field in fields[role]:
+            rows = doc.get(field, [])
+            if len(rows) > 4096:
+                raise ValueError("SDK.RESOURCE_LIMIT: too many entries for the selector.")
+            for row in rows:
+                identifier = row["id"]
+                if not isinstance(identifier, str) or not identifier or "\0" in identifier:
+                    raise ValueError("SDK.INVALID_STRUCTURE: invalid selector ID.")
                 label = identifier
-            catalog[role].append({"id": identifier, "label": label})
+                if key == "velocity":
+                    mappings = row.get("mappings", [])
+                    if len(mappings) != 1 or mappings[0].get("destination", {}).get("parameter") != "note-velocity":
+                        continue
+                if key == "dsp":
+                    label = f'{identifier}  /  {row["sampleRateHz"]} Hz  /  {row["channels"]} ch'
+                if key == "claims":
+                    criterion = row["criterion"]["kind"]
+                    if criterion not in ("bytes-equal", "json-value-equal"):
+                        continue
+                    label = f"{identifier}  /  {criterion}"
+                catalog[key].append({"id": identifier, "label": label})
     return catalog
 
 
-def performance_operation(folder, project, request):
+def expression_velocity_review(project, identifier, limits, candidate):
+    from ostf_sdk import (interpret_expression_velocity, inspect_ostfp_velocity_edit_scope,
+                          write_draft_core_note_velocities, DraftVelocityChange, SdkError)
+
+    target = {}
+    review_reason = ""
+
+    def permits(proposal):
+        nonlocal review_reason
+        scope = inspect_ostfp_velocity_edit_scope(project.original.copy_bytes(), limits, candidate=candidate)
+        if scope.archive_identity.sha256 != proposal["archiveSha256"]:
+            raise ValueError("SDK.STALE_ARTIFACT")
+        # The interpreter reviews the bound Expression. Other unresolved companion or manifest rules still apply.
+        if scope.package_review_required or any(r.role != "expression" or r.reasons != ("expression-state",)
+                                                for r in scope.reviews):
+            review_reason = "package-review"
+            return False
+        core = project.score.original.copy_bytes()
+        score = json.loads(core)
+        track = next(t for t in score["tracks"] if t["id"] == proposal["trackId"])
+        clip = next(c for c in track["clips"] if c["id"] == proposal["clipId"])
+        note = next(n for n in clip["notes"] if n["id"] == proposal["noteId"])
+        tick = proposal["atTick"]
+        target.update(trackId=track["id"], clipId=clip["id"], noteId=note["id"], atTick=tick, before=note.get("velocity"))
+        if any(note["id"] in process["protectedNoteIds"] for process in score.get("generation", {}).get("processes", [])):
+            review_reason = "protected-note"
+            return False
+        for direction in track.get("directions", []):
+            if "at" in direction:
+                active = tick == direction["at"]
+            else:
+                active = direction["start"] <= tick < direction["start"] + direction["duration"]
+            params = direction["parameters"]
+            if active and (direction["type"] == "vendor" or params.get("adherence") == "strict"
+                           or params.get("constraint") == "strict"):
+                review_reason = "track-direction"
+                return False
+        if any(rule["adherence"] == "strict" and track["id"] in (rule["actorTrackId"], rule["partnerTrackId"])
+               and ("start" not in rule or rule["start"] <= tick < rule["start"] + rule["duration"])
+               for rule in score.get("ensembleInteractions", [])):
+            review_reason = "ensemble-interaction"
+            return False
+        try:
+            # Check the exact Note, extension dependencies and retained velocity-deviation endpoint on a disposable copy.
+            write_draft_core_note_velocities(core, limits.max_expanded_bytes, track_id=track["id"], clip_id=clip["id"],
+                selected_note_ids=[note["id"]], changes=[DraftVelocityChange(note["id"], note.get("velocity"), proposal["velocity"])])
+        except SdkError as exc:
+            review_reason = exc.diagnostic.code
+            return False
+        return True
+
+    result = interpret_expression_velocity(project, identifier, "studio." + uuid.uuid4().hex, 100000, permits)
+    return {**result, "target": target, "reviewReason": review_reason}
+
+
+def write_equality_report(folder, project, identifier):
+    import platform
+    from ostf_sdk import ByteSequence, record_packaged_equality_observation
+
+    run = uuid.uuid4().hex
+    actor = dict(observationId="observation." + run, environmentId="environment." + run, observer="OSTF Studio",
+                 operatingSystem=platform.system(), architecture=platform.machine())
+    measured = record_packaged_equality_observation(project, identifier, actor, 64 << 20)
+    doc = json.loads(project.read_member(measured["path"]).copy_bytes())
+    doc["environments"].append(measured["environment"])
+    doc["observations"].append(measured["observation"])
+    data = (json.dumps(doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+    identity = ByteSequence.capture(data, 64 << 20).identify().as_dict()
+    (folder / "output").write_bytes(data)
+    return {**identity, "observation": measured["observation"]}
+
+
+def performance_operation(folder, project, request, limits, candidate):
     from ostf_sdk import ByteSequence, render_portable_dsp_serial, sample_expression_source_lane
 
     operation = request["operation"]
-    if operation == "performance-catalog":
-        report = performance_catalog(project)
+    if operation in ("performance-catalog", "equality-catalog"):
+        report = performance_catalog(project, operation == "equality-catalog")
+    elif operation == "interpret-velocity":
+        report = expression_velocity_review(project, request["id"], limits, candidate)
+    elif operation == "verify-equality":
+        report = write_equality_report(folder, project, request["id"])
     elif operation == "sample-expression":
         tick = request["tick"]
         if not isinstance(tick, str) or not re.fullmatch(r"[0-9]{1,16}", tick):
@@ -670,10 +760,11 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
-    if request.get("operation") in ("performance-catalog", "sample-expression", "render-serial-dsp"):
+    if request.get("operation") in ("performance-catalog", "sample-expression", "render-serial-dsp",
+                                     "equality-catalog", "interpret-velocity", "verify-equality"):
         if not packaged:
             raise ValueError("Open an OSTFP project.")
-        performance_operation(folder, open_review_source(original.copy_bytes(), limits, True, candidate), request)
+        performance_operation(folder, open_review_source(original.copy_bytes(), limits, True, candidate), request, limits, candidate)
         return
     if request.get("operation") == "extract-document":
         from ostf_sdk import read_ostfp_document_bytes

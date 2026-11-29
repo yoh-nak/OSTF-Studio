@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Preview proposed velocities and measure project resources
+
+The `codex/sdk-musical-context` branch integrates the product-neutral SDK 0.1.0 operations `interpret_expression_velocity` and `record_packaged_equality_observation`. The official default branch advanced to `dac63267f767451c39db841f4aeeb1564d16c10b` during verification. That commit adds illustrated guides, and the binding sources match the published SDK pin `d64393976ac76e5874f2ac4789f5e077de8994b3`. The official Expression guide, the Core 5.4 schema, the 6.0 edition bindings and the upstream observation example define the review and report behavior. Both features operate on the saved project in its overview.
+
+Open `tests/fixtures/sdk/03-musical-expression.ostfp`, choose **Expression and Portable DSP → Preview note velocity**, and compare `velocity.main` (80 saved, 60 proposed) with `velocity.conflict` (unresolved). Open `tests/fixtures/sdk/09-reproducibility.ostfp` and choose **Verify project resources…** to save a native Reproducibility report containing the selected measurement. `different-stored-bytes` is unmet and `same-json-values` is met. [Japanese instructions](docs/manual/README.md#sdk-resource-comparison) · [English instructions](docs/manual/en.md#sdk-resource-comparison)
+
+The regression is part of `ostf_studio_sdk_performance_tools`. Remaining public SDK workflows include recomputing PCM measurements from an implementation claim and its evidence, and verifying the package bindings and scope of a received PCM audit. These require the corresponding implementation profile, report and evidence resources.
+
+The Windows x64 Release executable opened both official projects. All 19 selected SDK, package and historical-reader tests passed. The native export for `different-stored-bytes` validated against the released Reproducibility 1.0 JSON Schema, including its local schema references. The SDK integrity check matched 26 upstream files and three generated files. Both bundle reproducibility checks passed. macOS, installation and use inside an external DAW remain unverified for this change.
+
 ## 2026-11-30 — Read an Expression curve, render a Portable DSP graph and package Core 6.0
 
 On `codex/sdk-musical-context`, **File → Open → Expression and Portable DSP** uses the checked OSTFP inventory and the SDK’s `sample_expression_source_lane` and `render_portable_dsp_serial` operations. Open `tests/fixtures/sdk/03-musical-expression.ostfp` and read `energy.main` at Source Tick 15360 to get 0.5 normalized. Open `tests/fixtures/sdk/serial-delay.ostfp` and choose a 48 kHz stereo WAV to hear the inverted, doubled signal two frames later. The offline export preserves headroom and optionally includes the graph tail. [Japanese manual](docs/manual/README.md#sdk-expression-dsp) · [English manual](docs/manual/en.md#sdk-expression-dsp)

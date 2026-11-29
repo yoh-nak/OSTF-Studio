@@ -1,4 +1,5 @@
 """Exercise the Studio worker and WAV adapter against the public SDK examples."""
+from hashlib import sha256
 import json
 from pathlib import Path
 import struct
@@ -6,6 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import wave
+from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "third_party/ostf-sdk/writer-sdk.zip"))
@@ -45,6 +47,22 @@ def float_samples(path):
     return struct.unpack(f"<{frames * 2}f", chunks[b"data"])
 
 
+def constrained_expression(destination, change):
+    with ZipFile(fixtures / "03-musical-expression.ostfp") as original:
+        members = {name: original.read(name) for name in original.namelist()}
+    score, expression, manifest = (json.loads(members[key]) for key in ("score.ostf", "expression.json", "manifest.json"))
+    change(score)
+    members["score.ostf"] = json.dumps(score).encode()
+    digest = sha256(members["score.ostf"]).hexdigest()
+    expression["score"]["sha256"] = manifest["score"]["sha256"] = digest
+    members["expression.json"] = json.dumps(expression).encode()
+    manifest["documents"][0]["sha256"] = sha256(members["expression.json"]).hexdigest()
+    members["manifest.json"] = json.dumps(manifest).encode()
+    with ZipFile(destination, "w") as out:
+        for key, value in members.items():
+            out.writestr(key, value)
+
+
 with TemporaryDirectory() as temp:
     folder = Path(temp)
     limits = OstfpLimits(max_archive_bytes=64 << 20, max_expanded_bytes=128 << 20, max_members=1024)
@@ -58,8 +76,16 @@ with TemporaryDirectory() as temp:
 
     for project in editions("03-musical-expression.ostfp"):
         original = project.read_bytes()
-        lanes = [row["id"] for row in invoke(project, "catalog")["expression"]]
+        catalog = invoke(project, "catalog")
+        lanes = [row["id"] for row in catalog["expression"]]
         assert "energy.main" in lanes and "energy.alternate" in lanes
+        assert [row["id"] for row in catalog["velocity"]] == ["velocity.main", "velocity.conflict"]
+        review = invoke(project, "interpret", "velocity.main")
+        assert review["target"] == dict(trackId="lite.melody", clipId="lite.clip.1", noteId="lite.note.1.1", atTick=0, before=80)
+        result = review["report"]["evaluations"][0]
+        assert (result["status"], result.get("value"), review["archiveIdentity"]["sha256"]) == ("proposed", 60, sha256(original).hexdigest()), review
+        conflict = invoke(project, "interpret", "velocity.conflict")["report"]["evaluations"][0]
+        assert conflict["reasonCodes"] == ["priority-tie"] and "value" not in conflict
         for tick, expected in [(0, 0.25), (15360, 0.5), (30720, 0.75), (61440, None)]:
             sample = invoke(project, "sample", "energy.main", str(tick))
             assert (sample["value"], sample["atTick"], sample["unit"]) == (expected, tick, "normalized")
@@ -67,6 +93,69 @@ with TemporaryDirectory() as temp:
         invoke(project, "sample", "missing", "0", error=b"SDK.UNRESOLVED_RESOURCE")
         invoke(project, "sample", "energy.main", "-1", error=b"Source Tick")
         assert project.read_bytes() == original
+
+    def protect(score):
+        score["generation"] = dict(status="current", dependencies={"scope": "none"}, processes=[
+            dict(id="gen.test", generator=dict(id="test", version="1"), inputs=[], outputs=[{"type": "clip", "id": "lite.clip.1"}],
+                 protectedNoteIds=["lite.note.1.1"])])
+
+    def strict(score):
+        score["tracks"][0]["directions"][0]["parameters"]["adherence"] = "strict"
+
+    def deviation(score):
+        score["tracks"][0]["clips"][0]["notes"][0]["velocityDeviation"] = -70
+
+    guarded = folder / "constrained.ostfp"
+    for change, reason in [(protect, "protected-note"), (strict, "track-direction"), (deviation, "SDK.INVALID_STRUCTURE")]:
+        constrained_expression(guarded, change)
+        guarded_review = invoke(guarded, "interpret", "velocity.main")
+        result = guarded_review["report"]["evaluations"][0]
+        assert result["reasonCodes"] == ["protected-or-strict-constraint"] and "value" not in result, result
+        assert guarded_review["reviewReason"] == reason
+
+    def later_direction(score):
+        strict(score)
+        score["tracks"][0]["directions"][0].update(start=960, duration=960)
+
+    constrained_expression(guarded, later_direction)
+    assert invoke(guarded, "interpret", "velocity.main")["report"]["evaluations"][0]["value"] == 60
+
+    constrained_expression(guarded, lambda score: score["tracks"][0]["clips"][0]["notes"][0].pop("velocity"))
+    missing_velocity = invoke(guarded, "interpret", "velocity.main")
+    assert missing_velocity["target"]["before"] is None and missing_velocity["report"]["evaluations"][0]["value"] == 60
+
+    def visit_interaction(score):
+        score["tracks"].append(dict(id="partner", name="Partner", trackType="melodic", clips=[]))
+        score["ensembleInteractions"] = [dict(id="follow", actorTrackId="lite.melody", partnerTrackId="partner",
+            relation="reinforce", adherence="strict", scope=dict(performancePlanId="plan", visitId="section.1"))]
+        score["performancePlans"] = [dict(id="plan", mode="orderedFinite", defaultRealization="fixed", visits=[
+            dict(id="section.1", ordinal=0, sourceSectionIds=["lite.section.1"], parts=[])])]
+
+    constrained_expression(guarded, visit_interaction)
+    visit_review = invoke(guarded, "interpret", "velocity.main")
+    assert visit_review["reviewReason"] == "ensemble-interaction" and "value" not in visit_review["report"]["evaluations"][0]
+
+    equality = fixtures / "09-reproducibility.ostfp"
+    source_digest = sha256(equality.read_bytes()).digest()
+    report_path = folder / "verification.json"
+    with ZipFile(equality) as package:
+        authored = json.loads(package.read("reproducibility.json"))
+    outcomes = {"retain-a": "met", "different-stored-bytes": "unmet", "same-json-values": "met"}
+    assert {row["id"] for row in invoke(equality, "claims")["claims"]} == set(outcomes)
+    for claim, status in outcomes.items():
+        receipt = invoke(equality, "verify", claim, report_path)
+        native = json.loads(report_path.read_bytes())
+        obs = receipt["observation"]
+        assert obs["status"] == status and obs["claimId"] == claim and obs["basis"] == "independent-evaluation"
+        assert obs["environmentId"] == native["environments"][-1]["id"] and obs["evidenceResourceIds"]
+        assert native["observations"].pop() == obs and native["environments"].pop()["platform"]["architecture"]
+        assert native == authored and sha256(report_path.read_bytes()).hexdigest() == receipt["sha256"]
+    saved = report_path.read_bytes()
+    invoke(equality, "verify", "unknown", report_path, error=b"SDK.UNRESOLVED_RESOURCE")
+    assert report_path.read_bytes() == saved and sha256(equality.read_bytes()).digest() == source_digest
+    assert invoke(project, "claims")["claims"] == []
+    invoke(project, "verify", "retain-a", report_path, error=b"SDK.UNRESOLVED_RESOURCE")
+    assert report_path.read_bytes() == saved
 
     audio, output = folder / "input.wav", folder / "result.wav"
     pcm(audio, 48000)
@@ -98,4 +187,4 @@ with TemporaryDirectory() as temp:
     audio.write_bytes(bad)
     invoke(project, "render", "delayed-inversion", audio, output, "tail", error=b"DSP stopped at frame")
     assert output.read_bytes() == saved
-print("Verified Source Tick sampling and offline WAV rendering in both OSTFP editions.")
+print("Verified Expression sampling and interpretation, Reproducibility observations and serial DSP output.")

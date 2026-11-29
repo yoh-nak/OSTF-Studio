@@ -10,7 +10,8 @@ class PerformanceWindow final : public juce::AlertWindow {
 public:
     PerformanceWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> project, juce::File python,
                       juce::File source, Schedule schedule, juce::var catalog)
-        : AlertWindow(TRANS("Expression and Portable DSP"), {}, juce::MessageBoxIconType::NoIcon, &owner),
+        : AlertWindow(catalog.hasProperty("claims") ? TRANS("Verify project resources...") : TRANS("Expression and Portable DSP"),
+                      {}, juce::MessageBoxIconType::NoIcon, &owner),
           project_(std::move(project)), python_(python), source_(source), schedule_(std::move(schedule)), catalog_(catalog) {
         if (addChoices("expression", TRANS("Expression lane"))) {
             addTextEditor("tick", "0", TRANS("Source tick"));
@@ -24,7 +25,16 @@ public:
             addButton(TRANS("Render a WAV..."), 2);
             getButton(TRANS("Render a WAV..."))->onClick = [this] { render(); };
         }
-        if (getNumButtons() == 0) setMessage(TRANS("This project has no Expression lanes or Portable DSP graphs."));
+        if (addChoices("velocity", TRANS("Velocity interpretation"))) {
+            addButton(TRANS("Preview note velocity"), 3);
+            getButton(TRANS("Preview note velocity"))->onClick = [this] { previewVelocity(); };
+        }
+        if (addChoices("claims", TRANS("Resource comparison"))) {
+            addButton(TRANS("Verify and save report..."), 4);
+            getButton(TRANS("Verify and save report..."))->onClick = [this] { verifyResources(); };
+        }
+        if (getNumButtons() == 0) setMessage(catalog.hasProperty("claims") ? TRANS("No supported comparisons in this project.")
+            : TRANS("This project has no Expression lanes or Portable DSP graphs."));
         addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
     }
 
@@ -61,6 +71,54 @@ private:
                                  + "\n" + value["dimensionId"].toString() + "   " + reading);
             });
         });
+    }
+    void previewVelocity() {
+        setBusy(true);
+        schedule_([self = juce::Component::SafePointer(this), project = project_, python = python_, plan = selected("velocity")] {
+            juce::var review;
+            const auto status = reviewSdkExpressionVelocity(*project, python, plan, review);
+            juce::MessageManager::callAsync([self, status, review, plan] {
+                if (!self) return;
+                self->setBusy(false);
+                if (status.failed()) { self->setMessage(status.getErrorMessage()); return; }
+                const auto evaluation = review["report"]["evaluations"][0];
+                juce::StringArray lines{plan};
+                const auto target = review["target"];
+                if (target.hasProperty("noteId"))
+                    lines.add(target["trackId"].toString() + " / " + target["clipId"].toString() + " / " + target["noteId"].toString()
+                              + "  (" + TRANS("Source tick") + " " + target["atTick"].toString() + ")");
+                if (evaluation["status"].toString() == "proposed") {
+                    const auto before = target["before"].isVoid() ? TRANS("Unspecified") : target["before"].toString();
+                    lines.add(TRANS("Saved velocity") + " " + before + "   /   " + TRANS("Proposed velocity") + " " + evaluation["value"].toString());
+                } else {
+                    lines.add(TRANS("Unresolved") + "  " + evaluation["reasonCodes"][0].toString() + "  " + review["reviewReason"].toString());
+                }
+                self->setMessage(lines.joinIntoString("\n"));
+            });
+        });
+    }
+    void verifyResources() {
+        setBusy(true);
+        auto path = source_.getSiblingFile(source_.getFileNameWithoutExtension() + "-verification.json").getNonexistentSibling();
+        chooser_ = std::make_unique<juce::FileChooser>(TRANS("Verify and save report..."), path, "*.json");
+        chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+            | juce::FileBrowserComponent::warnAboutOverwriting, [self = juce::Component::SafePointer(this), claim = selected("claims")]
+            (const juce::FileChooser& chooser) {
+                if (!self) return;
+                const auto output = chooser.getResult();
+                if (output == juce::File{}) { self->setBusy(false); return; }
+                self->schedule_([self, project = self->project_, python = self->python_, source = self->source_, claim, output] {
+                    juce::var receipt;
+                    const auto result = saveSdkEqualityReport(*project, python, claim, source, output, receipt);
+                    juce::MessageManager::callAsync([self, result, receipt, claim, output] {
+                        if (!self) return;
+                        self->setBusy(false);
+                        if (result.failed()) { self->setMessage(result.getErrorMessage()); return; }
+                        const auto outcome = receipt["observation"]["status"].toString() == "met" ? TRANS("Match") : TRANS("Mismatch");
+                        self->setMessage(claim + "  /  " + outcome + "\n" + output.getFullPathName());
+                    });
+                });
+            });
     }
     void render() {
         setBusy(true);
@@ -104,14 +162,15 @@ private:
 }
 
 void showSdkPerformanceTools(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> project,
-                             juce::File python, juce::File source, Schedule schedule) {
-    schedule([owner = juce::Component::SafePointer(&owner), project, python, source, schedule] {
+                             juce::File python, juce::File source, Schedule schedule, bool equalityOnly) {
+    schedule([owner = juce::Component::SafePointer(&owner), project, python, source, schedule, equalityOnly] {
         juce::var catalog;
-        const auto result = sdkPerformanceCatalog(*project, python, catalog);
-        juce::MessageManager::callAsync([owner, project, python, source, schedule, catalog, result] {
+        const auto result = sdkPerformanceCatalog(*project, python, catalog, equalityOnly);
+        juce::MessageManager::callAsync([owner, project, python, source, schedule, catalog, result, equalityOnly] {
             if (!owner) return;
             if (result.failed()) {
-                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, TRANS("Expression and Portable DSP"),
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                    equalityOnly ? TRANS("Verify project resources...") : TRANS("Expression and Portable DSP"),
                     result.getErrorMessage(), TRANS("Close"), owner.getComponent());
                 return;
             }

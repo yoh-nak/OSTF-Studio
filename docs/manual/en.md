@@ -65,6 +65,16 @@ In the development build, open an OSTFP with **File → Open** and choose **Expr
 
 The input must match the graph's sample rate and channel count. The offline renderer supports static gain and integer-frame delay chains, preserves raw output alignment and writes samples at their rendered level.
 
+**Preview a note velocity.** Open the Expression example above, select `velocity.main` under **Velocity interpretation** and click **Preview note velocity**. The first note has a saved velocity of 80. The energy curve suggests 60. Try `velocity.conflict` to see `priority-tie` when equally ranked lanes disagree. Previewing a suggestion leaves the saved performance intact.
+
+<a id="sdk-resource-comparison"></a>
+
+### Check whether packaged resources match
+
+In the development build, open the [Reproducibility example](../../tests/fixtures/sdk/09-reproducibility.ostfp) and choose **Verify project resources…** in the overview. Select `different-stored-bytes`, click **Verify and save report…**, and choose a JSON filename. The result is **Mismatch**. Select `same-json-values` and save a second report. The result is **Match**. The two files store different bytes and represent the same JSON value.
+
+Each saved Reproducibility report retains the original observations and adds one measurement with its criterion, resource IDs, environment and UTC time. This operation supports unconditional byte and JSON equality claims for local resources in OSTFP 1.4.
+
 <a id="sdk-file-exchange"></a>
 
 ### Exchange individual project files
