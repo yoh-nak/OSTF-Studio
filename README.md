@@ -22,21 +22,18 @@ The release includes the standalone workstation and 41 VST3s. On Windows x64, ch
 
 ## In the development build
 
-Choose **View → Show take lanes** to fold or expand the alternate performances. Type project notes above the tracks and listening notes beside individual takes. Save the OSTFP project to keep both.
+The illustrated guides cover **58 devices on Windows**, including 17 added since Public Alpha 2. Open **File → Demo songs** in the development build to try these workflows.
 
-In **Copper Mile**, click the headphones on a guitar take to loop it with the band. Click again to stop. Use **Adopt take** to keep that performance. Each expanded track has an **Overlay** selector for MIDI expression and mixer levels. Choose recording or mixing to monitor the input or output. The channel display opens on **Spectrum** with **VU** and **Spectrogram** alongside it. The master has its own spectrum, loudness and stereo views. Shared-instrument MIDI tracks identify the channel carrying their audio. In the audio piano roll, drag either end of a note to stretch it, or separate the phrase into note regions to leave rests and layer voices. [Audio editing guide](docs/manual/en.md#practice-pitch)
+| Demo | What to try |
+| --- | --- |
+| Copper Mile | Click the headphones on either opening guitar take to hear it with the band. Write a listening note, then choose which take to adopt. [Take lanes and notes](docs/manual/en.md#take-notes) |
+| Paper Lantern Replies | Overlay the backing vocal on the lead melody and enter the pronunciation one note at a time. [Vocal editing](docs/manual/en.md#edit-a-vocal-line-against-another-part) |
+| Blue Hour Waltz (Shared GM) | Follow the piano’s CC11 expression, then play from bar 9 to compare the drum part’s MIDI activity with the shared instrument’s audio output. [Recorded expression](docs/manual/en.md#edit-recorded-midi-expression) |
+| Four Notes (Audio Pitch A/B) | Compare the original phrase with the edited note. Drag a note edge to adjust its duration in the audio piano roll. [Audio pitch editing](docs/manual/en.md#practice-pitch) |
 
-Select **Lead Vocal** in *Paper Lantern Replies* and turn on **Overlay vocal parts** in the piano roll to see how the backing line moves against the melody. **Enter pronunciation** lets you type one note at a time. [Vocal editing guide](docs/manual/en.md#edit-a-vocal-line-against-another-part)
+The track and mixer displays offer Spectrum, VU and Spectrogram. The master has its own spectrum, loudness and stereo views. [Master analysis](docs/manual/en.md#master-analysis)
 
-[Practice Drummer](docs/plugins/workstations.en.md#ostf-practice-drummer) generates MIDI for your drum instrument. [Hear a one-note pitch correction](docs/manual/en.md#practice-pitch) in the Four Notes audio demo.
-
-Drag rack units to reorder effects, audition twelve drum voices from the pads, or open a track’s wrench to turn a held chord into an arpeggio. The illustrated Windows development guide covers 58 devices, including the 17 added after Public Alpha 2.
-
-The Windows development build includes a [piano expression demo](docs/manual/en.md#edit-recorded-midi-expression) and a [manager for individual VST3 plug-ins](docs/manual/en.md#add-or-remove-windows-plug-ins-individually).
-
-Hear the Japanese lead vocal and compare the two opening arrangement guitar takes in **Copper Mile**, or play **SUPER KNOBBER GUITAR** from a MIDI keyboard. [Try the takes](docs/manual/en.md#compare-takes-in-live-session) · [Guitar instrument](docs/plugins/workstations.en.md#super-knobber-guitar)
-
-[Reorder the FX rack](docs/manual/en.md#fx-rack) · [Shape the dynamics of a phrase](docs/manual/en.md#velocity) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practice Drummer or Transpose. The Windows plug-in manager lets you add or remove individual VST3s. [Illustrated catalogue](docs/plugins/en.md) · [Plug-in installation](docs/manual/en.md#add-or-remove-windows-plug-ins-individually)
 
 ## Feedback
 
@@ -174,7 +171,7 @@ Insert **Stem Separator** on an audio track. Drop a file into the editor or use 
 
 In the upcoming release, mixer strips have metal-capped level faders and separate pan and send knobs with editable values. **Settings → Colour theme** offers seven finishes, including Forest Console, Midnight Indigo and Copper Console. The bundled GM Sound Module and nine stock effects use hardware-style controls. Each effect has its own rack panel and retains its existing automation parameters.
 
-Choose AI Arrangement Studio, AI Lyric Studio or AI Vocal Studio from the **Mode** menu. The prompt guide beside the global timeline headings cycles through three example requests for the selected mode every 15 seconds. The previous and next buttons reset the reading time. The ChatGPT connection button sits at the right of the top toolbar, alongside the model selector and refresh button when signed in. Open **Settings → Mackie Control** to connect a control surface. Drag an analysed part onto a compatible track or into the arrangement to create one. Its notes extend the song as needed. Melody track bodies open at 100 px.
+Choose AI Arrangement Studio, AI Lyric Studio or AI Vocal Studio from the **Mode** menu. Open **Prompt guide** beside the project notes. The guide cycles through three example requests for the selected mode every 15 seconds. The previous and next buttons reset the reading time. The ChatGPT connection button sits at the right of the top toolbar, alongside the model selector and refresh button when signed in. Open **Settings → Mackie Control** to connect a control surface. Drag an analysed part onto a compatible track or into the arrangement to create one. Its notes extend the song as needed. Melody track bodies open at 100 px.
 
 In Public Alpha 2, open Splice and Melodyne through the VST3 browser. To follow transport in another DAW, load the Studio VST3 and turn on **Follow DAW transport**. Match the starting downbeat, tempo and meter maps to align bar numbers.
 

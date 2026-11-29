@@ -8,6 +8,8 @@ In another DAW, load an instrument on an instrument track or put a reverb or tun
 
 To try the new MIDI tools, start with [Velocity Range](workstations.en.md#ostf-velocity-range) for dynamics, [Arpeggiator](workstations.en.md#ostf-arpeggiator) for held chords or [Rhythm Generator](workstations.en.md#ostf-rhythm-generator) for pulses. Each of the seventeen additional devices carries a **Windows development preview** label.
 
+To rehearse a part with your own drum sound, use [Practice Drummer](workstations.en.md#ostf-practice-drummer). To move an existing phrase into another register, use [Transpose](workstations.en.md#ostf-transpose). For a playable electric guitar sound with CC11 wah, load [SUPER KNOBBER GUITAR](workstations.en.md#super-knobber-guitar) as the instrument.
+
 ## [Composition and instruments (26)](workstations.en.md)
 
 [<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.en.md)

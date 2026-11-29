@@ -4,6 +4,8 @@
 
 **Signal path.** Use matching mono or stereo input and output. On a track insert, mix the reverb with **Dry / Wet**. On a return, set it to 100% wet and adjust the track send.
 
+To judge this return in the whole mix, open the master strip and switch between **Spectrum** and **Stereo** while a tail decays. The reverb editor shows the effect’s wet signal, and the master shows the combined output. [Read the master displays](../manual/en.md#master-analysis)
+
 ![SUPER KNOBBER REVERB controls](../images/plugins/super-knobber-reverb.png)
 
 | Control or display | How to use it |

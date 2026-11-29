@@ -4,6 +4,8 @@
 
 **Signal path.** Load the workstation on an instrument track in your DAW. It accepts host MIDI and transport position and returns the Studio mix as stereo audio. Its VST3 has no audio input or MIDI output.
 
+In the development build, open **Copper Mile** and audition the opening guitar takes with their headphone buttons. To carry your listening notes into another Studio session, save an OSTFP from the workstation’s File menu. [Take lanes and notes](../manual/en.md#take-notes)
+
 ![OSTF Studio controls](../images/plugins/ostf-studio.png)
 
 1. Choose **OSTF Studio** in the DAW’s instrument browser and open an OSTFP from the workstation’s File menu.

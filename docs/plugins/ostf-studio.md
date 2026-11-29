@@ -4,6 +4,8 @@
 
 **用途と入出力**　外部DAWのインストゥルメントトラックに読み込みます。ホストからMIDIと再生位置を受け、Studio内の楽曲をステレオで返します。音声入力・MIDI出力はありません。
 
+開発版で **Copper Mile** を開くと、冒頭のギターテイクをヘッドホンボタンで試聴できます。聴き比べたメモを別のStudioセッションへ渡すには、ワークステーション内のファイルメニューからOSTFPを保存します。[テイクレーンとメモ](../manual/README.md#take-notes)
+
 ![OSTF Studioの操作画面](../images/plugins/ostf-studio.png)
 
 1. DAWのVST3音源一覧から **OSTF Studio** を選び、Studio内のファイルメニューでOSTFPを開きます。

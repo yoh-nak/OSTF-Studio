@@ -4,11 +4,21 @@
 
 Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show the Windows development build. Where the controls differ, follow the instructions for your version.
 
+<a name="take-notes"></a>
+
 ## Take lanes and notes (development build)
 
 Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. Type arrangement reminders in **Project notes** at the top left. The **Prompt guide** button opens the examples. Type listening notes in the dark field beside a take. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
 
 On a source track, **IN** selects the recording input. A MIDI track shows a receive lamp. An expanded audio track shows input gain and input level. In mixing view, the larger meter shows the output. The track mixer popup also offers the input and output selectors.
+
+![Project notes beside the button that opens the prompt guide](../images/project-notes.png)
+
+In **Copper Mile**, use the headphones on **Original riff** and **Octave accents** to compare the opening guitar takes. Write what you hear in the field beside the corresponding take. The note follows that performance when you adopt another take. Hiding the lanes also hides their notes.
+
+The project-wide note uses the standard OSTFP Production Session `notes` field. Individual take notes use Studio’s host extension in the Production companion. A standalone OSTF score carries the music. If an imported package has no writable Production companion and opens as protected, both note fields are read-only.
+
+![The compact mixer for a MIDI track, with input and output selectors above the fader and send](../images/track-mixer-module.png)
 
 ## Edit a vocal line against another part
 
@@ -28,6 +38,8 @@ In **Blue Hour Waltz (Shared GM)**, seven MIDI parts drive one instrument. On **
 Open the mixer button on a track for its output, pan, sends and fader. With eight returns the popup fits all eight send controls in two rows.
 
 ![All eight return sends in the compact channel strip](../images/eight-sends.png)
+
+<a name="master-analysis"></a>
 
 ### Read the master
 

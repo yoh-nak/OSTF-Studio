@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased documentation
+
+The English and Japanese illustrated guides now cover 58 devices. The updated Windows walkthroughs show take audition and notes, vocal pronunciation, MIDI expression, audio note editing, eight sends and the master analyzers. Public Alpha 2 downloads contain 41 VST3s.
+
 ## 1.0.0-public-alpha.2
 
 The workstation now runs inside VST3 hosts. This release adds two SUPER KNOBBER devices, project-synced scale assignments, editable musical boundaries, score/piano-roll editing, audio mix export, track and clip bounce, SVP export, per-device bypass and MIDI CC learning. Installation includes separate native Mac packages for Apple silicon and Intel. [Changes, platform information and known limits](docs/releases/v1.0.0-public-alpha.2.md)

@@ -6,6 +6,10 @@
 
 [Wave Analyzer](#wave-analyzer) · [Universal Tuner](#universal-tuner) · [Stem Separator](#stem-separator)
 
+入力音のチューニングにはUniversal Tunerで単音を伸ばします。ミックス全体を調べるにはマスターにWave Analyzerを挿します。Studioのマスターストリップでも周波数、ラウドネス履歴、ステレオ像を確認できます。
+
+録音の一部を素材として使うにはStem Separatorを開きます。推定した各ステムを試聴してから、使いたいWAVまたはMIDIをアレンジにドラッグします。
+
 ## Wave Analyzer
 
 波形、スペクトル、ステレオの広がり、ラウドネス、トゥルーピークを同時に確認できます。マスターの最後に挿して曲を再生し、気になる瞬間に **Freeze** で表示を止めます。

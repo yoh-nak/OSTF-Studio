@@ -22,21 +22,18 @@ OSTF Studioは無料です。Buy Me a Coffeeからのご支援は、音源の開
 
 ## 開発版の画面と操作
 
-**表示 → テイクレーンを表示** でテイクの段をまとめて開閉できます。曲全体への申し送りは左上に、各演奏の感想はテイクの左に入力し、OSTFPに保存できます。
+図鑑にはWindows開発版の**全58本**を掲載しています。うち17本は公開アルファ2以降の追加です。開発版の **ファイル → デモソング** から、次の操作を試せます。
 
-**Copper Mile** ではギターテイク左上のヘッドホンで、バンドの伴奏と一緒にそのテイクをループ試聴できます。もう一度押すと停止します。演奏を採用するときは **テイクを採用** を選びます。トラックの **重ね表示** から演奏情報やミキサーの値を選べます。アレンジでは録音入力とフェーダー後の出力を選び、その隣で **周波数**（初期表示）、**VU**、**スペクトログラム** を選べます。全体ミキサーの切り替えは左上にあり、マスターでは周波数・ラウドネス・ステレオ定位を個別に確認できます。音源を共有するMIDIトラックには音声の戻り先も表示します。音程ピアノロールでは端をドラッグして音を伸縮できます。独立クリップに分けると、休符や音の重なりも作れます。[オーディオ編集の操作](docs/manual/README.md#practice-pitch)
+| デモ | 試せる操作 |
+| --- | --- |
+| Copper Mile | 冒頭のギターテイクのヘッドホンを押し、バンドと一緒に試聴します。各テイクに感想を書いてから採用する演奏を選べます。[テイクの表示とメモ](docs/manual/README.md#take-notes) |
+| Paper Lantern Replies | メロディーにコーラスを重ねて表示し、歌詞の読みをノート順に入力します。[歌唱パートの編集](docs/manual/README.md#主旋律とコーラスを重ねて編集する) |
+| Blue Hour Waltz (Shared GM) | ピアノのCC11を確認し、9小節目からドラムのMIDI受信と共有音源の音声出力を見比べます。[録音した演奏情報](docs/manual/README.md#recorded-expression) |
+| Four Notes (Audio Pitch A/B) | 元のフレーズと音程を変えた音を聴き比べ、音程ピアノロールでノートの端をドラッグして長さを変えます。[オーディオの音程編集](docs/manual/README.md#practice-pitch) |
 
-*Paper Lantern Replies* の **Lead Vocal** を選び、ピアノロールの **歌唱パートを重ねる** を押すと、コーラスを見ながら主旋律を編集できます。**発音を連続入力** ではノート順に読みを入れられます。[歌唱パートを編集する](docs/manual/README.md#主旋律とコーラスを重ねて編集する)
+トラックとミキサーでは周波数、VU、スペクトログラムを選べます。マスターでは周波数、ラウドネス、ステレオの表示を独立して切り替えられます。[マスターの解析表示](docs/manual/README.md#master-analysis)
 
-[Practice Drummer](docs/plugins/workstations.md#ostf-practice-drummer) でドラム音源用のMIDIを生成できます。オーディオ編集は [Four Notesの音程補正デモ](docs/manual/README.md#practice-pitch) で1音だけを直した違いを聴けます。
-
-Windows開発版では、FXラックの順番をドラッグで変え、ドラムマシンの12パッドで音色を試せます。トラックのスパナからは、和音をアルペジオにしたり、元のテイクを残して別の演奏を作ったりできます。図鑑の全58本のうち、17本が公開アルファ2以降の追加です。
-
-Windows開発版では[ピアノのCC11を表示・編集](docs/manual/README.md#デモでmidi-ccの抑揚を見る)でき、[共有プラグインの個別管理](docs/manual/README.md#windowsでプラグインを1本ずつ追加削除する)も使えます。
-
-「Copper Mile」の冒頭では2つのギターテイクを比較できます。ヴァースからは独立したボーカルトラックで日本語の歌が入ります。音源としてSUPER KNOBBER GUITARも追加しました。 [テイクの操作](docs/manual/README.md#ライブセッションで別の演奏を試す) · [ギター音源](docs/plugins/workstations.md#super-knobber-guitar)
-
-[FXラックの使い方](docs/manual/README.md#fx-rack) · [音符の強弱を整える](docs/manual/README.md#velocity) · [最新のOSTF仕様](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+新しい音源や編集ツールにはSUPER KNOBBER GUITAR、Practice Drummer、Transposeがあります。WindowsではVST3を1本ずつ追加・削除できます。[画像付き図鑑](docs/plugins/README.md) · [プラグインの追加と削除](docs/manual/README.md#plugin-manager)
 
 ## ご意見・不具合報告
 
@@ -130,7 +127,7 @@ FX一覧の「編集」を押すと一覧が閉じ、エフェクトを直接操
 
 MIDIとオーディオのクリップは、本体をドラッグして同じ種類のトラックへ移動できます。右クリックで分割、次のクリップとの結合、コピー、貼り付け、複製ができます。貼り付け先はトラックの空いている位置をクリックして指定します。タイムラインにフォーカスがあるときは Ctrl（macOS は ⌘）と C・V・D・E・J の組み合わせで、それぞれコピー・貼り付け・複製・再生カーソルで分割・次と結合を実行できます。取り消しは Ctrl/⌘+Z、やり直しは Ctrl/⌘+Shift+Z です。
 
-「モード」からAI Arrangement Studio、AI Lyric Studio、AI Vocal Studioを選べます。プロンプトガイドは選んだモードの例文を15秒ごとに1件ずつ表示します。「‹」「›」で前後に移動すると、そこから15秒間その例文を表示します。上部ツールバーでChatGPTの接続やモデル選択ができます。解析したパートは同種のトラックへ追加でき、ほかの位置に置くと新規トラックになります。必要に応じて曲が延長されます。メロディートラック本体の初期高さは100 pxです。
+「モード」からAI Arrangement Studio、AI Lyric Studio、AI Vocal Studioを選べます。曲全体のメモの **プロンプトガイド** を開くと、選んだモードの例文を15秒ごとに1件ずつ表示します。「‹」「›」で前後に移動すると、そこから15秒間その例文を表示します。上部ツールバーでChatGPTの接続やモデル選択ができます。解析したパートは同種のトラックへ追加でき、ほかの位置に置くと新規トラックになります。必要に応じて曲が延長されます。メロディートラック本体の初期高さは100 pxです。
 
 公開アルファ2では、SpliceやMelodyneを通常のVST3ブラウザーから読み込みます。波形のワープと単音の音程編集はStudioの下段エディターから使えます。
 

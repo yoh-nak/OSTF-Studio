@@ -24,9 +24,9 @@ Crea una pista de instrumento en tu DAW y carga **OSTF Studio**. En la ventana d
 
 ## Qué incluye cada versión
 
-La alfa pública 2 incluye la aplicación y 41 VST3. La guía ilustrada también muestra 15 incorporaciones de la versión de desarrollo para Windows. En esa versión, el grupo de efectos se ordena arrastrando las unidades y la caja de ritmos permite probar doce sonidos desde sus pads.
+La alfa pública 2 incluye la aplicación y 41 VST3. La guía ilustrada también muestra 17 incorporaciones de la versión de desarrollo para Windows. En esa versión, el grupo de efectos se ordena arrastrando las unidades y la caja de ritmos permite probar doce sonidos desde sus pads. En Copper Mile puedes escuchar las dos tomas de guitarra junto con la banda y guardar una nota para cada una.
 
-[Manual ilustrado (inglés)](../manual/en.md) · [Guía de los 56 plug-ins (inglés)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
+[Manual ilustrado (inglés)](../manual/en.md) · [Guía de los 58 plug-ins (inglés)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
 
 ## Apoya el desarrollo
 
