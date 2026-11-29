@@ -42,8 +42,16 @@ fi
 if [[ -z "$entry" ]]; then
   gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
     "${release_flags[@]}" --title "$release_title" --notes-file "$notes"
+  # The create call can finish before the new draft appears in the releases list.
+  for delay in 0 2 5; do
+    if (( delay )); then sleep "$delay"; fi
+    releases=$(gh api --paginate --slurp "$repo_api/releases")
+    entry=$(jq -c --arg tag "$RELEASE_TAG" '[.[][] | select(.draft and .tag_name == $tag)] | first // empty' <<< "$releases")
+    [[ -z "$entry" ]] || break
+  done
 fi
-id=$(gh api --paginate --slurp "$repo_api/releases" | jq -er --arg tag "$RELEASE_TAG" '[.[][] | select(.draft and .tag_name == $tag)] | first | .id')
+[[ -n "$entry" ]] || { echo "Draft not yet visible for $RELEASE_TAG. Retry the release job." >&2; exit 1; }
+id=$(jq -er '.id' <<< "$entry")
 list_assets() { gh api --paginate --slurp "$repo_api/releases/$id/assets" | jq 'add // []'; }
 remote=$(list_assets)
 for asset in "${assets[@]}"; do

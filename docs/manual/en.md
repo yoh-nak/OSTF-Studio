@@ -58,7 +58,7 @@ To reuse a WAV from the package, select its entry under **Embedded audio**, then
 
 <a name="take-notes"></a>
 
-## Take lanes and notes (development build)
+## Take lanes and notes
 
 Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. Type arrangement reminders in **Project notes** at the top left. The **Prompt guide** button opens the examples. Type listening notes in the dark field beside a take. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
 
@@ -115,7 +115,7 @@ To move a group of clips, Ctrl/Cmd-click the clips you want and drag the body of
 
 ## Add or remove Windows plug-ins individually
 
-Install at least one shared VST3 using the development Setup. Open **Control Panel → Programs and Features → OSTF Studio VST3 Plug-ins → Change** or search Start for **Manage OSTF Studio plug-ins**. Check the devices to keep or install. Clear the devices to remove, then finish the wizard. Open the same manager to reinstall any of them. Close a DAW that has a device loaded before removing it.
+Install at least one shared VST3 using the Public Alpha 3 installer. Open **Control Panel → Programs and Features → OSTF Studio VST3 Plug-ins → Change** or search Start for **Manage OSTF Studio plug-ins**. Check the devices to keep or install. Clear the devices to remove, then finish the wizard. Open the same manager to reinstall any of them. Close a DAW that has a device loaded before removing it.
 
 When upgrading an older installation, run the new Setup once with the devices you want to manage. Setup adds those devices, and the management window remembers them individually. A newly added Studio-dependent tool also requires the Studio application. Use the full Setup for that combination. Portable copies are independent. On macOS each device is a separate bundle in /Library/Audio/Plug-Ins/VST3. Move the desired bundle to the Trash in Finder or use **Customize** in the package installer to add it again.
 
@@ -134,7 +134,7 @@ If you work in Ableton Live, Cubase or another VST3 host, load **OSTF Studio** a
 
 The plug-in follows the host’s play, stop and time position. Studio reads tempo changes from the OSTF score. To line up bars with other tracks, match the host tempo map to the song. This demo starts at **78 BPM in 4/4**.
 
-## Edit a global lane boundary (development build)
+## Edit a global lane boundary
 
 Split a section, chord, key, scale or meter interval to expose a triangular handle. Drag it with the pointer or scissors tool. Sections and meters snap to bars, keys to beats, and chords and scales to half beats.
 

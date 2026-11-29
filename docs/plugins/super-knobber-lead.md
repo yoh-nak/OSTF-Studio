@@ -4,7 +4,7 @@
 
 **用途と入出力**　MIDIノートを受けてステレオで出力するリードシンセです。Studioでは音源枠、外部DAWではインストゥルメントトラックに挿します。
 
-開発版では、別の音源トラックに [SUPER KNOBBER PAD](workstations.md#super-knobber-pad) を割り当ててコードを伸ばし、LEADのフレーズと重ねながら両方の音色を選べます。
+公開アルファ3では、別の音源トラックに [SUPER KNOBBER PAD](workstations.md#super-knobber-pad) を割り当ててコードを伸ばし、LEADのフレーズと重ねながら両方の音色を選べます。
 
 ![SUPER KNOBBER LEADの操作画面](../images/plugins/super-knobber-lead.png)
 

@@ -2,7 +2,7 @@
 
 [English](workstations.en.md) · [図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
 
-ワークステーション・音源はDAWの音源枠に挿します。Studioのプロジェクトを編集する開発版のOSTFツールは、Studio内の対応トラックのスパナから開けます。
+ワークステーション・音源はDAWの音源枠に挿します。Studioのプロジェクトを編集するOSTFツールは、対応トラックのスパナから開けます。
 
 [OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead) · [SUPER KNOBBER PAD](#super-knobber-pad) · [SUPER KNOBBER PIANO](#super-knobber-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose) · [OSTF Quantize](#ostf-quantize) · [SUPER KNOBBER ORGAN](#super-knobber-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
 
@@ -18,9 +18,9 @@
 
 ## OSTF Scale Editor
 
-開発版ではプロンプトガイド右上のスパナと、ボイシングやオーディオトラックのスパナ からもScale Editorを追加できます。各枠に対応するツールが候補に表示されます。
+公開アルファ3ではプロンプトガイド右上のスパナと、ボイシングやオーディオトラックのスパナ からもScale Editorを追加できます。各枠に対応するツールが候補に表示されます。
 
-開発版ではMIDIトラックの **Tools → OSTF Scale Editor** から追加し、そのトラックの音色で試聴できます。音源枠に挿した旧プロジェクトでは、保存した試聴音源を引き続き使用します。
+公開アルファ3ではMIDIトラックの **Tools → OSTF Scale Editor** から追加し、そのトラックの音色で試聴できます。音源枠に挿した旧プロジェクトでは、保存した試聴音源を引き続き使用します。
 
 公開アルファ2では、**OSTF Studio内の音源トラック**に **OSTF Scale Editor** をセットします。他のDAWでは、先に **OSTF Studio (VST3)** を立ち上げ、その中で曲を開きます。左ペインでコードを選び、候補を試聴して **スケールを設定** を押すと、左のコードに確定したスケール名とチェックが付きます。書き込み先が **和声** ならStudioのグローバルスケールレーンに、トラックならそのトラックのスケール指定に反映されます。曲はStudioまたは親DAWで保存します。
 
@@ -40,7 +40,7 @@
 
 **指示の例** で「Aメロはサビより控えめに。後半から徐々に強くする。」などの文章を入れて編集できます。**AIで提案** は、対象、テイク、構成ごとの強さ、拍子、コードを使って4つの調整値を提案します。試聴してから適用してください。
 
-開発版では **構成** を押すと構成名が横に並びます。構成、テイク、シェイプの順にタブを選ぶと、グラフで変更前後を確認できます。**拍別パラメーター** では縦フェーダーで各拍の強さを調節します。
+公開アルファ3では **構成** を押すと構成名が横に並びます。構成、テイク、シェイプの順にタブを選ぶと、グラフで変更前後を確認できます。**拍別パラメーター** では縦フェーダーで各拍の強さを調節します。
 
 MIDIトラックの **Tools → OSTF Velocity Shaper** で構成とテイクを選びます。「穏やか」「強拍を強調」「全体を強める」は、演奏時のベロシティーに差分を加えます。「自動移行・1拍」は構成の先頭で直前の構成のシェイプから切り替えます。前の構成に設定がなければ元の強弱から始まります。サビ頭を強調するときは「即時切替」を選びます。構成を曲順に適用すると、次の構成が直前の設定を参照できます。
 
@@ -115,7 +115,7 @@ MIDIトラックの **Tools → OSTF Note Split** を開き、ピアノロール
 
 ## OSTF Formant Singer
 
-OSTFの旋律と歌詞を歌わせる音源です。普段のDAWでは **Load OSTF** で歌詞と音符のある曲を開き、歌唱パートを選んで再生します。開発版の **Vocal expression depth** で歌い出しのアクセントや語尾のフォール、しゃくり、ビブラートのかかり具合を調整できます。
+OSTFの旋律と歌詞を歌わせる音源です。普段のDAWでは **Load OSTF** で歌詞と音符のある曲を開き、歌唱パートを選んで再生します。公開アルファ3の **Vocal expression depth** で歌い出しのアクセントや語尾のフォール、しゃくり、ビブラートのかかり具合を調整できます。
 
 短いフレーズでは、表示歌詞に英単語、対応する発音歌詞にカタカナを入れたボーカルパートを試せます。デモの **Paper Lantern Replies** のコーラスで、短い子音のつながりと伸ばした母音を聴き比べられます。
 
@@ -149,7 +149,7 @@ OSTFの旋律と歌詞を歌わせる音源です。普段のDAWでは **Load OS
 
 ## Drum Machine
 
-開発版の12パッドはクリックで試聴でき、対応するMIDIノートを受けると点灯します。
+公開アルファ3の12パッドはクリックで試聴でき、対応するMIDIノートを受けると点灯します。
 
 MIDIノートをキック、スネア、ハイハットなどに割り当てるドラム音源です。同じパターンを **Studio Kit** と **Tight Machine** で再生し、キットによる減衰の違いを比べられます。
 

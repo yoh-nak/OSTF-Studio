@@ -4,7 +4,7 @@
 
 **Signal path.** This MIDI instrument returns a stereo lead sound. Put it in a Studio instrument slot or on an instrument track in your DAW.
 
-In the development build you can put a second part on a separate instrument track. Try sustained chords on [SUPER KNOBBER PAD](workstations.en.md#super-knobber-pad) under a LEAD phrase to choose the two sounds together.
+In Public Alpha 3 you can put a second part on a separate instrument track. Try sustained chords on [SUPER KNOBBER PAD](workstations.en.md#super-knobber-pad) under a LEAD phrase to choose the two sounds together.
 
 ![SUPER KNOBBER LEAD controls](../images/plugins/super-knobber-lead.png)
 
