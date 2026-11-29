@@ -7,12 +7,18 @@ Studio builds the C++ reader and VST3 tool interfaces and follows the JUCE strea
 | Open a 5.4.0 score or a 6.0.0 candidate | `inspectOstfScoreOverview` reads the fields needed for the display. File → Open shows an overview and keeps the current project active. |
 | Open an OSTFP containing one of those scores | `classifyOstfpVersions` selects 1.4.0 + 5.4.0 or 2.0.0 + 6.0.0. Studio uses the same bounded stream and ZIP checks as the upstream JUCE example. It calls `prepareOstfpReadOnlyScore` to obtain the verified score member for both the overview and extraction. |
 | Extract the original score | The inspection retains the bytes verified against the Manifest. **Extract score…** writes that snapshot as a standalone .ostf. No reserialization, version upgrade or reread of the source file is needed. |
+| Extract an embedded WAV | `decodeOstfpManifestJson` lists assets declared as `audio/wav`. Studio resolves the chosen document reference with `readOstfpDeclaredResource` or an unbound asset with `readOstfpEmbeddedAsset`. An unresolved declared reference fails the export and preserves the destination. |
+| Inspect the song structure | The overview displays SDK section names, the initial key and the first key change with its source tick. |
 | Display the declared score length | The overview uses `ostfElapsedScoreSeconds` over the declared tick span when the tempo map resolves it. |
 | Edit, save and reopen supported older projects | Studio owns its existing schema-pinned readers, writers and undo transactions. The SDK overview does not provide an editable document or a version migration. |
 | Discover OSTF Tools and adjust selected-note velocity | Studio and the devices use the [draft VST3 interface](../ostf-tools-sdk/README.md). The host validates proposals against the current selection before editing. |
 | Request a proposal from a scanned VST3 | The browser accepts revision 1 velocity and scale proposals from a JUCE-hostable VST3 class, including classes without the Studio track-tool interface. Targets are selected notes in the editable take and the selected or cursor bar. Studio retains the reviewed changes across the approval dialog. |
 | Scale Editor | The VST3 advertises revision 1 `edit-scale` for `harmony-range`. On the global scale lane, **Suggest scales for this bar…** uses `readScaleProposal`. Studio checks the range, IDs, intervals, occupied spans and source bytes before committing one undoable edit. Replacement, deletion and track-specific directions use the Studio editor. |
 | Playback, metering, hardware and audio DSP | Studio owns the real-time engine. SDK file inspection, JSON and hashing run on the song-loading worker. |
+
+## Remaining integration points
+
+The SDK also exposes clip and note positions and exact sample-frame fractions. These can serve a read-only clip timeline or comparison against a chosen audio sample rate. The current package inspector extracts scores and WAVs. Other local asset types need a Studio operation that consumes them. The public VST3 header currently provides discovery, scale and velocity proposals. Studio uses all three interfaces. The pinned native SDK has no editor for Studio's historical writable project versions. Broader package transactions available in the Python and TypeScript hosts would need a host integration and compatibility tests before use in the desktop writer.
 
 ## Reviewing a change
 

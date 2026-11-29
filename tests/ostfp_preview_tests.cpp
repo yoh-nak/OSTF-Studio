@@ -999,6 +999,60 @@ static int checkOstf52(const juce::File& fixtures) {
 int checkSynthVExport(const juce::File& root, const juce::File& output);
 int dawProjectFileTest(const char*, const char*);
 int dawProjectTests(const char*, const char*);
+static int checkSdkWaveExtraction(const juce::File& file) {
+    juce::ZipFile zip(file);
+    std::unique_ptr<juce::InputStream> wave(zip.createStreamForEntry(zip.getIndexOfFileName("assets/source.wav")));
+    if (!wave) return 20;
+    juce::MemoryBlock expected;
+    wave->readIntoMemoryBlock(expected);
+    const auto digest = "12e009dad454793e3334d6bf112c1663730ffc41aa0956fea676cd46fffed631";
+    juce::TemporaryFile exported(juce::String(".wav"));
+    std::unique_ptr<ostfstudio::OstfpPreview> project;
+    // Exercise the normal reader after releasing the original input stream.
+    for (const auto mode : {juce::String("original"), juce::String("unbound"), juce::String("missing resource")}) {
+        ostfstudio::SdkScoreInspection inspection;
+        if (mode == "original") {
+            juce::FileInputStream input(file);
+            if (ostfstudio::readOstfpPreview(input, project, &inspection).failed()) return 21;
+        } else {
+            juce::ZipFile::Builder builder;
+            for (int i = 0; i < zip.getNumEntries(); ++i) {
+                const auto path = zip.getEntry(i)->filename;
+                std::unique_ptr<juce::InputStream> member(zip.createStreamForEntry(i));
+                if (path == "manifest.json") {
+                    auto manifest = juce::JSON::parse(member->readEntireStreamAsString());
+                    auto* bindings = manifest["bindings"].getArray();
+                    for (int row = bindings->size(); --row >= 0;) {
+                        auto& binding = bindings->getReference(row);
+                        if (binding["assetId"] != "package-source-audio") continue;
+                        if (mode == "unbound") bindings->remove(row);
+                        else binding.getDynamicObject()->setProperty("resourceId", "absent-from-production");
+                    }
+                    const auto json = juce::JSON::toString(manifest);
+                    member = std::make_unique<juce::MemoryInputStream>(json.toRawUTF8(), json.getNumBytesAsUTF8(), true);
+                }
+                builder.addEntry(std::move(member), path == "mimetype" ? 0 : 9, path, {});
+            }
+            juce::MemoryOutputStream repacked;
+            if (!builder.writeToStream(repacked, nullptr)) return 22;
+            juce::MemoryInputStream input(repacked.getData(), repacked.getDataSize(), false);
+            if (ostfstudio::readOstfpPreview(input, project, &inspection).failed()) return 23;
+        }
+        if (inspection.waveAssets.size() != 1 || project) return 24;
+        const auto& asset = inspection.waveAssets.front();
+        if (!asset.label.contains("assets/source.wav") || asset.label.contains("production.json") != (mode != "unbound")) return 25;
+        if (mode == "missing resource" && !exported.getFile().replaceWithText("preserve destination")) return 26;
+        const auto result = ostfstudio::saveInspectedWave(exported.getFile(), asset);
+        if (mode == "missing resource") {
+            if (result.getErrorMessage() != "SDK.INVALID_MANIFEST" || exported.getFile().loadFileAsString() != "preserve destination") return 27;
+        } else {
+            juce::MemoryBlock actual;
+            if (result.failed() || !exported.getFile().loadFileAsData(actual) || actual != expected ||
+                juce::SHA256(actual).toHexString() != digest) return 28;
+        }
+    }
+    return 0;
+}
 static int checkSdkOverview(const juce::File& root) {
     ostfstudio::SdkScoreInspection overview{"stale", {42}};
     std::unique_ptr<ostfstudio::OstfpPreview> project;
@@ -1015,11 +1069,12 @@ static int checkSdkOverview(const juce::File& root) {
         const bool package = file.hasFileExtension("ostfp");
         const auto result = package ? ostfstudio::readOstfpPreview(input, project, &overview)
                                     : ostfstudio::readOstfPreview(input, project, &overview);
-        if (result.failed() || (package == overview.embeddedScore.empty()) ||
+        if (result.failed() || (package == overview.embeddedScore.empty()) || overview.waveAssets.size() != size_t(package && candidate) ||
             (candidate ? overview.description.contains("Score duration") : !overview.description.contains("30.000 s"))
             || !overview.description.contains(candidate ? "6.0.0 (candidate)" : "5.4.0")
             || !overview.description.contains(candidate ? "Portable DSP processing-plan fixture" : "A path into the chorus")
-            || (!candidate && (!overview.description.contains("Lead melody") || !overview.description.contains("4/4")))
+            || (!candidate && (!overview.description.contains("Lead melody") || !overview.description.contains("4/4") ||
+                               !overview.description.contains("Initial key  Am") || !overview.description.contains("Verse, Chorus")))
             || original != project.get() || originalBytes != project->sourceScore) {
             std::cerr << name << ": " << result.getErrorMessage() << "\n" << overview.description << "\n";
             return 2;
@@ -1050,12 +1105,13 @@ static int checkSdkOverview(const juce::File& root) {
     auto* timeline = timed["timeline"].getDynamicObject();
     timeline->setProperty("duration", 1920);
     timeline->setProperty("tempoChanges", juce::JSON::parse(R"([{"at":0,"bpm":120},{"at":960,"bpm":60}])"));
+    timeline->setProperty("keyChanges", juce::JSON::parse(R"([{"id":"key-b","at":960,"key":{"state":"tonal","tonic":{"step":"B","alter":-1},"mode":"major"}}])"));
     auto summarize = [&] {
         const auto json = juce::JSON::toString(timed);
         juce::MemoryInputStream stream(json.toRawUTF8(), json.getNumBytesAsUTF8(), false);
         return ostfstudio::readOstfPreview(stream, project, &overview).wasOk();
     };
-    if (!summarize() || !overview.description.contains("1.500 s")) return 11;
+    if (!summarize() || !overview.description.contains("1.500 s") || !overview.description.contains("Bb major  (960")) return 11;
     timeline->setProperty("tempoChanges", juce::JSON::parse(R"([{"at":10,"bpm":120}])"));
     if (!summarize() || !overview.description.contains("1920") || overview.description.contains(" s\n")) return 12;
 
@@ -1091,6 +1147,10 @@ static int checkSdkOverview(const juce::File& root) {
     if (ostfstudio::readOstfPreview(badScore, project, &overview).wasOk() || overview.description.isNotEmpty() || !overview.embeddedScore.empty()) return 5;
     juce::FileInputStream readOnly(fixtures.getChildFile("03-musical-expression.ostfp"));
     if (ostfstudio::readOstfpPreview(readOnly, project).wasOk() || project.get() != original || project->sourceScore != originalBytes) return 6;
+    for (const auto* file : {"04-portable-dsp.ostfp", "portable-dsp.candidate.ostfp"}) {
+        const auto error = checkSdkWaveExtraction(fixtures.getChildFile(file));
+        if (error) { std::cerr << file << " / WAV extraction " << error << "\n"; return error; }
+    }
     return 0;
 }
 

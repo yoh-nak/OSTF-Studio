@@ -1,5 +1,7 @@
 # SDK reader fixtures
 
+The audio extraction tests use the released `04-portable-dsp.ostfp` (8,282 bytes, SHA-256 `52c50de7fcb95843be67192e8030ca3447d5bdf49c43af2e5ad32be7b0db6a31`) and the candidate generated from it. Both embed the same 96,044-byte WAV and declare its Production resource binding. The release fixture matches the official baseline lock and shares the examples’ CC0 license.
+
 `02-expanded-song.ostf` and `03-musical-expression.ostfp` are unmodified entries from the official 5.4.0 baseline archive, SHA-256 `49e3e9dcc372a83603fc52383598c9429e90b94d8cd3d88e2c84fc2718f7d1cd`. The package contains deflated members. The original examples are distributed under [CC0](LICENSE-CC0.txt). [Baseline lock](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/58ce1897cc3bfd777deee193c1d5b3129e27eaf0/baseline.lock.json)
 
 `portable-dsp.candidate.ostfp` and its embedded `portable-dsp.candidate.ostf` are generated from the baseline’s `04-portable-dsp.ostfp` using the pinned SDK. The generator asserts that it can recover the original package byte for byte. In a prepared upstream checkout run `node examples/sdk/prepare_studio_candidate_fixture.mjs <new-directory>`. The expected candidate package SHA-256 is `04d30891854f470d9cd433c0fb3e587d21a2223d21fc6b2db28660c15136e554`. [Official generator](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/58ce1897cc3bfd777deee193c1d5b3129e27eaf0/examples/sdk/prepare_studio_candidate_fixture.mjs)

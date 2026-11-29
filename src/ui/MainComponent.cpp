@@ -3598,12 +3598,32 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 } else {
                     const auto folder = sourceFolder == juce::File{} ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory) : sourceFolder;
                     const auto suggested = folder.getChildFile(filename).withFileExtension("ostf").getNonexistentSibling();
-                    auto bytes = std::make_shared<const std::vector<std::uint8_t>>(std::move(overview.embeddedScore));
-                    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::InfoIcon, title, overview.description,
-                        TRANS("Extract score..."), TRANS("Close"), safe.getComponent(),
-                        juce::ModalCallbackFunction::create([safe, suggested, bytes](int extract) {
-                            if (safe && extract) safe->chooseScoreExtraction(suggested, bytes);
-                        }));
+                    auto inspected = std::make_shared<const ostfstudio::SdkScoreInspection>(std::move(overview));
+                    auto dialog = std::make_unique<juce::AlertWindow>(title, inspected->description,
+                        juce::MessageBoxIconType::InfoIcon, safe.getComponent());
+                    dialog->addButton(TRANS("Extract score..."), 1);
+                    if (!inspected->waveAssets.empty()) {
+                        juce::StringArray choices;
+                        for (const auto& asset : inspected->waveAssets) choices.add(asset.label);
+                        dialog->addComboBox("wav", choices, TRANS("Embedded audio"));
+                        dialog->getComboBoxComponent("wav")->setSelectedItemIndex(0, juce::dontSendNotification);
+                        dialog->addButton(TRANS("Extract WAV..."), 2);
+                    }
+                    dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+                    auto* window = dialog.release();
+                    window->enterModalState(true, juce::ModalCallbackFunction::create([safe, suggested, inspected, window](int choice) {
+                        if (!safe) return;
+                        if (choice == 1) {
+                            safe->chooseExtraction(suggested, TRANS("Extract score..."), TRANS("Extracted score"),
+                                [inspected](const juce::File& file) { return ostfstudio::saveInspectedScore(file, inspected->embeddedScore); });
+                        } else if (choice == 2) {
+                            const int index = window->getComboBoxComponent("wav")->getSelectedItemIndex();
+                            if (!juce::isPositiveAndBelow(index, int(inspected->waveAssets.size()))) return;
+                            auto wave = suggested.withFileExtension("wav").getNonexistentSibling();
+                            safe->chooseExtraction(wave, TRANS("Extract WAV..."), TRANS("Extracted WAV"),
+                                [asset = inspected->waveAssets[size_t(index)]](const juce::File& file) { return ostfstudio::saveInspectedWave(file, asset); });
+                        }
+                    }), true);
                 }
                 if (finished) finished(true);
                 return;
@@ -3623,21 +3643,22 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
     });
 }
 
-void MainComponent::chooseScoreExtraction(const juce::File& suggested, std::shared_ptr<const std::vector<std::uint8_t>> bytes) {
-    chooser_ = std::make_unique<juce::FileChooser>(TRANS("Extract score..."), suggested, "*.ostf");
+void MainComponent::chooseExtraction(const juce::File& suggested, const juce::String& title, const juce::String& successMessage,
+                                     std::function<juce::Result(const juce::File&)> save) {
+    chooser_ = std::make_unique<juce::FileChooser>(title, suggested, "*" + suggested.getFileExtension());
     chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                               | juce::FileBrowserComponent::warnAboutOverwriting,
-        [safe = juce::Component::SafePointer<MainComponent>(this), bytes = std::move(bytes)](const juce::FileChooser& chooser) {
+        [safe = juce::Component::SafePointer<MainComponent>(this), save = std::move(save), successMessage](const juce::FileChooser& chooser) {
             const auto destination = chooser.getResult();
             if (!safe || destination == juce::File{}) return;
             if (safe->midiDocument_.isNotEmpty() && destination == juce::File(safe->midiDocument_)) {
                 safe->statusLabel_.setText(TRANS("Choose a different file from the open project."), juce::dontSendNotification);
                 return;
             }
-            safe->songReader_.addJob([safe, destination, bytes] {
-                const auto result = ostfstudio::saveInspectedScore(destination, *bytes);
-                juce::MessageManager::callAsync([safe, result, destination] {
-                    if (safe) safe->statusLabel_.setText(result.wasOk() ? TRANS("Extracted score") + " / " + destination.getFileName()
+            safe->songReader_.addJob([safe, destination, save, successMessage] {
+                const auto result = save(destination);
+                juce::MessageManager::callAsync([safe, result, destination, successMessage] {
+                    if (safe) safe->statusLabel_.setText(result.wasOk() ? successMessage + " / " + destination.getFileName()
                                                                         : result.getErrorMessage(), juce::dontSendNotification);
                 });
             });

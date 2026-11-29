@@ -2,6 +2,7 @@
 #include "ostf/ostfp_read_only.hpp"
 #include "ostf/ostfp_deflate_zlib.hpp"
 #include "ostf/ostfp_unicode15.hpp"
+#include <map>
 #if ! JUCE_WINDOWS
 #include <juce_cryptography/juce_cryptography.h>
 
@@ -21,12 +22,36 @@ juce::String shortLabel(const std::string& text) {
     return juce::String::fromUTF8(text.c_str()).replaceCharacters("\r\n\t", "   ").substring(0, 88);
 }
 
+juce::String keyLabel(const ostf::OstfKeyOverview& key) {
+    if (key.label && !key.label->empty()) return shortLabel(*key.label);
+    if (!key.tonic) return key.state == "atonal" ? TRANS("Atonal") : TRANS("Unspecified");
+    const auto alter = int(key.tonic->alter);
+    return juce::String::charToString(key.tonic->step) + juce::String::repeatedString(alter < 0 ? "b" : "#", std::abs(alter))
+           + " " + shortLabel(key.mode.value_or(""));
+}
+
 juce::String describe(const ostf::OstfScoreOverview& score) {
     juce::StringArray lines;
     auto version = "OSTF " + juce::String(score.version);
     if (score.version == "6.0.0") version += " (" + TRANS("candidate") + ")";
     lines.add(version + "  /  " + shortLabel(score.title));
     lines.add("PPQ " + juce::String(score.ppq) + "   " + TRANS("Tracks") + " " + juce::String(score.tracks.size()));
+    const auto& timeline = score.timeline;
+    if (timeline.initialKey) lines.add(TRANS("Initial key") + "  " + keyLabel(*timeline.initialKey));
+    if (!timeline.keyChanges.empty()) {
+        const auto first = std::min_element(timeline.keyChanges.begin(), timeline.keyChanges.end(),
+            [](const auto& a, const auto& b) { return a.atTick < b.atTick; });
+        lines.add(TRANS("Key changes") + "  " + juce::String(timeline.keyChanges.size()) + "   /   "
+                  + TRANS("First change") + "  " + keyLabel(first->key) + "  (" + juce::String(first->atTick) + " " + TRANS("Ticks") + ")");
+    }
+    if (!timeline.sections.empty()) {
+        juce::StringArray names;
+        for (const auto& section : timeline.sections) {
+            if (names.size() == 4) { names.add(juce::String::fromUTF8("…")); break; }
+            names.add(shortLabel(section.name.empty() ? section.id : section.name).substring(0, 24));
+        }
+        lines.add(TRANS("Sections") + "  " + juce::String(timeline.sections.size()) + "   /   " + names.joinIntoString(", "));
+    }
     if (!score.timeline.tempos.empty())
         lines.add(TRANS("First tempo") + "  " + juce::String(score.timeline.tempos.front().bpm, 1) + " BPM");
     if (!score.timeline.meters.empty()) {
@@ -63,7 +88,7 @@ bool hasSdkPackageOverview(const juce::var& manifest) {
 
 SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
     // Read once. The displayed metadata and the extractable bytes come from the same verified member.
-    const auto archive = [&] {
+    auto archive = [&] {
         const auto initial = input.getPosition();
         const auto length = input.getTotalLength();
         if (initial < 0 || length < 0) throw ostf::ByteError("SDK.INPUT_READ_FAILED");
@@ -89,22 +114,60 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
     if (ostf::classifyOstfpVersions(versions.packageVersion, versions.scoreVersion) == ostf::OstfpVersionFamily::unsupported)
         throw ostf::ByteError("SDK.UNSUPPORTED_VERSION");
     const auto verified = ostf::prepareOstfpReadOnlyScore(archive, limits.manifestBytes, limits.memberBytes);
-    return {describe(ostf::inspectOstfScoreOverview(verified.score)), verified.score.copyBytes()};
+    SdkScoreInspection inspection{describe(ostf::inspectOstfScoreOverview(verified.score)), verified.score.copyBytes()};
+    const auto manifest = ostf::decodeOstfpManifestJson(archive.readMember("manifest.json", limits.manifestBytes));
+    std::multimap<std::string, const ostf::OstfpResourceBinding*> bindings;
+    for (const auto& binding : manifest.bindings) bindings.emplace(binding.assetId, &binding);
+    std::shared_ptr<const ostf::OstfpStoredZipInspection> snapshot;
+    for (const auto& asset : manifest.assets) {
+        if (asset.mediaType != "audio/wav") continue;
+        if (!snapshot) snapshot = std::make_shared<ostf::OstfpStoredZipInspection>(std::move(archive));
+        const auto label = shortLabel(asset.path);
+        const auto [begin, end] = bindings.equal_range(asset.assetId);
+        if (begin == end) {
+            inspection.waveAssets.push_back({label, [snapshot, id = asset.assetId] {
+                return ostf::readOstfpEmbeddedAsset(*snapshot, id, limits.manifestBytes, limits.memberBytes).copyBytes();
+            }});
+        }
+        for (auto it = begin; it != end; ++it) {
+            const auto& binding = *it->second;
+            const auto source = label + "  /  " + shortLabel(binding.documentPath) + "  /  " + shortLabel(binding.resourceId);
+            inspection.waveAssets.push_back({source, [snapshot, binding] {
+                return ostf::readOstfpDeclaredResource(*snapshot, binding.documentPath, binding.resourceKind, binding.resourceId,
+                                                       limits.manifestBytes, limits.memberBytes).copyBytes();
+            }});
+        }
+    }
+    return inspection;
 }
 
-juce::Result saveInspectedScore(const juce::File& destination, const std::vector<std::uint8_t>& bytes) {
-    if (bytes.empty()) return juce::Result::fail(TRANS("Could not write the extracted score."));
-    if (!destination.hasFileExtension("ostf"))
-        return juce::Result::fail(TRANS("Choose a .") + juce::String("ostf") + TRANS(" filename"));
+static juce::Result writeExtractedFile(const juce::File& destination, const std::vector<std::uint8_t>& bytes) {
+    if (bytes.empty()) return juce::Result::fail(TRANS("Could not write the extracted file."));
     juce::TemporaryFile temporary(destination);
     {
         juce::FileOutputStream output(temporary.getFile());
-        if (!output.openedOk() || !output.write(bytes.data(), bytes.size())) return juce::Result::fail(TRANS("Could not write the extracted score."));
+        if (!output.openedOk() || !output.write(bytes.data(), bytes.size())) return juce::Result::fail(TRANS("Could not write the extracted file."));
         output.flush();
         if (output.getStatus().failed()) return output.getStatus();
     }
     if (!temporary.overwriteTargetFileWithTemporary()) return juce::Result::fail(TRANS("Could not replace the destination file"));
     return juce::Result::ok();
+}
+
+juce::Result saveInspectedScore(const juce::File& destination, const std::vector<std::uint8_t>& bytes) {
+    if (!destination.hasFileExtension("ostf"))
+        return juce::Result::fail(TRANS("Choose a .") + juce::String("ostf") + TRANS(" filename"));
+    return writeExtractedFile(destination, bytes);
+}
+
+juce::Result saveInspectedWave(const juce::File& destination, const SdkWaveAsset& asset) {
+    if (!destination.hasFileExtension("wav"))
+        return juce::Result::fail(TRANS("Choose a .") + juce::String("wav") + TRANS(" filename"));
+    try {
+        return writeExtractedFile(destination, asset.readVerifiedBytes());
+    } catch (const std::exception& e) {
+        return juce::Result::fail(juce::String::fromUTF8(e.what()));
+    }
 }
 
 juce::String inspectSdkScore(const juce::MemoryBlock& bytes) {

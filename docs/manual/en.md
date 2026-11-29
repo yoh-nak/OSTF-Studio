@@ -10,6 +10,10 @@ Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or i
 
 For an OSTFP 1.4.0 package with a 5.4.0 score, or an OSTFP 2.0.0 candidate with a 6.0.0 score, choose **Extract score…** and select an .ostf destination. The saved file contains the exact score bytes verified against the package manifest. Audio assets and production documents stay in the package. Standalone scores up to 4 MiB reopen in the same read-only overview.
 
+The overview also shows up to four section names, the initial key and the first key change with its source tick when present.
+
+To reuse a WAV from the package, select its entry under **Embedded audio**, then choose **Extract WAV…** and a destination. Each entry shows the package path. If a document references the asset, its document path and resource ID distinguish that source. Studio verifies the selected reference before writing the original bytes. Try the [Portable DSP example](../../tests/fixtures/sdk/04-portable-dsp.ostfp) and select the source from production.json.
+
 <a name="take-notes"></a>
 
 ## Take lanes and notes (development build)

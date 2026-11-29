@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — SDK audio resource extraction and musical overview
+
+File → Open now lists WAV sources from the SDK manifest projection. Each bound entry is verified against its specific document and resource when selected. An unbound entry uses the manifest asset ID. The chooser writes the exact verified bytes from the inspection snapshot. The overview also reads the song form and key changes from the native Score projection. [SDK coverage and remaining integration points](third_party/ostf-sdk/README.md)
+
+The official develop HEAD and the SDK checkout both resolved to 07fa1f02f57e9d8cfd59c7a84dc422766d3949ca during review. All 21 files matched the Studio pin at 58ce1897cc3bfd777deee193c1d5b3129e27eaf0. The changed upstream guidance and inventory did not change the adopted native APIs.
+
+Windows x64 Release built the standalone and Studio VST3. All 12 targeted CTests in the command below passed, and the standalone opened the released 1.4 sample in an additional startup check. The SDK overview test exports the 96,044-byte WAV from released and candidate packages after the input stream has closed. It checks the original bytes, the known SHA-256, unbound lookup, rejection of a missing Production resource and preservation of an existing destination. It also checks the section names and a key change with an accidental at a known tick. The native Save dialog was not exercised manually. macOS and packaging were not tested in this change.
+
 ## 2026-11-29 — Extract the SDK-verified score from a package
 
 The read-only overview for OSTFP 1.4.0 with Score 5.4.0 and the 2.0.0 / 6.0.0 candidate offers **Extract score…**. Studio opens the bounded archive with the pinned native ZIP, Unicode and Deflate adapters. It obtains the verified score member via prepareOstfpReadOnlyScore and derives both the displayed overview and the saved bytes from that snapshot. The file chooser suggests an unused .ostf name beside the source package. The song worker checks the temporary write before replacing the chosen destination. Extracting preserves the editable project, its save destination and its Undo history. A declared source duration also shows seconds when the SDK can resolve its tempo map.
