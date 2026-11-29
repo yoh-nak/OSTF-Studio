@@ -4,6 +4,10 @@
 
 Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show the Windows development build. Where the controls differ, follow the instructions for your version.
 
+## Inspect a newer score
+
+Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or its matching OSTFP package. A read-only window lists the title, timing information and up to eight tracks. Close the overview to resume work in the current project with its undo history. This feature is in the development build.
+
 <a name="take-notes"></a>
 
 ## Take lanes and notes (development build)

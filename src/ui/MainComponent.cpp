@@ -5,6 +5,7 @@
 #include "ui/MainComponent.h"
 #include "plugins/HardwarePanel.h"
 #include "ui/DawProject.h"
+#include "ui/SdkScoreOverview.h"
 #include "ui/InstrumentProgramWatch.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/ExternalAudioEdit.h"
@@ -3580,12 +3581,21 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
         std::unique_ptr<ostfstudio::OstfpPreview> next;
         const bool exchange = filename.endsWithIgnoreCase(".dawproject");
         juce::StringArray report;
-        auto result = input ? (exchange ? ostfstudio::readDawProject(*input,filename,next,report) : plainScore ? ostfstudio::readOstfPreview(*input, next) : ostfstudio::readOstfpPreview(*input, next))
+        juce::String overview;
+        auto result = input ? (exchange ? ostfstudio::readDawProject(*input,filename,next,report) : plainScore ? ostfstudio::readOstfPreview(*input, next, &overview) : ostfstudio::readOstfpPreview(*input, next, &overview))
                             : juce::Result::fail(TRANS("Could not read: ") + filename);
         juce::MessageManager::callAsync([safe, request, filename, plainScore, sourceFolder, finished,
-                                         result, exchange, report, next = std::move(next)]() mutable {
+                                         result, exchange, report, overview = std::move(overview), next = std::move(next)]() mutable {
             if (!safe) return;
             if (safe->songRequest_ != request) { if (finished) finished(false); return; }
+            if (result.wasOk() && overview.isNotEmpty()) {
+                safe->loadingOverlay_.dismiss();
+                const auto title = TRANS("Read-only score overview");
+                safe->statusLabel_.setText(title + " / " + filename, juce::dontSendNotification);
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, title, overview, {}, safe.getComponent());
+                if (finished) finished(true);
+                return;
+            }
             if (result.wasOk() && exchange) {
                 safe->openImportedSong(std::move(next));
                 safe->statusLabel_.setText(TRANS("Imported DAWproject") + " / " + filename, juce::dontSendNotification);

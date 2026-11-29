@@ -46,6 +46,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify the pinned OSTF SDK sources and notices
+        run: python tools/check_ostf_sdk.py
       - name: Set up the Windows compiler for Ninja
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1

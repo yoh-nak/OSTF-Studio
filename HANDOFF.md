@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — SDK-backed score inspection
+
+On `codex/ostf-tools-design`, File → Open routes 5.4.0 and 6.0.0 candidate scores and matching packages to the pinned native reader. The overview completes on the existing song worker and displays in a separate window. Editable imports, drag-to-insert, plug-in state restore and save continue to use their version-specific project model. The 6.0 candidate is for inspection. [SDK pin, compatibility table and update steps](third_party/ostf-sdk/README.md)
+
+The upstream C++ sources, tool header, JUCE example and notices match all 21 pinned SHA-256 values. The sibling SDK checkout advanced during integration. At `9590c92`, the adopted native sources still matched the pin. Run `python tools/check_ostf_sdk.py --upstream ../Open-Song-Timeline-Format` to check subsequent work. The next tool integration to evaluate is bounded scale additions through `IScaleProposal`. Studio's existing range replacements also need a verified mapping and undo coverage.
+
+Windows x64 Release built the standalone, Studio VST3, Velocity Shaper and Velocity Range. Eighteen targeted CTests passed in `build-win-plugins`, covering the native overview with standalone and packaged 5.4 and 6.0 fixtures, altered content, legacy round trips, demo gallery, languages, startup with the candidate, external VST3 hosting and the velocity tool. The SDK and Unicode notices were present beside the application. macOS compilation, hardware playback, installer builds and GitHub Actions were not exercised for this change.
+
 ## 2026-11-29 — Illustrated guides for the 58-device Windows development build
 
 The English and Japanese manuals and catalogue describe development revision `17dc460`. Public Alpha 2 still contains 41 VST3s. The catalogue identifies all 17 development additions. All six translated landing pages use the same inventory. The homepage links four demo songs to the relevant walkthroughs.

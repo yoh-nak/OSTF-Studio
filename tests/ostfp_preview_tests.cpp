@@ -2,6 +2,7 @@
 #include "ui/AudioPitchAnalysis.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/OstfpPreview.h"
+#include "ui/SdkScoreOverview.h"
 #include "ui/AudioRegionEdits.h"
 #include "StockEffects.h"
 #include "ui/SongMidi.h"
@@ -998,7 +999,59 @@ static int checkOstf52(const juce::File& fixtures) {
 int checkSynthVExport(const juce::File& root, const juce::File& output);
 int dawProjectFileTest(const char*, const char*);
 int dawProjectTests(const char*, const char*);
+static int checkSdkOverview(const juce::File& root) {
+    juce::String overview = "stale";
+    std::unique_ptr<ostfstudio::OstfpPreview> project;
+    juce::FileInputStream demo(root.getChildFile("examples/demo-songs/four-notes-pitch-study.ostfp"));
+    if (ostfstudio::readOstfpPreview(demo, project, &overview).failed() || !project || overview.isNotEmpty()) return 1;
+    const auto* original = project.get();
+    const auto originalBytes = project->sourceScore;
+    const auto fixtures = root.getChildFile("tests/fixtures/sdk");
+    for (const auto* name : {"02-expanded-song.ostf", "03-musical-expression.ostfp",
+                             "portable-dsp.candidate.ostf", "portable-dsp.candidate.ostfp"}) {
+        const auto file = fixtures.getChildFile(name);
+        juce::FileInputStream input(file);
+        const bool candidate = file.getFileName().contains("candidate");
+        const auto result = file.hasFileExtension("ostfp") ? ostfstudio::readOstfpPreview(input, project, &overview)
+                                                          : ostfstudio::readOstfPreview(input, project, &overview);
+        if (result.failed() || !overview.contains(candidate ? "6.0.0 (candidate)" : "5.4.0")
+            || !overview.contains(candidate ? "Portable DSP processing-plan fixture" : "A path into the chorus")
+            || (!candidate && (!overview.contains("Lead melody") || !overview.contains("4/4")))
+            || original != project.get() || originalBytes != project->sourceScore) {
+            std::cerr << name << ": " << result.getErrorMessage() << "\n" << overview << "\n";
+            return 2;
+        }
+    }
+    // Repack a changed score with a valid ZIP checksum, keeping the original Manifest digest.
+    juce::ZipFile baseline(fixtures.getChildFile("03-musical-expression.ostfp"));
+    juce::ZipFile::Builder altered;
+    for (int i = 0; i < baseline.getNumEntries(); ++i) {
+        const auto path = baseline.getEntry(i)->filename;
+        std::unique_ptr<juce::InputStream> stream(baseline.createStreamForEntry(i));
+        if (path == "score.ostf") {
+            const auto changed = stream->readEntireStreamAsString() + " ";
+            stream = std::make_unique<juce::MemoryInputStream>(changed.toRawUTF8(), changed.getNumBytesAsUTF8(), true);
+        }
+        altered.addEntry(std::move(stream), path == "mimetype" ? 0 : 9, path, {});
+    }
+    juce::MemoryOutputStream packed;
+    if (!altered.writeToStream(packed, nullptr)) return 3;
+    juce::MemoryInputStream badPackage(packed.getData(), packed.getDataSize(), false);
+    auto rejected = ostfstudio::readOstfpPreview(badPackage, project, &overview);
+    if (rejected.getErrorMessage() != "SDK.INVALID_MANIFEST" || overview.isNotEmpty() || project.get() != original) {
+        std::cerr << "Changed score: " << rejected.getErrorMessage() << "\n";
+        return 4;
+    }
+    juce::String bad = R"({"format":"OSTF","version":"6.0.0","ppq":0})";
+    juce::MemoryInputStream badScore(bad.toRawUTF8(), bad.getNumBytesAsUTF8(), false);
+    if (ostfstudio::readOstfPreview(badScore, project, &overview).wasOk() || overview.isNotEmpty()) return 5;
+    juce::FileInputStream readOnly(fixtures.getChildFile("03-musical-expression.ostfp"));
+    if (ostfstudio::readOstfpPreview(readOnly, project).wasOk() || project.get() != original || project->sourceScore != originalBytes) return 6;
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[1]) == "--sdk-overview") return checkSdkOverview(juce::File(argv[2]));
     if (argc == 4 && std::string_view(argv[1]) == "--dawproject-file") return dawProjectFileTest(argv[2], argv[3]);
     if (argc == 4 && std::string_view(argv[1]) == "--dawproject") return dawProjectTests(argv[2], argv[3]);
     if (argc==4 && std::string_view(argv[1])=="--svp")

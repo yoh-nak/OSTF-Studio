@@ -13,6 +13,10 @@ option(OSTF_STUDIO_BUILD_GUI "Build JUCE desktop UI prototype" ON)
 option(OSTF_STUDIO_ENABLE_ASIO "Compile the Windows ASIO backend using JUCE's bundled headers" ON)
 
 enable_testing()
+find_package(Python3 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME ostf_sdk_pin COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ostf_sdk.py")
+endif()
 add_library(ostf_studio_core STATIC src/core/TimelineModel.cpp src/core/AudioPitchWarp.cpp)
 target_include_directories(ostf_studio_core PRIVATE third_party/signalsmith)
 target_include_directories(ostf_studio_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -178,6 +182,23 @@ if (OSTF_STUDIO_BUILD_GUI)
         "$<$<CONFIG:Debug>:DEBUG=1;_DEBUG=1>")
     target_link_libraries(ostf_analysis_provider PRIVATE juce::juce_recommended_config_flags)
 
+    set(ostf_sdk_dir "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ostf-sdk")
+    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp
+        ${ostf_sdk_dir}/src/ostfp_deflate_zlib.cpp ${ostf_sdk_dir}/src/ostfp_manifest_json.cpp
+        ${ostf_sdk_dir}/src/ostfp_manifest_members.cpp ${ostf_sdk_dir}/src/ostfp_member_identity.cpp
+        ${ostf_sdk_dir}/src/ostfp_read_only.cpp ${ostf_sdk_dir}/src/ostfp_stored_zip.cpp
+        ${ostf_sdk_dir}/src/ostfp_unicode15.cpp)
+    set_target_properties(ostf_sdk_reader PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+    target_include_directories(ostf_sdk_reader PRIVATE src "${ostf_sdk_dir}/include" "${ostf_sdk_dir}/examples"
+        "${JUCE_MODULES_DIR}" "${JUCE_MODULES_DIR}/juce_core/zip/zlib")
+    target_compile_definitions(ostf_sdk_reader PRIVATE ZLIB_CONST=1 JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
+        JUCE_USE_CURL=0 "$<$<CONFIG:Debug>:DEBUG=1;_DEBUG=1>")
+    target_link_libraries(ostf_sdk_reader PRIVATE jsoncons juce::juce_recommended_config_flags)
+    if(WIN32)
+        target_sources(ostf_sdk_reader PRIVATE ${ostf_sdk_dir}/src/byte_identity_win.cpp)
+        target_link_libraries(ostf_sdk_reader PRIVATE bcrypt)
+    endif()
+
     file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/studio-package-version.txt"
         CONTENT "${PROJECT_VERSION}\n${OSTF_STUDIO_DISPLAY_VERSION}\n${CMAKE_OSX_ARCHITECTURES}\n")
     configure_file(cmake/StudioVersion.cpp.in generated/StudioVersion.cpp @ONLY)
@@ -191,7 +212,7 @@ if (OSTF_STUDIO_BUILD_GUI)
             src/ui/SongMidi.cpp src/ui/StudioLanguage.cpp src/ui/Notation.cpp src/ui/ScoreView.cpp src/ui/ScorePdfPages.cpp src/ui/MediaImport.cpp src/ui/ScoreImportData.cpp src/ui/DawProject.cpp src/ui/StemTranscription.cpp src/ui/MusicXmlImport.cpp
             src/ui/TheoryGuide.cpp src/ui/SynthVExport.cpp src/ui/AudioExport.cpp src/ui/RenderAudio.cpp)
         target_include_directories(${studio_target} PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}/generated")
-        target_link_libraries(${studio_target} PRIVATE ostf_studio_version ostf_analysis_provider)
+        target_link_libraries(${studio_target} PRIVATE ostf_studio_version ostf_analysis_provider ostf_sdk_reader)
         target_compile_definitions(${studio_target} PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0)
         target_link_libraries(${studio_target} PRIVATE
             OSTFEnglishLexicon
@@ -244,7 +265,7 @@ if (OSTF_STUDIO_BUILD_GUI)
     add_executable(ostf_gm_channel_activity_tests tests/gm_channel_activity_tests.cpp src/ui/PreviewTransport.cpp
         src/ui/OstfpPreview.cpp src/ui/SongMidi.cpp)
     target_include_directories(ostf_gm_channel_activity_tests PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}/generated")
-    target_link_libraries(ostf_gm_channel_activity_tests PRIVATE OSTFGMSoundModule ostf_effect_dsp
+    target_link_libraries(ostf_gm_channel_activity_tests PRIVATE OSTFGMSoundModule ostf_effect_dsp ostf_sdk_reader
         OSTFEnglishLexicon ostf_score_validation ostf_studio_core juce::juce_audio_devices juce::juce_audio_formats
         juce::juce_cryptography juce::juce_recommended_config_flags)
     add_test(NAME ostf_gm_channel_activity_tests COMMAND ostf_gm_channel_activity_tests
@@ -265,10 +286,11 @@ if (OSTF_STUDIO_BUILD_GUI)
     add_executable(ostf_studio_ostfp_tests tests/ostfp_preview_tests.cpp tests/synthv_export_tests.cpp tests/dawproject_tests.cpp src/ui/DawProject.cpp src/ui/ScoreImportData.cpp src/ui/OstfpPreview.cpp src/ui/SongMidi.cpp src/ui/SynthVExport.cpp)
     target_include_directories(ostf_studio_ostfp_tests PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}/generated")
     target_compile_definitions(ostf_studio_ostfp_tests PRIVATE JUCE_USE_CURL=0)
-    target_link_libraries(ostf_studio_ostfp_tests PRIVATE ostf_studio_version ostf_studio_core ostf_score_validation juce::juce_cryptography juce::juce_audio_formats)
+    target_link_libraries(ostf_studio_ostfp_tests PRIVATE ostf_studio_version ostf_studio_core ostf_score_validation ostf_sdk_reader juce::juce_cryptography juce::juce_audio_formats)
     add_test(NAME ostf_studio_ostfp_tests COMMAND ostf_studio_ostfp_tests
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/10-comprehensive-core.ostfp")
     add_test(NAME ostf_studio_52 COMMAND ostf_studio_ostfp_tests --ostf52 "${CMAKE_SOURCE_DIR}/tests/fixtures/ostf52")
+    add_test(NAME ostf_studio_sdk_overview COMMAND ostf_studio_ostfp_tests --sdk-overview "${CMAKE_SOURCE_DIR}")
     add_test(NAME ostf_dawproject_exchange COMMAND ostf_studio_ostfp_tests --dawproject "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/dawproject-test-output")
     add_test(NAME ostf_studio_synthv_export COMMAND ostf_studio_ostfp_tests --svp "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/svp-test-output")
     foreach(version 3.5.0 4.0.0 4.1.0 4.2.0 4.3.0)
@@ -287,6 +309,9 @@ if (OSTF_STUDIO_BUILD_GUI)
     endif()
     if (WIN32 OR APPLE)
         add_test(NAME ostf_studio_startup COMMAND OSTFStudio --startup-smoke)
+        add_test(NAME ostf_studio_open_sdk_candidate COMMAND OSTFStudio --startup-smoke
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/sdk/portable-dsp.candidate.ostfp")
+        set_tests_properties(ostf_studio_open_sdk_candidate PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
         add_test(NAME ostf_studio_transport COMMAND OSTFStudio --transport-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/10-comprehensive-core.ostfp" "${CMAKE_CURRENT_BINARY_DIR}/transport-check")
         set_tests_properties(ostf_studio_transport PROPERTIES TIMEOUT 90)

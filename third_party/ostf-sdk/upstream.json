@@ -1,0 +1,111 @@
+{
+  "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
+  "revision": "58ce1897cc3bfd777deee193c1d5b3129e27eaf0",
+  "files": [
+    {
+      "upstream": "LICENSE-CODE",
+      "path": "licenses/OSTF-Tools-SDK-MIT.txt",
+      "sha256": "ceeda1e161a3a9987ab0628d2d4980eaaabb36db4f707a6ec9c4f411cbe70968"
+    },
+    {
+      "upstream": "examples/sdk/inspect_ostfp_juce_stream.hpp",
+      "path": "third_party/ostf-sdk/examples/inspect_ostfp_juce_stream.hpp",
+      "sha256": "2ee8193d0e9eae2cc10ec42e9861d39ea55885cd7e3d5d0f25d2183c4624a920"
+    },
+    {
+      "upstream": "sdk/cpp/UNICODE-LICENSE",
+      "path": "licenses/OSTF-SDK-Unicode.txt",
+      "sha256": "1816a640b626767af86263a43290b5b8db0a5eb9e996e0e968d14db17b3601ae"
+    },
+    {
+      "upstream": "sdk/cpp/include/ostf/byte_sequence.hpp",
+      "path": "third_party/ostf-sdk/include/ostf/byte_sequence.hpp",
+      "sha256": "77f307b64bc611556efaf96bf7d8ac221cafd744fc083ca2bda17dd2462e8ba5"
+    },
+    {
+      "upstream": "sdk/cpp/include/ostf/ostfp_deflate_zlib.hpp",
+      "path": "third_party/ostf-sdk/include/ostf/ostfp_deflate_zlib.hpp",
+      "sha256": "9050bd445429fec9aa57792dfa98aee249246229683c6930a1f1c09871767a81"
+    },
+    {
+      "upstream": "sdk/cpp/include/ostf/ostfp_manifest_json.hpp",
+      "path": "third_party/ostf-sdk/include/ostf/ostfp_manifest_json.hpp",
+      "sha256": "446b38a164c48843c4f2b341e86db855dc2122b4bd68d60feff1902ffd532bf4"
+    },
+    {
+      "upstream": "sdk/cpp/include/ostf/ostfp_manifest_members.hpp",
+      "path": "third_party/ostf-sdk/include/ostf/ostfp_manifest_members.hpp",
+      "sha256": "23fab0f2025a9c4a55f74e7b7d98d7b0e69d7560ad415961c5a4820d0be76462"
+    },
+    {
+      "upstream": "sdk/cpp/include/ostf/ostfp_prefix.hpp",
+      "path": "third_party/ostf-sdk/include/ostf/ostfp_prefix.hpp",
+      "sha256": "54ba47777183cf12db6f8bf06a2e4a8e2cc51f210045105d6cb65c88039a5018"
+    },
+    {
+      "upstream": "sdk/cpp/include/ostf/ostfp_read_only.hpp",
+      "path": "third_party/ostf-sdk/include/ostf/ostfp_read_only.hpp",
+      "sha256": "01d0e2bddc401a1a72d826a3d972fb3ffc0aa1244655ed2f0497840f8dc8945d"
+    },
+    {
+      "upstream": "sdk/cpp/include/ostf/ostfp_stored_zip.hpp",
+      "path": "third_party/ostf-sdk/include/ostf/ostfp_stored_zip.hpp",
+      "sha256": "c61507207ad5ac4d9807a07e2606e91fbad5c5dbecc8d9e273e897dcc7c204c5"
+    },
+    {
+      "upstream": "sdk/cpp/include/ostf/ostfp_unicode15.hpp",
+      "path": "third_party/ostf-sdk/include/ostf/ostfp_unicode15.hpp",
+      "sha256": "e0ed22575ac508c912a0ee980b156b2170c5b450d6ef8c118acc3580927cc105"
+    },
+    {
+      "upstream": "sdk/cpp/include/ostf/tools_vst3_draft.hpp",
+      "path": "third_party/ostf-tools-sdk/tools_vst3_draft.hpp",
+      "sha256": "f2531dd64189bd70837be0ba344197597bf76b5b0c6f0fc585f18968e1c62fac"
+    },
+    {
+      "upstream": "sdk/cpp/src/byte_identity_win.cpp",
+      "path": "third_party/ostf-sdk/src/byte_identity_win.cpp",
+      "sha256": "7a6aaf2d32fbd645c1abd5b9347852b0cafa7e48a1fff66cc98c9c87b82baed3"
+    },
+    {
+      "upstream": "sdk/cpp/src/ostfp_deflate_zlib.cpp",
+      "path": "third_party/ostf-sdk/src/ostfp_deflate_zlib.cpp",
+      "sha256": "f8ca1ef63f7be2edb3b1604025d0f4197da34946a91f0f010dc3a128ed827acf"
+    },
+    {
+      "upstream": "sdk/cpp/src/ostfp_manifest_json.cpp",
+      "path": "third_party/ostf-sdk/src/ostfp_manifest_json.cpp",
+      "sha256": "95c0ef576a5579112e30b35c3f9c591033ca026384984f5b6b96729e01f445e9"
+    },
+    {
+      "upstream": "sdk/cpp/src/ostfp_manifest_members.cpp",
+      "path": "third_party/ostf-sdk/src/ostfp_manifest_members.cpp",
+      "sha256": "971102b0758890d0ca186674bd40916ff3348bb6034bbcd6e9ef1bf7a438924c"
+    },
+    {
+      "upstream": "sdk/cpp/src/ostfp_member_identity.cpp",
+      "path": "third_party/ostf-sdk/src/ostfp_member_identity.cpp",
+      "sha256": "8355ffa4f50d24266de72e45c44f3197c37130cd5436066098905c9890448ddc"
+    },
+    {
+      "upstream": "sdk/cpp/src/ostfp_read_only.cpp",
+      "path": "third_party/ostf-sdk/src/ostfp_read_only.cpp",
+      "sha256": "34f31e26d85e7340a19e7eee8e1868397b4a4134b5184d32e963e84d475182e9"
+    },
+    {
+      "upstream": "sdk/cpp/src/ostfp_stored_zip.cpp",
+      "path": "third_party/ostf-sdk/src/ostfp_stored_zip.cpp",
+      "sha256": "00ac99378ad073d01f745962b29725df55bbb75f3c4795dee7d7dfaf6a72d5cd"
+    },
+    {
+      "upstream": "sdk/cpp/src/ostfp_unicode15.cpp",
+      "path": "third_party/ostf-sdk/src/ostfp_unicode15.cpp",
+      "sha256": "24bb9df8e642d97676da0a062266e55e105e566b17ddebd0d82579fcff64eced"
+    },
+    {
+      "upstream": "sdk/cpp/src/unicode15_path_data.inc",
+      "path": "third_party/ostf-sdk/src/unicode15_path_data.inc",
+      "sha256": "67517d9a686cea9004d862207b05d13ff0506153f7add2c0fd665353a1e3fe20"
+    }
+  ]
+}

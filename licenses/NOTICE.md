@@ -1,6 +1,6 @@
 # OSTF Studio licensing and corresponding source
 
-The VST3 discovery header for OSTF Tools is from the official OSTF SDK, copyright 2026 OSTF contributors, distributed under the MIT license. The distribution includes OSTF-Tools-SDK-MIT.txt. [Source and revision](../third_party/ostf-tools-sdk/README.md)
+The C++ score and package reader, JUCE stream adapter and OSTF Tools VST3 discovery header come from the official OSTF SDK under MIT. The reader uses upstream Unicode 15 data. Distributions include OSTF-Tools-SDK-MIT.txt and OSTF-SDK-Unicode.txt. [Source, licenses and pinned revision](../third_party/ostf-sdk/README.md)
 
 The OSTF Studio audio editor and OSTF Harmonizer use the MIT-licensed Signalsmith Stretch 1.4.0 (commit `a670068d9aeb64913331d5cc29337b19a457a7df`) and Signalsmith Linear 0.6.4 (commit `de55e6a50ffcf6f8f43f649692d94691c7025151`). Their original headers and notices are under `third_party/signalsmith`. Distributions include Signalsmith-Stretch.txt and Signalsmith-Linear.txt. [Stretch source](https://github.com/Signalsmith-Audio/signalsmith-stretch/tree/a670068d9aeb64913331d5cc29337b19a457a7df) · [Linear source](https://github.com/Signalsmith-Audio/linear/tree/de55e6a50ffcf6f8f43f649692d94691c7025151)
 
