@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — Extract the SDK-verified score from a package
+
+The read-only overview for OSTFP 1.4.0 with Score 5.4.0 and the 2.0.0 / 6.0.0 candidate offers **Extract score…**. Studio opens the bounded archive with the pinned native ZIP, Unicode and Deflate adapters. It obtains the verified score member via prepareOstfpReadOnlyScore and derives both the displayed overview and the saved bytes from that snapshot. The file chooser suggests an unused .ostf name beside the source package. The song worker checks the temporary write before replacing the chosen destination. Extracting preserves the editable project, its save destination and its Undo history. A declared source duration also shows seconds when the SDK can resolve its tempo map.
+
+The official develop branch was reviewed at 1dae0dba7146f75ce1e11179b3336a4cb36acb2d. The SDK pin check against checkout 924a95c0a0b5328bfd715a23f4f1314c9bde6df8 verified all 21 files. Changes to upstream guidance and inventory were reviewed separately from the pinned C++ implementation. [Host integration and test commands](third_party/ostf-sdk/README.md)
+
+Windows x64 Release built the standalone and Studio VST3. All 12 targeted CTests passed. The extraction test compares the exported bytes and SHA-256 with the declared score in both official fixtures, reopens each score and checks the existing project. It also changes a score or expression document while preserving its length and ZIP integrity and checks that the SDK rejects the package. The macOS build and native Save dialog interaction remain unverified.
+
+~~~sh
+ctest --test-dir build-win-plugins -C Release -R "^(ostf_scale_host_resize|ostf_studio_(ostfp_tests|52|sdk_overview|demo_gallery|languages|startup|open_sdk_candidate|piano_edits|open_project|open_score|track_tools))$" --output-on-failure
+~~~
+
 ## 2026-11-29 — SDK proposals from the plug-in browser
 
 Right-click a scanned VST3 in an editable project to request a scale for the selected or cursor bar, or velocity changes for the selected notes. Both use the official revision-1 interface. The existing global scale command and the Velocity Shaper/Velocity Range editors share the same host validation. The browser stages the actual changes before showing the confirmation. Changes to the note selection, active take or project invalidate a velocity preview. A single Undo restores the previous score.

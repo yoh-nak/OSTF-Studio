@@ -3582,18 +3582,29 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
         std::unique_ptr<ostfstudio::OstfpPreview> next;
         const bool exchange = filename.endsWithIgnoreCase(".dawproject");
         juce::StringArray report;
-        juce::String overview;
+        ostfstudio::SdkScoreInspection overview;
         auto result = input ? (exchange ? ostfstudio::readDawProject(*input,filename,next,report) : plainScore ? ostfstudio::readOstfPreview(*input, next, &overview) : ostfstudio::readOstfpPreview(*input, next, &overview))
                             : juce::Result::fail(TRANS("Could not read: ") + filename);
         juce::MessageManager::callAsync([safe, request, filename, plainScore, sourceFolder, finished,
                                          result, exchange, report, overview = std::move(overview), next = std::move(next)]() mutable {
             if (!safe) return;
             if (safe->songRequest_ != request) { if (finished) finished(false); return; }
-            if (result.wasOk() && overview.isNotEmpty()) {
+            if (result.wasOk() && overview.description.isNotEmpty()) {
                 safe->loadingOverlay_.dismiss();
                 const auto title = TRANS("Read-only score overview");
                 safe->statusLabel_.setText(title + " / " + filename, juce::dontSendNotification);
-                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, title, overview, {}, safe.getComponent());
+                if (overview.embeddedScore.empty()) {
+                    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, title, overview.description, {}, safe.getComponent());
+                } else {
+                    const auto folder = sourceFolder == juce::File{} ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory) : sourceFolder;
+                    const auto suggested = folder.getChildFile(filename).withFileExtension("ostf").getNonexistentSibling();
+                    auto bytes = std::make_shared<const std::vector<std::uint8_t>>(std::move(overview.embeddedScore));
+                    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::InfoIcon, title, overview.description,
+                        TRANS("Extract score..."), TRANS("Close"), safe.getComponent(),
+                        juce::ModalCallbackFunction::create([safe, suggested, bytes](int extract) {
+                            if (safe && extract) safe->chooseScoreExtraction(suggested, bytes);
+                        }));
+                }
                 if (finished) finished(true);
                 return;
             }
@@ -3610,6 +3621,27 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
             if (finished) finished(result.wasOk());
         });
     });
+}
+
+void MainComponent::chooseScoreExtraction(const juce::File& suggested, std::shared_ptr<const std::vector<std::uint8_t>> bytes) {
+    chooser_ = std::make_unique<juce::FileChooser>(TRANS("Extract score..."), suggested, "*.ostf");
+    chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::warnAboutOverwriting,
+        [safe = juce::Component::SafePointer<MainComponent>(this), bytes = std::move(bytes)](const juce::FileChooser& chooser) {
+            const auto destination = chooser.getResult();
+            if (!safe || destination == juce::File{}) return;
+            if (safe->midiDocument_.isNotEmpty() && destination == juce::File(safe->midiDocument_)) {
+                safe->statusLabel_.setText(TRANS("Choose a different file from the open project."), juce::dontSendNotification);
+                return;
+            }
+            safe->songReader_.addJob([safe, destination, bytes] {
+                const auto result = ostfstudio::saveInspectedScore(destination, *bytes);
+                juce::MessageManager::callAsync([safe, result, destination] {
+                    if (safe) safe->statusLabel_.setText(result.wasOk() ? TRANS("Extracted score") + " / " + destination.getFileName()
+                                                                        : result.getErrorMessage(), juce::dontSendNotification);
+                });
+            });
+        });
 }
 
 bool MainComponent::openDocument(const juce::File& file) {

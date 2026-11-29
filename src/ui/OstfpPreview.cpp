@@ -3756,16 +3756,16 @@ juce::Result readOstfPreview(juce::InputStream& input, std::unique_ptr<OstfpPrev
     return readOstfPreview(input, result, nullptr);
 }
 
-juce::Result readOstfPreview(juce::InputStream& input, std::unique_ptr<OstfpPreview>& result, juce::String* overview) {
-    if (overview) overview->clear();
+juce::Result readOstfPreview(juce::InputStream& input, std::unique_ptr<OstfpPreview>& result, SdkScoreInspection* inspection) {
+    if (inspection) *inspection = {};
     try {
         const auto length = input.getTotalLength();
         require(length > 0 && length <= maxBytes && input.setPosition(0), "Invalid or oversized OSTF score");
         juce::MemoryBlock bytes;
         require(input.readIntoMemoryBlock(bytes, maxBytes + 1) == static_cast<std::size_t>(length), "Could not read OSTF score");
         const auto score = parseObject(bytes);
-        if (overview && (score["version"] == "5.4.0" || score["version"] == "6.0.0")) {
-            *overview = inspectSdkScore(bytes);
+        if (inspection && (score["version"] == "5.4.0" || score["version"] == "6.0.0")) {
+            inspection->description = inspectSdkScore(bytes);
             return juce::Result::ok();
         }
         if (score["version"] != "5.0.0") validateVersion(score["version"].toString(), bytes);
@@ -3788,8 +3788,8 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
     return readOstfpPreview(input, result, nullptr);
 }
 
-juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPreview>& result, juce::String* overview) {
-    if (overview) overview->clear();
+juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPreview>& result, SdkScoreInspection* inspection) {
+    if (inspection) *inspection = {};
     try {
         require(input.getTotalLength() > 0 && input.getTotalLength() <= maxPackageBytes && input.setPosition(0), "Invalid or oversized OSTFP file");
         unsigned char header[10] {};
@@ -3800,8 +3800,8 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
         const bool standardDirectory = zip.getNumEntries() >= 3 && zip.getEntry(0)->filename == "mimetype"
                                       && zip.getEntry(1)->filename == "manifest.json";
         // The SDK can also read ZIP64 and archives with a reordered central directory.
-        if (overview && !standardDirectory) {
-            *overview = inspectSdkPackage(input);
+        if (inspection && !standardDirectory) {
+            *inspection = inspectSdkPackage(input);
             return juce::Result::ok();
         }
         require(standardDirectory,
@@ -3811,8 +3811,8 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
                 "Incorrect OSTFP media type");
         const auto manifestBytes = readMember(zip, 1);
         const auto manifest = parseObject(manifestBytes);
-        if (overview && hasSdkPackageOverview(manifest)) {
-            *overview = inspectSdkPackage(input);
+        if (inspection && hasSdkPackageOverview(manifest)) {
+            *inspection = inspectSdkPackage(input);
             return juce::Result::ok();
         }
         require(zip.getNumEntries() <= 19 + static_cast<int>(OstfpPreview::maxAudioRegions), "Too many OSTFP members for editing");

@@ -1,5 +1,7 @@
 #include "ui/SdkScoreOverview.h"
-#include "inspect_ostfp_juce_stream.hpp"
+#include "ostf/ostfp_read_only.hpp"
+#include "ostf/ostfp_deflate_zlib.hpp"
+#include "ostf/ostfp_unicode15.hpp"
 #if ! JUCE_WINDOWS
 #include <juce_cryptography/juce_cryptography.h>
 
@@ -31,6 +33,15 @@ juce::String describe(const ostf::OstfScoreOverview& score) {
         const auto& meter = score.timeline.meters.front();
         lines.add(TRANS("First meter") + "  " + juce::String(int(meter.numerator)) + "/" + juce::String(int(meter.denominator)));
     }
+    if (const auto duration = score.timeline.durationTicks) {
+        auto length = TRANS("Score duration") + "  " + juce::String(*duration) + " " + TRANS("Ticks");
+        try {
+            length += "  /  " + juce::String(ostf::ostfElapsedScoreSeconds(score, 0, *duration), 3) + " s";
+        } catch (const ostf::ByteError&) {
+            // The declared tick length is still useful when the tempo map cannot resolve elapsed time.
+        }
+        lines.add(length);
+    }
     lines.add({});
     constexpr std::size_t maxRows = 8;
     for (std::size_t i = 0; i < std::min(score.tracks.size(), maxRows); ++i) {
@@ -50,10 +61,50 @@ bool hasSdkPackageOverview(const juce::var& manifest) {
                                        manifest["score"]["version"].toString().toStdString()) != ostf::OstfpVersionFamily::unsupported;
 }
 
-juce::String inspectSdkPackage(juce::InputStream& input) {
-    const auto inspection = ostf::examples::inspectJuceOstfpStream(input, limits);
-    if (!inspection.overview) throw ostf::ByteError("SDK.UNSUPPORTED_VERSION");
-    return describe(*inspection.overview);
+SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
+    // Read once. The displayed metadata and the extractable bytes come from the same verified member.
+    const auto archive = [&] {
+        const auto initial = input.getPosition();
+        const auto length = input.getTotalLength();
+        if (initial < 0 || length < 0) throw ostf::ByteError("SDK.INPUT_READ_FAILED");
+        if (static_cast<std::uint64_t>(length) > limits.archiveBytes) throw ostf::ByteError("SDK.RESOURCE_LIMIT");
+        ostf::ByteSequence::Bytes bytes(static_cast<size_t>(length));
+        if (!input.setPosition(0)) throw ostf::ByteError("SDK.INPUT_READ_FAILED");
+        try {
+            for (size_t offset = 0; offset < bytes.size();) {
+                const auto wanted = static_cast<int>(std::min<size_t>(65536, bytes.size() - offset));
+                const auto count = input.read(bytes.data() + offset, wanted);
+                if (count <= 0 || count > wanted) throw ostf::ByteError("SDK.INPUT_READ_FAILED");
+                offset += static_cast<size_t>(count);
+            }
+        } catch (...) {
+            if (!input.setPosition(initial)) throw ostf::ByteError("SDK.INPUT_READ_FAILED");
+            throw;
+        }
+        if (!input.setPosition(initial)) throw ostf::ByteError("SDK.INPUT_READ_FAILED");
+        return ostf::inspectOstfpZip(bytes, limits.archiveBytes, limits.members, limits.expandedBytes,
+                                     ostf::inflateOstfpWithZlib, ostf::ostfpUnicode15PathKey);
+    }();
+    const auto versions = ostf::identifyOstfpDeclaredVersions(archive, limits.manifestBytes);
+    if (ostf::classifyOstfpVersions(versions.packageVersion, versions.scoreVersion) == ostf::OstfpVersionFamily::unsupported)
+        throw ostf::ByteError("SDK.UNSUPPORTED_VERSION");
+    const auto verified = ostf::prepareOstfpReadOnlyScore(archive, limits.manifestBytes, limits.memberBytes);
+    return {describe(ostf::inspectOstfScoreOverview(verified.score)), verified.score.copyBytes()};
+}
+
+juce::Result saveInspectedScore(const juce::File& destination, const std::vector<std::uint8_t>& bytes) {
+    if (bytes.empty()) return juce::Result::fail(TRANS("Could not write the extracted score."));
+    if (!destination.hasFileExtension("ostf"))
+        return juce::Result::fail(TRANS("Choose a .") + juce::String("ostf") + TRANS(" filename"));
+    juce::TemporaryFile temporary(destination);
+    {
+        juce::FileOutputStream output(temporary.getFile());
+        if (!output.openedOk() || !output.write(bytes.data(), bytes.size())) return juce::Result::fail(TRANS("Could not write the extracted score."));
+        output.flush();
+        if (output.getStatus().failed()) return output.getStatus();
+    }
+    if (!temporary.overwriteTargetFileWithTemporary()) return juce::Result::fail(TRANS("Could not replace the destination file"));
+    return juce::Result::ok();
 }
 
 juce::String inspectSdkScore(const juce::MemoryBlock& bytes) {

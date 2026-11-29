@@ -1000,10 +1000,10 @@ int checkSynthVExport(const juce::File& root, const juce::File& output);
 int dawProjectFileTest(const char*, const char*);
 int dawProjectTests(const char*, const char*);
 static int checkSdkOverview(const juce::File& root) {
-    juce::String overview = "stale";
+    ostfstudio::SdkScoreInspection overview{"stale", {42}};
     std::unique_ptr<ostfstudio::OstfpPreview> project;
     juce::FileInputStream demo(root.getChildFile("examples/demo-songs/four-notes-pitch-study.ostfp"));
-    if (ostfstudio::readOstfpPreview(demo, project, &overview).failed() || !project || overview.isNotEmpty()) return 1;
+    if (ostfstudio::readOstfpPreview(demo, project, &overview).failed() || !project || overview.description.isNotEmpty() || !overview.embeddedScore.empty()) return 1;
     const auto* original = project.get();
     const auto originalBytes = project->sourceScore;
     const auto fixtures = root.getChildFile("tests/fixtures/sdk");
@@ -1012,39 +1012,83 @@ static int checkSdkOverview(const juce::File& root) {
         const auto file = fixtures.getChildFile(name);
         juce::FileInputStream input(file);
         const bool candidate = file.getFileName().contains("candidate");
-        const auto result = file.hasFileExtension("ostfp") ? ostfstudio::readOstfpPreview(input, project, &overview)
-                                                          : ostfstudio::readOstfPreview(input, project, &overview);
-        if (result.failed() || !overview.contains(candidate ? "6.0.0 (candidate)" : "5.4.0")
-            || !overview.contains(candidate ? "Portable DSP processing-plan fixture" : "A path into the chorus")
-            || (!candidate && (!overview.contains("Lead melody") || !overview.contains("4/4")))
+        const bool package = file.hasFileExtension("ostfp");
+        const auto result = package ? ostfstudio::readOstfpPreview(input, project, &overview)
+                                    : ostfstudio::readOstfPreview(input, project, &overview);
+        if (result.failed() || (package == overview.embeddedScore.empty()) ||
+            (candidate ? overview.description.contains("Score duration") : !overview.description.contains("30.000 s"))
+            || !overview.description.contains(candidate ? "6.0.0 (candidate)" : "5.4.0")
+            || !overview.description.contains(candidate ? "Portable DSP processing-plan fixture" : "A path into the chorus")
+            || (!candidate && (!overview.description.contains("Lead melody") || !overview.description.contains("4/4")))
             || original != project.get() || originalBytes != project->sourceScore) {
-            std::cerr << name << ": " << result.getErrorMessage() << "\n" << overview << "\n";
+            std::cerr << name << ": " << result.getErrorMessage() << "\n" << overview.description << "\n";
             return 2;
         }
-    }
-    // Repack a changed score with a valid ZIP checksum, keeping the original Manifest digest.
-    juce::ZipFile baseline(fixtures.getChildFile("03-musical-expression.ostfp"));
-    juce::ZipFile::Builder altered;
-    for (int i = 0; i < baseline.getNumEntries(); ++i) {
-        const auto path = baseline.getEntry(i)->filename;
-        std::unique_ptr<juce::InputStream> stream(baseline.createStreamForEntry(i));
-        if (path == "score.ostf") {
-            const auto changed = stream->readEntireStreamAsString() + " ";
-            stream = std::make_unique<juce::MemoryInputStream>(changed.toRawUTF8(), changed.getNumBytesAsUTF8(), true);
+        if (package) {
+            // Compare against the actual manifest-selected member, including whitespace and line endings.
+            juce::ZipFile zip(file);
+            std::unique_ptr<juce::InputStream> manifest(zip.createStreamForEntry(zip.getIndexOfFileName("manifest.json")));
+            const auto descriptor = juce::JSON::parse(manifest->readEntireStreamAsString())["score"];
+            std::unique_ptr<juce::InputStream> member(zip.createStreamForEntry(zip.getIndexOfFileName(descriptor["path"].toString())));
+            juce::MemoryBlock expected;
+            member->readIntoMemoryBlock(expected);
+            juce::TemporaryFile exported(juce::String(".ostf"));
+            if (ostfstudio::saveInspectedScore(exported.getFile(), overview.embeddedScore).failed()) return 7;
+            juce::MemoryBlock bytes;
+            if (!exported.getFile().loadFileAsData(bytes) || bytes != expected ||
+                juce::SHA256(bytes).toHexString() != descriptor["sha256"].toString()) return 8;
+            juce::FileInputStream copy(exported.getFile());
+            ostfstudio::SdkScoreInspection reopened;
+            if (ostfstudio::readOstfPreview(copy, project, &reopened).failed() || reopened.description != overview.description ||
+                !reopened.embeddedScore.empty() || originalBytes != project->sourceScore) return 9;
+            bytes.reset();
+            if (ostfstudio::saveInspectedScore(exported.getFile(), {}).wasOk() ||
+                !exported.getFile().loadFileAsData(bytes) || bytes != expected) return 10;
         }
-        altered.addEntry(std::move(stream), path == "mimetype" ? 0 : 9, path, {});
     }
-    juce::MemoryOutputStream packed;
-    if (!altered.writeToStream(packed, nullptr)) return 3;
-    juce::MemoryInputStream badPackage(packed.getData(), packed.getDataSize(), false);
-    auto rejected = ostfstudio::readOstfpPreview(badPackage, project, &overview);
-    if (rejected.getErrorMessage() != "SDK.INVALID_MANIFEST" || overview.isNotEmpty() || project.get() != original) {
-        std::cerr << "Changed score: " << rejected.getErrorMessage() << "\n";
-        return 4;
+    auto timed = juce::JSON::parse(fixtures.getChildFile("02-expanded-song.ostf"));
+    auto* timeline = timed["timeline"].getDynamicObject();
+    timeline->setProperty("duration", 1920);
+    timeline->setProperty("tempoChanges", juce::JSON::parse(R"([{"at":0,"bpm":120},{"at":960,"bpm":60}])"));
+    auto summarize = [&] {
+        const auto json = juce::JSON::toString(timed);
+        juce::MemoryInputStream stream(json.toRawUTF8(), json.getNumBytesAsUTF8(), false);
+        return ostfstudio::readOstfPreview(stream, project, &overview).wasOk();
+    };
+    if (!summarize() || !overview.description.contains("1.500 s")) return 11;
+    timeline->setProperty("tempoChanges", juce::JSON::parse(R"([{"at":10,"bpm":120}])"));
+    if (!summarize() || !overview.description.contains("1920") || overview.description.contains(" s\n")) return 12;
+
+    // A correct ZIP checksum cannot substitute for the Manifest digest of the score or a companion.
+    juce::ZipFile baseline(fixtures.getChildFile("03-musical-expression.ostfp"));
+    for (const auto* changedPath : {"score.ostf", "expression.json"}) {
+        juce::ZipFile::Builder altered;
+        for (int i = 0; i < baseline.getNumEntries(); ++i) {
+            const auto path = baseline.getEntry(i)->filename;
+            std::unique_ptr<juce::InputStream> stream(baseline.createStreamForEntry(i));
+            if (path == changedPath) {
+                juce::MemoryBlock changed;
+                stream->readIntoMemoryBlock(changed);
+                if (changed.isEmpty()) return 3;
+                changed[0] ^= 1; // Preserve the declared byte length.
+                stream = std::make_unique<juce::MemoryInputStream>(changed.getData(), changed.getSize(), true);
+            }
+            altered.addEntry(std::move(stream), path == "mimetype" ? 0 : 9, path, {});
+        }
+        juce::MemoryOutputStream packed;
+        if (!altered.writeToStream(packed, nullptr)) return 3;
+        juce::MemoryInputStream badPackage(packed.getData(), packed.getDataSize(), false);
+        overview = {"stale", {42}};
+        auto rejected = ostfstudio::readOstfpPreview(badPackage, project, &overview);
+        if (rejected.getErrorMessage() != "SDK.INVALID_MANIFEST" || overview.description.isNotEmpty() ||
+            !overview.embeddedScore.empty() || project.get() != original) {
+            std::cerr << changedPath << " / " << rejected.getErrorMessage() << "\n";
+            return 4;
+        }
     }
     juce::String bad = R"({"format":"OSTF","version":"6.0.0","ppq":0})";
     juce::MemoryInputStream badScore(bad.toRawUTF8(), bad.getNumBytesAsUTF8(), false);
-    if (ostfstudio::readOstfPreview(badScore, project, &overview).wasOk() || overview.isNotEmpty()) return 5;
+    if (ostfstudio::readOstfPreview(badScore, project, &overview).wasOk() || overview.description.isNotEmpty() || !overview.embeddedScore.empty()) return 5;
     juce::FileInputStream readOnly(fixtures.getChildFile("03-musical-expression.ostfp"));
     if (ostfstudio::readOstfpPreview(readOnly, project).wasOk() || project.get() != original || project->sourceScore != originalBytes) return 6;
     return 0;
