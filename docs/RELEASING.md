@@ -8,6 +8,8 @@
 - Re-run failed jobs on the original run to reuse successful artifacts. A different source revision needs both builds from that new SHA. Record the candidate version, commit and Actions run ID for resumption. Verify all three public downloads against their published digests. Preserve prior tags and assets, including older Intel and Portable products.
 - Use pinned vendor and compiler caches. Keep normal development and documentation checks separate from product packaging. Reuse valid screenshots and refresh the pages for changed controls. For transient failures retry at most twice without a change, then diagnose the cause.
 
+When editable score formats or import menus change, re-open both Evening Walk files from `examples/chatgpt/`, compare the two parts and refresh the three screenshots under `docs/images/chatgpt/`. Check the menu labels and one-note prompt in both languages. [Japanese guide](manual/chatgpt-files.ja.md) · [English guide](manual/chatgpt-files.en.md)
+
 The CMake project version is the numeric product version. The Git tag identifies the exact released version, including a suffix for pre-releases. Use the GitHub Actions run number (`GITHUB_RUN_NUMBER`) and run attempt (`GITHUB_RUN_ATTEMPT`) to identify CI builds and reruns. Use the GitHub Release publication date as the release date and retain the generated release notes with the assets.
 
 | Package | File |

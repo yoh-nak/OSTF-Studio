@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Web ChatGPT file guides
+
+The English and Japanese repository guides start in a normal web chat. They include prompts for composing editable Core 5.2 scores and Standard MIDI Files, converting in either direction, and opening the results in Studio. The diagrams identify the prompt and download steps. The Studio screenshots use the paired Evening Walk files. The Windows score reader and local MIDI importer agreed on the two channels and all 20 note pitches, onsets, ends and velocities. Generated melodies may vary by chat. See the guide refresh check in [Releasing](docs/RELEASING.md).
+
 ## 2026-11-29 — Public Alpha 3
 
 Published [Public Alpha 3](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) on November 29 at 08:20 UTC. The tag identifies `d4fa21076647648e30f24e1f53dd28d013028a9c`. In the [release run](https://github.com/yoh-nak/OSTF-Studio/actions/runs/46240948279), Windows x64 passed all 82 CTests and Apple silicon passed all 81. Compilation took 3m52s and 4m04s respectively. Both compiler caches reported 99% hits. Both packages passed selective and full installation checks. The publication job reused those artifacts on its second attempt after the newly created draft took time to appear in the API list.

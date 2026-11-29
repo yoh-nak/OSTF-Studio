@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 430" role="img" aria-labelledby="title desc"><title id="title">Get a song file from ChatGPT on the web</title><desc id="desc">Illustration of pasting a music prompt into a chat, sending it and downloading the returned OSTF or MIDI file.</desc>
+<g font-family="system-ui,Segoe UI,Hiragino Sans,Meiryo,sans-serif">
+<rect x="0" y="0" width="1040" height="430" rx="16" fill="#15232b" stroke="none"/>
+<text x="28" y="40" font-size="25" fill="#f2f8f9" font-weight="650">Get a song file from ChatGPT on the web</text>
+<text x="28" y="68" font-size="16" fill="#a2c7c7" font-weight="400">Illustrated example  ·  Open chatgpt.com in your browser</text>
+<rect x="28" y="92" width="477" height="310" rx="12" fill="#202f37" stroke="#4b636c"/>
+<circle cx="57" cy="124" r="15" fill="#8ce1d1"/>
+<text x="52" y="130" font-size="17" fill="#12322b" font-weight="650">1</text>
+<text x="83" y="131" font-size="20" fill="#f4f8fa" font-weight="650">Paste the prompt and send it</text>
+<rect x="535" y="92" width="477" height="310" rx="12" fill="#202f37" stroke="#4b636c"/>
+<circle cx="564" cy="124" r="15" fill="#8ce1d1"/>
+<text x="559" y="130" font-size="17" fill="#12322b" font-weight="650">2</text>
+<text x="590" y="131" font-size="20" fill="#f4f8fa" font-weight="650">Download the file in the reply</text>
+<rect x="48" y="153" width="437" height="220" rx="12" fill="#f8fafb" stroke="none"/>
+<text x="66" y="183" font-size="17" fill="#485762" font-weight="650">New chat</text>
+<rect x="65" y="207" width="404" height="135" rx="17" fill="#ffffff" stroke="#a9b7be"/>
+<text x="82" y="240" font-size="16" fill="#1b2b34" font-weight="400">Write four bars for an evening walk.</text>
+<text x="82" y="265" font-size="16" fill="#1b2b34" font-weight="400">4/4 at 96 BPM. Melody and bass.</text>
+<text x="82" y="290" font-size="16" fill="#1b2b34" font-weight="400">Create a file named evening-walk.ostf.</text>
+<circle cx="443" cy="316" r="16" fill="#24343c"/><path d="M443 324v-15m-6 6 6-6 6 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="555" y="153" width="437" height="220" rx="12" fill="#f8fafb" stroke="none"/>
+<text x="575" y="184" font-size="18" fill="#202e37" font-weight="650">ChatGPT</text>
+<text x="575" y="219" font-size="16" fill="#394c56" font-weight="400">Example file attached to the reply</text>
+<rect x="575" y="238" width="396" height="48" rx="8" fill="#e5f4ee" stroke="#9cc6b8"/>
+<text x="595" y="268" font-size="19" fill="#164b3e" font-weight="650">evening-walk.ostf</text>
+<path d="M944 249v15m-6-6 6 6 6-6m-14 10h16" fill="none" stroke="#23694f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="575" y="319" font-size="16" fill="#253d48" font-weight="400">If you requested MIDI, save the .mid file.</text>
+<text x="575" y="349" font-size="16" fill="#415761" font-weight="400">Use the saved file for the Studio import.</text>
+</g></svg>

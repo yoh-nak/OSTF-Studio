@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 430" role="img" aria-labelledby="title desc"><title id="title">Web版ChatGPTから曲のファイルを受け取る</title><desc id="desc">入力欄に作曲プロンプトを貼って送信し、回答に表示されたOSTFまたはMIDIを保存する操作例。</desc>
+<g font-family="system-ui,Segoe UI,Hiragino Sans,Meiryo,sans-serif">
+<rect x="0" y="0" width="1040" height="430" rx="16" fill="#15232b" stroke="none"/>
+<text x="28" y="40" font-size="25" fill="#f2f8f9" font-weight="650">Web版ChatGPTから曲のファイルを受け取る</text>
+<text x="28" y="68" font-size="16" fill="#a2c7c7" font-weight="400">操作例  ·  ブラウザーで chatgpt.com を開く</text>
+<rect x="28" y="92" width="477" height="310" rx="12" fill="#202f37" stroke="#4b636c"/>
+<circle cx="57" cy="124" r="15" fill="#8ce1d1"/>
+<text x="52" y="130" font-size="17" fill="#12322b" font-weight="650">1</text>
+<text x="83" y="131" font-size="20" fill="#f4f8fa" font-weight="650">入力欄に貼り付けて送信</text>
+<rect x="535" y="92" width="477" height="310" rx="12" fill="#202f37" stroke="#4b636c"/>
+<circle cx="564" cy="124" r="15" fill="#8ce1d1"/>
+<text x="559" y="130" font-size="17" fill="#12322b" font-weight="650">2</text>
+<text x="590" y="131" font-size="20" fill="#f4f8fa" font-weight="650">回答からファイルを保存</text>
+<rect x="48" y="153" width="437" height="220" rx="12" fill="#f8fafb" stroke="none"/>
+<text x="66" y="183" font-size="17" fill="#485762" font-weight="650">新しいチャット</text>
+<rect x="65" y="207" width="404" height="135" rx="17" fill="#ffffff" stroke="#a9b7be"/>
+<text x="82" y="240" font-size="16" fill="#1b2b34" font-weight="400">夕暮れの散歩をイメージした4小節。</text>
+<text x="82" y="265" font-size="16" fill="#1b2b34" font-weight="400">4/4、96 BPM、メロディーとベース。</text>
+<text x="82" y="290" font-size="16" fill="#1b2b34" font-weight="400">evening-walk.ostf を作ってください。</text>
+<circle cx="443" cy="316" r="16" fill="#24343c"/><path d="M443 324v-15m-6 6 6-6 6 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="555" y="153" width="437" height="220" rx="12" fill="#f8fafb" stroke="none"/>
+<text x="575" y="184" font-size="18" fill="#202e37" font-weight="650">ChatGPT</text>
+<text x="575" y="219" font-size="16" fill="#394c56" font-weight="400">回答に添付されたファイルの例</text>
+<rect x="575" y="238" width="396" height="48" rx="8" fill="#e5f4ee" stroke="#9cc6b8"/>
+<text x="595" y="268" font-size="19" fill="#164b3e" font-weight="650">evening-walk.ostf</text>
+<path d="M944 249v15m-6-6 6 6 6-6m-14 10h16" fill="none" stroke="#23694f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="575" y="319" font-size="16" fill="#253d48" font-weight="400">MIDIを頼んだ場合は .mid を保存。</text>
+<text x="575" y="349" font-size="16" fill="#415761" font-weight="400">保存したファイルをStudioで開きます。</text>
+</g></svg>
