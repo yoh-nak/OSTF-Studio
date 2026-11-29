@@ -3,6 +3,7 @@
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/OstfpPreview.h"
 #include "ui/SdkScoreOverview.h"
+#include "ui/SdkEntryMidi.h"
 #include "ostf/ostfp_stored_zip.hpp"
 #include "ostf/ostfp_manifest_json.hpp"
 #include "ui/AudioRegionEdits.h"
@@ -1370,6 +1371,35 @@ static int checkSdkSavedAudioComp(const juce::File& fixtures, const juce::File& 
     return 0;
 }
 
+static int checkSdkEntryMidi(const juce::File& file, const juce::File& python) {
+    using namespace ostfstudio;
+    juce::FileInputStream input(file);
+    const auto package = inspectSdkPackage(input);
+    juce::var report;
+    const auto status = inspectSdkAudioVisit(package, python, "linear", "second", report, "0");
+    if (status.failed()) { std::cerr << status.getErrorMessage() << "\n"; return 1; }
+    juce::MidiBuffer setup;
+    const auto bus = report["midiEntry"]["buses"][0];
+    if (bus["bus"].toString() != "keys" || buildSdkEntryMidi(bus, setup).failed() || setup.getNumEvents() != 5) return 2;
+    juce::TemporaryFile saved(juce::String(".mid"));
+    if (saveSdkEntryMidi(setup, saved.getFile()).failed()) return 3;
+    juce::FileInputStream stream(saved.getFile());
+    juce::MidiFile smf;
+    if (!smf.readFrom(stream) || smf.getNumTracks() != 1) return 4;
+    const auto* track = smf.getTrack(0);
+    const juce::MidiMessage expected[]{juce::MidiMessage::controllerEvent(3, 0, 2), juce::MidiMessage::controllerEvent(3, 32, 7),
+        juce::MidiMessage::programChange(3, 19), juce::MidiMessage::controllerEvent(3, 0, 5), juce::MidiMessage::pitchWheel(3, 12345)};
+    if (track->getNumEvents() != 6 || !track->getEventPointer(5)->message.isEndOfTrackMetaEvent()) return 5;
+    for (int i = 0; i < 5; ++i) {
+        const auto& event = track->getEventPointer(i)->message;
+        if (event.getTimeStamp() != 0 || event.getRawDataSize() != expected[i].getRawDataSize()
+            || std::memcmp(event.getRawData(), expected[i].getRawData(), size_t(event.getRawDataSize())) != 0) return 6;
+    }
+    if (inspectSdkAudioVisit(package, python, "linear", "second", report, "120").failed()
+        || buildSdkEntryMidi(report["midiEntry"]["buses"][0], setup).wasOk() || setup.getNumEvents() != 5) return 7;
+    return 0;
+}
+
 static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     using namespace ostfstudio;
     const auto fixtures = root.getChildFile("tests/fixtures/sdk");
@@ -1380,7 +1410,10 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     juce::FileInputStream scoreOnly(fixtures.getChildFile("direct-clips.ostfp"));
     juce::String noProduction;
     if (inspectSdkAudioModel(inspectSdkPackage(scoreOnly), python, noProduction).failed()
-        || !noProduction.contains("No production document")) return 48;
+        || !noProduction.contains("No production document") || !noProduction.contains("No companion review required")) return 48;
+    juce::String expressionReview;
+    if (inspectSdkAudioModel(protectedPackage, python, expressionReview).failed()
+        || !expressionReview.contains("expression.json  (expression)  expression-state")) return 71;
     const auto broken = changedSdkCompanion(fixtures.getChildFile("04-portable-dsp.ostfp"), "production.json", "{",
         R"({"audioTakeGroups":[{"id":"a","channelId":"source","startTick":0,"durationTicks":960,"takes":[{"id":"t","kind":"take","audioRegionIds":["source-region"]}],"comps":[],"activeCompId":"missing"}],)");
     juce::MemoryInputStream brokenInput(broken, false);
@@ -1488,6 +1521,8 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     return 0;
 }
 int main(int argc, char** argv) {
+    if (argc == 4 && std::string_view(argv[1]) == "--sdk-entry-midi")
+        return checkSdkEntryMidi(juce::File(argv[2]), juce::File(argv[3]));
     if (argc == 4 && std::string_view(argv[1]) == "--sdk-writer") {
         try { return checkSdkWriter(juce::File(argv[2]), juce::File(argv[3])); }
         catch (const std::exception& e) { std::cerr << "SDK writer test: " << e.what() << '\n'; return 15; }

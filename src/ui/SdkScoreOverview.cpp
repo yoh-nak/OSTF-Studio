@@ -462,6 +462,13 @@ juce::Result inspectSdkAudioVisit(const SdkScoreInspection& inspected, const juc
         return juce::Result::fail("SDK.INVALID_STRUCTURE");
     if (tick.isNotEmpty() && (!result["tracks"].isArray() || !result["gates"].isArray() || !result.hasProperty("sourceTick")))
         return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    if (tick.isNotEmpty()) {
+        const auto* buses = result["midiEntry"]["buses"].getArray();
+        if (!buses) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+        for (const auto& bus : *buses)
+            if (!bus["ready"].isBool() || !bus["messages"].isArray() || bus["messages"].size() == 0)
+                return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    }
     return juce::Result::ok();
 }
 
@@ -487,6 +494,13 @@ juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juc
     for (const auto& message : *data["messages"].getArray()) lines.add(message.toString());
     const auto omitted = int(data["diagnostics"]) + int(data["deferred"]) + int(data["takeIssues"]) - data["messages"].getArray()->size();
     if (omitted > 0) lines.add(TRANS("Additional rows") + "  " + juce::String(omitted));
+    const auto scope = data["velocityScope"];
+    if (scope.hasProperty("error")) lines.add(TRANS("MIDI velocity edit check") + "  " + scope["error"].toString());
+    else if (const auto* reviews = scope["reviews"].getArray()) {
+        lines.add(TRANS("MIDI velocity edit check") + "  " + (bool(scope["packageReview"]) ? TRANS("Package review required")
+            : reviews->isEmpty() ? TRANS("No companion review required") : TRANS("Companion review required")));
+        for (const auto& review : *reviews) lines.add(review.toString());
+    }
     report = lines.joinIntoString("\n");
     return juce::Result::ok();
 }

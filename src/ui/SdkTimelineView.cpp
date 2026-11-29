@@ -535,7 +535,90 @@ std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& tit
 namespace {
 using AudioWindow = juce::Component::SafePointer<juce::AlertWindow>;
 
-void showVisitDetail(juce::Component& parent, const juce::String& caption, const juce::Result& status, const juce::var& info) {
+class VisitDetailWindow final : public juce::AlertWindow {
+public:
+    using AlertWindow::AlertWindow;
+    juce::TextEditor midiPreview;
+};
+
+juce::String midiParameter(const juce::var& row) {
+    const auto kind = row["kind"].toString();
+    return kind == "controlChange" ? "CC " + row["controller"].toString()
+        : kind == "pitchBend" ? TRANS("Pitch bend") : TRANS("Program");
+}
+
+void addMidiEntryControls(VisitDetailWindow& detail, const juce::var& entry, const juce::var& tick, SdkEntryOutput output) {
+    const auto buses = entry["buses"];
+    const auto sourceEntry = entry["sourceEntryTick"];
+    juce::StringArray summary;
+    if (!sourceEntry.isVoid()) summary.add(TRANS("MIDI setup at source tick") + "  " + sourceEntry.toString());
+    if (int(entry["priorEvents"]) > 0)
+        summary.add(TRANS("Earlier MIDI events with no restored value") + "  " + entry["priorEvents"].toString());
+    if (int(entry["unsupportedTracks"]) > 0)
+        summary.add(TRANS("Tracks outside fixed MIDI inspection") + "  " + entry["unsupportedTracks"].toString());
+    if (!sourceEntry.isVoid() && tick.toString() != sourceEntry.toString())
+        summary.add(TRANS("Visit tick for sending this setup") + "  " + entry["visitEntryTick"].toString());
+    if (!summary.isEmpty()) detail.addTextBlock(summary.joinIntoString("\n"));
+    if (buses.size() == 0) return;
+    juce::StringArray names;
+    for (const auto& bus : *buses.getArray())
+        names.add(bus["bus"].toString().isEmpty() ? TRANS("Undeclared MIDI bus") : bus["bus"].toString());
+    detail.addComboBox("midiBus", names, TRANS("Logical MIDI bus"));
+    auto* select = detail.getComboBoxComponent("midiBus");
+    select->setSelectedItemIndex(0, juce::dontSendNotification);
+    auto* preview = &detail.midiPreview;
+    preview->setName(TRANS("Authored MIDI messages"));
+    preview->setReadOnly(true);
+    preview->setMultiLine(true);
+    preview->setSize(380, 116);
+    detail.addCustomComponent(preview);
+    const auto save = TRANS("Save setup MIDI...");
+    const auto send = TRANS("Send setup to output...");
+    detail.addButton(save, 1);
+    detail.addButton(send, 2);
+    auto update = [select, buses, preview, &detail, save, send, external = output.externalMidi] {
+        const auto bus = buses[select->getSelectedItemIndex()];
+        juce::StringArray lines;
+        for (const auto& row : *bus["messages"].getArray()) {
+            const auto kind = row["kind"].toString();
+            auto label = midiParameter(row);
+            if (kind == "programChange") {
+                if (row["bank"].toString() == "explicit")
+                    label += " (" + TRANS("Bank MSB/LSB") + " " + row["msb"].toString() + "/" + row["lsb"].toString() + ")";
+                else if (row["bank"].toString() == "missing-bank") label += " (" + TRANS("Uses destination bank state") + ")";
+            }
+            lines.add("Ch " + (row["channel"].isVoid() ? "?" : row["channel"].toString()) + "   " + label + "   " + row["value"].toString());
+        }
+        if (const auto* states = bus["state"].getArray(); states && !states->isEmpty()) {
+            lines.add({});
+            lines.add(TRANS("Resulting entry state"));
+            for (const auto& row : *states)
+                lines.add("Ch " + row["channel"].toString() + "   " + midiParameter(row) + "   "
+                    + (row["value"].isVoid() ? "?" : row["value"].toString()));
+        }
+        const bool ready = bool(bus["ready"]);
+        if (!ready && std::any_of(bus["messages"].getArray()->begin(), bus["messages"].getArray()->end(), [](const auto& row) {
+                return row["ordering"].toString() != "unique-key" || row["bank"].toString() == "ambiguous-order";
+            })) lines.insert(0, TRANS("Unresolved route or event order. Sending is unavailable."));
+        preview->setText(lines.joinIntoString("\n"), false);
+        preview->setCaretPosition(0);
+        detail.getButton(save)->setEnabled(ready);
+        detail.getButton(send)->setEnabled(ready && external);
+    };
+    select->onChange = update;
+    update();
+    auto act = [&detail, buses, select, output](SdkEntryAction action) {
+        juce::MidiBuffer messages;
+        const auto status = buildSdkEntryMidi(buses[select->getSelectedItemIndex()], messages);
+        if (status.failed()) detail.setMessage(status.getErrorMessage());
+        else output.perform(action, messages, detail);
+    };
+    detail.getButton(save)->onClick = [act] { act(SdkEntryAction::saveMidi); };
+    detail.getButton(send)->onClick = [act] { act(SdkEntryAction::sendMidi); };
+}
+
+void showVisitDetail(juce::Component& parent, const juce::String& caption, const juce::Result& status,
+                     const juce::var& info, SdkEntryOutput output) {
     juce::StringArray lines;
     if (status.failed()) lines.add(status.getErrorMessage());
     else {
@@ -558,8 +641,10 @@ void showVisitDetail(juce::Component& parent, const juce::String& caption, const
             if (omitted > 0) lines.add(TRANS("Additional rows") + "  " + juce::String(omitted));
         }
     }
-    auto* detail = new juce::AlertWindow(caption, {}, juce::MessageBoxIconType::NoIcon, &parent);
+    auto* detail = new VisitDetailWindow(caption, {}, juce::MessageBoxIconType::NoIcon, &parent);
     detail->addTextBlock(lines.joinIntoString("\n"));
+    if (status.wasOk() && info.hasProperty("midiEntry"))
+        addMidiEntryControls(*detail, info["midiEntry"], info["sourceTick"], std::move(output));
     detail->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
     detail->enterModalState(true, nullptr, true);
 }
@@ -604,7 +689,7 @@ void reviewSavedComp(AudioWindow dialog, AudioWindow owner, std::shared_ptr<SdkC
 }
 
 void showSdkAudioReport(juce::AlertWindow& overview, const juce::String& report, const SdkScoreInspection& inspected,
-                        juce::Array<juce::var> groups, std::shared_ptr<SdkCopyEdits> edits, SdkAudioInspector inspect) {
+                        juce::Array<juce::var> groups, std::shared_ptr<SdkCopyEdits> edits, SdkAudioInspector inspect, SdkEntryOutput output) {
     AudioWindow owner(&overview);
     AudioWindow dialog(new juce::AlertWindow(TRANS("Audio model"), {}, juce::MessageBoxIconType::NoIcon, &overview));
     dialog->addTextBlock(report);
@@ -623,16 +708,16 @@ void showSdkAudioReport(juce::AlertWindow& overview, const juce::String& report,
             dialog->addTextEditor("visitTick", {}, TRANS("Visit tick (blank for whole visit)"));
             const auto label = TRANS("Inspect saved playback");
             dialog->addButton(label, 2);
-            dialog->getButton(label)->onClick = [dialog, visits = std::move(visits), inspect, label] {
+            dialog->getButton(label)->onClick = [dialog, visits = std::move(visits), inspect, output, label] {
                 const auto index = dialog->getComboBoxComponent("visit")->getSelectedItemIndex();
                 if (!juce::isPositiveAndBelow(index, int(visits.size()))) return;
                 const auto [plan, visit] = visits[size_t(index)];
                 dialog->getButton(label)->setEnabled(false);
                 const auto tick = dialog->getTextEditorContents("visitTick").trim();
-                inspect(SdkAudioQuery::visit, plan, juce::Array<juce::var>{visit, tick}, [dialog, label, caption = plan + " / " + visit](juce::Result status, juce::var info) {
+                inspect(SdkAudioQuery::visit, plan, juce::Array<juce::var>{visit, tick}, [dialog, label, output, caption = plan + " / " + visit](juce::Result status, juce::var info) {
                     if (!dialog) return;
                     dialog->getButton(label)->setEnabled(true);
-                    showVisitDetail(*dialog.getComponent(), caption, status, info);
+                    showVisitDetail(*dialog.getComponent(), caption, status, info, output);
                 });
             };
         }

@@ -37,6 +37,8 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
+To set up an external instrument for a saved visit, open its MIDI setup in **Audio model and comps…**. Inspect the visit at tick 0, choose the score's MIDI bus and review its bank, program, controllers and pitch bend. Save the messages as a MIDI file or send them to a selected port in standalone Studio. [Visit setup guide](docs/manual/en.md#visit-midi-setup)
+
 Open a 5.4 score or a 6.0 candidate and choose **Musical context** to inspect harmony, vocal assignments and ordered visits. In a package, **Audio model and comps…** shows diagnostics and which comp a visit will use. In OSTFP 1.4 and candidate OSTFP 2.0, you can select or clear the default comp and save a separate project copy. These package operations use Python 3.11 or later. [Read the guide](docs/manual/en.md#saved-audio-comp)
 
 ## Feedback

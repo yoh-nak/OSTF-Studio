@@ -1,6 +1,14 @@
 # OSTF Studio development handoff
 
-## Saved Audio Comps and playback inspection
+## 2026-11-30 — Visit MIDI setup and velocity edit review
+
+On `codex/sdk-musical-context`, Studio pins the official SDK’s `develop` at `070c08caecffe9043751b816cd015c2c87711c7e`. The upstream changes since `ed3e261` cover CLI diagnostics and verification. Studio calls the public package APIs directly. In **Audio model and comps…**, enter a visit tick to review ordered setup messages and resulting state per logical bus. At the run entry, export SMF or choose a standalone MIDI output. The package report also identifies companion documents requiring review for velocity edits.
+
+Run `tests/sdk_midi_entry.py <absolute-path-to-ostf_studio_ostfp_tests>` with Python 3.11+. It generates fixed and candidate packages from the saved comp fixtures and checks the native worker and SMF round trip. The remaining playback integration concerns ordinary editable 5.4 / candidate 6 arrangements and recovering intervening events on arbitrary seeks. The public MIDI entry inspection describes the start of a continuous run. The existing 5.2 transport handles its own seeks.
+
+Windows x64 Release built the standalone and Studio VST3. The MIDI entry regression and SDK writer suite passed with Python 3.13.9. Eight CTests passed for core, score overview, localization, split contract, SDK timeline, opening the candidate, transport and external VST3 hosting. Verified the 22 pinned upstream files, the three generated artifacts and their reproduction. Physical MIDI output and macOS operation remain unverified for this change.
+
+## Previous SDK integration at ed3e261 — saved Audio Comps and playback inspection
 
 On `codex/sdk-musical-context`, Studio embeds official SDK revision `ed3e261c676e91e56c97c3b4536dacf0d94613cd`. The public Python readers and writers cover OSTFP 1.4 / Core 5.4 and candidate OSTFP 2.0 / Core 6. The released Production 0.7 schema defines the group selection and visit overrides. The 5.4 baseline archive SHA-256 is `49e3e9dcc372a83603fc52383598c9429e90b94d8cd3d88e2c84fc2718f7d1cd`.
 

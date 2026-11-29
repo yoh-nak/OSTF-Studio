@@ -42,6 +42,14 @@ Enter a visit-relative tick to see its original score position, track realizatio
 
 For an OSTFP 1.4 or a candidate OSTFP 2.0 with existing audio comps, choose **Select comp for project copy…**, open the group and choose a comp or **No active comp**. Review the selection and choose **Save project copy…** in the overview. The original and its per-visit choices are preserved. If saved renders depend on the change, the review lists their region references. OSTFP 1.4 retains those renders and blocks the change. Candidate 2.0 can retire eligible renders and inactive outputs after confirmation and retains the preceding package in the copy’s history. The SDK reports dependencies it cannot safely update. Reopen the copy to inspect its saved playback.
 
+The same package report includes **MIDI velocity edit check**. Before editing a take’s dynamics, check whether the SDK requires review of an expression, production or DSP document. Each affected member is listed with the reason. A standalone score copy is available when you only need the musical score.
+
+<a id="visit-midi-setup"></a>
+
+**Set up an instrument before a visit.** Enter visit tick **0** and click **Inspect saved playback**. When the score specifies MIDI setup at the start of the run, choose a **Logical MIDI bus**. The list shows the messages in send order, the bank active at each program change and the resulting parameter values. For example, a later CC 0 can prepare the next bank while the current program continues sounding.
+
+Choose **Save setup MIDI…** for a one-track MIDI file with all messages at tick zero. In standalone Studio, stop playback and recording, then choose **Send setup to output…** and select the physical port. Select the appropriate bus for each external instrument. A missing bank component uses the receiving instrument's current state. At a later tick the inspector gives the visit tick where the run begins. It reports earlier events separately, and disables output for a bus whose route or event order cannot be established.
+
 To make a titled copy, enter the new name in **Song title for score copy**, choose **Save score copy…**, and select a different .ostf file. Open the copy to check its new title. This also works on the score inside a package. Select **Save project copy…** to keep supported production documents and assets together in an OSTFP. An unchanged package copy preserves the original archive byte for byte. Some companions require separate review. If the SDK declines the edit, the overview displays its reason and keeps your pending changes.
 
 On tracks with takes, choose the **Take** or **Comp output** above the event list before changing a velocity. Editing an inactive comp preserves the active comp selection and its linked source notes.

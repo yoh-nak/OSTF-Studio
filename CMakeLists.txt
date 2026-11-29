@@ -187,7 +187,7 @@ if (OSTF_STUDIO_BUILD_GUI)
         SOURCES "${ostf_sdk_dir}/tool-proposals.js" "${ostf_sdk_dir}/score-metadata.js")
     juce_add_binary_data(OSTFWriterSdkData HEADER_NAME WriterSdkData.h NAMESPACE WriterSdkData
         SOURCES "${ostf_sdk_dir}/writer-sdk.zip" src/ui/sdk_writer.py)
-    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkTimelineView.cpp
+    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkTimelineView.cpp src/ui/SdkEntryMidi.cpp
         src/ui/SdkToolProposals.cpp "${JUCE_MODULES_DIR}/juce_javascript/juce_javascript.cpp"
         ${ostf_sdk_dir}/src/ostfp_deflate_zlib.cpp ${ostf_sdk_dir}/src/ostfp_manifest_json.cpp
         ${ostf_sdk_dir}/src/ostfp_manifest_members.cpp ${ostf_sdk_dir}/src/ostfp_member_identity.cpp
@@ -298,6 +298,8 @@ if (OSTF_STUDIO_BUILD_GUI)
     add_test(NAME ostf_studio_sdk_overview COMMAND ostf_studio_ostfp_tests --sdk-overview "${CMAKE_SOURCE_DIR}")
     if(Python3_Interpreter_FOUND AND Python3_VERSION VERSION_GREATER_EQUAL "3.11")
         add_test(NAME ostf_studio_sdk_writer COMMAND ostf_studio_ostfp_tests --sdk-writer "${CMAKE_SOURCE_DIR}" "${Python3_EXECUTABLE}")
+        add_test(NAME ostf_studio_sdk_entry_midi COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_midi_entry.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
     endif()
     add_test(NAME ostf_dawproject_exchange COMMAND ostf_studio_ostfp_tests --dawproject "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/dawproject-test-output")
     add_test(NAME ostf_studio_synthv_export COMMAND ostf_studio_ostfp_tests --svp "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/svp-test-output")

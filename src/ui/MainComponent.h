@@ -209,6 +209,7 @@ private:
     void updateDocumentLabel();
     enum class SaveFormat { dawproject, score, package, midi0, midi1, musicXml, chordPro, svpLead, svpChorus, svpAll };
     void saveDocument(SaveFormat);
+    void sendVisitSetup(const juce::MidiBuffer&, juce::AlertWindow&);
     void chooseExtraction(const juce::File&, const juce::String& title, const juce::String& successMessage,
                           std::function<juce::Result(const juce::File&)> save, juce::Component::SafePointer<juce::AlertWindow>);
     juce::PopupMenu timelineMenu() const;

@@ -49,6 +49,10 @@ def audio_comp_review(source, limits, group, comp, candidate):
                            for ref in review.render_references]}
 
 
+def companion_review_lines(reviews):
+    return [f"{row.document_path}  ({row.role})  {', '.join(row.reasons)}" for row in reviews]
+
+
 def apply_audio_comps(original, limits, selections, candidate):
     from uuid import uuid4
     from ostf_sdk import write_candidate_audio_comp_selection, write_ostfp_audio_comp_selection
@@ -73,6 +77,43 @@ def apply_audio_comps(original, limits, selections, candidate):
         write = write_candidate_audio_comp_selection if candidate else write_ostfp_audio_comp_selection
         output = write(output.copy_bytes(), output.identify(), limits, group, comp, **options)
     return output
+
+
+def visit_entry_midi(events, source_tick, visit_tick):
+    """Project only the SDK's authored setup at the start of this continuous run."""
+    rows = events.midi_entry_order
+    warnings = events.midi_entry_warnings
+    first = rows[0].event if rows else next(iter(warnings), None)
+    entry = first.source_entry_tick if first else None
+    buses = {}
+    programs = {row.program: row for row in events.midi_entry_programs}
+    states = {}
+    for state in events.midi_entry_state:
+        states.setdefault(state.bus_id, []).append({"channel": state.channel, "kind": state.event_type,
+                                                    "controller": state.controller, "value": state.value})
+    for row in rows:
+        event = row.event
+        buses.setdefault(event.bus_id, []).append(row)
+    result = []
+    for bus, members in buses.items():
+        ordered = sorted(members, key=lambda row: (row.event.effective_channel or 0, row.order))
+        blocked = any(row.order_status != "unique-key" or row.value is None for row in ordered)
+        ambiguous = any(programs[row].status == "ambiguous-order" for row in ordered if row in programs)
+        messages = []
+        for row in ordered:
+            event = row.event
+            program = programs.get(row)
+            messages.append({"channel": event.effective_channel, "kind": event.event_type,
+                             "controller": row.controller, "value": row.value, "order": row.order,
+                             "route": event.bus_status, "ordering": row.order_status,
+                             "bank": program.status if program else None,
+                             "msb": program.bank_msb if program else None, "lsb": program.bank_lsb if program else None})
+        result.append({"bus": bus, "ready": bool(bus and "\0" not in bus and source_tick == entry
+                                                  and not blocked and not ambiguous), "messages": messages,
+                       "state": states.get(bus, [])})
+    return {"sourceEntryTick": entry, "visitEntryTick": visit_tick - (source_tick - entry) if entry is not None else None,
+            "priorEvents": len(warnings),
+            "unsupportedTracks": len(events.unsupported_track_ids), "buses": result}
 
 
 def main():
@@ -116,6 +157,7 @@ def main():
             visit = point.visit
             events = point.fixed_events
             info.update({"sourceTick": point.playback.source_tick, "visitTick": point.visit_tick,
+                         "midiEntry": visit_entry_midi(events, point.playback.source_tick, point.visit_tick),
                          "gateCount": len(events.gates), "midiCount": len(events.midi_events),
                          "trackCount": len(point.score_tracks),
                          "tracks": [{"id": row.track_id, "status": row.status, "role": row.playing_role}
@@ -130,7 +172,7 @@ def main():
         (folder / "report.json").write_text(json.dumps(info), encoding="utf-8")
         return
     if request.get("operation") == "inspect-audio-model":
-        from ostf_sdk import (validate_candidate_audio_model, validate_ostfp_audio_model,
+        from ostf_sdk import (SdkError, inspect_ostfp_velocity_edit_scope, validate_candidate_audio_model, validate_ostfp_audio_model,
                               validate_candidate_audio_take_groups, validate_ostfp_audio_take_groups)
 
         validate = validate_candidate_audio_model if candidate else validate_ostfp_audio_model
@@ -147,16 +189,22 @@ def main():
             messages.append(f"{issue.code}  {issue.document_path}{issue.pointer}  {issue.subject_id}"[:800])
         choices = []
         if request.get("includeGroups") and groups.production_present and not groups.diagnostics:
-            from ostf_sdk import SdkError
             try:
                 choices = audio_comp_catalog(source, limits, candidate)
             except (SdkError, ValueError) as exc:
                 messages.append(str(exc))
+        # An unreadable companion can block velocity edits while audio diagnostics are still usable.
+        try:
+            scope = inspect_ostfp_velocity_edit_scope(source, limits, candidate=candidate)
+            velocity = {"packageReview": scope.package_review_required,
+                        "reviews": companion_review_lines(scope.reviews)}
+        except SdkError as exc:
+            velocity = {"error": str(exc)}
         (folder / "report.json").write_text(json.dumps({
             "scope": report.scope, "diagnostics": len(report.diagnostics),
             "deferred": len(report.deferred_renders), "messages": messages,
             "production": groups.production_present, "takeIssues": len(groups.diagnostics),
-            "groups": choices,
+            "groups": choices, "velocityScope": velocity,
         }, ensure_ascii=False), encoding="utf-8")
         return
     output = original
@@ -267,5 +315,7 @@ if __name__ == "__main__":
     except Exception as exc:
         diagnostic = getattr(exc, "diagnostic", None)
         pointer = getattr(diagnostic, "pointer", None)
-        print((diagnostic.code + " / " if diagnostic else "") + str(exc)[:500] + (" / " + pointer[:200] if pointer else ""), file=sys.stderr)
+        details = companion_review_lines(getattr(exc, "reviews", ()))
+        print((diagnostic.code + " / " if diagnostic else "") + str(exc)[:500] + (" / " + pointer[:200] if pointer else "")
+              + "".join("\n" + row for row in details)[:2000], file=sys.stderr)
         sys.exit(1)

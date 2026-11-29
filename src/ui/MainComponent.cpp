@@ -3716,7 +3716,17 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                                     : ostfstudio::inspectSdkAudioVisit(*inspected, runtime, id, choice[0].toString(), review, choice[1].toString());
                                                 juce::MessageManager::callAsync([done, checked, review] { done(checked, review); });
                                             });
-                                        });
+                                        }, {[safe](ostfstudio::SdkEntryAction action, const juce::MidiBuffer& messages, juce::AlertWindow& detail) {
+                                            if (!safe) return;
+                                            if (action == ostfstudio::SdkEntryAction::sendMidi) {
+                                                safe->sendVisitSetup(messages, detail);
+                                                return;
+                                            }
+                                            auto file = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                                                            .getChildFile("visit-setup.mid").getNonexistentSibling();
+                                            safe->chooseExtraction(file, TRANS("Save setup MIDI..."), TRANS("Saved MIDI setup"),
+                                                [messages](const juce::File& dest) { return ostfstudio::saveSdkEntryMidi(messages, dest); }, &detail);
+                                        }, safe->hostAudio_ == nullptr});
                                 });
                             });
                         });
@@ -3744,6 +3754,33 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
             if (finished) finished(result.wasOk());
         });
     });
+}
+
+void MainComponent::sendVisitSetup(const juce::MidiBuffer& messages, juce::AlertWindow& detail) {
+    auto devices = juce::MidiOutput::getAvailableDevices();
+    if (devices.isEmpty()) {
+        detail.setMessage(TRANS("No MIDI outputs available."));
+        return;
+    }
+    juce::PopupMenu menu;
+    menu.addSectionHeader(TRANS("Send setup to MIDI output"));
+    for (int index = 0; index < devices.size(); ++index) menu.addItem(index + 1, devices[index].name);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(detail.getButton(TRANS("Send setup to output..."))),
+        [safe = juce::Component::SafePointer<MainComponent>(this), owner = juce::Component::SafePointer(&detail),
+         devices, messages](int result) {
+            if (!safe || !owner || !juce::isPositiveAndBelow(result - 1, devices.size())) return;
+            if (safe->transportActive_ || safe->recordTrack_) {
+                owner->setMessage(TRANS("Stop playback and recording before sending MIDI setup."));
+                return;
+            }
+            const auto& selected = devices[result - 1];
+            auto port = openTrackOutput(safe->ensureDeviceSettings().midiDevices(), selected.identifier);
+            if (!port) owner->setMessage(TRANS("Could not open MIDI output") + "  " + selected.name);
+            else {
+                port->send(messages, 0, 0);
+                owner->setMessage(TRANS("Sent MIDI setup") + "  " + selected.name);
+            }
+        });
 }
 
 void MainComponent::chooseExtraction(const juce::File& suggested, const juce::String& title, const juce::String& successMessage,
