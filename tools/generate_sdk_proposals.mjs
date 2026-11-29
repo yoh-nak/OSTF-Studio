@@ -26,17 +26,24 @@ const metadataSources = {
                 "objectFieldToken", "replaceValidatedNestedString"],
     "core.ts": ["rootFields", "requireArrays", "isObject", "inspectCoreVersion", "requireCoreTitle",
                 "titleEditedBytes", "requireCandidateMetadataExtensionReview"],
+    "core-references.ts": ["malformed", "object", "rows", "keyed", "resolve", "ids", "inspectCoreVocalReferences"],
+    // validation.ts has its own private object() helper.
+    "validation.ts": { names: ["object", "validateCoreVocalReferences"], expose: "validateCoreVocalReferences" },
 };
 function generate(filename, sources) {
     const declarations = [];
-    for (const [file, names] of Object.entries(sources)) {
+    for (const [file, selection] of Object.entries(sources)) {
         const content = execFileSync("git", ["-C", upstream, "show", pin.revision + ":sdk/typescript/src/" + file], { encoding: "utf8" });
         const tree = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true);
-        for (const name of names) {
+        const fromFile = [];
+        for (const name of (selection.names ?? selection)) {
             const decl = tree.statements.find(s => (s.name ?? s.declarationList?.declarations[0]?.name)?.getText(tree) === name);
             if (!decl) throw new Error("Missing SDK declaration: " + name);
-            declarations.push(decl.getText(tree).replace(/^export /, ""));
+            fromFile.push(decl.getText(tree).replace(/^export /, ""));
         }
+        if (selection.expose)
+            declarations.push(`const ${selection.expose} = (() => {\n${fromFile.join("\n")}\nreturn ${selection.expose};\n})();`);
+        else declarations.push(...fromFile);
     }
     const compiled = ts.transpileModule(declarations.join("\n"), {
         compilerOptions: { target: ts.ScriptTarget.ES2020, newLine: ts.NewLineKind.LineFeed },

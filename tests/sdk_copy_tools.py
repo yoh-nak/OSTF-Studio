@@ -15,16 +15,17 @@ from ostf_sdk import (OstfpLimits, identify_bytes, inspect_core, inspect_native_
                       migrate_ostfp_to_native_draft)
 
 
-def project(score):
+def project(score, template=None):
     fixtures = root / "tests/fixtures/sdk"
-    with ZipFile(fixtures / "direct-clips.ostfp") as source:
+    with ZipFile(BytesIO(template) if template is not None else fixtures / "direct-clips.ostfp") as source:
         manifest = json.loads(source.read("manifest.json"))
         manifest["score"]["sha256"] = identify_bytes(score, len(score)).sha256
         out = BytesIO()
         with ZipFile(out, "w") as archive:
-            archive.writestr("mimetype", source.read("mimetype"))
-            archive.writestr("manifest.json", json.dumps(manifest))
-            archive.writestr("score.ostf", score)
+            replaced = {"manifest.json": json.dumps(manifest).encode(), "score.ostf": score}
+            for entry in source.infolist():
+                data = replaced[entry.filename] if entry.filename in replaced else source.read(entry)
+                archive.writestr(entry, data)
     return out.getvalue()
 
 
@@ -52,6 +53,19 @@ def verify_score(before, after, comp):
     assert after == expected
 
 
+def verify_range(before, after, comp):
+    expected = copy.deepcopy(before)
+    values = {"n6": 103, "n7": 83} if comp else {
+        "lite.note.1.1": 85, "lite.note.1.2": 89, "lite.note.1.3": 69,
+        "lite.note.2.1": 1, "lite.note.2.2": 1, "range-pickup": 58,
+    }
+    for clip in expected["tracks"][0]["clips"]:
+        for note in clip["notes"]:
+            if note["id"] in values:
+                note["velocity"] = values.pop(note["id"])
+    assert not values and after == expected
+
+
 def main():
     studio, bundles = map(Path, sys.argv[1:])
     limits = OstfpLimits(max_archive_bytes=2000000, max_members=32, max_expanded_bytes=2000000)
@@ -61,9 +75,17 @@ def main():
             sample = "ostf52/03-midi-take-comp.ostf" if comp else "sdk/02-expanded-song.ostf"
             score = json.loads((root / "tests/fixtures" / sample).read_bytes())
             score["version"] = "5.4.0"
-            if not comp:
+            if comp:
+                lyric_score = json.loads((root / "tests/fixtures/sdk/02-expanded-song.ostf").read_bytes())
+                score["lyrics"] = lyric_score["lyrics"]
+                score["song"]["primaryLyricDocumentId"] = lyric_score["song"]["primaryLyricDocumentId"]
+            else:
                 score["lyrics"] = {k: [] for k in score["lyrics"]}
                 del score["song"]["primaryLyricDocumentId"]
+                # The second clip's pickup belongs to the preceding section.
+                score["tracks"][0]["clips"][1]["notes"].insert(0, {
+                    "id": "range-pickup", "start": -240, "duration": 240, "pitch": 65, "velocity": 50,
+                })
             baseline = project(json.dumps(score, ensure_ascii=False).encode())
             draft = migrate_ostfp_to_native_draft(baseline, limits)
             candidate = migrate_draft_ostfp_to_candidate(draft.output.copy_bytes(), limits).output.copy_bytes()
@@ -76,18 +98,29 @@ def main():
                     source.write_bytes(data)
                     if comp and ext == "ostf":
                         subprocess.run([studio, "--sdk-timeline-smoke", source], check=True, timeout=90)
-                    subprocess.run([studio, "--sdk-copy-tools-smoke", source, bundles, sys.executable, output],
-                                   check=True, timeout=90)
-                    saved = output.read_bytes()
-                    if ext == "ostfp":
-                        with ZipFile(BytesIO(packed)) as a, ZipFile(BytesIO(saved)) as b:
-                            for name in a.namelist():
-                                if name not in ("manifest.json", "score.ostf"):
-                                    assert a.read(name) == b.read(name)
-                        saved = read_project(saved, limits).score.original.copy_bytes()
-                    verify_score(json.loads(before), json.loads(read_score(saved, len(saved)).original.copy_bytes()), comp)
-                    assert source.read_bytes() == data
-                    print(f"{score['song']['title']} / {json.loads(before)['version']} / {ext}: passed", flush=True)
+                    for command, check in (("--sdk-copy-tools-smoke", verify_score), ("--sdk-range-copy-smoke", verify_range)):
+                        subprocess.run([studio, command, source, bundles, sys.executable, output],
+                                       check=True, timeout=90)
+                        saved = output.read_bytes()
+                        if ext == "ostfp":
+                            with ZipFile(BytesIO(packed)) as a, ZipFile(BytesIO(saved)) as b:
+                                for name in a.namelist():
+                                    if name not in ("manifest.json", "score.ostf"):
+                                        assert a.read(name) == b.read(name)
+                            saved = read_project(saved, limits).score.original.copy_bytes()
+                        check(json.loads(before), json.loads(read_score(saved, len(saved)).original.copy_bytes()), comp)
+                        assert source.read_bytes() == data
+                        print(f"{command} / {score['song']['title']} / {json.loads(before)['version']} / {ext}: passed", flush=True)
+                    if comp:
+                        broken = json.loads(before)
+                        broken["lyrics"]["phrases"].append({"id": "bad-lyric", "documentId": "missing-document", "text": "ah"})
+                        broken = json.dumps(broken).encode()
+                        source.write_bytes(broken if ext == "ostf" else project(broken, packed))
+                        untouched = output.read_bytes()
+                        refused = subprocess.run([studio, "--sdk-copy-tools-smoke", source, bundles, sys.executable, output],
+                                                 capture_output=True, timeout=90)
+                        assert refused.returncode == 4 and b"SDK.UNRESOLVED_RESOURCE" in refused.stderr, refused.stderr
+                        assert output.read_bytes() == untouched
         # Either refusal must leave a pre-existing destination intact.
         output = work / "protected.ostf"
         output.write_bytes(b"existing destination")

@@ -1,7 +1,56 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "ui/SdkCopyTool.h"
+#include "ui/SdkTimelineView.h"
 #include <juce_cryptography/juce_cryptography.h>
 #include <iostream>
+
+// Drive the same target, take and velocity controls as File > Open, then save those staged edits.
+static bool stageRangeEdits(const ostfstudio::SdkScoreInspection& doc, std::vector<ostfstudio::SdkVelocityEdit>& result) {
+    juce::Component owner;
+    auto edits = std::make_shared<ostfstudio::SdkCopyEdits>();
+    auto overview = ostfstudio::makeSdkOverviewWindow("Range test", doc, owner, edits, {});
+    auto* open = dynamic_cast<juce::TextButton*>(overview->getCustomComponent(0));
+    if (!open) return false;
+    open->onClick();
+    auto* dialog = dynamic_cast<juce::DialogWindow*>(juce::Component::getCurrentlyModalComponent());
+    if (!dialog) return false;
+    auto& view = *dialog->getContentComponent();
+    auto* range = dynamic_cast<juce::ComboBox*>(view.findChildWithID("velocityTarget"));
+    auto* owners = dynamic_cast<juce::ComboBox*>(view.findChildWithID("owners"));
+    auto* clips = dynamic_cast<juce::ComboBox*>(view.findChildWithID("clips"));
+    auto* offset = dynamic_cast<juce::Slider*>(view.findChildWithID("velocity"));
+    auto* apply = dynamic_cast<juce::TextButton*>(view.findChildWithID("setVelocity"));
+    auto* reset = dynamic_cast<juce::TextButton*>(view.findChildWithID("resetVelocity"));
+    if (!range || !owners || !clips || !offset || !apply || !reset) return false;
+    const auto adjust = [&](int delta) {
+        if (!apply->isEnabled()) return false;
+        offset->setValue(delta, juce::dontSendNotification);
+        apply->onClick();
+        return true;
+    };
+    range->setSelectedId(2, juce::sendNotificationSync); // first section
+    if (owners->isVisible()) {
+        if (apply->isEnabled()) return false;
+        owners->setSelectedItemIndex(4, juce::sendNotificationSync); // inactive compB
+        if (!adjust(8) || edits->velocities.size() != 2) return false;
+        range->setSelectedId(4, juce::sendNotificationSync); // second chord, starts at tick 1920
+        if (!adjust(-20) || edits->velocities.size() != 2) return false;
+    } else {
+        if (!adjust(126) || edits->velocities.size() != 4 || edits->velocities.back().after != 127) return false;
+        reset->onClick();
+        if (!edits->empty() || !adjust(8)) return false;
+        range->setSelectedId(4, juce::sendNotificationSync); // first chord overlaps the verse
+        if (!adjust(-3) || edits->velocities.size() != 4) return false;
+        range->setSelectedId(3, juce::sendNotificationSync); // chorus begins in clip 2
+        clips->setSelectedItemIndex(1, juce::sendNotificationSync);
+        if (apply->isEnabled()) return false;
+        clips->setSelectedItemIndex(2, juce::sendNotificationSync);
+        if (!adjust(-126) || edits->velocities.size() != 6) return false;
+    }
+    result = edits->velocities;
+    dialog->exitModalState(0);
+    return true;
+}
 
 int checkSdkCopyTools(const juce::StringArray& args) {
     using namespace ostfstudio;
@@ -14,7 +63,10 @@ int checkSdkCopyTools(const juce::StringArray& args) {
         std::vector<SdkVelocityEdit> velocities;
         std::vector<SdkCopyProposal> proposals;
         const auto score = juce::JSON::parse(juce::String::fromUTF8(reinterpret_cast<const char*>(doc.scoreBytes.data()), int(doc.scoreBytes.size())));
-        if (score.hasProperty("takeGroups")) {
+        const bool rangeTest = args[0] == "--sdk-range-copy-smoke";
+        if (rangeTest) {
+            if (!stageRangeEdits(doc, velocities)) return 7;
+        } else if (score.hasProperty("takeGroups")) {
             // Edit an input take and the inactive comp. Playback still uses compA.
             velocities = {{"guitar", "source1", "n1", 95, 72, "g1", "t1", {}},
                           {"guitar", "outB", "n6", 95, 103, "g1", {}, "compB"}};
@@ -43,7 +95,10 @@ int checkSdkCopyTools(const juce::StringArray& args) {
                                         destination.hasFileExtension("ostfp"), python, proposals);
         if (result.failed()) { std::cerr << result.getErrorMessage() << '\n'; return 4; }
         const auto digest = juce::SHA256(destination);
-        if (velocities.empty()) proposals.front().newNoteIds.clear();
+        if (rangeTest) {
+            velocities.front().rangeKind = "chord";
+            velocities.front().rangeId = score.hasProperty("takeGroups") ? "h-g" : "lite.chord.2.1";
+        } else if (velocities.empty()) proposals.front().newNoteIds.clear();
         else velocities.back().comp = "compA";
         result = saveSdkEditedCopy(destination, input, doc, sdkScoreTitle(doc), velocities,
                                    destination.hasFileExtension("ostfp"), python, proposals);
@@ -115,6 +170,11 @@ int checkSdkTimeline(const juce::String& screenshot) {
     if (!frames->getText().contains("661500 - 2811375/4")) return 7;
     if (screenshot.isNotEmpty()) {
         clips->setSelectedItemIndex(0, juce::sendNotificationSync);
+        auto* range = dynamic_cast<juce::ComboBox*>(view->findChildWithID("velocityTarget"));
+        if (!range) return 24;
+        range->setSelectedId(2, juce::sendNotificationSync);
+        if (!apply->isEnabled()) return 25;
+        apply->onClick();
         list->selectRow(1);
         auto pixels = view->createComponentSnapshot(view->getLocalBounds());
         juce::FileOutputStream output(juce::File::getCurrentWorkingDirectory().getChildFile(screenshot));

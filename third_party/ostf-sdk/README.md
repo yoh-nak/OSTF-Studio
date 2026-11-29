@@ -1,6 +1,6 @@
 # Official OSTF SDK in Studio
 
-Studio builds the C++ reader and VST3 tool interfaces and follows the JUCE stream example from revision `090659e4fb05beaba04ac0470528125c990bcffb` of the official repository. The package sources and interface header are unmodified. Each file’s upstream path, destination and SHA-256 are in the [pin manifest](upstream.json). [Official SDK developer guide](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/090659e4fb05beaba04ac0470528125c990bcffb/sdk/DEVELOPER_GUIDE.ja.md) · [SDK scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/090659e4fb05beaba04ac0470528125c990bcffb/sdk/SCOPE.json)
+Studio builds the C++ reader and VST3 tool interfaces and follows the JUCE stream example from revision `a577b5ae469e72ad587ad8d5c6058dfb273d3d08` of the official repository. The package sources and interface header are unmodified. Each file’s upstream path, destination and SHA-256 are in the [pin manifest](upstream.json). [Official SDK developer guide](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/a577b5ae469e72ad587ad8d5c6058dfb273d3d08/sdk/DEVELOPER_GUIDE.ja.md) · [SDK scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/a577b5ae469e72ad587ad8d5c6058dfb273d3d08/sdk/SCOPE.json)
 
 | Studio operation | Where the SDK applies |
 | --- | --- |
@@ -28,13 +28,13 @@ Studio bundles the MIT-licensed Python SDK source in `writer-sdk.zip`. Select Py
 
 ## Remaining integration points
 
-Adopt SDK operations that independent hosts can implement. Keep Studio rack attachment, audition, pattern generation and take placement in Studio. The bundled Motif Expander can advertise its historical namespaced operation for older clients. Studio attaches it through its actual editing interfaces. The pinned SDK provides a draft common transport. Studio uses it for every supported public tool operation. A component that lacks the common IID can still receive the existing operation-specific request. [Upstream shared proposal contract](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/090659e4fb05beaba04ac0470528125c990bcffb/spec/6.0/OSTF_TOOLS_DRAFT.ja.md)
+Adopt SDK operations that independent hosts can implement. Keep Studio rack attachment, audition, pattern generation and take placement in Studio. The bundled Motif Expander can advertise its historical namespaced operation for older clients. Studio attaches it through its actual editing interfaces. The pinned SDK provides a draft common transport. Studio uses it for every supported public tool operation. A component that lacks the common IID can still receive the existing operation-specific request. [Upstream shared proposal contract](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/a577b5ae469e72ad587ad8d5c6058dfb273d3d08/spec/6.0/OSTF_TOOLS_DRAFT.ja.md)
 
 Studio uses draft VST3 discovery and shared proposals for scale, velocity and note splits, the native read-only timeline and exact frame conversion. The package inspector extracts scores and WAVs. Additional local asset types need a Studio operation that consumes them.
 
 Note Splitter proposal validation now runs in the desktop app without installing Node or Python. Studio checks the captured project, take and selection, and commits the staged notes as one undoable edit. Older tool/host combinations and generated previews beyond the draft's 65,536-byte single-proposal limit use Studio's deterministic settings path. An invalid submitted proposal fails the edit.
 
-Before applying a Note Split in the arrangement, Studio reserves the additional note IDs and calls `stageDraftNoteSplits` against the captured edit revision. It checks those IDs against every stored track before inserting the new notes. The browser and the bundled tool exchange the proposal through `IToolProposal`. Older hosts and devices can use the revision-1 Note Split interface. [Upstream transaction APIs at the reviewed revision](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/090659e4fb05beaba04ac0470528125c990bcffb/sdk/API_REFERENCE.md)
+Before applying a Note Split in the arrangement, Studio reserves the additional note IDs and calls `stageDraftNoteSplits` against the captured edit revision. It checks those IDs against every stored track before inserting the new notes. The browser and the bundled tool exchange the proposal through `IToolProposal`. Older hosts and devices can use the revision-1 Note Split interface. [Upstream transaction APIs at the reviewed revision](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/a577b5ae469e72ad587ad8d5c6058dfb273d3d08/sdk/API_REFERENCE.md)
 
 The copy editor uses the following public SDK operations. The full arrangement editor and its undo history still support files through Core 5.2.
 
@@ -43,14 +43,17 @@ The copy editor uses the following public SDK operations. The full arrangement e
 | Adjust an explicitly selected comp output | `resolve_draft_core_comp_output_notes`, `write_draft_core_comp_output_velocities` and `write_ostfp_comp_output_velocities` | The owner selector lists source takes and comp outputs, including inactive comps. The worker checks the group, clip and note identity before writing. |
 | Save a Note Split tool proposal into a newer file | `write_draft_core_note_splits` and `write_ostfp_note_splits` | The host requests a proposal from the installed Note Split VST3 for a selected direct note, displays its strokes and retains their new IDs across save retries. |
 | Save Scale Editor additions into a newer file | `write_draft_core_scale_additions` and `write_ostfp_scale_additions` | The host uses the selected clip’s score-tick interval and authored harmony to request additions from the Scale Editor VST3. The worker commits the accepted proposal and reopens the result. |
+| Offset velocities across a section or chord | `resolve_draft_velocity_target_range` and `resolve_draft_velocity_scope` | The timeline stages changes for the current track, clip and take filters. The writer resolves the range ID against the original score, checks absolute note onsets and original velocities, and passes those edits to the same direct-note or comp-output writer. |
 
-One remaining integration point is section- or chord-wide velocity editing in the newer-file timeline. The public `resolve_draft_velocity_target_range` can resolve the authored span for a selected section or chord ID in 5.4 and the 6.0 candidate. The current timeline accepts a selected note. The ordinary arrangement editor also needs a version-preserving editable document and undo path before it can adopt either version.
+The previously listed copy-editor connections are implemented for the pinned formats. Opening 5.4 and 6.0 in the full arrangement still needs a version-preserving editable document and undo path. The SDK currently exposes scoped readers and writers for specific operations.
+
+Before replacing the destination, the Python writer checks the edited score’s lyric and vocal references with `validate_core_vocal_references`. The standalone title editor uses the corresponding TypeScript API, `validateCoreVocalReferences`, so it can check the same references without a Python installation. An unresolved reference leaves the destination intact. Unchanged copies retain their original bytes.
 
 The embedded modules contain the pinned SDK's discovery, negotiation, scale, velocity, split and Core title-edit functions, including their JSON checks and diagnostics. To reproduce both modules, use a checkout of the official SDK with its TypeScript 5.9.3 development dependency installed. Run `node tools/generate_sdk_proposals.mjs ../Open-Song-Timeline-Format --check` from Studio. Normal Studio builds use the checked-in output. The shared proposal fixture, both generated modules and the Python SDK archive are covered by the pin check.
 
 ## Reviewing a change
 
-Run `python tests/sdk_copy_tools.py <Studio-executable> <StudioEffects-directory>` to exercise the installed VST3s, the take selector and the saved copies across Core 5.4 / OSTFP 1.4 and candidate Core 6 / OSTFP 2. On supported GUI builds with Python configured this is also the `ostf_studio_sdk_copy_tools` CTest.
+Run `python tests/sdk_copy_tools.py <Studio-executable> <StudioEffects-directory>` to exercise the installed VST3s, source takes and comp outputs, section and chord offsets, and pickups across clip boundaries. The test reopens the resulting standalone scores and projects for Core 5.4 / OSTFP 1.4 and candidate Core 6 / OSTFP 2. On GUI builds configured with Python this is also the `ostf_studio_sdk_copy_tools` CTest.
 
 With Python 3.11+ detected at configure time, run `ctest --test-dir <gui-build> -C Release -R "^ostf_studio_sdk_writer$" --output-on-failure`. For an existing build configured without Python, run `ostf_studio_ostfp_tests --sdk-writer <absolute-Studio-checkout> <absolute-python-executable>`. This covers unchanged copies, edited standalone and packaged scores, preserved embedded assets and destinations protected after a rejected edit.
 
@@ -77,7 +80,7 @@ For the Scale Editor, run the Windows SDK probe that supports `--scale-context` 
 python tools/check_scale_sdk.py --upstream ../Open-Song-Timeline-Format --probe <path-to-sdk-probe.exe> --module "<bundle>/Contents/x86_64-win/OSTF Scale Editor.vst3"
 ```
 
-For Note Split, the matching official Windows probe loads the built VST3. This check sends the shared intervals and writes its proposal with the official Python SDK. It reopens the standalone score and package from disk, compares their score bytes and checks each stroke for both Core 5.4 / OSTFP 1.4 and candidate Core 6.0 / OSTFP 2.0. [Build the official Windows probe](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/090659e4fb05beaba04ac0470528125c990bcffb/sdk/cpp/README.md)
+For Note Split, the matching official Windows probe loads the built VST3. This check sends the shared intervals and writes its proposal with the official Python SDK. It reopens the standalone score and package from disk, compares their score bytes and checks each stroke for both Core 5.4 / OSTFP 1.4 and candidate Core 6.0 / OSTFP 2.0. [Build the official Windows probe](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/a577b5ae469e72ad587ad8d5c6058dfb273d3d08/sdk/cpp/README.md)
 
 ```sh
 python tools/check_note_split_sdk.py --upstream ../Open-Song-Timeline-Format --probe <path-to-sdk-probe.exe> --module "<bundle>/Contents/x86_64-win/OSTF Note Split.vst3"

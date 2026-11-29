@@ -4,6 +4,21 @@ from pathlib import Path
 import sys
 
 
+def verify_velocity_ranges(core, score, selections):
+    from ostf_sdk import resolve_draft_velocity_scope, resolve_draft_velocity_target_range
+
+    clips = {(track["id"], clip["id"]): clip for track in score["tracks"] for clip in track.get("clips", [])}
+    for (kind, identifier), by_clip in selections.items():
+        span = resolve_draft_velocity_target_range(core, len(core), kind, identifier)
+        for owner, edits in by_clip.items():
+            clip = clips[owner]
+            onsets = [{"id": n["id"], "startTick": clip["start"] + n["start"], "velocity": n.get("velocity")}
+                      for n in clip.get("notes", [])]
+            verified = resolve_draft_velocity_scope(onsets, span["startTick"], span["endTick"], 64, list(edits))
+            if {n["noteId"]: n["before"] for n in verified} != edits:
+                raise ValueError("The notes no longer match the selected section or chord")
+
+
 def main():
     folder = Path(__file__).resolve().parent
     if sys.version_info < (3, 11):
@@ -11,6 +26,7 @@ def main():
     sys.path.insert(0, str(folder / "sdk.zip"))
     from ostf_sdk import (ByteSequence, DraftClipVelocityEdit, DraftVelocityChange, OstfpLimits,
                           inspect_native_ostfp_candidate, inspect_ostfp, resolve_draft_core_comp_output_notes,
+                          validate_core_vocal_references,
                           replace_candidate_core_title, replace_candidate_score_title, replace_core_title,
                           replace_ostfp_score_title, write_draft_core_velocity_batch, write_ostfp_velocity_batch,
                           write_draft_core_comp_output_velocities, write_ostfp_comp_output_velocities,
@@ -38,13 +54,15 @@ def main():
     comps = {}
     edited_notes = set()
     owners = {}
+    ranges = {}
     if request["velocities"]:
         if packaged:
             inspect = inspect_native_ostfp_candidate if candidate else inspect_ostfp
             core = inspect(original.copy_bytes(), limits).score.original.copy_bytes()
         else:
             core = original.copy_bytes()
-        for group in json.loads(core).get("takeGroups", []):
+        score = json.loads(core)
+        for group in score.get("takeGroups", []):
             for field, clips in (("takes", "clipIds"), ("comps", "outputClipIds")):
                 for owner in group.get(field, []):
                     for clip in owner.get(clips, []):
@@ -56,6 +74,9 @@ def main():
         if target in edited_notes:
             raise ValueError("Duplicate velocity edit for the same note")
         edited_notes.add(target)
+        if "rangeKind" in note:
+            by_clip = ranges.setdefault((note["rangeKind"], note["rangeId"]), {})
+            by_clip.setdefault(key, {})[note["note"]] = note["before"]
         take, comp = note.get("take"), note.get("comp")
         if key in owners or take or comp or note.get("group"):
             owner = (note.get("group"), "comps" if comp else "takes", comp or take)
@@ -69,6 +90,8 @@ def main():
             comps.setdefault((note["group"], comp), []).append((key, change))
         else:
             groups.setdefault(key, []).append(change)
+    if ranges:
+        verify_velocity_ranges(core, score, ranges)
     if groups:
         edits = [DraftClipVelocityEdit(track, clip, [c.note_id for c in changes], changes)
                  for (track, clip), changes in groups.items()]
@@ -105,7 +128,14 @@ def main():
             output = pack_writer(output.copy_bytes(), output.identify(), limits, *args, candidate=candidate)
         else:
             output = core_writer(output.copy_bytes(), output.identify(), budget, *args).output
-    (folder / "output").write_bytes(output.copy_bytes())
+    data = output.copy_bytes()
+    if packaged:
+        inspect = inspect_native_ostfp_candidate if candidate else inspect_ostfp
+        core = inspect(data, limits).score.original.copy_bytes()
+    else:
+        core = data
+    validate_core_vocal_references(core, len(core))
+    (folder / "output").write_bytes(data)
 
 
 if __name__ == "__main__":

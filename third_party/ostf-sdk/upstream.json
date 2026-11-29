@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "090659e4fb05beaba04ac0470528125c990bcffb",
+  "revision": "a577b5ae469e72ad587ad8d5c6058dfb273d3d08",
   "files": [
     {
       "upstream": "LICENSE-CODE",
@@ -116,7 +116,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "c02fdbe6dc264248d5ec4aabe68b8a17173cc8b63ead530598537a7a60172279",
+      "sha256": "fe4bd00c226253e4e56a2d906fa79215617b7d5abaa32f2fa460589d483926b0",
       "sources": ["sdk/python/src/ostf_sdk", "LICENSE-CODE", "sdk/cpp/UNICODE-LICENSE"]
     },
     {
@@ -133,12 +133,14 @@
     },
     {
       "path": "third_party/ostf-sdk/score-metadata.js",
-      "sha256": "fe00b7070d39198b83bd9bcf45c8901594c821ceba8e0c9e0713bce72449bdfc",
+      "sha256": "dca00fda423e94d2ab1f0afe37e05b7fdb3cca5b4ae95aad62ef9ba075fb493a",
       "sources": [
         "sdk/typescript/src/errors.ts",
         "sdk/typescript/src/index.ts",
         "sdk/typescript/src/json.ts",
-        "sdk/typescript/src/core.ts"
+        "sdk/typescript/src/core.ts",
+        "sdk/typescript/src/core-references.ts",
+        "sdk/typescript/src/validation.ts"
       ]
     }
   ]

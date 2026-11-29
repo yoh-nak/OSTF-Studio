@@ -286,3 +286,164 @@ function requireCandidateMetadataExtensionReview(bytes) {
         }
     }
 }
+function malformed(path) {
+    throw new SdkError("SDK.INVALID_STRUCTURE", `Invalid Core reference declaration at ${path}.`);
+}
+function object(value, path) {
+    if (!value || typeof value !== "object" || Array.isArray(value))
+        malformed(path);
+    return value;
+}
+function rows(value, path) {
+    if (!Array.isArray(value))
+        malformed(path);
+    return value.map((item, index) => object(item, `${path}/${index}`));
+}
+function keyed(items, path) {
+    const result = new Map();
+    for (const item of items) {
+        if (typeof item.id !== "string" || !item.id || result.has(item.id))
+            malformed(path);
+        result.set(item.id, item);
+    }
+    return result;
+}
+function resolve(index, key, path) {
+    const value = typeof key === "string" ? index.get(key) : undefined;
+    if (value === undefined)
+        throw new SdkError("SDK.UNRESOLVED_RESOURCE", `Missing or ambiguous Core reference at ${path}.`);
+    return value;
+}
+function ids(value, path) {
+    if (!Array.isArray(value) || !value.length || value.some(id => typeof id !== "string" || !id) || new Set(value).size !== value.length)
+        malformed(path);
+    return value;
+}
+function inspectCoreVocalReferences(score, checkMidi = false) {
+    const trackRows = rows(score.tracks, "/tracks");
+    const tracks = keyed(trackRows, "/tracks");
+    const midi = !checkMidi || score.midi === undefined ? { buses: [] } : object(score.midi, "/midi");
+    const buses = keyed(rows(midi.buses, "/midi/buses"), "/midi/buses");
+    const lyrics = object(score.lyrics, "/lyrics");
+    const documents = keyed(rows(lyrics.documents, "/lyrics/documents"), "/lyrics/documents");
+    const phrases = keyed(rows(lyrics.phrases, "/lyrics/phrases"), "/lyrics/phrases");
+    const units = keyed(rows(lyrics.units, "/lyrics/units"), "/lyrics/units");
+    const voices = keyed(rows(lyrics.voices === undefined ? [] : lyrics.voices, "/lyrics/voices"), "/lyrics/voices");
+    for (const phrase of phrases.values())
+        resolve(documents, phrase.documentId, "/lyrics/phrases/documentId");
+    const documentOfUnit = new Map();
+    for (const [id, unit] of units)
+        documentOfUnit.set(id, resolve(phrases, unit.phraseId, "/lyrics/units/phraseId").documentId);
+    for (const voice of voices.values()) {
+        resolve(tracks, voice.trackId, "/lyrics/voices/trackId");
+        resolve(documents, voice.documentId, "/lyrics/voices/documentId");
+    }
+    const notes = new Map();
+    const clips = [];
+    for (const [ti, track] of trackRows.entries()) {
+        if (checkMidi && track.midi !== undefined) {
+            const settings = object(track.midi, `/tracks/${ti}/midi`);
+            if (settings.busId !== undefined)
+                resolve(buses, settings.busId, `/tracks/${ti}/midi/busId`);
+        }
+        for (const [ci, clip] of rows(track.clips, `/tracks/${ti}/clips`).entries()) {
+            const path = `/tracks/${ti}/clips/${ci}`;
+            const events = keyed(rows(!checkMidi || clip.midiEvents === undefined ? [] : clip.midiEvents, `${path}/midiEvents`), `${path}/midiEvents`);
+            for (const event of events.values()) {
+                if (!Number.isSafeInteger(event.start) || !Number.isSafeInteger(Number(clip.start) + Number(event.start)) ||
+                    Number(clip.start) + Number(event.start) < 0 ||
+                    !["controlChange", "channelMode", "programChange", "pitchBend", "channelPressure", "polyPressure"].includes(event.type)) {
+                    malformed(`${path}/midiEvents`);
+                }
+            }
+            const local = keyed(rows(clip.notes, `${path}/notes`), `${path}/notes`);
+            for (const [id, note] of local)
+                notes.set(id, notes.has(id) ? null : { track, note });
+            clips.push({ track, clip, local, path });
+        }
+    }
+    const aligned = new Map();
+    const pitched = (note) => typeof note.pitch === "number" && note.pitchRole !== "fixedTrigger";
+    for (const [i, row] of rows(lyrics.alignments, "/lyrics/alignments").entries()) {
+        const path = `/lyrics/alignments/${i}`;
+        const voice = row.voiceId === undefined ? undefined : resolve(voices, row.voiceId, `${path}/voiceId`);
+        for (const id of ids(row.unitIds, `${path}/unitIds`)) {
+            const document = resolve(documentOfUnit, id, `${path}/unitIds`);
+            if (voice && voice.documentId !== document)
+                malformed(`${path}/unitIds`);
+        }
+        for (const id of ids(row.noteIds, `${path}/noteIds`)) {
+            const reference = resolve(notes, id, `${path}/noteIds`);
+            if (reference === null || (voice && (voice.trackId !== reference.track.id || !pitched(reference.note))))
+                malformed(`${path}/noteIds`);
+            if (voice) {
+                const voiceId = row.voiceId;
+                const assigned = aligned.get(voiceId) ?? new Set();
+                assigned.add(reference.note);
+                aligned.set(voiceId, assigned);
+            }
+        }
+    }
+    for (const { track, clip, local, path } of clips) {
+        if (clip.vocalPerformances === undefined)
+            continue;
+        const used = new Set();
+        for (const [i, performance] of rows(clip.vocalPerformances, `${path}/vocalPerformances`).entries()) {
+            const owner = `${path}/vocalPerformances/${i}`;
+            const voice = resolve(voices, performance.voiceId, `${owner}/voiceId`);
+            if (track.id !== voice.trackId || used.has(performance.voiceId))
+                malformed(`${owner}/voiceId`);
+            used.add(performance.voiceId);
+            if (performance.noteIds !== undefined) {
+                const selected = new Set(ids(performance.noteIds, `${owner}/noteIds`).map(id => resolve(local, id, `${owner}/noteIds`)));
+                const assigned = aligned.get(performance.voiceId);
+                if ([...selected].some(note => !pitched(note)) || (assigned && [...local.values()].some(note => assigned.has(note) && !selected.has(note)))) {
+                    malformed(`${owner}/noteIds`);
+                }
+            }
+            const phonemes = keyed(rows(performance.phonemeEvents === undefined ? [] : performance.phonemeEvents, `${owner}/phonemeEvents`), `${owner}/phonemeEvents`);
+            for (const phoneme of phonemes.values()) {
+                if (resolve(documentOfUnit, phoneme.unitId, `${owner}/phonemeEvents/unitId`) !== voice.documentId)
+                    malformed(`${owner}/phonemeEvents/unitId`);
+                if (phoneme.noteId !== undefined && !pitched(resolve(local, phoneme.noteId, `${owner}/phonemeEvents/noteId`)))
+                    malformed(`${owner}/phonemeEvents/noteId`);
+            }
+            const pitchTargets = new Set();
+            for (const key of ["pitchCurves", "expressionCurves", "techniques"]) {
+                for (const item of rows(performance[key] === undefined ? [] : performance[key], `${owner}/${key}`)) {
+                    if (key !== "pitchCurves" && item.targetNoteId === undefined)
+                        continue;
+                    if (!pitched(resolve(local, item.targetNoteId, `${owner}/${key}/targetNoteId`)))
+                        malformed(`${owner}/${key}/targetNoteId`);
+                    if (key === "pitchCurves") {
+                        if (pitchTargets.has(item.targetNoteId))
+                            malformed(`${owner}/${key}/targetNoteId`);
+                        pitchTargets.add(item.targetNoteId);
+                    }
+                }
+            }
+        }
+    }
+    return { documents, voices };
+}
+const validateCoreVocalReferences = (() => {
+    function object(value) {
+        if (value === null || typeof value !== "object" || Array.isArray(value)) {
+            throw new SdkError("SDK.INVALID_STRUCTURE", "Expected a Core reference owner or target object.");
+        }
+        return value;
+    }
+    function validateCoreVocalReferences(source, maxByteLength) {
+        const original = ByteSequence.capture(source, maxByteLength);
+        const root = object(parseJson(original.copyBytes()));
+        const version = root.version;
+        if (version !== "5.4.0" && version !== "6.0.0-draft.1" && version !== "6.0.0") {
+            throw new SdkError("SDK.UNSUPPORTED_FORMAT", "Expected Core 5.4.0, 6.0.0-draft.1 or 6.0.0.");
+        }
+        const core = inspectCoreVersion(original, root, version);
+        const { documents, voices } = inspectCoreVocalReferences(root);
+        return Object.freeze({ scope: "core-vocal-references", core,
+            documentIds: Object.freeze([...documents.keys()]), voiceIds: Object.freeze([...voices.keys()]) });
+    }
+    return validateCoreVocalReferences;
+})();

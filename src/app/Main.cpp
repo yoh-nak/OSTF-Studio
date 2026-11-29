@@ -245,7 +245,7 @@ public:
 
     void initialise(const juce::String&) override {
         const auto args = getCommandLineParameterArray();
-        if (args.size() == 5 && args[0] == "--sdk-copy-tools-smoke") {
+        if (args.size() == 5 && (args[0] == "--sdk-copy-tools-smoke" || args[0] == "--sdk-range-copy-smoke")) {
             juce::MessageManager::callAsync([this, args] {
                 setApplicationReturnValue(checkSdkCopyTools(args));
                 quit();

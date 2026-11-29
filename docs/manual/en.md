@@ -12,6 +12,8 @@ To make a titled copy, enter the new name in **Song title for score copy**, choo
 
 On tracks with takes, choose the **Take** or **Comp output** above the event list before changing a velocity. Editing an inactive comp preserves the active comp selection and its linked source notes.
 
+To bring a chorus up, change **Selected note** to the chorus in the velocity target menu. Check the note count, enter a signed offset such as **+8** and choose **Apply offset**. Choose a chord and apply **−3** to soften just that chord. Each offset adds to the pending values and stops at 1 or 127. The copy editor uses 64 for notes whose velocity is inherited. **Restore range** returns the visible range to the original file’s values, including inheritance. Track, clip and take selections limit both actions. Notes belong to the range where they start, including pickups from a later clip. Close the timeline and save the copy.
+
 On a direct clip, select a note and choose **Preview note split…** to review the stroke intervals and velocities. **Suggest scales for this clip…** uses the chords in the selected row’s clip. Select **Use in saved copy**, then close the timeline and save the score or project copy. Both operations require their corresponding VST3 and Python 3.11 or later. If Studio cannot locate the tool, scan it in the plug-in browser.
 
 For note dynamics, open **Clip and note timeline**, select a note, set a value from 1 to 127 and click **Set note velocity**. Repeat for other clips or tracks. **Restore note velocity** removes the pending edit for that note, including one whose original velocity was inherited. Close the timeline and save a score or project copy. Studio uses the original track, clip and note IDs. Python 3.11 or later is required for velocity writes and changed project copies. Studio bundles the SDK. If Studio cannot find Python on PATH, it asks you to choose the interpreter on the first write that needs it. You can change it later under **Settings → SDK writer Python…**.
@@ -22,7 +24,7 @@ The overview also shows up to four section names, the initial key and the first 
 
 Choose **Clip and note timeline** to inspect a track. The clip selector zooms the time axis to that clip and its notes, including pickups. Select a row to see its start and exclusive end in source ticks and in sample frames measured from the beginning of the score. Change the Hz selector to compare rates. A fraction preserves a position between two frames. An outline marks a disabled clip or note. **Unavailable** means the SDK could not resolve the frame position, for example when the initial tempo is missing. Closing the timeline returns to the overview.
 
-![Lead melody in the SDK timeline, with a MIDI note selected at 44.1 kHz](../images/sdk-timeline.png)
+![Three notes in the verse receive a velocity offset of +8. The selected note changes from 80 to 88.](../images/sdk-timeline.png)
 
 Try the timeline with the [Musical Expression example](../../tests/fixtures/sdk/03-musical-expression.ostfp).
 

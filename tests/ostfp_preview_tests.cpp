@@ -1129,6 +1129,20 @@ static int checkSdkOverview(const juce::File& root) {
     if (!protectedCopy.getFile().replaceWithText("original destination") ||
         ostfstudio::saveRetitledScore(protectedCopy.getFile(), {}, protectedScore, "new title").wasOk() ||
         protectedCopy.getFile().loadFileAsString() != "original destination") return 36;
+    for (const auto* name : {"02-expanded-song.ostf", "portable-dsp.candidate.ostf"}) {
+        auto broken = juce::JSON::parse(fixtures.getChildFile(name));
+        broken["lyrics"].getDynamicObject()->setProperty("phrases", juce::JSON::parse(
+            R"([{"id":"phrase","documentId":"missing-document","text":"test"}])"));
+        const auto source = juce::JSON::toString(broken);
+        const auto inspected = ostfstudio::inspectSdkScore({source.toRawUTF8(), source.getNumBytesAsUTF8()});
+        if (!inspected.score) return 39;
+        const auto refusal = ostfstudio::saveRetitledScore(protectedCopy.getFile(), {}, inspected, "new title");
+        if (!refusal.getErrorMessage().contains("SDK.UNRESOLVED_RESOURCE") ||
+            protectedCopy.getFile().loadFileAsString() != "original destination") return 40;
+        juce::TemporaryFile unchanged(juce::String(".ostf"));
+        if (ostfstudio::saveRetitledScore(unchanged.getFile(), {}, inspected, ostfstudio::sdkScoreTitle(inspected)).failed() ||
+            unchanged.getFile().loadFileAsString() != source) return 41;
+    }
     const auto zeroTitle = fixtures.getChildFile("02-expanded-song.ostf").loadFileAsString().replace(
         "A path into the chorus", R"(lead\u0000vocal)");
     const auto zeroScore = ostfstudio::inspectSdkScore({zeroTitle.toRawUTF8(), zeroTitle.getNumBytesAsUTF8()});

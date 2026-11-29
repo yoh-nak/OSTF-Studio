@@ -28,6 +28,7 @@ struct SdkVelocityEdit {
     std::optional<int> before;
     int after;
     juce::String group, take, comp;
+    juce::String rangeKind, rangeId;
 };
 struct SdkCopyProposal {
     enum Kind { split, scales } kind;

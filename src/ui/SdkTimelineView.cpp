@@ -1,5 +1,7 @@
 #include "ui/SdkTimelineView.h"
 #include "ostf/ostfp_manifest_json.hpp"
+#include <map>
+#include <set>
 
 namespace ostfstudio {
 namespace {
@@ -26,12 +28,52 @@ struct ClipOwner {
     juce::StringArray clips;
 };
 
+struct VelocityRange {
+    juce::String kind, id;
+    std::uint64_t start, end;
+};
+
 class Timeline final : public juce::Component, private juce::ListBoxModel {
 public:
-    Timeline(std::shared_ptr<const ostf::OstfScoreOverview> s, juce::var groups, std::shared_ptr<SdkCopyEdits> pending,
+    Timeline(std::shared_ptr<const ostf::OstfScoreOverview> s, juce::var groups, const juce::var& chords, std::shared_ptr<SdkCopyEdits> pending,
              SdkCopyTool tool, std::function<void()> onEdit)
         : score(std::move(s)), takeGroups(std::move(groups)), edits(std::move(pending)), propose(std::move(tool)), changed(std::move(onEdit)) {
-        for (auto* box : {&tracks, &clips, &rate}) addAndMakeVisible(*box);
+        for (auto* box : {&tracks, &clips, &rate, &velocityTarget}) addAndMakeVisible(*box);
+        velocityTarget.setName(TRANS("Velocity target"));
+        velocityTarget.setComponentID("velocityTarget");
+        velocityTarget.addItem(TRANS("Selected note"), 1);
+        const auto addTarget = [this](const juce::String& kind, const juce::String& label, const juce::String& id,
+                                      std::uint64_t start, std::uint64_t duration) {
+            constexpr std::uint64_t maxSafeTick = (std::uint64_t{1} << 53) - 1;
+            if (id.isEmpty() || duration == 0 || start > maxSafeTick || duration > maxSafeTick - start) return;
+            ranges.push_back({kind, id, start, start + duration});
+            velocityTarget.addItem((kind == "section" ? TRANS("Section") : TRANS("Chord")) + "  " + label
+                + "   [" + juce::String(start) + "]", int(ranges.size()) + 1);
+        };
+        for (const auto& section : score->timeline.sections)
+            if (section.id.find('\0') == std::string::npos)
+                addTarget("section", displayText(section.name.empty() ? section.id : section.name), juce::String(section.id),
+                          section.startTick, section.durationTicks);
+        if (auto* entries = chords.getArray()) for (const auto& chord : *entries) {
+            const auto start = chord["start"], duration = chord["duration"];
+            const auto validTick = [](const juce::var& tick) {
+                const double v = tick;
+                return (tick.isInt() || tick.isInt64() || tick.isDouble()) && v >= 0
+                    && v <= 9007199254740991.0 && v == std::floor(v);
+            };
+            if (!chord["id"].isString() || !validTick(start) || !validTick(duration)) continue;
+            const auto id = chord["id"].toString();
+            addTarget("chord", chord["label"].toString().isEmpty() ? id : chord["label"].toString(), id,
+                      std::uint64_t(juce::int64(start)), std::uint64_t(juce::int64(duration)));
+        }
+        velocityTarget.setSelectedId(1, juce::dontSendNotification);
+        velocityTarget.onChange = [this] {
+            const bool bulk = selectedRange() != nullptr;
+            velocity.setRange(bulk ? -126 : 1, bulk ? 126 : 127, 1);
+            velocity.setName(bulk ? TRANS("Velocity offset") : TRANS("Velocity"));
+            if (bulk) velocity.setValue(8, juce::dontSendNotification);
+            updateRows();
+        };
         addChildComponent(owners);
         owners.setName(TRANS("Take or comp output"));
         owners.setComponentID("owners");
@@ -68,8 +110,8 @@ public:
         resetVelocity.setComponentID("resetVelocity");
         for (juce::Component* c : std::initializer_list<juce::Component*>{&velocity, &setVelocity, &resetVelocity})
             addAndMakeVisible(c);
-        setVelocity.onClick = [this] { editVelocity(false); };
-        resetVelocity.onClick = [this] { editVelocity(true); };
+        setVelocity.onClick = [this] { if (selectedRange()) editRange(false); else editVelocity(false); };
+        resetVelocity.onClick = [this] { if (selectedRange()) editRange(true); else editVelocity(true); };
         for (auto* button : {&split, &scales, &clearTools}) addAndMakeVisible(*button);
         split.setButtonText(TRANS("Preview note split..."));
         scales.setButtonText(TRANS("Suggest scales for this clip..."));
@@ -94,7 +136,9 @@ public:
         rate.setBounds(controls.removeFromRight(108).reduced(2, 0));
         tracks.setBounds(controls.removeFromLeft(controls.getWidth() / 2).reduced(2, 0));
         clips.setBounds(controls.reduced(2, 0));
-        if (owners.isVisible()) owners.setBounds(area.removeFromTop(28).reduced(2, 1));
+        auto targets = area.removeFromTop(28);
+        if (owners.isVisible()) owners.setBounds(targets.removeFromLeft(targets.getWidth() / 2).reduced(2, 1));
+        velocityTarget.setBounds(targets.reduced(2, 1));
         auto tools = area.removeFromBottom(28);
         const int w = tools.getWidth() / 3;
         split.setBounds(tools.removeFromLeft(w).reduced(2, 1));
@@ -112,6 +156,10 @@ public:
     }
 
 private:
+    const VelocityRange* selectedRange() const {
+        const int index = velocityTarget.getSelectedId() - 2;
+        return juce::isPositiveAndBelow(index, int(ranges.size())) ? &ranges[size_t(index)] : nullptr;
+    }
     const ostf::OstfTrackOverview* selectedTrack() const {
         const int i = tracks.getSelectedItemIndex();
         return juce::isPositiveAndBelow(i, int(score->tracks.size())) ? &score->tracks[size_t(i)] : nullptr;
@@ -161,6 +209,9 @@ private:
     void updateRows() {
         list.deselectAllRows();
         rows.clear();
+        rangeNotes.clear();
+        needsOwner = false;
+        const auto* range = selectedRange();
         const int selected = clips.getSelectedId() - 2; // "All clips" precedes the individual clips.
         firstTick = selected < 0 ? 0 : std::numeric_limits<std::uint64_t>::max();
         lastTick = selected < 0 ? score->timeline.durationTicks.value_or(0) : 0;
@@ -169,18 +220,32 @@ private:
                 if (selected >= 0 && i != size_t(selected)) continue;
                 const auto& clip = track->clips[i];
                 if (owner() && !owner()->clips.contains(juce::String(clip.id))) continue;
-                rows.push_back({clip, nullptr});
-                for (const auto& note : clip.notes) rows.push_back({clip, &note});
+                bool showClip = !range;
+                if (showClip) rows.push_back({clip, nullptr});
+                for (const auto& note : clip.notes) {
+                    if (range && (note.startTick < range->start || note.startTick >= range->end)) continue;
+                    if (!showClip) {
+                        rows.push_back({clip, nullptr});
+                        showClip = true;
+                    }
+                    rows.push_back({clip, &note});
+                    if (range) rangeNotes.emplace(clip.id, note.id);
+                }
+                if (range && showClip && !owner())
+                    needsOwner |= std::any_of(ownerList.begin(), ownerList.end(), [&](const auto& o) {
+                        return o.clips.contains(juce::String(clip.id));
+                    });
             }
         }
         for (const auto& row : rows) {
             firstTick = std::min(firstTick, row.start());
             lastTick = std::max(lastTick, row.end());
         }
+        if (range) { firstTick = range->start; lastTick = range->end; }
         const bool populated = !rows.empty();
         axis.setText(populated ? TRANS("Source ticks") + "   " + juce::String(firstTick) + " - " + juce::String(lastTick) : juce::String{},
                      juce::dontSendNotification);
-        empty.setText(score->tracks.empty() ? TRANS("No tracks") : TRANS("No clips on this track"), juce::dontSendNotification);
+        empty.setText(range ? TRANS("No notes in this range") : score->tracks.empty() ? TRANS("No tracks") : TRANS("No clips on this track"), juce::dontSendNotification);
         empty.setVisible(!populated);
         list.setVisible(populated);
         list.updateContent();
@@ -201,13 +266,16 @@ private:
         g.setColour(juce::Colour(0xff364851));
         for (int i = 0; i < 5; ++i) g.drawVerticalLine(plot.getX() + i * (plot.getWidth() - 1) / 4, 0, float(height));
         const auto position = [&](std::uint64_t tick) {
+            tick = std::clamp(tick, firstTick, lastTick);
             return plot.getX() + int(double(tick - firstTick) / double(std::max<std::uint64_t>(1, lastTick - firstTick)) * (plot.getWidth() - 1));
         };
         const int begin = position(row.start());
         const auto colour = row.note ? juce::Colour(0xff9be0cf) : juce::Colour(0xff7fadd6);
         g.setColour(row.enabled() ? colour : juce::Colour(0xff829197));
         auto bar = juce::Rectangle<int>(begin, height / 4, std::max(1, position(row.end()) - begin), height / 2);
-        if (row.enabled()) g.fillRect(bar); else g.drawRect(bar);
+        if (row.start() < lastTick && row.end() > firstTick) {
+            if (row.enabled()) g.fillRect(bar); else g.drawRect(bar);
+        }
         g.setColour(juce::Colour(0xffdeeaed));
         const int indent = row.note ? 20 : 5;
         g.drawFittedText(row.name(), indent, 0, labelWidth - indent - 4, height, juce::Justification::centredLeft, 1);
@@ -217,6 +285,35 @@ private:
         return std::find_if(edits->velocities.begin(), edits->velocities.end(), [&](const auto& edit) {
             return edit.trackId == selectedTrack()->id && edit.clipId == row.clip.id && edit.noteId == row.note->id;
         });
+    }
+    using NoteKey = std::pair<std::string, std::string>;
+    bool inCurrentRange(const SdkVelocityEdit& edit) const {
+        return selectedTrack() && edit.trackId == selectedTrack()->id && rangeNotes.contains({edit.clipId, edit.noteId});
+    }
+    void editRange(bool restore) {
+        const auto* range = selectedRange();
+        if (!range || !(restore ? resetVelocity : setVelocity).isEnabled()) return;
+        const auto delta = int(velocity.getValue());
+        if (!restore && delta == 0) return;
+        std::map<NoteKey, int> previous;
+        std::erase_if(edits->velocities, [&](const auto& edit) {
+            if (!inCurrentRange(edit)) return false;
+            previous.emplace(NoteKey{edit.clipId, edit.noteId}, edit.after);
+            return true;
+        });
+        if (!restore) for (const auto& row : rows) {
+            if (!row.note) continue;
+            const auto before = row.note->velocity;
+            const auto staged = previous.find({row.clip.id, row.note->id});
+            const int current = staged == previous.end() ? before.value_or(64) : staged->second;
+            const int value = std::clamp(current + delta, 1, 127);
+            if (value == before.value_or(64)) continue;
+            edits->velocities.push_back({selectedTrack()->id, row.clip.id, row.note->id, before, value,
+                owner() ? owner()->group : juce::String{}, owner() ? owner()->take : juce::String{},
+                owner() ? owner()->comp : juce::String{}, range->kind, range->id});
+        }
+        updateSelection();
+        changed();
     }
     void editVelocity(bool restore) {
         if (!juce::isPositiveAndBelow(list.getSelectedRow(), getNumRows())) return;
@@ -260,6 +357,9 @@ private:
     }
     void updateSelection() {
         juce::String info, positions;
+        const auto* range = selectedRange();
+        setVelocity.setButtonText(range ? TRANS("Apply offset") : TRANS("Set note velocity"));
+        resetVelocity.setButtonText(range ? TRANS("Restore range") : TRANS("Restore note velocity"));
         velocity.setEnabled(false);
         setVelocity.setEnabled(false);
         resetVelocity.setEnabled(false);
@@ -287,7 +387,7 @@ private:
                 const bool pending = it != edits->velocities.end();
                 info += "    " + TRANS("Velocity") + "  " + (row.note->velocity ? juce::String(int(*row.note->velocity)) : TRANS("Inherited"));
                 if (pending) info += " -> " + juce::String(it->after);
-                velocity.setValue(pending ? it->after : row.note->velocity.value_or(64), juce::dontSendNotification);
+                if (!range) velocity.setValue(pending ? it->after : row.note->velocity.value_or(64), juce::dontSendNotification);
                 const bool editable = (!scoped || owner() != nullptr) && !hasProposal(SdkCopyProposal::split);
                 if (scoped && !owner()) info += "   /   " + TRANS("Select a take or comp output to edit.");
                 if (hasProposal(SdkCopyProposal::split)) info += "   /   " + TRANS("Split pending");
@@ -302,6 +402,23 @@ private:
             const auto hz = static_cast<std::uint32_t>(rate.getSelectedId());
             positions = TRANS("Sample frames") + "   " + sdkFramePosition(*score, row.start(), hz) + " - " + sdkFramePosition(*score, row.end(), hz);
         }
+        if (range) {
+            const bool hasSplit = std::any_of(edits->proposals.begin(), edits->proposals.end(), [&](const auto& proposal) {
+                return proposal.kind == SdkCopyProposal::split && selectedTrack() && selectedTrack()->id == proposal.track.toStdString()
+                    && rangeNotes.contains({proposal.clip.toStdString(), proposal.note.toStdString()});
+            });
+            const bool editable = !rangeNotes.empty() && !needsOwner && !hasSplit;
+            const auto pending = std::count_if(edits->velocities.begin(), edits->velocities.end(),
+                [&](const auto& edit) { return inCurrentRange(edit); });
+            velocity.setEnabled(editable);
+            setVelocity.setEnabled(editable);
+            resetVelocity.setEnabled(!needsOwner && pending > 0);
+            positions = TRANS("Notes") + "  " + juce::String(rangeNotes.size());
+            if (pending > 0) positions += "   /   " + TRANS("Edited notes") + "  " + juce::String(int(pending));
+            if (needsOwner) positions += "   /   " + TRANS("Select a take or comp output to edit.");
+            else if (hasSplit) positions += "   /   " + TRANS("Split pending");
+            else positions += "   /   " + TRANS("Velocity offset") + "  (-126 ... +126)";
+        }
         details.setText(info, juce::dontSendNotification);
         frames.setText(positions, juce::dontSendNotification);
         details.setTooltip(info);
@@ -315,8 +432,11 @@ private:
     juce::Slider velocity;
     juce::TextButton setVelocity, resetVelocity;
     juce::TextButton split, scales, clearTools;
-    juce::ComboBox owners;
+    juce::ComboBox owners, velocityTarget;
     std::vector<ClipOwner> ownerList;
+    std::vector<VelocityRange> ranges;
+    std::set<NoteKey> rangeNotes;
+    bool needsOwner = false;
     std::vector<EventRow> rows;
     std::uint64_t firstTick = 0, lastTick = 0;
     juce::ComboBox tracks, clips, rate;
@@ -331,11 +451,11 @@ public:
         : AlertWindow(title, inspection.description, juce::MessageBoxIconType::InfoIcon, &owner) {
         timeline.setButtonText(TRANS("Clip and note timeline"));
         timeline.setSize(320, 28);
-        timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, edits, propose] {
+        timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, chords = inspection.harmonyContext["harmony"]["chords"], edits, propose] {
             juce::DialogWindow::LaunchOptions options;
             options.dialogTitle = TRANS("Clip and note timeline") + " / " + displayText(score->title);
             options.dialogBackgroundColour = juce::Colour(0xff222c34);
-            options.content.setOwned(new Timeline(score, groups, edits, propose, [safe = juce::Component::SafePointer<OverviewWindow>(this), edits] {
+            options.content.setOwned(new Timeline(score, groups, chords, edits, propose, [safe = juce::Component::SafePointer<OverviewWindow>(this), edits] {
                 auto text = TRANS("Clip and note timeline");
                 if (!edits->velocities.empty()) text += "  /  " + TRANS("Edited notes") + " " + juce::String(edits->velocities.size());
                 if (!edits->proposals.empty()) text += "  /  " + TRANS("Tool proposals") + " " + juce::String(edits->proposals.size());

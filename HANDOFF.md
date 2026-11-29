@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — SDK section and chord velocity ranges
+
+On `codex/ostf-tools-design`, **File → Open → Clip and note timeline** can offset a section or chord in a 5.4 score, a 6.0 candidate or their matching packages. The range menu filters notes by absolute onset, including pickups in other clips. Repeated offsets build on pending values and clamp to 1–127. Restoring a range restores its original values and inheritance. Track, clip and explicit take/comp ownership continue to limit the edit.
+
+The writer uses `resolve_draft_velocity_target_range` and `resolve_draft_velocity_scope` to verify the selected IDs and onsets against the immutable source. Studio now pins the public SDK at `a577b5ae`, including its candidate readers' vocal-reference checks. The Python writer and the embedded TypeScript standalone title editor both validate lyric and vocal references before installing an edited copy in either format family. The previously listed copy-editor migration points are covered. The full arrangement editor still edits and undoes sessions through Core 5.2. [Scope and reproduction](third_party/ostf-sdk/README.md)
+
+The later upstream Converter changes through `8010f94` check vocal references during version migration. Studio saves these copies at the source version.
+
+Windows x64 Release built the standalone app and the Studio VST3. All 18 targeted CTests and the separate native SDK writer regression passed. The copy-editor regression exercised 16 combinations of edit, note ownership, score version and file type, including a pickup, valid Japanese lyrics and an inactive comp. Broken lyric references left existing destinations intact in both standalone and packaged files. The direct title editor also preserved unchanged source bytes. The pin check verified 22 upstream files and three reproducible generated artifacts. The illustrated guides show the rebuilt range editor. macOS, CI and distribution packaging were unverified for this revision.
+
 ## 2026-11-29 — Take and comp velocities, Note Split and Scale Editor in saved copies
 
 On `codex/ostf-tools-design`, the 5.4 and candidate 6.0 copy editor now offers the three operations identified in the previous handoff. Select a take group’s source take or materialized comp output before setting note velocities. The output path calls the public comp resolver and writer with the group and comp IDs. Choosing an inactive comp leaves its adoption and links intact. A source clip with conflicting ownership is ineligible for a take-only velocity write.

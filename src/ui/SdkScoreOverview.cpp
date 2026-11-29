@@ -239,7 +239,9 @@ function editScoreTitle(text, version, title, budget, keepTitle) {
         const edited = titleEditedBytes(core, keepTitle ? core.title : title, budget);
         if (edited === original) return text;
         if (version === "6.0.0") requireCandidateMetadataExtensionReview(bytes);
-        return new TextDecoder().decode(edited.copyBytes());
+        const result = edited.copyBytes();
+        validateCoreVocalReferences(result, budget);
+        return new TextDecoder().decode(result);
     } catch (err) { throw Error(err.diagnostic ? err.diagnostic.code + " / " + err.message : String(err)); }
 }
 )js";
@@ -306,6 +308,10 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
         row->setProperty("group", edit.group);
         row->setProperty("take", edit.take);
         row->setProperty("comp", edit.comp);
+        if (edit.rangeKind.isNotEmpty()) {
+            row->setProperty("rangeKind", edit.rangeKind);
+            row->setProperty("rangeId", edit.rangeId);
+        }
         changes.add(juce::var(row.release()));
     }
     request->setProperty("velocities", changes);
