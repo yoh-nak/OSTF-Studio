@@ -10,6 +10,10 @@ To map a hardware knob, route MIDI to the effect, open **MIDI CC**, choose a par
 
 Start with EQ to adjust a frequency range, Compressor to control loud passages, or Unmask to make room for a kick or vocal on a different track.
 
+For tonal balance, start with the three-band EQ. Use Parametric EQ for a single resonance or Dynamic EQ when that resonance comes and goes.
+
+For a vocal, compare De-Esser on consonants and Compressor on whole phrases. For drums, compare Bus Compressor on the group with Multiband Bus Compressor when the kick dominates.
+
 ## EQ
 
 In the Windows development editor, move a low, mid or high fader to see the gain curve change across the frequency range. Play audio to read the actual output peaks beside the curve.

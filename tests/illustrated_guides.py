@@ -59,6 +59,16 @@ def verify():
             assets = links
             assert len(assets) == 4, "Expected two Windows and two macOS downloads"
         assert links == assets, (home, "download links")
+        if home.parent.name == "languages":
+            entries, previews = inventories[0]
+            release_count = str(len(entries - previews))
+            preview_count = str(len(previews))
+            inventory_line = next((line for line in body.splitlines()
+                                   if "VST3" in line and release_count in re.findall(r"\d+", line)), "")
+            assert preview_count in re.findall(r"\d+", inventory_line), (home, "development additions")
+            gallery_link = re.search(r"\[([^\]]+)\]\(\.\./plugins/en\.md\)", body)
+            assert gallery_link, (home, "translated gallery link")
+            assert str(len(entries)) in re.findall(r"\d+", gallery_link[1]), (home, "translated gallery count")
         nav = next(line for line in body.splitlines() if line.startswith("🌐 "))
         targets = {(home.parent / link).resolve() for link in re.findall(r"\]\(([^)]+)\)", nav)}
         assert targets == set(homepages) - {home}, (home, "language navigation")

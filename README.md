@@ -22,9 +22,18 @@ The release includes the standalone workstation and 41 VST3s. On Windows x64, ch
 
 ## In the development build
 
-Drag rack units to reorder effects, audition twelve drum voices from the pads, or open a track’s wrench to turn a held chord into an arpeggio. The illustrated Windows development guide covers 55 devices, including the 14 added after Public Alpha 2.
+The illustrated guides cover **58 devices on Windows**, including 17 added since Public Alpha 2. Open **File → Demo songs** in the development build to try these workflows.
 
-[Reorder the FX rack](docs/manual/en.md#fx-rack) · [Shape the dynamics of a phrase](docs/manual/en.md#velocity) · [Current OSTF specification](https://github.com/yoh-nak/Open-Song-Timeline-Format)
+| Demo | What to try |
+| --- | --- |
+| Copper Mile | Click the headphones on either opening guitar take to hear it with the band. Write a listening note, then choose which take to adopt. [Take lanes and notes](docs/manual/en.md#take-notes) |
+| Paper Lantern Replies | Overlay the backing vocal on the lead melody and enter the pronunciation one note at a time. [Vocal editing](docs/manual/en.md#edit-a-vocal-line-against-another-part) |
+| Blue Hour Waltz (Shared GM) | Follow the piano’s CC11 expression, then play from bar 9 to compare the drum part’s MIDI activity with the shared instrument’s audio output. [Recorded expression](docs/manual/en.md#edit-recorded-midi-expression) |
+| Four Notes (Audio Pitch A/B) | Compare the original phrase with the edited note. Drag a note edge to adjust its duration in the audio piano roll. [Audio pitch editing](docs/manual/en.md#practice-pitch) |
+
+The track and mixer displays offer Spectrum, VU and Spectrogram. The master has its own spectrum, loudness and stereo views. [Master analysis](docs/manual/en.md#master-analysis)
+
+To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practice Drummer or Transpose. The Windows plug-in manager lets you add or remove individual VST3s. [Illustrated catalogue](docs/plugins/en.md) · [Plug-in installation](docs/manual/en.md#add-or-remove-windows-plug-ins-individually)
 
 ## Feedback
 
@@ -94,7 +103,7 @@ Formant Singer now carries the pitch between short recorded vowels across brief 
 
 For another DAW, load the OSTF Studio instrument and open Scale Editor inside that workstation. Save the project in Studio or in the host DAW. [Workstation setup](docs/manual/en.md#studio-vst3)
 
-**OSTF Formant Singer** connects adjoining recorded vowels with a short pitch transition. Adjust **Vibrato / scoop depth** to hear how much of the movement comes from the score. At 100% the instrument plays the written depth. At 40% it plays a gentler inflection, and at 0% it omits the two gestures. The host can automate the control and recall it with the instrument.
+**OSTF Formant Singer** connects adjoining recorded vowels with a short pitch transition. In the development build, **Vocal expression depth** scales the written vibrato, scoop, fall and attack accent. At 100% the instrument plays the written strength. At 40% the inflection is gentler. The host can automate the control and recall it with the instrument.
 
 The eight gallery projects use Core 5.1.0 and include a shared-GM alternative. Open an OSTFP from File → Demo songs for its instrument patches, routing and insert settings. In the arrangement or live cell take menu, choose an authored comp to change the materialized performance. In Live Session, **Audition take** previews another comp independently. Queue the section to keep that combination, then choose **Adopt combination** to apply it to the arrangement. [Demo guide](examples/demo-songs/README.md)
 
@@ -120,7 +129,7 @@ The lead sheet and part score offer an A4 print preview with page navigation, ad
 
 Japanese long-vowel marks within one unit extend the vowel recording. With English dictionary input, the Japanese bank uses a closed sound and a short release for B, D and G. Connected recorded vowels align their glottal pulses as the voice changes syllable.
 
-The mixer pins the master on the far right. Independent white markers hold left and right peaks for 1.5 seconds. The headphone switch lights when Cue is active in the track header and mixer. Chord Voicing opens at 100 px and defaults to muted when the project has no saved voicing mix. Each source track has a pan knob and one numbered send per configured return. The mixer shows each destination name and its editable send percentage. Buses and returns each support one to eight strips. Its two VU needles show the post-fader left and right signals, with a phase scope underneath. Source strips show one needle for mono and two for stereo. Bus, return and Cue meters follow their own signals. The master shows loudness, true peak, spectrum and phase alongside its stereo VUs. Click Instrument to open the instrument editor. Click FX to reopen the selected insert, or use its arrow to select another insert. A steady sine at −18 dBFS reads 0 VU.
+The mixer pins the master on the far right. Independent white markers hold left and right peaks for 1.5 seconds. The headphone switch lights when Cue is active in the track header and mixer. Chord Voicing opens at 100 px and defaults to muted when the project has no saved voicing mix. Open a source track’s mixer button for pan, output and one numbered send per configured return. The mixer shows each destination name and its editable send percentage. Buses and returns each support one to eight strips. Its two VU needles show the post-fader left and right signals, with a phase scope underneath. Source strips show one needle for mono and two for stereo. Bus, return and Cue meters follow their own signals. The master shows loudness, true peak, spectrum and phase alongside its stereo VUs. Click Instrument to open the instrument editor. Click FX to reopen the selected insert, or use its arrow to select another insert. A steady sine at −18 dBFS reads 0 VU.
 
 During playback and seeking, each vocal part shows the current chord’s written lyric beside its lyric lanes. The pronunciation lane follows individual notes.
 
@@ -162,7 +171,7 @@ Insert **Stem Separator** on an audio track. Drop a file into the editor or use 
 
 In the upcoming release, mixer strips have metal-capped level faders and separate pan and send knobs with editable values. **Settings → Colour theme** offers seven finishes, including Forest Console, Midnight Indigo and Copper Console. The bundled GM Sound Module and nine stock effects use hardware-style controls. Each effect has its own rack panel and retains its existing automation parameters.
 
-Choose AI Arrangement Studio, AI Lyric Studio or AI Vocal Studio from the **Mode** menu. The prompt guide beside the global timeline headings cycles through three example requests for the selected mode every 15 seconds. The previous and next buttons reset the reading time. The ChatGPT connection button sits at the right of the top toolbar, alongside the model selector and refresh button when signed in. Open **Settings → Mackie Control** to connect a control surface. Drag an analysed part onto a compatible track or into the arrangement to create one. Its notes extend the song as needed. Melody track bodies open at 100 px.
+Choose AI Arrangement Studio, AI Lyric Studio or AI Vocal Studio from the **Mode** menu. Open **Prompt guide** beside the project notes. The guide cycles through three example requests for the selected mode every 15 seconds. The previous and next buttons reset the reading time. The ChatGPT connection button sits at the right of the top toolbar, alongside the model selector and refresh button when signed in. Open **Settings → Mackie Control** to connect a control surface. Drag an analysed part onto a compatible track or into the arrangement to create one. Its notes extend the song as needed. Melody track bodies open at 100 px.
 
 In Public Alpha 2, open Splice and Melodyne through the VST3 browser. To follow transport in another DAW, load the Studio VST3 and turn on **Follow DAW transport**. Match the starting downbeat, tempo and meter maps to align bar numbers.
 
@@ -331,7 +340,7 @@ The scissors and join tools in the toolbar act on the arrangement clip you click
 
 After a pitched-note edit, each affected chord interval in the piano roll shows up to three ranked candidates and its own **Decide chord ▾** button. Select a candidate, then choose **Confirm** to apply it, **Keep** to retain the edited notes with the original chord, or **Cancel** to restore the affected notes. Cancelling a note that crosses a boundary restores the whole note. The left pane has separate **Confirm all**, **Keep all** and **Cancel all** buttons for the remaining intervals. Before an edit, candidates show a dash and batch actions are disabled. You can open the lead sheet, score or mixer during review and return to the same pending intervals. Resolve them before editing a different track. Dropping an OSTF or OSTFP part also shows its source chords against the score at the destination. Keeping the score chords retains the placed part.
 
-Arrangement clips show the number of stored notes. In **Piano Roll**, the performance selector shows authored velocity and, when present, individual CCs, channel/polyphonic aftertouch and vocal pitch and expression curves by voice. **Paper Lantern Replies** has example CC11, channel pressure, pitch and dynamics on **Lead Vocal**. The lower lane edits CC, pitch bend, aftertouch, and per-note scoop and vibrato depth. Imported continuous vocal curves are read-only. Velocity drives pitched-note preview playback and MIDI export. An unspecified source velocity stays unspecified in the read model.
+Arrangement clips show the number of stored notes. In **Piano Roll**, the performance selector shows authored velocity and, when present, individual CCs, channel/polyphonic aftertouch and vocal pitch and expression curves by voice. **Paper Lantern Replies** has example CC11, channel pressure, pitch and dynamics on **Lead Vocal**. The lower lane edits CC, pitch bend, aftertouch, and per-note scoop, vibrato, fall and accent strength. Imported continuous vocal curves are read-only. Velocity drives pitched-note preview playback and MIDI export. An unspecified source velocity stays unspecified in the read model.
 
 ### OSTF and OSTFP files
 

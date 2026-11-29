@@ -4,6 +4,69 @@
 
 Public Alpha 2 includes standalone Studio and 41 VST3s. The illustrations show the Windows development build. Where the controls differ, follow the instructions for your version.
 
+<a name="take-notes"></a>
+
+## Take lanes and notes (development build)
+
+Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. Type arrangement reminders in **Project notes** at the top left. The **Prompt guide** button opens the examples. Type listening notes in the dark field beside a take. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
+
+On a source track, **IN** selects the recording input. A MIDI track shows a receive lamp. An expanded audio track shows input gain and input level. In mixing view, the larger meter shows the output. The track mixer popup also offers the input and output selectors.
+
+![Project notes beside the button that opens the prompt guide](../images/project-notes.png)
+
+In **Copper Mile**, use the headphones on **Original riff** and **Octave accents** to compare the opening guitar takes. Write what you hear in the field beside the corresponding take. The note follows that performance when you adopt another take. Hiding the lanes also hides their notes.
+
+The project-wide note uses the standard OSTFP Production Session `notes` field. Individual take notes use Studio’s host extension in the Production companion. A standalone OSTF score carries the music. If an imported package has no writable Production companion and opens as protected, both note fields are read-only.
+
+![The compact mixer for a MIDI track, with input and output selectors above the fader and send](../images/track-mixer-module.png)
+
+## Edit a vocal line against another part
+
+1. Open **Paper Lantern Replies** in the Windows development build and select a **Lead Vocal** clip. Use **First lyric** to jump to the vocal entrance.
+2. Turn on **Overlay vocal parts**. The other voices appear as outlines in their track colours. Note edits act on the selected voice. Select a **Backing Vocal Harmony** clip to edit the harmony instead.
+3. Select a note and choose **Enter pronunciation**. Type its reading and press **Enter** or **Tab** to save and advance. **Shift+Tab** saves and goes back. The arrow buttons do the same. **Esc** discards the current uncommitted reading. Existing written lyrics stay in the score.
+4. Click a note's position in the **Vocal expression** row to set its delivery and strength. **Fall** lowers the pitch at the end of the note. **Accent** boosts the attack. Play the part with **OSTF Formant Singer** to hear the result. Choose **Fall depth** or **Accent strength** in the lower parameter lane to adjust individual notes by dragging points.
+
+![Entering a lead vocal reading with the backing vocal overlaid in the piano roll](../images/vocal-piano-edit.png)
+
+## Choose the meters while recording or mixing
+
+Choose **View: recording** to meter the audio input after trim, or **View: mixing** to meter the output after the track fader. **Spectrum** opens by default. Choose **Spectrogram** to see how the frequency balance changes over time, or **VU** for analogue needles. The peak bars show brief transients in all three views. The arrangement and mixer remember their choices separately.
+
+In **Blue Hour Waltz (Shared GM)**, seven MIDI parts drive one instrument. On **Ride and Brushes**, the lamp beside **MIDI Ch 10** flashes on a note-on, and the arrow points to **Acoustic Piano Comp**, where the combined stereo output is metered. Start at bar 9 to hear the drums enter. The **Room** return shows the audio it receives from sends. To see the audio spectrum of each instrument separately, open [Blue Hour Waltz with individual instruments](../../examples/demo-songs/blue-hour-waltz.ostfp).
+
+Open the mixer button on a track for its output, pan, sends and fader. With eight returns the popup fits all eight send controls in two rows.
+
+![All eight return sends in the compact channel strip](../images/eight-sends.png)
+
+<a name="master-analysis"></a>
+
+### Read the master
+
+Use the selector inside the master strip to change its display independently of the other channels. **Overview** brings the readings together. **Spectrum** shows the current balance and its peak-hold trace above a scrolling spectrogram. The newest readings enter at the bottom. **Loudness** shows momentary, short-term and integrated LUFS and the last minute of short-term readings. Pick a reference to see how far the integrated level is from it. **Stereo** shows phase, left/right waveforms and mid/side levels. Freeze holds the display while playback continues.
+
+![Master spectrum, peak hold and frequency history with a test signal](../images/master-spectrum.png)
+![Master loudness history and reference with a test signal](../images/master-loudness.png)
+![Master stereo display with a test signal](../images/master-stereo.png)
+
+## Edit recorded MIDI expression
+
+Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in the Windows development build. The first eight bars are a piano introduction in 3/4. **Acoustic Piano Comp** plays 24 expression changes on MIDI channel 2. The steps over the MIDI clips show where CC11 changes. The dots below the piano roll represent the same events.
+
+![Recorded CC11 over the piano clips and in the piano-roll editor](../images/cc-expression.png)
+
+Click **Overlay** beside the track mixer button. Choose velocity, an individual recorded CC, all CCs, aftertouch, pitch bend, volume, pan or **All**. **CC 7** and **CC 10** show MIDI messages. **Volume** shows the channel fader setting and **Pan** shows its position and any authored pan envelope. Choose a recorded controller in the piano roll to edit its points. The separate **Record MIDI performance** menu controls what an armed track writes during recording. Choose **Expression only** to add a controller pass over existing notes. Track fader and mixer pan automation remain separate.
+
+In the piano roll, select a phrase and press **Ctrl+D** (Windows) or **Cmd+D** (Mac) to repeat it after its last note. The copy keeps the original spacing and velocities. In Arrangement, **Shift-click a take** to adopt it directly. Undo restores the previous take.
+
+To move a group of clips, Ctrl/Cmd-click the clips you want and drag the body of any selected clip horizontally on its own track. Their spacing and tracks stay together. Shift-clicking track headers selects the range in the visible track order.
+
+## Add or remove Windows plug-ins individually
+
+Install at least one shared VST3 using the development Setup. Open **Control Panel → Programs and Features → OSTF Studio VST3 Plug-ins → Change** or search Start for **Manage OSTF Studio plug-ins**. Check the devices to keep or install. Clear the devices to remove, then finish the wizard. Open the same manager to reinstall any of them. Close a DAW that has a device loaded before removing it.
+
+When upgrading an older installation, run the new Setup once with the devices you want to manage. Setup adds those devices, and the management window remembers them individually. A newly added Studio-dependent tool also requires the Studio application. Use the full Setup for that combination. Portable copies are independent. On macOS each device is a separate bundle in /Library/Audio/Plug-Ins/VST3. Move the desired bundle to the Trash in Finder or use **Customize** in the package installer to add it again.
+
 <a name="studio-vst3"></a>
 
 ## Play a song inside your usual DAW
@@ -23,7 +86,7 @@ The plug-in follows the host’s play, stop and time position. Studio reads temp
 
 Split a section, chord, key, scale or meter interval to expose a triangular handle. Drag it with the pointer or scissors tool. Sections and meters snap to bars, keys to beats, and chords and scales to half beats.
 
-Right-click a boundary, or select it and press Delete. Choose **Keep earlier value** or **Keep later value**. For example, keeping the later value at a 4/4 to 3/4 boundary extends 3/4 into the preceding interval. Notes retain their tick positions and lengths. Audio placement and tempo events stay in place. The musical bar and beat count changes. Undo restores the boundary. Pasting into an existing section, chord, key, scale or meter interval replaces its value and keeps its two edges.
+Use **Remove boundary / join clips** beside the scissors, right-click a boundary, or select it and press Delete. Clicking inside a global interval with the tool highlights its following boundary. All three gestures ask which side to keep. Choose **Keep earlier value** or **Keep later value**. For example, keeping the later value at a 4/4 to 3/4 boundary extends 3/4 into the preceding interval. Notes retain their tick positions and lengths. Audio placement and tempo events stay in place. The musical bar and beat count changes. Undo restores the boundary. Pasting into an existing section, chord, key, scale or meter interval replaces its value and keeps its two edges.
 
 <a name="scale-assignment"></a>
 
@@ -58,6 +121,8 @@ Open **FX** on a track to see its signal path from top to bottom. Drag a slot by
 ### Try a phrase in a different take (Windows development build)
 
 In a track header, the keyboard opens the instrument slot, the wrench opens OSTF Tools, **FX** opens the effect chain and the faders open mix settings. Drop Scale Editor on the scale or chord lane, then open it from the wrench beside the prompt guide arrows. The voicing and audio track wrenches list tools compatible with those tracks.
+
+The wrench opens a rack for that track, or for the project when opened from the global timeline. **Add OSTF tool** lists compatible devices. Use **Edit** to open a tool, **Bypass** to suspend it, or drag the left handle to reorder. The saved project restores the slot order.
 
 ![The Lead Vocal track with its instrument, tool wrench, FX button showing two effects, and mix settings](../images/track-tools.png)
 
@@ -124,6 +189,14 @@ In the drum step editor, drag across the bar ruler to mark the range. Drag the l
 ![Step editor bar ruler and loop handles above kick and snare hits](../images/drum-steps.png)
 
 ### Compare takes in Live Session
+
+**Try the Windows development build.** Open **File → Demo songs → Copper Mile**. In **Riff Intro**, the **Overdrive Lead** track has two lanes. Click a lane and open **Adopt take** to switch between **Original riff** and **Octave accents**. The latter lifts selected notes an octave and uses shorter releases. The adopted take appears first. Both lanes follow the parent track height, pitch scale and overlay selection. Click the headphones in a take to loop that passage with the arrangement. Click the other take to switch at the current position, or click the lit headphones to stop. Right-click an alternative and choose **Move to top of alternatives** to keep it close. The guitar belongs to the arrangement. The Lead Vocal sings the Japanese lyrics from the verse.
+
+In Live Session, find **Riff Intro × Overdrive Lead**. **T1/2** means the first of two performances. Hover for the name, use **Audition take** to pick the alternative and press the cell’s play button to listen. **Adopt take** commits the choice to the arrangement. The opening Warm Electric Piano part in **Paper Lantern Replies** offers the same comparison with chords.
+
+![Two guitar takes under Overdrive Lead in the opening of Copper Mile](../images/copper-mile-takes.png)
+
+[See the same two takes in Live Session](../images/copper-mile-session.png)
 
 Rows are song sections and columns are tracks. Pick MIDI takes for a section, set its play count and add the combination to the queue. Performers can follow the chord display above the grid. Adopting a take updates the arrangement for the same song.
 
@@ -192,3 +265,25 @@ In the development build, choose **File → Import DAWproject** or drop a `.dawp
 Choose **File → Export DAWproject** to send the arrangement to another DAW. MIDI parts retain their clip positions, note lengths, channels and velocities. The exchange also carries track names and colours, volume, pan, mute and solo, section markers, meter and stepped tempo changes. Pan automation supports both linear transitions and held values. Imported loops and linked clips become editable clip instances. Audio with Studio pitch, warp or loop edits is rendered into an embedded WAV so the recipient hears those edits.
 
 Assign an instrument to each MIDI track in the receiving DAW. Keep the native project for device states, bus routing, take selection, lyrics and chord/scale editing. The conversion report identifies omitted features. Studio accepts up to 15 source tracks and mono or stereo embedded WAV files up to 16 MiB each and 64 MiB combined. Split hybrid note/audio tracks in the source DAW. [DAWproject 1.0 specification](https://github.com/bitwig/dawproject)
+
+<a name="practice-pitch"></a>
+
+## Compare an audio pitch edit
+
+Choose **File → Demo songs → Four Notes (Audio Pitch A/B)** and play from the start. Bar 1 plays C, D, E-flat, G. In bar 2, listen for E natural on beat 3. The corrected region opens in the audio editor. The project contains the source recording, its four note objects, the +100 cent edit and the rendered take. The two other pitches around the correction and the beat positions stay the same. This example uses a monophonic source.
+
+Drag a rectangle around sounds in the pitch grid, Shift-click individual sounds, or use Ctrl/Cmd+A. Up and Down transpose by semitones, Shift+Up/Down by octaves. Clicking a piano key moves the focused sound there and transposes the selection with it. Choose Fit notes, 12, 24 or 48 visible pitches. Each group edit can be undone in one step.
+
+Drag a note in the lower grid to move or transpose it. Drag either end to stretch it with pitch preservation. The grid, triplets and chord/scale colours use the piano roll settings. Hold **Alt** for unsnapped timing. Moving a shared boundary in a continuous phrase changes both adjoining sounds.
+
+For an independent note, click **Separate into note regions**. Studio mutes the source and places editable regions over it. Select a region and drag its edge to leave a rest or overlap the next sound. Click an outlined neighbouring note to edit its region. Select a separated note and double-click an empty pitch row to play a second copy at that time and pitch. Ctrl/Cmd+C, V and D copy, paste at the cursor and duplicate. Delete silences the focused sound. Undo restores the previous arrangement.
+
+![Pitch-corrected region in Studio](../images/audio-pitch-study.png)
+
+### Waveform and pitch editing
+
+A new recording opens in waveform view. Use it for intact audio, drum loops and timing edits. Turn on **Pitch piano roll** for a single voice or bass. Drag a detected sound in the waveform or its pitch row vertically. The outline shows its original row. Hover over a pitch block to see the chord and scale at that time when the score supplies them. Turn on **Audition source pitch** to hear the track before the current pitch edits. The comparison is local to playback. The saved edits and audio export use the edited pitches. Previously rendered audio already contains its printed pitch.
+
+For a sustained kick or tom, use the pitch piano roll on its isolated track to tune the tail to the bass. Keep a drum loop in waveform view to adjust its timing.
+
+If the instruments are on separate tracks, select the stem you want to edit. To isolate part of a mix, drop the file into **Stem Separator**, then drag its estimated vocal or bass WAV back to a new track. The pitch editor handles one detected pitch at a time. Overlapping pitch observations in a mixed recording are read-only. Independent note regions play the source sample for each voice. [Stem Separator guide](../plugins/analysis.en.md#stem-separator)

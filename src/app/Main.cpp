@@ -34,14 +34,17 @@ int checkGmPlugin(const juce::String& plugin, const juce::String& bank) {
     const auto appDirectory = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
     if (appDirectory.getChildFile("OSTF Chorus.vst3").isDirectory()) {
         PluginBrowser browser;
-        for (const auto& bundle : appDirectory.findChildFiles(juce::File::findDirectories, false, "OSTF *.vst3")) {
-            if (bundle.getFileName() == "OSTF Studio.vst3") continue;
-            const auto matches = std::count_if(browser.types().begin(), browser.types().end(), [&](const auto& type) {
-                return type.manufacturerName == "OSTF Studio" && type.name == bundle.getFileNameWithoutExtension();
+        for (const auto& bundle : appDirectory.findChildFiles(juce::File::findDirectories, false, "*.vst3")) {
+            const auto name = bundle.getFileName();
+            if (name == "OSTF Studio.vst3" || !(name.startsWith("OSTF ") || name.startsWith("SUPER KNOBBER "))) continue;
+            const auto& types = browser.types();
+            const auto found = std::find_if(types.begin(), types.end(), [&](const auto& type) {
+                return type.manufacturerName == "OSTF Studio" && type.fileOrIdentifier == bundle.getFullPathName();
             });
-            if (matches != 1 || std::none_of(browser.types().begin(), browser.types().end(), [&](const auto& type) {
-                return type.fileOrIdentifier == bundle.getFullPathName();
-            })) return 73;
+            if (found == types.end()) return 73;
+            if (std::count_if(types.begin(), types.end(), [&](const auto& type) {
+                return sameVst3Class(type, *found);
+            }) != 1) return 73;
         }
         if (std::any_of(browser.types().begin(), browser.types().end(), isOstfArranger)) return 74;
     }

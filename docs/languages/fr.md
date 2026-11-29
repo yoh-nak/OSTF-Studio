@@ -24,9 +24,9 @@ Créez une piste d’instrument et chargez **OSTF Studio**. Dans la fenêtre du 
 
 ## Contenu des versions
 
-L’alpha publique 2 comprend l’application et 41 VST3. Le catalogue présente également 14 ajouts de la version Windows en développement. Dans cette version, faites glisser les modules du rack pour réordonner les effets, ou essayez les douze sons de la boîte à rythmes sur ses pads.
+L’alpha publique 2 comprend l’application et 41 VST3. Le catalogue présente également 17 ajouts de la version Windows en développement. Dans cette version, faites glisser les modules du rack pour réordonner les effets, ou essayez les douze sons de la boîte à rythmes sur ses pads. Dans Copper Mile, écoutez les deux prises de guitare avec le groupe et gardez une note pour chacune.
 
-[Manuel illustré (anglais)](../manual/en.md) · [Catalogue des 55 plug-ins (anglais)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
+[Manuel illustré (anglais)](../manual/en.md) · [Catalogue des 58 plug-ins (anglais)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
 
 ## Soutenir le développement
 

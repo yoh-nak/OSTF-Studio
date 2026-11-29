@@ -6,6 +6,10 @@ Inspect a mix visually or extract material from recorded audio for further editi
 
 [Wave Analyzer](#wave-analyzer) · [Universal Tuner](#universal-tuner) · [Stem Separator](#stem-separator)
 
+To tune an input, play a single sustained note into Universal Tuner. To inspect the complete mix, put Wave Analyzer on the master. Studio also has a master-strip display for spectrum, loudness history and stereo imaging.
+
+To reuse part of a recording, start with Stem Separator. Audition its estimated stems before dragging a WAV or MIDI result into the arrangement.
+
 ## Wave Analyzer
 
 Shows waveform, spectrum, stereo field, loudness and true peak. Insert it last on the master, play a passage, then use **Freeze** to inspect a moment.

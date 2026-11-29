@@ -1,6 +1,12 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
-The [illustrated manual](manual/en.md#track-tools) covers the 41 VST3s in Public Alpha 2 and the Windows development build with 55. Studio can host editing tools alongside a track instrument and apply their edits to a take. The [device catalogue](plugins/en.md) labels all fourteen development additions. The velocity-range tool uses a validated proposal to update existing note velocities. Its [editing workflow](manual/en.md#velocity) includes selecting a take, previewing the affected notes and applying one undoable operation.
+The [illustrated manual](manual/en.md#take-notes) and [device catalogue](plugins/en.md) cover all 58 Windows development devices. Public Alpha 2 contains 41 VST3s. The catalogue marks the other 17 as development previews.
+
+The arrangement keeps the editing take, the adopted take and the auditioned take distinct. The lane visibility setting belongs to the application. The project-wide memo uses the released Production Session `notes` string (0.3–0.5). Studio stores each take memo in its existing Production host extension, keyed by track, group and comp IDs. Protected packages with no writable Production companion open both memo fields read-only.
+
+Track headers expose input selection and MIDI activity. Expanded audio headers show input trim and metering. Mixer mode shows the channel output, and parts driving a shared GM instrument show their MIDI channel and point to the strip carrying the combined audio. Track and mixer analyzer preferences are independent. The master has separate spectrum, loudness and stereo displays. Metering reads signal data for display. [Meter and master workflows](manual/en.md#master-analysis)
+
+Practice Drummer writes MIDI and auditions through the track instrument. Transpose edits selected pitched notes. SUPER KNOBBER GUITAR is a playable instrument with 296 factory sounds. [Instruments and editing tools](plugins/workstations.en.md)
 
 The [current OSTF specification and registry](https://github.com/yoh-nak/Open-Song-Timeline-Format) govern format work. Review its default branch before changing a reader or writer. Studio embeds the reviewed schemas for the file versions it implements. The upstream status reviewed at [e207a09](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/e207a097bfee7c57e53c5fb86216b75b0cea1595/STATUS.json) identifies 5.4.0 as the source baseline and 6.0.0 as draft design.
 

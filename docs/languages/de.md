@@ -24,9 +24,9 @@ Lege in deiner DAW eine Instrumentenspur an und lade **OSTF Studio**. Öffne im 
 
 ## Was ist enthalten?
 
-Public Alpha 2 enthält die Anwendung und 41 VST3-Plug-ins. Der bebilderte Katalog zeigt zusätzlich 14 Geräte aus der Windows-Entwicklungsversion. Dort kannst du Effektgeräte im Rack verschieben und die zwölf Klänge der Drum Machine direkt über ihre Pads anspielen.
+Public Alpha 2 enthält die Anwendung und 41 VST3-Plug-ins. Der bebilderte Katalog zeigt zusätzlich 17 Geräte aus der Windows-Entwicklungsversion. Dort kannst du Effektgeräte im Rack verschieben und die zwölf Klänge der Drum Machine direkt über ihre Pads anspielen. In Copper Mile kannst du die beiden Gitarren-Takes mit der Band anhören und zu jedem Take eine Notiz speichern.
 
-[Bebildertes Handbuch (Englisch)](../manual/en.md) · [Alle 55 Plug-ins (Englisch)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
+[Bebildertes Handbuch (Englisch)](../manual/en.md) · [Alle 58 Plug-ins (Englisch)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
 
 ## Entwicklung unterstützen
 

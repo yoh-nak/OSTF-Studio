@@ -8,6 +8,10 @@ Add space, echoes, movement or drive. This group also includes instrument-specif
 
 In the Windows development rack panels for Reverb, Delay, Chorus, Phaser and Flanger, play a phrase and move the **Wet %** fader to hear the blend. The two peak meters show the processed output. [Reorder the track’s FX chain](../manual/en.md#fx-rack)
 
+To place a vocal in a room, start with a reverb return. To hear individual repeats between lines, try Delay. Solo a return to hear the tail, then listen with the vocal again to set the send.
+
+To shape a guitar tone, play a short riff through Guitar Amp. Try modulation on the same riff to compare the motion of Chorus, Phaser and Flanger.
+
 ## Reverb
 
 Adds room reflections and a reverb tail. On a return, set **Wet %** to 100 and control the amount from the track send. Change **Room size %** to vary the space.
