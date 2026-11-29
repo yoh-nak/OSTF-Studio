@@ -160,9 +160,11 @@ target_include_directories(ostf_practice_drummer_tests PRIVATE "${PROJECT_SOURCE
 target_link_libraries(ostf_practice_drummer_tests PRIVATE OSTFToolPracticeDrummer ostf_effect_dsp juce::juce_recommended_config_flags)
 add_test(NAME ostf_practice_drummer_tests COMMAND ostf_practice_drummer_tests)
 add_executable(ostf_note_split_tests ../../../tests/note_split_tests.cpp)
-target_include_directories(ostf_note_split_tests PRIVATE "${JUCE_MODULES_DIR}" "${ostf_vst_sdk}")
-target_link_libraries(ostf_note_split_tests PRIVATE OSTFToolNoteSplit ostf_effect_dsp juce::juce_recommended_config_flags)
+target_include_directories(ostf_note_split_tests PRIVATE "${CMAKE_SOURCE_DIR}/src" "${JUCE_MODULES_DIR}" "${ostf_vst_sdk}")
+target_link_libraries(ostf_note_split_tests PRIVATE OSTFToolNoteSplit ostf_sdk_reader ostf_effect_dsp juce::juce_recommended_config_flags)
 add_test(NAME ostf_note_split_tests COMMAND ostf_note_split_tests)
+add_test(NAME ostf_sdk_split_contract COMMAND ostf_note_split_tests --sdk
+    "${CMAKE_SOURCE_DIR}/third_party/ostf-sdk/fixtures/tool-note-split-cases.json")
 add_executable(ostf_knobber_tests ../../../tests/super_knobber_tests.cpp)
 add_executable(ostf_knobber_pad_tests ../../../tests/knobber_pad_tests.cpp)
 target_compile_definitions(ostf_knobber_pad_tests PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)

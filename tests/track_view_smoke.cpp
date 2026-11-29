@@ -1,4 +1,5 @@
 #include "plugins/tools/TrackTool.h"
+#include "plugins/tools/SectionPlan.h"
 #include "ui/MainComponent.h"
 #include "ui/AudioRegionPlayback.h"
 #include "ui/GlobalTimelineEdit.h"
@@ -1252,11 +1253,16 @@ private:
                 independent.declaration = descriptor;
                 if (studio.prepareVelocityProposal(owner, independent, staged).wasOk()) return 302;
             }
-            for (const auto* invalid : {R"({"x":1,"x":2})", "[] []", R"({"x":"\u0000"})", "[1,]", "[", "\x80",
+            const auto acceptsDescriptorField = [](const std::string& field) {
+                const auto bytes = R"({"revisions":[1],"operations":[{"operation":"edit","target":"notes","requiredHostFeatures":[]}],"extra":)"
+                                   + field + "}";
+                return ostfstudio::sdktool::negotiate(bytes, "edit", "notes", {});
+            };
+            for (const auto* invalid : {R"({"x":1,"x":2})", "[] []", R"({"x":"\u0000"})", R"("\ud800")", "[1,]", "[", "\x80",
                                        "[1.00000000000000001]", "[1e-500]", "[9007199254740992]", "[18446744073709551617]"}) {
-                if (!ostfstudio::sdktool::parsePayload(invalid).isVoid()) return 303;
+                if (acceptsDescriptorField(invalid)) return 303;
             }
-            if (!ostfstudio::sdktool::parsePayload("[1.0,1e2,-0.00120,0.1]").isArray()) return 308;
+            if (!acceptsDescriptorField(R"([1.0,1e2,-0.00120,0.1,"\ud834\udd1e"])")) return 308;
             independent.declaration = R"({"revisions":[2,1],"operations":[{"operation":"unrelated","target":"note-selection","requiredHostFeatures":["unknown"]},{"operation":"edit-note-velocity","target":"note-selection","requiredHostFeatures":["edit-transaction"]}]})";
             if (studio.prepareVelocityProposal(owner, independent, staged).failed() || staged.edits.size() != 2 ||
                 independent.unexpectedQuery || studio.project_->sourceScore != beforeRange) return 304;
@@ -1302,6 +1308,36 @@ private:
         if (!bool(ask(query)["ok"]) || grid.notes.size()!=4 || grid.selection.size()!=4) return 124;
         studio.undoPianoEdit(false);
         if (studio.project_->sourceScore!=beforeSplit) return 125;
+        grid.selection={grid.notes.front().id,grid.notes.back().id};
+        query.getDynamicObject()->setProperty("action","read");
+        const auto current=ask(query);
+        if (int(current["splitProposalBytes"])!=65536) return 426;
+        const auto first=current["notes"][0];
+        const juce::int64 start=first["start"], end=first["end"];
+        const auto middle=start+(end-start)/2;
+        const auto makeProposal=[&](juce::int64 secondStart) {
+            using ostfstudio::tools::toolObject;
+            juce::Array<juce::var> strokes{
+                toolObject({{"startTick",start},{"endTick",middle},{"velocity",61}}),
+                toolObject({{"startTick",secondStart},{"endTick",end},{"velocity",103}})};
+            return juce::JSON::toString(juce::Array<juce::var>{toolObject({{"noteId",first["id"]},{"strokes",strokes}})},true);
+        };
+        query.getDynamicObject()->setProperty("action","split");
+        query.getDynamicObject()->setProperty("stamp",current["stamp"]);
+        query.getDynamicObject()->setProperty("proposal",makeProposal(middle-1));
+        if (!ask(query).hasProperty("error") || studio.project_->sourceScore!=beforeSplit) return 427;
+        query.getDynamicObject()->setProperty("proposal",makeProposal(middle));
+        grid.selection={grid.notes.front().id};
+        if (!ask(query).hasProperty("error") || studio.project_->sourceScore!=beforeSplit) return 428;
+        grid.selection={grid.notes.front().id,grid.notes.back().id};
+        const auto splitReply=ask(query);
+        if (!bool(splitReply["ok"]) || grid.notes.size()!=3 || grid.selection.size()!=3) {
+            std::cerr<<splitReply["error"].toString(); return 429;
+        }
+        const auto preserved=std::find_if(grid.notes.begin(),grid.notes.end(),[&](const auto& n){return n.id==first["id"].toString();});
+        if (preserved==grid.notes.end() || preserved->endTick!=middle || preserved->velocity!=61) return 430;
+        studio.undoPianoEdit(false);
+        if (studio.project_->sourceScore!=beforeSplit) return 431;
         auto motif=typeFor("OSTF Motif Expander");
         if (!motif) return 140;
         studio.addTool(0,*motif);

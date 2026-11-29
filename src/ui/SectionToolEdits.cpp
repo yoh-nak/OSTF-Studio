@@ -1,6 +1,7 @@
 #include "ui/MainComponent.h"
 #include "plugins/tools/TrackTool.h"
 #include "plugins/tools/NoteSplitPlan.h"
+#include "ui/SdkToolProposals.h"
 #include "plugins/tools/MidiPattern.h"
 
 namespace {
@@ -424,24 +425,35 @@ juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const ju
         juce::Array<juce::var> meters;
         for (const auto& m:song.meters)
             meters.add(fields({{"at",m.tick},{"n",m.numerator},{"d",m.denominator},{"bar",m.firstBar}}));
-        auto snapshot=fields({{"notes",notes},{"ppq",song.ppq},{"meters",meters},{"stamp",stamp}});
+        auto snapshot=fields({{"notes",notes},{"ppq",song.ppq},{"meters",meters},{"stamp",stamp},
+                              {"splitProposalBytes",tools::splitProposalByteLimit}});
         if (command=="read") return snapshot;
         if (request["stamp"]!=stamp || included.empty()) return failure(TRANS("The target has changed. Preview again."));
         if (!project_->addedClips.empty()) return failure(TRANS("Save recorded clips before editing with a tool."));
-        tools::SplitSettings settings;
-        if (!settings.decode(request["settings"])) return failure(TRANS("Invalid note edit."));
-        const auto plan=tools::splitPlan(snapshot,settings);
-        if (plan.overflow) return failure(TRANS("Select fewer notes or reduce split density."));
+        tools::SplitPlan plan;
+        if (request.hasProperty("proposal")) {
+            if (!request["proposal"].isString()) return failure(TRANS("Invalid note edit."));
+            if (auto r=readSdkNoteSplits(request["proposal"].toString(),notes,plan); r.failed())
+                return failure(TRANS("Invalid note edit.") + " (" + r.getErrorMessage() + ")");
+        } else {
+            tools::SplitSettings settings;
+            if (!settings.decode(request["settings"])) return failure(TRANS("Invalid note edit."));
+            plan=tools::splitPlan(snapshot,settings);
+            if (plan.overflow) return failure(TRANS("Select fewer notes or reduce split density."));
+        }
         std::vector<NoteEdit> edits;
-        juce::StringArray keep;
+        auto keep=pianoGrid_.selection;
         for (const auto& group:plan.groups) {
-            if (group.strokes.empty()) {keep.add(group.id);continue;}
-            for (size_t i=group.strokes.size();i-->0;) {
+            if (group.strokes.empty()) continue;
+            // Allocate duplicates in proposal order, then update the source ID.
+            for (size_t pass=1;pass<=group.strokes.size();++pass) {
+                const auto i=pass==group.strokes.size()?0:pass;
                 auto note=included.at(group.id);
                 const auto& stroke=group.strokes[i];
                 if (!i && stroke.at==note.startTick && stroke.end==note.endTick && note.velocity==stroke.velocity) {
-                    keep.add(group.id);continue;
+                    continue;
                 }
+                if (i==0) keep.removeString(group.id);
                 note.startTick=stroke.at; note.endTick=stroke.end; note.velocity=stroke.velocity;
                 edits.push_back({i?NoteEdit::duplicate:NoteEdit::change,std::move(note)});
             }

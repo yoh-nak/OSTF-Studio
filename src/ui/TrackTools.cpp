@@ -292,15 +292,12 @@ juce::Result MainComponent::prepareVelocityProposal(const juce::String& owner, S
     std::string bytes;
     if (draft::readVelocityProposal(component, juce::JSON::toString(input, true).toStdString(), bytes) != Steinberg::kResultOk)
         return juce::Result::fail(TRANS("Cannot read velocity proposal. Try a smaller selection."));
-    const auto changes = sdktool::parsePayload(bytes);
+    const auto changes = sdktool::readVelocityChanges(bytes);
     const auto invalid = [] { return juce::Result::fail(TRANS("Invalid velocity proposal.")); };
     if (!changes.isArray()) return invalid();
     VelocityEditProposal staged;
     staged.revision = revision;
     for (const auto& row : *changes.getArray()) {
-        const auto* object = row.getDynamicObject();
-        if (!object || object->getProperties().size() != 3 || !row["noteId"].isString() || !row.hasProperty("before") ||
-            !sdktool::integerIn(row["after"], 1, 127)) return invalid();
         auto it = selected.find(row["noteId"].toString());
         if (it == selected.end()) return invalid();
         auto note = it->second;

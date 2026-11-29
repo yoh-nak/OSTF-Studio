@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-29 — SDK proposal validation in the desktop editor
+
+OSTF Note Split sends its previewed strokes through the assigned tool's existing Studio connection. On Apply, Studio rechecks the selection revision and validates the bounded proposal against the original intervals with the official SDK. The first stroke keeps the source ID, additional strokes inherit the source take, and one Undo restores the score. Omitted notes and empty stroke lists stay in the selection. A malformed or stale proposal leaves the project untouched. Older tool versions and previews over 65,536 UTF-8 bytes use the existing settings transaction.
+
+Studio also runs the SDK's VST3 description negotiation, velocity proposal reader and scale proposal reader in the embedded JUCE JavaScript engine. A rejected operation, a changed before-value or a scale conflict prevents an edit. The SDK's version-specific standalone and package writers remain separate from Studio's 5.2 editor. [Integration and reproducible pin check](third_party/ostf-sdk/README.md)
+
+Reviewed official develop at `6a2a6ab433fd6bdce2c9680786113c8264127a3d`. The pin check matched 22 upstream files and the generated JavaScript module. Regeneration from the pinned TypeScript sources matched the embedded code. Windows x64 Release built the standalone, Studio VST3 and Note Split VST3. All 13 targeted CTests passed, including the external test host, desktop tool edits and Undo, SDK proposal fixtures, and older or oversized Note Split requests. macOS, distribution packages and playback in a commercial DAW remain unverified for this change.
+
 ## 2026-11-29 — Read-only SDK clip and note timeline
 
 The 5.4 and candidate 6.0 standalone and package readers retain the immutable native score overview. From File → Open, choose **Clip and note timeline** to select tracks, focus a clip and inspect pitched or sound-slot notes. The SDK integrates tempo changes to report exact source-frame boundaries at the chosen rate. Returning to the overview retains its extraction actions. The audio device, transport and editable song use their existing paths.

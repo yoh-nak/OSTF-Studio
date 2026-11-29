@@ -6,6 +6,26 @@
 namespace {
 using namespace ostfstudio::tools;
 using S=SplitSettings;
+
+juce::String encodeSplitProposal(const SplitPlan& plan) {
+    juce::String proposal = "[";
+    size_t bytes = 2; // The surrounding array brackets.
+    constexpr size_t smallestStroke = sizeof(R"({"startTick":0,"endTick":1,"velocity":1})") - 1;
+    for (const auto& group : plan.groups) {
+        if (group.strokes.empty()) continue;
+        if (group.strokes.size() > (splitProposalByteLimit - bytes) / smallestStroke) return {};
+        juce::Array<juce::var> strokes;
+        for (const auto& stroke : group.strokes)
+            strokes.add(toolObject({{"startTick", stroke.at}, {"endTick", stroke.end}, {"velocity", stroke.velocity}}));
+        const auto row = juce::JSON::toString(toolObject({{"noteId", group.id}, {"strokes", strokes}}), true);
+        if (bytes > 2) { proposal += ","; ++bytes; }
+        bytes += row.getNumBytesAsUTF8();
+        if (bytes > splitProposalByteLimit) return {};
+        proposal += row;
+    }
+    return proposal + "]";
+}
+
 class Splitter final : public SelectionToolProcessor<splitNotes> {
 public:
     Splitter():SelectionToolProcessor("OSTF Note Split") {}
@@ -31,7 +51,12 @@ public:
         }
         apply.setButtonText(toolText("Split selection","選択ノートを分割"));apply.setComponentID("split-selection");
         apply.onClick=[this]{
-            auto r=send(toolObject({{"action","split"},{"section","selected"},{"stamp",snapshot["stamp"]},{"settings",settings.encode()}}));
+            auto request=toolObject({{"action","split"},{"section","selected"},{"stamp",snapshot["stamp"]},{"settings",settings.encode()}});
+            if (int(snapshot["splitProposalBytes"]) == splitProposalByteLimit) {
+                const auto wire = encodeSplitProposal(plan);
+                if (wire.isNotEmpty()) request.getDynamicObject()->setProperty("proposal",wire);
+            }
+            auto r=send(request);
             refresh();
             if(r.hasProperty("error")) status.setText(r["error"].toString(),juce::dontSendNotification);
         };

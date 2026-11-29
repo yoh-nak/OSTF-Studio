@@ -95,6 +95,8 @@ Choose **Tools → OSTF Note Split** on a MIDI track. Select notes in its piano 
 
 Use **Even** for a fixed count per note. **Bar gradient** cycles between two densities over a given number of bars. **Continuous** varies density over each note, with optional beat or bar alignment. The preview shows up to six source notes. Each bar's width shows its gate and its height shows velocity. **Split selection** applies to every selected note. If chance drops all strokes for a source note, Studio keeps the original. One Studio Undo restores the selection's original performance.
 
+On Apply, the development host checks that the preview still belongs to the selected notes. If the selection changed, refresh the preview before trying again. The first stroke retains the original note ID.
+
 On a sustained guitar or keyboard note, listen to the attack of each subdivision through the track instrument.
 
 ![A three-note selection with a bar-gradient split preview](../images/plugins/ostf-note-split.png)

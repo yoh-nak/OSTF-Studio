@@ -1,0 +1,13 @@
+{
+  "selection": [
+    {"noteId": "n1", "startTick": 320, "endTick": 560},
+    {"noteId": "n2", "startTick": 800, "endTick": 1040}
+  ],
+  "proposal": [
+    {"noteId": "n1", "strokes": [
+      {"startTick": 320, "endTick": 410, "velocity": 72},
+      {"startTick": 440, "endTick": 560, "velocity": 88}
+    ]},
+    {"noteId": "n2", "strokes": []}
+  ]
+}

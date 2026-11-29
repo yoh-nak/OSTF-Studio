@@ -106,6 +106,25 @@
       "upstream": "sdk/cpp/src/unicode15_path_data.inc",
       "path": "third_party/ostf-sdk/src/unicode15_path_data.inc",
       "sha256": "67517d9a686cea9004d862207b05d13ff0506153f7add2c0fd665353a1e3fe20"
+    },
+    {
+      "upstream": "sdk/fixtures/tool-note-split-cases.json",
+      "path": "third_party/ostf-sdk/fixtures/tool-note-split-cases.json",
+      "sha256": "24a1a385fba6914e9b28ac9b049b1e7ce7922c55bfd33a9e219d027f8076b840"
+    }
+  ],
+  "generated": [
+    {
+      "path": "third_party/ostf-sdk/tool-proposals.js",
+      "sha256": "b2896e92285dc43e21fe401c397a2d14fd3be10b566c9e9dc2e754007b6dd614",
+      "sources": [
+        "sdk/typescript/src/errors.ts",
+        "sdk/typescript/src/json.ts",
+        "sdk/typescript/src/tool-note-split.ts",
+        "sdk/typescript/src/tool-negotiation.ts",
+        "sdk/typescript/src/tool-scale.ts",
+        "sdk/typescript/src/tool-velocity-host.ts"
+      ]
     }
   ]
 }

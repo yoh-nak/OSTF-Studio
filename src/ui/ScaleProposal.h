@@ -41,28 +41,7 @@ inline juce::Result makeContext(const juce::var& score, TickRange range, juce::v
     return juce::Result::ok();
 }
 
-inline bool validScale(const juce::var& row) {
-    const auto id = row["id"].toString();
-    const auto& tonic = row["tonic"];
-    const auto step = tonic["step"].toString();
-    const auto* intervals = row["intervals"].getArray();
-    const juce::String alnum = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    if (!row.isObject() || row.getDynamicObject()->getProperties().size() != 5 || !row["id"].isString() ||
-        id.isEmpty() || id.length() > 128 || !alnum.containsChar(id[0]) || !id.containsOnly(alnum + "._:-") ||
-        !tonic.isObject() || tonic.getDynamicObject()->getProperties().size() != 2 || !tonic["step"].isString() ||
-        step.length() != 1 || !step.containsOnly("ABCDEFG") || !sdktool::integerIn(tonic["alter"], -2, 2) ||
-        !intervals || intervals->size() > 12) return false;
-    unsigned mask = 0;
-    for (const auto& value : *intervals) {
-        if (!sdktool::integerIn(value, 0, 11)) return false;
-        const auto bit = 1u << static_cast<int>(value);
-        if (mask & bit) return false;
-        mask |= bit;
-    }
-    return (mask & 1u) != 0;
-}
-
-// Check every addition before allowing the host to commit one edit.
+// Check decoded SDK additions against IDs and spans in the current project.
 inline bool canStage(const juce::var& rows, const juce::var& existing, TickRange range) {
     if (!rows.isArray() || rows.getArray()->isEmpty()) return false;
     std::set<juce::String> ids;
@@ -74,7 +53,7 @@ inline bool canStage(const juce::var& rows, const juce::var& existing, TickRange
     }
     for (const auto& row : *rows.getArray()) {
         TickRange span;
-        if (!validScale(row) || !placement(row, span) || !range.contains(span) || !ids.insert(row["id"].toString()).second ||
+        if (!placement(row, span) || !range.contains(span) || !ids.insert(row["id"].toString()).second ||
             std::any_of(occupied.begin(), occupied.end(), [span](auto other) { return span.intersects(other); })) return false;
         occupied.push_back(span);
     }
@@ -91,7 +70,7 @@ inline juce::Result read(Steinberg::FUnknown& component, const juce::var& score,
     const auto status = sdk::readScaleProposal(component, juce::JSON::toString(context, true).toStdString(), bytes);
     if (status == Steinberg::kResultFalse) return juce::Result::fail(TRANS("No unassigned chord range in this bar."));
     if (status != Steinberg::kResultOk) return juce::Result::fail(TRANS("The scale tool could not read this harmony range."));
-    const auto rows = sdktool::parsePayload(bytes);
+    const auto rows = sdktool::readScaleAdditions(bytes, range);
     if (!canStage(rows, score["harmony"]["scales"], range)) return juce::Result::fail(TRANS("Invalid or conflicting scale proposal."));
     additions = *rows.getArray();
     return juce::Result::ok();

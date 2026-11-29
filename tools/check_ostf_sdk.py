@@ -14,6 +14,10 @@ def main():
     root = Path(__file__).resolve().parents[1]
     pin = json.loads((root / "third_party/ostf-sdk/upstream.json").read_bytes())
     revision = pin["revision"]
+    for generated in pin.get("generated", []):
+        path = root / generated["path"]
+        if hashlib.sha256(path.read_bytes()).hexdigest() != generated["sha256"]:
+            raise SystemExit(f"Generated SDK code differs from the pin: {path}")
     for entry in pin["files"]:
         path = root / entry["path"]
         if hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
@@ -22,12 +26,13 @@ def main():
             blob = subprocess.check_output(["git", "-C", args.upstream, "show", revision + ":" + entry["upstream"]])
             if hashlib.sha256(blob).hexdigest() != entry["sha256"]:
                 raise SystemExit(f"Upstream content differs: {entry['upstream']} at {revision}")
-    print(f"Verified {len(pin['files'])} SDK files at {revision}.")
+    print(f"Verified {len(pin['files'])} upstream files and {len(pin.get('generated', []))} generated SDK files at {revision}.")
     if args.upstream:
         head = subprocess.check_output(["git", "-C", args.upstream, "rev-parse", "HEAD"], text=True).strip()
         print(f"Local upstream checkout HEAD: {head}")
         if head != revision:
             watched = sorted({entry["upstream"] for entry in pin["files"]} |
+                             {source for entry in pin.get("generated", []) for source in entry["sources"]} |
                              {"sdk/cpp/include", "sdk/cpp/src", "sdk/SCOPE.json", "sdk/API_REFERENCE.md",
                               "docs/STUDIO_INTEGRATION.ja.md", "STATUS.json", "registry"})
             changed = subprocess.check_output(

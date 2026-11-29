@@ -23,6 +23,7 @@ struct SplitSettings {
 struct SplitStroke {juce::int64 at,end;int velocity;};
 struct SplitGroup {juce::String id;juce::int64 at,end;std::vector<SplitStroke> strokes;};
 struct SplitPlan {std::vector<SplitGroup> groups;size_t total=0;bool overflow=false;};
+inline constexpr int splitProposalByteLimit = 65536;
 inline double splitEase(double t,int curve,int bias) {
     t=std::clamp(t,0.,1.);
     if (bias>0) t=std::pow(t,1.+.025*bias);

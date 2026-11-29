@@ -10,18 +10,24 @@ Studio builds the C++ reader and VST3 tool interfaces and follows the JUCE strea
 | Extract an embedded WAV | `decodeOstfpManifestJson` lists assets declared as `audio/wav`. Studio resolves the chosen document reference with `readOstfpDeclaredResource` or an unbound asset with `readOstfpEmbeddedAsset`. An unresolved declared reference fails the export and preserves the destination. |
 | Inspect the song structure | The overview displays SDK section names, the initial key and the first key change with its source tick. |
 | Inspect clips, notes and exact frame positions | The timeline uses the retained native track, clip and note projections from the opened score. It calls `ostfElapsedSampleFrames` for the selected event's start and end. The displayed rate is local to the inspector. |
+| Apply a Note Split preview in an editable take | The bundled tool sends the preview's stroke intervals and velocities through its Studio host connection. The host runs the pinned TypeScript SDK's `parseDraftNoteSplits` against its own selected-note intervals in JUCE's embedded JavaScript engine. The accepted strokes use Studio's existing take-aware edit and Undo transaction. |
 | Display the declared score length | The overview uses `ostfElapsedScoreSeconds` over the declared tick span when the tempo map resolves it. |
 | Edit, save and reopen supported older projects | Studio owns its existing schema-pinned readers, writers and undo transactions. The SDK overview does not provide an editable document or a version migration. |
 | Discover OSTF Tools and adjust selected-note velocity | Studio and the devices use the [draft VST3 interface](../ostf-tools-sdk/README.md). The host validates proposals against the current selection before editing. |
+| Negotiate and validate public proposals | The host uses `parseDraftToolDescription` and `negotiateDraftTool` with its supported revision, operation, target and host features. It decodes replies with `parseDraftVelocityChanges` or `parseDraftScaleAdditions`. Studio checks the before-values against the live notes and checks scale placements against the score. |
 | Request a proposal from a scanned VST3 | The browser accepts revision 1 velocity and scale proposals from a JUCE-hostable VST3 class, including classes without the Studio track-tool interface. Targets are selected notes in the editable take and the selected or cursor bar. Studio retains the reviewed changes across the approval dialog. |
 | Scale Editor | The VST3 advertises revision 1 `edit-scale` for `harmony-range`. On the global scale lane, **Suggest scales for this bar…** uses `readScaleProposal`. Studio checks the range, IDs, intervals, occupied spans and source bytes before committing one undoable edit. Replacement, deletion and track-specific directions use the Studio editor. |
-| Playback, metering, hardware and audio DSP | Studio owns the real-time engine. SDK file inspection, JSON and hashing run on the song-loading worker. |
+| Playback, metering, hardware and audio DSP | Studio owns the real-time engine. SDK file inspection and package hashing run on the song-loading worker. Tool negotiation and proposal checks run on the control thread when the tool is connected or an edit is requested. |
 
 ## Remaining integration points
 
 Studio now uses all three published draft VST3 interfaces (discovery, scale and velocity), the native read-only timeline and exact frame conversion. The package inspector extracts scores and WAVs. Additional local asset types need a Studio operation that consumes them.
 
-The TypeScript and Python SDKs also stage and write bounded Note Splitter edits. Their Core writer accepts direct notes in 5.4.0 and selected 6.0 formats. Studio's editable projects currently go up to Core 5.2.0. A desktop connection needs a runtime bridge and a version-compatible path for selection, take references, revision checks and Undo. The pinned native SDK has no corresponding writer. [Upstream transaction APIs at the reviewed revision](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/6a70aa83c953dd85b5a0f7405d660fae1d8d170b/sdk/API_REFERENCE.md)
+Note Splitter proposal validation now runs in the desktop app without installing Node or Python. Revision checks, fresh note IDs, take references and Undo belong to the current Studio transaction. Older tool/host combinations and generated previews beyond the draft's 65,536-byte single-proposal limit use Studio's deterministic settings path. An invalid submitted proposal fails the edit.
+
+The SDK's separate staging API takes host-reserved IDs. Its standalone and package writers target direct notes in Core 5.4.0 and selected 6.0 formats. Studio's editable projects currently go up to Core 5.2.0. A future writer integration needs version-compatible persistence and reference handling. The public C++ VST3 header has no Note Splitter proposal IID. [Upstream transaction APIs at the reviewed revision](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/6a2a6ab433fd6bdce2c9680786113c8264127a3d/sdk/API_REFERENCE.md)
+
+The embedded code contains the pinned SDK's discovery, negotiation, scale, velocity and split functions together with their JSON checks and diagnostics. To reproduce it, use a checkout of the official SDK with its TypeScript 5.9.3 development dependency installed. Run `node tools/generate_sdk_proposals.mjs ../Open-Song-Timeline-Format --check` from Studio. Normal Studio builds use the checked-in output. The shared proposal fixture and the generated code are covered by the pin check.
 
 ## Reviewing a change
 
@@ -33,6 +39,7 @@ The TypeScript and Python SDKs also stage and write bounded Note Splitter edits.
 python tools/check_ostf_sdk.py
 python tools/check_ostf_sdk.py --upstream ../Open-Song-Timeline-Format
 ctest --test-dir <gui-build> -C Release -R "ostf_sdk_pin|ostf_studio_sdk_overview|ostf_studio_52|ostf_studio_demo_gallery" --output-on-failure
+ctest --test-dir <gui-build> -C Release -R "^(ostf_note_split_tests|ostf_sdk_split_contract|ostf_studio_(external_host|track_tools|piano_edits|ostfp_tests|52|sdk_overview|sdk_timeline|startup|open_project|open_score)|ostf_scale_host_resize)$" --output-on-failure
 ```
 
 For the Scale Editor, run the Windows SDK probe that supports `--scale-context` against the built module. This check feeds the official Python host a Core 5.4 score in a score-only OSTFP 1.4 archive, requests two chord placements from the VST3, commits and reopens the archive, then compares the bytes after Undo. The Studio host test `ostf_scale_host_resize` also exercises existing assignments, an editable Studio project and Redo.
