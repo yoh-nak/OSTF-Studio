@@ -4,7 +4,7 @@
 
 公開アルファ3のWindows x64版とApple Silicon版には、単体アプリと58本のVST3が含まれます。スクリーンショットはWindowsで撮影したStudioの実画面です。
 
-ChatGPTに曲のイメージを伝えて、OSTFやMIDIとして取り込む手順を試せます。[画像付きの作曲・変換ガイドと作例](chatgpt-files.ja.md)
+Web版ChatGPTでOSTFを作曲・推敲し、採用した演奏をMIDIに変換できます。[画像付き生成ガイド](chatgpt-files.ja.md) · [コピーして使える作曲・編曲例30選](chatgpt-prompts.ja.md) · [複数トラック入りMIDIの取り込み](chatgpt-files.ja.md#multitrack-midi)
 
 <a name="ostf-in-practice"></a>
 

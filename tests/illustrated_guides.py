@@ -78,6 +78,16 @@ def verify():
         targets = {(home.parent / link).resolve() for link in re.findall(r"\]\(([^)]+)\)", nav)}
         assert targets == set(homepages) - {home}, (home, "language navigation")
 
+    # Placing generated music on existing tracks is release-specific. Both
+    # editions must declare the candidate they describe before packaging.
+    release = f"https://github.com/yoh-nak/OSTF-Studio/releases/tag/v{version}"
+    for lang in ("ja", "en"):
+        guide = (ROOT / "docs/manual" / f"chatgpt-files.{lang}.md").read_text(encoding="utf-8")
+        placement = re.search(r'<a id="apply-to-tracks"></a>\s*## [^\n]+\n(.*?)(?:\n## |\Z)',
+                              guide, re.DOTALL)
+        assert placement and f"]({release})" in placement[1], (
+            lang, "Review the ChatGPT track-placement guide for this release", version)
+
     pages = [*homepages, *GALLERY.glob("*.md"),
              *(ROOT / "docs/manual").glob("*.md")]
     for page in pages:

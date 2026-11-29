@@ -2,6 +2,10 @@
 
 🌐 [<img src="../images/flags/gb.svg" width="28" alt="English" title="English">](../../README.md) · [<img src="../images/flags/jp.svg" width="28" alt="日本語" title="日本語">](../../README.ja.md) · [<img src="../images/flags/es.svg" width="28" alt="Español" title="Español">](es.md) · <img src="../images/flags/fr.svg" width="28" alt="Français" title="Français"> **Français** · [<img src="../images/flags/de.svg" width="28" alt="Deutsch" title="Deutsch">](de.md) · [<img src="../images/flags/br.svg" width="28" alt="Português (Brasil)" title="Português (Brasil)">](pt-BR.md) · [<img src="../images/flags/cn.svg" width="28" alt="简体中文" title="简体中文">](zh-CN.md) · [<img src="../images/flags/kr.svg" width="28" alt="한국어" title="한국어">](ko.md) · [<img src="../images/flags/tw.svg" width="28" alt="繁體中文" title="繁體中文">](zh-TW.md) · [<img src="../images/flags/it.svg" width="28" alt="Italiano" title="Italiano">](it.md) · [<img src="../images/flags/nl.svg" width="28" alt="Nederlands" title="Nederlands">](nl.md) · [<img src="../images/flags/ua.svg" width="28" alt="Українська" title="Українська">](uk.md) · [<img src="../images/flags/tr.svg" width="28" alt="Türkçe" title="Türkçe">](tr.md) · [<img src="../images/flags/id.svg" width="28" alt="Bahasa Indonesia" title="Bahasa Indonesia">](id.md)
 
+## Créer une partition OSTF avec ChatGPT
+
+L’OSTF est né d’une façon de composer en dialoguant avec ChatGPT. Décrivez votre morceau, puis enregistrez la partition au format OSTF depuis votre navigateur. [Guide illustré en anglais](../manual/chatgpt-files.en.md) · [日本語](../manual/chatgpt-files.ja.md)
+
 Arrangez accords, paroles et prises sur une même ligne temporelle. Jouez votre morceau dans OSTF Studio ou ouvrez le logiciel comme instrument VST3 dans votre station audionumérique.
 
 [![Soutenir OSTF Studio](../images/support-development.svg)](https://buymeacoffee.com/yohsukenak) · [Télécharger](#downloads)

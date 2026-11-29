@@ -2,7 +2,7 @@
 
 ## Public Alpha 3 distribution
 
-The supported product builds share source for Windows x64 and macOS arm64. Each combined installer carries the standalone workstation and the 58 catalogue VST3s. Release compilation, automated tests, installation and physical-device checks are tracked separately. [Release verification](RELEASING.md)
+The supported product builds share source for Windows x64 and macOS arm64. Each combined installer carries the standalone workstation and the 58 catalogue VST3s. Release compilation, automated tests, installation and physical-device checks are tracked separately. [Release verification](RELEASING.md) The web ChatGPT guide documents editable OSTF as the composition source, whole-score opening, single-part placement in an existing song and conversion of a chosen performance to SMF. [Track placement](manual/chatgpt-files.en.md#apply-to-tracks)
 
 ## SDK integration
 

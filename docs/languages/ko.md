@@ -2,6 +2,10 @@
 
 🌐 [<img src="../images/flags/gb.svg" width="28" alt="English" title="English">](../../README.md) · [<img src="../images/flags/jp.svg" width="28" alt="日本語" title="日本語">](../../README.ja.md) · [<img src="../images/flags/es.svg" width="28" alt="Español" title="Español">](es.md) · [<img src="../images/flags/fr.svg" width="28" alt="Français" title="Français">](fr.md) · [<img src="../images/flags/de.svg" width="28" alt="Deutsch" title="Deutsch">](de.md) · [<img src="../images/flags/br.svg" width="28" alt="Português (Brasil)" title="Português (Brasil)">](pt-BR.md) · [<img src="../images/flags/cn.svg" width="28" alt="简体中文" title="简体中文">](zh-CN.md) · <img src="../images/flags/kr.svg" width="28" alt="한국어" title="한국어"> **한국어** · [<img src="../images/flags/tw.svg" width="28" alt="繁體中文" title="繁體中文">](zh-TW.md) · [<img src="../images/flags/it.svg" width="28" alt="Italiano" title="Italiano">](it.md) · [<img src="../images/flags/nl.svg" width="28" alt="Nederlands" title="Nederlands">](nl.md) · [<img src="../images/flags/ua.svg" width="28" alt="Українська" title="Українська">](uk.md) · [<img src="../images/flags/tr.svg" width="28" alt="Türkçe" title="Türkçe">](tr.md) · [<img src="../images/flags/id.svg" width="28" alt="Bahasa Indonesia" title="Bahasa Indonesia">](id.md)
 
+## 웹 ChatGPT만으로 OSTF 악보 만들기
+
+OSTF는 ChatGPT와 대화하며 곡을 만드는 데서 시작됐습니다. 브라우저에서 원하는 곡을 설명하고 완성된 악보를 OSTF 파일로 저장할 수 있습니다. [영어 그림 가이드](../manual/chatgpt-files.en.md) · [日本語](../manual/chatgpt-files.ja.md)
+
 코드와 가사, 여러 테이크를 한 타임라인에서 편곡하세요. OSTF Studio를 단독으로 실행하거나 평소 쓰는 DAW에 VST3 악기로 불러올 수 있습니다.
 
 [![OSTF Studio 후원](../images/support-development.svg)](https://buymeacoffee.com/yohsukenak) · [다운로드](#downloads)

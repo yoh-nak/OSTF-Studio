@@ -1,0 +1,899 @@
+{
+  "format": "OSTF",
+  "version": "5.2.0",
+  "ppq": 480,
+  "song": {
+    "title": "Evening Walk - Motif Study"
+  },
+  "timeline": {
+    "duration": 30720,
+    "sections": [
+      {
+        "id": "verse-a",
+        "name": "Verse A",
+        "start": 0,
+        "duration": 15360
+      },
+      {
+        "id": "interlude",
+        "name": "Interlude",
+        "start": 15360,
+        "duration": 15360
+      }
+    ],
+    "meterChanges": [
+      {
+        "at": 0,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ],
+    "tempoChanges": [
+      {
+        "at": 0,
+        "bpm": 96
+      }
+    ]
+  },
+  "harmony": {
+    "chords": [
+      {
+        "id": "chord-1",
+        "start": 0,
+        "duration": 1920,
+        "label": "C",
+        "root": {
+          "step": "C",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-2",
+        "start": 1920,
+        "duration": 1920,
+        "label": "Am",
+        "root": {
+          "step": "A",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          3,
+          7
+        ]
+      },
+      {
+        "id": "chord-3",
+        "start": 3840,
+        "duration": 1920,
+        "label": "F",
+        "root": {
+          "step": "F",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-4",
+        "start": 5760,
+        "duration": 1920,
+        "label": "G",
+        "root": {
+          "step": "G",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-5",
+        "start": 7680,
+        "duration": 1920,
+        "label": "C",
+        "root": {
+          "step": "C",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-6",
+        "start": 9600,
+        "duration": 1920,
+        "label": "Am",
+        "root": {
+          "step": "A",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          3,
+          7
+        ]
+      },
+      {
+        "id": "chord-7",
+        "start": 11520,
+        "duration": 1920,
+        "label": "F",
+        "root": {
+          "step": "F",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-8",
+        "start": 13440,
+        "duration": 1920,
+        "label": "G",
+        "root": {
+          "step": "G",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-9",
+        "start": 15360,
+        "duration": 1920,
+        "label": "C",
+        "root": {
+          "step": "C",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-10",
+        "start": 17280,
+        "duration": 1920,
+        "label": "Am",
+        "root": {
+          "step": "A",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          3,
+          7
+        ]
+      },
+      {
+        "id": "chord-11",
+        "start": 19200,
+        "duration": 1920,
+        "label": "F",
+        "root": {
+          "step": "F",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-12",
+        "start": 21120,
+        "duration": 1920,
+        "label": "G",
+        "root": {
+          "step": "G",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-13",
+        "start": 23040,
+        "duration": 1920,
+        "label": "C",
+        "root": {
+          "step": "C",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-14",
+        "start": 24960,
+        "duration": 1920,
+        "label": "Am",
+        "root": {
+          "step": "A",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          3,
+          7
+        ]
+      },
+      {
+        "id": "chord-15",
+        "start": 26880,
+        "duration": 1920,
+        "label": "F",
+        "root": {
+          "step": "F",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-16",
+        "start": 28800,
+        "duration": 1920,
+        "label": "G",
+        "root": {
+          "step": "G",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      }
+    ],
+    "scales": []
+  },
+  "tracks": [
+    {
+      "id": "melody",
+      "name": "Melody",
+      "trackType": "melodic",
+      "midi": {
+        "mode": "singleChannel",
+        "channel": 1
+      },
+      "clips": [
+        {
+          "id": "melody-clip",
+          "start": 0,
+          "duration": 15360,
+          "notes": [
+            {
+              "id": "melody-1",
+              "start": 0,
+              "duration": 480,
+              "velocity": 84,
+              "pitch": 64
+            },
+            {
+              "id": "melody-2",
+              "start": 480,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 67
+            },
+            {
+              "id": "melody-3",
+              "start": 960,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 72
+            },
+            {
+              "id": "melody-4",
+              "start": 1440,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 71
+            },
+            {
+              "id": "melody-5",
+              "start": 1920,
+              "duration": 480,
+              "velocity": 84,
+              "pitch": 69
+            },
+            {
+              "id": "melody-6",
+              "start": 2400,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 67
+            },
+            {
+              "id": "melody-7",
+              "start": 2880,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 64
+            },
+            {
+              "id": "melody-8",
+              "start": 3360,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 60
+            },
+            {
+              "id": "melody-9",
+              "start": 4080,
+              "duration": 240,
+              "velocity": 79,
+              "pitch": 69
+            },
+            {
+              "id": "melody-10",
+              "start": 4320,
+              "duration": 240,
+              "velocity": 84,
+              "pitch": 72
+            },
+            {
+              "id": "melody-11",
+              "start": 4560,
+              "duration": 720,
+              "velocity": 90,
+              "pitch": 69
+            },
+            {
+              "id": "melody-12",
+              "start": 5280,
+              "duration": 480,
+              "velocity": 73,
+              "pitch": 67
+            },
+            {
+              "id": "melody-13",
+              "start": 5760,
+              "duration": 480,
+              "velocity": 83,
+              "pitch": 67
+            },
+            {
+              "id": "melody-14",
+              "start": 6240,
+              "duration": 240,
+              "velocity": 75,
+              "pitch": 71
+            },
+            {
+              "id": "melody-15",
+              "start": 6480,
+              "duration": 240,
+              "velocity": 79,
+              "pitch": 74
+            },
+            {
+              "id": "melody-16",
+              "start": 6720,
+              "duration": 720,
+              "velocity": 86,
+              "pitch": 71
+            },
+            {
+              "id": "melody-17",
+              "start": 7680,
+              "duration": 480,
+              "velocity": 84,
+              "pitch": 67
+            },
+            {
+              "id": "melody-18",
+              "start": 8160,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 64
+            },
+            {
+              "id": "melody-19",
+              "start": 8640,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 62
+            },
+            {
+              "id": "melody-20",
+              "start": 9120,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 60
+            },
+            {
+              "id": "melody-21",
+              "start": 9600,
+              "duration": 480,
+              "velocity": 84,
+              "pitch": 64
+            },
+            {
+              "id": "melody-22",
+              "start": 10080,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 69
+            },
+            {
+              "id": "melody-23",
+              "start": 10560,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 72
+            },
+            {
+              "id": "melody-24",
+              "start": 11040,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 69
+            },
+            {
+              "id": "melody-25",
+              "start": 11760,
+              "duration": 240,
+              "velocity": 79,
+              "pitch": 65
+            },
+            {
+              "id": "melody-26",
+              "start": 12000,
+              "duration": 240,
+              "velocity": 84,
+              "pitch": 69
+            },
+            {
+              "id": "melody-27",
+              "start": 12240,
+              "duration": 720,
+              "velocity": 90,
+              "pitch": 67
+            },
+            {
+              "id": "melody-28",
+              "start": 12960,
+              "duration": 480,
+              "velocity": 73,
+              "pitch": 65
+            },
+            {
+              "id": "melody-29",
+              "start": 13440,
+              "duration": 960,
+              "velocity": 82,
+              "pitch": 71
+            },
+            {
+              "id": "melody-30",
+              "start": 14400,
+              "duration": 960,
+              "velocity": 72,
+              "pitch": 67
+            }
+          ],
+          "midiEvents": [
+            {
+              "id": "melody-program",
+              "type": "programChange",
+              "start": 0,
+              "channel": 1,
+              "program": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bass",
+      "name": "Bass",
+      "trackType": "melodic",
+      "midi": {
+        "mode": "singleChannel",
+        "channel": 2
+      },
+      "clips": [
+        {
+          "id": "bass-clip",
+          "start": 0,
+          "duration": 30720,
+          "notes": [
+            {
+              "id": "bass-1",
+              "start": 0,
+              "duration": 1920,
+              "velocity": 72,
+              "pitch": 48
+            },
+            {
+              "id": "bass-2",
+              "start": 1920,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 45
+            },
+            {
+              "id": "bass-3",
+              "start": 3840,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 41
+            },
+            {
+              "id": "bass-4",
+              "start": 5760,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 43
+            },
+            {
+              "id": "bass-5",
+              "start": 7680,
+              "duration": 1920,
+              "velocity": 72,
+              "pitch": 48
+            },
+            {
+              "id": "bass-6",
+              "start": 9600,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 45
+            },
+            {
+              "id": "bass-7",
+              "start": 11520,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 41
+            },
+            {
+              "id": "bass-8",
+              "start": 13440,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 43
+            },
+            {
+              "id": "bass-9",
+              "start": 15360,
+              "duration": 1920,
+              "velocity": 72,
+              "pitch": 48
+            },
+            {
+              "id": "bass-10",
+              "start": 17280,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 45
+            },
+            {
+              "id": "bass-11",
+              "start": 19200,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 41
+            },
+            {
+              "id": "bass-12",
+              "start": 21120,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 43
+            },
+            {
+              "id": "bass-13",
+              "start": 23040,
+              "duration": 1920,
+              "velocity": 72,
+              "pitch": 48
+            },
+            {
+              "id": "bass-14",
+              "start": 24960,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 45
+            },
+            {
+              "id": "bass-15",
+              "start": 26880,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 41
+            },
+            {
+              "id": "bass-16",
+              "start": 28800,
+              "duration": 1920,
+              "velocity": 67,
+              "pitch": 43
+            }
+          ],
+          "midiEvents": [
+            {
+              "id": "bass-program",
+              "type": "programChange",
+              "start": 0,
+              "channel": 2,
+              "program": 33
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guitar",
+      "name": "Solo Guitar",
+      "trackType": "melodic",
+      "midi": {
+        "mode": "singleChannel",
+        "channel": 3
+      },
+      "clips": [
+        {
+          "id": "guitar-clip",
+          "start": 15360,
+          "duration": 15360,
+          "notes": [
+            {
+              "id": "guitar-1",
+              "start": 240,
+              "duration": 240,
+              "velocity": 79,
+              "pitch": 64
+            },
+            {
+              "id": "guitar-2",
+              "start": 480,
+              "duration": 240,
+              "velocity": 84,
+              "pitch": 67
+            },
+            {
+              "id": "guitar-3",
+              "start": 720,
+              "duration": 720,
+              "velocity": 90,
+              "pitch": 64
+            },
+            {
+              "id": "guitar-4",
+              "start": 1440,
+              "duration": 480,
+              "velocity": 73,
+              "pitch": 62
+            },
+            {
+              "id": "guitar-5",
+              "start": 1920,
+              "duration": 480,
+              "velocity": 83,
+              "pitch": 64
+            },
+            {
+              "id": "guitar-6",
+              "start": 2400,
+              "duration": 240,
+              "velocity": 75,
+              "pitch": 69
+            },
+            {
+              "id": "guitar-7",
+              "start": 2640,
+              "duration": 240,
+              "velocity": 79,
+              "pitch": 72
+            },
+            {
+              "id": "guitar-8",
+              "start": 2880,
+              "duration": 720,
+              "velocity": 86,
+              "pitch": 69
+            },
+            {
+              "id": "guitar-9",
+              "start": 3840,
+              "duration": 720,
+              "velocity": 83,
+              "pitch": 69
+            },
+            {
+              "id": "guitar-10",
+              "start": 4800,
+              "duration": 480,
+              "velocity": 77,
+              "pitch": 65
+            },
+            {
+              "id": "guitar-11",
+              "start": 5280,
+              "duration": 480,
+              "velocity": 72,
+              "pitch": 64
+            },
+            {
+              "id": "guitar-12",
+              "start": 5760,
+              "duration": 480,
+              "velocity": 82,
+              "pitch": 67
+            },
+            {
+              "id": "guitar-13",
+              "start": 6240,
+              "duration": 240,
+              "velocity": 74,
+              "pitch": 69
+            },
+            {
+              "id": "guitar-14",
+              "start": 6480,
+              "duration": 720,
+              "velocity": 86,
+              "pitch": 71
+            },
+            {
+              "id": "guitar-15",
+              "start": 7920,
+              "duration": 240,
+              "velocity": 85,
+              "pitch": 67
+            },
+            {
+              "id": "guitar-16",
+              "start": 8160,
+              "duration": 240,
+              "velocity": 90,
+              "pitch": 72
+            },
+            {
+              "id": "guitar-17",
+              "start": 8400,
+              "duration": 720,
+              "velocity": 99,
+              "pitch": 76
+            },
+            {
+              "id": "guitar-18",
+              "start": 9120,
+              "duration": 480,
+              "velocity": 85,
+              "pitch": 74
+            },
+            {
+              "id": "guitar-19",
+              "start": 9600,
+              "duration": 480,
+              "velocity": 85,
+              "pitch": 72
+            },
+            {
+              "id": "guitar-20",
+              "start": 10080,
+              "duration": 240,
+              "velocity": 78,
+              "pitch": 69
+            },
+            {
+              "id": "guitar-21",
+              "start": 10320,
+              "duration": 240,
+              "velocity": 83,
+              "pitch": 72
+            },
+            {
+              "id": "guitar-22",
+              "start": 10560,
+              "duration": 720,
+              "velocity": 94,
+              "pitch": 76
+            },
+            {
+              "id": "guitar-23",
+              "start": 11520,
+              "duration": 480,
+              "velocity": 86,
+              "pitch": 72
+            },
+            {
+              "id": "guitar-24",
+              "start": 12000,
+              "duration": 480,
+              "velocity": 80,
+              "pitch": 69
+            },
+            {
+              "id": "guitar-25",
+              "start": 12480,
+              "duration": 480,
+              "velocity": 77,
+              "pitch": 67
+            },
+            {
+              "id": "guitar-26",
+              "start": 12960,
+              "duration": 480,
+              "velocity": 75,
+              "pitch": 65
+            },
+            {
+              "id": "guitar-27",
+              "start": 13440,
+              "duration": 480,
+              "velocity": 82,
+              "pitch": 69
+            },
+            {
+              "id": "guitar-28",
+              "start": 13920,
+              "duration": 480,
+              "velocity": 79,
+              "pitch": 71
+            },
+            {
+              "id": "guitar-29",
+              "start": 14400,
+              "duration": 960,
+              "velocity": 77,
+              "pitch": 67
+            }
+          ],
+          "midiEvents": [
+            {
+              "id": "guitar-program",
+              "type": "programChange",
+              "start": 0,
+              "channel": 3,
+              "program": 29
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "soundSlots": [],
+  "lyrics": {
+    "documents": [],
+    "phrases": [],
+    "units": [],
+    "alignments": []
+  },
+  "resources": []
+}

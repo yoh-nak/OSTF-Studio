@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="324" height="46" viewBox="0 0 324 46" role="img" aria-label="ChatGPTでOSTFを作る画像マニュアル">
+  <rect x=".5" y=".5" width="323" height="45" rx="8" fill="#105a50" stroke="#65ccb4"/>
+  <g transform="translate(11 11)" fill="none" stroke="#ddfff6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 2h17a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 5v-5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/>
+    <path d="M7 7h9M7 11h6"/>
+  </g>
+  <text x="43" y="29" fill="#fff" font-family="system-ui, Segoe UI, Meiryo, sans-serif" font-size="16" font-weight="650">ChatGPTでOSTFを作る画像マニュアル</text>
+</svg>

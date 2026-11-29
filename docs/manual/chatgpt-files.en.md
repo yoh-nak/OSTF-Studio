@@ -1,10 +1,10 @@
-# Music prompts for ChatGPT on the web — generate OSTF and MIDI
+# Compose in ChatGPT on the web — create OSTF first, then convert its performance to MIDI
 
-[日本語](chatgpt-files.ja.md) · [Studio user manual](en.md)
+[日本語](chatgpt-files.ja.md) · [30 composition and arrangement prompts](chatgpt-prompts.en.md) · [Studio user manual](en.md)
 
-Open a **new chat in your browser**, then paste the prompt for the file you want. Open Studio once you have downloaded the song. [Open ChatGPT on the web](https://chatgpt.com/)
+Ask for “four bars that feel like an evening walk,” and ChatGPT can write an OSTF score with chords, a melody and a bass line. OSTF began with this way of composing in conversation.
 
-Ask ChatGPT for a four-bar evening walk and take the result into Studio as a score with editable chords and notes. All you need for the transfer is the file you download from the conversation.
+**Open a new chat in your browser and paste the complete prompt below.** Once you save the `.ostf` file from the reply, you have the score. To keep composing, try “change just the last bar” in the same conversation. [Open ChatGPT on the web](https://chatgpt.com/)
 
 To try the result first, open either example on GitHub and choose **Download raw file**. Both contain the same four bars at 96 BPM. The OSTF also carries the composer's chord symbols. [Evening Walk score](../../examples/chatgpt/evening-walk.ostf) · [Matching MIDI performance](../../examples/chatgpt/evening-walk.mid)
 
@@ -33,18 +33,27 @@ return the complete JSON in one code block so I can save it locally.
 
 Download the file from the reply. If you received text, copy the contents of the code block into a plain-text editor and save as UTF-8 with the extension `.ostf`. In Windows Notepad, choose **All files** to keep it from adding `.txt`. File and data-analysis tools vary by model, plan and workspace. [OpenAI’s guide to data analysis in ChatGPT](https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt)
 
-## 2. Generate a MIDI file in ChatGPT
+## 2. Convert the finished OSTF score to MIDI
+
+Keep composing and revising in OSTF. To turn a vocal phrase into an instrumental break, try the [verse-to-guitar-solo prompt and worked score](chatgpt-prompts.en.md#motif). Once you choose a version, name that **finished score** in the same chat. In a new chat, attach the file or paste its full JSON.
 
 ```text
-Create a four-bar melody and bass in 4/4 at 96 BPM over C, Am, F and G.
-Use Python or another file tool to write and attach evening-walk.mid.
-Use SMF format 1 at 480 PPQ. Write tempo and meter to the conductor track.
-Use separate named tracks Melody and Bass on channels 1 and 2. Sustain the bass
-root for each bar. End the last note at tick 7680. Read back the binary file
-and check the tempo, track names, note-ons and matching note-offs.
+Use the finished evening-walk.ostf as input. Convert its stored performance to evening-walk.mid.
+Read the score's PPQ, tempo and meter. Write SMF format 1 with a conductor track and a named
+track for each part. Add clip starts to note offsets. Preserve channel, pitch, absolute onset,
+end tick and velocity for every note, and copy the program changes present in the file.
+Ask which take to use if the performance is ambiguous. Read the MIDI binary back, compare
+each note with the input OSTF, list any differences and information omitted such as chord
+labels, and attach the actual .mid file.
 ```
 
-## 3. Open the downloaded files in OSTF Studio
+The four-bar example has 16 melody notes, four bass notes and a final note-off at tick 7680. For the 16-bar solo, change the input to `motif-study-solo.ostf`. Keep the OSTF for the next arrangement so the recipient can work with the chord progression and song form.
+
+<a id="apply-to-tracks"></a>
+
+## 3. Listen in Studio or apply a part to an existing song
+
+These instructions cover [Public Alpha 3 (`v1.0.0-public-alpha.3`)](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3). The screenshots show the Windows development build. Choose the route for opening a whole score or adding one performance to the song you already have open.
 
 ### Open the OSTF score
 
@@ -54,19 +63,45 @@ and check the tempo, track names, note-ons and matching note-offs.
 
 ![Evening Walk opened as OSTF in Studio, showing the chord progression and two parts](../images/chatgpt/evening-walk-ostf.png)
 
-### Import the MIDI performance
+### Add only the guitar solo to an existing song
 
-1. Download the `.mid`. In Studio choose **File → Import and transcription**.
-2. Leave **Local analysis** selected. Use **Import audio, MIDI, PDF or MusicXML** in the upper right to select the file.
+1. Download the [score before the solo](../../examples/chatgpt/motif-study.ostf) and the [score with the solo](../../examples/chatgpt/motif-study-solo.ostf). Open the first file in Studio. In **Arrangement**, stop playback and return the cursor to bar 1, beat 1.
+2. From Explorer or Finder, drag the second **file itself** onto the **Solo Guitar track name** in the open song. This destination has space for the notes. Dropping on the header uses the cursor position. Dropping on the timeline uses the horizontal drop position.
+3. From **Choose a source track**, select **3  Solo Guitar**. A single-track file places its one part directly. If Studio offers a chord review, keep the destination song’s progression for this exercise.
+4. Listen from the interlude. The worked source includes eight bars of lead-in. With both scores still at 96 BPM, the first guitar note, E4, enters **an eighth after the downbeat of bar 9**. The last G4 begins on **beat three of bar 16**. Check Melody and Bass alongside the solo and save under a new name.
+
+Align this worked file to the song start. A short excerpt trimmed to start at bar 9 belongs at the interlude downbeat instead. If the destination already has notes, an empty compatible track lets you compare the two parts without doubling them. [Song-aligned and excerpt export prompts](chatgpt-prompts.en.md#midi)
+
+<a id="multitrack-midi"></a>
+
+### Import a multitrack MIDI file
+
+Try the [three-part MIDI with Melody, Bass and Solo Guitar](../../examples/chatgpt/motif-study-solo.mid). Choose the action for the result you want.
+
+| Goal | Action | Result |
+|---|---|---|
+| Add one part to the current song | Drop the `.mid` onto a compatible track in Arrangement. Under **Choose a source track**, select one part from the file. | Places that part on the destination. A single-part file skips the chooser. |
+| Distribute several parts within the current song | Read the file once in **File → Import and transcription**. Drag individual result rows. | Choose an existing or new track for each part. |
+| Open all parts as a separate song | In the import window choose **Open score here as a new unsaved song → Open score**. | Creates separate tracks for the imported parts and switches the current window to the new song. |
+
+**To distribute parts in the current song**
+
+1. Save the current song, stop recording and show **Arrangement**. Choose **File → Import and transcription**, leave **Local analysis** selected, and use **Import audio, MIDI, PDF or MusicXML** at the upper right to select the `.mid`.
 
 ![Studio import window with the file picker at upper right, analysis method at left and the open button below](../images/chatgpt/midi-import-window.png)
 
-3. Review the resulting parts. Choose **Open score here as a new unsaved song → Open score**. This switches the current window to the imported song, so save your previous work first.
-4. Check note positions, lengths and velocities. **File → Save as OSTF…** writes the imported performance as an editable score. The example MIDI contains the two performances. The original four chord labels are stored in the OSTF example.
+2. The analysis lists the parts. For example, drag the **Bass** row onto the desired bar of an existing bass track. To use the track header, set the playback cursor first. Use the same origin for parts that should line up.
+3. To give the guitar a new track, drag the **Solo Guitar** row onto **Drop to add a new track**, which appears at the bottom of Arrangement during the drag. Repeat for the parts you want and assign instruments as needed. The button for opening a new song performs the third action in the table.
+
+![Placement diagram. The Bass row goes to an existing track and the Solo Guitar row to a new track. Opening a new song loads all three parts together.](../images/chatgpt/midi-part-placement.svg)
+
+Local analysis reads SMF format 0 or 1 with PPQ timing. If a source track uses multiple MIDI channels, each channel becomes a part. A conductor track containing only tempo and meter does not create a performance track.
+
+**Opening the whole performance.** The screenshot below shows the two-part `evening-walk.mid` opened as a new song. Check note positions, lengths and velocities. **File → Save as OSTF…** writes the imported performance as an editable score. The original four chord symbols are in the OSTF example.
 
 ![The matching MIDI performance after opening the import result as a new song in Studio](../images/chatgpt/evening-walk-midi.png)
 
-## 4. Prompts for conversion and revision
+## 4. Start a new arrangement from an existing MIDI file
 
 **MIDI → OSTF.** Supply your MIDI and the OSTF example or its JSON in a conversation with file processing available.
 
@@ -80,20 +115,4 @@ pedal or other events you could not map. Read back the output and compare note
 counts and final tick per part. Attach the resulting file.
 ```
 
-**OSTF → MIDI.** Use this to send a performance to another DAW.
-
-```text
-Convert this OSTF to a playable arrangement.mid, SMF format 1, with a conductor
-track for tempo and meter and a named track per part. Add clip starts when
-computing absolute note ticks. Preserve channel, pitch, duration and velocity.
-Ask which take to play if there are alternatives and the choice is unclear.
-Explain how you handled chord symbols, lyrics, takes and instrument settings.
-Read the MIDI back, compare note counts and final ticks with the chosen source
-performance, and attach the file with a short list of omissions.
-```
-
-To perform the export directly in Studio, choose **File → Save as MIDI (SMF) → Format 1 - separate tracks**. Keep the OSTF alongside the MIDI for future chord and take edits.
-
-**Revise a phrase.** “Work on a copy. Change only the melody in bars 3–4. Keep Bass, chords, tempo and bars 1–2. List the changed pitches and durations by bar, then save under a new name.”
-
-**Repair a file.** “Compare this OSTF and Studio’s error message. Identify the first invalid field, preserve the music and return a corrected copy.” For a MIDI format or time-base error, request **SMF 0 or 1 with PPQ timing**. When a part differs, include the bar and channel that you compared.
+Choose a passage to develop next. [30 prompts for motif development, collaboration, dynamics and conversion](chatgpt-prompts.en.md)

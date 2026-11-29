@@ -4,7 +4,7 @@
 
 Public Alpha 3 includes the standalone application and 58 VST3s for Windows x64 and Apple silicon. The screenshots show Studio running on Windows.
 
-Start from a description in ChatGPT, then bring the result into Studio as OSTF or MIDI. [Illustrated file guide, prompts and examples](chatgpt-files.en.md)
+Compose and revise your OSTF in ChatGPT on the web, then convert the chosen performance to MIDI. [Illustrated guide](chatgpt-files.en.md) · [30 prompts to copy](chatgpt-prompts.en.md) · [Import a multitrack MIDI file](chatgpt-files.en.md#multitrack-midi)
 
 <a name="ostf-in-practice"></a>
 

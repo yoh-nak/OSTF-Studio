@@ -2,9 +2,15 @@
 
 🌐 <img src="docs/images/flags/gb.svg" width="28" alt="English" title="English"> **English** · [<img src="docs/images/flags/jp.svg" width="28" alt="日本語" title="日本語">](README.ja.md) · [<img src="docs/images/flags/es.svg" width="28" alt="Español" title="Español">](docs/languages/es.md) · [<img src="docs/images/flags/fr.svg" width="28" alt="Français" title="Français">](docs/languages/fr.md) · [<img src="docs/images/flags/de.svg" width="28" alt="Deutsch" title="Deutsch">](docs/languages/de.md) · [<img src="docs/images/flags/br.svg" width="28" alt="Português (Brasil)" title="Português (Brasil)">](docs/languages/pt-BR.md) · [<img src="docs/images/flags/cn.svg" width="28" alt="简体中文" title="简体中文">](docs/languages/zh-CN.md) · [<img src="docs/images/flags/kr.svg" width="28" alt="한국어" title="한국어">](docs/languages/ko.md) · [<img src="docs/images/flags/tw.svg" width="28" alt="繁體中文" title="繁體中文">](docs/languages/zh-TW.md) · [<img src="docs/images/flags/it.svg" width="28" alt="Italiano" title="Italiano">](docs/languages/it.md) · [<img src="docs/images/flags/nl.svg" width="28" alt="Nederlands" title="Nederlands">](docs/languages/nl.md) · [<img src="docs/images/flags/ua.svg" width="28" alt="Українська" title="Українська">](docs/languages/uk.md) · [<img src="docs/images/flags/tr.svg" width="28" alt="Türkçe" title="Türkçe">](docs/languages/tr.md) · [<img src="docs/images/flags/id.svg" width="28" alt="Bahasa Indonesia" title="Bahasa Indonesia">](docs/languages/id.md)
 
-Arrange chords, lyrics and takes on one musical timeline. Play the song in standalone Studio or load the workstation as a VST3 instrument in your usual DAW. [Explore what a shared OSTF score makes possible.](docs/manual/en.md#ostf-in-practice)
+## Create an OSTF score with just ChatGPT
 
-**Compose in ChatGPT, then open the score in Studio.** Try a four-bar prompt, download the matching OSTF and MIDI examples, and follow the illustrated import steps. [ChatGPT file guide](docs/manual/chatgpt-files.en.md)
+OSTF grew out of a way of composing in conversation with ChatGPT. Describe a piece of music, ask for the chords, melody and bass, then save the result as an `.ostf` score. You can do this entirely in the web version of ChatGPT. You can then ask ChatGPT to turn that same score into a playable MIDI file.
+
+[![Open the illustrated OSTF prompt guide](docs/images/navigation/chatgpt-guide-en.svg)](docs/manual/chatgpt-files.en.md) · [日本語の生成マニュアル](docs/manual/chatgpt-files.ja.md) · [30 prompts for composing and arranging](docs/manual/chatgpt-prompts.en.md)
+
+## Play and edit the score in OSTF Studio
+
+Studio was built to share this way of making music. If you want to hear the score or edit it on a timeline, open it in Studio. It runs standalone or as a VST3 instrument in your usual DAW. [Explore what a shared OSTF score makes possible.](docs/manual/en.md#ostf-in-practice)
 
 [![Download](docs/images/navigation/download-en.svg)](#downloads) [![User manual](docs/images/navigation/manual-en.svg)](docs/manual/en.md) [![Plug-in guide](docs/images/navigation/plugins-en.svg)](docs/plugins/en.md) [![Support OSTF Studio on Buy Me a Coffee](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
 
