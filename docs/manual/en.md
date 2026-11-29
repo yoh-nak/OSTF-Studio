@@ -54,6 +54,19 @@ This workflow requires Python 3.11 or later. A standalone score copy contains th
 
 For a fixed 5.4 score or OSTFP 1.4 project, the same report also lists the public SDK's candidate migration blockers. A package finding can include both the member path and the field inside it. This check is read-only.
 
+<a id="sdk-file-exchange"></a>
+
+### Exchange individual project files
+
+In the development build, use **File → Open** with a self-contained OSTFP 1.4 project. Choose **Project exchange…** in the overview. If prompted, select a Python 3.11 or later executable.
+
+1. The sender chooses **Save inventory…** and shares the JSON file. It contains the project manifest, member names, sizes and hashes. The WAV itself is sent in a later step.
+2. The recipient opens that JSON in Studio, picks a member and chooses **Save range request…**. The start is zero-based. For a file larger than 1 MiB, saving a request fills in the start and size of the next range. Keep each request and send a copy to the sender. Studio supports members up to 64 MiB.
+3. In the original project's exchange window, the sender selects the member, chooses **Answer request…** and opens the request. Review the member, offset and byte count in the Save dialog, then share the resulting reply.
+4. To **Recover member…**, select the same member in the inventory, then select its original requests and their replies together. They may be in any order. Studio offers to save the recovered file once the ranges cover it and its length and SHA-256 match the inventory.
+
+Each person chooses how to deliver the files. Projects with unresolved external dependencies cannot publish a full inventory here.
+
 <a id="sdk-project-history"></a>
 
 **Recover an earlier project.** Open a candidate OSTFP 2.0 project and choose **Project history…**. Each entry shows its ID, package version and size. Select an entry and choose **Restore a copy…** to recover the exact stored ZIP, including its score, mixer and embedded assets. **Migration source** identifies the project from before the format migration. Recovery supports stored OSTFP 1.4, 2.0 draft 1 and 2.0 candidate projects.

@@ -323,6 +323,85 @@ def project_history(folder, source, limits, request):
     (folder / "report.json").write_text(json.dumps(identity.as_dict()), encoding="utf-8")
 
 
+def project_exchange(folder, original, packaged, limits, options):
+    from uuid import uuid4
+    from ostf_sdk import (ArtifactIdentity, ByteSequence, assemble_efficient_blob, inspect_bound_inventory,
+                          inspect_efficient_blob_request, make_full_project_inventory, read_blob_range,
+                          restore_efficient_blob_chunk)
+
+    record_limit, chunk_limit, message_limit = 4 << 20, 1 << 20, 2 << 20
+    project = None
+    if packaged:
+        closed = make_full_project_inventory(original.copy_bytes(), limits, 1 << 20, record_limit)
+        project, inventory = closed.project, closed.inventory
+    else:
+        inventory = inspect_bound_inventory(original.copy_bytes(), record_limit, 1 << 20)
+    action = options["action"]
+    report = {"project": inventory.project_id, "kind": inventory.kind}
+    if action == "inventory":
+        report["members"] = [{"path": row.path, **ArtifactIdentity(row.sha256, row.byte_length).as_dict()}
+                             for row in inventory.members]
+        output = inventory.original
+    else:
+        member = next((row for row in inventory.members if row.path == options["member"]), None)
+        if member is None or member.byte_length > limits.max_archive_bytes:
+            raise ValueError("Choose a listed member within the transfer limit.")
+        identity = ArtifactIdentity(member.sha256, member.byte_length)
+        def message(index):
+            path = folder / f"message-{index}"
+            if path.stat().st_size > message_limit:
+                raise ValueError("Exchange message exceeds the byte limit.")
+            return path.read_bytes()
+
+        if action == "request":
+            wire = {"protocol": "OSTF-Efficient-Exchange", "protocolVersion": "1.0.0",
+                    "messageId": "req-" + uuid4().hex, "operation": "blobRequest",
+                    "payload": {"blob": identity.as_dict(), "offset": options["offset"], "byteLength": options["length"]}}
+            raw = json.dumps(wire, separators=(",", ":")).encode()
+            inspected = inspect_efficient_blob_request(raw, message_limit, chunk_limit)
+            report.update(offset=inspected.offset, length=inspected.byte_length)
+            output = inspected.original
+        elif action == "reply" and project is not None and options["messageCount"] == 1:
+            raw = message(0)
+            def resolve(request):
+                if request.blob == identity:
+                    report.update(offset=request.offset, length=request.byte_length)
+                    return project.read_member(member.path)
+                return None
+            output = read_blob_range(raw, "reply-" + uuid4().hex, resolve, max_blob_bytes=limits.max_archive_bytes,
+                                     max_chunk_bytes=chunk_limit, max_message_bytes=message_limit)
+        elif action == "recover":
+            count = options["messageCount"]
+            if not 2 <= count <= 256 or count % 2:
+                raise ValueError("Select the original requests and their matching replies.")
+            requests, replies = {}, {}
+            for i in range(count):
+                raw = message(i)
+                envelope = json.loads(raw)
+                if envelope["operation"] == "blobRequest":
+                    request = inspect_efficient_blob_request(raw, message_limit, chunk_limit)
+                    if request.blob != identity or request.message_id in requests:
+                        raise ValueError("Mismatched member or duplicate request.")
+                    requests[request.message_id] = raw
+                elif envelope["operation"] == "blobChunk" and isinstance(envelope.get("inReplyTo"), str):
+                    key = envelope["inReplyTo"]
+                    if key in replies:
+                        raise ValueError("Duplicate reply.")
+                    replies[key] = raw
+                else:
+                    raise ValueError("Expected a request or a correlated blob reply.")
+            if requests.keys() != replies.keys():
+                raise ValueError("Each request requires its matching reply.")
+            chunks = [restore_efficient_blob_chunk(raw, replies[key], message_limit, chunk_limit)
+                      for key, raw in requests.items()]
+            output = assemble_efficient_blob(identity, chunks, limits.max_archive_bytes, 128)
+        else:
+            raise ValueError("This operation requires the source project or matching messages.")
+    report["output"] = output.identify().as_dict()
+    (folder / "output").write_bytes(output.copy_bytes())
+    (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
+
+
 def main():
     folder = Path(__file__).resolve().parent
     if sys.version_info < (3, 11):
@@ -341,6 +420,9 @@ def main():
     packaged = request["package"]
     budget = limits.max_archive_bytes if packaged else 4 << 20
     original = ByteSequence.capture((folder / "input").read_bytes(), budget)
+    if request.get("operation") == "project-exchange":
+        project_exchange(folder, original, packaged, limits, request)
+        return
     if request.get("operation") == "expand-lite" and not packaged:
         from ostf_sdk import convert_lite_to_core
         core = convert_lite_to_core(original.copy_bytes(), budget, 4 << 20, 100000)

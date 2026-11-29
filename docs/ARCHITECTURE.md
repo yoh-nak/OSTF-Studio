@@ -8,6 +8,8 @@ The supported product builds share source for Windows x64 and macOS arm64. Each 
 
 ## SDK integration
 
+Efficient Exchange uses the public fixed-profile SDK on a background job. A closed OSTFP 1.4 snapshot supplies its BoundInventory and immutable project members. A received inventory supplies expected identities only. When answering a blob request, the resolver exposes the one member the user selected in that snapshot. The recipient pairs original requests and replies by message ID, checks each range and assembles the complete member through the SDK. The native boundary checks the resulting identity before offering an atomic save. Requests and replies are user-delivered files. Peer discovery, authentication and live delivery remain open.
+
 Candidate project history operates on the immutable OSTFP 2.0 bytes held by the overview. Studio lists the public SDK's validated history entries and passes the selected index back to that same snapshot. The worker chooses the reader for the recorded package version and verifies the recovered SHA-256 and byte length against the history record. The workstation checks the worker output identity and replaces the chosen destination atomically. Adding a restore point uses the SDK checkpoint writer. Embedded evidence requires the explicit reissue action. A checkpoint captures persisted state before any pending overview edits.
 
 Tick-level mixer inspection uses the finite visit's mapped source position when evaluating Production automation. Routing gates and warnings come from the visit result. Earlier MIDI events are available for diagnosis. Sending still uses only the resolved setup at the start of the run. The worker and the read-only UI operate outside the audio callback.

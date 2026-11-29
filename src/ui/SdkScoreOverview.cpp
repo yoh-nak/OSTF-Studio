@@ -1,4 +1,5 @@
 #include "ui/SdkScoreOverview.h"
+#include "ui/SdkExchange.h"
 #include "ui/SdkLite.h"
 #include "ui/SdkProjectHistory.h"
 #include "ui/OstfpPreview.h"
@@ -327,12 +328,12 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
     return inspection;
 }
 
-static juce::Result writeExtractedFile(const juce::File& destination, std::span<const std::uint8_t> bytes) {
-    if (bytes.empty()) return juce::Result::fail(TRANS("Could not write the extracted file."));
+static juce::Result writeExtractedFile(const juce::File& destination, std::span<const std::uint8_t> bytes, bool allowEmpty = false) {
+    if (bytes.empty() && !allowEmpty) return juce::Result::fail(TRANS("Could not write the extracted file."));
     juce::TemporaryFile temporary(destination);
     {
         juce::FileOutputStream output(temporary.getFile());
-        if (!output.openedOk() || !output.write(bytes.data(), bytes.size())) return juce::Result::fail(TRANS("Could not write the extracted file."));
+        if (!output.openedOk() || (!bytes.empty() && !output.write(bytes.data(), bytes.size()))) return juce::Result::fail(TRANS("Could not write the extracted file."));
         output.flush();
         if (output.getStatus().failed()) return output.getStatus();
     }
@@ -407,7 +408,7 @@ function editScoreTitle(text, version, title, budget, keepTitle) {
 }
 
 static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce::File& python,
-        const juce::var& request, AnalysisWorkspace& workspace) {
+        const juce::var& request, AnalysisWorkspace& workspace, const juce::Array<juce::File>& messages = {}) {
     const auto needPython = TRANS("Select Python 3.11 or later in Settings > SDK writer Python.");
     if (!python.existsAsFile()) return juce::Result::fail(needPython);
     const auto& dir = workspace.dir;
@@ -419,6 +420,18 @@ static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce
     if (ec) return juce::Result::fail(TRANS("Could not prepare the SDK writer."));
 #endif
     const auto input = dir.getChildFile("input");
+    if (messages.size() > 256) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    juce::int64 total = 0;
+    for (int i = 0; i < messages.size(); ++i) {
+        juce::FileInputStream stream(messages.getReference(i));
+        const auto size = stream.getTotalLength();
+        if (!stream.openedOk() || size <= 0) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+        if (size > 2 * mib || (total += size) > 128 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+        juce::MemoryBlock raw;
+        if (stream.readIntoMemoryBlock(raw, size_t(size)) != size_t(size) || !stream.isExhausted()
+            || !dir.getChildFile("message-" + juce::String(i)).replaceWithData(raw.getData(), raw.getSize()))
+            return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    }
     const auto script = dir.getChildFile("writer.py");
     if (!input.replaceWithData(bytes.data(), bytes.size())
         || !dir.getChildFile("sdk.zip").replaceWithData(WriterSdkData::writersdk_zip, WriterSdkData::writersdk_zipSize)
@@ -443,6 +456,47 @@ static juce::Result runSdkWorker(const SdkScoreInspection& inspected, const juce
         bool packaged, const juce::var& request, AnalysisWorkspace& workspace) {
     if (packaged) return runSdkWorker(inspected.package->original.copyBytes(), python, request, workspace);
     return runSdkWorker(inspected.scoreBytes, python, request, workspace);
+}
+
+juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::MemoryBlock& inventory,
+        const juce::File& python, juce::String action, juce::String member, int offset, int length,
+        const juce::Array<juce::File>& messages, SdkExchangeFile& result) {
+    if (project && (!project->package || isSdkCandidateScore(*project))) return juce::Result::fail("SDK.UNSUPPORTED_VERSION");
+    if (!project && inventory.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "project-exchange");
+    request->setProperty("package", project != nullptr);
+    request->setProperty("action", action);
+    request->setProperty("member", member);
+    request->setProperty("offset", offset);
+    request->setProperty("length", length);
+    request->setProperty("messageCount", messages.size());
+    const juce::var command(request.release());
+    AnalysisWorkspace workspace;
+    const auto run = project ? runSdkWorker(project->package->original.copyBytes(), python, command, workspace, messages)
+        : runSdkWorker({static_cast<const std::uint8_t*>(inventory.getData()), inventory.getSize()}, python, command, workspace, messages);
+    if (run.failed()) return run;
+    SdkExchangeFile verified;
+    verified.report = juce::JSON::parse(workspace.dir.getChildFile("report.json"));
+    const auto identity = verified.report["output"];
+    const auto output = workspace.dir.getChildFile("output");
+    const auto size = output.getSize();
+    if (!output.existsAsFile() || size > 64 * mib || !identity.hasProperty("byteLength") || size != juce::int64(identity["byteLength"]))
+        return juce::Result::fail("SDK.IDENTITY_MISMATCH");
+    if (size > 0 && (!output.loadFileAsData(verified.bytes) || verified.bytes.getSize() != size_t(size)))
+        return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    if (juce::SHA256(verified.bytes).toHexString() != identity["sha256"].toString())
+        return juce::Result::fail("SDK.IDENTITY_MISMATCH");
+    result = std::move(verified);
+    return juce::Result::ok();
+}
+
+juce::Result saveSdkExchange(const SdkExchangeFile& prepared, const juce::File& destination,
+        const juce::File& source, const juce::Array<juce::File>& messages) {
+    if (auto check = checkSdkCopyDestination(destination, source); check.failed()) return check;
+    for (const auto& message : messages)
+        if (auto check = checkSdkCopyDestination(destination, message); check.failed()) return check;
+    return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(prepared.bytes.getData()), prepared.bytes.getSize()}, true);
 }
 
 static juce::Result readLiteOutput(const juce::File& folder, juce::MemoryBlock& bytes) {

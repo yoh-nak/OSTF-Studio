@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — File-based project member exchange
+
+Branch `codex/sdk-musical-context` pins official SDK `develop` at `e8bdac6a23dacd24a3d69f3239cb1fd234d1f3d7`. The new Python binding supplies `make_full_project_inventory` and `read_blob_range`. The reader, tools header, licenses and reproducible Python bundle are tracked by the pin manifest. The reviewed package profile is fixed OSTFP 1.4 / Core 5.4, with the Efficient Exchange 1.0 wire example in `reference/ostf-5.4.0/examples/08-efficient-exchange.json`. This change adds no score or container fields.
+
+In **File → Open**, open `tests/fixtures/sdk/04-portable-dsp.ostfp` and choose **Project exchange… → Save inventory…**. Open the saved JSON to request one member. To answer, select the same member in the original project's exchange window and open its request. To recover, select the request and reply JSON files together in the recipient window. The recipient needs only the inventory and messages. SHA-256 and size are checked independently before save. Python 3.11+ is required.
+
+Run `tests/sdk_exchange.py <ostf_studio_ostfp_tests>` with Python 3.11+. The native bridge regression checks every inventory path, exact recovery of the sample's 96,044-byte WAV in two ranges, wrong-member refusals, gaps, mismatched IDs, repeated requests, changed bytes and destination aliases. An optional second argument, the standalone Studio executable, checks opening valid and damaged inventories in the application. Run `tools/check_ostf_sdk.py --upstream <official-checkout>` for fixture and source pins.
+
+Windows x64 standalone and VST3 builds succeeded. The native exchange regression passed, including empty assets, and the standalone application's File → Open accepted valid inventories and rejected altered ones. The SDK writer, project history and visit MIDI regressions passed, along with nine targeted CTests covering the core, language, timeline, transport, SDK contract and external VST3 host. The reproducibility check matched all 24 pinned files and three generated outputs.
+
+Authenticated peer delivery, candidate 2.0 transfer inventory authoring, automatic MIDI state recovery at an arbitrary transport tick and full native editing/undo for 5.4/6.0 remain separate work. macOS builds, distribution packages and physical-device checks were not run for this change.
+
 ## 2026-11-30 — SDK project history and mixer inspection during a visit
 
 At the reviewed upstream revision, **Document to extract** uses `read_ostfp_document_bytes` to recover original companions of fixed and candidate packages, including unknown namespaced DSP data. The fixed Production report reads `stored_renderers.alternatives` for the declared graph/asset relationship, its basis and the actual count of saved region references. The CC0 `05-dsp-fallback.ostfp` example exercises that distinction in the SDK writer regression.

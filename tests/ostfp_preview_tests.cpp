@@ -4,6 +4,7 @@
 #include "ui/OstfpPreview.h"
 #include "ui/SdkScoreOverview.h"
 #include "ui/SdkLite.h"
+#include "ui/SdkExchange.h"
 #include "ui/SdkProjectHistory.h"
 #include "ui/SdkEntryMidi.h"
 #include "ostf/ostfp_stored_zip.hpp"
@@ -1607,6 +1608,27 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     return 0;
 }
 int main(int argc, char** argv) {
+    if (argc >= 9 && std::string_view(argv[1]) == "--sdk-exchange") {
+        const juce::File source(argv[2]), python(argv[3]), destination(argv[5]);
+        try {
+            ostfstudio::SdkScoreInspection project;
+            juce::MemoryBlock inventory;
+            const bool packaged = source.hasFileExtension("ostfp");
+            if (packaged) {
+                juce::FileInputStream input(source);
+                project = ostfstudio::inspectSdkPackage(input);
+            } else if (!source.loadFileAsData(inventory)) return 2;
+            juce::Array<juce::File> files;
+            for (int i = 9; i < argc; ++i) files.add(juce::File(argv[i]));
+            ostfstudio::SdkExchangeFile result;
+            auto status = ostfstudio::prepareSdkExchange(packaged ? &project : nullptr, inventory, python,
+                argv[4], argv[6], std::stoi(argv[7]), std::stoi(argv[8]), files, result);
+            if (status.wasOk()) status = ostfstudio::saveSdkExchange(result, destination, source, files);
+            if (status.wasOk()) return 0;
+            std::cerr << status.getErrorMessage();
+        } catch (const std::exception& e) { std::cerr << e.what(); }
+        return 1;
+    }
     if (argc == 6 && std::string_view(argv[1]) == "--sdk-document") {
         const juce::File source(argv[2]);
         try {
