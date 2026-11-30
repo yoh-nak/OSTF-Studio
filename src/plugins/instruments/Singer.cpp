@@ -67,6 +67,7 @@ class SyllableVoice {
         else gain = targetGain;
         if (!connected) phase = 0;
         released = false; noteAge = 0; releaseFrames = 0;
+        expressionOffset = p.elapsedAtSeekMs * .001;
         articulate(p, sr, bank, connected);
         if (!connected) for (auto& res : resonators) res.y1 = res.y2 = 0;
     }
@@ -180,7 +181,17 @@ class SyllableVoice {
         if (phone.onset == closure) return 0;
         const double strength = deliveryDepth * phone.intensity / 127.0;
         double cents = 0;
-        if (phone.delivery == vibrato) cents = vibratoCents(held,strength);
+        if (phone.delivery == vibrato) {
+            double gate = 1.;
+            if (phone.vibratoEndMs > 0) {
+                const double ms = (held + expressionOffset) * 1000.;
+                // Ease into and out of a partial gesture without retriggering the vowel.
+                const double edge = std::min(ms - phone.vibratoStartMs, phone.vibratoEndMs - ms);
+                const double t = std::clamp(edge / 20., 0., 1.);
+                gate = t*t*(3.-2.*t);
+            }
+            cents = vibratoCents(held + expressionOffset, strength * gate);
+        }
         if (phone.delivery == scoop) cents = scoopCents(held,strength);
         if (phone.delivery == fall) cents = fallCents(time, phone.durationMs * .001, strength);
         const double sustain = std::clamp((held - .15) / .28, 0., 1.);
@@ -421,6 +432,7 @@ class SyllableVoice {
     double releaseLevel{};
     unsigned noise = 1397;
     uint64_t age = 0, noteAge = 0;
+    double expressionOffset = 0.;
     bool released = false, nasal = false, stop = false, voiced = false, fricative = false, vowelSample = false;
 };
 // Connect the waveform at phone boundaries without rendering a second pitched source.
@@ -746,7 +758,11 @@ public:
                         phone.durationMs = std::clamp(juce::roundToInt((s.end - s.start) * 1000 / (step * rate)), 1, 16383);
                         if (s.continuesNote && lastIndex >= 0 && lastIndex + 1 == active)
                             voices[0].articulate(phone, rate, activeBank());
-                        else voices[0].start(1, s.key, s.velocity / 127.f, phone, rate, activeBank());
+                        else {
+                            if (s.noteStart >= 0. && beat > s.noteStart && step > 0.)
+                                phone.elapsedAtSeekMs = juce::roundToInt(std::clamp((beat-s.noteStart)*1000./(step*rate), 0., 2097151.));
+                            voices[0].start(1, s.key, s.velocity / 127.f, phone, rate, activeBank());
+                        }
                     } else
                         voices[0].stopNote();
                     lastIndex = active;
@@ -791,6 +807,18 @@ public:
             return;
         }
         std::array<std::bitset<128>,16> starting{};
+        const auto handleEvent = [&](auto it) {
+            const auto event = *it;
+            auto next = it;
+            // A 14-byte legacy fallback immediately precedes its extended
+            // form. Render the articulation once, including inside one note.
+            if (event.numBytes == 16 && event.data[0] == 0xf0 && event.data[1] == 0x7d
+                && event.data[2] == 'O' && event.data[3] == 'S' && event.data[4] == 'V' && ++next != last) {
+                const auto ext = *next;
+                if ((ext.numBytes == 22 || ext.numBytes == 25) && std::equal(event.data,event.data+15,ext.data)) return;
+            }
+            handle(event.getMessage());
+        };
         auto firstOn = last;
         for (auto it = first; it != last; ++it) {
             const auto m = *it;
@@ -800,11 +828,11 @@ public:
                 if (firstOn == last) firstOn = it;
             } else if (status != 0x80 && status != 0x90 && m.data[0] != 0xf0 && status != 0xe0
                        && !(status == 0xb0 && m.numBytes >= 3 && m.data[1] == 11)) {
-                for (auto ordered = first; ordered != last; ++ordered) handle((*ordered).getMessage());
+                for (auto ordered = first; ordered != last; ++ordered) handleEvent(ordered);
                 return;
             }
         }
-        for (auto it = first; it != firstOn; ++it) handle((*it).getMessage());
+        for (auto it = first; it != firstOn; ++it) handleEvent(it);
         auto releaseFirst = [&](juce::MidiMessageMetadata m) {
             if (m.numBytes < 3) return false;
             const auto status = m.data[0] & 0xf0;
@@ -815,7 +843,7 @@ public:
         for (auto it = firstOn; it != last; ++it)
             if (releaseFirst(*it)) handle((*it).getMessage());
         for (auto it = firstOn; it != last; ++it)
-            if (!releaseFirst(*it)) handle((*it).getMessage());
+            if (!releaseFirst(*it)) handleEvent(it);
     }
     void handle(const juce::MidiMessage& m) {
         const auto* bytes = m.isSysEx() ? m.getSysExData() : nullptr;
@@ -828,7 +856,12 @@ public:
             Phone phone{p[6], p[7]};
             if (m.getSysExDataSize() >= 11) { phone.glide = p[8]; phone.delivery = p[9]; phone.intensity = p[10]; }
             if (m.getSysExDataSize() >= 12) phone.english = p[11];
-            if (m.getSysExDataSize() == 14) phone.durationMs = p[12] + 128 * p[13];
+            if (m.getSysExDataSize() >= 14) phone.durationMs = p[12] + 128 * p[13];
+            if (m.getSysExDataSize() >= 20) {
+                phone.vibratoStartMs = p[14] + (p[15] << 7) + (p[16] << 14);
+                phone.vibratoEndMs = p[17] + (p[18] << 7) + (p[19] << 14);
+            }
+            if (m.getSysExDataSize() == 23) phone.elapsedAtSeekMs = p[20] + (p[21] << 7) + (p[22] << 14);
             articulation[p[4]][p[5]] = phone;
             for (auto& v : voices)
                 if (v.channel == p[4] + 1 && v.key == p[5] && !v.endingOn(v.channel))
@@ -844,6 +877,7 @@ public:
             if (target == voices.end()) target = voices.begin();
             target->start(m.getChannel(), m.getNoteNumber(), m.getFloatVelocity(),
                           articulation[m.getChannel() - 1][m.getNoteNumber()], rate, activeBank());
+            articulation[m.getChannel() - 1][m.getNoteNumber()].elapsedAtSeekMs = 0;
         } else if (m.isPitchWheel()) {
             bend[m.getChannel() - 1] = std::exp2((m.getPitchWheelValue() - 8192) / (8192.0 * 6));
         } else if (m.isController() && m.getControllerNumber() == 11) {

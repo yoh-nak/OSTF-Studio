@@ -39,7 +39,7 @@ PreviewTransport::~PreviewTransport() { stop(); }
 namespace {
 // Reconstruct the state immediately before the first sample of the new block.
 // Events on that sample are still delivered normally from the timeline.
-juce::MidiBuffer midiAtSeek(const juce::MidiBuffer& timeline, int sample) {
+juce::MidiBuffer midiAtSeek(const juce::MidiBuffer& timeline, int sample, double sampleRate) {
     std::map<std::pair<int,int>,juce::MidiMessage> phones;
     std::array<int, 16> programs;
     programs.fill(-1);
@@ -48,6 +48,7 @@ juce::MidiBuffer midiAtSeek(const juce::MidiBuffer& timeline, int sample) {
     for (auto& bank : pendingBank) bank.fill(-1);
     std::array<std::map<int, juce::MidiMessage>, 16> controls;
     std::array<std::array<juce::uint8, 128>, 16> sounding{};
+    std::array<std::array<int, 128>, 16> attacks{};
     for (auto event : timeline) {
         if (event.samplePosition > sample) break;
         const auto msg = event.getMessage();
@@ -73,6 +74,7 @@ juce::MidiBuffer midiAtSeek(const juce::MidiBuffer& timeline, int sample) {
         if (msg.isNoteOff() || msg.isNoteOn()) {
             auto& velocity = sounding[channel][msg.getNoteNumber()];
             velocity = msg.isNoteOn() && event.samplePosition < sample ? msg.getVelocity() : 0;
+            if (velocity) attacks[channel][msg.getNoteNumber()] = event.samplePosition;
         }
     }
     juce::MidiBuffer result;
@@ -91,7 +93,15 @@ juce::MidiBuffer midiAtSeek(const juce::MidiBuffer& timeline, int sample) {
             result.addEvent(juce::MidiMessage::programChange(ch + 1, programs[ch]), 0);
         }
         if (pendingBank[ch] != selectedBank[ch]) sendBank(pendingBank[ch]);
-        for (const auto& [key, msg] : phones) if (key.first == ch && sounding[ch][key.second]) result.addEvent(msg,0);
+        for (const auto& [key, msg] : phones) if (key.first == ch && sounding[ch][key.second]) {
+            juce::uint8 data[23]{};
+            std::copy_n(msg.getSysExData(), std::min(20, msg.getSysExDataSize()), data);
+            const auto ms = juce::roundToInt(std::clamp(1000.*(sample-attacks[ch][key.second])/sampleRate, 0., 2097151.));
+            data[20] = juce::uint8(ms & 127);
+            data[21] = juce::uint8((ms >> 7) & 127);
+            data[22] = juce::uint8(ms >> 14);
+            ostfstudio::singing::addSingerPhone(result, juce::MidiMessage::createSysExMessage(data, 23), 0);
+        }
         for (int pitch = 0; pitch < 128; ++pitch)
             if (const auto velocity = sounding[ch][pitch])
                 result.addEvent(juce::MidiMessage::noteOn(ch + 1, pitch, velocity), 0);
@@ -162,7 +172,7 @@ juce::Result PreviewTransport::start(juce::AudioDeviceManager &devices, const os
         makeMidiTimelines(project, tracks, 0, patches, true);
         const auto dest = tracks[*inputTrack].outputTrack.value_or(*inputTrack);
         if (dest < instruments_.size()) {
-            auto chased = midiAtSeek(patches[dest], int(sample_.load()) + 1);
+            auto chased = midiAtSeek(patches[dest], int(sample_.load()) + 1,sampleRate_);
             for (auto event : chased) {
                 const auto m = event.getMessage();
                 if (m.isProgramChange() || m.isControllerOfType(0) || m.isControllerOfType(32))
@@ -362,6 +372,7 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
     const auto& noteClock = renderClock ? *renderClock : clock_;
     std::optional<ostfstudio::singing::Lyrics> lyrics;
     ostfstudio::singing::AuthoredOnsets authored;
+    ostfstudio::singing::VibratoRanges vibratoRanges;
     juce::var singerScore;
     int noteCount = 0;
     std::array<bool, maxTracks> sharedHosts{};
@@ -423,7 +434,7 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
         if (tracks[outputTrack].instrument && tracks[outputTrack].instrument->getName() == "OSTF Formant Singer") {
             if (!lyrics) {
                 singerScore = juce::JSON::parse(project.sourceScore.toString());
-                lyrics = ostfstudio::singing::lyricsFor(singerScore);
+                lyrics = ostfstudio::singing::lyricsFor(singerScore, &vibratoRanges);
                 authored = ostfstudio::singing::readAuthoredOnsets(singerScore);
             }
             std::vector<ostfstudio::singing::VoiceInterval> occupied;
@@ -461,7 +472,7 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
                     const auto start = noteClock.secondsAt(n.startTick);
                     const auto duration = noteClock.secondsAt(n.endTick) - start;
                     const auto [phones, edges] = ostfstudio::singing::noteArticulation(entry->second, n.id,
-                        n.startTick, n.endTick, noteClock, authored);
+                        n.startTick, n.endTick, noteClock, authored, vibratoRanges);
                     const auto pickup = pickups.find(n.id);
                     for (size_t p = 0; p < phones.size(); ++p) {
                         auto phone = phones[p];
@@ -475,7 +486,7 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
                             midi->addEvent(juce::MidiMessage::noteOff(setup.midiChannel, key), beat - 1);
                             phone.onset = ostfstudio::singing::vowelOnly;
                         }
-                        midi->addEvent(ostfstudio::singing::phoneMessage(setup.midiChannel, key, phone,
+                        ostfstudio::singing::addSingerPhone(*midi, ostfstudio::singing::phoneMessage(setup.midiChannel, key, phone,
                                        duration * (edges[p+1] - edges[p])),
                                        juce::roundToInt((start + edges[p] * duration) * sampleRate_));
                     }
@@ -510,13 +521,13 @@ juce::Result PreviewTransport::updateLoopNotes(const ostfstudio::OstfpPreview& p
     Timelines next, chase;
     if (auto result = makeMidiTimelines(project, playbackRoutes_, playbackShift_, next, false, auditions); result.failed()) return result;
     for (std::size_t i = 0; i < instruments_.size(); ++i)
-        if (!next[i].isEmpty() || instruments_[i].instance) chase[i] = midiAtSeek(next[i],loopSamples_.getStart());
+        if (!next[i].isEmpty() || instruments_[i].instance) chase[i] = midiAtSeek(next[i],loopSamples_.getStart(),sampleRate_);
     std::vector<Timelines> starts(liveBoundaries_.size()), ends(liveBoundaries_.size());
     for (size_t s=0;s<liveBoundaries_.size();++s) {
         for (size_t t=0;t<std::min(playbackRoutes_.size(),instruments_.size());++t) {
             if (!playbackRoutes_[t].instrument && !playbackRoutes_[t].external) continue;
-            starts[s][t]=midiAtSeek(next[t],liveBoundaries_[s].samples.getStart());
-            ends[s][t]=midiAtSeek(next[t],liveBoundaries_[s].samples.getEnd());
+            starts[s][t]=midiAtSeek(next[t],liveBoundaries_[s].samples.getStart(),sampleRate_);
+            ends[s][t]=midiAtSeek(next[t],liveBoundaries_[s].samples.getEnd(),sampleRate_);
         }
     }
     std::vector<Cue> choices;
@@ -587,8 +598,8 @@ juce::Result PreviewTransport::extendLiveSong(const ostfstudio::OstfpPreview& pr
                      juce::roundToInt(nextClock->secondsAt(end) * sampleRate_)};
         for (size_t t=0; t<playbackRoutes_.size() && t<instruments_.size(); ++t) {
             if (!playbackRoutes_[t].instrument && !playbackRoutes_[t].external) continue;
-            starts[i][t] = midiAtSeek(next[t],b.samples.getStart());
-            ends[i][t] = midiAtSeek(next[t],b.samples.getEnd());
+            starts[i][t] = midiAtSeek(next[t],b.samples.getStart(),sampleRate_);
+            ends[i][t] = midiAtSeek(next[t],b.samples.getEnd(),sampleRate_);
         }
     }
     std::array<std::vector<ostfstudio::AudioRegionPlayback>,maxTracks> regions;
@@ -635,7 +646,7 @@ juce::Result PreviewTransport::setLiveSections(const std::vector<LiveSection>& s
         boundary.remaining=section.repeats;
         auto& chase=starts.emplace_back();
         for (size_t i=0;i<instruments_.size();++i) if (!instruments_[i].timeline.isEmpty())
-            chase[i]=midiAtSeek(instruments_[i].timeline,boundary.samples.getStart());
+            chase[i]=midiAtSeek(instruments_[i].timeline,boundary.samples.getStart(),sampleRate_);
     }
     const auto install=[&] {
         liveBoundaries_.swap(prepared); liveStarts_.swap(starts);
@@ -669,7 +680,7 @@ juce::Result PreviewTransport::prepareCueEvents(PreparedCue& prepared,const ostf
     prepared.events=std::make_unique<Timelines>(); prepared.chase=std::make_unique<Timelines>();
     for(size_t t=0;t<all.size();++t) if(!all[t].isEmpty()) {
         (*prepared.events)[t].addEvents(all[t],range.getStart(),range.getLength(),0);
-        (*prepared.chase)[t]=midiAtSeek(all[t],range.getStart());
+        (*prepared.chase)[t]=midiAtSeek(all[t],range.getStart(),sampleRate_);
     }
     return juce::Result::ok();
 }
@@ -834,7 +845,7 @@ void PreviewTransport::setLoop(juce::Range<juce::int64> ticks) {
         samples = {juce::roundToInt(clock_.secondsAt(std::max<juce::int64>(0,ticks.getStart())) * sampleRate_),
                    juce::roundToInt(clock_.secondsAt(std::min(scoreTicks_,ticks.getEnd())) * sampleRate_)};
         for (size_t i = 0; i < instruments_.size(); ++i) if (!instruments_[i].timeline.isEmpty() || instruments_[i].instance)
-            chase[i] = midiAtSeek(instruments_[i].timeline, samples.getStart());
+            chase[i] = midiAtSeek(instruments_[i].timeline, samples.getStart(),sampleRate_);
     }
     auto apply = [&] {
         loopSamples_ = samples; loopRestart_ = false;
@@ -852,7 +863,7 @@ void PreviewTransport::seekToTick(juce::int64 tick) {
     std::array<juce::MidiBuffer, maxTracks> events;
     for (std::size_t i = 0; i < instruments_.size(); ++i)
         if (!instruments_[i].timeline.isEmpty() || instruments_[i].instance)
-            events[i] = midiAtSeek(instruments_[i].timeline, static_cast<int>(sample));
+            events[i] = midiAtSeek(instruments_[i].timeline, static_cast<int>(sample),sampleRate_);
 
     // Timelines are immutable during playback. Only the handover and processor
     // reset need to exclude the device callback.

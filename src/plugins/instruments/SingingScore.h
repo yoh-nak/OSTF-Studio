@@ -49,7 +49,8 @@ inline void appendMelisma(Lyrics& lyrics, const std::vector<Phone>& phones,
         if (i+1==notes.size()) dest.insert(dest.end(),tail,phones.end());
     }
 }
-inline Lyrics lyricsFor(const juce::var& score) {
+using VibratoRanges = std::map<juce::String, std::pair<juce::int64, juce::int64>>;
+inline Lyrics lyricsFor(const juce::var& score, VibratoRanges* vibratoRanges = nullptr) {
     Lyrics lyrics;
     Lyrics readings;
     LyricStarts unitStarts;
@@ -153,6 +154,14 @@ inline Lyrics lyricsFor(const juce::var& score) {
                     const auto delivery = kind == "vibrato" ? vibrato : kind == "scoop" ? scoop
                         : kind == "fall" ? fall : kind == "accent" ? attackAccent : plain;
                     if (id.isEmpty() || delivery == plain) continue;
+                    if (vibratoRanges) {
+                        vibratoRanges->erase(id);
+                        const juce::int64 base = clip["start"], offset = tech["start"], length = tech["duration"];
+                        constexpr auto limit = std::numeric_limits<juce::int64>::max();
+                        if (delivery == vibrato && base >= 0 && tech.hasProperty("start") && length > 0
+                            && offset <= limit - base && base + offset <= limit - length)
+                            vibratoRanges->emplace(id, std::pair{base + offset, base + offset + length});
+                    }
                     auto& phones = lyrics[id];
                     if (phones.empty()) phones.push_back({});
                     for (auto& phone : phones) {
@@ -201,23 +210,33 @@ inline juce::MidiMessage phoneMessage(int ch, int key, Phone phone, double durat
     const juce::uint8 data[]{0x7d, 'O', 'S', 'V', juce::uint8(ch - 1), juce::uint8(key),
         juce::uint8(phone.vowel), juce::uint8(phone.onset), juce::uint8(phone.glide),
         juce::uint8(phone.delivery), juce::uint8(phone.intensity), juce::uint8(phone.english),
-        juce::uint8(ms & 127), juce::uint8(ms >> 7)};
-    return juce::MidiMessage::createSysExMessage(data, ms ? 14 : phone.english ? 12 : 11);
+        juce::uint8(ms & 127), juce::uint8(ms >> 7),
+        juce::uint8(phone.vibratoStartMs & 127), juce::uint8((phone.vibratoStartMs >> 7) & 127), juce::uint8(phone.vibratoStartMs >> 14),
+        juce::uint8(phone.vibratoEndMs & 127), juce::uint8((phone.vibratoEndMs >> 7) & 127), juce::uint8(phone.vibratoEndMs >> 14)};
+    return juce::MidiMessage::createSysExMessage(data, phone.vibratoEndMs ? 20 : ms ? 14 : phone.english ? 12 : 11);
 }
 inline bool isPhone(const juce::MidiMessage& m) {
     if (!m.isSysEx()) return false;
     const int size = m.getSysExDataSize();
-    if (size != 8 && size != 11 && size != 12 && size != 14) return false;
+    if (size != 8 && size != 11 && size != 12 && size != 14 && size != 20 && size != 23) return false;
     const auto* p = m.getSysExData();
     return p[0] == 0x7d && p[1] == 'O' && p[2] == 'S' && p[3] == 'V' && p[4] < 16 && p[5] < 128 && p[6] < 5
-        && (size < 12 || (size == 14 && p[11] == 0) || ((p[11] & 63) >= 1 && (p[11] & 63) <= 39))
+        && (size < 12 || (size >= 14 && p[11] == 0) || ((p[11] & 63) >= 1 && (p[11] & 63) <= 39))
         && (size == 8 ? p[7] < 4 : p[7] < onsetCount && p[8] <= 2 && p[9] <= attackAccent && p[10] <= 127);
+}
+
+// Older installed Singers receive the original articulation at the same sample.
+inline void addSingerPhone(juce::MidiBuffer& midi, const juce::MidiMessage& message, int sample) {
+    if (message.getSysExDataSize() >= 20)
+        midi.addEvent(juce::MidiMessage::createSysExMessage(message.getSysExData(), 14), sample);
+    midi.addEvent(message, sample);
 }
 struct Syllable {
     double start, end;
     int key, velocity;
     Phone phone;
     bool continuesNote = false;
+    double noteStart = -1.; // Beats, for chasing the expression clock on transport jumps.
 };
 struct BreathEvent {
     juce::int64 start, end; // absolute score ticks
@@ -343,10 +362,24 @@ struct NoteArticulation {
     std::vector<double> edges;
 };
 
-inline NoteArticulation noteArticulation(const std::vector<Phone>& phones, const juce::String& id,
+inline NoteArticulation noteArticulation(std::vector<Phone> phones, const juce::String& id,
                                          juce::int64 start, juce::int64 end, const TempoMap& clock,
-                                         const AuthoredOnsets& authored) {
+                                         const AuthoredOnsets& authored, const VibratoRanges& vibratoRanges) {
     const double first = clock.secondsAt(start), seconds = clock.secondsAt(end) - first;
+    if (const auto range = vibratoRanges.find(id); range != vibratoRanges.end()) {
+        const auto [begin, finish] = range->second;
+        if (begin > start || finish < end) {
+            const auto ms = [&](juce::int64 tick) {
+                const double offset = clock.secondsAt(std::clamp(tick, start, end)) - first;
+                return juce::roundToInt(std::clamp(offset * 1000., 0., 2097151.));
+            };
+            const int from = ms(begin), to = ms(finish);
+            for (auto& phone : phones) if (phone.delivery == vibrato) {
+                if (to <= from) phone.delivery = plain;
+                else { phone.vibratoStartMs = from; phone.vibratoEndMs = to; }
+            }
+        }
+    }
     const auto it = authored.find(id);
     if (phones.size() == 1 && it != authored.end() && it->second.ticks > 0
         && it->second.ticks < end - start && seconds > 0.) {
@@ -358,7 +391,8 @@ inline NoteArticulation noteArticulation(const std::vector<Phone>& phones, const
             return {{consonant, vowel}, {0., split, 1.}};
         }
     }
-    return {phones, articulationPositions(phones, seconds)};
+    auto edges = articulationPositions(phones, seconds);
+    return {std::move(phones), std::move(edges)};
 }
 
 template <typename IncludePerformance>
@@ -406,7 +440,8 @@ inline std::vector<Part> readParts(const juce::var& song) {
     std::vector<Part> parts;
     if (song["format"] != "OSTF" || !(ppq > 0))
         return parts;
-    const auto lyrics = lyricsFor(song);
+    VibratoRanges vibratoRanges;
+    const auto lyrics = lyricsFor(song, &vibratoRanges);
     const auto authored = readAuthoredOnsets(song);
     const auto& tempos = items(song["timeline"]["tempoChanges"]);
     TempoMap clock(ppq);
@@ -451,13 +486,13 @@ inline std::vector<Part> readParts(const juce::var& song) {
                     part.syllables.push_back({first, last, key, vel, {}});
                     continue;
                 }
-                const auto [phones, edges] = noteArticulation(entry->second, id, start, end, clock, authored);
+                const auto [phones, edges] = noteArticulation(entry->second, id, start, end, clock, authored, vibratoRanges);
                 if (!phones.empty()) firstSyllables.emplace_back(part.syllables.size(), id);
                 const auto startSeconds = clock.secondsAt(start), seconds = clock.secondsAt(end) - startSeconds;
                 double from = first;
                 for (size_t i = 0; i < phones.size(); ++i) {
                     const double to = i + 1 == phones.size() ? last : clock.tickAt(startSeconds + seconds * edges[i + 1]) / ppq;
-                    part.syllables.push_back({from, to, key, vel, phones[i], i > 0});
+                    part.syllables.push_back({from, to, key, vel, phones[i], i > 0, first});
                     from = to;
                 }
             }

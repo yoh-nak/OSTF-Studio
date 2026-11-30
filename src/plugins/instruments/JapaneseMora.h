@@ -15,6 +15,8 @@ struct Phone {
     int durationMs = 0; // Optional playback timing, outside the score format.
     int morae = 1; // Length marks within one lyric unit extend its preceding vowel.
     VowelTiming vowelTiming = VowelTiming::regular; // Used when allocating the lyric unit's time.
+    int vibratoStartMs = 0, vibratoEndMs = 0; // A partial scored interval relative to the note attack.
+    int elapsedAtSeekMs = 0;
     int sampleKey() const { return (onset * 3 + glide) * 5 + vowel; }
 };
 

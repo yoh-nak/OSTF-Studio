@@ -147,6 +147,16 @@ def exercise(name, index, alternate_reading):
             "start":note["start"], "duration":note["duration"]}]}]
     expressed = render(edited, name+"-delivery")
     assert original[window] != expressed[window]
+    gesture = edited["tracks"][0]["clips"][0]["vocalPerformances"][0]["techniques"][0]
+    split = note["duration"] // 2
+    gesture.update(start=note["start"] + split, duration=note["duration"] - split)
+    late = render(edited, name+"-late-vibrato")
+    boundary = sample_at(gesture["start"])
+    assert late[:boundary-48] == original[:boundary-48]
+    assert expressed[:boundary-48] != original[:boundary-48]
+    assert late[boundary+960:boundary+3000] != original[boundary+960:boundary+3000]
+    gesture.update(start=note["start"]+note["duration"], duration=split)
+    assert original == render(edited, name+"-outside-vibrato")
     edited = copy.deepcopy(score)
     gap = next(a["start"]+a["duration"] for a,b in zip(notes, notes[1:]) if b["start"]-a["start"]-a["duration"] >= 240)
     marker = {"id":"breath", "kind":"inhale", "start":gap+100, "duration":110, "intensity":.65}

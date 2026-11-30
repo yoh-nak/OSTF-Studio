@@ -890,6 +890,31 @@ int main(int argc, char** argv) {
     if (word.size() != 3 || (word[0].english & 63) != 25 || (word[1].english & 63) != 6
         || (word[2].english & 63) != 33 || !isPhone(phoneMessage(1, 60, word[2]))) return 18;
     const auto timed = phoneMessage(1,60,word[1],.730);
+    {
+        ostfstudio::TempoMap clock(960);
+        clock.append(0, 120.);
+        clock.append(1440, 60.);
+        Phone p{0, vowelOnly};
+        p.delivery = vibrato;
+        const auto planned = noteArticulation({p},"note",960,2400,clock,{},{{"note",{1200,1920}}});
+        // The note starts at 0.5 s. The scored gesture spans 0.625–1.25 s.
+        if (planned.phones.size()!=1 || planned.phones[0].vibratoStartMs!=125
+            || planned.phones[0].vibratoEndMs!=750) return 130;
+    }
+    {
+        auto p = word[1];
+        p.vibratoStartMs = 370;
+        p.vibratoEndMs = 600;
+        juce::MidiBuffer events;
+        addSingerPhone(events, phoneMessage(1,60,p,.730), 32);
+        if (events.getNumEvents() != 2) return 129;
+        auto at = events.cbegin();
+        const auto legacy = (*at).getMessage();
+        if ((*at).samplePosition != 32 || !isPhone(legacy) || legacy.getSysExDataSize() != 14
+            || !std::equal(timed.getSysExData(), timed.getSysExData()+14, legacy.getSysExData())) return 129;
+        ++at;
+        if ((*at).samplePosition != 32 || !isPhone((*at).getMessage()) || (*at).getMessage().getSysExDataSize() != 20) return 129;
+    }
     if (!isPhone(timed) || timed.getSysExDataSize()!=14
         || timed.getSysExData()[12] + 128*timed.getSysExData()[13] != 730) return 22;
     // The single-source splice starts at the last rendered sample of the previous phone.

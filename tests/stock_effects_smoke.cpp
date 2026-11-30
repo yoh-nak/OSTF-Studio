@@ -220,6 +220,47 @@ bool checkEffect(juce::AudioPluginInstance& instance, const ostfstudio::StockEff
 }
 }
 
+static bool checkHostedVibrato(juce::AudioPluginFormatManager& formats, const juce::File& plugin, juce::var score) {
+    auto clip = score["tracks"][0]["clips"][0];
+    auto performance = juce::JSON::parse(R"([{"id":"perf","voiceId":"voice","noteIds":["n9"],"techniques":[
+        {"id":"v","kind":"vibrato","targetNoteId":"n9","start":4560,"duration":480,"intensity":1}]}])");
+    clip.getDynamicObject()->setProperty("vocalPerformances", performance);
+    const auto capture = [&](int seekTick, double depth) {
+        std::vector<float> output;
+        performance[0]["techniques"][0].getDynamicObject()->setProperty("intensity", depth);
+        const auto text = juce::JSON::toString(score);
+        juce::MemoryInputStream input(text.toRawUTF8(), text.getNumBytesAsUTF8(), false);
+        std::unique_ptr<ostfstudio::OstfpPreview> song;
+        auto singer = load(formats, plugin);
+        if (!singer || ostfstudio::readOstfPreview(input,song).failed()) return output;
+        const auto track = song->trackIds.indexOf("lead");
+        if (track < 0) return output;
+        std::vector<PreviewTransport::TrackSetup> routes(song->trackIds.size());
+        routes[size_t(track)].instrument = singer.get();
+        auto engine = std::make_unique<PreviewTransport>();
+        engine->setChannelMix(size_t(track),{},true,0);
+        engine->setOutputMix({});
+        if (engine->preparePlayback(*song,routes,{},48000,256).failed()) return output;
+        engine->seekToTick(seekTick);
+        juce::AudioBuffer<float> block(2,256);
+        while (output.size() < 8192) {
+            block.clear();
+            engine->renderBlock(block.getArrayOfWritePointers(),2,256);
+            output.insert(output.end(), block.getReadPointer(0), block.getReadPointer(0)+256);
+        }
+        engine->stop();
+        return output;
+    };
+    // Inside the same sustained note, before, during and after the gesture.
+    for (int tick : {4160, 4640, 5080}) {
+        const auto plain = capture(tick, 0.), sung = capture(tick, 1.);
+        if (plain.empty() || sung.size()!=plain.size()
+            || std::none_of(plain.begin(),plain.end(),[](float x){return std::abs(x)>.001f;})
+            || ((sung != plain) != (tick == 4640))) return false;
+    }
+    return true;
+}
+
 int checkSingerPlayback(const juce::StringArray& args) {
     juce::AudioPluginFormatManager formats;
     formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
@@ -298,7 +339,7 @@ int checkSingerPlayback(const juce::StringArray& args) {
             return 5;
         }
     }
-    return 0;
+    return checkHostedVibrato(formats, juce::File(args[1]), source) ? 0 : 7;
 }
 
 int checkStudioInstruments(const juce::StringArray& args) {
