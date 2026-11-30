@@ -1,5 +1,7 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
+The Singer reads articulation and breath packets directly from the MIDI input buffer while rendering. The playback callback stores decoded values on the voice. The owning JUCE MIDI message and score-planning work stay outside this decoding path.
+
 When the score explicitly times Japanese /s/ or /ɕ/ inside a note, the isolated consonant inherits the note's accent strength and interval. A pickup in the rest preceding the note keeps its own articulation. Both the embedded score player and Studio's hosted MIDI scheduler use this split.
 
 For note-targeted scoop, fall and accent, Studio intersects the written interval with the target note and converts its edges through the tempo map before playback. A partial interval has a 20 ms eased transition at internal edges. A fall can finish on a non-final mora. The instrument uses elapsed note time on a transport seek. Full-note events retain their individual envelopes. The optional extended Studio-to-Singer articulation message also carries these windows.

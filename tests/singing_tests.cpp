@@ -891,6 +891,16 @@ int main(int argc, char** argv) {
         || (word[2].english & 63) != 33 || !isPhone(phoneMessage(1, 60, word[2]))) return 18;
     const auto timed = phoneMessage(1,60,word[1],.730);
     {
+        Phone p{0,vowelOnly};
+        p.setDelivery(attackAccent,110);
+        p.windows[attackAccent-scoop] = {80,140,false};
+        const auto packet = phoneMessage(1,60,p,.30);
+        const auto* bytes = packet.getSysExData();
+        if (packet.getSysExDataSize() != windowedPhoneBytes || !isPhoneData(bytes,windowedPhoneBytes)
+            || isPhoneData(bytes,windowedPhoneBytes-1) || isPhoneData(bytes,0)
+            || readSingerTime(bytes+40) != 80 || readSingerTime(bytes+43) != 140) return 131;
+    }
+    {
         ostfstudio::TempoMap clock(960);
         clock.append(0, 120.);
         clock.append(1440, 60.);

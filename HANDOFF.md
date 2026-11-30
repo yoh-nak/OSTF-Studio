@@ -1,5 +1,20 @@
 # OSTF Studio development handoff
 
+## Playback and listening checkpoint — 2026-12-01
+
+The Singer now reads its variable-length private articulation and breath messages directly from the incoming MIDI buffer. JUCE 9.0.5's MidiMessageMetadata::getMessage constructs an owning copy; the singer decoder only calls it for messages of at most three bytes. Both legacy and extended articulation still go through the same payload validator. Tests check extended packet sizes and time fields, then exercise the installed VST3 on the Studio transport. No new score fields, SDK revision, model or voice.
+
+Windows x64 Release: built `ostf_singing_tests`, `OSTFSynthSinger_VST3` and `OSTFStudio` in the persistent source-matched VS2022 build (`../sdk-native`). The Ninja checkout points to a different source tree. Seven related CTests passed in 52.61 s. From the feature checkout:
+
+```powershell
+& ../cmake-4.5.1-windows-x86_64/bin/cmake.exe --build ../sdk-native --config Release --target ostf_singing_tests OSTFSynthSinger_VST3 OSTFStudio --parallel 3
+& ../cmake-4.5.1-windows-x86_64/bin/ctest.exe --test-dir ../sdk-native -C Release -R '^(ostf_singing_tests|ostf_singing_render|ostf_studio_vocal_piano|ostf_studio_open_score|ostf_studio_ostfp_tests|ostf_studio_singer_playback|ostf_studio_transport)$' --output-on-failure
+```
+
+The six raw development renders in `build/listening/layer-study/final` reproduced all six checked-in after-WAVs byte for byte. The 2.63–3.70 s development excerpts took 0.37–0.94 s each including startup and state recall; sampled peak process working sets were 23.13–23.21 MiB on this machine. Three sealed holdouts rendered without PCM clipping and were excluded from tuning. Six counterbalanced development packets and empty score sheets are in `build/listening/layer-study/development-blind` (0 of 36 rated pairs). The local Windows VST3 ZIP `build/listening/layer-study/OSTF-Formant-Singer-win-x64.zip` matched all 18 staged files, SHA-256 `3c632eed21c8ce4a1fe0c87d4e8d75268c452c9f47bde924c5c78fe71b99d7d9`. Windows physical-device singing and full installer packaging, macOS arm64 build/test/package/device, and CI are unverified for this change.
+
+For final comparison, use the three holdout OSTFs and Studio WAVs named `holdout-river`, `holdout-star` and `holdout-window`. No licensed Synthesizer V reference WAVs or human ratings were available locally. Record the reference voice, tuning and render settings, then run `python tools/singer_listening.py build/listening/layer-study/final <reference-directory> <fresh-rating-directory> holdout-river holdout-star holdout-window --listeners 6`. See the [listening protocol](tests/fixtures/singer-listening/README.md) for blinding, scoring and repeated complaints. Store the key with the organizer. Recreate omitted local WAVs from the tracked scores with the native render command below.
+
 ## Written accent on a Japanese sibilant — 2026-12-01
 
 Windows x64 Release built for native tests, VST3 and Studio. The seven singer/Studio CTests passed in 41.65 s. The pinned OSTF 5.1 JSON Schema validated all 20 listening scores using AJV 2020 with optional formats disabled.

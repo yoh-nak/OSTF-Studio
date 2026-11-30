@@ -239,14 +239,15 @@ inline juce::MidiMessage phoneMessage(int ch, int key, Phone phone, double durat
     }
     return juce::MidiMessage::createSysExMessage(data, size);
 }
-inline bool isPhone(const juce::MidiMessage& m) {
-    if (!m.isSysEx()) return false;
-    const int size = m.getSysExDataSize();
+inline bool isPhoneData(const juce::uint8* p, int size) {
     if (size != 8 && size != 11 && size != 12 && size != 14 && size != 20 && size != 23 && size != 27 && size != windowedPhoneBytes) return false;
-    const auto* p = m.getSysExData();
     return p[0] == 0x7d && p[1] == 'O' && p[2] == 'S' && p[3] == 'V' && p[4] < 16 && p[5] < 128 && p[6] < 5
         && (size < 12 || (size >= 14 && p[11] == 0) || ((p[11] & 63) >= 1 && (p[11] & 63) <= 39))
         && (size == 8 ? p[7] < 4 : p[7] < onsetCount && p[8] <= 2 && p[9] <= attackAccent && p[10] <= 127);
+}
+
+inline bool isPhone(const juce::MidiMessage& m) {
+    return m.isSysEx() && isPhoneData(m.getSysExData(), m.getSysExDataSize());
 }
 
 // Older installed Singers receive the original articulation at the same sample.

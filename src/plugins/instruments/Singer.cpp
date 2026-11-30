@@ -817,7 +817,7 @@ public:
     void handleMidiFrame(juce::MidiBufferIterator first, juce::MidiBufferIterator last) {
         auto second = first;
         if (++second == last) {
-            handle((*first).getMessage());
+            handle(*first);
             return;
         }
         std::array<std::bitset<128>,16> starting{};
@@ -832,7 +832,7 @@ public:
                 if ((ext.numBytes == 22 || ext.numBytes == 25 || ext.numBytes == 29 || ext.numBytes == windowedPhoneBytes+2)
                     && std::equal(event.data,event.data+15,ext.data)) return;
             }
-            handle(event.getMessage());
+            handle(event);
         };
         auto firstOn = last;
         for (auto it = first; it != last; ++it) {
@@ -856,36 +856,46 @@ public:
             return keys.any() && !keys.test(m.data[1] & 127);
         };
         for (auto it = firstOn; it != last; ++it)
-            if (releaseFirst(*it)) handle((*it).getMessage());
+            if (releaseFirst(*it)) handle(*it);
         for (auto it = firstOn; it != last; ++it)
             if (!releaseFirst(*it)) handleEvent(it);
     }
-    void handle(const juce::MidiMessage& m) {
-        const auto* bytes = m.isSysEx() ? m.getSysExData() : nullptr;
-        if (bytes && m.getSysExDataSize()==11 && bytes[0]==0x7d && bytes[1]=='O' && bytes[2]=='S'
-            && bytes[3]=='B' && bytes[4]<16 && bytes[5]<=1) {
-            const auto ms = bytes[7] | (bytes[8]<<7) | (bytes[9]<<14) | (bytes[10]<<21);
-            if (ms > 0) breaths[bytes[4]].start(bytes[6]/127.,bytes[5]!=0,1000./(ms*rate));
-        } else if (isPhone(m)) {
-            const auto* p = m.getSysExData();
+    void handleSingerData(const juce::uint8* p, int size) {
+        if (size == 11 && p[0]==0x7d && p[1]=='O' && p[2]=='S'
+            && p[3]=='B' && p[4]<16 && p[5]<=1) {
+            const auto ms = p[7] | (p[8]<<7) | (p[9]<<14) | (p[10]<<21);
+            if (ms > 0) breaths[p[4]].start(p[6]/127.,p[5]!=0,1000./(ms*rate));
+        } else if (isPhoneData(p, size)) {
             Phone phone{p[6], p[7]};
-            if (m.getSysExDataSize() >= 11) { phone.glide = p[8]; phone.delivery = p[9]; phone.intensity = p[10]; }
-            if (m.getSysExDataSize() >= 12) phone.english = p[11];
-            if (m.getSysExDataSize() >= 14) phone.durationMs = p[12] + 128 * p[13];
-            if (m.getSysExDataSize() >= 20) {
-                phone.vibratoStartMs = p[14] + (p[15] << 7) + (p[16] << 14);
-                phone.vibratoEndMs = p[17] + (p[18] << 7) + (p[19] << 14);
+            if (size >= 11) { phone.glide = p[8]; phone.delivery = p[9]; phone.intensity = p[10]; }
+            if (size >= 12) phone.english = p[11];
+            if (size >= 14) phone.durationMs = p[12] + 128 * p[13];
+            if (size >= 20) {
+                phone.vibratoStartMs = readSingerTime(p+14);
+                phone.vibratoEndMs = readSingerTime(p+17);
             }
-            if (m.getSysExDataSize() >= 23) phone.elapsedAtSeekMs = p[20] + (p[21] << 7) + (p[22] << 14);
-            if (m.getSysExDataSize() >= 27) std::copy_n(p+23, 4, phone.additionalStrength.begin());
-            if (m.getSysExDataSize() == windowedPhoneBytes)
+            if (size >= 23) phone.elapsedAtSeekMs = readSingerTime(p+20);
+            if (size >= 27) std::copy_n(p+23, 4, phone.additionalStrength.begin());
+            if (size == windowedPhoneBytes)
                 for (size_t i=0; i<phone.windows.size(); ++i)
                     phone.windows[i] = {readSingerTime(p+28+6*i),readSingerTime(p+31+6*i),(p[27] & (1u<<i)) != 0};
             articulation[p[4]][p[5]] = phone;
             for (auto& v : voices)
                 if (v.channel == p[4] + 1 && v.key == p[5] && !v.endingOn(v.channel))
                     v.articulate(phone, rate, activeBank());
-        } else if (m.isNoteOn()) {
+        }
+    }
+    void handle(juce::MidiMessageMetadata event) {
+        // Read long articulation packets directly from this audio block's MIDI buffer.
+        if (event.numBytes <= 0) return;
+        if (event.data[0] == 0xf0) {
+            if (event.numBytes >= 2 && event.data[event.numBytes-1] == 0xf7)
+                handleSingerData(event.data+1, event.numBytes-2);
+            return;
+        }
+        if (event.numBytes > 3) return;
+        const auto m = event.getMessage();
+        if (m.isNoteOn()) {
             auto target = std::find_if(voices.begin(), voices.end(), [&](const Voice& v) {
                 return v.channel == m.getChannel() && v.key == m.getNoteNumber();
             });
