@@ -19,6 +19,7 @@ struct SdkScoreInspection {
     std::vector<std::uint8_t> scoreBytes;
     juce::MemoryBlock originalLite;
     std::vector<SdkWaveAsset> waveAssets{};
+    juce::StringArray productionPcmIds;
     std::shared_ptr<const ostf::OstfScoreOverview> score;
     std::shared_ptr<const ostf::OstfpStoredZipInspection> package;
     bool scoreUsesPackageAssets = false;
@@ -91,6 +92,15 @@ juce::Result saveInspectedWave(const juce::File& destination, const SdkWaveAsset
 SdkScoreInspection inspectSdkScore(const juce::MemoryBlock&);
 juce::String sdkScoreTitle(const SdkScoreInspection&);
 bool isSdkCandidateScore(const SdkScoreInspection&);
+struct SdkDurationTarget {
+    enum Clock { sourceTicks, visitTicks, sourceFrames } clock;
+    juce::String planId, itemId;
+    std::uint64_t start = 0, end = 1;
+};
+std::vector<SdkDurationTarget> sdkDurationTargets(const SdkScoreInspection&);
+juce::Result compareSdkOfferDuration(const SdkScoreInspection&, const juce::File& python,
+    const juce::File& offer, const SdkDurationTarget&, const juce::String& start, const juce::String& end,
+    bool& withinLimit);
 juce::Result readSdkNoteWindow(const SdkScoreInspection&, const juce::File& python, const juce::String& start,
                               const juce::String& end, const juce::String& track, const juce::String& clip, juce::var& result);
 juce::String sdkFramePosition(const ostf::OstfScoreOverview&, std::uint64_t tick, std::uint32_t sampleRate);

@@ -37,6 +37,8 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
+Check whether a phrase fits a generation provider's time limit before sending it. The two-tempo example contains a 960-tick selection that lasts exactly 0.72 seconds. [Compare a score, visit or audio interval](docs/manual/en.md#sdk-duration)
+
 Open [Two takes, one chorus](examples/score-interchange/two-takes-one-chorus.ostf) and choose **Find Core notes**. Search ticks 360 to 600 to see where the adopted melody overlaps the rhythm. You can also recover the original MusicXML or MIDI bytes retained inside an OSTFP 1.4 project. [Search a Core score](docs/manual/en.md#sdk-core-window) · [Recover an import](docs/manual/en.md#sdk-import-original)
 
 Open [Across the bar](examples/score-interchange/across-the-bar.ostfl.json) and choose **Find Lite notes**. Search ticks 3600 to 4320 to see the C that rings into the selection and the two notes that start together in the next bar. [Search a Lite melody](docs/manual/en.md#sdk-lite)

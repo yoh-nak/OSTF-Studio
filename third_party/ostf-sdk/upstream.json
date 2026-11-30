@@ -3,6 +3,16 @@
   "revision": "34e9873cfacbd09ce21e701a5977a63fda7b70a5",
   "files": [
     {
+      "upstream": "examples/sdk/decimal-clocks.candidate.ostf",
+      "path": "examples/score-interchange/two-tempos.ostf",
+      "sha256": "19936d144bebecb45d77bc9092a40dece7efe05ca25d71b108254d4e11ea1d83"
+    },
+    {
+      "upstream": "sdk/fixtures/source-frame-limits.json",
+      "path": "tests/fixtures/sdk/source-frame-limits.json",
+      "sha256": "c433e8ce671dcea3fe37ebabb76851eec7ab578d9186c7109e6dce98f602c830"
+    },
+    {
       "upstream": "examples/sdk/core-note-window/selection.ostf",
       "path": "examples/score-interchange/two-takes-one-chorus.ostf",
       "sha256": "41ae294ebfd5cd9f3f59be26be9faf2fb785541fe2103f07e118d3da6a55297f"

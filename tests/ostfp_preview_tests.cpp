@@ -1760,7 +1760,8 @@ int main(int argc, char** argv) {
     const bool liteWindow = argc == 6 && std::string_view(argv[1]) == "--sdk-lite-notes";
     const bool coreWindow = argc >= 6 && argc <= 8 && std::string_view(argv[1]) == "--sdk-core-notes";
     const bool noteWindow = liteWindow || coreWindow;
-    if (scoreCopy || noteWindow || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
+    const bool durationCheck = argc >= 8 && argc <= 10 && std::string_view(argv[1]) == "--sdk-duration";
+    if (scoreCopy || noteWindow || durationCheck || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
         const juce::File source(argv[2]), python(argv[3]);
         try {
             juce::FileInputStream input(source);
@@ -1774,6 +1775,22 @@ int main(int argc, char** argv) {
                 juce::MemoryBlock bytes;
                 if (!source.loadFileAsData(bytes)) return 1;
                 doc = ostfstudio::inspectSdkScore(bytes);
+            }
+            if (durationCheck) {
+                const auto targets = ostfstudio::sdkDurationTargets(doc);
+                const std::string_view clock(argv[7]);
+                const auto target = std::find_if(targets.begin(), targets.end(), [&](const auto& t) {
+                    using T = ostfstudio::SdkDurationTarget;
+                    if (clock == "source") return argc == 8 && t.clock == T::sourceTicks;
+                    if (clock == "visit") return argc == 10 && t.clock == T::visitTicks && t.planId == argv[8] && t.itemId == argv[9];
+                    return clock == "frames" && argc == 9 && t.clock == T::sourceFrames && t.itemId == argv[8];
+                });
+                if (target == targets.end()) { std::cerr << "No matching duration target"; return 1; }
+                bool within = false;
+                const auto status = ostfstudio::compareSdkOfferDuration(doc, python, juce::File(argv[4]), *target, argv[5], argv[6], within);
+                if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+                std::cout << (within ? "within-limit" : "incompatible");
+                return 0;
             }
             if (noteWindow) {
                 juce::var report;

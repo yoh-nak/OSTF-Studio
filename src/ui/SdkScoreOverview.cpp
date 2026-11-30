@@ -334,6 +334,12 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
         }
         for (auto it = begin; it != end; ++it) {
             const auto& binding = *it->second;
+            if (verified.family == ostf::OstfpVersionFamily::candidate60 && asset.purpose == "audioSource"
+                && binding.resourceKind == "productionAsset"
+                && std::any_of(manifest.documents.begin(), manifest.documents.end(), [&](const auto& doc) {
+                    return doc.role == "productionSession" && doc.path == binding.documentPath;
+                }))
+                inspection.productionPcmIds.addIfNotAlreadyThere(juce::String(binding.resourceId));
             const auto source = label + "  /  " + shortLabel(binding.documentPath) + "  /  " + shortLabel(binding.resourceId);
             inspection.waveAssets.push_back({source, [snapshot, binding] {
                 return ostf::readOstfpDeclaredResource(*snapshot, binding.documentPath, binding.resourceKind, binding.resourceId,
@@ -575,6 +581,50 @@ juce::Result readSdkLiteScore(juce::InputStream& input, const juce::File& python
         inspected = std::move(expanded);
         return juce::Result::ok();
     } catch (const std::exception& error) { return juce::Result::fail(juce::String::fromUTF8(error.what())); }
+}
+
+std::vector<SdkDurationTarget> sdkDurationTargets(const SdkScoreInspection& inspected) {
+    std::vector<SdkDurationTarget> targets;
+    if (!inspected.score || !inspected.originalLite.isEmpty()) return targets;
+    const auto& score = *inspected.score;
+    if (isSdkCandidateScore(inspected) && score.timeline.durationTicks.value_or(0) > 0)
+        targets.push_back({SdkDurationTarget::sourceTicks, {}, {}, 0, *score.timeline.durationTicks});
+    for (const auto& plan : score.performancePlans)
+        for (const auto& visit : plan.visits)
+            if (!visit.segments.empty()) {
+                const auto& last = visit.segments.back();
+                targets.push_back({SdkDurationTarget::visitTicks, juce::String(plan.id), juce::String(visit.id),
+                    visit.segments.front().performanceStartTick, last.performanceStartTick + last.durationTicks});
+            }
+    for (const auto& id : inspected.productionPcmIds)
+        targets.push_back({SdkDurationTarget::sourceFrames, {}, id});
+    return targets;
+}
+
+juce::Result compareSdkOfferDuration(const SdkScoreInspection& inspected, const juce::File& python,
+    const juce::File& offer, const SdkDurationTarget& target, const juce::String& start, const juce::String& end,
+    bool& withinLimit) {
+    const bool frames = target.clock == SdkDurationTarget::sourceFrames;
+    const bool visit = target.clock == SdkDurationTarget::visitTicks;
+    if (!inspected.score || !inspected.originalLite.isEmpty() || (!visit && !isSdkCandidateScore(inspected))
+        || (frames && !inspected.package)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "compare-offer-duration");
+    request->setProperty("package", frames);
+    request->setProperty("clock", frames ? "source-frames" : visit ? "visit-ticks" : "source-ticks");
+    request->setProperty("plan", target.planId);
+    request->setProperty("item", target.itemId);
+    request->setProperty("start", start.trim());
+    request->setProperty("end", end.trim());
+    AnalysisWorkspace workspace;
+    const juce::var command(request.release());
+    const auto status = frames ? runSdkWorker(inspected.package->original.copyBytes(), python, command, workspace, {offer})
+                               : runSdkWorker(inspected.scoreBytes, python, command, workspace, {offer});
+    if (status.failed()) return status;
+    const auto verdict = workspace.dir.getChildFile("duration-result").loadFileAsString();
+    if (verdict != "within-limit" && verdict != "incompatible") return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    withinLimit = verdict == "within-limit";
+    return juce::Result::ok();
 }
 
 juce::Result readSdkNoteWindow(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& start,

@@ -40,6 +40,17 @@ Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or i
 
 The search reads the saved Core 6.0 score, including the verified score inside an OSTFP 2.0 project. Each result retains its full start and end, track, clip and note IDs. A probability describes a possible hit. The SDK excludes scores that use Clip Choices from this query.
 
+<a name="sdk-duration"></a>
+
+**Check a selection against a generation provider's duration limit (development build)**
+
+1. Choose **File → Open**, open the [two-tempo score](../../examples/score-interchange/two-tempos.ostf), and choose **Check duration limit** in the overview. Select Python 3.11 or later when prompted.
+2. Browse to the [0.72-second example Offer](../../examples/score-interchange/720ms.offer.json). For your own project, use the original JSON of the selected provider Offer object containing `maxDurationSeconds`. Studio checks the interval locally.
+3. Select **Source ticks**, set the start to **480** and the end to **1440**, and choose **Compare interval**. The two tempos contribute 0.48 and 0.24 seconds. The interval fits exactly. Change the end to **1441** to exceed the limit.
+4. Select **Performance ticks / reversed / ba** to follow the visit that plays section B first. Its first 480 ticks take 0.24 seconds. Count performance ticks from the start of the plan.
+
+Source-tick checks require Core 6.0 and a declared timeline duration. Saved visits are available in Core 5.4 and 6.0. OSTFP 2.0 projects with a bound PCM WAV also offer **Source frames**. In the [48 kHz example project](../../tests/fixtures/sdk/portable-dsp.candidate.ostfp), frames 33600 to 48000 of `source-audio` take 0.3 seconds. All three clocks exclude the end position.
+
 <a name="sdk-import-original"></a>
 
 **Recover the file you imported.** Open an OSTFP 1.4 project. In the score overview, select **Project item to extract**, then the **Import original** entry for the MusicXML, MIDI or other source you need. Choose **Extract selected item…** and a destination. The SDK checks the stored package member against the hash in the score before saving its original bytes. Only sources marked as retained appear in the selector.

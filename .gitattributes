@@ -4,6 +4,7 @@ examples/score-interchange/across-the-bar.ostfl.json text eol=lf
 tests/fixtures/sdk/lite-collapse-cases.json text eol=lf
 tests/fixtures/sdk/lite-note-window.json text eol=lf
 tests/fixtures/sdk/core-note-window.json text eol=lf
+tests/fixtures/sdk/source-frame-limits.json text eol=lf
 tests/fixtures/sdk/musical-snapshot-projection.json text eol=lf
 third_party/ostf-schemas/*.json text eol=lf
 *.ostfp binary

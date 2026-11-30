@@ -3707,6 +3707,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 std::vector<juce::StringArray> liteOmissions(1);
                 if (!inspected->originalLite.isEmpty()) dialog->addButton(TRANS("Find Lite notes"), 11);
                 else if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Find Core notes"), 11);
+                if (!ostfstudio::sdkDurationTargets(*inspected).empty()) dialog->addButton(TRANS("Check duration limit"), 12);
                 if (ostfstudio::supportsSdkLiteCopy(*inspected)) {
                     if (inspected->package) {
                         dialog->addComboBox("liteIdentity", {TRANS("Keep project ID"), TRANS("Omit project ID in Lite copy")}, TRANS("Lite export"));
@@ -3905,9 +3906,10 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                 });
                             });
                         });
-                    } else if (choice == 11) {
-                        withPython(true, [safe, owner, inspected](juce::File runtime) {
-                            if (safe && owner) ostfstudio::showSdkNoteWindow(*owner.getComponent(), inspected, runtime,
+                    } else if (choice == 11 || choice == 12) {
+                        withPython(true, [safe, owner, inspected, choice](juce::File runtime) {
+                            const auto show = choice == 11 ? ostfstudio::showSdkNoteWindow : ostfstudio::showSdkDurationWindow;
+                            if (safe && owner) show(*owner.getComponent(), inspected, runtime,
                                 [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
                         });
                     } else if (choice == 9 || choice == 10) {

@@ -1,0 +1,15 @@
+{
+  "source": "04-portable-dsp.ostfp",
+  "assetId": "source-audio",
+  "sampleRateHz": 48000,
+  "cases": [
+    { "startFrame": 33600, "frameCount": 14400, "limit": "3e-1", "result": "within-limit" },
+    { "startFrame": 33600, "frameCount": 14400, "limit": "0.299999999999999999", "result": "incompatible" },
+    { "startFrame": 47999, "frameCount": 1, "limit": "0.0000208333333333333333", "result": "incompatible" },
+    { "startFrame": 47999, "frameCount": 1, "limit": "0.0000208333333333333334", "result": "within-limit" },
+    { "startFrame": 48000, "frameCount": 1, "limit": "1", "error": "SDK.UNRESOLVED_RESOURCE" },
+    { "startFrame": 0, "frameCount": 0, "limit": "1", "error": "SDK.INVALID_ARGUMENT" },
+    { "startFrame": 0, "frameCount": 1, "limit": "0", "error": "SDK.INVALID_STRUCTURE" },
+    { "assetId": "package-source-audio", "startFrame": 0, "frameCount": 1, "limit": "1", "error": "SDK.UNRESOLVED_RESOURCE" }
+  ]
+}

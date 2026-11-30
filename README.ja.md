@@ -37,6 +37,8 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 ## 開発版で試せること
 
+生成サービスに渡したいフレーズが秒数上限に収まるか、手元で確認できます。テンポ変更をまたぐ960ティックがちょうど0.72秒になる例で試せます。[楽譜・演奏区間・音声素材の長さを照合する](docs/manual/README.md#sdk-duration)
+
 [Two takes, one chorus](examples/score-interchange/two-takes-one-chorus.ostf) の楽譜概要で **Core楽譜のノートを検索** を選び、360～600ティックを調べると、採用したテイクとリズムの音がどこで重なるか確認できます。OSTFP 1.4に保存した取り込み元の原本も、楽譜概要から回収できます。[Core楽譜の検索](docs/manual/README.md#sdk-core-window) · [原本の取り出し](docs/manual/README.md#sdk-import-original)
 
 [Across the bar](examples/score-interchange/across-the-bar.ostfl.json) を開き、楽譜概要から **Lite楽譜のノートを検索** を選べます。開始3600・終了4320で検索すると、選択範囲にかかるドと、次の小節で同時に始まる2音が見つかります。[操作手順](docs/manual/README.md#sdk-lite)

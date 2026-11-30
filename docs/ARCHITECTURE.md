@@ -8,6 +8,8 @@ The supported product builds share source for Windows x64 and macOS arm64. Each 
 
 ## SDK integration
 
+The score overview's duration check uses the selected provider Offer's original JSON bytes. For score or finite-visit ticks it passes the verified score bytes to the SDK. For source frames it passes the captured OSTFP 2.0 archive and selected Production resource ID so the SDK can verify the PCM binding and sample rate. The calculation runs on the file worker and does not submit a generation job. [Clocks and supported inputs](manual/en.md#sdk-duration)
+
 Core 6.0 note search passes the captured score bytes, source-tick interval and optional track/clip IDs to `read_core_note_window` after checking its named capability offer. OSTFP 2.0 uses its verified embedded score. The SDK resolves enabled notes and the saved comp, preserving full gates, sound slots and probabilities. A range is evaluated at the score's own PPQ. The results are read-only and run on the existing score worker.
 
 For OSTFP 1.4, the overview lists the score's retained Interchange sources. On selection, `extract_ostfp_interchange_original` resolves and verifies the chosen resource on the original archive. The host checks the returned byte length and digest before replacing the destination.

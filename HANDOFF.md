@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Compare a selected interval with a provider's duration limit
+
+Use **File → Open → Check duration limit** on the [two-tempo example](examples/score-interchange/two-tempos.ostf). Select [the 0.72-second Offer](examples/score-interchange/720ms.offer.json), enter 480 and 1440 on the Source Tick axis, then compare. The result fits exactly. Extending the end by one tick exceeds the limit. Changing the axis to the reversed visit shows the performance positions instead. [User guide](docs/manual/en.md#sdk-duration)
+
+The local file picker provides the selected Offer's original bytes for three public SDK comparators. The frame query takes the captured archive and the Production document's bound audio ID. The other two use the original verified score and include tempo changes. The SDK pin remains the published 0.3.0 tag. Upstream `e708982877e70c00bcbf4465008c0f831999dff5` adds the publication receipt and development plans. Provider discovery and submission still need a host workflow. Distributed-session history verification still needs a trusted prepared snapshot and authenticated authority. The published SDK's next plan covers note-window queries following visit-specific comps. [Upstream plan](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/e708982877e70c00bcbf4465008c0f831999dff5/docs/DEVELOPMENT_PLAN.ja.md)
+
+Windows x64 Release built the app and native test host. All 15 selected reader and regression CTests and four UI CTests passed. The duration regression ran 23 comparisons, including the eight official frame cases, decimal limits on either side of one sample, and a second visit with a nonzero performance origin. The app test selected an Offer file, checked the exact-fit score interval, changed to the whole visit and verified the over-limit result. The pin check matched 32 upstream files and three generated SDK files. macOS and installers were not tested in this change.
+
 ## 2026-11-30 — Search the saved Core comp and recover retained import files
 
 On `codex/sdk-musical-context`, open [Two takes, one chorus](examples/score-interchange/two-takes-one-chorus.ostf). Choose **Find Core notes**, enter **360** and **600**, and search. All tracks give three notes. Selecting **rhythm / fill** gives a pickup and a 50% brush hit. The reader also accepts the verified score bytes from an open OSTFP 2.0 project. Selection uses the score's own PPQ and the saved comp. The SDK returns an unsupported-format diagnostic for Clip Choices. [Japanese guide](docs/manual/README.md#sdk-core-window) · [English guide](docs/manual/en.md#sdk-core-window)

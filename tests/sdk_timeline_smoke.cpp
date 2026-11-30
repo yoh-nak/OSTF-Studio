@@ -249,8 +249,44 @@ static void checkWindowSearch(juce::Component::SafePointer<juce::AlertWindow> di
     finished(matched ? 0 : 33);
 }
 
+static void checkDurationResult(juce::Component::SafePointer<juce::AlertWindow> dialog, unsigned pass,
+                                int retries, std::function<void(int)> finished) {
+    auto* check = dialog ? dialog->getButton(TRANS("Compare interval")) : nullptr;
+    auto* text = dialog ? dynamic_cast<juce::TextEditor*>(dialog->getCustomComponent(1)) : nullptr;
+    if (!text || !check) { finished(39); return; }
+    if (!check->isEnabled()) {
+        if (retries == 0) { finished(40); return; }
+        juce::Timer::callAfterDelay(100, [=] { checkDurationResult(dialog, pass, retries - 1, finished); });
+        return;
+    }
+    if (text->getText() != (pass == 0 ? TRANS("Within the offered duration limit.") : TRANS("Exceeds the offered duration limit."))) {
+        std::cerr << "Duration check " << pass << ", result [" << text->getText() << "]\n"; finished(41); return;
+    }
+    if (pass == 0) {
+        auto* target = dialog->getComboBoxComponent("target");
+        target->setSelectedItemIndex(1, juce::sendNotificationSync);
+        if (!target->getText().contains("reversed") || text->getText().isNotEmpty()) { finished(42); return; }
+        check->onClick(); // whole B then A visit, 1.44 seconds
+        checkDurationResult(dialog, 1, 450, finished);
+    } else { dialog->exitModalState(0); finished(0); }
+}
+
 void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> finished) {
     auto* overview = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+    if (screenshot.endsWith(".offer.json")) {
+        auto* open = overview ? overview->getButton(TRANS("Check duration limit")) : nullptr;
+        if (!open) { finished(37); return; }
+        open->onClick();
+        auto* dialog = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+        auto* file = dialog ? dynamic_cast<juce::FilenameComponent*>(dialog->getCustomComponent(0)) : nullptr;
+        if (!file || !dialog->getButton(TRANS("Compare interval"))) { finished(38); return; }
+        file->setCurrentFile(juce::File(screenshot), true, juce::sendNotificationSync);
+        dialog->getTextEditor("start")->setText("480", false);
+        dialog->getTextEditor("end")->setText("1440", false);
+        dialog->getButton(TRANS("Compare interval"))->onClick();
+        checkDurationResult(dialog, 0, 450, std::move(finished));
+        return;
+    }
     const bool expectCore = screenshot == "--core-note-window";
     auto* search = overview ? overview->getButton(expectCore ? TRANS("Find Core notes") : TRANS("Find Lite notes")) : nullptr;
     if (!search) { finished(expectCore ? 36 : checkCoreTimeline(screenshot)); return; }

@@ -313,6 +313,8 @@ if (OSTF_STUDIO_BUILD_GUI)
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_core_window COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_core_window.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_duration COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_duration.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_arrangement_copy COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_arrangement_copy.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_history COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_project_history.py"
@@ -350,7 +352,10 @@ if (OSTF_STUDIO_BUILD_GUI)
                 "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/across-the-bar.ostfl.json")
             add_test(NAME ostf_studio_sdk_core_window_ui COMMAND OSTFStudio --sdk-timeline-smoke
                 "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/two-takes-one-chorus.ostf" --core-note-window)
-            set_tests_properties(ostf_studio_sdk_lite_window_ui ostf_studio_sdk_core_window_ui PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE
+            add_test(NAME ostf_studio_sdk_duration_ui COMMAND OSTFStudio --sdk-timeline-smoke
+                "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/two-tempos.ostf"
+                "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/720ms.offer.json")
+            set_tests_properties(ostf_studio_sdk_lite_window_ui ostf_studio_sdk_core_window_ui ostf_studio_sdk_duration_ui PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE
                 ENVIRONMENT "OSTF_SDK_PYTHON=${Python3_EXECUTABLE}")
         endif()
         add_test(NAME ostf_studio_open_sdk_candidate COMMAND OSTFStudio --startup-smoke

@@ -494,6 +494,29 @@ def compatible_score_copy(data, candidate, target, relocating):
         pos = comma + 1
 
 
+def compare_offer_duration(source, offer, request, limits):
+    from ostf_sdk import (SdkError, compare_candidate_frame_duration_limit, compare_candidate_source_duration_limit,
+                          compare_draft_visit_duration_limit)
+
+    start, end = request["start"], request["end"]
+    if not all(isinstance(v, str) and re.fullmatch(r"[0-9]{1,16}", v) for v in (start, end)):
+        raise SdkError("SDK.INVALID_ARGUMENT", "Enter whole nonnegative endpoints.")
+    start, end = int(start), int(end)
+    if end <= start:
+        raise SdkError("SDK.INVALID_ARGUMENT", "The exclusive end must be after the start.")
+    length = end - start
+    budget = 4 << 20
+    if request["clock"] == "source-ticks":
+        return compare_candidate_source_duration_limit(source, offer, budget, start_tick=start, duration_ticks=length)
+    if request["clock"] == "visit-ticks":
+        return compare_draft_visit_duration_limit(source, offer, budget, performance_plan_id=request["plan"],
+                                                  visit_id=request["item"], start_tick=start, duration_ticks=length)
+    if request["clock"] == "source-frames":
+        return compare_candidate_frame_duration_limit(source, limits, offer, budget, asset_id=request["item"],
+                                                      start_frame=start, frame_count=length)
+    raise SdkError("SDK.INVALID_ARGUMENT", "Unknown interval clock.")
+
+
 def score_note_window(source, request, byte_limit):
     from ostf_sdk import SdkError, check_implementation_offer, describe_capabilities, read_lite_note_window
 
@@ -901,6 +924,10 @@ def main():
     packaged = request["package"]
     budget = limits.max_archive_bytes if packaged else 4 << 20
     original = ByteSequence.capture((folder / "input").read_bytes(), budget)
+    if request.get("operation") == "compare-offer-duration":
+        verdict = compare_offer_duration(original.copy_bytes(), (folder / "message-0").read_bytes(), request, limits)
+        (folder / "duration-result").write_text(verdict, encoding="ascii")
+        return
     if request.get("operation") == "project-exchange":
         if request["action"] in ("inspect-reply", "match-reply", "advance-reply"):
             read_proposal_reply(folder, original, request["action"])

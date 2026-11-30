@@ -3,6 +3,7 @@
 #include "ostf/ostfp_manifest_json.hpp"
 #include <map>
 #include <set>
+#include <tuple>
 
 namespace ostfstudio {
 namespace {
@@ -576,6 +577,94 @@ private:
     juce::TextEditor rows;
 };
 
+class DurationWindow final : public juce::AlertWindow, private juce::FilenameComponentListener {
+public:
+    DurationWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                   std::function<void(std::function<void()>)> schedule)
+        : AlertWindow(TRANS("Check duration limit"), TRANS("Choose the provider's Offer JSON and the interval to compare."),
+                      juce::MessageBoxIconType::NoIcon, &owner), targets(sdkDurationTargets(*song)) {
+        juce::StringArray labels;
+        for (const auto& target : targets) {
+            if (target.clock == SdkDurationTarget::sourceTicks) labels.add(TRANS("Source ticks"));
+            else if (target.clock == SdkDurationTarget::visitTicks)
+                labels.add(TRANS("Performance ticks") + "  /  " + target.planId + "  /  " + target.itemId);
+            else labels.add(TRANS("Source frames") + "  /  " + target.itemId);
+        }
+        addComboBox("target", labels, TRANS("Time axis"));
+        addTextEditor("start", {}, TRANS("Start (inclusive)"));
+        addTextEditor("end", {}, TRANS("End (exclusive)"));
+        for (const auto* key : {"start", "end"}) {
+            getTextEditor(key)->setInputRestrictions(16, "0123456789");
+            getTextEditor(key)->onTextChange = [this] { clearResult(); };
+        }
+        offer.setSize(460, 28);
+        offer.addListener(this);
+        addCustomComponent(&offer);
+        result.setSize(460, 52);
+        result.setMultiLine(true);
+        result.setReadOnly(true);
+        result.setName(TRANS("Duration check result"));
+        addCustomComponent(&result);
+        addButton(TRANS("Compare interval"), 1, juce::KeyPress(juce::KeyPress::returnKey));
+        addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        auto* target = getComboBoxComponent("target");
+        target->onChange = [this, target, previous = -1]() mutable {
+            const auto index = target->getSelectedItemIndex();
+            if (index == previous || !juce::isPositiveAndBelow(index, int(targets.size()))) return;
+            previous = index;
+            getTextEditor("start")->setText(juce::String(targets[size_t(index)].start), false);
+            getTextEditor("end")->setText(juce::String(targets[size_t(index)].end), false);
+            clearResult();
+        };
+        target->setSelectedItemIndex(0, juce::dontSendNotification);
+        target->onChange();
+        auto* check = getButton(TRANS("Compare interval"));
+        check->onClick = [this, target, check, song, python, schedule] {
+            const auto index = target->getSelectedItemIndex();
+            if (!juce::isPositiveAndBelow(index, int(targets.size()))) return;
+            submitted = currentSelection();
+            const auto file = offer.getCurrentFile();
+            if (!file.existsAsFile()) { result.setText(TRANS("Choose an Offer JSON file."), false); return; }
+            const auto start = getTextEditorContents("start"), end = getTextEditorContents("end");
+            check->setEnabled(false);
+            result.setText(TRANS("Checking interval..."), false);
+            schedule([self = juce::Component::SafePointer(this), song, python, file, selected = targets[size_t(index)], start, end] {
+                bool within = false;
+                const auto status = compareSdkOfferDuration(*song, python, file, selected, start, end, within);
+                juce::MessageManager::callAsync([self, status, within] {
+                    if (!self) return;
+                    self->getButton(TRANS("Compare interval"))->setEnabled(true);
+                    if (self->submitted == self->currentSelection())
+                        self->result.setText(status.failed() ? status.getErrorMessage() : within
+                            ? TRANS("Within the offered duration limit.") : TRANS("Exceeds the offered duration limit."), false);
+                });
+            });
+        };
+    }
+    ~DurationWindow() override {
+        offer.removeListener(this);
+        removeCustomComponent(1);
+        removeCustomComponent(0);
+    }
+private:
+    using Selection = std::tuple<int, juce::String, juce::String, juce::File>;
+    Selection currentSelection() {
+        return {getComboBoxComponent("target")->getSelectedItemIndex(),
+                getTextEditorContents("start"), getTextEditorContents("end"), offer.getCurrentFile()};
+    }
+    void clearResult() {
+        if (submitted && *submitted != currentSelection()) {
+            submitted.reset();
+            result.clear();
+        }
+    }
+    void filenameComponentChanged(juce::FilenameComponent*) override { clearResult(); }
+    const std::vector<SdkDurationTarget> targets;
+    juce::FilenameComponent offer{TRANS("Offer JSON"), {}, false, false, false, "*.json", {}, TRANS("Choose an Offer JSON file.")};
+    juce::TextEditor result;
+    std::optional<Selection> submitted;
+};
+
 class OverviewWindow final : public juce::AlertWindow {
 public:
     OverviewWindow(const juce::String& title, const SdkScoreInspection& inspection, juce::Component& owner,
@@ -640,6 +729,11 @@ private:
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
     const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool tool, SdkClipSaver saveClip) {
     return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool), std::move(saveClip));
+}
+
+void showSdkDurationWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                           std::function<void(std::function<void()>)> schedule) {
+    (new DurationWindow(owner, std::move(song), python, std::move(schedule)))->enterModalState(true, nullptr, true);
 }
 
 void showSdkNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
