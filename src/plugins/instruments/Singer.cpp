@@ -469,7 +469,7 @@ class Voice : public SyllableVoice {
                 const int attack = std::min(hiss ? 65 : 42,std::max(1,ms/4));
                 add(onsets[p.onset],attack); left -= attack;
             }
-            if (p.glide && left >= 12) {
+            if (p.glide && !(p.onset == w && p.glide == 2) && left >= 12) {
                 const int glide = std::min(32,left/3);
                 add(p.glide == 1 ? 37 : 36,glide); left -= glide;
             }

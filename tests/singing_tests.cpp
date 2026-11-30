@@ -216,6 +216,14 @@ int main(int argc, char** argv) {
         singer->prepareToPlay(rate, block);
         singer->setPlayHead(&head);
         singer->setStateInformation(data.getData(), int(data.getSize()));
+        // Reopen the saved part and its voice/expression settings on a fresh instance.
+        data.reset();
+        singer->getStateInformation(data);
+        singer.reset(createPluginFilter());
+        singer->setRateAndBufferSizeDetails(rate, block);
+        singer->prepareToPlay(rate, block);
+        singer->setPlayHead(&head);
+        singer->setStateInformation(data.getData(), int(data.getSize()));
         const auto output = juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[3]));
         if (output.exists()) return 11;
         juce::TemporaryFile temp(output);
@@ -480,6 +488,14 @@ int main(int argc, char** argv) {
     if (sing.size() < 3 || sing.front().vowel != 1) return 38;
     if (!testRecordedVoice()) return 9;
     const auto& factory = VoiceBank::factory();
+    for (auto alias : {"ウィ", "ウェ", "ウォ"}) {
+        const auto phones = pronounce(juce::String::fromUTF8(alias), true);
+        if (phones.size() != 1 || phones.front().onset != w) return 123;
+        const auto phone = phones.front();
+        const auto* recorded = factory.find(phone);
+        if (!recorded || recorded == factory.find({phone.vowel, vowelOnly})
+            || (phone.vowel == 4 && recorded == factory.find({4,w}))) return 123;
+    }
     if (factory.sounds.size() < 90 || !factory.find({0,vowelOnly}) || !factory.find({1,sh})
         || !factory.find({3,m}) || !factory.find({4,n}) || !factory.find({4,velar,1})) return 16;
     bool hasScoop = false, hasVibrato = false, hasClosure = false;

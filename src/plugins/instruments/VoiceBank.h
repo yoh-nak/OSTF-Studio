@@ -82,6 +82,10 @@ struct VoiceBank {
     static const std::array<RecordedMora, 40>& english();
     const RecordedMora* find(Phone p) const {
         auto it = sounds.find(p.sampleKey());
+        if (it == sounds.end() && p.onset == w && p.glide == 2 && p.vowel == 4) {
+            p.glide = 0;
+            it = sounds.find(p.sampleKey());
+        }
         return it == sounds.end() ? nullptr : &it->second;
     }
 };

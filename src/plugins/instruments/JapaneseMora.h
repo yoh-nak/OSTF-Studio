@@ -100,6 +100,12 @@ inline std::vector<Phone> pronounce(const juce::String& text, bool strict = fals
             const int nucleus = palatal ? (c == U'ゃ' ? 0 : c == U'ゅ' ? 2 : 4) : kanaVowel(c);
             if (adjacentKana && !phones.empty() && phones.back().onset != closure && phones.back().onset != moraN) {
                 auto& last = phones.back();
+                if (!palatal && last.onset == vowelOnly && last.vowel == 2
+                    && (nucleus == 1 || nucleus == 3 || nucleus == 4)) {
+                    last.onset = w;
+                    // The bank has separate recordings for を and the loanword ウォ.
+                    if (nucleus == 4) last.glide = 2;
+                }
                 if (palatal && last.onset != sh && last.onset != ch && last.onset != j) last.glide = 1;
                 if (!palatal && last.vowel == 2 && (last.onset == velar || last.onset == g)) last.glide = 2;
                 last.vowel = nucleus;

@@ -218,6 +218,11 @@ if(MSVC)
 endif()
 target_link_libraries(ostf_singing_tests PRIVATE OSTFSynthSinger ostf_effect_dsp juce::juce_recommended_config_flags)
 add_test(NAME ostf_singing_tests COMMAND ostf_singing_tests "${CMAKE_SOURCE_DIR}/examples/demo-songs/paper-lantern-replies.ostf")
+if(Python3_Interpreter_FOUND)
+    add_test(NAME ostf_singing_render COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_SOURCE_DIR}/tests/singing_render.py" $<TARGET_FILE:ostf_singing_tests>
+        "${CMAKE_SOURCE_DIR}/tests/fixtures/singer-listening")
+endif()
 add_executable(ostf_stem_separator_tests ../../../tests/stem_separator_tests.cpp)
 target_link_libraries(ostf_stem_separator_tests PRIVATE OSTFFxStemSeparator ostf_effect_dsp juce::juce_recommended_config_flags)
 add_test(NAME ostf_stem_separator_tests COMMAND ostf_stem_separator_tests)

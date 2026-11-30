@@ -1,0 +1,98 @@
+"""Exercise the native singer with two tuning songs. Keep final listening songs sealed."""
+from array import array
+import copy
+import json
+import math
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unicodedata
+import wave
+
+
+def render(score, tag):
+    source = scratch / (tag + ".ostf")
+    dest = scratch / (tag + ".wav")
+    source.write_text(json.dumps(score, ensure_ascii=False), encoding="utf-8")
+    subprocess.run([exe, "--render-score", source, dest], check=True)
+    with wave.open(str(dest), "rb") as wav:
+        assert (wav.getframerate(), wav.getsampwidth(), wav.getnchannels()) == (48000, 2, 1)
+        samples = array("h", wav.readframes(wav.getnframes()))
+    if sys.byteorder != "little":
+        samples.byteswap()
+    assert 2000 < max(map(abs, samples)) < 32767, tag
+    return samples
+
+
+def rms(values):
+    return math.sqrt(sum(v*v for v in values) / len(values))
+
+
+def measured_pitch(samples, expected):
+    # Search for a periodic peak near the written pitch on a sustained vowel.
+    # A weak match (including a missing fundamental / silent section) fails too.
+    block = samples[::4]
+    lags = range(round(12000 / expected / 1.18), round(12000 / expected * 1.18) + 1)
+    def correlation(lag):
+        a, b = block[:-lag], block[lag:]
+        return sum(x*y for x, y in zip(a, b)) / max(1, math.sqrt(sum(x*x for x in a)*sum(y*y for y in b)))
+    lag = max(lags, key=correlation)
+    assert correlation(lag) > .65
+    return 12000 / lag
+
+
+def exercise(name, index, alternate_reading):
+    score = json.loads((fixtures / (name + ".ostf")).read_text(encoding="utf-8"))
+    original = render(score, name)
+    # The exact same saved bytes and canonically equivalent lyrics must both sing identically.
+    assert original == render(score, name+"-again")
+    normalized = json.loads(unicodedata.normalize("NFC", json.dumps(score, ensure_ascii=False)))
+    assert original == render(normalized, name+"-nfc")
+    clip = score["tracks"][0]["clips"][0]
+    notes = clip["notes"]
+    bpm = score["timeline"]["tempoChanges"][0]["bpm"]
+    sample_at = lambda tick: round(tick * 60 * 48000 / bpm / score["ppq"])
+    note = notes[index]
+    centre = sample_at(note["start"] + note["duration"] * .52)
+    window = slice(centre, centre+1800)
+    assert len(original) == math.ceil((sum((notes[-1]["start"], notes[-1]["duration"])) /
+                                        score["ppq"] * 60/bpm + .25) * 48000)
+    # Both test words have four morae; the っ between the first vowel and s/sh
+    # has 0.48 of a mora. Exclude the splice and the following CV attack.
+    geminate = next((n for n, u in zip(notes, score["lyrics"]["units"]) if "っ" in u["text"]))
+    edge = lambda weight: sample_at(geminate["start"] + geminate["duration"]*weight/3.48)
+    hiss = original[edge(1)+576:edge(1.48)-576]
+    assert rms(hiss) > 40 and sum((a<0) != (b<0) for a,b in zip(hiss,hiss[1:])) > len(hiss)*.12
+    edited = copy.deepcopy(score)
+    edited["lyrics"]["units"][index]["pronunciation"] = alternate_reading
+    assert original[window] != render(edited, name+"-lyric")[window]
+    target = 440 * 2**((note["pitch"]-69)/12)
+    before = measured_pitch(original[window], target)
+    edited = copy.deepcopy(score)
+    edited["tracks"][0]["clips"][0]["notes"][index]["pitch"] += 2
+    after = measured_pitch(render(edited, name+"-pitch")[window], target * 2**(2/12))
+    assert abs(1200*math.log2(after/before)-200) < 85, (name, before, after)
+    edited = copy.deepcopy(score)
+    last = edited["tracks"][0]["clips"][0]["notes"][-1]
+    last["duration"] -= 240
+    edited["lyrics"]["units"][-1]["duration"] -= 240
+    shortened = render(edited, name+"-short")
+    assert abs(len(original) - len(shortened) - sample_at(240)) <= 1
+    assert not any(shortened[-4800:])
+    edited = copy.deepcopy(score)
+    edited["tracks"][0]["clips"][0]["vocalPerformances"] = [{
+        "id":"perf", "voiceId":"voice", "noteIds":[note["id"]], "techniques":[{
+            "id":"vib", "kind":"vibrato", "targetNoteId":note["id"], "intensity":1.0,
+            "start":note["start"], "duration":note["duration"]}]}]
+    expressed = render(edited, name+"-delivery")
+    assert original[window] != expressed[window]
+    print(f"{name}: geminate {20*math.log10(rms(hiss)/32768):.1f} dBFS, pitch {before:.1f} → {after:.1f} Hz")
+
+
+if __name__ == "__main__":
+    exe, fixtures = map(Path, sys.argv[1:])
+    with tempfile.TemporaryDirectory() as temp:
+        scratch = Path(temp)
+        exercise("glass", -1, "あー")
+        exercise("wind", -1, "あー")
