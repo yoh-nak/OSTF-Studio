@@ -2,6 +2,8 @@
 
 ## Timed vibrato on sustained Japanese vowels — 2026-11-30
 
+Last verified implementation: `9614919` on `codex/formant-singer-japanese`, following automatic pickups `e9d08e7`, in-note IPA timing `ed31e1c` and written pickups `de220d8`.
+
 Final Windows x64 verification: all 7 selected CTests passed in 32.30 s, including actual hosted VST3 playback at three seek positions. The tempo-map test crosses a tempo change inside one vibrato interval; the wire test verifies the legacy articulation and the timed event have the same sample position. The persistent Visual Studio 2022 tree `../sdk-native` points to this feature checkout; the existing Ninja tree points elsewhere. The CP932 C4819 compiler warning in Singer.cpp remains. All 14 checked-in listening scores passed Studio's historical 5.1 schema. Eight candidate files matched the versioned audio byte for byte, and all three held-out renders reproduced. Final test-process times including startup were 0.33–2.03 s for the 2.63/3.70 s tuning excerpts with 22.88–22.95 MiB sampled peak working sets. These wall times varied with workstation load.
 
 The verified Windows VST3-only ZIP is `build/listening/expression-study/verified/OSTF-Formant-Singer-win-x64.zip` (18 files, SHA-256 `ad36581d3d4399e912ab757d6641662c8eb983c9f1611f1a122a975ebefbb517`). Each extracted file matched the staged bundle. A full installer and physical speaker output were not verified. macOS arm64 compilation, tests, package generation and real-device output were not run. No matched reference WAV or human result has been supplied.
