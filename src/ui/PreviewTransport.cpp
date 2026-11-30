@@ -424,6 +424,9 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
                 singerScore = juce::JSON::parse(project.sourceScore.toString());
                 lyrics = ostfstudio::singing::lyricsFor(singerScore);
             }
+            std::vector<ostfstudio::singing::VoiceInterval> occupied;
+            for (const auto& n : project.pitchedNotes[track])
+                if (audible(n)) occupied.push_back({n.startTick, n.endTick, n.id});
             for (const auto& sourceTrack : ostfstudio::singing::items(singerScore["tracks"])) {
                 if (int(track) >= project.trackIds.size() || sourceTrack["id"].toString() != project.trackIds[int(track)]) continue;
                 const auto include = [&](const juce::var& clip, const juce::var& performance) {
@@ -436,12 +439,16 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
                     return false;
                 };
                 for (const auto& event : ostfstudio::singing::readBreaths(sourceTrack,include)) {
+                    occupied.push_back({event.start, event.end, {}});
                     const double start = noteClock.secondsAt(event.start), end = noteClock.secondsAt(event.end);
                     if (start * sampleRate_ > std::numeric_limits<int>::max() || !(end > start)) continue;
                     midi->addEvent(ostfstudio::singing::breathMessage(setup.midiChannel,event,end-start),juce::roundToInt(start*sampleRate_));
                 }
                 break;
             }
+            // A shared instrument can receive other tracks on this channel.
+            if (sharedPart) occupied.clear();
+            const auto pickups = ostfstudio::singing::sibilantPickups(std::move(occupied), *lyrics, noteClock);
             for (const auto& n : project.pitchedNotes[track]) if (audible(n)) {
                 const int key=n.pitch+(n.fixedTrigger?0:shift);
                 if (key<0 || key>127) continue;
@@ -452,10 +459,23 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
                     const auto start = noteClock.secondsAt(n.startTick);
                     const auto duration = noteClock.secondsAt(n.endTick) - start;
                     const auto edges = ostfstudio::singing::articulationPositions(entry->second, duration);
-                    for (size_t p = 0; p < entry->second.size(); ++p)
-                        midi->addEvent(ostfstudio::singing::phoneMessage(setup.midiChannel, key, entry->second[p],
+                    const auto pickup = pickups.find(n.id);
+                    for (size_t p = 0; p < entry->second.size(); ++p) {
+                        auto phone = entry->second[p];
+                        if (p == 0 && pickup != pickups.end()) {
+                            const int first = juce::roundToInt(pickup->second * sampleRate_);
+                            const int beat = juce::roundToInt(start * sampleRate_);
+                            midi->addEvent(ostfstudio::singing::phoneMessage(setup.midiChannel, key,
+                                ostfstudio::singing::pickupConsonant(phone), start - pickup->second), first);
+                            midi->addEvent(juce::MidiMessage::noteOn(setup.midiChannel, key,
+                                static_cast<juce::uint8>(n.velocity.value_or(92))), first);
+                            midi->addEvent(juce::MidiMessage::noteOff(setup.midiChannel, key), beat - 1);
+                            phone.onset = ostfstudio::singing::vowelOnly;
+                        }
+                        midi->addEvent(ostfstudio::singing::phoneMessage(setup.midiChannel, key, phone,
                                        duration * (edges[p+1] - edges[p])),
                                        juce::roundToInt((start + edges[p] * duration) * sampleRate_));
+                    }
                 }
             }
         }

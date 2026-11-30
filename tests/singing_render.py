@@ -29,6 +29,28 @@ def rms(values):
     return math.sqrt(sum(v*v for v in values) / len(values))
 
 
+def pickup_score(name):
+    score = json.loads((fixtures / (name + ".ostf")).read_text(encoding="utf-8"))
+    units = score["lyrics"]["units"]
+    if name == "glass":
+        units[-1]["text"] = "そー"
+    else:
+        units[-3]["text"], units[-2]["text"] = "し", "ろ"
+    return score, -1 if name == "glass" else -3
+
+
+def check_pickup(name):
+    score, index = pickup_score(name)
+    note = score["tracks"][0]["clips"][0]["notes"][index]
+    tempo = score["timeline"]["tempoChanges"][0]["bpm"]
+    beat = round(48000 * note["start"] * 60 / (tempo * score["ppq"]))
+    samples = render(score, name + "-pickup")
+    hiss = samples[beat-1920:beat-240]
+    assert rms(hiss) > 70 and sum((a < 0) != (b < 0) for a,b in zip(hiss,hiss[1:])) > len(hiss)*.12
+    target = 440 * 2**((note["pitch"]-69)/12)
+    assert abs(1200 * math.log2(measured_pitch(samples[beat+480:beat+1920], target) / target)) < 100
+
+
 def measured_pitch(samples, expected):
     # Search for a periodic peak near the written pitch on a sustained vowel.
     # A weak match (including a missing fundamental / silent section) fails too.
@@ -111,3 +133,5 @@ if __name__ == "__main__":
         scratch = Path(temp)
         exercise("glass", -1, "あー")
         exercise("wind", -1, "あー")
+        for name in ("glass", "wind"):
+            check_pickup(name)

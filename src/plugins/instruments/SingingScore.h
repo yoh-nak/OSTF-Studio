@@ -225,6 +225,40 @@ struct BreathEvent {
     bool inhale;
 };
 
+struct VoiceInterval {
+    juce::int64 start, end;
+    juce::String noteId; // Empty for breaths and other occupied intervals.
+};
+
+// Give phrase-initial Japanese sibilants room in the rest. The vowel,
+// dynamics and the written note end stay on the original musical grid.
+inline std::map<juce::String, double> sibilantPickups(std::vector<VoiceInterval> intervals,
+                                                      const Lyrics& lyrics, const TempoMap& clock) {
+    std::stable_sort(intervals.begin(), intervals.end(), [](const auto& a, const auto& b) { return a.start < b.start; });
+    std::map<juce::String, double> starts;
+    juce::int64 occupiedUntil = 0;
+    for (size_t i = 0; i < intervals.size(); ++i) {
+        const auto& span = intervals[i];
+        const bool simultaneous = i + 1 < intervals.size() && intervals[i + 1].start == span.start;
+        const double beat = clock.secondsAt(span.start);
+        const double first = std::max(beat - .065, occupiedUntil ? clock.secondsAt(occupiedUntil) + .044 : 0.);
+        const auto entry = lyrics.find(span.noteId);
+        if (!simultaneous && beat - first >= .030 && entry != lyrics.end() && !entry->second.empty()) {
+            const auto& phone = entry->second.front();
+            if (!phone.english && !phone.glide && (phone.onset == sibilant || phone.onset == sh))
+                starts.emplace(span.noteId, first);
+        }
+        occupiedUntil = std::max(occupiedUntil, span.end);
+    }
+    return starts;
+}
+
+inline Phone pickupConsonant(const Phone& syllable) {
+    Phone prefix{syllable.vowel, syllable.onset};
+    prefix.english = syllable.onset == sh ? 32 : 31; // Existing isolated S/SH articulation.
+    return prefix;
+}
+
 template <typename IncludePerformance>
 inline std::vector<BreathEvent> readBreaths(const juce::var& track, IncludePerformance include) {
     std::vector<BreathEvent> result;
@@ -289,6 +323,9 @@ inline std::vector<Part> readParts(const juce::var& song) {
                 if (bool(note.getProperty("enabled",true)) && targets.contains(note["id"])) return true;
             return false;
         })};
+        std::vector<VoiceInterval> occupied;
+        std::vector<std::pair<size_t, juce::String>> firstSyllables;
+        for (const auto& breath : part.breaths) occupied.push_back({breath.start, breath.end, {}});
         for (const auto& clip : items(track["clips"])) {
             if (!bool(clip.getProperty("enabled", true)))
                 continue;
@@ -303,6 +340,8 @@ inline std::vector<Part> readParts(const juce::var& song) {
                     || clipStart + offset > std::numeric_limits<juce::int64>::max() - duration)
                     continue;
                 const auto start = clipStart + offset, end = start + duration;
+                const auto id = n["id"].toString();
+                occupied.push_back({start, end, id});
                 const auto first = double(start) / ppq, last = double(end) / ppq;
                 const auto entry = lyrics.find(n["id"].toString());
                 if (entry == lyrics.end()) {
@@ -310,6 +349,7 @@ inline std::vector<Part> readParts(const juce::var& song) {
                     continue;
                 }
                 const auto& phones = entry->second;
+                if (!phones.empty()) firstSyllables.emplace_back(part.syllables.size(), id);
                 const auto startSeconds = clock.secondsAt(start), seconds = clock.secondsAt(end) - startSeconds;
                 const auto edges = articulationPositions(phones, seconds);
                 double from = first;
@@ -319,6 +359,16 @@ inline std::vector<Part> readParts(const juce::var& song) {
                     from = to;
                 }
             }
+        }
+        const auto pickups = sibilantPickups(std::move(occupied), lyrics, clock);
+        for (const auto& [index, id] : firstSyllables) {
+            const auto pickup = pickups.find(id);
+            if (pickup == pickups.end()) continue;
+            auto& vowel = part.syllables[index];
+            Syllable prefix{clock.tickAt(pickup->second) / ppq, vowel.start, vowel.key,
+                            vowel.velocity, pickupConsonant(vowel.phone)};
+            vowel.phone.onset = vowelOnly;
+            part.syllables.push_back(prefix);
         }
         std::stable_sort(part.syllables.begin(), part.syllables.end(),
                          [](auto& a, auto& b) { return a.start < b.start; });

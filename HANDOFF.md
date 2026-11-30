@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## Japanese phrase-onset alignment — 2026-11-30
+
+On revision `3e3b3d8`, the glass and wind tuning variants had silence before the post-rest そ and し. The first sustained near-pitch window started 97 and 85 ms after the beat. The new score scheduler placed an isolated consonant in the rest and kept the vowel and note-off on the written grid. Window starts moved to −11 and −13 ms (20 ms windows straddle the beat). Pre-beat RMS in the −40 to −5 ms window was −37.1 and −35.4 dBFS. Compare the dry files in `build/listening/consonant-study/{glass,wind}-{before,after}.wav` locally. The scores are the glass and wind fixtures with the post-rest lyrics specified by `pickup_score` in `tests/singing_render.py`.
+
+The reviewed SDK 0.5.0 revision is `706fd8395183b200f1551cae15e13e27e636ff02`. Its core vocal-reference validation and fixtures describe lyric, voice and note relationships. Acoustic onset planning uses Studio's existing tempo map and private singer articulations. The score, MIDI exports and direct keyboard input retain their existing timing.
+
 ## Native Japanese Formant Singer listening work — 2026-11-30
 
 Last verified implementation revision: `bdcd108`. Windows x64 Release passed all seven relevant CTests in 19.66 s, including the real Studio save/reopen → PreviewTransport → VST3 signal and clip-filter controls. All six comparison scores passed Studio's pinned 5.1 JSON schema. The earlier MSVC C4819 warning remains in Singer.cpp on this CP932 host; the Japanese playback regressions passed. No external audio transfer, release, or merge was performed.

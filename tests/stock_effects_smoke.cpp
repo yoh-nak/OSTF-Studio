@@ -231,6 +231,8 @@ int checkSingerPlayback(const juce::StringArray& args) {
     auto marker = clip["vocalPerformances"][0]["breathEvents"][0];
     for (int pass=0; pass<4; ++pass) {
         const bool filtered = pass == 3;
+        if (pass == 2)
+            source["lyrics"]["units"][8].getDynamicObject()->setProperty("pronunciation", juce::String::fromUTF8("\xe3\x81\x9d"));
         marker.getDynamicObject()->setProperty("intensity",(pass == 1 || filtered) ? .65 : 0.);
         auto singer = load(formats,juce::File(args[1]));
         const auto text = juce::JSON::toString(source);
@@ -262,7 +264,9 @@ int checkSingerPlayback(const juce::StringArray& args) {
             if (hi>lo) breathPeak=std::max(breathPeak,block.getMagnitude(0,lo-pos,hi-lo));
         }
         engine->stop();
-        if ((filtered ? voicePeak>.0001f : voicePeak<.001f) || (pass==1 ? breathPeak<.001f : breathPeak>.0001f)) {
+        // The isolated /s/ in pass 2 starts within the same monitored rest.
+        const bool expectRestAudio = pass == 1 || pass == 2;
+        if ((filtered ? voicePeak>.0001f : voicePeak<.001f) || (expectRestAudio ? breathPeak<.001f : breathPeak>.0001f)) {
             std::cerr<<"Hosted singer pass "<<pass<<" voice "<<voicePeak<<" breath "<<breathPeak<<'\n';
             return 5;
         }
