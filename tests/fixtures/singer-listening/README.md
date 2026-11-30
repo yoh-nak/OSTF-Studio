@@ -1,0 +1,40 @@
+# 日本語歌唱の聴き比べ
+
+同じ OSTF を、付属の日本語声 Mei、パート 1、歌唱表現 100%、48 kHz、ブロック 256、モノラル 16 bit、エフェクトなしでレンダーした。WAV は曲頭から始まり、最後の音符の後に 250 ms の余韻を含む。音源は MMDAgent Project Team の HTS voice “Mei” から生成した Studio の CV バンクを使用。[音源のクレジットと CC BY 3.0 ライセンス](../../../assets/voices/LICENSE-Mei.txt)
+
+| 調整曲 | 聴きどころ | 基準音声 | 更新後 |
+| --- | --- | --- | --- |
+| [ガラス越しの朝](glass.ostf)・100 BPM、C4–G4 | 冒頭の「が」、「あっさり」の摩擦、「うぇー」の入り | [WAV](audio/baseline/glass.wav) | [WAV](audio/candidate/glass.wav) |
+| [風を待つ](wind.ostf)・126 BPM、C4–A4 | 「ウィン」の入り、同音の短音、「まっしろ」、最後の「く」の減衰 | [WAV](audio/baseline/wind.wav) | [WAV](audio/candidate/wind.wav) |
+
+公開 WAV はゲイン調整前の原音。基準は `e3baa17`、歌唱処理はその親 `6195801` と同じ。音量を合わせて試聴するには下記のツールを使用する。
+
+### 最終評価用の2曲
+
+| 譜面 | 聴きどころ |
+| --- | --- |
+| [川辺](holdout-river.ostf)・86 BPM、C4–A4 | 弱い歌い出し、同音の「そっと」、跳躍、伸ばした「りー」、息を取る間と最後の「を」。 |
+| [星を追う](holdout-star.ostf)・138 BPM、D4–A4 | 速い「ほしを」、跳躍する「おって」、休符から歌い直す「あしたー」。 |
+
+最終評価曲は調整や回帰テストに使わない。両システムで同じ歌詞、音高、開始、長さ、テンポを使う。比較対象には利用許諾のある日本語歌声を使い、製品・音源名と版、声種、音域、表現設定、手動調声の有無と内容を記録する。原則は手動調声なし。ドライでモノラル 48 kHz・16 bit PCM にそろえ、先頭休符を含む曲頭とファイル末尾を合わせる。設定を変えたら別の試行として扱う。
+
+### 再現と配布
+
+ブランチのルートから実行する。`ostf_singing_tests` は Release 実行ファイルのパスに置き換える。レンダー用の出力ディレクトリを先に作り、各 WAV に新しいファイル名を指定する。
+
+```text
+ostf_singing_tests --render-score tests/fixtures/singer-listening/glass.ostf output/glass.wav
+ostf_singing_tests --render-score tests/fixtures/singer-listening/wind.ostf output/wind.wav
+ostf_singing_tests --render-score tests/fixtures/singer-listening/holdout-river.ostf studio/holdout-river.wav
+ostf_singing_tests --render-score tests/fixtures/singer-listening/holdout-star.ostf studio/holdout-star.wav
+python tools/singer_listening.py tests/fixtures/singer-listening/audio/baseline output practice glass wind --listeners 6
+python tools/singer_listening.py studio synthv final holdout-river holdout-star --listeners 6
+```
+
+ツールは各音声の有音ブロック RMS を合わせ、ペアに共通する減衰でピークを −1 dBFS 以下に収める。圧縮や残響処理は加えない。曲順は評価者ごとにランダム化し、A/B の出力元は各曲で評価者間の偏りを抑えて割り当てる。評価者には自分の `listener-XX` フォルダだけを渡す。対応表とゲインは主催者用の `organizer-only.json` にある。
+
+### 採点と判定
+
+同じ再生音量と機器で聴き、各クリップの3項目を独立して 1～5 点で記入する。1 は「違和感が大きい」、3 は「部分的に気になる」、5 は「自然で気にならない」。自然さは人が歌っているように聞こえるか、歌詞の明瞭さは何と歌ったか聞き取れるか、フレーズのつながりは音符間・語尾・息継ぎが一つのフレーズに聞こえるかで判断する。繰り返し聴こえる大きな問題は曲内時刻とともに記入する。
+
+全員の記入後に対応表を開き、同じ評価者・曲で両音源がそろったペアの「Studio 評点 − Synthesizer V 評点」を項目ごとに平均する。3 項目すべてで絶対値 0.5 点以内を暫定基準とする。複数人が同一箇所に重大な違和感を繰り返し報告したら要改善。曲数、評価者数、試聴環境、声種、調声条件、項目ごとの平均と指摘を記録する。評価曲を聴いて調整したら、新しい未使用曲で最終評価を行う。
