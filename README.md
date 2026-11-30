@@ -473,6 +473,8 @@ See the [development roadmap](docs/ARCHITECTURE.md#user-visible-milestones) for 
 
 ## Official formats and gallery
 
+The developer guide maps Studio's file, editing and exchange operations to the pinned OSTF SDK and lists the remaining compatibility constraints. [SDK integration audit](docs/SDK_REPLACEMENT_AUDIT.md)
+
 The gallery contains seven songs in eight projects. Package loading verifies declared scores, hashes and supported production documents. Public Alpha 2 supports equal-length meter changes. Public Alpha 3 also follows variable-length measures in the global ruler, transport, metronome and score. Packaged WAVs are supported. [Demo arrangements](examples/demo-songs/README.md) · [Official 5.1 release](https://github.com/yoh-nak/Open-Song-Timeline-Format-5.1/tree/957bd071cecc58a12f417ad212c40723ba9812ca) · [Fixture provenance](tests/fixtures/README.md)
 
 ## Licensing

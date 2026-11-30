@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Replace existing Studio operations with SDK 0.5.0 calls
+
+Branch `codex/sdk-musical-context`, starting at `d32f07e`. The package inspector and history worker now read declared companions through the SDK inventory, with a tested precision fallback for previously readable Manifests. History restoration uses the SDK member-identity check. Proposal review reads the SDK Score title. Generation retry uses the immutable Submit's SDK digest and retains compatibility with the existing receipt database. [Audited entry points, API revision and seven deferred comparisons](docs/SDK_REPLACEMENT_AUDIT.md)
+
+Windows x64 Release built the standalone `OSTFStudio` target and `ostf_studio_ostfp_tests`. In the configured GUI tree, run `ctest -C Release --output-on-failure -j 3 -R "^ostf_(sdk_pin|studio_(ostfp_tests|52|sdk_.*))$"` with the companion tools installed for the copy-tools test. The 33 matching cases passed, including native writer, history, proposal exchange, generation job, compatibility and UI smoke tests. CI, macOS arm64/x86_64, package generation and physical audio/MIDI hardware were unverified for this change.
+
 ## 2026-11-30 — Read each participant's parts in a prepared rehearsal
 
 On `codex/sdk-musical-context`, open the [band rehearsal project](examples/score-interchange/band-rehearsal.ostfp), choose **Session parts**, then compare the drummer's part in `first` and `second`. The second visit begins at performance tick 720 and returns to source tick zero. A listener has an empty assignment. **Audio model and comps** also starts at the saved visit. [Japanese walkthrough](docs/manual/README.md#sdk-session-parts)

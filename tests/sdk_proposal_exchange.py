@@ -44,7 +44,8 @@ with TemporaryDirectory() as directory:
     limits = OstfpLimits(max_archive_bytes=64 << 20, max_members=1024, max_expanded_bytes=128 << 20)
     project = inspect_ostfp(base_bytes, limits)
     edited = folder / "edited.ostfp"
-    edit_bytes = replace_ostfp_score_title(base_bytes, project.original.identify(), "Evening rehearsal", limits).copy_bytes()
+    new_title = "夕暮れのリハーサル"
+    edit_bytes = replace_ostfp_score_title(base_bytes, project.original.identify(), new_title, limits).copy_bytes()
     edited.write_bytes(edit_bytes)
     authored, received = folder / "proposal.json", folder / "received.json"
     output, intent_file, damaged = folder / "verified.ostfp", folder / "intent.json", folder / "damaged.json"
@@ -54,6 +55,10 @@ with TemporaryDirectory() as directory:
     assert payload["origin"] == "user-authored" and payload["documents"][0]["path"] == project.score_path
     assert "/song/title" in payload["documents"][0]["allowedPointers"]
     assert exchange(authored, "verify-proposal", output, base, edited) == edit_bytes
+    recovered = inspect_ostfp(output.read_bytes(), limits)
+    assert recovered.score.title == new_title and project.score.title != new_title
+    assert json.loads(project.read_member("manifest.json").copy_bytes())["title"] == json.loads(
+        recovered.read_member("manifest.json").copy_bytes())["title"]
     exchange(authored, "verify-proposal", output, edited, base, error=b"baseInventory")
     exchange(authored, "verify-proposal", output, base, base, error=b"resultInventory")
     exchange(authored, "verify-proposal", edited, base, edited, error=b"different file")

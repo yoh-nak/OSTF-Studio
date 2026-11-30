@@ -1,0 +1,44 @@
+# Existing Studio operations and the OSTF SDK
+
+This audit covers the Studio feature branch at `d32f07e` and SDK 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02`. The integration uses the committed C++ reader, JavaScript tool and metadata bundles, and Python worker bundle. The native reader and tool headers at this pin are byte-identical to their published 0.1.0 sources. The pin manifest identifies the imported files and fixtures. [Pin manifest](../third_party/ostf-sdk/upstream.json) · [SDK scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/706fd8395183b200f1551cae15e13e27e636ff02/sdk/SCOPE.json) · [Developer guide](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/706fd8395183b200f1551cae15e13e27e636ff02/sdk/DEVELOPER_GUIDE.ja.md) · [Public API and examples](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/706fd8395183b200f1551cae15e13e27e636ff02/sdk/API_REFERENCE.md)
+
+## Replacements
+
+`tools/check_ostf_sdk.py --upstream` verified 38 upstream files and the hashes of three generated bundles at the pin. The separate SDK checkout was at `0258b7f5c0b54965588183e8330a7696a8a4578c` during this check. All API eligibility decisions below use the pinned revision.
+
+| Existing entry and worker operation | Previously computed by Studio | Public SDK result and compatibility check |
+| --- | --- | --- |
+| Package audio inspector → `inspectSdkAudioModel` → `read_production_document` | Decode the Manifest to find the Production companion. | Use the ordered `documents` from `inspect_ostfp_host_inventory` on the already opened project. Preserve the role selection, missing-document result and exact declared-member verification. The writer test opens fixed 1.4 and released 2.0 Audio Comp projects. |
+| Project history → `inspectSdkProjectHistory`, checkpoint or restore → `project_history` | Decode the Manifest to list evidence roles and find the Generation declaration. | Use the same inventory for OSTFP 2.0. Evidence order, checkpoint consent and Generation ID verification still use the opened project. The history tests exercise projects with and without evidence and a Manifest with a high-precision number. |
+| Restore a historical project → `project_history` | Compare the restored ZIP's SHA-256 and length to the two saved fields. | `matches_migration_history_member(output, ArtifactIdentity(...))` checks the complete restored bytes. Only a match can produce output and the receipt. Each historical edition still uses its original restore/inspect API. The history tests compare the saved ZIP byte-for-byte and check that a failed restore preserves the destination. |
+| Create, verify or approve a proposal → `prepareSdkExchange` → `project_proposal` | Parse each projected Score again to read its song title. | Read `snapshot.score.title` from the `OstfpInspection` returned by `project_ostfp_musical_snapshot`. Both ends use the Score title even when the Manifest has a different title. Tests use `direct-clips.ostfp`, check an unchanged title is refused and reopen the verified output. |
+| Generation job dialog → `runSdkGenerationJob` → `generation_job` | Hash the frozen Submit again with a separate SHA-256 implementation to key the saved receipt. | `inspect_generation_submit_binding(...).original.identify().sha256` uses the exact wire message. The local endpoint/key namespace, SQLite schema and transaction remain host-owned. Tests check the stored digest against the previous algorithm, concurrent retries and rejection after a whitespace-only change. |
+
+The first two entries share one adapter. SDK inventory enforces decimal round-trip precision on the entire Manifest. Package opening accepts some more precise fractional values in unrelated metadata. Only `SDK.NUMBER_RANGE` from inventory selects the previous declaration reader on the already inspected bytes. All other errors propagate. The compatibility test exercises this case through the native history entry point. [Worker](../src/ui/sdk_writer.py) · [History regression](../tests/sdk_project_history.py) · [Generation regression](../tests/sdk_generation_job.py) · [Proposal regression](../tests/sdk_proposal_exchange.py)
+
+## Other entry points checked
+
+| Studio entry | Result at this pin |
+| --- | --- |
+| File open, Save As and project/score extraction | The edition router already uses the SDK native overview, Manifest/member checks and original bytes for the newer editions. Title and subtitle edits, versioned copy writers and Lite conversion already use their corresponding SDK calls. |
+| File exchange, Generation and proposals | Snapshot projection, proposal validation, chunk recovery, transaction state and candidate verification already use public SDK calls. The endpoint, local approval database, file choices and the user's merge resolutions belong to Studio. |
+| Piano roll, clip paste, Scale Editor, Note Split and velocity edits | Shared tool negotiation, proposals, scoped note selection and version-specific writes already use the SDK. The host supplies clip/take ownership, revision, selection, fresh IDs and undo. A note window filters notes for playback and cannot stand in for editing all saved notes. |
+| Package timeline, audio, Expression, DSP and session parts | Musical time, applicable key scale, finite visits, MIDI entry state, Comp choices, device chains, resource binding, Expression evaluation and offline DSP render inspection already have SDK calls. MIDI device delivery, SMF encoding, realtime audio buffers, wave display and meters are host operations. |
+
+The integration table records the actual APIs used on those paths. The fixture index identifies the examples used by the native test host. [Operation-to-API table](../third_party/ostf-sdk/README.md) · [Fixture provenance](../tests/fixtures/sdk/README.md)
+
+## Deferred comparisons
+
+These are seven replacement candidates or explicitly requested comparisons with a missing prerequisite. The grouping follows the existing operation or shared compatibility boundary.
+
+| Operation | What prevents an equivalent replacement |
+| --- | --- |
+| Edit and write legacy scores and projects | The full editor and its undo operate through Core 5.2 and OSTFP 1.2, including older supported editions. The pinned modern Score/package writers take 5.4/1.4 or 6.0/2.0 and cannot produce those older files. |
+| Open a seekable project once and retain its members | C++ `readOstfpReadOnly` returns versions and an overview. Studio also needs the same verified archive for later exact member extraction and must restore the caller's stream position. Its stream adapter retains the archive produced by `inspectOstfpZip`. |
+| Read all accepted Manifest metadata | The inventory precision restriction above still requires a compatibility path. Its report also omits `projectId`, needed by the existing Lite wrapper-omission option. A transfer inventory that exposes a project ID requires a closed transfer project. |
+| Verify files and borrowed buffers on native load/save paths | The C++ identity API owns a bounded byte vector. The current native callers also hash streams and JUCE buffers without another full-size copy. Forcing capture changes peak memory or I/O behavior and introduces a native crypto failure mode. The native side independently checks bytes returned by the worker. |
+| Compare and merge a generated snapshot with locally edited members | Efficient Exchange inventory creates a bounded wire record for a closed transfer profile. It does not implement Studio's complete member comparison, numeric-token-sensitive Manifest comparison or user-resolved three-way parameter merge. The existing code already uses SDK member identities and validates the merged snapshot. |
+| Read distributed session event history | `read_baseline_session_history` requires a trusted baseline snapshot and an independently authenticated participant ID. The existing released-package rehearsal view has a saved visit and roster. Neither a roster entry nor the selected part authenticates a sender. |
+| Verify a whole project after replacing a fallback WAV | `verify_draft_dsp_fallback_replacement` opens both packages as historic native drafts. The existing comparison accepts released OSTFP 1.4 and 2.0. It checks the bound WAV and the device/graph correspondence. |
+
+The checks cover existing Studio entry points at the revision above. A new SDK export alone is insufficient to reopen a deferred item. Compare its input edition, required evidence, output bytes and failure behavior with the corresponding row first.

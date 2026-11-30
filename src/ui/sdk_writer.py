@@ -379,11 +379,23 @@ def edit_score_subtitle(original, subtitle, packaged, candidate, limits, budget)
     return write(data, original.identify(), subtitle, limit)
 
 
+def declared_documents(project):
+    from ostf_sdk import SdkError, inspect_ostfp_host_inventory
+
+    try:
+        return inspect_ostfp_host_inventory(project)["documents"]
+    except SdkError as error:
+        if error.diagnostic.code != "SDK.NUMBER_RANGE":
+            raise
+        # Package inspection accepts higher-precision extension numbers. Reading just
+        # the declarations does not require round-tripping those numbers.
+        return json.loads(project.read_member("manifest.json").copy_bytes())["documents"]
+
+
 def read_production_document(package, source, limits):
     from ostf_sdk import read_ostfp_document_bytes
 
-    manifest = json.loads(package.read_member("manifest.json").copy_bytes())
-    member = next((doc for doc in manifest["documents"] if doc["role"] == "productionSession"), None)
+    member = next((doc for doc in declared_documents(package) if doc["role"] == "productionSession"), None)
     return json.loads(read_ostfp_document_bytes(source, limits, member["path"]).member.copy_bytes()) if member else {}
 
 
@@ -700,22 +712,23 @@ def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id, omit_s
 
 def project_history(folder, source, limits, request):
     from uuid import uuid4
-    from ostf_sdk import (SdkError, append_candidate_history_snapshot, append_candidate_history_snapshot_and_reissue_evidence,
+    from ostf_sdk import (ArtifactIdentity, SdkError, append_candidate_history_snapshot, append_candidate_history_snapshot_and_reissue_evidence,
                           inspect_draft_history_project, inspect_native_ostfp_candidate, inspect_native_ostfp_draft,
-                          inspect_candidate_generation_input, restore_candidate_history_snapshot, restore_candidate_migration_source)
+                          inspect_candidate_generation_input, matches_migration_history_member,
+                          restore_candidate_history_snapshot, restore_candidate_migration_source)
 
     project = inspect_native_ostfp_candidate(source, limits)
     history = project.history
     entries = history.entries if history else ()
-    manifest = json.loads(project.read_member("manifest.json").copy_bytes())
-    roles = [doc["role"] for doc in manifest["documents"] if doc["family"] == "OSTF-Package-Evidence"]
+    documents = declared_documents(project)
+    roles = [doc["role"] for doc in documents if doc["family"] == "OSTF-Package-Evidence"]
     action = request["operation"]
     if action == "list-history":
         report = {"entries": [{"id": entry.id, "version": entry.format_version, "bytes": entry.byte_length,
                                "migration": entry.id == history.source_history_id,
                                "restorable": entry.kind == "project" and entry.format_version in ("1.4.0", "2.0.0-draft.1", "2.0.0")}
                               for entry in entries], "evidenceRoles": roles}
-        generation = next((doc for doc in manifest["documents"] if doc["role"] == "generation"), None)
+        generation = next((doc for doc in documents if doc["role"] == "generation"), None)
         if generation:
             try:
                 verified = inspect_candidate_generation_input(source, limits, generation["id"], project.original.identify())
@@ -760,8 +773,8 @@ def project_history(folder, source, limits, request):
             output = inspect_native_ostfp_draft(project.read_member(entry.path).copy_bytes(), limits).original
         else:
             raise ValueError("Unsupported historical project version: " + entry.format_version)
-        identity = output.identify()
-        if (identity.sha256, identity.byte_length) != (entry.sha256, entry.byte_length):
+        identity = ArtifactIdentity(entry.sha256, entry.byte_length)
+        if not matches_migration_history_member(output, identity):
             raise ValueError("SDK.IDENTITY_MISMATCH")
     (folder / "output").write_bytes(output.copy_bytes())
     (folder / "report.json").write_text(json.dumps(identity.as_dict()), encoding="utf-8")
@@ -840,9 +853,6 @@ def project_proposal(folder, original, limits, options):
     def archive(raw):
         return project_ostfp_musical_snapshot(raw, limits).snapshot
 
-    def title(project):
-        return json.loads(project.read_member(project.score_path).copy_bytes()).get("song", {}).get("title", "")
-
     def attachment(index):
         return (folder / f"message-{index}").read_bytes()
 
@@ -851,7 +861,7 @@ def project_proposal(folder, original, limits, options):
     if action in ("propose-title", "propose-intent"):
         base, edited = archive(original.copy_bytes()), archive(attachment(0))
         if action == "propose-title":
-            titles = [title(base), title(edited)]
+            titles = [base.score.title, edited.score.title]
             if titles[0] == titles[1]:
                 raise ValueError("The edited project has the same song title.")
             token = uuid4().hex
@@ -882,7 +892,7 @@ def project_proposal(folder, original, limits, options):
                 for row in closed.inventory.members:
                     if row.sha256 not in blobs:
                         blobs[row.sha256] = snapshot.read_member(row.path)
-                titles.append(title(snapshot))
+                titles.append(snapshot.score.title)
             evidence = check_efficient_proposal_resources(message, message_limit, proposal_limit, inventory_limit,
                                                          inventories, blobs, limits)
             if evidence.state != "local-checks-passed" or any(state != "checked" for _, state in evidence.document_scopes):
@@ -1349,7 +1359,7 @@ def generation_job(folder, options, limits):
     key = json.loads(raw_submit)["payload"].get("idempotencyKey")
     if not isinstance(key, str) or not key:
         raise SdkError("SDK.INVALID_STRUCTURE", "A frozen Submit needs an idempotency key.")
-    digest = hashlib.sha256(raw_submit).hexdigest()
+    digest = submit.original.identify().sha256
     namespace = hashlib.sha256(json.dumps([endpoint, key], ensure_ascii=True).encode()).hexdigest()
     directory = Path(options["jobDirectory"])
     path = directory / (namespace + ".sqlite3")

@@ -1,5 +1,7 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
+Package audio review and history use the SDK document inventory. Proposal review reads each projected Score's title, and generation retries identify the original Submit bytes. Restoring a checkpoint checks both length and digest through the SDK. The [replacement audit](SDK_REPLACEMENT_AUDIT.md) traces these calls from the Studio controls and records edition and data requirements for the remaining candidates.
+
 Generation jobs can place a pitched clip from the verified output snapshot into an open editable song. The SDK package reader supplies the score and clip identities. The host reuses the editable clip projection, converts exact tick ratios and runs the ordinary MIDI clip paste and score undo transaction. Destination track routing and project timing govern playback. Applying an entire candidate’s companion changes to an unsaved session remains open.
 
 For 5.4 and candidate 6 scores, take diagnostics run on the saved score bytes through the version-specific public SDK validator. The package worker reads the score identified by the manifest. To edit a pitched clip, the timeline uses the SDK track and clip identities to select the saved notes and MIDI events. Studio constructs a separate Core 5.2 score and runs its normal schema validator and editable reader before replacing the destination. Scale targets referring only to omitted tracks, clips or notes are excluded. Use a single-clip copy to audition an isolated part, or export a compatible full arrangement as described below.

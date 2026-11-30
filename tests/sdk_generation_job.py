@@ -1,10 +1,12 @@
 """Exercise Generation Exchange via the same native entry point used by the job dialog."""
 import concurrent.futures
+from contextlib import closing
 import hashlib
 from io import BytesIO
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -186,6 +188,10 @@ def exercise(directory, server):
         futures = [executor.submit(run, "send", live) for _ in range(2)]
         assert [f.result()["disposition"] for f in futures] == ["accepted", "accepted"]
     assert sum(p == "/job" for p, _ in server.posts) == 1
+    # Existing job databases key receipts by SHA-256 of the entire wire message.
+    database, = store.glob("*.sqlite3")
+    with closing(sqlite3.connect(database)) as db:
+        assert db.execute("SELECT digest FROM job WHERE id=1").fetchone() == (hashlib.sha256(submit.read_bytes()).hexdigest(),)
     assert run("view", live)["sequence"] == 0
     pending = run("candidate", live, publication, candidate)["candidate"]
     assert pending["status"] == "awaiting-job-state" and pending["findings"] == [], pending

@@ -32,6 +32,20 @@ def history(source, dest=None, action=None, *, refusal=None):
 with TemporaryDirectory() as directory:
     folder = Path(directory)
     checkpoint, restored = folder / "checkpoint.ostfp", folder / "restored.ostfp"
+    # Listing history only needs document roles. A fractional value in unrelated
+    # metadata can pass package inspection but exceed the inventory reader's precision.
+    source = fixtures / "audio-comps.candidate.ostfp"
+    precise = folder / "precise.ostfp"
+    with ZipFile(source) as archive, ZipFile(precise, "w") as copy:
+        for item in archive.infolist():
+            data = archive.read(item)
+            if item.filename == "manifest.json":
+                manifest = json.loads(data)
+                manifest["metadata"] = {"measurement": "decimal-placeholder"}
+                data = json.dumps(manifest).replace('"decimal-placeholder"', '0.12345678901234567891').encode()
+            copy.writestr(item, data)
+    assert history(precise) == history(source)
+
     for name, roles in (("audio-comps.candidate.ostfp", []),
                         ("prepared-route.candidate.ostfp", ["generation", "reproducibility"])):
         source = fixtures / name
