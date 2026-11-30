@@ -13,6 +13,8 @@ juce::Result saveSdkPcmAudit(const juce::var& audit, const juce::File& destinati
 void showSdkPcmEvidence(juce::Component&, std::shared_ptr<const SdkScoreInspection>, juce::File python, juce::File source,
                         std::function<void(std::function<void()>)> schedule);
 juce::Result sdkPerformanceCatalog(const SdkScoreInspection&, const juce::File& python, juce::var& catalog, bool equalityOnly = false);
+juce::Result checkSdkExternalAsset(const SdkScoreInspection&, const juce::File& python, const juce::String& id,
+                                   const juce::File& supplied, juce::var& report);
 juce::Result reviewSdkExpressionVelocity(const SdkScoreInspection&, const juce::File& python, const juce::String& plan,
     juce::var& review, std::shared_ptr<const SdkScoreInspection>* clipSource = nullptr);
 juce::Result saveSdkEqualityReport(const SdkScoreInspection&, const juce::File& python, const juce::String& claim,

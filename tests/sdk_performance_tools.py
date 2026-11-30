@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "third_party/ostf-sdk/writer-sdk.zip"))
-from ostf_sdk import OstfpLimits, migrate_draft_ostfp_to_candidate, migrate_ostfp_to_native_draft
+from ostf_sdk import OstfpLimits, migrate_draft_ostfp_to_candidate, migrate_ostfp_to_native_draft, package_score
 
 host = Path(sys.argv[1]).resolve()
 fixtures = root / "tests/fixtures/sdk"
@@ -66,6 +66,46 @@ def constrained_expression(destination, change):
 with TemporaryDirectory() as temp:
     folder = Path(temp)
     limits = OstfpLimits(max_archive_bytes=64 << 20, max_expanded_bytes=128 << 20, max_members=1024)
+
+    examples = root / "examples/score-interchange"
+    reference = fixtures / "pcm/reference.wav"
+    original_wav = reference.read_bytes()
+    digest = sha256(original_wav).hexdigest()
+    fixed = examples / "external-reference.ostfp"
+    with ZipFile(fixed) as archive:
+        declaration, = json.loads(archive.read("manifest.json"))["externalAssets"]
+    candidate = package_score((examples / "two-takes-one-chorus.ostf").read_bytes(), limits, "test.external", "Reference")
+    native = folder / "external-2.ostfp"
+    with ZipFile(native, "w") as out:
+        for path in candidate.member_paths:
+            data = candidate.read_member(path).copy_bytes()
+            if path == "manifest.json":
+                manifest = json.loads(data)
+                unsigned = {key: value for key, value in declaration.items() if key != "sha256"}
+                manifest["externalAssets"] = [declaration, dict(unsigned, id="unchecked")]
+                data = json.dumps(manifest).encode()
+            out.writestr(path, data)
+    changed = folder / "changed.wav"
+    changed.write_bytes(original_wav[:-1] + bytes([original_wav[-1] ^ 1]))
+    for project in (fixed, native):
+        original = project.read_bytes()
+        catalog = invoke(project, "claims")
+        assert catalog["external"][0]["id"] == "reference.wav" and not catalog["claims"]
+        checked = invoke(project, "external", "reference.wav", reference)
+        assert checked["assetId"] == "reference.wav" and checked["declaredSha256"] == digest
+        assert checked["identity"] == {"byteLength": len(original_wav), "sha256": digest}
+        assert checked["archiveIdentity"]["sha256"] == sha256(original).hexdigest()
+        invoke(project, "external", "reference.wav", changed, error=b"SDK.STALE_ARTIFACT")
+        invoke(project, "external", "absent", reference, error=b"SDK.UNRESOLVED_RESOURCE")
+        assert project.read_bytes() == original
+    empty = folder / "empty"
+    empty.touch()
+    unchecked = invoke(native, "external", "unchecked", empty)
+    assert unchecked["declaredSha256"] is None and unchecked["identity"] == {"byteLength": 0, "sha256": sha256(b"").hexdigest()}
+    with empty.open("wb") as file:
+        file.truncate((64 << 20) + 1)
+    invoke(native, "external", "unchecked", empty, error=b"SDK.RESOURCE_LIMIT")
+    assert reference.read_bytes() == original_wav
 
     def editions(name):
         fixed = fixtures / name

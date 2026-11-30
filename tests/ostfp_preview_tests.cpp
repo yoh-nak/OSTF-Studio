@@ -1685,6 +1685,13 @@ int main(int argc, char** argv) {
             auto status = juce::Result::fail("Invalid arguments");
             if (action == "catalog" && argc == 5) status = sdkPerformanceCatalog(project, python, report);
             if (action == "claims" && argc == 5) status = sdkPerformanceCatalog(project, python, report, true);
+            if (action == "external" && argc == 7) {
+                juce::FileInputStream opened(source);
+                SdkScoreInspection overview;
+                std::unique_ptr<OstfpPreview> song;
+                if (readOstfpPreview(opened, song, &overview).failed() || !overview.hasExternalAssets) return 2;
+                status = checkSdkExternalAsset(overview, python, argv[5], juce::File(argv[6]), report);
+            }
             if (action == "pcm" && argc >= 7) {
                 juce::Array<juce::File> inputs;
                 for (int i = 6; i < argc; ++i) inputs.add(juce::File(argv[i]));

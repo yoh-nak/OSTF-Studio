@@ -23,6 +23,7 @@ struct SdkScoreInspection {
     std::shared_ptr<const ostf::OstfScoreOverview> score;
     std::shared_ptr<const ostf::OstfpStoredZipInspection> package;
     bool scoreUsesPackageAssets = false;
+    bool hasExternalAssets = false;
     juce::var harmonyContext, takeGroups;
     juce::String subtitle;
     juce::StringArray liteSongFields;

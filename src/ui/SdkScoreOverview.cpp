@@ -447,19 +447,21 @@ static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce
         return juce::Result::fail("SDK.INPUT_READ_FAILED");
     if (messages.size() > 256) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     const bool pcmEvidence = request["operation"].toString() == "pcm-evidence";
+    const bool externalAsset = request["operation"].toString() == "check-external-asset";
     const int metadataCount = bool(request["audit"]) ? 2 : 1;
     juce::int64 total = 0;
     for (int i = 0; i < messages.size(); ++i) {
         juce::FileInputStream stream(messages.getReference(i));
         const auto size = stream.getTotalLength();
-        if (!stream.openedOk() || size <= 0) return juce::Result::fail("SDK.INPUT_READ_FAILED");
-        const auto limit = (pcmEvidence && i >= metadataCount ? 16 : i < projectAttachments ? 64 : 2) * mib;
+        if (!stream.openedOk() || size < 0 || (size == 0 && !externalAsset)) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+        const auto limit = (pcmEvidence && i >= metadataCount ? 16 : externalAsset || i < projectAttachments ? 64 : 2) * mib;
         if (size > limit || (total += size) > (pcmEvidence ? 64 + 2 * metadataCount : 128) * mib)
             return juce::Result::fail("SDK.RESOURCE_LIMIT");
-        juce::MemoryBlock raw;
-        if (stream.readIntoMemoryBlock(raw, size_t(size)) != size_t(size) || !stream.isExhausted()
-            || !dir.getChildFile("message-" + juce::String(i)).replaceWithData(raw.getData(), raw.getSize()))
+        juce::FileOutputStream staged(dir.getChildFile("message-" + juce::String(i)));
+        if (!staged.openedOk() || staged.writeFromInputStream(stream, size) != size || !stream.isExhausted())
             return juce::Result::fail("SDK.INPUT_READ_FAILED");
+        staged.flush();
+        if (staged.getStatus().failed()) return juce::Result::fail("SDK.INPUT_READ_FAILED");
     }
     const auto script = dir.getChildFile("writer.py");
     if (!input.replaceWithData(bytes.data(), bytes.size())
@@ -914,6 +916,14 @@ juce::Result sdkPerformanceCatalog(const SdkScoreInspection& inspected, const ju
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", equalityOnly ? "equality-catalog" : "performance-catalog");
     return readSdkReport(inspected, python, std::move(request), catalog);
+}
+
+juce::Result checkSdkExternalAsset(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& id,
+                                   const juce::File& supplied, juce::var& report) {
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "check-external-asset");
+    request->setProperty("id", id);
+    return readSdkReport(inspected, python, std::move(request), report, true, {supplied});
 }
 
 juce::Result sdkPcmEvidence(const SdkScoreInspection& inspected, const juce::File& python, const juce::var& parameters,

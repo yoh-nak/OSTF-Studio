@@ -27,6 +27,11 @@ def performance_catalog(project, equality_only=False):
 
     inventory = inspect_ostfp_host_inventory(project)
     catalog = {"claims": []} if equality_only else {"expression": [], "dsp": [], "velocity": []}
+    if equality_only:
+        assets = inventory["externalAssets"]
+        if len(assets) > 4096:
+            raise ValueError("SDK.RESOURCE_LIMIT: too many external assets for the selector.")
+        catalog["external"] = [{"id": asset["id"], "label": asset["id"] + "  /  " + asset["purpose"]} for asset in assets]
     fields = ({"reproducibility": [("claims", "claims")]} if equality_only else
               {"expression": [("expression", "lanes"), ("velocity", "interpretations")], "dsp": [("dsp", "graphs")]})
     for member in inventory["documents"]:
@@ -239,6 +244,10 @@ def performance_operation(folder, project, request, limits, candidate):
     operation = request["operation"]
     if operation in ("performance-catalog", "equality-catalog"):
         report = performance_catalog(project, operation == "equality-catalog")
+    elif operation == "check-external-asset":
+        from ostf_sdk import inspect_supplied_ostfp_external_asset
+        checked = inspect_supplied_ostfp_external_asset(project, request["id"], (folder / "message-0").read_bytes(), 64 << 20)
+        report = {key: checked[key] for key in ("assetId", "archiveIdentity", "identity", "declaredSha256")}
     elif operation == "pcm-evidence":
         report = pcm_evidence(folder, project, request)
     elif operation == "interpret-velocity":
@@ -1449,7 +1458,7 @@ def main():
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
     if request.get("operation") in ("performance-catalog", "sample-expression", "render-serial-dsp",
-                                     "equality-catalog", "interpret-velocity", "verify-equality", "pcm-evidence"):
+                                     "equality-catalog", "interpret-velocity", "verify-equality", "pcm-evidence", "check-external-asset"):
         if not packaged:
             raise ValueError("Open an OSTFP project.")
         performance_operation(folder, open_review_source(original.copy_bytes(), limits, True, candidate), request, limits, candidate)

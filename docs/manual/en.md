@@ -152,6 +152,16 @@ The input must match the graph's sample rate and channel count. The offline rend
 
 In a generation job, **Expression and Portable DSP** opens the verified output directly. After comparing saved edits, this button opens the reconciled output. Use **Read lane value** to inspect the curve or **Render a WAV...** to hear a supported DSP graph. The merged sample includes production metadata that requires separate review before a velocity can be proposed.
 
+<a id="sdk-external-asset"></a>
+
+### Check a file delivered separately
+
+1. Save the [example project](../../examples/score-interchange/external-reference.ostfp) and its [reference WAV](../../tests/fixtures/sdk/pcm/reference.wav). In Studio, use **File → Open** to open the project.
+2. In the overview, choose **Verify project resources…**. Select `reference.wav` under **External asset**, then choose **Check local file…** and pick the WAV. Studio shows the filename, **Match**, and its SHA-256 fingerprint. A renamed copy with the same contents also matches.
+3. Select a file with different contents to see **Mismatch**. For a declaration without a fingerprint, Studio shows **No reference hash in project** alongside the fingerprint of the file you chose.
+
+Studio checks up to 64 MiB per file on your computer. Downloading an asset and importing it onto a track are separate operations.
+
 <a id="sdk-resource-comparison"></a>
 
 ### Check whether packaged resources match

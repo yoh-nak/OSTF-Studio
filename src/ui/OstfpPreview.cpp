@@ -3829,6 +3829,7 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
         const auto manifest = parseObject(manifestBytes);
         if (inspection && hasSdkPackageOverview(manifest)) {
             *inspection = inspectSdkPackage(input);
+            inspection->hasExternalAssets = manifest["externalAssets"].size() > 0;
             return juce::Result::ok();
         }
         require(zip.getNumEntries() <= 19 + static_cast<int>(OstfpPreview::maxAudioRegions), "Too many OSTFP members for editing");

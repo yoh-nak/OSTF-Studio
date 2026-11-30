@@ -3808,8 +3808,9 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     if (std::any_of(inspected->companions.begin(), inspected->companions.end(), [](const auto& doc) {
                             return doc.role == "expression" || doc.role == "dsp";
                         })) dialog->addButton(TRANS("Expression and Portable DSP"), 9);
-                    if (!ostfstudio::isSdkCandidateScore(*inspected) && std::any_of(inspected->companions.begin(), inspected->companions.end(),
-                        [](const auto& doc) { return doc.role == "reproducibility"; }))
+                    if (inspected->hasExternalAssets || (!ostfstudio::isSdkCandidateScore(*inspected)
+                        && std::any_of(inspected->companions.begin(), inspected->companions.end(),
+                            [](const auto& doc) { return doc.role == "reproducibility"; })))
                         dialog->addButton(TRANS("Verify project resources..."), 10);
                 } else dialog->addButton(TRANS("Check MIDI takes..."), 5);
                 if (!inspected->waveAssets.empty()) {

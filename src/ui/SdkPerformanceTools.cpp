@@ -51,6 +51,11 @@ public:
             addButton(TRANS("Verify and save report..."), 4);
             getButton(TRANS("Verify and save report..."))->onClick = [this] { verifyResources(); };
         }
+        if (addChoices("external", TRANS("External asset"))) {
+            addButton(TRANS("Check local file..."), 7);
+            getButton(TRANS("Check local file..."))->onClick = [this] { chooseExternalFile(); };
+            getComboBoxComponent("external")->onChange = [this] { setMessage({}); };
+        }
         if (bool(catalog["hasPcm"])) {
             addButton(TRANS("Compare WAV evidence..."), 5);
             getButton(TRANS("Compare WAV evidence..."))->onClick = [this] { showSdkPcmEvidence(*this, project_, python_, source_, schedule_); };
@@ -79,6 +84,33 @@ private:
             if (button != getButton(TRANS("Close"))) button->setEnabled(!busy && (button != place_ || interpreted_));
         }
         if (auto* choice = getComboBoxComponent("velocity")) choice->setEnabled(!busy);
+        if (auto* choice = getComboBoxComponent("external")) choice->setEnabled(!busy);
+    }
+    void chooseExternalFile() {
+        setBusy(true);
+        chooser_ = std::make_unique<juce::FileChooser>(TRANS("Check local file..."), source_.getParentDirectory());
+        chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [self = juce::Component::SafePointer(this), id = selected("external")](const juce::FileChooser& chooser) {
+                if (!self) return;
+                const auto file = chooser.getResult();
+                if (file == juce::File{}) { self->setBusy(false); return; }
+                self->schedule_([self, project = self->project_, python = self->python_, id, file] {
+                    juce::var report;
+                    const auto status = checkSdkExternalAsset(*project, python, id, file, report);
+                    juce::MessageManager::callAsync([self, id, file, status, report] {
+                        if (!self) return;
+                        self->setBusy(false);
+                        const auto label = id + "  /  " + file.getFileName() + "\n";
+                        if (status.failed()) {
+                            self->setMessage(label + (status.getErrorMessage().startsWith("SDK.STALE_ARTIFACT")
+                                ? TRANS("Mismatch") : status.getErrorMessage()));
+                            return;
+                        }
+                        const auto outcome = report["declaredSha256"].isVoid() ? TRANS("No reference hash in project") : TRANS("Match");
+                        self->setMessage(label + outcome + "\nSHA-256  " + report["identity"]["sha256"].toString());
+                    });
+                });
+            });
     }
     void sample() {
         setBusy(true);

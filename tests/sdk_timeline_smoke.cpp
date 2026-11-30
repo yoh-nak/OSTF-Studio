@@ -488,6 +488,18 @@ void checkSdkProvider(juce::Component& studio, const juce::File& root, std::func
 
 void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> finished) {
     auto* overview = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+    if (screenshot == "--external-asset") {
+        auto* open = overview ? overview->getButton(TRANS("Verify project resources...")) : nullptr;
+        if (!open) { finished(78); return; }
+        open->onClick();
+        awaitModalButton(TRANS("Check local file..."), 300, [finished](juce::AlertWindow* resources) {
+            auto* assets = resources ? resources->getComboBoxComponent("external") : nullptr;
+            const bool found = assets && assets->getNumItems() == 1 && assets->getText().startsWith("reference.wav");
+            if (resources) resources->exitModalState(0);
+            finished(found ? 0 : 79);
+        });
+        return;
+    }
     if (screenshot.endsWith(".offer.json")) {
         auto* open = overview ? overview->getButton(TRANS("Check duration limit")) : nullptr;
         if (!open) { finished(37); return; }

@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Check separately supplied project assets
+
+On `codex/sdk-musical-context`, open the [shared reference example](examples/score-interchange/external-reference.ostfp) and use **Verify project resources → Check local file** with the [reference WAV](tests/fixtures/sdk/pcm/reference.wav). The official host inventory supplies the asset IDs. `inspect_supplied_ostfp_external_asset` checks the user-selected bytes on the original snapshot. A declaration without a digest produces a fingerprint only. The reader retains its existing `onMissing: fail` behavior. The sample pairs the official expanded 5.4 score with the existing PCM fixture through a standard optional external declaration.
+
+The official default branch was reviewed at `c7865652bb9bb18cc754e1e0e7e4f1f115ebcce3`; SDK 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02` remains its latest published SDK. Generation-service authentication and resource transport, live DSP and Expression processing, and authenticated distributed-session history remain open.
+
+Windows x64 Release built Studio and its native test host. Ten CTests passed: SDK pin, project tests, languages, performance tools, PCM evidence, provider, provider UI, generation job, exchange and the external-asset UI. The UI test opened the example through Studio and found its external file selector. The native test checked both file editions, a one-byte difference, an unknown asset ID, an empty file with no reference hash, and refusal above 64 MiB. Run `ctest -C Release --output-on-failure -R "^ostf_(sdk_pin|studio_(sdk_(performance_tools|pcm_evidence|provider|provider_ui|generation_job|exchange|external_asset_ui)|languages|ostfp_tests))$"` in the GUI build tree. macOS was not tested.
+
 ## 2026-11-30 — Use an Expression interpretation in the open arrangement
 
 On `codex/sdk-musical-context`, the Expression window can place a clip with the proposed note velocity into an editable song. `interpret_expression_velocity` runs the existing scope and protection checks. Only a proposed result may expose the captured output of `write_draft_core_note_velocities`. Studio checks its digest, reopens it through the SDK, limits the picker to the bound track and clip, and uses the same placement and undo transaction as a candidate clip. Selecting another interpretation invalidates the preview. Generation jobs can now open Expression and Portable DSP on the retained verified or reconciled bytes. The [offline walkthrough](docs/manual/en.md#sdk-expression-dsp) uses the 80 → 60 note in the Expression fixture.
