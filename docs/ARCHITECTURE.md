@@ -1,5 +1,7 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
+After a seek into a sustained note, the embedded player measures elapsed gesture time across written tempo changes from the score clock it prepared on load. This applies when the host reports the score BPM at the destination. For a host with an independent BPM at the destination the player estimates elapsed time at that host rate. A host's transport position alone does not describe its earlier tempo automation.
+
 In embedded-score playback the host playhead supplies the current BPM. When it changes during an active syllable, the voice keeps its elapsed samples and retimes the remaining phoneme stages to the scheduled end beat. The source phase and attack continue. The dry regression renderer splits host blocks at written tempo changes and exercises both acceleration and deceleration. Studio's arrangement scheduler already prepares its hosted MIDI syllables against the session tempo map.
 
 The Singer reads articulation and breath packets directly from the MIDI input buffer while rendering. The playback callback stores decoded values on the voice. The owning JUCE MIDI message and score-planning work stay outside this decoding path.

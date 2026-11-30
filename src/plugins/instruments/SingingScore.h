@@ -475,7 +475,7 @@ struct Part {
     juce::int64 ppq;
     std::vector<BreathEvent> breaths;
 };
-inline std::vector<Part> readParts(const juce::var& song) {
+inline std::vector<Part> readParts(const juce::var& song, TempoMap* playbackClock = nullptr) {
     const auto ppq = juce::int64(song["ppq"]);
     std::vector<Part> parts;
     if (song["format"] != "OSTF" || !(ppq > 0))
@@ -554,6 +554,7 @@ inline std::vector<Part> readParts(const juce::var& song) {
     }
     // Preserve the part indices saved by versions which skipped breath-only tracks.
     std::stable_partition(parts.begin(), parts.end(), [](const Part& p) { return !p.syllables.empty(); });
+    if (playbackClock) *playbackClock = std::move(clock);
     return parts;
 }
 } // namespace ostfstudio::singing

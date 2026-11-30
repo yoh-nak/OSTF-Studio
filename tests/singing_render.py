@@ -11,11 +11,14 @@ import unicodedata
 import wave
 
 
-def render(score, tag):
+def render(score, tag, from_tick=None):
     source = scratch / (tag + ".ostf")
     dest = scratch / (tag + ".wav")
     source.write_text(json.dumps(score, ensure_ascii=False), encoding="utf-8")
-    subprocess.run([exe, "--render-score", source, dest], check=True)
+    args = [exe, "--render-score", source, dest]
+    if from_tick is not None:
+        args.append(str(from_tick))
+    subprocess.run(args, check=True)
     with wave.open(str(dest), "rb") as wav:
         assert (wav.getframerate(), wav.getsampwidth(), wav.getnchannels()) == (48000, 2, 1)
         samples = array("h", wav.readframes(wav.getnframes()))
@@ -225,6 +228,18 @@ def exercise(name, index, alternate_reading):
         assert abs(straight[boundary]-straight[boundary-1]) < 2*prior_step
         delta_cents = tail_cents(falling,straight)
         assert abs(delta_cents-reference) < 45, (name,scale,reference,delta_cents)
+        change = varied["timeline"]["tempoChanges"][1]["at"]
+        start = change+48
+        seek = change+96
+        technique.update(kind="accent",start=start,duration=min(384,varied_clip["notes"][index]["duration"]-split-48),intensity=1)
+        continuous = render(varied,f"{name}-tempo-{scale}-accent")
+        accent = render(varied,f"{name}-tempo-{scale}-accent-seek",seek)
+        technique["intensity"] = 0
+        plain = render(varied,f"{name}-tempo-{scale}-plain-seek",seek)
+        resume = boundary+round(sample_at(96)/scale)
+        expected = rms(continuous[resume+480:resume+1440])/rms(straight[resume+480:resume+1440])
+        heard = rms(accent[480:1440])/rms(plain[480:1440])
+        assert expected > 1.07 and abs(20*math.log10(heard/expected)) < .20, (name,scale,heard,expected)
     edited = copy.deepcopy(score)
     gap = next(a["start"]+a["duration"] for a,b in zip(notes, notes[1:]) if b["start"]-a["start"]-a["duration"] >= 240)
     marker = {"id":"breath", "kind":"inhale", "start":gap+100, "duration":110, "intensity":.65}

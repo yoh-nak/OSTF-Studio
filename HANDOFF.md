@@ -1,5 +1,21 @@
 # OSTF Studio development handoff
 
+## Resume a gesture after a tempo change — 2026-12-01
+
+Branch `codex/formant-singer-japanese`. At `61509d6` both development songs lost the first audible part of their accent when starting 96 ticks after the tempo doubled. From 10–30 ms after playback began, comparing a marked note with intensity zero gave 0.00 dB on both songs. The embedded Singer now retains the parsed score clock outside the callback and uses it to restore elapsed gesture time when the destination host BPM agrees with the score. The measured gain became +1.82 dB on glass and +1.96 dB on wind. The regression compares gain with uninterrupted playback at the same musical position for both doubled and halved host tempo (within 0.20 dB). Independent host tempo automation before a jump cannot be reconstructed from a destination BPM alone. Files, input keys and the upstream SDK revision are unchanged from the preceding study.
+
+Reproduce the mid-note excerpt from the feature checkout using this command. For wind, use `wind.ostf` and tick `4416`. For the baseline, build this test driver against the Singer code from `61509d6`. [Compare the two before/after pairs](tests/fixtures/singer-listening/README.md#テンポ変更後の母音から再生する).
+
+```powershell
+& ../sdk-native/src/plugins/effects/Release/ostf_singing_tests.exe --render-score tests/fixtures/singer-listening/gestures/seek/glass.ostf new-glass.wav 4896
+```
+
+Windows x64 Release built the Singer VST3, native renderer and Studio with the source-matched persistent build. The seven CTests in the playback checkpoint passed in 49.17 s. All 24 listening scores passed the pinned 5.1 schema (AJV 2020, optional format checks disabled). All ten development WAVs matched their checked-in candidates byte for byte; 0.464–3.700 s excerpts took 0.245–0.393 s including startup, peak working set 23.11–23.23 MiB sampled at 10 ms intervals. Three separate holdouts rendered without clipping and were not used for tuning. Audio remains dry 48 kHz mono PCM16, Mei, 100% expression. No new model or voice was introduced.
+
+Latest renders and Windows VST3 ZIP: `build/listening/layer-study/seek-final`. All 18 ZIP entries matched their staged files, SHA-256 `44d1a505e7876728f58771b443a5dcbafe29653e5be8dbb3cabb2e0219bb74c0`. Windows full installer and physical output, CI, and macOS arm64 build/test/package/device remain unverified. The separate development blind sets are in `build/listening/layer-study/seek-development-blind` (ten pairs from two development songs per listener, six blank sheets, no human votes).
+
+Resume the naturalness comparison with the three held-out Studio WAVs in `seek-final`. Record the licensed Synthesizer V voice/version, register, edits, dry export settings and aligned duration. Run `python tools/singer_listening.py build/listening/layer-study/seek-final <matched-reference-directory> <fresh-packet-directory> holdout-river holdout-star holdout-window --listeners 6`. After listeners return their sheets run `python tools/singer_listening.py --summarize <packet-directory>` and reproduce the first repeated timestamp on a development score. There are currently zero reference takes and zero human scores. If investigating expression authoring next, compare two **disjoint accents of the same kind** on one sustained note against the corresponding isolated accents; the reader currently keeps the last event of each kind. Keep that test on glass/wind.
+
 ## Sustain and release across a host tempo change — 2026-12-01
 
 Windows x64 Release built Singer, its native tests and Studio. One initial whole-suite run timed out opening a score, which passed on its own in 13.39 s. The complete seven-test run then passed in 71.29 s, including the tempo, pre/post, clipping, note-edit, save/reopen and hosted playback regressions. Build transcripts include the existing MSVC C4819 source-code-page warning.

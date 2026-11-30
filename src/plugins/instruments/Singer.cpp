@@ -635,12 +635,14 @@ public:
         previousStep = 0;
     }
     bool load(const juce::String& source, int index) {
-        auto next = readParts(juce::JSON::parse(source));
+        ostfstudio::TempoMap nextClock;
+        auto next = readParts(juce::JSON::parse(source), &nextClock);
         if (next.empty())
             return false;
         juce::String nextText = source;
         const juce::SpinLock::ScopedLockType guard(lock);
         parts.swap(next);
+        std::swap(scoreClock, nextClock);
         text.swapWith(nextText);
         selected = juce::jlimit(-1, int(parts.size()) - 1, index);
         ++generation;
@@ -794,8 +796,8 @@ public:
                         if (s.continuesNote && lastIndex >= 0 && lastIndex + 1 == active)
                             voices[0].articulate(phone, rate, activeBank());
                         else {
-                            if (s.noteStart >= 0. && beat > s.noteStart && step > 0.)
-                                phone.elapsedAtSeekMs = juce::roundToInt(std::clamp((beat-s.noteStart)*1000./(step*rate), 0., 2097151.));
+                            if (s.noteStart >= 0. && beat-s.noteStart > step)
+                                phone.elapsedAtSeekMs = elapsedGestureMs(s.noteStart,beat,parts[size_t(selected)].ppq,step*rate*60.);
                             voices[0].start(1, s.key, s.velocity / 127.f, phone, rate, activeBank());
                         }
                     } else
@@ -832,6 +834,17 @@ public:
     }
 
   private:
+    int elapsedGestureMs(double attack, double beat, juce::int64 ppq, double hostBpm) const {
+        double seconds = (beat-attack)*60./hostBpm;
+        const auto startTick = std::llround(attack*ppq);
+        const auto tick = static_cast<juce::int64>(std::floor(beat*ppq));
+        const auto change = scoreClock.nextChangeAfter(startTick);
+        if (change && *change <= tick && std::abs(scoreClock.bpmAt(tick)-hostBpm) < 1.e-5) {
+            const double fraction = beat*ppq - static_cast<double>(tick);
+            seconds = scoreClock.secondsAt(tick)-scoreClock.secondsAt(startTick) + fraction*60./(ppq*hostBpm);
+        }
+        return juce::roundToInt(std::clamp(seconds*1000.,0.,2097151.));
+    }
     // Hosts can put a new note-on before the previous pitch's note-off at the
     // same sample. Release those voices first so the incoming vowel can join
     // its predecessor. Same-key retriggers retain the host's explicit order.
@@ -948,6 +961,7 @@ public:
     mutable juce::SpinLock lock;
     juce::String text;
     std::vector<Part> parts;
+    ostfstudio::TempoMap scoreClock;
     int selected = -1, generation = 0, seen = -1, lastPart = -1, cursor = -1, lastIndex = -1;
     double rate = 48000, expected = -1, previousStep = 0;
     juce::SmoothedValue<float> depthRamp{1.f};

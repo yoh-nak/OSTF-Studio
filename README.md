@@ -139,6 +139,8 @@ An accent can also bring out the written consonant in Japanese *so* or *shi*. [H
 
 In the Singer's score player, a release follows a host tempo change during a sustained note. [Hear the end of the phrase at two tempos](tests/fixtures/singer-listening/README.md#音符の途中でテンポが変わる語尾)
 
+Starting playback inside that note also restores a written accent at its elapsed position when the host follows the score tempo. [Hear the two mid-note starts](tests/fixtures/singer-listening/README.md#テンポ変更後の母音から再生する)
+
 Scale Editor follows the project open in Studio. Choose **Harmony** or a pitched track, select a chord, and use **Set scale** to write the assignment back to that project. Choose the audition instrument in the header. [Assign and audition scales](docs/manual/en.md#scale-assignment)
 
 Formant Singer matches complete multisyllable English words against their written katakana, within one note or across syllable-aligned notes. In the Paper Lantern Replies chorus this lets the short ending of **little** keep the time and pitch of its own note.

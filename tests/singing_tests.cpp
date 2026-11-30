@@ -190,7 +190,7 @@ int main(int argc, char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     using namespace ostfstudio::singing;
     // Dry first-part render from saved plug-in state, driving the host with the score tempo.
-    if (argc == 4 && juce::String(argv[1]) == "--render-score") {
+    if ((argc == 4 || argc == 5) && juce::String(argv[1]) == "--render-score") {
         const auto source = juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[2])).loadFileAsString();
         const auto song = juce::JSON::parse(source);
         const auto parts = readParts(song);
@@ -244,10 +244,18 @@ int main(int argc, char** argv) {
                                 : clock.secondsAt(std::llround(end*ppq));
         if (!std::isfinite(seconds) || (seconds+.25)*rate >= double(std::numeric_limits<juce::int64>::max())) return 1;
         const auto samples = juce::int64(std::ceil((seconds+.25)*rate));
+        juce::int64 startSample = 0;
+        if (argc == 5) {
+            const juce::String value(argv[4]);
+            if (value.isEmpty() || !value.containsOnly("0123456789")) return 1;
+            const auto from = value.getLargeIntValue();
+            if (from < 0 || from >= end*ppq) return 1;
+            startSample = std::llround(clock.secondsAt(from)*rate);
+        }
         juce::MidiBuffer midi;
         juce::AudioBuffer<float> audio(2, block);
         size_t segment = 0;
-        for (juce::int64 offset = 0; offset < samples;) {
+        for (juce::int64 offset = startSample; offset < samples;) {
             while (segment+1 < segments.size() && segments[segment+1].sample <= offset) ++segment;
             const auto next = segment+1 < segments.size() ? std::min(samples,segments[segment+1].sample) : samples;
             const auto count = int(std::min<juce::int64>(block,next-offset));
