@@ -152,6 +152,14 @@ The input must match the graph's sample rate and channel count. The offline rend
 
 In a generation job, **Expression and Portable DSP** opens the verified output directly. After comparing saved edits, this button opens the reconciled output. Use **Read lane value** to inspect the curve or **Render a WAV...** to hear a supported DSP graph. The merged sample includes production metadata that requires separate review before a velocity can be proposed.
 
+<a id="sdk-stored-render"></a>
+
+### Compare two stored renders
+
+1. Open the [retained-render example](../../tests/fixtures/sdk/05-dsp-fallback.ostfp) through **File → Open**. In the overview choose **Expression and Portable DSP**. Select `retained-alternative` under **Stored render alternative**.
+2. Choose **Compare stored WAV…** and select a second OSTFP. To try a known match, choose a renamed copy of the example. Studio finds the same alternative, device and graph IDs, then shows both asset IDs and SHA-256 fingerprints. A change to a WAV header can also produce a difference even when the two files sound alike.
+3. Choose **Save stored WAV…** to listen in your audio editor. The file contains the original bytes from the open project. The selector lists alternatives with a verified embedded WAV binding. This workflow supports OSTFP 1.4 and 2.0 and compares only the chosen WAV. It leaves the project's playback selection intact.
+
 <a id="sdk-external-asset"></a>
 
 ### Check a file delivered separately
@@ -230,7 +238,7 @@ For candidate projects with active generation evidence, the history window check
 
 **Compare saved audio comps in the development build.** Open an OSTFP and choose **Audio model and comps…** in the overview. Choose a performance plan and visit, then **Inspect saved playback** to see which comp each group uses there. A visit can explicitly select silence or choose its own comp. Repeated visits to the same bars can therefore sound different.
 
-If a fixed OSTFP 1.4 project includes a Portable DSP render alternative, the report identifies the graph and audio asset, the author's declared relationship and its basis, and how many saved regions select that audio.
+For OSTFP 1.4 and 2.0 projects with a Portable DSP render alternative, the report identifies the graph and audio asset, the author's declared relationship and its basis, and how many saved regions select that audio.
 
 **Saved device chains** lists each channel's devices in processing order, with the saved enable and bypass flags.
 

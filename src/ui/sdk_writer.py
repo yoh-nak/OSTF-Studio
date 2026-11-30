@@ -22,6 +22,30 @@ def verify_velocity_ranges(core, score, selections):
                 raise ValueError("The notes no longer match the selected section or chord")
 
 
+def bound_fallback_waves(project, inventory):
+    """Pair the SDK's retained renders with the WAV binding in their Production document."""
+    if project.stored_renderers is None:
+        return
+    production = [doc["path"] for doc in inventory["documents"] if doc["role"] == "productionSession"]
+    if len(production) != 1:
+        return
+    bindings = {row["resourceId"] for row in inventory["bindings"]
+                if row["documentPath"] == production[0] and row["resourceKind"] == "productionAsset"
+                and row["mediaType"] == "audio/wav"}
+    for alternative in project.stored_renderers.alternatives:
+        if not alternative.issues and alternative.asset_status == "bound" and alternative.asset_id in bindings:
+            yield alternative, production[0]
+
+
+def read_fallback_wave(project, identifier):
+    from ostf_sdk import inspect_ostfp_host_inventory
+
+    for row, path in bound_fallback_waves(project, inspect_ostfp_host_inventory(project)):
+        if row.id == identifier:
+            return row, project.resolve_resource(path, "productionAsset", row.asset_id)
+    raise ValueError("SDK.UNRESOLVED_RESOURCE: no verified WAV binding for this render alternative.")
+
+
 def performance_catalog(project, equality_only=False):
     from ostf_sdk import inspect_ostfp_host_inventory
 
@@ -32,6 +56,11 @@ def performance_catalog(project, equality_only=False):
         if len(assets) > 4096:
             raise ValueError("SDK.RESOURCE_LIMIT: too many external assets for the selector.")
         catalog["external"] = [{"id": asset["id"], "label": asset["id"] + "  /  " + asset["purpose"]} for asset in assets]
+    else:
+        catalog["fallback"] = [{"id": row.id, "label": f"{row.id}  /  {row.graph_id}  /  {row.asset_id}"}
+                               for row, _ in bound_fallback_waves(project, inventory)]
+        if len(catalog["fallback"]) > 4096:
+            raise ValueError("SDK.RESOURCE_LIMIT: too many render alternatives for the selector.")
     fields = ({"reproducibility": [("claims", "claims")]} if equality_only else
               {"expression": [("expression", "lanes"), ("velocity", "interpretations")], "dsp": [("dsp", "graphs")]})
     for member in inventory["documents"]:
@@ -244,6 +273,23 @@ def performance_operation(folder, project, request, limits, candidate):
     operation = request["operation"]
     if operation in ("performance-catalog", "equality-catalog"):
         report = performance_catalog(project, operation == "equality-catalog")
+    elif operation == "extract-dsp-fallback":
+        _, wave = read_fallback_wave(project, request["id"])
+        (folder / "output").write_bytes(wave.copy_bytes())
+        report = wave.identify().as_dict()
+    elif operation == "compare-dsp-fallback":
+        from ostf_sdk import OstfpInspection, open_project
+        other = open_project((folder / "message-0").read_bytes(), limits)
+        if not isinstance(other, OstfpInspection) or other.score.version not in ("5.4.0", "6.0.0"):
+            raise ValueError("SDK.UNSUPPORTED_FORMAT: select a released OSTFP 1.4 or 2.0 project.")
+        before, original = read_fallback_wave(project, request["id"])
+        after, proposed = read_fallback_wave(other, request["id"])
+        if (before.device_id, before.graph_id) != (after.device_id, after.graph_id):
+            raise ValueError("The render alternative belongs to a different device or graph.")
+        left, right = original.identify(), proposed.identify()
+        report = {"id": before.id, "graph": before.graph_id, "device": before.device_id, "identical": left == right,
+                  "original": {"asset": before.asset_id, **left.as_dict()},
+                  "compared": {"asset": after.asset_id, **right.as_dict()}}
     elif operation == "check-external-asset":
         from ostf_sdk import inspect_supplied_ostfp_external_asset
         checked = inspect_supplied_ostfp_external_asset(project, request["id"], (folder / "message-0").read_bytes(), 64 << 20)
@@ -1458,7 +1504,8 @@ def main():
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
     if request.get("operation") in ("performance-catalog", "sample-expression", "render-serial-dsp",
-                                     "equality-catalog", "interpret-velocity", "verify-equality", "pcm-evidence", "check-external-asset"):
+                                     "equality-catalog", "interpret-velocity", "verify-equality", "pcm-evidence", "check-external-asset",
+                                     "extract-dsp-fallback", "compare-dsp-fallback"):
         if not packaged:
             raise ValueError("Open an OSTFP project.")
         performance_operation(folder, open_review_source(original.copy_bytes(), limits, True, candidate), request, limits, candidate)
@@ -1560,7 +1607,7 @@ def main():
         if groups.production_present:
             try:
                 package = open_review_source(source, limits, True, candidate)
-                if not candidate and package.stored_renderers is not None:
+                if package.stored_renderers is not None:
                     rows = package.stored_renderers.alternatives
                     alternatives = {"count": len(rows), "rows": [
                         {"id": row.id, "graph": row.graph_id, "asset": row.asset_id, "relationship": row.relationship,

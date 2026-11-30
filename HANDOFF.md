@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Compare the WAV stored for a DSP render alternative
+
+On `codex/sdk-musical-context`, open the [official retained-render project](tests/fixtures/sdk/05-dsp-fallback.ostfp) and choose **Expression and Portable DSP**. **Compare stored WAV** compares the WAV bound to the same alternative, device and graph IDs in another OSTFP. **Save stored WAV** extracts the original bytes from the current project. The same commands work on a released 2.0 copy of the 1.4 example. The audio-model overview now shows saved alternatives in both editions. [Japanese walkthrough](docs/manual/README.md#sdk-stored-render)
+
+The upstream default branch reviewed was `8716b53e04e90087993905cb89ab6f3a68eb6ebe`; the published SDK pin remains `706fd8395183b200f1551cae15e13e27e636ff02` (0.5.0). Studio uses the public host inventory, stored render inspection and `resolve_resource`. The SDK's `verify_draft_dsp_fallback_replacement` and related adoption operation require historical draft packages. Current-edition whole-replacement verification and adoption, real-time DSP and Expression processing, authenticated generation-service resource exchange and distributed-session history remain open.
+
+Windows x64 Release built `OSTFStudio` and `ostf_studio_ostfp_tests` and all nine selected CTests passed. Reproduce with `ctest -C Release --output-on-failure -j 2 -R "^ostf_(sdk_pin|studio_(languages|ostfp_tests|sdk_(writer|overview|performance_tools|pcm_evidence|external_asset_ui|dsp_fallback_ui)))$"`. The performance test exercised matching and changed WAVs, edition-to-edition comparison, corrupt or unbound resources, a different graph, and extraction with source preservation. The UI smoke test opened the fixture and checked the selector and both actions. macOS validation is outstanding.
+
 ## 2026-11-30 — Check separately supplied project assets
 
 On `codex/sdk-musical-context`, open the [shared reference example](examples/score-interchange/external-reference.ostfp) and use **Verify project resources → Check local file** with the [reference WAV](tests/fixtures/sdk/pcm/reference.wav). The official host inventory supplies the asset IDs. `inspect_supplied_ostfp_external_asset` checks the user-selected bytes on the original snapshot. A declaration without a digest produces a fingerprint only. The reader retains its existing `onMissing: fail` behavior. The sample pairs the official expanded 5.4 score with the existing PCM fixture through a standard optional external declaration.

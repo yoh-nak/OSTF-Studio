@@ -488,6 +488,19 @@ void checkSdkProvider(juce::Component& studio, const juce::File& root, std::func
 
 void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> finished) {
     auto* overview = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+    if (screenshot == "--dsp-fallback") {
+        auto* open = overview ? overview->getButton(TRANS("Expression and Portable DSP")) : nullptr;
+        if (!open) { finished(80); return; }
+        open->onClick();
+        awaitModalButton(TRANS("Compare stored WAV..."), 300, [finished](juce::AlertWindow* dialog) {
+            auto* choices = dialog ? dialog->getComboBoxComponent("fallback") : nullptr;
+            const bool found = choices && choices->getText().startsWith("retained-alternative")
+                               && dialog->getButton(TRANS("Save stored WAV..."));
+            if (dialog) dialog->exitModalState(0);
+            finished(found ? 0 : 81);
+        });
+        return;
+    }
     if (screenshot == "--external-asset") {
         auto* open = overview ? overview->getButton(TRANS("Verify project resources...")) : nullptr;
         if (!open) { finished(78); return; }

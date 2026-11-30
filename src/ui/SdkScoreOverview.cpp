@@ -859,11 +859,11 @@ juce::Result saveSdkLiteCopy(const juce::File& destination, const juce::File& so
 
 static juce::Result runSdkReport(AnalysisWorkspace& workspace, const SdkScoreInspection& inspected, const juce::File& python,
                                 std::unique_ptr<juce::DynamicObject> request, juce::var& data, bool packaged,
-                                const juce::Array<juce::File>& inputs) {
+                                const juce::Array<juce::File>& inputs, int projectAttachments = 0) {
     if (!inspected.score || (packaged && !inspected.package)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     request->setProperty("package", packaged);
     request->setProperty("version", juce::String(inspected.score->version));
-    auto result = packaged ? runSdkWorker(inspected.package->original.copyBytes(), python, juce::var(request.release()), workspace, inputs)
+    auto result = packaged ? runSdkWorker(inspected.package->original.copyBytes(), python, juce::var(request.release()), workspace, inputs, projectAttachments)
                            : runSdkWorker(inspected, python, false, juce::var(request.release()), workspace);
     if (result.failed()) return result;
     const auto output = workspace.dir.getChildFile("report.json");
@@ -916,6 +916,27 @@ juce::Result sdkPerformanceCatalog(const SdkScoreInspection& inspected, const ju
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", equalityOnly ? "equality-catalog" : "performance-catalog");
     return readSdkReport(inspected, python, std::move(request), catalog);
+}
+
+juce::Result compareSdkFallbackWave(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& id,
+                                    const juce::File& other, juce::var& report) {
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "compare-dsp-fallback");
+    request->setProperty("id", id);
+    AnalysisWorkspace workspace;
+    return runSdkReport(workspace, inspected, python, std::move(request), report, true, {other}, 1);
+}
+
+juce::Result saveSdkFallbackWave(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& id,
+                                 const juce::File& source, const juce::File& destination) {
+    if (!inspected.package || !inspected.score) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    if (auto status = checkSdkCopyDestination(destination, source); status.failed()) return status;
+    if (!destination.hasFileExtension("wav"))
+        return juce::Result::fail(TRANS("Choose a .") + juce::String("wav") + TRANS(" filename"));
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "extract-dsp-fallback");
+    request->setProperty("id", id);
+    return saveSdkVerifiedMember(destination, inspected, python, std::move(request));
 }
 
 juce::Result checkSdkExternalAsset(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& id,

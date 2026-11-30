@@ -1685,6 +1685,16 @@ int main(int argc, char** argv) {
             auto status = juce::Result::fail("Invalid arguments");
             if (action == "catalog" && argc == 5) status = sdkPerformanceCatalog(project, python, report);
             if (action == "claims" && argc == 5) status = sdkPerformanceCatalog(project, python, report, true);
+            if (action == "audio-model" && argc == 5) {
+                juce::String model;
+                status = inspectSdkAudioModel(project, python, model);
+                report = new juce::DynamicObject();
+                report.getDynamicObject()->setProperty("summary", model);
+            }
+            if (action == "compare-fallback" && argc == 7)
+                status = compareSdkFallbackWave(project, python, argv[5], juce::File(argv[6]), report);
+            if (action == "save-fallback" && argc == 7)
+                status = saveSdkFallbackWave(project, python, argv[5], source, juce::File(argv[6]));
             if (action == "external" && argc == 7) {
                 juce::FileInputStream opened(source);
                 SdkScoreInspection overview;

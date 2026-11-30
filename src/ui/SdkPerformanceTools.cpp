@@ -27,6 +27,13 @@ public:
             addButton(TRANS("Render a WAV..."), 2);
             getButton(TRANS("Render a WAV..."))->onClick = [this] { render(); };
         }
+        if (addChoices("fallback", TRANS("Stored render alternative"))) {
+            addButton(TRANS("Compare stored WAV..."), 8);
+            getButton(TRANS("Compare stored WAV..."))->onClick = [this] { chooseFallbackFile(false); };
+            addButton(TRANS("Save stored WAV..."), 9);
+            getButton(TRANS("Save stored WAV..."))->onClick = [this] { chooseFallbackFile(true); };
+            getComboBoxComponent("fallback")->onChange = [this] { setMessage({}); };
+        }
         if (addChoices("velocity", TRANS("Velocity interpretation"))) {
             addButton(TRANS("Preview note velocity"), 3);
             getButton(TRANS("Preview note velocity"))->onClick = [this] { previewVelocity(); };
@@ -85,6 +92,37 @@ private:
         }
         if (auto* choice = getComboBoxComponent("velocity")) choice->setEnabled(!busy);
         if (auto* choice = getComboBoxComponent("external")) choice->setEnabled(!busy);
+        if (auto* choice = getComboBoxComponent("fallback")) choice->setEnabled(!busy);
+    }
+    void chooseFallbackFile(bool save) {
+        setBusy(true);
+        const auto start = save ? source_.getSiblingFile(source_.getFileNameWithoutExtension() + "-fallback.wav").getNonexistentSibling()
+                                : source_.getParentDirectory();
+        chooser_ = std::make_unique<juce::FileChooser>(save ? TRANS("Save stored WAV...") : TRANS("Choose project to compare"),
+                                                      start, save ? "*.wav" : "*.ostfp");
+        const auto mode = save ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting
+                               : juce::FileBrowserComponent::openMode;
+        chooser_->launchAsync(mode | juce::FileBrowserComponent::canSelectFiles,
+            [self = juce::Component::SafePointer(this), id = selected("fallback"), save](const juce::FileChooser& chooser) {
+                if (!self) return;
+                const auto file = chooser.getResult();
+                if (file == juce::File{}) { self->setBusy(false); return; }
+                self->schedule_([self, project = self->project_, python = self->python_, source = self->source_, id, file, save] {
+                    juce::var report;
+                    const auto status = save ? saveSdkFallbackWave(*project, python, id, source, file)
+                                             : compareSdkFallbackWave(*project, python, id, file, report);
+                    juce::MessageManager::callAsync([self, id, file, status, report, save] {
+                        if (!self) return;
+                        self->setBusy(false);
+                        if (status.failed()) { self->setMessage(status.getErrorMessage()); return; }
+                        if (save) { self->setMessage(TRANS("Saved") + "  " + file.getFullPathName()); return; }
+                        self->setMessage(id + "  /  " + file.getFileName() + "\n"
+                            + (bool(report["identical"]) ? TRANS("Stored WAV files are byte-identical.") : TRANS("Stored WAV files differ."))
+                            + "\n" + TRANS("Current project") + "  /  " + report["original"]["asset"].toString() + "  /  " + report["original"]["sha256"].toString()
+                            + "\n" + TRANS("Compared project") + "  /  " + report["compared"]["asset"].toString() + "  /  " + report["compared"]["sha256"].toString());
+                    });
+                });
+            });
     }
     void chooseExternalFile() {
         setBusy(true);

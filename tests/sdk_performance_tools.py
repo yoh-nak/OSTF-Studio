@@ -114,6 +114,71 @@ with TemporaryDirectory() as temp:
         native.write_bytes(migrate_draft_ostfp_to_candidate(draft.output.copy_bytes(), limits).output.copy_bytes())
         return fixed, native
 
+    fixed_fallback, native_fallback = editions("05-dsp-fallback.ostfp")
+    with ZipFile(fixed_fallback) as archive:
+        fallback_members = {name: archive.read(name) for name in archive.namelist()}
+    stored_wav = fallback_members["assets/retained.wav"]
+    alternative = "retained-alternative"
+    saved_wav = folder / "extracted.wav"
+    for project in (fixed_fallback, native_fallback):
+        before = project.read_bytes()
+        assert [row["id"] for row in invoke(project, "catalog")["fallback"]] == [alternative]
+        assert "portable-alternative -> retained-audio" in invoke(project, "audio-model")["summary"]
+        invoke(project, "save-fallback", alternative, saved_wav)
+        assert saved_wav.read_bytes() == stored_wav
+        checked = invoke(project, "compare-fallback", alternative, native_fallback)
+        assert checked["identical"] and checked["original"] == checked["compared"]
+        assert checked["original"] == {"asset": "retained-audio", "sha256": sha256(stored_wav).hexdigest(), "byteLength": len(stored_wav)}
+        invoke(project, "save-fallback", "absent", saved_wav, error=b"SDK.UNRESOLVED_RESOURCE")
+        assert saved_wav.read_bytes() == stored_wav
+        invoke(project, "save-fallback", alternative, project, error=b"different file")
+        invoke(project, "compare-fallback", alternative, fixed, error=b"SDK.UNRESOLVED_RESOURCE")
+        assert project.read_bytes() == before
+
+    # Change one sample in a real archived WAV and repin its Production, DSP and package descriptors.
+    def fallback_revision(name, rename_graph=False, corrupt=False):
+        members = fallback_members.copy()
+        manifest, production, dsp = (json.loads(members[path]) for path in ("manifest.json", "production.json", "dsp.json"))
+        members["assets/retained.wav"] = stored_wav[:-1] + bytes([stored_wav[-1] ^ 1])
+        digest = sha256(members["assets/retained.wav"]).hexdigest()
+        for asset in manifest["assets"] + production["assets"]:
+            if asset["id"] in ("package-retained-audio", "retained-audio") and not corrupt:
+                asset["sha256"] = digest
+        if rename_graph:
+            dsp["graphs"][0]["id"] = dsp["renderAlternatives"][0]["graphId"] = "another-graph"
+            for device in production["devices"]:
+                if device.get("portableDspGraphId") == "portable-alternative":
+                    device["portableDspGraphId"] = "another-graph"
+        members["production.json"] = json.dumps(production).encode()
+        dsp["productionSha256"] = sha256(members["production.json"]).hexdigest()
+        members["dsp.json"] = json.dumps(dsp).encode()
+        for member in manifest["documents"]:
+            member["sha256"] = sha256(members[member["path"]]).hexdigest()
+        members["manifest.json"] = json.dumps(manifest).encode()
+        destination = folder / name
+        with ZipFile(destination, "w") as output:
+            for path, content in members.items():
+                output.writestr(path, content)
+        return destination
+
+    revised = fallback_revision("revision.ostfp")
+    before = revised.read_bytes()
+    checked = invoke(native_fallback, "compare-fallback", alternative, revised)
+    assert not checked["identical"] and checked["original"]["sha256"] != checked["compared"]["sha256"]
+    assert revised.read_bytes() == before
+    invoke(fixed_fallback, "compare-fallback", alternative, fallback_revision("other-graph.ostfp", rename_graph=True),
+           error=b"different device or graph")
+    invoke(fixed_fallback, "compare-fallback", alternative, fallback_revision("broken.ostfp", corrupt=True), error=b"SDK.")
+    unbound = folder / "unbound.ostfp"
+    manifest = json.loads(fallback_members["manifest.json"])
+    manifest["bindings"] = [binding for binding in manifest["bindings"] if binding["resourceId"] != "retained-audio"]
+    with ZipFile(unbound, "w") as output:
+        for path, data in fallback_members.items():
+            output.writestr(path, json.dumps(manifest) if path == "manifest.json" else data)
+    assert invoke(unbound, "catalog")["fallback"] == []
+    invoke(fixed_fallback, "compare-fallback", alternative, unbound, error=b"SDK.UNRESOLVED_RESOURCE")
+    invoke(fixed_fallback, "compare-fallback", alternative, examples / "two-takes-one-chorus.ostf", error=b"SDK.UNSUPPORTED_FORMAT")
+
     for project in editions("03-musical-expression.ostfp"):
         original = project.read_bytes()
         catalog = invoke(project, "catalog")
