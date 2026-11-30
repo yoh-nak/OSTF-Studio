@@ -34,9 +34,9 @@
   {"type":"NoteSplit","name":"OSTF Note Split","code":"Ons1","installerGroup":"composition","requiresStudio":true},
   {"type":"GuitarVoicer","name":"OSTF Guitar Voicer","code":"Ogv1","installerGroup":"composition","requiresStudio":true},
   {"type":"InstrumentRack","name":"OSTF Instrument Rack","code":"Oir1"},
-  {"type":"SuperKnobberLead","name":"SUPER KNOBBER LEAD","code":"Skl1"},
-  {"type":"SuperKnobberPad","name":"SUPER KNOBBER PAD","code":"Skp1"},
-  {"type":"SuperKnobberPiano","name":"SUPER KNOBBER PIANO","code":"Skn1"},
-  {"type":"SuperKnobberOrgan","name":"SUPER KNOBBER ORGAN","code":"Sko1"},
-  {"type":"SuperKnobberGuitar","name":"SUPER KNOBBER GUITAR","code":"Skg1"}
+  {"type":"SuperKnobberLead","displayName":"Asterism","name":"SUPER KNOBBER LEAD","code":"Skl1"},
+  {"type":"SuperKnobberPad","displayName":"Legacy Pad","name":"SUPER KNOBBER PAD","code":"Skp1"},
+  {"type":"SuperKnobberPiano","displayName":"Physical Modeling Synth - Piano","name":"SUPER KNOBBER PIANO","code":"Skn1"},
+  {"type":"SuperKnobberOrgan","displayName":"Physical Modeling Synth - Organ","name":"SUPER KNOBBER ORGAN","code":"Sko1"},
+  {"type":"SuperKnobberGuitar","displayName":"Physical Modeling Synth - Guitar","name":"SUPER KNOBBER GUITAR","code":"Skg1"}
 ]

@@ -1,4 +1,4 @@
-# SUPER KNOBBER REVERB
+# Visual Reverb
 
 [English](super-knobber-reverb.en.md) · [図鑑の目次](README.md)
 
@@ -6,7 +6,11 @@
 
 曲の中で余韻を確認するには、リバーブが減衰する間にマスターを **周波数** と **ステレオ** に切り替えます。リバーブの画面では残響成分を、マスターでは曲全体の出力を読めます。[マスターの解析表示](../manual/README.md#master-analysis)
 
-![SUPER KNOBBER REVERBの操作画面](../images/plugins/super-knobber-reverb.png)
+**Visual** は高品位エフェクトのシリーズです。標準の **Core Reverb** は部屋の広さ・ダンピング・ミックスの3つを操作できます。Visual Reverbでは、曲の代表的な部分を再生して **Listen (2 s)** を押します。提案された空間・残響時間・プリディレイ・ダンピングを確認し、**Apply** で試聴します。端末内でインサートまたはセンドに届いた音の低域・明るさ・強弱の変化を測り、ホストからテンポを取得できる場合は曲の拍に合わせて時間を計算します。Dry / Wetと出力ゲインは設定した値を保ちます。
+
+**Tail spectrogram** は音を切った後に残る帯域を色で示します。**Wet / input band balance** は31帯域ごとのウェットと入力のレベル差です。中心より上の琥珀色はウェットが強い帯域、下の青緑色は入力が強い帯域で、表示範囲は±18 dBです。
+
+![Visual Reverbの操作画面](../images/plugins/super-knobber-reverb.png)
 
 | 操作 | 聴きどころ・読み方 |
 | --- | --- |

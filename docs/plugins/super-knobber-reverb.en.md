@@ -1,4 +1,4 @@
-# SUPER KNOBBER REVERB
+# Visual Reverb
 
 [日本語](super-knobber-reverb.md) · [All plug-ins](en.md)
 
@@ -6,7 +6,11 @@
 
 To judge this return in the whole mix, open the master strip and switch between **Spectrum** and **Stereo** while a tail decays. The reverb editor shows the effect’s wet signal, and the master shows the combined output. [Read the master displays](../manual/en.md#master-analysis)
 
-![SUPER KNOBBER REVERB controls](../images/plugins/super-knobber-reverb.png)
+**Visual** is the premium effects series. **Core Reverb** is its three-control standard counterpart. Play a representative passage and press **Listen (2 s)**. Review the proposed space, decay, pre-delay and damping, then press **Apply** to audition. The assistant measures bass energy, brightness and level variation at the insert or send. Playback tempo sets the suggested timing when supplied by the host. Dry / Wet and output gain keep their current settings.
+
+**Tail spectrogram** shows where energy lingers after a note ends. **Wet / input band balance** plots the level difference in 31 bands. Amber above the centre means wet predominates, teal below means the input predominates. The range is ±18 dB.
+
+![Visual Reverb controls](../images/plugins/super-knobber-reverb.png)
 
 | Control or display | How to use it |
 | --- | --- |

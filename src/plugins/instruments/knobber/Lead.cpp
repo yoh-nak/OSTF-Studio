@@ -6,10 +6,10 @@ static juce::StringArray choices(const char *labels) {
 }
 static State::ParameterLayout makeLayout() {
     State::ParameterLayout layout;
-    for (size_t i = 0; i < std::size(controls); ++i) {
-        const auto &c = controls[i];
+    auto addControl = [&](size_t i) {
+        const auto &c = activeControls[i];
         const juce::ParameterID id{c.id, 1};
-        const auto initial = juce::jlimit(c.low, c.high, programs[0].values[i]);
+        const auto initial = juce::jlimit(c.low, c.high, factoryValue(0,i));
         if (*c.labels) {
             layout.add(std::make_unique<juce::AudioParameterChoice>(id, c.name, choices(c.labels),
                                                                     juce::roundToInt(initial)));
@@ -22,11 +22,13 @@ static State::ParameterLayout makeLayout() {
                 });
             layout.add(std::make_unique<juce::AudioParameterFloat>(id, c.name, range, initial, display));
         }
-    }
+    };
+    for (size_t i=0; i<std::size(controls); ++i) addControl(i);
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"mpe", 1}, "MPE", false));
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"quality", 1}, "Voice quality",
         juce::StringArray{"Original rate", "2x oversampling"}, 0));
+    for (size_t i=std::size(controls); i<std::size(activeControls); ++i) addControl(i);
     return layout;
 }
 #if OSTF_KNOBBER_GUITAR
@@ -44,7 +46,7 @@ Lead::Lead()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       state(*this, nullptr, stateType, makeLayout()) {
     for (size_t i = 0; i < values.size(); ++i)
-        values[i] = state.getRawParameterValue(controls[i].id);
+        values[i] = state.getRawParameterValue(activeControls[i].id);
 #if OSTF_KNOBBER_GUITAR
     manualWah = state.getParameter("gtr_wah_pos");
 #endif
@@ -53,7 +55,7 @@ Lead::Lead()
     setLatencySamples(OutputFilter::latency);
 }
 const juce::String Lead::getProgramName(int index) {
-    return juce::isPositiveAndBelow(index, getNumPrograms()) ? juce::String(programs[index].name)
+    return juce::isPositiveAndBelow(index, getNumPrograms()) ? juce::String(factoryName(index))
                                                              : juce::String{};
 }
 void Lead::setCurrentProgram(int index) {
@@ -61,13 +63,13 @@ void Lead::setCurrentProgram(int index) {
         return;
 #if OSTF_KNOBBER_GUITAR
     constexpr size_t count = factoryControlCount;
-    static_assert(count <= std::size(controls));
+    static_assert(count <= std::size(activeControls));
 #else
-    constexpr size_t count = std::size(controls);
+    constexpr size_t count = std::size(activeControls);
 #endif
     for (size_t i = 0; i < count; ++i) {
-        auto *parameter = state.getParameter(controls[i].id);
-        parameter->setValueNotifyingHost(parameter->convertTo0to1(programs[index].values[i]));
+        auto *parameter = state.getParameter(activeControls[i].id);
+        parameter->setValueNotifyingHost(parameter->convertTo0to1(factoryValue(index,i)));
     }
     program.store(index);
 }
@@ -83,6 +85,18 @@ void Lead::setStateInformation(const void *data, int size) {
         auto tree = juce::ValueTree::fromXml(*xml);
         program.store(
             juce::jlimit(0, getNumPrograms() - 1, static_cast<int>(tree.getProperty("program", 0))));
+#if OSTF_ASTERISM
+        // Old Lead states predate the ensemble. Restore neutral defaults even after a Pad preset.
+        for (size_t i=std::size(controls); i<activeControls.size(); ++i) {
+            const auto& c = activeControls[i];
+            if (!tree.getChildWithProperty("id", c.id).isValid()) {
+                juce::ValueTree param("PARAM");
+                param.setProperty("id", c.id, nullptr);
+                param.setProperty("value", c.initial, nullptr);
+                tree.appendChild(param, nullptr);
+            }
+        }
+#endif
         ccMap.restore(tree);
         state.replaceState(tree);
     }
@@ -242,7 +256,7 @@ void Lead::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi
     juce::ScopedNoDenormals guard;
     ccMap.process(midi);
     for (size_t i = 0; i < values.size(); ++i) {
-        const auto &c = controls[i];
+        const auto &c = activeControls[i];
         parameters.*c.member = values[i]->load() * c.scale + c.offset;
     }
     const bool newMpe = mpeValue->load() > 0.5f;
@@ -305,6 +319,22 @@ void Lead::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi
 #endif
         left[i] = static_cast<float>(dry.left + wet.left);
         right[i] = static_cast<float>(dry.right + wet.right);
+    }
+    {
+        const juce::SpinLock::ScopedTryLockType guard(displayLock);
+        if (guard.isLocked()) {
+            for (size_t i=0; i<slots.size(); ++i)
+                displayFrame.notes[i] = slots[i].note.kgate ? int(slots[i].note.knote) : -1;
+#if OSTF_ASTERISM
+            const auto& voice = *std::max_element(slots.begin(), slots.end(), [](const Slot& a, const Slot& b) {
+                return std::pair(a.note.kgate, a.age) < std::pair(b.note.kgate, b.age);
+            });
+            displayFrame.sounding = voice.age && voice.engine.venv > .0001;
+            displayFrame.phase = {voice.engine.ph1,voice.engine.ph2,voice.engine.ph3};
+            displayFrame.pulseWidth = voice.engine.pulseWidth;
+            displayFrame.phaseStep = voice.engine.phaseStep;
+#endif
+        }
     }
     midi.clear();
 }

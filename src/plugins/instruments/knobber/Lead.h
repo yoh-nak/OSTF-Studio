@@ -13,6 +13,7 @@
 #endif
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <atomic>
+#include "FactoryBank.h"
 
 namespace knobber {
 class Lead final : public juce::AudioProcessor {
@@ -32,7 +33,7 @@ class Lead final : public juce::AudioProcessor {
     juce::AudioProcessorEditor *createEditor() override;
     const juce::String getName() const override { return JucePlugin_Name; }
     double getTailLengthSeconds() const override { return 30; }
-    int getNumPrograms() override { return static_cast<int>(std::size(programs)); }
+    int getNumPrograms() override { return factoryCount; }
     int getCurrentProgram() override { return program.load(); }
     const juce::String getProgramName(int index) override;
     void setCurrentProgram(int index) override;
@@ -40,9 +41,20 @@ class Lead final : public juce::AudioProcessor {
     void getStateInformation(juce::MemoryBlock &) override;
     void setStateInformation(const void *, int) override;
     juce::AudioProcessorValueTreeState state;
+    struct DisplayFrame {
+        std::array<int,3> notes{-1,-1,-1};
+        std::array<double,3> phase{}, pulseWidth{}, phaseStep{};
+        bool sounding = false;
+    };
+    DisplayFrame readDisplay() const {
+        const juce::SpinLock::ScopedLockType guard(displayLock);
+        return displayFrame;
+    }
     ostfstudio::PluginCcMap ccMap{*this};
 
   private:
+    mutable juce::SpinLock displayLock;
+    DisplayFrame displayFrame;
     struct Slot {
         Voice engine;
         Note note;
@@ -75,7 +87,7 @@ class Lead final : public juce::AudioProcessor {
     bool previousQuality = false;
     Stereo lastDry;
     std::atomic<int> program{0};
-    std::array<std::atomic<float> *, std::size(controls)> values;
+    std::array<std::atomic<float> *, std::size(activeControls)> values;
     std::atomic<float> *mpeValue = nullptr, *quality = nullptr;
 
     void start(Slot &, int channel, int note, int velocity);

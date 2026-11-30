@@ -5,7 +5,7 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 int main(int argc,char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     std::unique_ptr<juce::AudioProcessor> piano(createPluginFilter());
-    if (piano->getName()!="SUPER KNOBBER PIANO" || piano->getNumPrograms()!=119
+    if (piano->getName()!="Physical Modeling Synth - Piano" || piano->getNumPrograms()!=119
         || piano->getProgramName(0)!="GM 001 Acoustic Grand Piano" || !piano->getProgramName(7).containsIgnoreCase("Clav")) return 1;
     for (int i=0;i<119;++i) {
         piano->setCurrentProgram(i);

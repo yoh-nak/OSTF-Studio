@@ -70,6 +70,17 @@ void Reverb::select(int type, int source, int style) {
   sourceIndex = source;
   styleIndex = style;
 }
+void Reverb::applyAdvice(const SpaceAdvice& advice) {
+  const auto set = [&](juce::RangedAudioParameter* p,float actual) {
+    p->beginChangeGesture();
+    p->setValueNotifyingHost(p->convertTo0to1(actual));
+    p->endChangeGesture();
+  };
+  set(algorithm,float(advice.algorithm));
+  set(state.getParameter("decay"),advice.decay);
+  set(state.getParameter("predelay"),advice.predelay);
+  set(state.getParameter("damping"),advice.damping);
+}
 void Reverb::getStateInformation(juce::MemoryBlock &data) {
   auto tree = state.copyState();
     ccMap.save(tree);
@@ -134,6 +145,7 @@ void Reverb::reset() {
   postEqSpectrum.prepare(getSampleRate());
   filteredSpectrum.prepare(getSampleRate());
   waveform.prepare(getSampleRate());
+  listener.reset();
   wetPeak = 0; inputPeak = 0; outputPeak = 0;
   wetL2=wetR2=wetLR=0; wetCorrelation=0; wetRmsDb=-84;
 }
@@ -149,6 +161,14 @@ void Reverb::processBlock(juce::AudioBuffer<float> &audio, juce::MidiBuffer &mid
     values[i] = parameters[i]->load(std::memory_order_relaxed);
   const int type = algorithm->getIndex(), right = audio.getNumChannels() - 1;
   const auto rate = getSampleRate();
+  if (listener.status()==SpaceListener::Status::requested || listener.status()==SpaceListener::Status::listening) {
+    double bpm=0;
+    if (listener.status()==SpaceListener::Status::requested)
+      if (auto* host=getPlayHead())
+        if (auto position=host->getPosition())
+          bpm=position->getBpm().orFallback(0.);
+    listener.capture(audio.getReadPointer(0),audio.getReadPointer(right),audio.getNumSamples(),rate,bpm);
+  }
   blend.setTargetValue(float(values[62] * .01));
   gain.setTargetValue(juce::Decibels::decibelsToGain(float(values[63])));
   shimmer.setTargetValue(float(values[50] * .01));

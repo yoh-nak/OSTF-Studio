@@ -3,6 +3,7 @@
 #include "../../../ui/MasterSpectrum.h"
 #include "../../StudioPluginEditor.h"
 #include "Engine.h"
+#include "SpaceAssistant.h"
 #include "WetWaveform.h"
 #include <signalsmith-stretch.h>
 
@@ -10,7 +11,7 @@ namespace knobverb {
 class Reverb final : public juce::AudioProcessor {
 public:
   Reverb();
-  const juce::String getName() const override { return "SUPER KNOBBER REVERB"; }
+  const juce::String getName() const override { return "Visual Reverb"; }
   bool acceptsMidi() const override { return true; }
   bool producesMidi() const override { return false; }
   bool isMidiEffect() const override { return false; }
@@ -31,6 +32,8 @@ public:
   void changeProgramName(int, const juce::String &) override {}
   void getStateInformation(juce::MemoryBlock &) override;
   void setStateInformation(const void *, int) override;
+  SpaceListener listener;
+  void applyAdvice(const SpaceAdvice&);
   void select(int type, int source, int style);
   juce::AudioProcessorValueTreeState state;
     ostfstudio::PluginCcMap ccMap{*this};

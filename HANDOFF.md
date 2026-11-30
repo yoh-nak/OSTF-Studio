@@ -1,5 +1,27 @@
 # OSTF Studio development handoff
 
+## Visual Reverb, Core spatial effects and Asterism — 2026-12-01
+
+Feature branch `codex/flagship-instruments-space`, based on `c8ecd7b`. This worktree uses the existing Windows x64 Release build in `../sdk-native`. The source checkout containing unrelated track-header edits is separate.
+
+- Asterism combines both 188-program banks. The original Lead programs and parameter indices are stable. Its editor draws the played oscillator phases, pulse widths and the FM paths; dragging a trace changes the associated waveform. Skp1 remains available for existing Pad tracks. The three instrument models appear as Physical Modeling Synth - Organ, Piano and Guitar.
+- Visual Reverb is the analyzer-led premium effect. Listen measures the routed input for two seconds. Apply writes the algorithm, decay, pre-delay and damping. The wet spectrogram and the 31-band wet/input balance use existing signal taps. Core Reverb and Core Delay identify the standard spatial effects. Existing filenames, VST3 identifiers and stock chain IDs are retained.
+- SDK 0.5.0 `706fd8395183b200f1551cae15e13e27e636ff02`. Reviewed SDK scope, developer guide, the VST3 hosting boundary and serial DSP project examples. The portable contract describes plug-in identity and recall, while the native oscillator, editor and space recommendation belong to Studio. No format or SDK update.
+- Windows x64 local Release compiled the standalone and all eight affected VST3s. The 11 native/host regressions passed, including moved oscillator pixels during playback, old Lead state, Pad program mapping, matched stereo audio from two independent Pad programs, instrument recall, quiet and antiphase inputs, tempo-dependent suggestions and host automation. Verified the eight built module metadata records against their original class IDs. The installer-choice checks passed six tests, and the bilingual catalogue/link check covered 58 entries per language and 32 guides.
+- Windows renders and eight editor images were generated locally. Physical output hardware, third-party DAWs, macOS builds/devices, packaging and release distribution remain unverified in this change. The space suggestions use a small model of four signal textures and 24 procedural examples. A listening study on complete mixes remains open.
+
+Reproduction from a configured checkout (use the build directory and configuration for that platform):
+
+```sh
+cmake --build <build> --config Release --target OSTFStudio ostf_knobber_tests ostf_asterism_tests ostf_knobber_pad_tests ostf_knobber_organ_tests ostf_knobber_piano_tests ostf_knobber_guitar_tests ostf_reverb_export_tests
+ctest --test-dir <build> -C Release -R "ostf_(asterism|knobber|reverb_export)" --output-on-failure
+python tests/installer_choices.py
+python tests/illustrated_guides.py
+```
+
+The native instrument tests accept a PNG path. For the reverb renders, pass the absolute legacy-named Reverb VST3 bundle and an output directory to `ostf_reverb_export_tests`; this produces the example WAVs and the Visual Reverb, Core Reverb and Core Delay panels.
+
+
 ## Resume a gesture after a tempo change — 2026-12-01
 
 Last verified implementation: `e4fba82` on `codex/formant-singer-japanese`. The Windows standalone, VST3, tests, local package and listening materials below correspond to that revision. The six implementation commits beginning with `ada8b51` are local to the feature branch.

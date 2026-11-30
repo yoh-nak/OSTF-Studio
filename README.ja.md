@@ -37,6 +37,10 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 ## 開発版で試せること
 
+**Asterism** ではリードとパッドの計376音色を切り替えられます。波形をドラッグして音色を変え、FMの変調経路を図で確認できます。物理モデリング音源は **Physical Modeling Synth - Organ / Piano / Guitar** の3機種です。[Asterismのガイド](docs/plugins/super-knobber-lead.md) · [楽器別のガイド](docs/plugins/workstations.md#super-knobber-organ)
+
+高品位エフェクト **Visual Reverb** では、残響が残る帯域と、原音を覆いそうな帯域をグラフで確認できます。2秒間の入力から設定の候補も得られます。標準の空間系は **Core Reverb** と **Core Delay** です。[Visual Reverbのガイド](docs/plugins/super-knobber-reverb.md)
+
 共同制作者からプロジェクトと参考音源を別々に受け取ったとき、手元のWAVが指定された素材と一致するかをStudioで確認できます。[外部素材の照合手順と作例](docs/manual/README.md#sdk-external-asset)
 
 ミックスを受け取り直したときは、2つのプロジェクトに保存されたDSPの代替レンダーを比較できます。選んだWAVをそのまま書き出して試聴することもできます。[代替レンダーの比較手順と作例](docs/manual/README.md#sdk-stored-render)

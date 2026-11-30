@@ -37,6 +37,10 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
+**Asterism** combines the Lead and Pad banks in one 376-preset instrument. Drag an oscillator trace to morph its sound or follow the FM routing while playing. The Organ, Piano and Guitar now appear under **Physical Modeling Synth**. [Asterism guide](docs/plugins/super-knobber-lead.en.md) · [Instrument models](docs/plugins/workstations.en.md#super-knobber-organ)
+
+**Visual Reverb** opens the premium Visual effects series. Watch the tail across time and frequency, compare wet and input levels by band, or listen to two seconds of dry input for a space suggestion. **Core Reverb** and **Core Delay** are the standard spatial effects. [Visual Reverb guide](docs/plugins/super-knobber-reverb.en.md)
+
 Received a project and its reference WAV separately? Studio can check the WAV against the fingerprint the author saved in the project. [Check a shared file](docs/manual/en.md#sdk-external-asset)
 
 When two versions of a project carry a stored DSP render, Studio can compare the embedded WAV files and save the selected render for listening. [Compare stored renders](docs/manual/en.md#sdk-stored-render)

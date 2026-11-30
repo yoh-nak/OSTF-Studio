@@ -5,7 +5,12 @@ namespace ostfstudio {
 struct StockEffect {
     const char* name;
     const char* code;
+    const char* label = nullptr;
     juce::String displayName() const {
+        if (label && *label) return label;
+        return originalDisplayName();
+    }
+    juce::String originalDisplayName() const {
         const juce::String bundle(name);
         return bundle.startsWith("OSTF ") && bundle != "OSTF Formant Singer" && bundle != "OSTF Scale Editor"
             && bundle != "OSTF Velocity Shaper" && bundle != "OSTF Guitar Voicer" && bundle != "OSTF Note Split" && bundle != "OSTF Motif Expander"

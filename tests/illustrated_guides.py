@@ -22,6 +22,9 @@ def anchors(text):
 
 def verify():
     devices = {p["name"] if p["code"] == "Osd1" else display_name(p) for p in catalog()}
+    # A product rename keeps its original illustration URL usable by existing links.
+    screenshot_slugs = {display_name(p): p["name"].removeprefix("OSTF ").lower().replace(" ", "-")
+                        for p in catalog() if p.get("displayName")}
     # Both guides identify the devices introduced in this public alpha.
     inventories = []
     for suffix, index in ((".en.md", "en.md"), (".md", "README.md")):
@@ -41,7 +44,7 @@ def verify():
                 if body.lstrip().startswith(preview_label):
                     preview.add(name)
                 assert f"({page.name}#{slug})" in overview, (page, name)
-                assert f"](../images/plugins/{slug}.png)" in body, (page, name)
+                assert f"](../images/plugins/{screenshot_slugs.get(name, slug)}.png)" in body, (page, name)
         assert seen == devices, (index, seen ^ devices)
         inventories.append((seen, preview))
     assert inventories[0] == inventories[1], "The two guides disagree on devices or preview status"

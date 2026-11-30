@@ -177,6 +177,16 @@ Single-track bounce renders the instrument, inserts and detector inputs before t
 
 The part score can share the workspace with the editable piano roll. Both use the same part and score edit history. The audio clip editor places timing above detected pitch and writes clip-local semitone changes independently of linked warp markers.
 
+## Asterism, Physical Modeling Synth and spatial effects
+
+Asterism uses the Skl1 class. Lead program and automation indices retain their original order. The 188 Pad programs follow the 188 Lead programs. The four string controls follow the existing automation parameters. A member-based map translates the original Pad preset order to shared DSP controls. Skp1 loads older Pad tracks independently. The Piano, Organ and Guitar editors show held pitches or harmonic registration according to the instrument.
+
+The audio thread publishes a nonblocking voice snapshot once per block. Asterism draws the synth's band-limited oscillator with its current phase, increment and modulated pulse width. The FM diagram follows the fixed operator network through its body, tine and bell carriers. Vital, Serum and Pigments informed the choice of waveform controls. [Vital](https://vital.audio/) · [Serum](https://xferrecords.com/products/serum-2) · [Pigments](https://www.arturia.com/products/software-instruments/pigments/overview)
+
+Core Reverb and Core Delay retain their original processing. Visual Reverb preserves the Skr1 algorithms and parameter IDs. On request it captures two seconds of stereo input and measures bass energy, high-band content and envelope variation. A nearest-example classifier compares those measurements with 24 locally generated, labeled signals on the editor thread. Host tempo sets suggested timings, with a 120 BPM fallback. Apply changes the algorithm, decay, pre-delay and damping with automation gestures. The wet spectrogram and wet-to-input balance view share the effect's existing measurement taps. The assistant sees the signal routed to the effect.
+
+Studio retains OSTF SDK 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02`. The SDK project reader and plug-in fixtures supply portable contracts. Native voicing, editor telemetry and the suggestion controls are local to these devices. Their existing bundle paths and VST3 class IDs are preserved.
+
 ## SUPER KNOBBER REVERB
 
 The independent stereo effect `Skr1` uses the supplied Reverb v1.0 GenExpr delay network, the connected Max preset tables and 108 direct controls. The two shimmer pitches use Signalsmith Stretch. The resizable editor uses Studio's console finish and displays measured input, wet and pre-EQ spectra, band decay settings and wet level history.

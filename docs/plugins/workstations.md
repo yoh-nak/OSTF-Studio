@@ -1,10 +1,12 @@
 # 作曲ツールと音源
 
+製品名と画面は開発版に合わせています。公開アルファ3では、同じVST3が従来の名前で表示されます。
+
 [English](workstations.en.md) · [図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
 
 ワークステーション・音源はDAWの音源枠に挿します。Studioのプロジェクトを編集するOSTFツールは、対応トラックのスパナから開けます。
 
-[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [SUPER KNOBBER LEAD](#super-knobber-lead) · [SUPER KNOBBER PAD](#super-knobber-pad) · [SUPER KNOBBER PIANO](#super-knobber-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose) · [OSTF Quantize](#ostf-quantize) · [SUPER KNOBBER ORGAN](#super-knobber-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
+[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [Asterism](#super-knobber-lead) · [Legacy Pad](#super-knobber-pad) · [Physical Modeling Synth - Piano](#super-knobber-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose) · [OSTF Quantize](#ostf-quantize) · [Physical Modeling Synth - Organ](#super-knobber-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
 
 ## OSTF Studio
 
@@ -165,19 +167,23 @@ MIDIノートをキック、スネア、ハイハットなどに割り当てる�
 
 ![Instrument Rackの画面。音源レイヤー、音量、インサートの操作欄](../images/plugins/instrument-rack.png)
 
-## SUPER KNOBBER LEAD
+<a id="super-knobber-lead"></a>
 
-M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏できます。上部でジャンルとプリセットを選びます。たとえば **GM → GM 082 Lead 2 sawtooth** を選び、**FM / Table / Filter → Cutoff** を動かすと、原音の明るさを調整できます。ノブはDAWから直接オートメーションできます。
+## Asterism
+
+M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏できます。上部でジャンルとプリセットを選びます。たとえば **Lead / GM → GM 082 Lead 2 sawtooth** を選び、**FM / Table / Filter → Cutoff** を動かすと、原音の明るさを調整できます。ノブはDAWから直接オートメーションできます。
 
 **Original rate** が初期設定です。高音で歪みを使うときは **2x oversampling** に切り替えて響きを比べられます。どちらもホストに報告するレイテンシーは16サンプルです。
 
 プリセットを選ぶときはロングトーンと跳躍する2音を弾きます。後者でグライドのかかり方を確認できます。
 
-![SUPER KNOBBER LEADの画面。オシレーターとミキサー、ジャンルと音色の選択](../images/plugins/super-knobber-lead.png)
+![Asterismの画面。オシレーターとミキサー、ジャンルと音色の選択](../images/plugins/super-knobber-lead.png)
 
 [詳しい操作と入出力](super-knobber-lead.md)
 
-## SUPER KNOBBER PAD
+<a id="super-knobber-pad"></a>
+
+## Legacy Pad
 
 **公開アルファ3で追加**
 
@@ -185,19 +191,23 @@ M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏で�
 
 前のコードが消える前に次を弾き、リリースがコード間にどの程度重なるかを聴きます。
 
-![SUPER KNOBBER PADのオシレーターと弦の操作画面](../images/plugins/super-knobber-pad.png)
+![Legacy Padのオシレーターと弦の操作画面](../images/plugins/super-knobber-pad.png)
 
 [プラグイン図鑑の目次に戻る](README.md)
 
-## SUPER KNOBBER PIANO
+<a id="super-knobber-piano"></a>
+
+## Physical Modeling Synth - Piano
 
 **公開アルファ3で追加**
+
+上部の88鍵が、3ボイスで押さえている音を示します。
 
 **GM → GM 001 Acoustic Grand Piano** で3音の和音を弾き、ペダルを踏んだまま鍵盤を離します。**Damper**、**Sympathetic**、**Pedal Resonance** で離鍵後の響きを変えられます。エレピのアタックは **GM 005 Electric Piano 1** と聴き比べられます。PIANO v1.5の38分類・119音色を収録し、LEADと同じ操作で品質切替、MIDI CCの割り当て、エフェクトの調整ができます。
 
 同じコードを弱く弾いたときと強く弾いたときの響きを聴いてから、Aメロやサビの音色を決めます。
 
-![SUPER KNOBBER PIANOのハンマー、弦、共鳴とダンパーの操作画面](../images/plugins/super-knobber-piano.png)
+![Physical Modeling Synth - Pianoのハンマー、弦、共鳴とダンパーの操作画面](../images/plugins/super-knobber-piano.png)
 
 ## OSTF Chord Trigger
 
@@ -229,15 +239,19 @@ MIDIまたはドラムトラックで、作りたい小節にカーソルを置�
 
 ![OSTF Quantize](../images/plugins/ostf-quantize.png)
 
-## SUPER KNOBBER ORGAN
+<a id="super-knobber-organ"></a>
+
+## Physical Modeling Synth - Organ
 
 **公開アルファ3で追加**
+
+上部に9本のドローバーの設定が表示されます。
 
 **GM / Core → GM 017 Drawbar Organ** を選び、16′と8′のドローバーを手前に引いて低い倍音を加えます。和音を伸ばしたまま **Rotary Mix** と **Rotary Speed** を動かし、ロック、教会、リードの各プリセットとも聴き比べられます。元のv1.0から40分類・242音色を収録した3音ポリの音源です。エフェクト、MIDI CC割り当て、2倍オーバーサンプリングの操作はLEADと共通です。
 
 同じ音色設定で伸ばした和音と裏拍の短い和音を弾き、曲中での聞こえ方を比較します。
 
-![SUPER KNOBBER ORGAN](../images/plugins/super-knobber-organ.png)
+![Physical Modeling Synth - Organ](../images/plugins/super-knobber-organ.png)
 
 ## OSTF Arpeggiator
 
@@ -267,15 +281,19 @@ MIDIまたはドラムトラックで、作りたい小節にカーソルを置�
 
 ![OSTF Legato](../images/plugins/ostf-legato.png)
 
-## SUPER KNOBBER GUITAR
+<a id="super-knobber-guitar"></a>
+
+## Physical Modeling Synth - Guitar
 
 **公開アルファ3で追加**
+
+上部の指板に、演奏中の音を標準チューニングの開放弦から12フレットまでで弾ける位置が表示されます。同じ音が複数の弦に現れることがあります。
 
 ジャンルと音色を選び、鍵盤でリフを弾きます。37ジャンル・296音色を収録しています。「Strings / Body」で弦とピックアップ、「Pick / Articulation」でミュートやスライド、「Amp / Cabinet」でアンプとマイクを調整できます。「Pedalboard」でManual wahを有効にすると、MIDI CC11でペダルを操作できます。
 
 同じ短いリフでワウのペダル位置を2か所試し、ペダルを動かしたい区間にCC11を録音します。
 
-![SUPER KNOBBER GUITAR](../images/plugins/super-knobber-guitar.png)
+![Physical Modeling Synth - Guitar](../images/plugins/super-knobber-guitar.png)
 
 ## OSTF Practice Drummer
 

@@ -14,6 +14,8 @@
 #include <wrl/client.h>
 #endif
 
+juce::AudioProcessor* makeStudioEffect(const char*, const char*);
+
 namespace ae = ostfstudio::audioexport;
 using namespace juce;
 static void require(bool condition, String message) {
@@ -167,10 +169,52 @@ static void reverbTests(const File &file, const File &samples) {
     tap=next;
   }
   require(std::abs(tap.left)<.00001 && std::abs(tap.right)<.00001,"Pre-delay did not settle");
+  // Exercise the same input tap used by the native editor's Listen / Apply buttons.
+  {
+    knobverb::Reverb native;
+    native.setRateAndBufferSizeDetails(48000,256); native.prepareToPlay(48000,256);
+    native.listener.request();
+    juce::AudioBuffer<float> block(2,256);
+    juce::MidiBuffer events;
+    auto feed=[&](bool silent) {
+      for (int i=0;i<375;++i) {
+        for (int n=0;n<256;++n) {
+          float x=silent ? 0.f : float(.2*std::sin(juce::MathConstants<double>::twoPi*82*(i*256+n)/48000.));
+          block.setSample(0,n,x);block.setSample(1,n,-x);
+        }
+        native.processBlock(block,events);
+      }
+    };
+    feed(true);
+    require(native.listener.status()==knobverb::SpaceListener::Status::quiet,"Silence must not produce a recommendation");
+    native.listener.request();
+    const auto previous=native.getCurrentProgram();
+    feed(false);
+    require(native.listener.status()==knobverb::SpaceListener::Status::ready && native.getCurrentProgram()==previous,"Listen changed the space");
+    const auto suggestion=native.listener.advice();
+    require(suggestion.texture==knobverb::Texture::bass,"Antiphase bass recognition");
+    const float mix=native.state.getRawParameterValue("mixamount")->load();
+    native.applyAdvice(suggestion);
+    require(native.getCurrentProgram()==suggestion.algorithm && std::abs(native.state.getRawParameterValue("decay")->load()-suggestion.decay)<.01 &&
+            native.state.getRawParameterValue("mixamount")->load()==mix,"Apply must update the tail and retain the wet mix");
+    knobverb::TextureMeasurement transients;
+    transients.prepare(44100);
+    for (int i=0;i<88200;++i) {
+      const float x=float(std::exp(-(i%11025)/700.)*std::sin(i*.07));
+      transients.push(x,x);
+    }
+    const auto slow=knobverb::suggestSpace(transients.features(),80), fast=knobverb::suggestSpace(transients.features(),160);
+    require(slow.texture==knobverb::Texture::drums && std::abs(slow.decay-2*fast.decay)<.001,"Transient and tempo response");
+  }
   VST3PluginFormat vst;
   OwnedArray<PluginDescription> types;
   vst.findAllTypesForFile(types, file.getFullPathName());
-  require(types.size() == 1 && !types[0]->isInstrument, "VST3 scan");
+  require(types.size() == 1 && !types[0]->isInstrument && types[0]->name=="Visual Reverb", "Visual Reverb VST3 scan");
+  for (auto name : {"Reverb","Delay"}) {
+    OwnedArray<PluginDescription> standard;
+    vst.findAllTypesForFile(standard,file.getSiblingFile("OSTF "+String(name)+".vst3").getFullPathName());
+    require(standard.size()==1 && standard[0]->name=="Core "+String(name) && standard[0]->uniqueId!=types[0]->uniqueId,"Core VST3 identity");
+  }
   String error;
   auto p = vst.createInstanceFromDescription(*types[0], 48000, 256, error);
   require(p && p->getNumPrograms() == 49, "Factory programs " + error);
@@ -276,23 +320,41 @@ static void reverbTests(const File &file, const File &samples) {
     native->setCurrentProgram(9);
     native->setRateAndBufferSizeDetails(48000, 256);
     native->prepareToPlay(48000, 256);
+    std::unique_ptr<AudioProcessorEditor> ui(native->createEditor());
+    ui->setSize(850, 640);
     juce::Random noise(19);
     juce::AudioBuffer<float> input(2, 256);
     juce::MidiBuffer events;
-    for (int b = 0; b < 32; ++b) {
-      for (int ch = 0; ch < 2; ++ch)
-        for (int i = 0; i < 256; ++i)
-          input.setSample(ch, i, (noise.nextFloat() - .5f) * .6f);
-      native->processBlock(input, events);
+    // Drive the real analyzer with a dry phrase and its decay before taking a picture.
+    native->listener.request();
+    for (int column=0;column<96;++column) {
+      for (int block=0;block<10;++block) {
+        for (int i=0;i<256;++i) {
+          const int n=(column*10+block)*256+i;
+          const double t=n/48000., hz=column<32 ? 196. : column<64 ? 330. : 494.;
+          const double env=std::exp(-5.*std::fmod(t, .65));
+          const float signal=float(env*(.36*std::sin(t*hz*6.2831853)+.12*std::sin(t*hz*18.84956)+.055*(noise.nextFloat()-.5f)));
+          input.setSample(0,i,signal);input.setSample(1,i,signal*.9f);
+        }
+        native->processBlock(input,events);
+      }
+      Thread::sleep(60);
+      Timer::callPendingTimersSynchronously();
     }
-    std::unique_ptr<AudioProcessorEditor> ui(native->createEditor());
-    ui->setSize(850, 640);
-    auto image = ui->createComponentSnapshot(ui->getLocalBounds());
-    auto stream =
-        samples.getChildFile("SUPER KNOBBER REVERB.png").createOutputStream();
-    require(stream && stream->setPosition(0) && stream->truncate().wasOk() &&
-                PNGImageFormat().writeImageToStream(image, *stream),
-            "Editor snapshot");
+    auto savePanel=[&](AudioProcessorEditor& panel,const String& filename) {
+      auto stream=samples.getChildFile(filename).createOutputStream();
+      require(stream && stream->setPosition(0) && stream->truncate().wasOk() &&
+              PNGImageFormat().writeImageToStream(panel.createComponentSnapshot(panel.getLocalBounds()),*stream),
+              "Editor snapshot "+filename);
+    };
+    savePanel(*ui,"Visual Reverb.png");
+    for (auto type : {"Reverb","Delay"}) {
+      const auto title="Core "+String(type);
+      std::unique_ptr<AudioProcessor> core(makeStudioEffect(type,title.toRawUTF8()));
+      std::unique_ptr<AudioProcessorEditor> panel(core->createEditorIfNeeded());
+      require(panel!=nullptr,title+" editor");
+      savePanel(*panel,title+".png");
+    }
   }
 }
 int main(int argc, char **argv) {

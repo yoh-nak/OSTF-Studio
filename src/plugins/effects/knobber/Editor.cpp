@@ -36,7 +36,12 @@ int pageFor(int n) {
 class Editor final : public ostfstudio::StudioPluginEditor,
                      private juce::Timer {
   Reverb &processor;
-  juce::Label title;
+  juce::Label title, suggestion;
+  juce::TextButton learn{"Listen (2 s)"}, apply{"Apply"};
+  SpaceListener::Status lastStatus=SpaceListener::Status::idle;
+  std::optional<SpaceAdvice> advice;
+  std::array<std::array<float,31>,96> history{};
+  size_t nextColumn=0;
   juce::TextButton ccButton{"MIDI CC"};
   juce::ComboBox algorithm, source, style, view, analyzer;
   juce::Viewport scroll;
@@ -62,7 +67,26 @@ class Editor final : public ostfstudio::StudioPluginEditor,
     }
     processor.inputSpectrum.read(input);
     processor.preEqSpectrum.read(preEq);
-    processor.wetSpectrum.read(spectrum);
+    if (processor.wetSpectrum.read(spectrum)) {
+      history[nextColumn]=spectrum;
+      nextColumn=(nextColumn+1)%history.size();
+    }
+    const auto status=processor.listener.status();
+    if (status!=lastStatus || (status==SpaceListener::Status::ready && !advice)) {
+      using Status=SpaceListener::Status;
+      lastStatus=status;
+      const bool busy=status==Status::requested || status==Status::listening;
+      learn.setEnabled(!busy);
+      apply.setEnabled(status==Status::ready);
+      if (status==Status::ready) {
+        advice=processor.listener.advice();
+        suggestion.setText(juce::String(advice->name)+"   "+juce::String(advice->decay,2)+" s   /   "+
+                           juce::String(advice->predelay,0)+" ms   /   Damp "+juce::String(advice->damping,0)+"%",juce::dontSendNotification);
+      } else {
+        advice.reset();
+        suggestion.setText(busy ? "Listening to dry input..." : status==Status::quiet ? "Input too quiet. Play a passage and listen again." : "Play a passage to suggest a space.",juce::dontSendNotification);
+      }
+    }
     std::move(envelope.begin() + 1, envelope.end(), envelope.begin());
     processor.postEqSpectrum.read(postEq);
     processor.filteredSpectrum.read(filtered);
@@ -74,10 +98,19 @@ class Editor final : public ostfstudio::StudioPluginEditor,
 
 public:
   explicit Editor(Reverb &p) : StudioPluginEditor(p), processor(p) {
-    title.setText("SUPER KNOBBER REVERB", juce::dontSendNotification);
+    title.setText(p.getName(), juce::dontSendNotification);
     title.setFont(juce::Font(juce::FontOptions{21.f, juce::Font::bold}));
     addAndMakeVisible(title);
     addAndMakeVisible(ccButton); ccButton.onClick=[this]{processor.ccMap.open(ccButton);};
+    for (juce::Component* c : std::initializer_list<juce::Component*>{&learn,&apply,&suggestion}) addAndMakeVisible(c);
+    suggestion.setText("Play a passage to suggest a space.",juce::dontSendNotification);
+    learn.setTitle("Listen to input and suggest reverb");
+    learn.onClick=[this]{processor.listener.request(); timerCallback();};
+    apply.setEnabled(false);
+    apply.onClick=[this]{if (advice && processor.listener.status()==SpaceListener::Status::ready) {
+      processor.applyAdvice(*advice); apply.setEnabled(false);
+      suggestion.setText("Applied   /   "+suggestion.getText(),juce::dontSendNotification);
+    }};
     fill(algorithm, types);
     fill(source, sources);
     fill(style, styles);
@@ -90,9 +123,9 @@ public:
     fill(view, pages);
     view.setSelectedId(1, juce::dontSendNotification);
     const char *meters[] = {"Input / wet spectrum", "Post EQ: before / after",
-                            "Decay targets (RT60)", "Wet level history", "Input filter: before / after", "Wet waveform / tail", "Wet stereo correlation / level"};
+                            "Decay targets (RT60)", "Wet level history", "Input filter: before / after", "Wet waveform / tail", "Wet stereo correlation / level", "Tail spectrogram", "Wet / input band balance"};
     fill(analyzer, meters);
-    analyzer.setSelectedId(1, juce::dontSendNotification);
+    analyzer.setSelectedId(8, juce::dontSendNotification);
     for (auto *box : {&algorithm, &source, &style, &view, &analyzer})
       addAndMakeVisible(box);
     algorithm.onChange = source.onChange = style.onChange = [this] {
@@ -157,6 +190,61 @@ public:
     }
     r.removeFromRight(12);
     const int mode = analyzer.getSelectedId();
+    if (mode == 9) {
+      g.setColour(juce::Colours::lightgrey);
+      g.drawText("Wet relative to input   /   +/-18 dB",r.removeFromTop(18),juce::Justification::centredLeft);
+      auto labels=r.removeFromBottom(14);
+      g.drawText("20 Hz",labels,juce::Justification::left);
+      g.drawText("640 Hz",labels,juce::Justification::centred);
+      g.drawText("20 kHz",labels,juce::Justification::right);
+      const float middle=r.getCentreY(), w=r.getWidth()/spectrum.size();
+      g.drawHorizontalLine(int(middle),r.getX(),r.getRight());
+      for (size_t i=0;i<spectrum.size();++i) {
+        if (std::max(input[i],spectrum[i])<.00025f) continue;
+        const float delta=juce::Decibels::gainToDecibels(std::max(spectrum[i],.00001f)/std::max(input[i],.00001f));
+        const float height=std::min(1.f,std::abs(delta)/18)*r.getHeight()*.49f;
+        g.setColour(delta>0 ? juce::Colour(0xffedbc87) : juce::Colour(0xff72cabf));
+        g.fillRect(r.getX()+w*i,delta>0 ? middle-height : middle,std::max(1.f,w-1),height);
+      }
+      return;
+    }
+    if (mode == 8) {
+      g.setColour(juce::Colours::lightgrey);
+      auto legend=r.removeFromTop(18);
+      g.drawText("Wet tail   /   recent FFT frames",legend,juce::Justification::centredLeft);
+      const auto heatColour=[](float magnitude) {
+        const float v=std::sqrt(magnitude);
+        const juce::Colour dark(0xff101a29), violet(0xff584e83), teal(0xff48bdc3), gold(0xffffd28d);
+        if (v<.37f) return dark.interpolatedWith(violet,v/.37f);
+        if (v<.73f) return violet.interpolatedWith(teal,(v-.37f)/.36f);
+        return teal.interpolatedWith(gold,(v-.73f)/.27f);
+      };
+      auto key=legend.removeFromRight(150);
+      g.drawText("-84",key.removeFromLeft(27),juce::Justification::centred);
+      g.drawText("0 dBFS",key.removeFromRight(48),juce::Justification::centredRight);
+      for (int i=0;i<32;++i) {
+        g.setColour(heatColour(float(i)/31));
+        g.fillRect(key.getX()+key.getWidth()*i/32,key.getCentreY()-2,key.getWidth()/32+1,4.f);
+      }
+      g.setColour(juce::Colours::lightgrey);
+      auto timeAxis=r.removeFromBottom(14);
+      g.drawText("Earlier",timeAxis.withTrimmedLeft(45),juce::Justification::left);
+      g.drawText("Now",timeAxis,juce::Justification::right);
+      auto axis=r.removeFromLeft(45);
+      g.drawText("640 Hz",axis,juce::Justification::centredLeft);
+      g.drawText("20 kHz",axis.removeFromTop(14),juce::Justification::left);
+      g.drawText("20 Hz",axis.removeFromBottom(14),juce::Justification::left);
+      const float w=r.getWidth()/history.size(), h=r.getHeight()/31;
+      for (size_t x=0;x<history.size();++x) {
+        const auto& bands=history[(nextColumn+x)%history.size()];
+        for (size_t y=0;y<bands.size();++y) {
+          const float v=level(bands[y]);
+          g.setColour(heatColour(v));
+          g.fillRect(r.getX()+x*w,r.getBottom()-(y+1)*h,w+.5f,h+.5f);
+        }
+      }
+      return;
+    }
     if (mode == 7) {
       const auto db=processor.wetRmsDb.load();
       g.setColour(juce::Colours::white);
@@ -263,6 +351,10 @@ public:
     auto head = area.removeFromTop(37);
     title.setBounds(head.removeFromLeft(280));
     analyzer.setBounds(head.removeFromRight(218).reduced(2));
+    auto assistant=area.removeFromTop(31);
+    learn.setBounds(assistant.removeFromLeft(116).reduced(2));
+    apply.setBounds(assistant.removeFromRight(68).reduced(2));
+    suggestion.setBounds(assistant);
     graph = area.removeFromTop(std::clamp(getHeight()/4, 136, 260)).reduced(2);
     area.removeFromTop(16);
     auto row = area.removeFromTop(36);

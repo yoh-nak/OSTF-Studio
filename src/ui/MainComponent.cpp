@@ -96,7 +96,7 @@ struct PianoLayout {
 juce::String effectId(const juce::PluginDescription& description) {
     if (description.pluginFormatName == "VST3" && description.manufacturerName == "OSTF Studio") {
         for (const auto& fx : ostfstudio::stockEffects)
-            if (description.name == fx.displayName() && fx.chainId().endsWith("|" + juce::String(description.uniqueId))) return fx.chainId();
+            if ((description.name == fx.displayName() || description.name == fx.name || description.name == fx.originalDisplayName()) && fx.chainId().endsWith("|" + juce::String(description.uniqueId))) return fx.chainId();
     }
     return description.pluginFormatName + "|" + description.manufacturerName + "|" + description.name
         + "|" + juce::String(description.uniqueId);

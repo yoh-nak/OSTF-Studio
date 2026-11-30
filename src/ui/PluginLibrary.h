@@ -57,7 +57,9 @@ inline void registerBundledVst3(juce::KnownPluginList& library, const juce::Stri
         if (!bundle.isDirectory()) continue;
         juce::OwnedArray<juce::PluginDescription> found;
         const auto cached = library.getTypeForFile(bundle.getFullPathName());
-        const bool oldName = cached && cached->name.startsWith("OSTF ")
+        const bool oldName = cached && (cached->name.startsWith("OSTF ") || cached->name.startsWith("SUPER KNOBBER ")
+            || (filename == "OSTF Reverb.vst3" && cached->name == "Reverb")
+            || (filename == "OSTF Delay.vst3" && cached->name == "Delay"))
             && !advertisesTrackTool(*cached) && cached->name != "OSTF Formant Singer";
         library.scanAndAddFile(bundle.getFullPathName(), !oldName, found, format);
 #if JUCE_WINDOWS

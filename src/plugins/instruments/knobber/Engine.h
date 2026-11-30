@@ -11,7 +11,7 @@ namespace knobber {
 #include "PianoVoice.h"
 #else
 struct Parameters {
-#if OSTF_KNOBBER_PAD
+#if OSTF_KNOBBER_PAD || OSTF_ASTERISM
     double str_mix = 0, bow_noise = 18, str_body = 55, ensemble = 40;
 #endif
     double sustain = 0;
@@ -160,8 +160,12 @@ struct Note {
     double kpressure = 0;
     double ktimbre = 0.5;
 };
+double vosc(double phase, double dt, double wave, double pulseWidth);
 struct Voice {
-#if OSTF_KNOBBER_PAD
+#if OSTF_ASTERISM
+    std::array<double,3> pulseWidth{}, phaseStep{};
+#endif
+#if OSTF_KNOBBER_PAD || OSTF_ASTERISM
     double ensemblePhase = 0.13;
     double stringPhase[2][2]{{0.17, 0.39}, {0.61, 0.87}};
     double stringNoise[2]{}, stringBody[2]{};

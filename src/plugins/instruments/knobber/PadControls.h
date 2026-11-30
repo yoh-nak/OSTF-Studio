@@ -1,7 +1,11 @@
 // Factory data from SUPER KNOBBER PAD v1.0 (3453ac2687c6af4b).
 #pragma once
 #include "Engine.h"
+#if OSTF_ASTERISM
+namespace knobber::padBank {
+#else
 namespace knobber {
+#endif
 struct Control { const char* id; const char* name; int section; float low, high, initial; bool discrete; double scale, offset; const char* labels; double Parameters::*member; };
 inline constexpr const char* sectionNames[] = {
     "OSC",

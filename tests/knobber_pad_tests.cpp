@@ -5,7 +5,7 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 int main(int argc,char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     std::unique_ptr<juce::AudioProcessor> pad(createPluginFilter());
-    if (pad->getName()!="SUPER KNOBBER PAD" || pad->getNumPrograms()!=188
+    if (pad->getName()!="Legacy Pad" || pad->getNumPrograms()!=188
         || pad->getProgramName(0)!="GM 089 Pad 1 new age" || !pad->getProgramName(7).contains("sweep")) return 1;
     for (int i=0;i<188;++i) {
         pad->setCurrentProgram(i);
