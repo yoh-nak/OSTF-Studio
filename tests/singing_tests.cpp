@@ -189,6 +189,51 @@ static bool testRecordedVoice() {
 int main(int argc, char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     using namespace ostfstudio::singing;
+    // Dry first-part render for fixed-tempo listening fixtures, through saved plug-in state.
+    if (argc == 4 && juce::String(argv[1]) == "--render-score") {
+        const auto source = juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[2])).loadFileAsString();
+        const auto song = juce::JSON::parse(source);
+        const auto parts = readParts(song);
+        const auto& tempos = items(song["timeline"]["tempoChanges"]);
+        if (parts.empty() || tempos.size() != 1 || int(tempos[0]["at"]) != 0) return 1;
+        const double bpm = double(tempos[0]["bpm"]);
+        if (!(bpm > 0)) return 1;
+        double end = 0;
+        for (const auto& syllable : parts.front().syllables) end = std::max(end, syllable.end);
+        constexpr int rate = 48000, block = 256;
+        Head head;
+        head.position.setBpm(bpm);
+        head.position.setIsPlaying(true);
+        juce::XmlElement state("OSTFSinger");
+        state.setAttribute("builtinVoice", "mei");
+        state.setAttribute("pitchExpressionDepth", 100);
+        state.setAttribute("part", 0);
+        state.addTextElement(source);
+        juce::MemoryBlock data;
+        juce::AudioProcessor::copyXmlToBinary(state, data);
+        std::unique_ptr<juce::AudioProcessor> singer(createPluginFilter());
+        singer->setRateAndBufferSizeDetails(rate, block);
+        singer->prepareToPlay(rate, block);
+        singer->setPlayHead(&head);
+        singer->setStateInformation(data.getData(), int(data.getSize()));
+        const auto output = juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[3]));
+        if (output.exists()) return 11;
+        juce::TemporaryFile temp(output);
+        auto writer = wavWriter(temp.getFile(), rate);
+        if (!writer) return 11;
+        const auto samples = juce::int64(std::ceil((end * 60 / bpm + .25) * rate));
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> audio(2, block);
+        for (juce::int64 offset = 0; offset < samples; offset += block) {
+            head.position.setPpqPosition(double(offset) * bpm / (60 * rate));
+            audio.clear();
+            midi.clear();
+            singer->processBlock(audio, midi);
+            if (!writer->writeFromAudioSampleBuffer(audio, 0, int(std::min<juce::int64>(block, samples-offset)))) return 13;
+        }
+        writer.reset();
+        return temp.overwriteTargetFileWithTemporary() ? 0 : 13;
+    }
     if (argc < 2 || argc > 4) return 1;
     {
         RecordedMora::Wave a{}, b{};
