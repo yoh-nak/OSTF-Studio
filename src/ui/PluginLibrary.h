@@ -23,13 +23,29 @@ inline bool sameVst3Class(const juce::PluginDescription& a, const juce::PluginDe
     return a.deprecatedUid && a.deprecatedUid == b.deprecatedUid;
 }
 
+// A standalone launched from JUCE's build tree shares its configuration with
+// the VST3 copy step. Installed applications use their normal bundle paths.
+inline juce::File developmentDeviceDirectory(juce::File appDirectory) {
+    if (appDirectory.getFileName() == "MacOS" && appDirectory.getParentDirectory().getFileName() == "Contents") {
+        const auto bundle = appDirectory.getParentDirectory().getParentDirectory();
+        if (bundle.hasFileExtension("app")) appDirectory = bundle.getParentDirectory();
+    }
+    const auto artefacts = appDirectory.getParentDirectory();
+    if (artefacts.getFileName() != "OSTFStudio_artefacts") return {};
+    const auto build = artefacts.getParentDirectory();
+    if (!build.getChildFile("CMakeCache.txt").existsAsFile()) return {};
+    return build.getChildFile("StudioEffects").getChildFile(appDirectory.getFileName());
+}
+
 inline juce::Array<juce::PluginDescription> pluginCatalog(const juce::Array<juce::PluginDescription>& scanned,
                                                           const juce::File& appDirectory) {
     juce::Array<juce::PluginDescription> result;
+    const auto development = developmentDeviceDirectory(appDirectory);
     auto priority = [&](const juce::PluginDescription& type) {
         const juce::File file(type.fileOrIdentifier);
         if (!file.exists()) return 0;
         const auto parent = file.getParentDirectory();
+        if (development != juce::File{} && parent == development) return 3;
         return parent == appDirectory || parent == appDirectory.getChildFile("OSTF Studio Effects") ? 2 : 1;
     };
     for (const auto& type : scanned) {
@@ -51,6 +67,9 @@ inline void registerBundledVst3(juce::KnownPluginList& library, const juce::Stri
     const auto common = juce::SystemStats::getEnvironmentVariable("CommonProgramFiles", {});
     if (common.isNotEmpty()) paths.add(juce::File(common).getChildFile("VST3/OSTF Studio"), 1);
 #endif
+    const auto development = developmentDeviceDirectory(studioBundleDirectory(
+        juce::File::getSpecialLocation(juce::File::currentExecutableFile)));
+    if (development.isDirectory()) paths.add(development, 0);
     for (int i = 0; i < paths.getNumPaths(); ++i) {
         auto bundle = paths[i].getChildFile(filename);
         if (!bundle.isDirectory()) bundle = paths[i].getChildFile("OSTF Studio Effects").getChildFile(filename);

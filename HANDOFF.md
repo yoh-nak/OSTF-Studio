@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Stock devices in the development browser and recording meters — 2026-12-01
+
+Branch `codex/track-meters-and-bundled-browser`, based on `3bbd3a8`. Windows had an installed copy with the former Lead name, while the latest instrument and effect bundles had built into `StudioEffects/Release`. The standalone now discovers that directory from its own JUCE build layout and prefers its real VST3 classes over duplicates from the system cache. Asterism, the three Physical Modeling Synth instruments and Visual Reverb are tested through the browser filters and plug-in factory. Legacy Pad remains available to existing projects.
+
+The arrangement header’s mixer selects MIDI and audio inputs. Its lower row is available for the main meter. The upper audio controls use the existing recording gain and hardware input meter. MIDI VEL uses positive note-ons from the selected input and playback, including independent channels on a shared output. No routing or score schema changed. SDK 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02` provides the portable plug-in identity contract. Development layout, UI metering and discovery priority are local host behavior.
+
+Windows x64 Release: build `OSTFStudio` and the flagship device VST3 targets in the same tree. Run `ctest --test-dir <build> -C Release -R "^ostf_studio_(flagship_browser|track_view|pitch_demo|cc_demo|transport|vocal_piano)$" --output-on-failure`. To reproduce the three manual images, set `OSTF_INSTRUMENT_BROWSER_PNG`, `OSTF_REVERB_BROWSER_PNG`, and `OSTF_AUDIO_HEADER_PNG` to their absolute destinations before running those tests. All six Studio checks and seven instrument/reverb regressions passed on Windows x64 Release. The illustrated guide check verified 58 devices in each language and links in 32 guides. The three captures show the tested build. Physical MIDI and audio hardware, macOS and packaging were not exercised.
+
 ## Visual Reverb, Core spatial effects and Asterism — 2026-12-01
 
 Feature branch `codex/flagship-instruments-space`, based on `c8ecd7b`. This worktree uses the existing Windows x64 Release build in `../sdk-native`. The source checkout containing unrelated track-header edits is separate.

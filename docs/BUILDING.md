@@ -1,5 +1,7 @@
 # Incremental builds
 
+When running the standalone directly from `OSTFStudio_artefacts/<configuration>`, its plug-in browser first uses the stock VST3s built in `StudioEffects/<configuration>`. Keep both directories in the same build tree. A device-only rebuild is visible the next time you open Studio. For the complete range of stock devices, run the default build. A build of an individual target only produces that target and its dependencies.
+
 Run these commands from the repository root with CMake 3.22+, Ninja and Python 3 on PATH. On Windows use an x64 Visual Studio Developer PowerShell. On macOS select the Xcode toolchain for the architecture being tested.
 
 | Task | Command |

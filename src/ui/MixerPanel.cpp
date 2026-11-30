@@ -191,7 +191,7 @@ void MixerPanel::Strip::resized() {
         output.setBounds(routeRow());
         if (capture.isVisible()) {
             auto row = area.removeFromTop(25).reduced(1, 1);
-            lamp.setBounds(row.removeFromLeft(18));
+            velocity.setBounds(row.removeFromLeft(36));
             capture.setBounds(row);
         }
         if (inputGain.isVisible()) {
@@ -350,10 +350,6 @@ void MixerPanel::setMeterRoute(size_t track,const juce::String& owner,int channe
     if (track<strips_.size() && strips_[track]->meter.setSharedDestination(owner,channel))
         strips_[track]->repaint(strips_[track]->diagnostics);
 }
-void MixerPanel::updateNoteActivity(size_t track,unsigned channels,double now) {
-    if (track<strips_.size() && strips_[track]->meter.updateNoteActivity(channels,now))
-        strips_[track]->repaint(strips_[track]->diagnostics);
-}
 void MixerPanel::clearMeters() {
     auto clear = [](Strip& strip) {
         strip.meter.clear(); strip.vu = {}; strip.bands = {}; strip.history.clear(); strip.repaint();
@@ -483,7 +479,7 @@ void MixerPanel::setTracks(const ostfstudio::OstfpPreview& project) {
             strip->addAndMakeVisible(strip->input);
             strip->input.onClick = [this, i, controls] { if (chooseInput) chooseInput(i, &controls->input); };
             if (project.trackKinds[i] != ostfstudio::TrackKind::audio) {
-                strip->addAndMakeVisible(strip->lamp);
+                strip->addAndMakeVisible(strip->velocity);
                 strip->capture.setTitle(strip->name.getText() + " capture MIDI");
                 strip->capture.setEnabled(false);
                 strip->capture.setTooltip(TRANS("Create a clip from the recent notes played while armed"));

@@ -179,6 +179,8 @@ The part score can share the workspace with the editable piano roll. Both use th
 
 ## Asterism, Physical Modeling Synth and spatial effects
 
+A standalone running in its JUCE build tree looks up stock VST3s in that configuration’s StudioEffects directory. The browser chooses the built class over a matching installed class, including when a prior scan cached its former display name. Other installed instruments remain available.
+
 Asterism uses the Skl1 class. Lead program and automation indices retain their original order. The 188 Pad programs follow the 188 Lead programs. The four string controls follow the existing automation parameters. A member-based map translates the original Pad preset order to shared DSP controls. Skp1 loads older Pad tracks independently. The Piano, Organ and Guitar editors show held pitches or harmonic registration according to the instrument.
 
 The audio thread publishes a nonblocking voice snapshot once per block. Asterism draws the synth's band-limited oscillator with its current phase, increment and modulated pulse width. The FM diagram follows the fixed operator network through its body, tine and bell carriers. Vital, Serum and Pigments informed the choice of waveform controls. [Vital](https://vital.audio/) · [Serum](https://xferrecords.com/products/serum-2) · [Pigments](https://www.arturia.com/products/software-instruments/pigments/overview)
@@ -387,6 +389,8 @@ MusicXML partwise documents and compressed MXL containers feed the same in-memor
 
 ## Mixer and plug-in controls
 
+Arrangement headers reserve their lower row for metering. The track mixer owns input selection. The MIDI indicator reads note-on velocity from the matching live route or from the actual destination MIDI channel during playback. Audio gain uses the existing capture trim and input meter. Meter reads and UI updates run independently of signal gain.
+
 Studio reads and writes the Production Session device fields `enabled` and `bypass`. A bypassed instrument contributes no instrument audio. A bypassed insert passes its input on to the next slot. Real-time playback and independently auditioned cells share the state of each device. For slot types represented only in Studio's existing host extension, the switch is stored alongside the local chain. Parallel racks retain their individual device switches in the rack's plug-in state.
 
 The host scopes its console LookAndFeel to the main component. Workspace preferences store a stable finish key, while musical degree colours and status indicators retain their semantic palettes. Mixer pan, send and level controls use the same channel callbacks as the track headers. The GM instrument and stock effect editors own their own LookAndFeel instances so they render consistently in other VST3 hosts. The effect editors attach each control directly to its existing ranged parameter for gestures, host automation and state recall.
@@ -395,11 +399,11 @@ The host scopes its console LookAndFeel to the main component. Workspace prefere
 
 Mackie Control reserves a user-selected OS MIDI port. Channel-strip and transport messages enter a bounded queue and the UI thread applies them to the current eight-track bank. Musical MIDI routes ignore the reserved port. An optional output sends changed fader positions, pan ring values and button states. Both port identifiers live in local preferences.
 
-Record arm reuses the transport's live MIDI filter, destination and render chain. Stopped monitoring processes the armed destination while the score cursor stays parked. Hardware destinations dispatch timestamped MIDI, bypass track audio processing, and release held voices on stop. The MIDI input lamp and post-fader audio meters report different signals.
+Record arm reuses the transport's live MIDI filter, destination and render chain. Stopped monitoring processes the armed destination while the score cursor stays parked. Hardware destinations dispatch timestamped MIDI, bypass track audio processing, and release held voices on stop. The VEL readout measures MIDI note-on velocity. The post-fader audio meter measures the resulting signal level.
 
 ## Media analysis and external editors
 
-Source tracks have an exclusive record arm. Each MIDI track filters incoming channel messages by its selected port and channel before updating the input lamp. A recording snapshots the input filter for monitoring and capture. Port selections are stored locally by document and track ID.
+Source tracks have an exclusive record arm. Each MIDI track filters incoming messages by its selected port and channel. Positive note-ons update its velocity readout. A recording snapshots the input filter for monitoring and capture. Port selections are stored locally by document and track ID.
 
 The Mode menu selects the arrangement, lyric or vocal guidance used for AI analysis and remembers it in local Studio preferences. A read-only prompt guide beside the global timeline headings cycles through three local examples for that mode at 15-second intervals and restarts the interval on manual navigation. The upper toolbar holds the ChatGPT connection control and, when connected, the model selector and catalog refresh action.
 

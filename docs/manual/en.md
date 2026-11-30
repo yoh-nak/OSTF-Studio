@@ -294,7 +294,9 @@ To reuse a WAV from the package, select its entry under **Embedded audio**, then
 
 Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. Type arrangement reminders in **Project notes** at the top left. The **Prompt guide** button opens the examples. Type listening notes in the dark field beside a take. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
 
-On a source track, **IN** selects the recording input. A MIDI track shows a receive lamp. An expanded audio track shows input gain and input level. In mixing view, the larger meter shows the output. The track mixer popup also offers the input and output selectors.
+Open the mixer button on the top row of a track and use **IN** to select the recording source. On MIDI tracks, **VEL** shows the note-on velocity (1–127). On audio tracks, adjust the recording gain in the top row. Mixing view places input level next to gain and track output below. Recording view gives the full lower meter to the input.
+
+![Recording gain and input level above the track output meter](../images/recording-input-strip.png)
 
 ![Project notes beside the button that opens the prompt guide](../images/project-notes.png)
 
@@ -317,7 +319,7 @@ The project-wide note uses the standard OSTFP Production Session `notes` field. 
 
 Choose **View: recording** to meter the audio input after trim, or **View: mixing** to meter the output after the track fader. **Spectrum** opens by default. Choose **Spectrogram** to see how the frequency balance changes over time, or **VU** for analogue needles. The peak bars show brief transients in all three views. The arrangement and mixer remember their choices separately.
 
-In **Blue Hour Waltz (Shared GM)**, seven MIDI parts drive one instrument. On **Ride and Brushes**, the lamp beside **MIDI Ch 10** flashes on a note-on, and the arrow points to **Acoustic Piano Comp**, where the combined stereo output is metered. Start at bar 9 to hear the drums enter. The **Room** return shows the audio it receives from sends. To see the audio spectrum of each instrument separately, open [Blue Hour Waltz with individual instruments](../../examples/demo-songs/blue-hour-waltz.ostfp).
+In **Blue Hour Waltz (Shared GM)**, seven MIDI parts drive one instrument. On **Ride and Brushes**, **VEL** shows how hard each note is played on channel 10, and the arrow points to **Acoustic Piano Comp**, where the combined stereo output is metered. Start at bar 9 to hear the drums enter. The **Room** return shows the audio it receives from sends. To see the audio spectrum of each instrument separately, open [Blue Hour Waltz with individual instruments](../../examples/demo-songs/blue-hour-waltz.ostfp).
 
 Open the mixer button on a track for its output, pan, sends and fader. With eight returns the popup fits all eight send controls in two rows.
 
@@ -344,6 +346,14 @@ Click **Overlay** beside the track mixer button. Choose velocity, an individual 
 In the piano roll, select a phrase and press **Ctrl+D** (Windows) or **Cmd+D** (Mac) to repeat it after its last note. The copy keeps the original spacing and velocities. In Arrangement, **Shift-click a take** to adopt it directly. Undo restores the previous take.
 
 To move a group of clips, Ctrl/Cmd-click the clips you want and drag the body of any selected clip horizontally on its own track. Their spacing and tracks stay together. Shift-clicking track headers selects the range in the visible track order.
+
+### Find Asterism, the physical models and Visual Reverb
+
+In the plug-in browser, select **OSTF Studio** as manufacturer. Choose **Inst** for **Asterism** and **Physical Modeling Synth - Guitar / Organ / Piano**. Choose a Lead or Pad preset inside Asterism. For the premium reverb, select **FX**, search for **Visual Reverb**, and drag it onto the track. The standard reverb is **Core Reverb**.
+
+![Asterism and the three physical models in the instrument list](../images/flagship-browser.png)
+
+![Visual Reverb in the effects search](../images/visual-reverb-browser.png)
 
 ## Add or remove Windows plug-ins individually
 

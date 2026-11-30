@@ -269,7 +269,7 @@ Audio loops show a seam at each repeat. Editing a warp marker in one repetition 
 
 ## Recording in the lower editor
 
-For a pitched or drum track, use **IN** to choose the MIDI input port and channel. Play a note to check the green input lamp. The audio output meter shows the level produced by the instrument. Press **R** on the destination track and then the transport record button. Only one track is armed at a time. The lower editor’s **Record** button also arms its track. Audio tracks display their waveform.
+For a pitched or drum track, open its mixer and use **IN** to choose the MIDI input port and channel. Play a note to read its velocity on **VEL**. The audio output meter shows the level produced by the instrument. Press **R** on the destination track and then the transport record button. Only one track is armed at a time. The lower editor’s **Record** button also arms its track. Audio tracks display their waveform.
 
 Open a pitched, drum or audio track. Click the editor ruler to park the cursor. Shift-drag on the piano or waveform ruler to select a cycle, or enable **Loop range** and drag. The step view uses its existing bar-range control. **Record** starts at the cursor. **Stop recording** finalizes the clip and closes the editor. Click the metronome face to toggle the click. Use its arrow to set the recording count-in to Off or 1–8 bars. The song-end button beside fast-forward locates the end of the project. MIDI passes overdub into one clip. Audio uses the first one or two enabled input channels and records a single WAV. On each pass, newly captured audio replaces that part of the current take. Replacing an existing clip requires confirmation. The per-clip WAV size limit is 16 MiB.
 

@@ -199,7 +199,7 @@ bool checkPerformanceAudio() {
         shared.ticksPerBar = song.ticksPerBar;
         shared.trackIds.addArray({"piano", "bass"});
         shared.trackKinds = {TrackKind::pitched, TrackKind::pitched};
-        shared.pitchedNotes = {{{0, 60, 72, 90}}, {{0, 60, 42, 90}}};
+        shared.pitchedNotes = {{{0, 60, 72, 90}}, {{0, 60, 42, 52}}};
         shared.programChanges.resize(2);
         shared.programChanges[0].push_back({0, 4, 2});
         shared.programChanges[1].push_back({0, 33, 1});
@@ -210,7 +210,8 @@ bool checkPerformanceAudio() {
         if (playback.preparePlayback(shared, parts, {}, 960, 96).failed()) return false;
         playback.renderBlock(audio.getArrayOfWritePointers(), 2, 96);
         const auto meters=playback.takeMeters();
-        if (meters.noteOnChannels[0]!=3 || meters.noteOnChannels[1]!=0 || playback.takeMeters().noteOnChannels[0]!=0) return false;
+        if (meters.noteOnVelocity[0][0]!=90 || meters.noteOnVelocity[0][1]!=52
+            || meters.noteOnVelocity[1][1]!=0 || playback.takeMeters().noteOnVelocity[0][0]!=0) return false;
         bool piano = false, bass = false, patch = false, ownerPatch = false;
         for (const auto entry : rack.received) {
             const auto message = entry.getMessage();

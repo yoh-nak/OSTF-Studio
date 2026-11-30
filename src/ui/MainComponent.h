@@ -30,7 +30,7 @@ namespace Steinberg::Vst { class IComponent; }
 #include "ui/DrumSteps.h"
 #include "ui/DrumPads.h"
 #include "ui/ControllerSurface.h"
-#include "ui/MidiActivityLamp.h"
+#include "ui/MidiVelocityMeter.h"
 #include "ui/LiveSections.h"
 #include "ui/LiveTrackSelector.h"
 #include "ui/LiveSectionMatrix.h"
@@ -231,7 +231,15 @@ private:
     void saveMidiRoutes();
     juce::String armedId_, midiDocument_;
     std::map<juce::String, ostfstudio::MidiInputRoute> midiRoutes_;
-    struct InputMonitor { ostfstudio::MidiInputRoute route; bool received = false; };
+    struct InputMonitor {
+        ostfstudio::MidiInputRoute route;
+        int pendingVelocity = 0;
+        bool observe(const juce::String& port, const juce::MidiMessage& message) {
+            if (!route.accepts(port, message.getChannel())) return false;
+            if (message.isNoteOn()) pendingVelocity = std::max(pendingVelocity, int(message.getVelocity()));
+            return true;
+        }
+    };
     std::vector<InputMonitor> inputMonitors_;
     ostfstudio::MidiPerformanceBuffer midiPerformance_;
     std::optional<size_t> captureMonitor_;
@@ -470,15 +478,15 @@ private:
         LevelMeter meter, recordingMeter;
         ViewButton cue{ViewButton::Icon::headphones};
         juce::Slider inputGain;
-        MidiActivityLamp inputLamp;
-        juce::TextButton arm{"R"}, input{"IN"};
+        MidiVelocityMeter velocity;
+        juce::TextButton arm{"R"};
         TrackRowSize size;
         juce::TextButton mute {"M"};
         juce::TextButton solo {"S"};
         juce::Slider volume, pan;
         StripButton plugin {StripButton::instrument,TRANS("Instrument")};
         juce::TextButton routingMenu {juce::String::charToString(0x25be)};
-        juce::TextButton overlay {TRANS("Overlay")};
+        StripButton overlay {StripButton::overlay,TRANS("Overlay")};
         StripButton mix {StripButton::mix,TRANS("Mix")};
         EffectChain effects;
         juce::Label preset;

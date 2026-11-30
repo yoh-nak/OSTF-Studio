@@ -1,3 +1,4 @@
+#include "ui/PluginLibrary.h"
 #include "plugins/tools/TrackTool.h"
 #include "plugins/tools/SectionPlan.h"
 #include "ui/MainComponent.h"
@@ -418,6 +419,16 @@ private:
             studio.undoPianoEdit(false);
         }
         studio.performanceLane_.setSelectedId(1,juce::sendNotificationSync);
+        MainComponent::InputMonitor monitor;
+        monitor.route.channel = 2;
+        monitor.observe("test", juce::MidiMessage::controllerEvent(2, 7, 100));
+        monitor.observe("test", juce::MidiMessage::noteOn(1, 60, juce::uint8(100)));
+        monitor.observe("test", juce::MidiMessage::noteOn(2, 60, juce::uint8(0)));
+        if (monitor.pendingVelocity) return 105;
+        monitor.observe("test", juce::MidiMessage::noteOn(2, 60, juce::uint8(47)));
+        monitor.observe("test", juce::MidiMessage::noteOff(2, 60));
+        studio.trackControls_[lead]->velocity.strike(monitor.pendingVelocity);
+        if (studio.trackControls_[lead]->velocity.velocity()!=47) return 105;
         const auto previousWidth=studio.preferredHeaderWidth_;
         for (int width : {400,487,760}) {
             studio.preferredHeaderWidth_=width;
@@ -425,7 +436,9 @@ private:
             const auto& strip=*studio.trackControls_[lead];
             if (!strip.mix.isVisible() || strip.volume.isShowing() || strip.pan.isShowing()
                 || strip.meter.getWidth()<140 || strip.meter.getHeight()<22
-                || strip.meter.getBounds().intersects(strip.input.getBounds())) return 37;
+                || strip.meter.getBounds().intersects(strip.mix.getBounds())
+                || strip.overlay.getY()!=strip.tools.getY() || strip.mix.getY()!=strip.tools.getY()
+                || !strip.velocity.isVisible()) return 37;
         }
         studio.preferredHeaderWidth_=previousWidth;
         studio.resized();
@@ -2356,8 +2369,15 @@ int checkLiveSession(const juce::File& fixture) {
         if (!strip.recordingMeter.isVisible() || strip.meter.isVisible() || !strip.inputGain.isVisible()) return 53;
         main.trackDisplayMode_.setSelectedId(2,juce::dontSendNotification); main.resized();
         if (!strip.recordingMeter.isVisible() || !strip.meter.isVisible() || !strip.inputGain.isVisible()
-            || !strip.input.isVisible() || strip.input.getWidth() < 24 || strip.recordingMeter.getWidth() < 12
+            || strip.plugin.isVisible() || strip.inputGain.getY() >= strip.meter.getY() || strip.recordingMeter.getWidth() < 12
             || strip.meter.getBounds().intersects(strip.recordingMeter.getBounds())) return 54;
+        const auto headerPng=juce::SystemStats::getEnvironmentVariable("OSTF_AUDIO_HEADER_PNG",{});
+        if (headerPng.isNotEmpty()) {
+            const auto bounds=main.trackRows_[track].withWidth(main.trackHeaderWidth);
+            juce::FileOutputStream out{juce::File(headerPng)};
+            if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+                || !juce::PNGImageFormat().writeImageToStream(main.createComponentSnapshot(bounds,true,1.5f),out)) return 23;
+        }
         if (!capture("OSTF_AUDIO_PITCH_DEMO_PNG")) return 23;
         main.trackDisplayMode_.setSelectedId(savedMode,juce::dontSendNotification); main.resized();
         auto& editor = main.audioEditor_;
@@ -2606,6 +2626,83 @@ int checkLiveSession(const juce::File& fixture) {
     main.performer_.onClick();
     if (!matrix.isVisible() || main.liveGuide_.getHeight()<20) return 7;
     if (!capture("OSTF_LIVE_MATRIX_PNG")) return 8;
+    return 0;
+}
+
+int checkFlagshipBrowser() {
+    PluginBrowser browser;
+    browser.setBounds(0, 0, 410, 900);
+    juce::TreeView* tree = nullptr;
+    // Traverse the actual visible browser groups and use the same ID as a drag to a track.
+    for (auto* child : browser.getChildren())
+        if (auto* view = dynamic_cast<juce::TreeView*>(child)) tree = view;
+    if (!tree) return 1;
+    auto* maker = dynamic_cast<juce::ComboBox*>(browser.findChildWithID("plugin-manufacturer"));
+    if (!maker) return 1;
+    for (int i=0; i<maker->getNumItems(); ++i)
+        if (maker->getItemText(i)=="OSTF Studio") { maker->setSelectedItemIndex(i,juce::sendNotificationSync); break; }
+    juce::AudioPluginFormatManager formats;
+    formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
+    for (const auto* filter : {"plugin-type-all", "plugin-type-instruments", "plugin-type-effects"}) {
+        auto* button = dynamic_cast<juce::Button*>(browser.findChildWithID(filter));
+        if (!button) return 2;
+        button->setToggleState(true, juce::dontSendNotification);
+        button->onClick();
+        auto* root = tree->getRootItem();
+        juce::StringArray seen;
+        for (int i=0; i<root->getNumSubItems(); ++i) {
+            auto* group = root->getSubItem(i);
+            if (group->getUniqueName() != "OSTF Studio") continue;
+            for (int j=0; j<group->getNumSubItems(); ++j) {
+                const auto type = browser.find(group->getSubItem(j)->getUniqueName());
+                if (!type) return 3;
+                seen.add(type->name);
+            }
+        }
+        const bool instruments = juce::String(filter) != "plugin-type-effects";
+        const bool effects = juce::String(filter) != "plugin-type-instruments";
+        for (const auto* name : {"Asterism", "Physical Modeling Synth - Piano", "Physical Modeling Synth - Organ",
+                                 "Physical Modeling Synth - Guitar", "Visual Reverb"}) {
+            const bool effect = juce::String(name) == "Visual Reverb";
+            if (std::count(seen.begin(), seen.end(), juce::String(name)) != int(effect ? effects : instruments)) {
+                std::cerr << "Browser filter " << filter << " missing or duplicate: " << name << '\n';
+                return 4;
+            }
+            if (instruments && effects) {
+                const auto& types = browser.types();
+                const auto it = std::find_if(types.begin(), types.end(), [&](const auto& type) {
+                    return type.manufacturerName=="OSTF Studio" && type.name==name;
+                });
+                juce::String error;
+                if (it==types.end() || !formats.createPluginInstance(*it, 44100, 256, error)) return 5;
+                const auto local = developmentDeviceDirectory(studioBundleDirectory(
+                    juce::File::getSpecialLocation(juce::File::currentExecutableFile)));
+                if (local.isDirectory() && juce::File(it->fileOrIdentifier).getParentDirectory()!=local) return 8;
+            }
+        }
+        const auto capture=juce::SystemStats::getEnvironmentVariable(instruments ? "OSTF_INSTRUMENT_BROWSER_PNG"
+                                                                                : "OSTF_REVERB_BROWSER_PNG",{});
+        if ((!instruments || !effects) && capture.isNotEmpty()) {
+            if (!instruments) {
+                auto* search = dynamic_cast<juce::TextEditor*>(browser.findChildWithID("plugin-search"));
+                if (!search) return 7;
+                search->setText("Visual Reverb",false);
+                search->onTextChange();
+            }
+            const auto crop = browser.getLocalBounds().withHeight(instruments ? 450 : 245);
+            juce::Image image(juce::Image::RGB,crop.getWidth(),crop.getHeight(),true);
+            {
+                juce::Graphics graphics(image);
+                graphics.fillAll(juce::Colour(0xff191f24));
+                graphics.drawImageAt(browser.createComponentSnapshot(crop),0,0);
+            }
+            juce::FileOutputStream out{juce::File(capture)};
+            if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+                || !juce::PNGImageFormat().writeImageToStream(image,out)) return 7;
+        }
+        for (const auto& name : seen)
+            if (name=="Legacy Pad" || name.startsWith("SUPER KNOBBER ")) return 6;
+    }
     return 0;
 }
 
@@ -2940,7 +3037,8 @@ int checkTrackView(const juce::File& fixture) {
     if (!melody || melody->height() != 100) return 92;
     auto* arm = findControl<juce::TextButton>(main, tracks->getText() + " record arm");
     auto* input = findControl<juce::TextButton>(main, tracks->getText() + " MIDI input");
-    if (!arm || !arm->isVisible() || !input || !input->isVisible()) return 105;
+    auto* velocity = findControl<MidiVelocityMeter>(main, tracks->getText() + " MIDI note-on velocity");
+    if (!arm || !arm->isVisible() || input || !velocity || !velocity->isVisible()) return 105;
     auto* mixerArm = findControl<juce::TextButton>(main, tracks->getText() + " mixer record arm");
     if (!mixerArm) return 106;
     arm->onClick();

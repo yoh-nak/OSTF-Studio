@@ -2768,7 +2768,7 @@ void MainComponent::handleIncomingMidiMessage(juce::MidiInput* port, const juce:
         rememberMidiInput(portId,message,juce::Time::getMillisecondCounterHiRes()*.001);
         bool matched = false;
         for (auto& monitor : inputMonitors_)
-            if (monitor.route.accepts(portId, message.getChannel())) { monitor.received = true; matched = true; }
+            if (monitor.observe(portId, message)) matched = true;
         if (matched) padUpdate_.triggerAsyncUpdate();
         const bool kitAccepts = drumInputMonitor_ && *drumInputMonitor_ < inputMonitors_.size()
             && inputMonitors_[*drumInputMonitor_].route.accepts(portId, message.getChannel());
@@ -2798,16 +2798,16 @@ void MainComponent::showPadInput() {
     if (!padListening_) return;
     std::array<ostfstudio::SurfaceAction, 128> events;
     size_t count;
-    std::vector<bool> received(trackControls_.size());
+    std::vector<int> received(trackControls_.size());
     {
         const juce::SpinLock::ScopedLockType lock(surfaceLock_);
         for (size_t i = 0; i < std::min(inputMonitors_.size(), received.size()); ++i)
-            received[i] = std::exchange(inputMonitors_[i].received, false);
+            received[i] = std::exchange(inputMonitors_[i].pendingVelocity, 0);
         count = std::exchange(surfaceCount_, 0);
         std::copy_n(surfaceEvents_.begin(), count, events.begin());
     }
     for (size_t i = 0; i < received.size(); ++i)
-        if (received[i]) { trackControls_[i]->inputLamp.pulse(); mixer_.pulseInput(i); }
+        if (received[i]) { trackControls_[i]->velocity.strike(received[i]); mixer_.showMidiVelocity(i,received[i]); }
     for (size_t i = 0; i < count; ++i)
         applySurfaceAction(events[i]);
     const int pair = learnedPair_.exchange(-1);
@@ -3594,10 +3594,16 @@ void MainComponent::timerCallback() {
     const auto frame = transport_.takeMeters();
     for (std::size_t i = 0; i < std::min(trackControls_.size(), frame.tracks.size()); ++i) {
         const auto owner=trackControls_[i]->outputTrack;
-        if (owner && *owner<frame.noteOnChannels.size()) {
-            const auto channels=frame.noteOnChannels[*owner];
-            trackControls_[i]->meter.updateNoteActivity(channels,now);
-            mixer_.updateNoteActivity(i,channels,now);
+        const auto destination = owner.value_or(i);
+        if (destination < frame.noteOnVelocity.size()) {
+            const auto& channels = frame.noteOnVelocity[destination];
+            const int channel = trackControls_[i]->midiChannel;
+            const auto velocity = (owner || hasSharedParts(i)) && channel >= 1 && channel <= 16
+                                ? channels[size_t(channel-1)] : *std::max_element(channels.begin(),channels.end());
+            if (velocity) {
+                trackControls_[i]->velocity.strike(velocity);
+                mixer_.showMidiVelocity(i,velocity);
+            }
         }
         trackControls_[i]->meter.updateVu(frame.vu[i]);
         trackControls_[i]->meter.updateRms(frame.rms[i]);
@@ -5187,21 +5193,18 @@ void MainComponent::refreshMidiRoutes() {
             + " / " + (route.channel == 0 ? TRANS("All channels") : "Ch " + juce::String(route.channel));
         const auto out = midiOutputs_.find(id);
         const auto outputLabel = out != midiOutputs_.end() ? "   OUT  " + out->second.name : juce::String{};
-        strip.input.setTooltip(TRANS("MIDI input") + "  " + description + outputLabel);
-        strip.input.getProperties().set("routeLabel", "IN  " + description + outputLabel);
-        strip.input.setButtonText(strip.size.expanded() ? "IN  " + description + outputLabel : "IN");
+        auto routeLabel = "IN  " + description + outputLabel;
         if (project_->trackKinds[i] == ostfstudio::TrackKind::audio) {
             const auto& in = audioInputs_[id];
             const int width = captureChannels_.contains(id) ? captureChannels_.at(id) : 1;
             auto label = juce::String(width == 2 ? "Stereo " : "Mono ") + (in.first < 0 ? TRANS("Auto") : juce::String(in.first + 1));
             if (width == 2 && in.first >= 0) label += "-" + juce::String(in.first + 2);
-            strip.input.getProperties().set("routeLabel", "IN  " + label);
-            strip.input.setTooltip(TRANS("Recording input") + "  " + label);
+            routeLabel = "IN  " + label;
             strip.inputGain.setValue(in.gainDb, juce::dontSendNotification);
             mixer_.displayInputGain(i,in.gainDb);
         }
         const bool armed = isArmed(id);
-        mixer_.setInputState(i,strip.input.getProperties()["routeLabel"].toString(),!recordTrack_,armed && route.enabled);
+        mixer_.setInputState(i,routeLabel,!recordTrack_,armed && route.enabled);
         mixer_.setRecordState(i, armed, !recordTrack_);
         strip.arm.setToggleState(armed, juce::dontSendNotification);
         strip.arm.setTooltip(armed ? TRANS("Record armed. Press Record to start.") : TRANS("Arm this track for recording"));
@@ -5264,7 +5267,7 @@ void MainComponent::captureArmedMidi(size_t i) {
 void MainComponent::showTrackInput(std::size_t i, juce::Component* anchor) {
     if (!project_ || recordTrack_ || i >= project_->sourceTrackCount()) return;
     const auto id = project_->trackIds[int(i)];
-    if (!anchor) anchor = &trackControls_[i]->input;
+    if (!anchor) anchor = &trackControls_[i]->mix;
     if (project_->trackKinds[i] == ostfstudio::TrackKind::audio) { showAudioInput(i,anchor); return; }
     const auto route = midiRoutes_[id];
     const auto ports = hostAudio_ ? juce::Array<juce::MidiDeviceInfo>{} : juce::MidiInput::getAvailableDevices();
@@ -5427,9 +5430,9 @@ void MainComponent::rebuildTrackControls() {
         controls->arm.setTitle(name + " record arm");
         controls->arm.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffdd343e));
         controls->arm.onClick = [this, i] { setRecordArm(i, !isArmed(project_->trackIds[int(i)])); };
-        controls->input.setTitle(name + " MIDI input");
-        controls->input.onClick = [this, i] { showTrackInput(i); };
-        for (juce::Component* c : std::array<juce::Component*,3>{&controls->arm, &controls->inputLamp, &controls->input}) rowOverlay_.addChildComponent(c);
+        controls->velocity.setTitle(name + " MIDI note-on velocity");
+        rowOverlay_.addChildComponent(controls->arm);
+        rowOverlay_.addChildComponent(controls->velocity);
         controls->cue.setTitle(name + " Cue");
         controls->cue.setTooltip(TRANS("Send this track to Cue before its fader."));
         controls->cue.setClickingTogglesState(true);
@@ -5501,7 +5504,6 @@ void MainComponent::rebuildTrackControls() {
         rowOverlay_.addAndMakeVisible(controls->effects.button);
         controls->midiChannel = project_->sourceMidiChannels[i];
         if (project_->trackKinds[i] == ostfstudio::TrackKind::audio) {
-            controls->input.setTitle(name + " audio input");
             controls->recordingMeter.setTitle(name + " input level");
             controls->inputGain.setTitle(name + " input gain");
             controls->inputGain.setTooltip(TRANS("Recording input gain (dB)"));
@@ -5524,9 +5526,6 @@ void MainComponent::rebuildTrackControls() {
             };
             rowOverlay_.addChildComponent(controls->recordingMeter);
             rowOverlay_.addChildComponent(controls->inputGain);
-            controls->plugin.setButtonText(TRANS("Link WAV"));
-            controls->plugin.setTooltip(TRANS("Link a WAV file to this audio track"));
-            controls->plugin.onClick = [this, i] { linkAudio(i); };
         }
         trackControls_.push_back(std::move(controls));
     }
@@ -9498,7 +9497,7 @@ void MainComponent::resized() {
     statusLabel_.setBounds(footer);
     auto editor = getWorkspace();
     trackHeaderWidth = std::min(preferredHeaderWidth_, std::max(320, editor.getWidth() - 145));
-    trackNameWidth = std::clamp(trackHeaderWidth - 295, 76, 205);
+    trackNameWidth = std::clamp(trackHeaderWidth - 345, 64, 205);
     ruler_.headerWidth = trackHeaderWidth;
     basics_.setVisible(project_ && workspaceMode_ == WorkspaceMode::arrangement);
     if (pluginBrowser_) {
@@ -9685,7 +9684,6 @@ void MainComponent::resized() {
                     &strip.size, &strip.meter}) control->setVisible(visible);
             strip.mix.setVisible(visible);
             strip.overlay.setVisible(visible && !strip.size.compact());
-            strip.plugin.setVisible(visible && !strip.size.compact());
             const bool canArm = i < project_->sourceTrackCount();
             const bool midi = canArm && project_->trackKinds[i] != ostfstudio::TrackKind::audio;
             strip.cue.setVisible(visible);
@@ -9698,24 +9696,19 @@ void MainComponent::resized() {
             strip.recordingMeter.setVisible(visible && audio);
             strip.recordingMeter.setReadout(trackMeterMode_.selected(),TRANS("INPUT"));
             strip.meter.setReadout(trackMeterMode_.selected(),TRANS("POST"));
-            strip.inputGain.setVisible(visible && audio && !strip.size.compact());
-            strip.input.setVisible(visible && canArm);
-            if (visible && canArm) strip.input.setButtonText(strip.size.expanded() ? strip.input.getProperties()["routeLabel"].toString() : "IN");
-            strip.inputLamp.setVisible(visible && midi);
+            strip.inputGain.setVisible(visible && audio);
+            strip.plugin.setVisible(visible && !audio && !strip.size.compact());
+            strip.velocity.setVisible(visible && midi);
             strip.arm.setEnabled(!recordTrack_);
             mixer_.setRecordState(i, strip.arm.getToggleState(), !recordTrack_);
-            strip.input.setEnabled(!recordTrack_);
             if (!visible) continue;
             auto inputControls = [&](juce::Rectangle<int>& row) {
                 auto switchBounds = [&] {
-                    return row.removeFromLeft(26).reduced(1, 0).withY(strip.mute.getY()).withHeight(strip.mute.getHeight());
+                    return row.removeFromLeft(trackHeaderWidth < 420 ? 20 : 26).reduced(1, 0).withY(strip.mute.getY()).withHeight(strip.mute.getHeight());
                 };
                 if (canArm) strip.arm.setBounds(switchBounds());
                 strip.cue.setBounds(switchBounds());
-                if (midi) {
-                    strip.inputLamp.setBounds(row.removeFromLeft(14));
-                }
-                if (canArm && !strip.size.expanded()) strip.input.setBounds(row.removeFromLeft(28).reduced(1, 0));
+                if (midi) strip.velocity.setBounds(row.removeFromLeft(trackHeaderWidth < 420 ? 22 : 32));
             };
             const auto placeInputGain = [&](juce::Rectangle<int> gain) {
                 const auto textBox=gain.getWidth()>=85 ? juce::Slider::TextBoxRight : juce::Slider::NoTextBox;
@@ -9736,6 +9729,7 @@ void MainComponent::resized() {
                     strip.plugin.setVisible(true);
                     strip.plugin.setBounds(header.removeFromRight(std::min(130, header.getWidth()*3/4)).reduced(1,0));
                 }
+                if (audio) placeInputGain(header.removeFromLeft(std::min(94,header.getWidth()/2)).reduced(1,1));
                 if (audio && !recordingView) strip.recordingMeter.setBounds(header.removeFromLeft(header.getWidth()/3).reduced(2,2));
                 auto& meter = showInputLevel ? strip.recordingMeter : strip.meter;
                 meter.setBounds(header.reduced(4, 2));
@@ -9749,24 +9743,17 @@ void MainComponent::resized() {
             inputControls(top);
             strip.effects.button.setBounds(top.removeFromRight(32).reduced(1,0));
             strip.tools.setBounds(top.removeFromRight(31).reduced(1,0));
-            if (tall && !canArm) {
-                strip.mix.setBounds(top.removeFromRight(28).reduced(1,0));
-                strip.overlay.setBounds(top.removeFromRight(std::min(80,top.getWidth()/2)).reduced(1,0));
-                placeInstrument(top.reduced(2,0));
-                strip.meter.setBounds(header.reduced(4,2));
-                continue;
+            strip.mix.setBounds(top.removeFromRight(26).reduced(1,0));
+            strip.overlay.setBounds(top.removeFromRight(26).reduced(1,0));
+            if (audio) {
+                if (!recordingView)
+                    strip.recordingMeter.setBounds(top.removeFromRight(top.getWidth()*2/5).reduced(1,3));
+                placeInputGain(top.reduced(1,1));
+            } else {
+                placeInstrument(top.reduced(1,0));
             }
-            placeInstrument(top.reduced(2,0));
-            auto routing = tall ? header.removeFromTop(shortHeader?20:23) : header;
-            strip.mix.setBounds(routing.removeFromRight(30).reduced(1,0));
-            strip.overlay.setBounds(routing.removeFromRight(std::min(82,routing.getWidth()/3)).reduced(1,0));
-            if (audio) placeInputGain(routing.removeFromRight(std::min(104,routing.getWidth()/3)).reduced(2,1));
-            if (audio && !recordingView)
-                strip.recordingMeter.setBounds(routing.removeFromRight(std::min(76,routing.getWidth()/3)).reduced(2,3));
-            if (tall && canArm) strip.input.setBounds(routing.reduced(3,1));
-            auto meterArea = tall ? header.reduced(4,2) : routing.reduced(3,1);
             auto& meter = showInputLevel ? strip.recordingMeter : strip.meter;
-            meter.setBounds(meterArea);
+            meter.setBounds(header.reduced(4,2));
         }
         y += arrangementHeadingHeight;
         for (std::size_t ordinal = 0; ordinal < outputs; ++ordinal) {

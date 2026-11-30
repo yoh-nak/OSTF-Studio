@@ -53,24 +53,15 @@ public:
     ostfstudio::StereoPeak peak() const { return peak_; }
     bool setSharedDestination(const juce::String& owner,int channel) {
         if (owner==audioOwner_ && channel==midiChannel_) return false;
-        audioOwner_=owner; midiChannel_=channel; lit_=false; litUntil_=0; repaint();
+        audioOwner_=owner; midiChannel_=channel; repaint();
         return true;
-    }
-    bool updateNoteActivity(unsigned noteOns,double now) {
-        if (audioOwner_.isEmpty() || midiChannel_<1 || midiChannel_>16) return false;
-        if (noteOns & (1u<<(midiChannel_-1))) litUntil_=now+.18;
-        const bool lit=now<litUntil_;
-        if (lit_==lit) return false;
-        lit_=lit; repaint(); return true;
     }
     bool drawSharedDestination(juce::Graphics& g,juce::Rectangle<float> box) const {
         if (audioOwner_.isEmpty() || std::max(peak_[0],peak_[1])>.0000631f) return false;
         ostfstudio::console::drawLcd(g,box.toNearestInt());
         auto area=box.reduced(6,3);
         auto head=area.removeFromTop(area.getHeight()*.5f);
-        auto light=head.removeFromLeft(13);
-        g.setColour(lit_?juce::Colour(0xffffc476):juce::Colour(0xff486168));
-        g.fillEllipse(light.withSizeKeepingCentre(6,6));
+
         g.setColour(juce::Colour(0xffb6cbd1));g.setFont(juce::FontOptions(11.f,juce::Font::bold));
         g.drawText("MIDI   Ch "+juce::String(midiChannel_),head,juce::Justification::centredLeft);
         g.setColour(ostfstudio::console::lcdInk);
@@ -78,7 +69,6 @@ public:
         return true;
     }
     void clear() {
-        lit_=false; litUntil_=0;
         vu_ = {}; peak_ = {}; rms_ = {}; bands_ = {}; history_.clear();
         levels_.fill(floorDb);
         held_.fill(floorDb);
@@ -89,6 +79,11 @@ public:
     }
     void paint(juce::Graphics& g) override {
         auto bars = getLocalBounds().toFloat();
+        if (!vertical_ && sourceLabel_.isNotEmpty() && bars.getHeight()<24 && bars.getWidth()>=60) {
+            g.setColour(juce::Colour(0xffb6cbd1));
+            g.setFont(juce::FontOptions(9.f,juce::Font::bold));
+            g.drawText(sourceLabel_,bars.removeFromLeft(29),juce::Justification::centredLeft);
+        }
         if (!vertical_ && sourceLabel_.isNotEmpty() && bars.getHeight()>=24) {
             g.setColour(findColour(juce::ComboBox::backgroundColourId).darker(.44f));
             g.fillRoundedRectangle(bars,3.f);
@@ -172,8 +167,7 @@ private:
     ostfstudio::console::SpectralHistory history_;
     juce::String sourceLabel_, audioOwner_;
     int midiChannel_=0;
-    bool lit_=false;
-    double litUntil_=0.;
+
     std::array<float,31> bands_{};
     ostfstudio::StereoPeak rms_{};
     ostfstudio::StereoPeak vu_{}, peak_{};

@@ -3,7 +3,7 @@
 
 class StripButton final : public juce::TextButton {
 public:
-    enum Kind { tools, effects, mix, instrument };
+    enum Kind { tools, effects, mix, instrument, overlay };
     StripButton(Kind k, const juce::String& label):TextButton(label),kind(k) {
         setTitle(label);
         setTooltip(label);
@@ -27,8 +27,17 @@ private:
             p.quadraticTo(18,12,11,12);p.lineTo(5,17);p.quadraticTo(1,18,2,14);
             p.lineTo(8,8);p.quadraticTo(6,4,10,2);p.closeSubPath();g.fillPath(p);
         } else if(kind==effects) {
-            g.setFont(juce::FontOptions(15.f,juce::Font::bold));
-            g.drawFittedText("FX",0,0,18,18,juce::Justification::centred,1);
+            for (int row : {3,10}) {
+                g.drawRoundedRectangle(1.f,float(row),16.f,5.f,1.f,1.4f);
+                g.fillEllipse(3.f,float(row+1),2.5f,2.5f);
+                g.drawHorizontalLine(row+2,9.f,15.f);
+            }
+        } else if(kind==overlay) {
+            g.drawRoundedRectangle(1,2,16,14,2,1.3f);
+            g.fillRect(3,10,4,2); g.fillRect(9,7,5,2);
+            juce::Path line;
+            line.startNewSubPath(2,7); line.lineTo(6,5); line.lineTo(11,11); line.lineTo(16,6);
+            g.strokePath(line,juce::PathStrokeType(1.4f));
         } else if(kind==mix) {
             for(int i=0;i<3;++i){float x=float(3+6*i),y=float(4+(i*7)%10);g.drawLine(x,2,x,16,1.3f);g.fillRoundedRectangle(x-2,y-1,4,3,1);}
         } else {

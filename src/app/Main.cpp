@@ -7,6 +7,7 @@
 #include <cmath>
 #include <iostream>
 
+int checkFlagshipBrowser();
 int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance>, std::unique_ptr<juce::AudioPluginInstance>);
 
 namespace {
@@ -311,6 +312,10 @@ public:
                 setApplicationReturnValue(checkStockEffects(args));
                 quit();
             });
+            return;
+        }
+        if (args.size() == 1 && args[0] == "--flagship-browser-smoke") {
+            juce::MessageManager::callAsync([this] { setApplicationReturnValue(checkFlagshipBrowser()); quit(); });
             return;
         }
         if (args.size() == 1 && args[0] == "--asio-backend-smoke") {

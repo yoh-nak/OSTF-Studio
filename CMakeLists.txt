@@ -418,6 +418,8 @@ if (OSTF_STUDIO_BUILD_GUI)
             "$<TARGET_FILE_DIR:OSTFGMSoundModule_VST3>/../.."
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/tinysoundfont-saw.sf2")
         set_tests_properties(ostf_studio_gm_plugin PROPERTIES TIMEOUT 45)
+        add_test(NAME ostf_studio_flagship_browser COMMAND OSTFStudio --flagship-browser-smoke)
+        set_tests_properties(ostf_studio_flagship_browser PROPERTIES TIMEOUT 120)
         add_test(NAME ostf_studio_instruments COMMAND OSTFStudio --studio-instruments-smoke
             "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/first-light-vector.ostfp")
         set_tests_properties(ostf_studio_instruments PROPERTIES TIMEOUT 90)

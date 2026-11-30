@@ -1127,6 +1127,8 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
                 for (auto event : pluginMidi_) {
                     const int ch = event.getMessage().getChannel() - 1;
                     if (ch < 0 || !slot.externalChannels[size_t(ch)]) continue;
+                    if (event.numBytes==3 && (event.data[0]&0xf0)==0x90 && event.data[2])
+                        instrumentVelocities_[track][size_t(ch)].store(event.data[2], std::memory_order_relaxed);
                     slot.sentChannels[size_t(ch)] = true;
                     patchMidi_.addEvent(event.getMessage(), event.samplePosition);
                 }
@@ -1153,12 +1155,10 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
                 std::max(slot.instance->getTotalNumInputChannels(), slot.instance->getTotalNumOutputChannels()), count);
             const bool active = !inserts_.bypassed(slot.instance);
             if (active) {
-                unsigned noteOns=0;
                 for (const auto event:pluginMidi_) {
                     if (event.numBytes==3 && (event.data[0]&0xf0)==0x90 && event.data[2])
-                        noteOns |= 1u << (event.data[0]&0x0f);
+                        instrumentVelocities_[track][event.data[0]&0x0f].store(event.data[2], std::memory_order_relaxed);
                 }
-                if (noteOns) instrumentNoteOns_[track].fetch_or(noteOns,std::memory_order_relaxed);
                 slot.instance->processBlock(pluginBlock,pluginMidi_);
             }
             else if (slot.sounding) {
@@ -1252,7 +1252,8 @@ ostfstudio::MeterFrame PreviewTransport::takeMeters() noexcept {
     ostfstudio::MeterFrame frame;
     for (std::size_t i=0;i<trackMeters_.size();++i) {
         frame.tracks[i]=trackMeters_[i].take();
-        frame.noteOnChannels[i]=instrumentNoteOns_[i].exchange(0,std::memory_order_relaxed);
+        for (size_t ch=0; ch<instrumentVelocities_[i].size(); ++ch)
+            frame.noteOnVelocity[i][ch] = instrumentVelocities_[i][ch].exchange(0, std::memory_order_relaxed);
     }
     for (std::size_t i = 0; i < outputMeters_.size(); ++i) frame.outputs[i] = outputMeters_[i].take();
     frame.cue = cueMeter_.take();
