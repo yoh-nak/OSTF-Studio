@@ -1756,8 +1756,7 @@ int main(int argc, char** argv) {
         return result.wasOk() && juce::File(argv[3]).replaceWithData(output.getData(), output.getDataSize()) ? 0 : 3;
     }
     const bool scoreCopy = (argc == 6 || argc == 7) && std::string_view(argv[1]) == "--sdk-score-copy";
-    if (scoreCopy || ((argc == 5 || (argc == 6 && std::string_view(argv[5]) == "--omit-project-id"))
-                     && std::string_view(argv[1]) == "--sdk-lite")) {
+    if (scoreCopy || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
         const juce::File source(argv[2]), python(argv[3]), destination(argv[4]);
         try {
             juce::FileInputStream input(source);
@@ -1781,7 +1780,15 @@ int main(int argc, char** argv) {
                 return 0;
             }
             ostfstudio::SdkLiteCopy copy;
-            const auto reviewed = ostfstudio::reviewSdkLiteCopy(doc, python, argc == 6, copy);
+            bool omitId = false;
+            juce::StringArray fields;
+            for (int i = 5; i < argc; ++i) {
+                const juce::String option(argv[i]);
+                if (option == "--omit-project-id") omitId = true;
+                else if (option.startsWith("--omit-song=")) fields.add(option.fromFirstOccurrenceOf("=", false, false));
+                else return 1;
+            }
+            const auto reviewed = ostfstudio::reviewSdkLiteCopy(doc, python, omitId, fields, copy);
             if (reviewed.failed()) { std::cerr << reviewed.getErrorMessage(); return 1; }
             std::cout << copy.summary.toRawUTF8() << '\n';
             if (copy.bytes.getSize() == 0) return 3;

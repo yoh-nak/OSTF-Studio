@@ -494,16 +494,23 @@ def compatible_score_copy(data, candidate, target, relocating):
         pos = comma + 1
 
 
-def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id):
+def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id, omit_song_fields):
+    from base64 import urlsafe_b64encode
     from ostf_sdk import (LiteCollapseError, LiteConversionLocations, convert_core_to_lite,
                           convert_ostfp_to_lite, describe_capabilities, inspect_implementation_profile, inspect_ostfp,
-                          select_offer)
+                          project_core_to_lite, select_offer)
 
     source = original.copy_bytes()
     locations = LiteConversionLocations("source.ostfp" if packaged else "source.ostf", "copy.ostfl.json")
     wrapper_id = None
     try:
-        if packaged:
+        if omit_song_fields:
+            if packaged:
+                raise ValueError("Song metadata omissions require a standalone Core 5.4 score.")
+            digest = urlsafe_b64encode(bytes.fromhex(original.identify().sha256)).rstrip(b"=").decode("ascii")
+            locations = LiteConversionLocations("ni:///sha-256;" + digest, "score.ostfl.json")
+            conversion = project_core_to_lite(source, len(source), 4 << 20, 100000, omit_song_fields, locations)
+        elif packaged:
             if omit_wrapper_id:
                 manifest = inspect_ostfp(source, limits).read_member("manifest.json").copy_bytes()
                 wrapper_id = json.loads(manifest)["projectId"]
@@ -514,10 +521,14 @@ def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id):
         (folder / "output").write_bytes(conversion.output.copy_bytes())
     except LiteCollapseError as error:
         if error.report is None:
-            raise
+            # The projection stops at the strict boundary; these are diagnostics, not a conversion report.
+            findings = {"blocked": [{"pointer": issue.pointer, "reason": issue.reason} for issue in error.issues],
+                        "truncated": error.truncated}
+            (folder / "report.json").write_text(json.dumps(findings), encoding="utf-8")
+            return
         report = error.report
     result = {"conversion": report, "wrapperId": wrapper_id}
-    if not packaged:
+    if not packaged and not omit_song_fields:
         declaration = describe_capabilities()
         requirement = {"module": "lite", "family": "OSTF", "version": "5.4.0", "action": "convert",
                        "featureIds": ["lite.collapse"]}
@@ -897,8 +908,8 @@ def main():
         return
     if request.get("operation") == "review-lite-copy":
         if candidate:
-            raise ValueError("Strict Lite conversion requires a Core 5.4 score.")
-        review_lite_copy(folder, original, packaged, limits, request["omitWrapperId"])
+            raise ValueError("Lite conversion requires a Core 5.4 score.")
+        review_lite_copy(folder, original, packaged, limits, request["omitWrapperId"], request.get("omitSongFields", []))
         return
     if request.get("operation") == "inspect-midi-takes":
         (folder / "report.json").write_text(json.dumps(score_checks(original.copy_bytes(), candidate)), encoding="utf-8")

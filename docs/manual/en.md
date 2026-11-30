@@ -42,6 +42,10 @@ To share a saved Core 5.4 score or OSTFP 1.4 project, open its overview and choo
 
 Packages default to **Keep project ID**. To share just the score, choose **Omit project ID in Lite copy** and review again. Studio shows the ID before you choose where to save the file.
 
+For example, to share the notes and chords of a standalone Core 5.4 song while keeping a session note private, open **Song metadata in Lite copy** and select **Omit  description**. The menu lists combinations of the subtitle, description and language tags present in the saved song. It starts at **Keep all song metadata**. Choose **Review Lite copy…** and check the field paths. If anything else would be lost, the review shows where conversion stopped.
+
+Choose **Save score and report (.zip)…**. Unzip the result and open `score.ostfl.json` in Studio. The accompanying `conversion-report.json` lists the omitted fields, byte sizes and SHA-256 hashes of the original score and the Lite file. To make a different choice, reopen the original score.
+
 <a name="editable-sdk-clip"></a>
 
 **Edit the whole song.** Open a Core 5.4 or candidate 6 score or project. In the overview, choose **Score copy format → Editable arrangement (Core 5.2)**, then **Save score copy…**. Open the new file to edit its tracks together in the arrangement and piano roll. The copy includes the score's lyrics, tempo, chords, MIDI events, take groups and supported edits staged in the overview. A candidate score also offers **Exchange score (Core 5.4)** when the SDK can reconstruct the original candidate exactly.

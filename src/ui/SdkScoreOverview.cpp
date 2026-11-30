@@ -220,6 +220,9 @@ SdkScoreInspection inspectScore(const ostf::ByteSequence& bytes) {
     result.harmonyContext = juce::var(harmony.release());
     result.takeGroups = data["takeGroups"];
     result.subtitle = data["song"]["subtitle"].toString();
+    if (result.score->version == "5.4.0")
+        for (const auto* field : { "subtitle", "description", "languages" })
+            if (data["song"].hasProperty(field)) result.liteSongFields.add(field);
     return result;
 }
 }
@@ -565,13 +568,15 @@ juce::Result readSdkLiteScore(juce::InputStream& input, const juce::File& python
     } catch (const std::exception& error) { return juce::Result::fail(juce::String::fromUTF8(error.what())); }
 }
 
-juce::Result reviewSdkLiteCopy(const SdkScoreInspection& inspected, const juce::File& python, bool omitWrapperId, SdkLiteCopy& copy) {
+juce::Result reviewSdkLiteCopy(const SdkScoreInspection& inspected, const juce::File& python, bool omitWrapperId,
+                              const juce::StringArray& omitSongFields, SdkLiteCopy& copy) {
     copy = {};
     if (!supportsSdkLiteCopy(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     const bool packaged = inspected.package != nullptr;
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "review-lite-copy");
     request->setProperty("omitWrapperId", omitWrapperId);
+    request->setProperty("omitSongFields", juce::var(omitSongFields));
     request->setProperty("version", "5.4.0");
     request->setProperty("package", packaged);
     AnalysisWorkspace workspace;
@@ -580,10 +585,23 @@ juce::Result reviewSdkLiteCopy(const SdkScoreInspection& inspected, const juce::
     const auto file = workspace.dir.getChildFile("report.json");
     if (file.getSize() <= 0 || file.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     const auto data = juce::JSON::parse(file);
+    if (const auto* blocked = data["blocked"].getArray(); blocked && !blocked->isEmpty()) {
+        juce::StringArray lines{TRANS("OSTF Lite cannot preserve these parts of the saved document.")};
+        for (const auto& issue : *blocked) lines.add(issue["pointer"].toString() + "   " + issue["reason"].toString());
+        if (static_cast<bool>(data["truncated"])) lines.add(TRANS("Additional findings were truncated."));
+        copy.summary = lines.joinIntoString("\n");
+        return juce::Result::ok();
+    }
     const auto report = data["conversion"];
     const auto provider = data["provider"].toString();
     const auto providerLine = provider.isEmpty() ? juce::String{} : "\n" + TRANS("SDK capability declaration") + "  " + provider;
-    if (report["policy"] != "strict" || !report["losses"].isArray()) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    if (report["policy"] != (omitSongFields.isEmpty() ? "strict" : "allow-loss") || !report["losses"].isArray())
+        return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    const auto inputId = packaged ? inspected.package->original.identify()
+                                  : ostf::ByteSequence::capture(inspected.scoreBytes, 4 * mib).identify();
+    if (report["source"]["sha256"].toString().toStdString() != inputId.sha256 ||
+        static_cast<juce::int64>(report["source"]["byteLength"]) != static_cast<juce::int64>(inputId.byteLength))
+        return juce::Result::fail("SDK.IDENTITY_MISMATCH");
     if (report["status"] == "rejected") {
         juce::StringArray lines{TRANS("OSTF Lite cannot preserve these parts of the saved document.")};
         if (packaged && !omitWrapperId)
@@ -594,15 +612,31 @@ juce::Result reviewSdkLiteCopy(const SdkScoreInspection& inspected, const juce::
         copy.summary = lines.joinIntoString("\n") + providerLine;
         return juce::Result::ok();
     }
-    if (report["status"] != "completed" || report["losses"].size() != 0 ||
+    if (report["status"] != "completed" || report["losses"].size() != omitSongFields.size() ||
         (packaged && data["wrapperId"].toString().isEmpty())) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    juce::StringArray pointers;
+    for (int i = 0; i < omitSongFields.size(); ++i) {
+        const auto loss = report["losses"][i];
+        const auto pointer = "/song/" + omitSongFields[i];
+        if (loss["pointer"] != pointer || loss["severity"] != "information-loss" ||
+            loss["documentPath"] != report["source"]["uri"]) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+        pointers.add(pointer);
+    }
     juce::MemoryBlock output;
     if (auto read = readLiteOutput(workspace.dir, output); read.failed()) return read;
     const auto* begin = static_cast<const std::uint8_t*>(output.getData());
     const auto identity = ostf::ByteSequence::capture({begin, begin + output.getSize()}, 4 * mib).identify();
-    if (report["output"]["sha256"].toString().toStdString() != identity.sha256)
+    if (report["output"]["sha256"].toString().toStdString() != identity.sha256 ||
+        static_cast<juce::int64>(report["output"]["byteLength"]) != static_cast<juce::int64>(output.getSize()))
         return juce::Result::fail("SDK.IDENTITY_MISMATCH");
-    copy.summary = TRANS("The saved score can be reconstructed exactly from this Lite copy.") + providerLine;
+    if (pointers.isEmpty()) {
+        copy.summary = TRANS("The saved score can be reconstructed exactly from this Lite copy.") + providerLine;
+    } else {
+        if (report["output"]["uri"] != "score.ostfl.json") return juce::Result::fail("SDK.INVALID_STRUCTURE");
+        copy.lossReport = juce::JSON::toString(report) + "\n";
+        copy.summary = TRANS("The Lite copy omits the following fields. The remaining score round-trips exactly.")
+                     + "\n" + pointers.joinIntoString("\n") + "\n" + TRANS("The ZIP includes the Lite score and its conversion report.");
+    }
     if (packaged) copy.summary += "\n" + TRANS("Saving omits the package wrapper and its project ID:") + " " + data["wrapperId"].toString();
     copy.bytes = std::move(output);
     return juce::Result::ok();
@@ -610,6 +644,18 @@ juce::Result reviewSdkLiteCopy(const SdkScoreInspection& inspected, const juce::
 
 juce::Result saveSdkLiteCopy(const juce::File& destination, const juce::File& source, const SdkLiteCopy& copy) {
     if (auto status = checkSdkCopyDestination(destination, source); status.failed()) return status;
+    if (copy.bytes.isEmpty()) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    if (copy.lossReport.isNotEmpty()) {
+        if (!destination.hasFileExtension("zip")) return juce::Result::fail(TRANS("Choose a .zip filename for the score and report."));
+        juce::ZipFile::Builder archive;
+        const auto timestamp = juce::Time::getCurrentTime();
+        archive.addEntry(std::make_unique<juce::MemoryInputStream>(copy.bytes, false), 6, "score.ostfl.json", timestamp);
+        archive.addEntry(std::make_unique<juce::MemoryInputStream>(copy.lossReport.toRawUTF8(), copy.lossReport.getNumBytesAsUTF8(), false),
+                         6, "conversion-report.json", timestamp);
+        juce::MemoryOutputStream output;
+        if (!archive.writeToStream(output, nullptr)) return juce::Result::fail(TRANS("Could not write the Lite ZIP."));
+        return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(output.getData()), output.getDataSize()});
+    }
     if (!destination.getFileName().endsWithIgnoreCase(".ostfl.json"))
         return juce::Result::fail(TRANS("Choose a .") + juce::String("ostfl.json") + TRANS(" filename"));
     return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(copy.bytes.getData()), copy.bytes.getSize()});

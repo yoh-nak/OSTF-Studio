@@ -23,6 +23,7 @@ struct SdkScoreInspection {
     bool scoreUsesPackageAssets = false;
     juce::var harmonyContext, takeGroups;
     juce::String subtitle;
+    juce::StringArray liteSongFields;
     struct Detail { juce::String title, text; };
     std::vector<Detail> details;
     struct Companion { juce::String role, path; };

@@ -3704,10 +3704,24 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 dialog->addComboBox("scoreCopyFormat", formats, TRANS("Score copy format"));
                 dialog->getComboBoxComponent("scoreCopyFormat")->setSelectedItemIndex(0, juce::dontSendNotification);
                 dialog->addButton(TRANS("Save score copy..."), 3);
+                std::vector<juce::StringArray> liteOmissions(1);
                 if (ostfstudio::supportsSdkLiteCopy(*inspected)) {
                     if (inspected->package) {
                         dialog->addComboBox("liteIdentity", {TRANS("Keep project ID"), TRANS("Omit project ID in Lite copy")}, TRANS("Lite export"));
                         dialog->getComboBoxComponent("liteIdentity")->setSelectedItemIndex(0, juce::dontSendNotification);
+                    } else if (!inspected->liteSongFields.isEmpty()) {
+                        juce::StringArray choices{TRANS("Keep all song metadata")};
+                        for (const auto& field : inspected->liteSongFields) {
+                            const auto size = liteOmissions.size();
+                            for (size_t i = 0; i < size; ++i) {
+                                auto fields = liteOmissions[i];
+                                fields.add(field);
+                                choices.add(TRANS("Omit") + "  " + fields.joinIntoString(" + "));
+                                liteOmissions.push_back(std::move(fields));
+                            }
+                        }
+                        dialog->addComboBox("liteOmissions", choices, TRANS("Song metadata in Lite copy"));
+                        dialog->getComboBoxComponent("liteOmissions")->setSelectedItemIndex(0, juce::dontSendNotification);
                     }
                     dialog->addButton(TRANS("Review Lite copy..."), 6);
                 }
@@ -3741,7 +3755,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 }
                 dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
                 auto* window = dialog.release();
-                const auto action = [safe, sourceFile, suggested, inspected, edits, window](int choice) {
+                const auto action = [safe, sourceFile, suggested, inspected, edits, window, liteOmissions](int choice) {
                     if (!safe) return;
                     juce::Component::SafePointer<juce::AlertWindow> owner(window);
                     const auto withPython = [safe](bool needed, std::function<void(juce::File)> run) {
@@ -3836,29 +3850,33 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                             });
                         });
                     } else if (choice == 6) {
-                        withPython(true, [safe, owner, inspected, sourceFile](juce::File runtime) {
+                        const auto* selector = owner->getComboBoxComponent("liteOmissions");
+                        const auto fields = selector ? liteOmissions.at(size_t(selector->getSelectedItemIndex())) : juce::StringArray{};
+                        withPython(true, [safe, owner, inspected, sourceFile, fields](juce::File runtime) {
                             if (!safe || !owner) return;
                             juce::Component::SafePointer<juce::Button> button(owner->getButton(TRANS("Review Lite copy...")));
                             if (!button || !button->isEnabled()) return;
                             button->setEnabled(false);
                             const bool omitId = inspected->package && owner->getComboBoxComponent("liteIdentity")->getSelectedItemIndex() == 1;
-                            safe->songReader_.addJob([safe, owner, button, inspected, sourceFile, runtime, omitId] {
+                            safe->songReader_.addJob([safe, owner, button, inspected, sourceFile, runtime, omitId, fields] {
                                 auto copy = std::make_shared<ostfstudio::SdkLiteCopy>();
-                                const auto status = ostfstudio::reviewSdkLiteCopy(*inspected, runtime, omitId, *copy);
+                                const auto status = ostfstudio::reviewSdkLiteCopy(*inspected, runtime, omitId, fields, *copy);
                                 juce::MessageManager::callAsync([safe, owner, button, copy, sourceFile, status] {
                                     if (!safe || !owner) return;
                                     if (button) button->setEnabled(true);
                                     auto* review = new juce::AlertWindow(TRANS("OSTF Lite conversion"), {}, juce::MessageBoxIconType::NoIcon, owner.getComponent());
                                     review->addTextBlock(status.failed() ? status.getErrorMessage() : copy->summary);
                                     if (status.wasOk() && copy->bytes.getSize() != 0)
-                                        review->addButton(TRANS("Save Lite copy..."), 1);
+                                        review->addButton(copy->lossReport.isEmpty() ? TRANS("Save Lite copy...") : TRANS("Save score and report (.zip)..."), 1);
                                     review->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
                                     review->enterModalState(true, juce::ModalCallbackFunction::create([safe, owner, sourceFile, copy](int answer) {
                                         if (answer != 1 || !safe || !owner) return;
                                         auto stem = sourceFile.getFileNameWithoutExtension();
                                         if (sourceFile.getFileName().endsWithIgnoreCase(".ostfl.json")) stem = stem.dropLastCharacters(6);
-                                        auto destination = sourceFile.getParentDirectory().getNonexistentChildFile(stem, ".ostfl.json", false);
-                                        safe->chooseExtraction(destination, TRANS("Save Lite copy..."), TRANS("Saved Lite copy"),
+                                        const bool withReport = copy->lossReport.isNotEmpty();
+                                        auto destination = sourceFile.getParentDirectory().getNonexistentChildFile(
+                                            withReport ? stem + "-lite" : stem, withReport ? ".zip" : ".ostfl.json", false);
+                                        safe->chooseExtraction(destination, withReport ? TRANS("Save score and report (.zip)...") : TRANS("Save Lite copy..."), TRANS("Saved Lite copy"),
                                             [sourceFile, copy](const juce::File& dest) { return ostfstudio::saveSdkLiteCopy(dest, sourceFile, *copy); }, owner);
                                     }), true);
                                 });

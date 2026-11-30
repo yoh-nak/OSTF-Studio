@@ -37,6 +37,8 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
+To share a Core 5.4 score in Lite format, you can explicitly omit its subtitle, description or language tags. Studio shows which fields would be lost and saves the Lite score and the SDK’s conversion report together in a ZIP. [Share a Lite score](docs/manual/en.md#sdk-lite)
+
 To set up an external instrument for a saved visit, open its MIDI setup in **Audio model and comps…**. Inspect the visit at tick 0, choose the score's MIDI bus and review its bank, program, controllers and pitch bend. Save the messages as a MIDI file or send them to a selected port in standalone Studio. [Visit setup guide](docs/manual/en.md#visit-midi-setup)
 
 Open a Core 5.4 or 6.0 score and choose **Musical context** to inspect harmony, vocal assignments and ordered visits. In a package, **Audio model and comps…** shows diagnostics and which comp a visit will use. In OSTFP 1.4 and OSTFP 2.0, you can select or clear the default comp and save a separate project copy. These package operations use Python 3.11 or later. [Read the guide](docs/manual/en.md#saved-audio-comp)
