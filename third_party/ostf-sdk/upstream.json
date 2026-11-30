@@ -1,7 +1,17 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "0b35ca83e6264ce060f213eda53320a97cf42434",
+  "revision": "34e9873cfacbd09ce21e701a5977a63fda7b70a5",
   "files": [
+    {
+      "upstream": "examples/sdk/core-note-window/selection.ostf",
+      "path": "examples/score-interchange/two-takes-one-chorus.ostf",
+      "sha256": "41ae294ebfd5cd9f3f59be26be9faf2fb785541fe2103f07e118d3da6a55297f"
+    },
+    {
+      "upstream": "sdk/fixtures/core-note-window.json",
+      "path": "tests/fixtures/sdk/core-note-window.json",
+      "sha256": "3d0074c88a319e153b8d8af6e33404fcbb610291015b63c3f2e15f3dc7982ffa"
+    },
     {
       "upstream": "sdk/fixtures/lite-note-window.json",
       "path": "tests/fixtures/sdk/lite-note-window.json",
@@ -146,7 +156,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "5dce3e8ae21f99195266ccf7a8effa21d3a3147734a69ceb317210797ab74571",
+      "sha256": "47e5aad5bec6927452942423e4513722d1100b07d367a008322a2df1eacd2b51",
       "sources": ["sdk/python/src/ostf_sdk", "LICENSE-CODE", "sdk/cpp/UNICODE-LICENSE"]
     },
     {

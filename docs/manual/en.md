@@ -34,6 +34,16 @@ Consider an eight-bar guitar solo. In **Scale Editor**, select the guitar and th
 
 Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or its matching OSTFP package. The overview lists the title, timing information and up to eight tracks. Close the overview to resume work in the current project with its undo history. When the score declares its duration, the window shows it in ticks. If its tempo map covers the interval, it also shows the elapsed time in seconds, including tempo changes.
 
+<a name="sdk-core-window"></a>
+
+**Find the adopted take alongside other tracks.** Open [Two takes, one chorus](../../examples/score-interchange/two-takes-one-chorus.ostf) using **File → Open**. Choose **Find Core notes**, enter **360** and **600**, and choose **Find notes**. This score uses 480 ticks per quarter note. With all tracks selected you will see a sustained G from the active comp, a rhythm pickup and a brush hit with 50% probability. Select the **rhythm** track and **fill** clip and search again to see just the two rhythm events.
+
+The search reads the saved Core 6.0 score, including the verified score inside an OSTFP 2.0 project. Each result retains its full start and end, track, clip and note IDs. A probability describes a possible hit. The SDK excludes scores that use Clip Choices from this query.
+
+<a name="sdk-import-original"></a>
+
+**Recover the file you imported.** Open an OSTFP 1.4 project. In the score overview, select **Project item to extract**, then the **Import original** entry for the MusicXML, MIDI or other source you need. Choose **Extract selected item…** and a destination. The SDK checks the stored package member against the hash in the score before saving its original bytes. Only sources marked as retained appear in the selector.
+
 <a name="sdk-lite"></a>
 
 **Find notes sounding across a bar line.** Open [Across the bar](../../examples/score-interchange/across-the-bar.ostfl.json) using **File → Open**. Choose **Find Lite notes** in the overview. Enter **3600** for the start and **4320** for the end, then choose **Find notes**. The search reads the saved Lite melody at 960 ticks per quarter note.

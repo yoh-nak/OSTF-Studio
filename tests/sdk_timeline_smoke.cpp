@@ -210,7 +210,7 @@ static int checkCoreTimeline(const juce::String& screenshot) {
     return 0;
 }
 
-static void checkLiteSearch(juce::Component::SafePointer<juce::AlertWindow> dialog, bool secondSearch,
+static void checkWindowSearch(juce::Component::SafePointer<juce::AlertWindow> dialog, bool secondSearch,
                             int retries, std::function<void(int)> finished) {
     auto* find = dialog ? dialog->getButton(TRANS("Find notes")) : nullptr;
     auto* rows = dialog ? dynamic_cast<juce::TextEditor*>(dialog->getCustomComponent(0)) : nullptr;
@@ -218,21 +218,31 @@ static void checkLiteSearch(juce::Component::SafePointer<juce::AlertWindow> dial
     if (!find->isEnabled()) {
         if (retries == 0) { finished(31); return; }
         juce::Timer::callAfterDelay(100, [dialog, secondSearch, retries, finished] {
-            checkLiteSearch(dialog, secondSearch, retries - 1, finished);
+            checkWindowSearch(dialog, secondSearch, retries - 1, finished);
         });
         return;
     }
     const auto text = rows->getText();
+    auto* tracks = dialog->getComboBoxComponent("track");
     if (!secondSearch) {
-        if (!text.contains("[0, 3840)") || !text.contains("3360 - 3840")) { finished(32); return; }
-        dialog->getTextEditor("start")->setText("3600");
-        dialog->getTextEditor("end")->setText("4320");
+        if (tracks) {
+            if (!text.contains("[0, 1920)") || !text.contains("second-out-note") || !text.contains("brush")
+                || text.contains("first-out-note") || tracks->getNumItems() != 3) { finished(34); return; }
+            tracks->setSelectedItemIndex(2, juce::sendNotificationSync);
+            auto* clips = dialog->getComboBoxComponent("clip");
+            if (!clips || !clips->isEnabled()) { finished(35); return; }
+            clips->setText("fill", juce::sendNotificationSync);
+        } else if (!text.contains("[0, 3840)") || !text.contains("3360 - 3840")) { finished(32); return; }
+        dialog->getTextEditor("start")->setText(tracks ? "360" : "3600");
+        dialog->getTextEditor("end")->setText(tracks ? "600" : "4320");
         find->onClick();
-        checkLiteSearch(dialog, true, 450, finished);
+        checkWindowSearch(dialog, true, 450, finished);
         return;
     }
     const auto lines = juce::StringArray::fromLines(text);
-    const bool matched = lines.size() == 4 && lines[0].contains("[3600, 4320)")
+    const bool matched = tracks ? lines.size() == 3 && lines[0].contains("[360, 600)") && lines[0].contains("rhythm / fill")
+        && lines[1].contains("pickup") && lines[2].contains("brush") && lines[2].contains("50%")
+        : lines.size() == 4 && lines[0].contains("[3600, 4320)")
         && lines[1].contains("3360 - 3840") && lines[2].contains("3840 - 4160")
         && lines[2].contains(TRANS("Unspecified")) && lines[3].contains("3840 - 4800");
     dialog->exitModalState(0);
@@ -241,9 +251,10 @@ static void checkLiteSearch(juce::Component::SafePointer<juce::AlertWindow> dial
 
 void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> finished) {
     auto* overview = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
-    auto* lite = overview ? overview->getButton(TRANS("Find Lite notes")) : nullptr;
-    if (!lite) { finished(checkCoreTimeline(screenshot)); return; }
-    lite->onClick();
+    const bool expectCore = screenshot == "--core-note-window";
+    auto* search = overview ? overview->getButton(expectCore ? TRANS("Find Core notes") : TRANS("Find Lite notes")) : nullptr;
+    if (!search) { finished(expectCore ? 36 : checkCoreTimeline(screenshot)); return; }
+    search->onClick();
     auto* dialog = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
-    checkLiteSearch(dialog, false, 450, std::move(finished));
+    checkWindowSearch(dialog, false, 450, std::move(finished));
 }

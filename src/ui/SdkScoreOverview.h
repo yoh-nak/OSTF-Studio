@@ -29,7 +29,11 @@ struct SdkScoreInspection {
     std::vector<Detail> details;
     struct Companion { juce::String role, path; };
     std::vector<Companion> companions;
+    struct InterchangeOriginal { juce::String id, mediaType; };
+    std::vector<InterchangeOriginal> interchangeOriginals;
 };
+juce::Result saveSdkInterchangeOriginal(const juce::File& destination, const juce::File& source,
+    const SdkScoreInspection&, const juce::File& python, const juce::String& sourceId);
 juce::Result saveSdkCompanionCopy(const juce::File& destination, const juce::File& source,
     const SdkScoreInspection&, const juce::File& python, const juce::String& path);
 juce::String sdkEffectiveScale(const ostf::OstfScoreOverview&, std::uint64_t tick);
@@ -87,5 +91,7 @@ juce::Result saveInspectedWave(const juce::File& destination, const SdkWaveAsset
 SdkScoreInspection inspectSdkScore(const juce::MemoryBlock&);
 juce::String sdkScoreTitle(const SdkScoreInspection&);
 bool isSdkCandidateScore(const SdkScoreInspection&);
+juce::Result readSdkNoteWindow(const SdkScoreInspection&, const juce::File& python, const juce::String& start,
+                              const juce::String& end, const juce::String& track, const juce::String& clip, juce::var& result);
 juce::String sdkFramePosition(const ostf::OstfScoreOverview&, std::uint64_t tick, std::uint32_t sampleRate);
 }

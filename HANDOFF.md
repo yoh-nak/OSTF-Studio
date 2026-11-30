@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Search the saved Core comp and recover retained import files
+
+On `codex/sdk-musical-context`, open [Two takes, one chorus](examples/score-interchange/two-takes-one-chorus.ostf). Choose **Find Core notes**, enter **360** and **600**, and search. All tracks give three notes. Selecting **rhythm / fill** gives a pickup and a 50% brush hit. The reader also accepts the verified score bytes from an open OSTFP 2.0 project. Selection uses the score's own PPQ and the saved comp. The SDK returns an unsupported-format diagnostic for Clip Choices. [Japanese guide](docs/manual/README.md#sdk-core-window) · [English guide](docs/manual/en.md#sdk-core-window)
+
+The Studio SDK pin is `34e9873cfacbd09ce21e701a5977a63fda7b70a5`. It supplies the product-neutral `core-note-window` capability and `read_core_note_window`. The regression uses the exact 24-case fixture and score from this revision. For OSTFP 1.4, the project's extraction selector also lists explicitly retained Interchange sources. The public `extract_ostfp_interchange_original` checks the selected source and its bound bytes. A failed extraction preserves the destination. [Recover an original](docs/manual/en.md#sdk-import-original)
+
+The official `sdk-v0.3.0` tag resolves to the pinned commit. Windows x64 Release built the standalone app and test host. All 27 selected CTests passed, covering the Core and Lite search dialogs, native score and project queries, import original recovery, copy tools, older readers and translations. The Core tests exercised all 24 official vectors. Recovery tests verified exact MusicXML, MIDI and empty originals, missing bindings and stale hashes. The 30 upstream files and three generated files matched the pin, and both SDK bundles reproduced. macOS builds and installers were not tested for this change.
+
+Distributed-session history verification still needs a trusted prepared snapshot and an independently authenticated authority identity from the Studio transport. For Generation Exchange, the source-tick and audio-frame duration comparators need the selected provider offer bytes, including its advertised `maxDurationSeconds`. Studio currently has no provider-offer selection in its generation workflow. Seeking into a running performance and selecting live Clip Choices are outside the saved-score query.
+
 ## 2026-11-30 — Find the Lite notes sounding across a bar line
 
 On `codex/sdk-musical-context`, open [Across the bar](examples/score-interchange/across-the-bar.ostfl.json), choose **Find Lite notes** in the score overview and search from tick 3600 to 4320. The C4 begins at 3360 and rings into the window. G4 and E4 enter together at 3840. The next C5 starts at the exclusive end and is excluded. The result preserves the written note lengths, simultaneous-note order and omitted velocity. [Japanese guide](docs/manual/README.md#sdk-lite) · [English guide](docs/manual/en.md#sdk-lite)

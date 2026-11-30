@@ -494,23 +494,36 @@ def compatible_score_copy(data, candidate, target, relocating):
         pos = comma + 1
 
 
-def lite_note_window(source, start, end, byte_limit):
+def score_note_window(source, request, byte_limit):
     from ostf_sdk import SdkError, check_implementation_offer, describe_capabilities, read_lite_note_window
 
+    start, end = request["start"], request["end"]
     if any(not isinstance(tick, str) or not re.fullmatch(r"[0-9]{1,16}", tick) for tick in (start, end)):
         raise SdkError("SDK.INVALID_ARGUMENT", "Enter nonnegative whole source ticks.")
     declaration = describe_capabilities()
-    requirement = {"module": "lite", "family": "OSTF-Lite", "version": "1.0.0", "action": "read",
-                   "featureIds": ["org.ostf.sdk.lite-note-window.v1"]}
-    assessment = check_implementation_offer(declaration, len(declaration), "lite-note-window", {"requirements": [requirement]})
-    # The pinned reader implements this feature and validates the entire Lite song within these two budgets.
+    offer = request["operation"]
+    core = offer == "core-note-window"
+    requirement = {"module": "midi" if core else "lite", "family": "OSTF" if core else "OSTF-Lite",
+                   "version": "6.0.0" if core else "1.0.0", "action": "read", "featureIds": ["org.ostf.sdk." + offer + ".v1"]}
+    assessment = check_implementation_offer(declaration, len(declaration), offer, {"requirements": [requirement]})
     if assessment["status"] == "unsupported" or any(
         finding["code"] not in ("bounded-claim-scope", "feature-semantics-unchecked") for finding in assessment["findings"]
     ):
-        raise SdkError("SDK.UNSUPPORTED_FORMAT", "The SDK did not declare the expected Lite note reader.")
-    notes = read_lite_note_window(source, int(start), int(end), byte_limit, 100000)
-    return {"count": len(notes), "notes": [{"id": n.id, "clipId": n.clip_id, "startTick": n.start_tick,
-            "endTick": n.end_tick, "pitch": n.pitch, "velocity": n.velocity} for n in notes[:256]]}
+        raise SdkError("SDK.UNSUPPORTED_FORMAT", "The SDK did not declare the requested note reader.")
+    if core:
+        from ostf_sdk import read_core_note_window
+        notes = read_core_note_window(source, int(start), int(end), byte_limit, 100000,
+                                      request.get("track") or None, request.get("clip") or None)
+    else:
+        notes = read_lite_note_window(source, int(start), int(end), byte_limit, 100000)
+    rows = []
+    for note in notes[:256]:
+        row = {"id": note.id, "clipId": note.clip_id, "startTick": note.start_tick, "endTick": note.end_tick,
+               "pitch": note.pitch, "velocity": note.velocity}
+        if core:
+            row.update(trackId=note.track_id, soundSlotId=note.sound_slot_id, probability=note.probability)
+        rows.append(row)
+    return {"count": len(notes), "notes": rows}
 
 
 def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id, omit_song_fields):
@@ -898,8 +911,8 @@ def main():
             return
         project_exchange(folder, original, packaged, limits, request)
         return
-    if request.get("operation") == "lite-note-window" and not packaged:
-        report = lite_note_window(original.copy_bytes(), request["start"], request["end"], budget)
+    if request.get("operation") in ("lite-note-window", "core-note-window") and not packaged:
+        report = score_note_window(original.copy_bytes(), request, budget)
         (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
         return
     if request.get("operation") == "expand-lite" and not packaged:
@@ -915,6 +928,14 @@ def main():
         if not packaged:
             raise ValueError("Open an OSTFP project.")
         performance_operation(folder, open_review_source(original.copy_bytes(), limits, True, candidate), request, limits, candidate)
+        return
+    if request.get("operation") == "extract-interchange-original":
+        from ostf_sdk import extract_ostfp_interchange_original
+        if not packaged or candidate:
+            raise ValueError("SDK.UNSUPPORTED_FORMAT")
+        member = extract_ostfp_interchange_original(original.copy_bytes(), limits, request["sourceId"])
+        (folder / "output").write_bytes(member.output.copy_bytes())
+        (folder / "report.json").write_text(json.dumps(member.identity.as_dict()), encoding="utf-8")
         return
     if request.get("operation") == "extract-document":
         from ostf_sdk import read_ostfp_document_bytes

@@ -3706,6 +3706,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 dialog->addButton(TRANS("Save score copy..."), 3);
                 std::vector<juce::StringArray> liteOmissions(1);
                 if (!inspected->originalLite.isEmpty()) dialog->addButton(TRANS("Find Lite notes"), 11);
+                else if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Find Core notes"), 11);
                 if (ostfstudio::supportsSdkLiteCopy(*inspected)) {
                     if (inspected->package) {
                         dialog->addComboBox("liteIdentity", {TRANS("Keep project ID"), TRANS("Omit project ID in Lite copy")}, TRANS("Lite export"));
@@ -3731,13 +3732,16 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 if (!plainScore) {
                     if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Project history..."), 7);
                     else if (inspected->package) dialog->addButton(TRANS("Project exchange..."), 8);
-                    if (inspected->companions.empty()) dialog->addButton(TRANS("Extract score..."), 1);
+                    if (inspected->companions.empty() && inspected->interchangeOriginals.empty()) dialog->addButton(TRANS("Extract score..."), 1);
                     else {
                         juce::StringArray documents{TRANS("Score")};
                         for (const auto& doc : inspected->companions) documents.add(doc.role + "  /  " + doc.path);
-                        dialog->addComboBox("extractDocument", documents, TRANS("Document to extract"));
+                        for (const auto& original : inspected->interchangeOriginals)
+                            documents.add(TRANS("Import original") + "  /  " + original.id + "  /  " + original.mediaType);
+                        dialog->addComboBox("extractDocument", documents, inspected->interchangeOriginals.empty()
+                            ? TRANS("Document to extract") : TRANS("Project item to extract"));
                         dialog->getComboBoxComponent("extractDocument")->setSelectedItemIndex(0, juce::dontSendNotification);
-                        dialog->addButton(TRANS("Extract document..."), 1);
+                        dialog->addButton(inspected->interchangeOriginals.empty() ? TRANS("Extract document...") : TRANS("Extract selected item..."), 1);
                     }
                     dialog->addButton(TRANS("Audio model and comps..."), 5);
                     if (std::any_of(inspected->companions.begin(), inspected->companions.end(), [](const auto& doc) {
@@ -3783,6 +3787,24 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                 safe->chooseExtraction(copy, TRANS("Extract document..."), TRANS("Extracted document"),
                                     [inspected, sourceFile, runtime, path](const juce::File& destination) {
                                         return ostfstudio::saveSdkCompanionCopy(destination, sourceFile, *inspected, runtime, path);
+                                    }, owner);
+                            });
+                        } else {
+                            const auto index = selection - 1 - int(inspected->companions.size());
+                            if (!juce::isPositiveAndBelow(index, int(inspected->interchangeOriginals.size()))) return;
+                            const auto original = inspected->interchangeOriginals[size_t(index)];
+                            withPython(true, [safe, owner, inspected, sourceFile, original](juce::File runtime) {
+                                if (!safe || !owner) return;
+                                juce::String extension = ".bin";
+                                if (original.mediaType == "application/xml" || original.mediaType == "text/xml") extension = ".xml";
+                                else if (original.mediaType == "application/vnd.recordare.musicxml+xml") extension = ".musicxml";
+                                else if (original.mediaType == "application/vnd.recordare.musicxml") extension = ".mxl";
+                                else if (original.mediaType == "audio/midi" || original.mediaType == "audio/x-midi") extension = ".mid";
+                                else if (original.mediaType == "application/pdf") extension = ".pdf";
+                                auto copy = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension() + "-original" + extension).getNonexistentSibling();
+                                safe->chooseExtraction(copy, TRANS("Save import original..."), TRANS("Saved import original"),
+                                    [inspected, sourceFile, runtime, original](const juce::File& destination) {
+                                        return ostfstudio::saveSdkInterchangeOriginal(destination, sourceFile, *inspected, runtime, original.id);
                                     }, owner);
                             });
                         }
@@ -3885,7 +3907,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         });
                     } else if (choice == 11) {
                         withPython(true, [safe, owner, inspected](juce::File runtime) {
-                            if (safe && owner) ostfstudio::showSdkLiteNotes(*owner.getComponent(), inspected, runtime,
+                            if (safe && owner) ostfstudio::showSdkNoteWindow(*owner.getComponent(), inspected, runtime,
                                 [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
                         });
                     } else if (choice == 9 || choice == 10) {

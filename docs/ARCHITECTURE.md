@@ -8,6 +8,10 @@ The supported product builds share source for Windows x64 and macOS arm64. Each 
 
 ## SDK integration
 
+Core 6.0 note search passes the captured score bytes, source-tick interval and optional track/clip IDs to `read_core_note_window` after checking its named capability offer. OSTFP 2.0 uses its verified embedded score. The SDK resolves enabled notes and the saved comp, preserving full gates, sound slots and probabilities. A range is evaluated at the score's own PPQ. The results are read-only and run on the existing score worker.
+
+For OSTFP 1.4, the overview lists the score's retained Interchange sources. On selection, `extract_ostfp_interchange_original` resolves and verifies the chosen resource on the original archive. The host checks the returned byte length and digest before replacing the destination.
+
 Opening a standalone Lite song retains its original bytes alongside the expanded score. The note inspector checks the pinned SDK's named `lite-note-window` offer and calls `read_lite_note_window` on those bytes in the background worker. The SDK validates the whole document under the 4 MiB and 100,000-event limits. Notes overlapping a half-open selection keep their full gates in 960-PPQ source ticks. The inspector reports the total and the first 256 matches in authored order. [SDK 0.2.0 source contract](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/0b35ca83e6264ce060f213eda53320a97cf42434/sdk/API_REFERENCE.md#read-a-lite-note-window)
 
 The fixed Core 5.4 to Lite 1.0 export uses `convert_core_to_lite` by default and `project_core_to_lite` when the user explicitly selects existing Song metadata fields. The SDK checks the remaining score against strict Lite expansion. Studio checks the ordered loss pointers, both byte lengths and both SHA-256 hashes before saving the projected score and its official report in one ordinary ZIP. The report identifies the source by content hash and the output by its relative entry name. OSTFP 1.4 uses the separate strict package converter and its project-ID consent. [Released Lite profile](https://github.com/yoh-nak/Open-Song-Timeline-Format-5.4/blob/main/docs/OSTF_LITE.md)

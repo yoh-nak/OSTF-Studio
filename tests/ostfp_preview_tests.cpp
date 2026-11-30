@@ -1707,12 +1707,13 @@ int main(int argc, char** argv) {
         } catch (const std::exception& e) { std::cerr << e.what(); }
         return 1;
     }
-    if (argc == 6 && std::string_view(argv[1]) == "--sdk-document") {
+    if (argc == 6 && (std::string_view(argv[1]) == "--sdk-document" || std::string_view(argv[1]) == "--sdk-original")) {
         const juce::File source(argv[2]);
         try {
             juce::FileInputStream input(source);
             const auto inspected = ostfstudio::inspectSdkPackage(input);
-            auto result = ostfstudio::saveSdkCompanionCopy(juce::File(argv[4]), source, inspected, juce::File(argv[3]), argv[5]);
+            const auto save = std::string_view(argv[1]) == "--sdk-original" ? ostfstudio::saveSdkInterchangeOriginal : ostfstudio::saveSdkCompanionCopy;
+            auto result = save(juce::File(argv[4]), source, inspected, juce::File(argv[3]), argv[5]);
             if (result.wasOk()) return 0;
             std::cerr << result.getErrorMessage();
         } catch (const std::exception& error) { std::cerr << error.what(); }
@@ -1756,7 +1757,9 @@ int main(int argc, char** argv) {
         return result.wasOk() && juce::File(argv[3]).replaceWithData(output.getData(), output.getDataSize()) ? 0 : 3;
     }
     const bool scoreCopy = (argc == 6 || argc == 7) && std::string_view(argv[1]) == "--sdk-score-copy";
-    const bool noteWindow = argc == 6 && std::string_view(argv[1]) == "--sdk-lite-notes";
+    const bool liteWindow = argc == 6 && std::string_view(argv[1]) == "--sdk-lite-notes";
+    const bool coreWindow = argc >= 6 && argc <= 8 && std::string_view(argv[1]) == "--sdk-core-notes";
+    const bool noteWindow = liteWindow || coreWindow;
     if (scoreCopy || noteWindow || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
         const juce::File source(argv[2]), python(argv[3]);
         try {
@@ -1774,7 +1777,9 @@ int main(int argc, char** argv) {
             }
             if (noteWindow) {
                 juce::var report;
-                const auto status = ostfstudio::readSdkLiteNoteWindow(doc, python, argv[4], argv[5], report);
+                if (liteWindow != !doc.originalLite.isEmpty()) { std::cerr << "SDK.UNSUPPORTED_FORMAT"; return 1; }
+                const auto status = ostfstudio::readSdkNoteWindow(doc, python, argv[4], argv[5],
+                    argc >= 7 ? argv[6] : "", argc >= 8 ? argv[7] : "", report);
                 if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
                 std::cout << juce::JSON::toString(report).toRawUTF8();
                 return 0;
