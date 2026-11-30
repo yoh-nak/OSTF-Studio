@@ -75,6 +75,20 @@ In the development build, open the [Reproducibility example](../../tests/fixture
 
 Each saved Reproducibility report retains the original observations and adds one measurement with its criterion, resource IDs, environment and UTC time. This operation supports unconditional byte and JSON equality claims for local resources in OSTFP 1.4.
 
+### Save a copy with a subtitle
+
+To edit a Core 5.4 or 6.0 subtitle, open the file, enter the text in **Song subtitle for copy** and choose **Save score copy…** or **Save project copy…**. Clear an existing subtitle to remove it from the copy. You can change the title and subtitle in the same save.
+
+<a id="sdk-pcm-evidence"></a>
+
+### Compare actual WAV samples
+
+1. Download the three files in the [example folder](../../tests/fixtures/sdk/pcm). In the development build, use **File → Open** to open `two-frames.ostfp`. In the overview, choose **Verify project resources… → Compare WAV evidence…**.
+2. Use **Choose profile…** to open `profile.json`. Select the `measured-peak` observation and click **Compare samples**. When Studio asks for resource `reference-b`, choose `reference.wav`. The project already contains the other WAV.
+3. The example has two stereo frames at 48 kHz. The maximum absolute error is **0.5**, exactly the allowed tolerance. Choose `measured-rms` and the same WAV to see a root-mean-square error of **about 0.354**, exceeding its tolerance of 0.25. Both values use normalized amplitude. The display shows the computed and reported decisions together.
+
+If the verified operands differ in sample rate, channel count or compared frame count, **Save audit…** exports a record of the incompatibility. To check a received audit, select its observation, choose **Verify audit…** and supply any requested external resources. Studio verifies the report, the selected evidence bytes, their origin inside or outside the project, and the archive identity when the audit includes one. Sample comparison currently supports signed 16-bit PCM WAV evidence referenced by an OSTFP 1.4 Reproducibility report.
+
 <a id="sdk-file-exchange"></a>
 
 ### Exchange individual project files

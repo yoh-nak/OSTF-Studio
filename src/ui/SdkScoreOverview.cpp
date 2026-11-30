@@ -219,6 +219,7 @@ SdkScoreInspection inspectScore(const ostf::ByteSequence& bytes) {
     harmony->setProperty("harmony", data["harmony"]);
     result.harmonyContext = juce::var(harmony.release());
     result.takeGroups = data["takeGroups"];
+    result.subtitle = data["song"]["subtitle"].toString();
     return result;
 }
 }
@@ -428,13 +429,16 @@ static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce
     if (renderInput && !dir.getChildFile("render-input").replaceWithData(renderInput->getData(), renderInput->getSize()))
         return juce::Result::fail("SDK.INPUT_READ_FAILED");
     if (messages.size() > 256) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    const bool pcmEvidence = request["operation"].toString() == "pcm-evidence";
+    const int metadataCount = bool(request["audit"]) ? 2 : 1;
     juce::int64 total = 0;
     for (int i = 0; i < messages.size(); ++i) {
         juce::FileInputStream stream(messages.getReference(i));
         const auto size = stream.getTotalLength();
         if (!stream.openedOk() || size <= 0) return juce::Result::fail("SDK.INPUT_READ_FAILED");
-        const auto limit = (i < projectAttachments ? 64 : 2) * mib;
-        if (size > limit || (total += size) > 128 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+        const auto limit = (pcmEvidence && i >= metadataCount ? 16 : i < projectAttachments ? 64 : 2) * mib;
+        if (size > limit || (total += size) > (pcmEvidence ? 64 + 2 * metadataCount : 128) * mib)
+            return juce::Result::fail("SDK.RESOURCE_LIMIT");
         juce::MemoryBlock raw;
         if (stream.readIntoMemoryBlock(raw, size_t(size)) != size_t(size) || !stream.isExhausted()
             || !dir.getChildFile("message-" + juce::String(i)).replaceWithData(raw.getData(), raw.getSize()))
@@ -612,12 +616,14 @@ juce::Result saveSdkLiteCopy(const juce::File& destination, const juce::File& so
 }
 
 static juce::Result readSdkReport(const SdkScoreInspection& inspected, const juce::File& python,
-                                 std::unique_ptr<juce::DynamicObject> request, juce::var& data, bool packaged = true) {
+                                 std::unique_ptr<juce::DynamicObject> request, juce::var& data, bool packaged = true,
+                                 const juce::Array<juce::File>& inputs = {}) {
     if (!inspected.score || (packaged && !inspected.package)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     request->setProperty("package", packaged);
     request->setProperty("version", juce::String(inspected.score->version));
     AnalysisWorkspace workspace;
-    auto result = runSdkWorker(inspected, python, packaged, juce::var(request.release()), workspace);
+    auto result = packaged ? runSdkWorker(inspected.package->original.copyBytes(), python, juce::var(request.release()), workspace, inputs)
+                           : runSdkWorker(inspected, python, false, juce::var(request.release()), workspace);
     if (result.failed()) return result;
     const auto output = workspace.dir.getChildFile("report.json");
     if (output.getSize() <= 0 || output.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
@@ -660,6 +666,23 @@ juce::Result sdkPerformanceCatalog(const SdkScoreInspection& inspected, const ju
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", equalityOnly ? "equality-catalog" : "performance-catalog");
     return readSdkReport(inspected, python, std::move(request), catalog);
+}
+
+juce::Result sdkPcmEvidence(const SdkScoreInspection& inspected, const juce::File& python, const juce::var& parameters,
+                            const juce::Array<juce::File>& inputs, juce::var& result) {
+    if (!parameters.isObject() || inputs.isEmpty()) return juce::Result::fail("SDK.INVALID_ARGUMENT");
+    auto request = std::make_unique<juce::DynamicObject>(*parameters.getDynamicObject());
+    request->setProperty("operation", "pcm-evidence");
+    return readSdkReport(inspected, python, std::move(request), result, true, inputs);
+}
+
+juce::Result saveSdkPcmAudit(const juce::var& audit, const juce::File& destination, const juce::Array<juce::File>& inputs) {
+    if (audit["kind"].toString() != "ostf-sdk-pcm-comparison-audit" || !destination.hasFileExtension("json"))
+        return juce::Result::fail("SDK.INVALID_ARGUMENT");
+    for (const auto& file : inputs)
+        if (auto status = checkSdkCopyDestination(destination, file); status.failed()) return status;
+    const auto text = juce::JSON::toString(audit) + "\n";
+    return writeExtractedFile(destination, {reinterpret_cast<const std::uint8_t*>(text.toRawUTF8()), text.getNumBytesAsUTF8()});
 }
 
 juce::Result reviewSdkExpressionVelocity(const SdkScoreInspection& inspected, const juce::File& python,
@@ -882,7 +905,7 @@ juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juc
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
         const SdkScoreInspection& inspected, const juce::String& title, const std::vector<SdkVelocityEdit>& velocities,
         bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals,
-        const juce::Array<juce::var>& audioComps, SdkScoreCopyFormat format) {
+        const juce::Array<juce::var>& audioComps, SdkScoreCopyFormat format, const std::optional<juce::String>& subtitleEdit) {
     const bool convert = format != SdkScoreCopyFormat::original;
     if (convert && savePackage) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     if (convert && inspected.scoreUsesPackageAssets)
@@ -890,7 +913,8 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
     if (!audioComps.isEmpty() && (!savePackage || !inspected.score
         || (inspected.score->version != "6.0.0" && inspected.score->version != "5.4.0")))
         return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
-    const bool hasEdits = !velocities.empty() || !proposals.empty() || !audioComps.isEmpty();
+    const bool changeSubtitle = subtitleEdit && *subtitleEdit != inspected.subtitle;
+    const bool hasEdits = !velocities.empty() || !proposals.empty() || !audioComps.isEmpty() || changeSubtitle;
     if (!savePackage && !hasEdits && !convert) return saveRetitledScore(destination, original, inspected, title);
     if (auto status = checkSdkCopyDestination(destination, original); status.failed()) return status;
     const auto extension = savePackage ? "ostfp" : "ostf";
@@ -909,6 +933,7 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
     if (newPackage) request->setProperty("newProjectTitle", title.trim().isEmpty() ? destination.getFileNameWithoutExtension() : title);
     request->setProperty("version", juce::String(inspected.score->version));
     request->setProperty("title", sameTitle ? juce::var{} : juce::var(title));
+    if (changeSubtitle) request->setProperty("subtitle", subtitleEdit->isEmpty() ? juce::var{} : juce::var(*subtitleEdit));
     if (convert) {
         request->setProperty("copyVersion", format == SdkScoreCopyFormat::editable52 ? "5.2.0" : "5.4.0");
         request->setProperty("relocating", inspected.package != nullptr || original.getParentDirectory() != destination.getParentDirectory());
@@ -963,12 +988,13 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
         if (format == SdkScoreCopyFormat::editable52) {
             std::unique_ptr<OstfpPreview> editable;
             if (auto read = readOstfPreview(stream, editable); read.failed()) return read;
-            if (editable->sourceVersion != "5.2.0" || editable->title != title)
+            if (editable->sourceVersion != "5.2.0" || editable->title != title
+                || (changeSubtitle && editable->songInformation().subtitle != *subtitleEdit))
                 return juce::Result::fail("SDK.INVALID_STRUCTURE");
         } else {
             const auto reopened = savePackage ? inspectSdkPackage(stream) : inspectSdkScore(data);
             const auto expected = format == SdkScoreCopyFormat::baseline54 ? "5.4.0" : inspected.score->version;
-            if (reopened.score->version != expected || sdkScoreTitle(reopened) != title)
+            if (reopened.score->version != expected || sdkScoreTitle(reopened) != title || (changeSubtitle && reopened.subtitle != *subtitleEdit))
                 return juce::Result::fail("SDK.INVALID_STRUCTURE");
             if (newPackage && sameTitle && !hasEdits && reopened.scoreBytes != inspected.scoreBytes)
                 return juce::Result::fail("SDK.IDENTITY_MISMATCH");

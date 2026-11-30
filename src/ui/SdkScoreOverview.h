@@ -22,6 +22,7 @@ struct SdkScoreInspection {
     std::shared_ptr<const ostf::OstfpStoredZipInspection> package;
     bool scoreUsesPackageAssets = false;
     juce::var harmonyContext, takeGroups;
+    juce::String subtitle;
     struct Detail { juce::String title, text; };
     std::vector<Detail> details;
     struct Companion { juce::String role, path; };
@@ -64,7 +65,8 @@ bool canCreateSdkProject(const SdkScoreInspection&);
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
     const SdkScoreInspection&, const juce::String& title, const std::vector<SdkVelocityEdit>&,
     bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals = {},
-    const juce::Array<juce::var>& audioComps = {}, SdkScoreCopyFormat format = SdkScoreCopyFormat::original);
+    const juce::Array<juce::var>& audioComps = {}, SdkScoreCopyFormat format = SdkScoreCopyFormat::original,
+    const std::optional<juce::String>& subtitleEdit = std::nullopt);
 
 // The File > Open path can return either an editable project or an SDK inspection.
 // Callers that require an editable project keep using the original two-argument readers.

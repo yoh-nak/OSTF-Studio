@@ -6,6 +6,11 @@
 namespace juce { class Component; }
 namespace ostfstudio {
 struct SdkScoreInspection;
+juce::Result sdkPcmEvidence(const SdkScoreInspection&, const juce::File& python, const juce::var& parameters,
+                            const juce::Array<juce::File>& inputs, juce::var& result);
+juce::Result saveSdkPcmAudit(const juce::var& audit, const juce::File& destination, const juce::Array<juce::File>& inputs);
+void showSdkPcmEvidence(juce::Component&, std::shared_ptr<const SdkScoreInspection>, juce::File python, juce::File source,
+                        std::function<void(std::function<void()>)> schedule);
 juce::Result sdkPerformanceCatalog(const SdkScoreInspection&, const juce::File& python, juce::var& catalog, bool equalityOnly = false);
 juce::Result reviewSdkExpressionVelocity(const SdkScoreInspection&, const juce::File& python, const juce::String& plan, juce::var& review);
 juce::Result saveSdkEqualityReport(const SdkScoreInspection&, const juce::File& python, const juce::String& claim,

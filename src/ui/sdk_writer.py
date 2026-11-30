@@ -35,6 +35,8 @@ def performance_catalog(project, equality_only=False):
         if equality_only and (inventory["packageVersion"] != "1.4.0" or member["version"] != "1.0.0"):
             continue
         doc = json.loads(project.read_member(member["path"]).copy_bytes())
+        if equality_only and pcm_observations(doc):
+            catalog["hasPcm"] = True
         for key, field in fields[role]:
             rows = doc.get(field, [])
             if len(rows) > 4096:
@@ -57,6 +59,96 @@ def performance_catalog(project, equality_only=False):
                     label = f"{identifier}  /  {criterion}"
                 catalog[key].append({"id": identifier, "label": label})
     return catalog
+
+
+PCM_CRITERIA = ("pcm-max-absolute-error", "pcm-root-mean-square-error")
+
+
+def pcm_observations(report):
+    criteria = {row["id"]: row["criterion"]["kind"] for row in report["claims"]}
+    return {row["id"]: criteria[row["claimId"]] for row in report.get("observations", [])
+            if row.get("status") in ("met", "unmet") and criteria.get(row["claimId"]) in PCM_CRITERIA}
+
+
+def pcm_evidence(folder, project, request):
+    from ostf_sdk import (ByteSequence, PcmComparisonUnavailableError, inspect_implementation_profile,
+                          inspect_ostfp_host_inventory, inspect_packaged_observation_availability,
+                          recompute_packaged_observation, verify_packaged_pcm_audit, verify_packaged_pcm_audit_origins)
+
+    def attachment(index):
+        return (folder / f"message-{index}").read_bytes()
+
+    profile_limit, report_limit, resource_limit = 2 << 20, 16 << 20, 16 << 20
+    profile = attachment(0)
+    identity = ByteSequence.capture(profile, profile_limit).identify().sha256
+    phase = request["phase"]
+    if phase == "catalog":
+        # Join the profile references to exact native report bytes before offering a selection.
+        reports = {}
+        for member in inspect_ostfp_host_inventory(project)["documents"]:
+            if member["role"] == "reproducibility" and member["version"] == "1.0.0":
+                content = project.read_member(member["path"])
+                if content.byte_length > report_limit:
+                    raise ValueError("SDK.RESOURCE_LIMIT: Reproducibility report exceeds 16 MiB.")
+                reports.setdefault(content.identify().sha256, []).append(
+                    (member["path"], content.byte_length, pcm_observations(json.loads(content.copy_bytes()))))
+        rows = []
+        for claim in inspect_implementation_profile(profile, profile_limit)["claims"]:
+            for index, ref in enumerate(claim["evidence"]):
+                if ref["recordType"] != "observation":
+                    continue
+                for member, length, observations in reports.get(ref["document"]["sha256"], []):
+                    record = ref["recordId"]
+                    if ref["document"]["byteLength"] == length and record in observations:
+                        rows.append(dict(claim=claim["id"], index=index, member=member, profileSha=identity,
+                                         label=f'{claim["id"]} [{index}] / {record} / {observations[record]}'))
+                        if len(rows) > 1024:
+                            raise ValueError("SDK.RESOURCE_LIMIT: too many PCM observations.")
+        return {"choices": rows}
+
+    selection = request["selection"]
+    if selection["profileSha"] != identity:
+        raise ValueError("SDK.STALE_ARTIFACT: reselect the Implementation Profile.")
+    args = (profile, profile_limit, selection["claim"], selection["index"], project, selection["member"], report_limit)
+    audit = None
+    offset = 1
+    if request["audit"]:
+        raw = attachment(1)
+        audit_identity = ByteSequence.capture(raw, profile_limit).identify().sha256
+        audit = json.loads(raw)
+        origins = verify_packaged_pcm_audit_origins(audit, project, selection["member"], report_limit)
+        selected = inspect_packaged_observation_availability(*args)
+        if (origins["observationId"] != selected["reference"]["recordId"]
+                or origins["claimId"] != selected["linkedClaimId"]):
+            raise ValueError("SDK.STALE_ARTIFACT: audit names a different observation.")
+        resources = origins["resources"]
+        offset += 1
+        if phase == "run" and audit_identity != request["auditSha"]:
+            raise ValueError("SDK.STALE_ARTIFACT: reselect the audit.")
+    else:
+        availability = inspect_packaged_observation_availability(*args)
+        if availability["criterionKind"] not in PCM_CRITERIA:
+            raise ValueError("SDK.UNSUPPORTED_FORMAT: expected a PCM observation.")
+        resources = availability["resources"]
+    external_ids = [row["resourceId"] for row in resources if row["status"] == "unbound"]
+    if len(external_ids) > 254:
+        raise ValueError("SDK.RESOURCE_LIMIT: too many external evidence files.")
+    if phase == "prepare":
+        return dict(external=external_ids, auditSha=audit_identity if request["audit"] else "")
+    if phase != "run" or request["external"] != external_ids:
+        raise ValueError("SDK.STALE_ARTIFACT: the external resource selection changed.")
+    external = {key: attachment(i + offset) for i, key in enumerate(external_ids)}
+    if request["audit"]:
+        verified = verify_packaged_pcm_audit(audit, *args, resource_limit, 64 << 20, external_resources=external)
+        return dict(outcome="verified", scope=verified["evidenceScope"], resources=len(verified["verifiedResources"]),
+                    archivePinned="packageIdentity" in verified["origins"])
+    try:
+        result = recompute_packaged_observation(*args, resource_limit, 64 << 20, 4194304, external_resources=external)
+    except PcmComparisonUnavailableError as error:
+        return dict(outcome="unavailable", detail=str(error), audit=error.to_audit_record())
+    return dict(outcome="measured", **{key: result[key] for key in (
+        "criterion", "computedValue", "computedStatus", "observedStatus", "comparedChannels", "comparedFrames",
+        "sampleRateHz", "measurementConsistency")})
 
 
 def expression_velocity_review(project, identifier, limits, candidate):
@@ -137,6 +229,8 @@ def performance_operation(folder, project, request, limits, candidate):
     operation = request["operation"]
     if operation in ("performance-catalog", "equality-catalog"):
         report = performance_catalog(project, operation == "equality-catalog")
+    elif operation == "pcm-evidence":
+        report = pcm_evidence(folder, project, request)
     elif operation == "interpret-velocity":
         report = expression_velocity_review(project, request["id"], limits, candidate)
     elif operation == "verify-equality":
@@ -175,6 +269,28 @@ def performance_operation(folder, project, request, limits, candidate):
         (folder / "output").write_bytes(wave)
         report = ByteSequence.capture(wave, 64 << 20).identify().as_dict()
     (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
+
+
+def edit_score_subtitle(original, subtitle, packaged, candidate, limits, budget):
+    from ostf_sdk import (add_core_subtitle, add_ostfp_score_subtitle, remove_core_subtitle, remove_ostfp_score_subtitle,
+                          replace_core_subtitle, replace_ostfp_score_subtitle, set_candidate_core_subtitle,
+                          set_candidate_score_subtitle)
+
+    data = original.copy_bytes()
+    if candidate:
+        if packaged:
+            return set_candidate_score_subtitle(data, limits, subtitle)["output"]
+        return set_candidate_core_subtitle(data, original.identify(), subtitle, budget)
+    limit = limits if packaged else budget
+    if subtitle is None:
+        remove = remove_ostfp_score_subtitle if packaged else remove_core_subtitle
+        return remove(data, original.identify(), limit)
+    core = open_review_source(data, limits, True, False).score.original.copy_bytes() if packaged else data
+    if "subtitle" in json.loads(core)["song"]:
+        write = replace_ostfp_score_subtitle if packaged else replace_core_subtitle
+    else:
+        write = add_ostfp_score_subtitle if packaged else add_core_subtitle
+    return write(data, original.identify(), subtitle, limit)
 
 
 def read_production_document(package, source, limits):
@@ -761,7 +877,7 @@ def main():
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
     if request.get("operation") in ("performance-catalog", "sample-expression", "render-serial-dsp",
-                                     "equality-catalog", "interpret-velocity", "verify-equality"):
+                                     "equality-catalog", "interpret-velocity", "verify-equality", "pcm-evidence"):
         if not packaged:
             raise ValueError("Open an OSTFP project.")
         performance_operation(folder, open_review_source(original.copy_bytes(), limits, True, candidate), request, limits, candidate)
@@ -895,6 +1011,8 @@ def main():
         else:
             replace = replace_candidate_core_title if candidate else replace_core_title
             output = replace(original.copy_bytes(), original.identify(), title, budget)
+    if "subtitle" in request:
+        output = edit_score_subtitle(output, request["subtitle"], packaged, candidate, limits, budget)
     groups = {}
     comps = {}
     edited_notes = set()

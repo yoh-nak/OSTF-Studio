@@ -1,0 +1,71 @@
+{
+  "profile": "OSTF-Implementation-Profile",
+  "profileVersion": "1.0.0",
+  "id": "pcm-example-profile",
+  "implementation": {
+    "id": "org.ostf.examples.pcm-review",
+    "name": "Two-frame sample reader",
+    "version": "1.0.0"
+  },
+  "claims": [
+    {
+      "id": "read-pcm-evidence",
+      "module": "basic",
+      "moduleVersion": "1.0.0",
+      "actions": [
+        "read",
+        "preserve"
+      ],
+      "families": [
+        {
+          "family": "OSTF",
+          "versions": [
+            "5.4.0"
+          ]
+        }
+      ],
+      "scope": "bounded",
+      "limitations": [
+        "The two identified sample windows only."
+      ],
+      "featureIds": [],
+      "limits": {
+        "maxProjectBytes": 10485760,
+        "maxJsonDepth": 64
+      },
+      "dependencyIds": [],
+      "basis": "reported-observation",
+      "evidence": [
+        {
+          "document": {
+            "mediaType": "application/json",
+            "sha256": "394b277a1f4300830e22371cdd30d528e5fd959d785b60532696a83c13bfd9c8",
+            "byteLength": 4304
+          },
+          "recordType": "observation",
+          "recordId": "measured-peak"
+        },
+        {
+          "document": {
+            "mediaType": "application/json",
+            "sha256": "394b277a1f4300830e22371cdd30d528e5fd959d785b60532696a83c13bfd9c8",
+            "byteLength": 4304
+          },
+          "recordType": "observation",
+          "recordId": "measured-rms"
+        }
+      ]
+    }
+  ],
+  "offers": [
+    {
+      "id": "pcm-example",
+      "claimIds": [
+        "read-pcm-evidence"
+      ],
+      "dependencyIds": [],
+      "description": "Read the accompanying example and inspect two PCM observations."
+    }
+  ],
+  "dependencies": []
+}

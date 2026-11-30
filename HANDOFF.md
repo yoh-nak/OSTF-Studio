@@ -1,5 +1,19 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Compare PCM evidence, verify received audits and save score subtitles
+
+On `codex/sdk-musical-context`, open [two-frames.ostfp](tests/fixtures/sdk/pcm/two-frames.ostfp) in the Windows development build. Choose **Verify project resources… → Compare WAV evidence…**, select the adjacent `profile.json`, then supply `reference.wav` for `reference-b`. The readings are 0.5 peak error (within tolerance) and √0.125 RMS error (above tolerance). The native worker calls the public SDK on the original archive, compares bound and explicitly supplied bytes, and checks the exact observation selected from the profile. A rate, channel or frame-count mismatch can produce a detached SDK audit. Opening a received audit verifies its scope and origins and indicates whether it pins the archive. [Japanese guide](docs/manual/README.md#sdk-pcm-evidence) · [English guide](docs/manual/en.md#sdk-pcm-evidence)
+
+The overview's existing score and project copy commands also support adding, replacing and removing the original-language subtitle on Core 5.4 and 6.0. A changed title and subtitle can be saved together. The edition-specific SDK writer checks dependencies and bindings, and Studio reads back the saved metadata before replacing the selected output. A refused edit preserves the destination.
+
+Reviewed the public SDK 0.1.0 release pin `d64393976ac76e5874f2ac4789f5e077de8994b3` and the official default branch at `d06b80e2570ceb28eb7244558901b690c2b6b8a5`. The subsequent listening workshop and illustrated SDK installation and development guides add documentation. The public language binding sources match the release. The PCM example follows the released Reproducibility and Implementation Profile schemas. The regression entries are `ostf_studio_sdk_pcm_evidence` and `ostf_studio_sdk_subtitles`.
+
+The example passed the released Reproducibility 1.0 and Implementation Profile 1.0 JSON Schemas. The SDK package validator reported the intended unbound WAV and no diagnostics. The SDK integrity check matched 26 upstream and three generated files, and both bundle regeneration checks passed.
+
+Windows x64 Release built the standalone application and native test host. The application opened the PCM example through `--startup-smoke`. All 21 selected SDK, package and historical-reader CTests passed on the final build. The checks include both error metrics, a wrong observation, substituted external bytes, pinned and unpinned audit records, subtitle round trips in four file/edition combinations, and destination preservation on refusal. macOS, installer behavior, manual dialog interaction and hosting inside another DAW were not tested in this change.
+
+One further integration point is `project_core_to_lite` for a standalone Core 5.4 score. It accepts an explicit selection of song metadata fields to omit and returns a loss report. Studio's current Lite review uses the strict converter. A future export can present the selected omissions and save their report with the Lite copy.
+
 ## 2026-11-30 — Preview proposed velocities and measure project resources
 
 The `codex/sdk-musical-context` branch integrates the product-neutral SDK 0.1.0 operations `interpret_expression_velocity` and `record_packaged_equality_observation`. The official default branch advanced to `dac63267f767451c39db841f4aeeb1564d16c10b` during verification. That commit adds illustrated guides, and the binding sources match the published SDK pin `d64393976ac76e5874f2ac4789f5e077de8994b3`. The official Expression guide, the Core 5.4 schema, the 6.0 edition bindings and the upstream observation example define the review and report behavior. Both features operate on the saved project in its overview.

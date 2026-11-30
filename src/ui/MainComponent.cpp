@@ -3698,6 +3698,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     ? folder.getNonexistentChildFile(filename.dropLastCharacters(11), ".ostf", false)
                     : sourceFile.withFileExtension("ostf").getNonexistentSibling();
                 dialog->addTextEditor("copyTitle", ostfstudio::sdkScoreTitle(*inspected), TRANS("Song title for score copy"));
+                dialog->addTextEditor("copySubtitle", inspected->subtitle, TRANS("Song subtitle for copy (clear to remove)"));
                 juce::StringArray formats{ TRANS("Original score version"), TRANS("Editable arrangement (Core 5.2)") };
                 if (ostfstudio::isSdkCandidateScore(*inspected)) formats.add(TRANS("Exchange score (Core 5.4)"));
                 dialog->addComboBox("scoreCopyFormat", formats, TRANS("Score copy format"));
@@ -3778,6 +3779,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                             [asset = inspected->waveAssets[size_t(index)]](const juce::File& file) { return ostfstudio::saveInspectedWave(file, asset); }, owner);
                     } else if (choice == 3 || choice == 4) {
                         const auto newTitle = window->getTextEditorContents("copyTitle");
+                        const auto newSubtitle = window->getTextEditorContents("copySubtitle");
                         const bool package = choice == 4;
                         using CopyFormat = ostfstudio::SdkScoreCopyFormat;
                         const auto format = package ? CopyFormat::original
@@ -3789,19 +3791,19 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         auto stem = sourceFile.getFileNameWithoutExtension();
                         if (sourceFile.getFileName().endsWithIgnoreCase(".ostfl.json")) stem = stem.dropLastCharacters(6);
                         const auto copy = sourceFile.getSiblingFile(stem + suffix).getNonexistentSibling();
-                        const auto save = [safe, owner, copy, package, format, inspected, sourceFile, newTitle, changes = *edits](juce::File runtime) {
+                        const auto save = [safe, owner, copy, package, format, inspected, sourceFile, newTitle, newSubtitle, changes = *edits](juce::File runtime) {
                             if (!safe || !owner) return;
                             const auto caption = !package ? TRANS("Save score copy...") : inspected->package
                                 ? TRANS("Save project copy...") : TRANS("Create project from score...");
                             safe->chooseExtraction(copy, caption,
                                 package ? TRANS("Saved project copy") : TRANS("Saved score copy"),
-                                [inspected, sourceFile, newTitle, package, format, runtime, changes](const juce::File& file) {
+                                [inspected, sourceFile, newTitle, newSubtitle, package, format, runtime, changes](const juce::File& file) {
                                     return ostfstudio::saveSdkEditedCopy(file, sourceFile, *inspected, newTitle, changes.velocities,
                                                                        package, runtime, changes.proposals,
-                                                                       package ? changes.audioComps : juce::Array<juce::var>{}, format);
+                                                                       package ? changes.audioComps : juce::Array<juce::var>{}, format, newSubtitle);
                                 }, owner);
                         };
-                        withPython(format != CopyFormat::original || edits->hasScoreEdits() || (package && (!inspected->package || !edits->audioComps.isEmpty()
+                        withPython(format != CopyFormat::original || newSubtitle != inspected->subtitle || edits->hasScoreEdits() || (package && (!inspected->package || !edits->audioComps.isEmpty()
                             || newTitle != ostfstudio::sdkScoreTitle(*inspected))), save);
                     } else if (choice == 8) {
                         withPython(true, [safe, owner, inspected, sourceFile](juce::File runtime) {

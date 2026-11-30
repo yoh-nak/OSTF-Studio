@@ -45,6 +45,7 @@ secrets.json
 !tests/fixtures/sdk/04-portable-dsp.ostfp
 !tests/fixtures/sdk/05-dsp-fallback.ostfp
 !tests/fixtures/sdk/09-reproducibility.ostfp
+!tests/fixtures/sdk/pcm/two-frames.ostfp
 !tests/fixtures/sdk/10-generative-portable-project.ostfp
 !tests/fixtures/sdk/12-generation-candidate.ostfp
 !tests/fixtures/sdk/direct-clips.ostfp

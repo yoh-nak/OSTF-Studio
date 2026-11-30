@@ -1634,6 +1634,19 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     return 0;
 }
 int main(int argc, char** argv) {
+    if (argc == 7 && std::string_view(argv[1]) == "--sdk-subtitle") {
+        using namespace ostfstudio;
+        const juce::File source(argv[2]), python(argv[3]), dest(argv[4]);
+        const bool packaged = source.hasFileExtension("ostfp");
+        juce::FileInputStream stream(source);
+        juce::MemoryBlock bytes;
+        if (!packaged && !source.loadFileAsData(bytes)) return 1;
+        const auto inspected = packaged ? inspectSdkPackage(stream) : inspectSdkScore(bytes);
+        const auto status = saveSdkEditedCopy(dest, source, inspected, juce::String::fromUTF8(argv[5]), {}, packaged, python, {}, {},
+                                              SdkScoreCopyFormat::original, juce::String::fromUTF8(argv[6]));
+        if (status.failed()) std::cerr << status.getErrorMessage();
+        return status.failed() ? 1 : 0;
+    }
     if (argc >= 5 && std::string_view(argv[1]) == "--sdk-performance") {
         using namespace ostfstudio;
         try {
@@ -1645,6 +1658,16 @@ int main(int argc, char** argv) {
             auto status = juce::Result::fail("Invalid arguments");
             if (action == "catalog" && argc == 5) status = sdkPerformanceCatalog(project, python, report);
             if (action == "claims" && argc == 5) status = sdkPerformanceCatalog(project, python, report, true);
+            if (action == "pcm" && argc >= 7) {
+                juce::Array<juce::File> inputs;
+                for (int i = 6; i < argc; ++i) inputs.add(juce::File(argv[i]));
+                status = sdkPcmEvidence(project, python, juce::JSON::parse(juce::File(argv[5])), inputs, report);
+            }
+            if (action == "save-audit" && argc >= 7) {
+                juce::Array<juce::File> inputs{source, juce::File(argv[5])};
+                for (int i = 7; i < argc; ++i) inputs.add(juce::File(argv[i]));
+                status = saveSdkPcmAudit(juce::JSON::parse(juce::File(argv[5])), juce::File(argv[6]), inputs);
+            }
             if (action == "interpret" && argc == 6) status = reviewSdkExpressionVelocity(project, python, argv[5], report);
             if (action == "verify" && argc == 7) status = saveSdkEqualityReport(project, python, argv[5], source, juce::File(argv[6]), report);
             if (action == "sample" && argc == 7) status = sampleSdkExpression(project, python, argv[5], argv[6], report);
