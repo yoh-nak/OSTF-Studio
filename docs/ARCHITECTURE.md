@@ -1,5 +1,7 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
+In embedded-score playback the host playhead supplies the current BPM. When it changes during an active syllable, the voice keeps its elapsed samples and retimes the remaining phoneme stages to the scheduled end beat. The source phase and attack continue. The dry regression renderer splits host blocks at written tempo changes and exercises both acceleration and deceleration. Studio's arrangement scheduler already prepares its hosted MIDI syllables against the session tempo map.
+
 The Singer reads articulation and breath packets directly from the MIDI input buffer while rendering. The playback callback stores decoded values on the voice. The owning JUCE MIDI message and score-planning work stay outside this decoding path.
 
 When the score explicitly times Japanese /s/ or /ɕ/ inside a note, the isolated consonant inherits the note's accent strength and interval. A pickup in the rest preceding the note keeps its own articulation. Both the embedded score player and Studio's hosted MIDI scheduler use this split.

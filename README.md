@@ -137,6 +137,8 @@ On a held note you can place the accent halfway through the vowel or finish the 
 
 An accent can also bring out the written consonant in Japanese *so* or *shi*. [Hear the sibilant enter before the sustained vowel](tests/fixtures/singer-listening/README.md#そしの子音を強める)
 
+In the Singer's score player, a release follows a host tempo change during a sustained note. [Hear the end of the phrase at two tempos](tests/fixtures/singer-listening/README.md#音符の途中でテンポが変わる語尾)
+
 Scale Editor follows the project open in Studio. Choose **Harmony** or a pitched track, select a chord, and use **Set scale** to write the assignment back to that project. Choose the audition instrument in the header. [Assign and audition scales](docs/manual/en.md#scale-assignment)
 
 Formant Singer matches complete multisyllable English words against their written katakana, within one note or across syllable-aligned notes. In the Paper Lantern Replies chorus this lets the short ending of **little** keep the time and pitch of its own note.

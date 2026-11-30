@@ -197,6 +197,34 @@ def exercise(name, index, alternate_reading):
             assert cents < -20, (name,kind,cents)
             restored = slice(finish+1440,finish+2880)
             assert abs(1200*math.log2(measured_pitch(partial[restored],target)/measured_pitch(original[restored],target))) < 45
+    # Keep the audible note length constant by rewriting only the ticks after
+    # a tempo change. The downward inflection must still arrive before note-off.
+    note_end = sample_at(note["start"] + note["duration"])
+    release = slice(note_end-2160,note_end-720)
+    def tail_cents(falling,straight):
+        return 1200*math.log2(measured_pitch(falling[release],target)/measured_pitch(straight[release],target))
+    gesture.update(kind="fall",start=note["start"],duration=note["duration"],intensity=.85)
+    reference = tail_cents(render(edited,name+"-fixed-fall"),original)
+    assert reference < -50
+    for scale in (2.,.5):
+        varied = copy.deepcopy(edited)
+        varied_clip = varied["tracks"][0]["clips"][0]
+        delta = round((scale-1)*(note["duration"]-split))
+        varied["timeline"]["tempoChanges"].append({"at":note["start"]+split,"bpm":bpm*scale})
+        technique = varied_clip["vocalPerformances"][0]["techniques"][0]
+        for entry in (varied_clip["notes"][index],varied["lyrics"]["units"][index],varied["lyrics"]["phrases"][0],technique):
+            entry["duration"] += delta
+        falling = render(varied,f"{name}-tempo-{scale}-fall")
+        technique["intensity"] = 0
+        straight = render(varied,f"{name}-tempo-{scale}-straight")
+        assert abs(len(straight)-len(original)) <= 1
+        # The held vowel should carry through the tempo boundary without a new attack.
+        level_before = rms(straight[boundary-480:boundary])
+        assert .5 < rms(straight[boundary:boundary+480])/level_before < 2.
+        prior_step = max(abs(straight[i]-straight[i-1]) for i in range(boundary-960,boundary))
+        assert abs(straight[boundary]-straight[boundary-1]) < 2*prior_step
+        delta_cents = tail_cents(falling,straight)
+        assert abs(delta_cents-reference) < 45, (name,scale,reference,delta_cents)
     edited = copy.deepcopy(score)
     gap = next(a["start"]+a["duration"] for a,b in zip(notes, notes[1:]) if b["start"]-a["start"]-a["duration"] >= 240)
     marker = {"id":"breath", "kind":"inhale", "start":gap+100, "duration":110, "intensity":.65}

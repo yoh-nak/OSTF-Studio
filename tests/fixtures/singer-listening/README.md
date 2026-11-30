@@ -1,5 +1,14 @@
 # 日本語歌唱の聴き比べ
 
+## 音符の途中でテンポが変わる語尾
+
+最後の音を伸ばし、その半分の位置でテンポを2倍にしています。後半に書く音の長さも2倍にしたので、耳で聴く母音の長さは一定テンポの作例と同じです。改善前は語尾がほぼまっすぐでした。改善後は、音が終わる前に指定したフォールが聞こえます。
+
+| 調整曲 | テンポの変わる譜面 | 改善前 | 改善後 |
+| --- | --- | --- | --- |
+| ガラス越しの朝（100 → 200 BPM） | [OSTF](gestures/tempo/glass.ostf) | [WAV](gestures/tempo/glass-before.wav) | [WAV](gestures/tempo/glass-after.wav) |
+| 風を待つ（126 → 252 BPM） | [OSTF](gestures/tempo/wind.ostf) | [WAV](gestures/tempo/wind-before.wav) | [WAV](gestures/tempo/wind-after.wav) |
+
 ## 「そ」「し」の子音を強める
 
 子音を音符の頭から120 tickに割り当て、その区間だけを強く歌う指定です。「そ」の s と「し」の ɕ を聴き比べてください。続く母音の音量は同じです。

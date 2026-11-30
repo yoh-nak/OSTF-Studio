@@ -162,6 +162,11 @@ class SyllableVoice {
     }
     bool endingOn(int ch) const { return channel == ch && released && envelope > 0; }
     bool soundingOn(int ch) const { return channel == ch && envelope > 0; }
+    int retimeCurrentPhone(double remainingMs, double sr) {
+        const auto duration = 1000.*age/sr + std::max(0.,remainingMs);
+        phone.durationMs = juce::roundToInt(std::clamp(duration,1.,16383.));
+        return phone.durationMs;
+    }
     float sample(double sr, double bendRatio, float expression, float deliveryDepth, const juce::dsp::FFT& fft) {
         if (released) {
             if (releaseFrames == 0) {
@@ -465,6 +470,15 @@ class Voice : public SyllableVoice {
         SyllableVoice::articulate(segments[0], sr, bank, true);
     }
     void stopNote() { count = 0; SyllableVoice::stopNote(); }
+    void followTempo(double remainingMs, double ratio, double sr) {
+        if (count == 0) return;
+        for (int i = stage+1; i < count; ++i) {
+            auto& duration = segments[i].durationMs;
+            duration = juce::roundToInt(std::clamp(duration*ratio,1.,16383.));
+            remainingMs -= duration;
+        }
+        segments[stage].durationMs = retimeCurrentPhone(remainingMs,sr);
+    }
     float sample(double sr, double bend, float expression, float deliveryDepth, const juce::dsp::FFT& fft) {
         if (stage+1 < count && ++stageFrames >= segments[stage].durationMs * .001 * sr) {
             const auto next = segments[++stage];
@@ -618,6 +632,7 @@ public:
         lastPart = -1;
         lastIndex = -1;
         expected = -1;
+        previousStep = 0;
     }
     bool load(const juce::String& source, int index) {
         auto next = readParts(juce::JSON::parse(source));
@@ -723,7 +738,8 @@ public:
         if (sequence) {
             auto* head = getPlayHead();
             const auto pos = head ? head->getPosition() : juce::Optional<juce::AudioPlayHead::PositionInfo>{};
-            if (!pos || !pos->getIsPlaying() || !pos->getPpqPosition() || !pos->getBpm()) {
+            if (!pos || !pos->getIsPlaying() || !pos->getPpqPosition() || !pos->getBpm()
+                || !std::isfinite(*pos->getPpqPosition()) || !std::isfinite(*pos->getBpm()) || *pos->getBpm() <= 0.) {
                 reset();
                 midi.clear();
                 return;
@@ -741,7 +757,12 @@ public:
                 const auto next = std::upper_bound(part.breaths.begin(),part.breaths.end(),tick,
                     [](double at,const BreathEvent& event){return at < event.start;});
                 breathCursor = int(next-part.breaths.begin())-1;
+            } else if (previousStep > 0 && step != previousStep && lastIndex >= 0) {
+                const auto& sounding = (*sequence)[size_t(lastIndex)];
+                if (beat >= sounding.start && beat < sounding.end)
+                    voices[0].followTempo((sounding.end-beat)*1000./(step*rate), previousStep/step, rate);
             }
+            previousStep = step;
         }
         auto ev = midi.cbegin();
         const auto end = midi.cend();
@@ -928,7 +949,7 @@ public:
     juce::String text;
     std::vector<Part> parts;
     int selected = -1, generation = 0, seen = -1, lastPart = -1, cursor = -1, lastIndex = -1;
-    double rate = 48000, expected = -1;
+    double rate = 48000, expected = -1, previousStep = 0;
     juce::SmoothedValue<float> depthRamp{1.f};
     juce::dsp::FFT synthesisFFT{RecordedMora::waveOrder};
     std::array<Voice, 16> voices{};

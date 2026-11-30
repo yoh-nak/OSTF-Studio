@@ -189,21 +189,31 @@ static bool testRecordedVoice() {
 int main(int argc, char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     using namespace ostfstudio::singing;
-    // Dry first-part render for fixed-tempo listening fixtures, through saved plug-in state.
+    // Dry first-part render from saved plug-in state, driving the host with the score tempo.
     if (argc == 4 && juce::String(argv[1]) == "--render-score") {
         const auto source = juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[2])).loadFileAsString();
         const auto song = juce::JSON::parse(source);
         const auto parts = readParts(song);
         const auto& tempos = items(song["timeline"]["tempoChanges"]);
-        if (parts.empty() || tempos.size() != 1 || int(tempos[0]["at"]) != 0) return 1;
-        const double bpm = double(tempos[0]["bpm"]);
-        if (!(bpm > 0)) return 1;
+        if (parts.empty() || tempos.isEmpty()) return 1;
+        constexpr int rate = 48000, block = 256;
+        const auto ppq = parts.front().ppq;
+        ostfstudio::TempoMap clock(ppq);
+        struct Segment { juce::int64 sample; double beat, bpm; };
+        std::vector<Segment> segments;
+        for (const auto& event : tempos) {
+            const juce::int64 tick = event["at"];
+            const double bpm = double(event["bpm"]);
+            if (!clock.append(tick, bpm)) return 1;
+            const double sample = clock.secondsAt(tick)*rate;
+            if (sample >= double(std::numeric_limits<juce::int64>::max())) return 1;
+            segments.push_back({std::llround(sample),double(tick)/ppq,bpm});
+        }
         double end = 0;
         for (const auto& syllable : parts.front().syllables) end = std::max(end, syllable.end);
         for (const auto& breath : parts.front().breaths) end = std::max(end, double(breath.end) / parts.front().ppq);
-        constexpr int rate = 48000, block = 256;
         Head head;
-        head.position.setBpm(bpm);
+        head.position.setBpm(segments.front().bpm);
         head.position.setIsPlaying(true);
         juce::XmlElement state("OSTFSinger");
         state.setAttribute("builtinVoice", "mei");
@@ -230,15 +240,26 @@ int main(int argc, char** argv) {
         juce::TemporaryFile temp(output);
         auto writer = wavWriter(temp.getFile(), rate);
         if (!writer) return 11;
-        const auto samples = juce::int64(std::ceil((end * 60 / bpm + .25) * rate));
+        const double seconds = segments.size()==1 ? end*60/segments.front().bpm
+                                : clock.secondsAt(std::llround(end*ppq));
+        if (!std::isfinite(seconds) || (seconds+.25)*rate >= double(std::numeric_limits<juce::int64>::max())) return 1;
+        const auto samples = juce::int64(std::ceil((seconds+.25)*rate));
         juce::MidiBuffer midi;
         juce::AudioBuffer<float> audio(2, block);
-        for (juce::int64 offset = 0; offset < samples; offset += block) {
-            head.position.setPpqPosition(double(offset) * bpm / (60 * rate));
-            audio.clear();
+        size_t segment = 0;
+        for (juce::int64 offset = 0; offset < samples;) {
+            while (segment+1 < segments.size() && segments[segment+1].sample <= offset) ++segment;
+            const auto next = segment+1 < segments.size() ? std::min(samples,segments[segment+1].sample) : samples;
+            const auto count = int(std::min<juce::int64>(block,next-offset));
+            const auto& point = segments[segment];
+            head.position.setBpm(point.bpm);
+            head.position.setPpqPosition(point.beat + double(offset-point.sample)*point.bpm/(60*rate));
+            juce::AudioBuffer<float> slice(audio.getArrayOfWritePointers(),2,count);
+            slice.clear();
             midi.clear();
-            singer->processBlock(audio, midi);
-            if (!writer->writeFromAudioSampleBuffer(audio, 0, int(std::min<juce::int64>(block, samples-offset)))) return 13;
+            singer->processBlock(slice, midi);
+            if (!writer->writeFromAudioSampleBuffer(slice,0,count)) return 13;
+            offset += count;
         }
         writer.reset();
         return temp.overwriteTargetFileWithTemporary() ? 0 : 13;
