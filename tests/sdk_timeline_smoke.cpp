@@ -288,11 +288,13 @@ static void awaitDialogReport(juce::Component::SafePointer<juce::AlertWindow> di
     next(text->getText().contains(expected));
 }
 
-static void awaitModalButton(juce::String name, int retries, std::function<void(juce::AlertWindow*)> ready) {
+static void awaitModalButton(juce::String name, int retries, std::function<void(juce::AlertWindow*)> ready,
+                             juce::String title = {}) {
     auto* dialog = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
-    if (dialog && dialog->getButton(name) && dialog->getButton(name)->isEnabled()) { ready(dialog); return; }
+    if (dialog && (title.isEmpty() || dialog->getName() == title) && dialog->getButton(name)
+        && dialog->getButton(name)->isEnabled()) { ready(dialog); return; }
     if (retries == 0) { ready(nullptr); return; }
-    juce::Timer::callAfterDelay(100, [=] { awaitModalButton(name, retries - 1, ready); });
+    juce::Timer::callAfterDelay(100, [=] { awaitModalButton(name, retries - 1, ready, title); });
 }
 
 static void chooseCandidateParameter(juce::AlertWindow* job, int index, std::function<void(int)> finished) {
@@ -488,6 +490,43 @@ void checkSdkProvider(juce::Component& studio, const juce::File& root, std::func
 
 void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> finished) {
     auto* overview = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+    if (screenshot == "--session-parts") {
+        auto* open = overview ? overview->getButton(TRANS("Session parts")) : nullptr;
+        if (!open) { finished(82); return; }
+        open->onClick();
+        awaitModalButton(TRANS("Close"), 300, [finished, owner = juce::Component::SafePointer(overview)](juce::AlertWindow* dialog) {
+            auto* visit = dialog ? dialog->getComboBoxComponent("visit") : nullptr;
+            auto* people = dialog ? dialog->getComboBoxComponent("participant") : nullptr;
+            auto* rows = dialog ? dynamic_cast<juce::TextEditor*>(dialog->getCustomComponent(0)) : nullptr;
+            if (!visit || !people || !rows || visit->getSelectedItemIndex() != 1 || people->getNumItems() != 4
+                || !rows->getText().contains("[720, 1200)") || !rows->getText().contains(TRANS("Silent"))) {
+                finished(83); return;
+            }
+            people->setSelectedItemIndex(2, juce::sendNotificationSync);
+            if (people->getText() != "drummer" || !rows->getText().contains("rhythm") || rows->getText().contains("melody")) {
+                finished(84); return;
+            }
+            visit->setSelectedItemIndex(0, juce::sendNotificationSync);
+            if (!rows->getText().contains(TRANS("Fixed")) || !rows->getText().contains(TRANS("Plan default"))) {
+                finished(84); return;
+            }
+            people->setSelectedItemIndex(3, juce::sendNotificationSync);
+            if (!rows->getText().contains(TRANS("No tracks assigned to this participant.")) || rows->getText().contains("rhythm")) {
+                finished(84); return;
+            }
+            dialog->exitModalState(0);
+            auto* audio = owner ? owner->getButton(TRANS("Audio model and comps...")) : nullptr;
+            if (!audio) { finished(85); return; }
+            audio->onClick();
+            awaitModalButton(TRANS("Inspect saved playback"), 300, [finished](juce::AlertWindow* model) {
+                auto* selector = model ? model->getComboBoxComponent("visit") : nullptr;
+                const bool matched = selector && selector->getText() == "repeat / second";
+                if (model) model->exitModalState(0);
+                finished(matched ? 0 : 86);
+            });
+        }, TRANS("Session parts"));
+        return;
+    }
     if (screenshot == "--dsp-fallback") {
         auto* open = overview ? overview->getButton(TRANS("Expression and Portable DSP")) : nullptr;
         if (!open) { finished(80); return; }

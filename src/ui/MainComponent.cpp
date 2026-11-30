@@ -3805,6 +3805,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         dialog->addButton(inspected->interchangeOriginals.empty() ? TRANS("Extract document...") : TRANS("Extract selected item..."), 1);
                     }
                     dialog->addButton(TRANS("Audio model and comps..."), 5);
+                    if (inspected->preparedVisit) dialog->addButton(TRANS("Session parts"), 13);
                     if (std::any_of(inspected->companions.begin(), inspected->companions.end(), [](const auto& doc) {
                             return doc.role == "expression" || doc.role == "dsp";
                         })) dialog->addButton(TRANS("Expression and Portable DSP"), 9);
@@ -3966,6 +3967,11 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                     }), true);
                                 });
                             });
+                        });
+                    } else if (choice == 13) {
+                        withPython(true, [safe, owner, inspected](juce::File runtime) {
+                            if (safe && owner) ostfstudio::showSdkSessionParts(*owner.getComponent(), inspected, runtime,
+                                [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
                         });
                     } else if (choice == 11 || choice == 12) {
                         withPython(true, [safe, owner, inspected, choice](juce::File runtime) {

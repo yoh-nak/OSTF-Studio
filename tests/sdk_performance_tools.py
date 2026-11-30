@@ -68,6 +68,49 @@ with TemporaryDirectory() as temp:
     limits = OstfpLimits(max_archive_bytes=64 << 20, max_expanded_bytes=128 << 20, max_members=1024)
 
     examples = root / "examples/score-interchange"
+    prepared = fixtures / "prepared-route.candidate.ostfp"
+    original = prepared.read_bytes()
+    parts = invoke(prepared, "session-parts")
+    assert parts["participants"] == [{"participantId": "host", "kind": "human", "assignedTrackIds": ["lite.melody"]}]
+    assert (parts["plan"], parts["startVisit"], parts["defaultRealization"]) == ("plan", 1, "fixed")
+    intro, entry = parts["visits"]
+    assert [s["sourceStartTick"] for s in intro["segments"]] == [480, 240]
+    assert [s["performanceStartTick"] for s in intro["segments"]] == [0, 240]
+    assert entry["id"] == "visit" and entry["parts"][0]["realization"] == "open" and entry["parts"][0]["role"] == "support"
+    assert prepared.read_bytes() == original
+    band = examples / "band-rehearsal.ostfp"
+    band_report = invoke(band, "session-parts")
+    assert [v["id"] for v in band_report["visits"]] == ["first", "second"]
+    assert [p["assignedTrackIds"] for p in band_report["participants"]] == [["melody"], ["rhythm"], []]
+    with ZipFile(band) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        score = json.loads(archive.read(manifest["score"]["path"]))
+        assert score.pop("document") == {"id": "band-rehearsal", "revisionId": "r1"}
+        assert score == json.loads((examples / "rest-on-repeat.ostf").read_bytes())
+        members = {name: archive.read(name) for name in archive.namelist()}
+    session = json.loads(members["session.json"])
+
+    def with_roster(name, roster):
+        current = dict(session)
+        if roster is None:
+            del current["participants"]
+        else:
+            current["participants"] = roster
+        snapshot = json.dumps(current).encode()
+        updated_manifest = json.loads(members["manifest.json"])
+        descriptor = next(doc for doc in updated_manifest["documents"] if doc["role"] == "distributedSession")
+        descriptor["sha256"] = sha256(snapshot).hexdigest()
+        updated_members = {**members, "session.json": snapshot, "manifest.json": json.dumps(updated_manifest)}
+        destination = folder / name
+        with ZipFile(destination, "w") as out:
+            for path, data in updated_members.items():
+                out.writestr(path, data)
+        return destination
+
+    assert invoke(with_roster("no-roster.ostfp", None), "session-parts")["participants"] == []
+    invalid = [dict(session["participants"][0], assignedTrackIds=["missing-track"])]
+    invoke(with_roster("unknown-track.ostfp", invalid), "session-parts", error=b"verify the session route")
+    invoke(fixtures / "05-dsp-fallback.ostfp", "session-parts", error=b"verify the session route")
     reference = fixtures / "pcm/reference.wav"
     original_wav = reference.read_bytes()
     digest = sha256(original_wav).hexdigest()

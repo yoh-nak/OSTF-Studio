@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Read each participant's parts in a prepared rehearsal
+
+On `codex/sdk-musical-context`, open the [band rehearsal project](examples/score-interchange/band-rehearsal.ostfp), choose **Session parts**, then compare the drummer's part in `first` and `second`. The second visit begins at performance tick 720 and returns to source tick zero. A listener has an empty assignment. **Audio model and comps** also starts at the saved visit. [Japanese walkthrough](docs/manual/README.md#sdk-session-parts)
+
+The official default branch was reviewed at `ca9c5343f71b25a5087fe7c519109bed59dd5f31`. The latest published SDK remains 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02`. The C++ prepared-route reader gates the command. The Python worker calls `open_project` and `inspect_prepared_session_route` on the same retained bytes. The example uses the notes and plan from `rest-on-repeat.ostf` with document ID `band-rehearsal` and revision `r1`. Its prepared snapshot was authored and attached using the SDK's draft fixture tools and migrated to OSTFP 2.0. The regression test compares the released embedded score with the source example.
+
+Live session history still requires independently authenticated authority. The general baseline SDK history API accepts a trusted positionless 0.7 prepared snapshot and authenticated sender, while the rehearsal view reads a 2.0 package with a saved starting visit. Generation-service resource transport and real-time DSP/Expression processing also remain open.
+
+Windows x64 Release built Studio and its native test host. Reproduce the nine selected CTests with `ctest -C Release --output-on-failure -j 2 -R "^ostf_(sdk_pin|studio_(languages|ostfp_tests|sdk_(writer|overview|performance_tools|session_parts_ui|visit_parts_ui|visit_window_ui)))$"`. The session UI test changes visits and participants, checks the drummer and listener displays, and opens the audio inspector at the saved start. The worker tests cover the official prepared-route fixture, the band example, an omitted roster and an unknown assigned track. macOS validation is outstanding.
+
 ## 2026-11-30 — Compare the WAV stored for a DSP render alternative
 
 On `codex/sdk-musical-context`, open the [official retained-render project](tests/fixtures/sdk/05-dsp-fallback.ostfp) and choose **Expression and Portable DSP**. **Compare stored WAV** compares the WAV bound to the same alternative, device and graph IDs in another OSTFP. **Save stored WAV** extracts the original bytes from the current project. The same commands work on a released 2.0 copy of the 1.4 example. The audio-model overview now shows saved alternatives in both editions. [Japanese walkthrough](docs/manual/README.md#sdk-stored-render)

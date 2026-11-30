@@ -485,6 +485,87 @@ private:
     juce::TextEditor body;
 };
 
+class SessionPartsWindow final : public juce::AlertWindow {
+public:
+    SessionPartsWindow(juce::Component& owner, const SdkScoreInspection& song, juce::var report)
+        : AlertWindow(TRANS("Session parts"), report["session"].toString() + "  /  " + report["plan"].toString(),
+                      juce::MessageBoxIconType::NoIcon, &owner), data(std::move(report)) {
+        juce::StringArray visitNames, participantNames{TRANS("All tracks")};
+        const auto start = int(data["startVisit"]);
+        for (const auto& visit : *data["visits"].getArray()) {
+            auto label = visit["id"].toString();
+            if (visitNames.size() == start) label += "  /  " + TRANS("Starting visit");
+            visitNames.add(label);
+        }
+        for (const auto& person : *data["participants"].getArray())
+            participantNames.add(person["participantId"].toString());
+        for (const auto& track : song.score->tracks)
+            tracks.emplace_back(juce::String(track.id), displayText(track.name.empty() ? track.id : track.name));
+        addComboBox("visit", visitNames, TRANS("Performance plan / visit"));
+        addComboBox("participant", participantNames, TRANS("Participant"));
+        auto* visits = getComboBoxComponent("visit");
+        auto* people = getComboBoxComponent("participant");
+        visits->setSelectedItemIndex(start, juce::dontSendNotification);
+        people->setSelectedItemIndex(0, juce::dontSendNotification);
+        people->setEnabled(participantNames.size() > 1);
+        visits->onChange = people->onChange = [this] { refresh(); };
+        rows.setMultiLine(true);
+        rows.setReadOnly(true);
+        rows.setScrollbarsShown(true);
+        rows.setSize(540, 225);
+        rows.setName(TRANS("Session parts"));
+        addCustomComponent(&rows);
+        addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        refresh();
+    }
+    ~SessionPartsWindow() override { removeCustomComponent(0); }
+private:
+    static juce::String realization(const juce::String& value) {
+        if (value == "fixed") return TRANS("Fixed");
+        if (value == "open") return TRANS("Open performance");
+        if (value == "silent") return TRANS("Silent");
+        return TRANS("Unspecified");
+    }
+    void refresh() {
+        const auto& visit = data["visits"][getComboBoxComponent("visit")->getSelectedItemIndex()];
+        juce::StringArray lines;
+        for (const auto& segment : *visit["segments"].getArray()) {
+            const auto source = juce::int64(segment["sourceStartTick"]);
+            const auto performance = juce::int64(segment["performanceStartTick"]);
+            const auto duration = juce::int64(segment["durationTicks"]);
+            lines.add(TRANS("Source ticks") + "  [" + juce::String(source) + ", " + juce::String(source + duration)
+                      + ")    " + TRANS("Performance ticks") + "  [" + juce::String(performance) + ", "
+                      + juce::String(performance + duration) + ")");
+        }
+        lines.add("");
+        const auto participant = getComboBoxComponent("participant")->getSelectedItemIndex() - 1;
+        std::set<juce::String> assigned;
+        if (participant >= 0)
+            for (const auto& id : *data["participants"][participant]["assignedTrackIds"].getArray())
+                assigned.insert(id.toString());
+        std::map<juce::String, juce::var> parts;
+        for (const auto& part : *visit["parts"].getArray()) parts.emplace(part["trackId"].toString(), part);
+        for (const auto& [id, name] : tracks) {
+            if (participant >= 0 && !assigned.contains(id)) continue;
+            const auto part = parts.find(id);
+            const auto label = id == name ? id : name + "  /  " + id;
+            if (part == parts.end()) {
+                lines.add(label + "    " + realization(data["defaultRealization"].toString()) + "  (" + TRANS("Plan default") + ")");
+            } else {
+                const auto role = part->second["role"].toString();
+                lines.add(label + "    " + realization(part->second["realization"].toString())
+                          + (role.isNotEmpty() ? "    " + TRANS("Role") + "  " + role : juce::String{}));
+            }
+        }
+        if (participant >= 0 && assigned.empty()) lines.add(TRANS("No tracks assigned to this participant."));
+        rows.setText(lines.joinIntoString("\n"), false);
+        rows.setCaretPosition(0);
+    }
+    juce::var data;
+    std::vector<std::pair<juce::String, juce::String>> tracks;
+    juce::TextEditor rows;
+};
+
 class ScoreNoteWindow final : public juce::AlertWindow {
 public:
     ScoreNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
@@ -774,6 +855,27 @@ private:
 };
 }
 
+void showSdkSessionParts(juce::AlertWindow& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                         std::function<void(std::function<void()>)> schedule) {
+    juce::Component::SafePointer<juce::Button> button(owner.getButton(TRANS("Session parts")));
+    if (!button || !button->isEnabled()) return;
+    button->setEnabled(false);
+    schedule([owner = juce::Component::SafePointer(&owner), button, song, python] {
+        juce::var data;
+        const auto status = readSdkSessionParts(*song, python, data);
+        juce::MessageManager::callAsync([owner, button, song, status, data] {
+            if (!owner || !button) return;
+            button->setEnabled(true);
+            if (status.failed()) {
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, TRANS("Session parts"),
+                    status.getErrorMessage(), TRANS("Close"), owner.getComponent());
+                return;
+            }
+            (new SessionPartsWindow(*owner.getComponent(), *song, data))->enterModalState(true, nullptr, true);
+        });
+    });
+}
+
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
     const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool tool, SdkClipSaver saveClip) {
     return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool), std::move(saveClip));
@@ -1058,15 +1160,18 @@ void showSdkAudioReport(juce::AlertWindow& overview, const juce::String& report,
     if (inspected.score) {
         juce::StringArray labels;
         std::vector<std::pair<juce::String, juce::String>> visits;
+        int initialVisit = 0;
         for (const auto& plan : inspected.score->performancePlans)
             for (const auto& visit : plan.visits) {
                 if (plan.id.find('\0') != std::string::npos || visit.id.find('\0') != std::string::npos) continue;
                 visits.emplace_back(juce::String(plan.id), juce::String(visit.id));
+                if (inspected.preparedVisit && inspected.preparedVisit->planId == visits.back().first
+                    && inspected.preparedVisit->visitId == visits.back().second) initialVisit = labels.size();
                 labels.add(visits.back().first + " / " + visits.back().second);
             }
         if (!visits.empty()) {
             dialog->addComboBox("visit", labels, TRANS("Performance plan / visit"));
-            dialog->getComboBoxComponent("visit")->setSelectedItemIndex(0, juce::dontSendNotification);
+            dialog->getComboBoxComponent("visit")->setSelectedItemIndex(initialVisit, juce::dontSendNotification);
             dialog->addTextEditor("visitTick", {}, TRANS("Visit tick (blank for whole visit)"));
             const auto label = TRANS("Inspect saved playback");
             dialog->addButton(label, 2);

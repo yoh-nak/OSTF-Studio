@@ -309,9 +309,12 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
         std::any_of(manifest.documents.begin(), manifest.documents.end(), [](const auto& doc) { return doc.role == "distributedSession"; })) {
         juce::String anchor;
         try {
-            if (const auto route = ostf::inspectCandidatePreparedSessionRoute(archive, limits.manifestBytes, limits.memberBytes))
+            if (const auto route = ostf::inspectCandidatePreparedSessionRoute(archive, limits.manifestBytes, limits.memberBytes)) {
+                inspection.preparedVisit = SdkScoreInspection::PreparedVisit{juce::String(route->plan.id),
+                    juce::String(route->plan.visits.at(route->anchorIndex).id)};
                 anchor = TRANS("Performance plan") + "   " + shortLabel(route->plan.id) + "\n" + TRANS("Starting visit")
                     + "   " + shortLabel(route->plan.visits.at(route->anchorIndex).id);
+            }
         } catch (const ostf::ByteError& error) {
             anchor = TRANS("Could not verify the session route.") + "   " + juce::String(error.what());
         }
@@ -877,6 +880,25 @@ static juce::Result readSdkReport(const SdkScoreInspection& inspected, const juc
                                  const juce::Array<juce::File>& inputs = {}) {
     AnalysisWorkspace workspace;
     return runSdkReport(workspace, inspected, python, std::move(request), data, packaged, inputs);
+}
+
+juce::Result readSdkSessionParts(const SdkScoreInspection& inspected, const juce::File& python, juce::var& report) {
+    if (!inspected.preparedVisit) return juce::Result::fail(TRANS("Could not verify the session route."));
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "prepared-session-parts");
+    if (auto status = readSdkReport(inspected, python, std::move(request), report); status.failed()) return status;
+    const auto* visits = report["visits"].getArray();
+    const auto* people = report["participants"].getArray();
+    const int start = report["startVisit"];
+    if (!visits || !people || !report["startVisit"].isInt() || !juce::isPositiveAndBelow(start, visits->size())
+        || report["plan"].toString() != inspected.preparedVisit->planId
+        || visits->getReference(start)["id"].toString() != inspected.preparedVisit->visitId)
+        return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    for (const auto& visit : *visits)
+        if (!visit["segments"].isArray() || !visit["parts"].isArray()) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    for (const auto& person : *people)
+        if (!person["assignedTrackIds"].isArray()) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    return juce::Result::ok();
 }
 
 juce::Result inspectSdkProjectHistory(const SdkScoreInspection& inspected, const juce::File& python, juce::var& report) {

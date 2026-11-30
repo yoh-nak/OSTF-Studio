@@ -14,7 +14,7 @@ If the last chord of the chorus changes, send the pianist and bassist a score th
 
 ![Paper Lantern Replies in Live Session, with the current and upcoming chords above the section and take grid](../images/ostf-studio-live-session.png)
 
-**From exchanging parts to a distributed session.** Today a guitarist can work from your score and send back a recording for you to audition as another take. The official distributed-session profile provides a way to describe participants and device roles around a shared score. One future use is a remote synth and a drum machine receiving the same cue to enter the chorus, each playing its own sounds. Networked live synchronization and simultaneous collaborative editing remain future Studio work.
+**From exchanging parts to a distributed session.** A guitarist can work from your score and send back a recording for you to audition as another take. In the development build, a prepared project can also tell the guitarist which tracks to play on each repeat. One future use is a remote synth and a drum machine receiving the same cue to enter the chorus, each playing its own sounds. Networked live synchronization and simultaneous collaborative editing remain future Studio work. [Find your part in a shared rehearsal](#sdk-session-parts)
 
 ### Give an improviser musical instructions
 
@@ -76,6 +76,16 @@ Under **Changed project files**, the sample lists `expression.json` (point value
 4. Choose **Save compared project as...** after SDK verification. Compare again if you save further edits before writing the copy. Competing titles, changes to node order or point timing, and other unsupported same-document conflicts need manual reconciliation. The source archives contain the generation history.
 
 To stop a running job, select **Request cancellation** and click its button. A `requested` acknowledgement can arrive while the job is still running. Refresh its status to see the eventual outcome.
+
+<a id="sdk-session-parts"></a>
+
+### Find your part in a shared rehearsal (development build)
+
+1. Open the [band rehearsal project](../../examples/score-interchange/band-rehearsal.ostfp) with **File → Open**. In the overview choose **Session parts**. If prompted, select Python 3.11 or later. The project starts the rehearsal at `second`, the return to the opening phrase.
+2. Select `drummer` under **Participant**. During `second`, the Rhythm track is **Silent**. Change the visit to `first` to see **Fixed (Plan default)**. The source and performance tick ranges show where the music comes from and when it occurs in the performance. The end tick is exclusive.
+3. Select `bandleader` to see the Melody track, or `listener` to see a participant with no assigned tracks. **All tracks** restores the full arrangement. In the overview, **Audio model and comps…** starts its playback inspection at the same saved visit.
+
+This page reads a prepared session snapshot embedded in an OSTFP 2.0 project. Participant names and assignments describe the saved rehearsal. Live attendance and accepted changes require an authenticated session service.
 
 <a name="sdk-visit-window"></a>
 

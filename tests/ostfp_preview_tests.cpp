@@ -1684,6 +1684,7 @@ int main(int argc, char** argv) {
             juce::var report;
             auto status = juce::Result::fail("Invalid arguments");
             if (action == "catalog" && argc == 5) status = sdkPerformanceCatalog(project, python, report);
+            if (action == "session-parts" && argc == 5) status = readSdkSessionParts(project, python, report);
             if (action == "claims" && argc == 5) status = sdkPerformanceCatalog(project, python, report, true);
             if (action == "audio-model" && argc == 5) {
                 juce::String model;

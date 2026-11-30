@@ -58,5 +58,6 @@ secrets.json
 !examples/demo-songs/*.ostfp
 !examples/score-interchange/job-saved-edits.ostfp
 !examples/score-interchange/external-reference.ostfp
+!examples/score-interchange/band-rehearsal.ostfp
 *.zip
 !third_party/ostf-sdk/writer-sdk.zip

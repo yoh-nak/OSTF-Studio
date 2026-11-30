@@ -5,6 +5,8 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace ostfstudio {
+void showSdkSessionParts(juce::AlertWindow& owner, std::shared_ptr<const SdkScoreInspection>, juce::File python,
+                         std::function<void(std::function<void()>)> schedule);
 void showSdkDurationWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection>, juce::File python,
                            std::function<void(std::function<void()>)> schedule);
 void showSdkNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection>, juce::File python,

@@ -24,6 +24,8 @@ struct SdkScoreInspection {
     std::shared_ptr<const ostf::OstfpStoredZipInspection> package;
     bool scoreUsesPackageAssets = false;
     bool hasExternalAssets = false;
+    struct PreparedVisit { juce::String planId, visitId; };
+    std::optional<PreparedVisit> preparedVisit;
     juce::var harmonyContext, takeGroups;
     juce::String subtitle;
     juce::StringArray liteSongFields;
@@ -40,6 +42,7 @@ juce::Result saveSdkCompanionCopy(const juce::File& destination, const juce::Fil
     const SdkScoreInspection&, const juce::File& python, const juce::String& path);
 juce::String sdkEffectiveScale(const ostf::OstfScoreOverview&, std::uint64_t tick);
 juce::Result inspectSdkMidiTakes(const SdkScoreInspection&, const juce::File& python, juce::String& report);
+juce::Result readSdkSessionParts(const SdkScoreInspection&, const juce::File& python, juce::var& report);
 juce::Result inspectSdkAudioModel(const SdkScoreInspection&, const juce::File& python, juce::String& report,
                                  juce::Array<juce::var>* groups = nullptr);
 juce::Result inspectSdkAudioComp(const SdkScoreInspection&, const juce::File& python,

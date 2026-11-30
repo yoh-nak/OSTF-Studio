@@ -46,6 +46,24 @@ def read_fallback_wave(project, identifier):
     raise ValueError("SDK.UNRESOLVED_RESOURCE: no verified WAV binding for this render alternative.")
 
 
+def prepared_session_parts(project):
+    from ostf_sdk import inspect_ostfp_host_inventory
+
+    prepared = project.inspect_prepared_session_route()
+    if prepared is None:
+        raise ValueError("The project has no verified prepared session route.")
+    documents = inspect_ostfp_host_inventory(project)["documents"]
+    member = next(doc for doc in documents if doc["role"] == "distributedSession"
+                  and doc["family"] == "OSTF-Prepared-Distributed-Session")
+    snapshot = json.loads(project.read_member(member["path"]).copy_bytes())
+    route = prepared["route"]
+    visits = [{"id": step["visitId"], "segments": step["segments"], "parts": parts}
+              for step, parts in zip(route["visitSegments"], route["visitParts"], strict=True)]
+    return {"session": snapshot["sessionId"], "participants": snapshot.get("participants", []),
+            "plan": prepared["planId"], "startVisit": prepared["anchorIndex"],
+            "defaultRealization": route["defaultRealization"], "visits": visits}
+
+
 def performance_catalog(project, equality_only=False):
     from ostf_sdk import inspect_ostfp_host_inventory
 
@@ -273,6 +291,8 @@ def performance_operation(folder, project, request, limits, candidate):
     operation = request["operation"]
     if operation in ("performance-catalog", "equality-catalog"):
         report = performance_catalog(project, operation == "equality-catalog")
+    elif operation == "prepared-session-parts":
+        report = prepared_session_parts(project)
     elif operation == "extract-dsp-fallback":
         _, wave = read_fallback_wave(project, request["id"])
         (folder / "output").write_bytes(wave.copy_bytes())
@@ -1505,7 +1525,7 @@ def main():
         raise ValueError("Unsupported score version")
     if request.get("operation") in ("performance-catalog", "sample-expression", "render-serial-dsp",
                                      "equality-catalog", "interpret-velocity", "verify-equality", "pcm-evidence", "check-external-asset",
-                                     "extract-dsp-fallback", "compare-dsp-fallback"):
+                                     "extract-dsp-fallback", "compare-dsp-fallback", "prepared-session-parts"):
         if not packaged:
             raise ValueError("Open an OSTFP project.")
         performance_operation(folder, open_review_source(original.copy_bytes(), limits, True, candidate), request, limits, candidate)
