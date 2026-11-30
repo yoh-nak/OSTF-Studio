@@ -271,6 +271,59 @@ static void checkDurationResult(juce::Component::SafePointer<juce::AlertWindow> 
     } else { dialog->exitModalState(0); finished(0); }
 }
 
+static void awaitDialogReport(juce::Component::SafePointer<juce::AlertWindow> dialog, int field, juce::String action,
+                                juce::String expected, int retries, std::function<void(bool)> next) {
+    auto* button = dialog ? dialog->getButton(action) : nullptr;
+    auto* text = dialog ? dynamic_cast<juce::TextEditor*>(dialog->getCustomComponent(field)) : nullptr;
+    if (!text || !button || retries == 0) { next(false); return; }
+    if (!button->isEnabled()) {
+        juce::Timer::callAfterDelay(100, [=] { awaitDialogReport(dialog, field, action, expected, retries - 1, next); });
+        return;
+    }
+    if (!text->getText().contains(expected)) std::cerr << "Query result: " << text->getText() << "\n";
+    next(text->getText().contains(expected));
+}
+
+void checkSdkProvider(juce::Component& studio, const juce::File& root, std::function<void(int)> finished) {
+    for (auto* child : studio.getChildren())
+        if (auto* menu = dynamic_cast<juce::MenuBarComponent*>(child)) {
+            auto file = menu->getModel()->getMenuForIndex(0, {});
+            for (juce::PopupMenu::MenuItemIterator it(file); it.next();)
+                if (it.getItem().text == TRANS("Generation providers...")) {
+                    menu->getModel()->menuItemSelected(it.getItem().itemID, 0);
+                    break;
+                }
+        }
+    auto* window = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+    const auto select = [](juce::AlertWindow* owner, int index, juce::File path) {
+        auto* field = owner ? dynamic_cast<juce::FilenameComponent*>(owner->getCustomComponent(index)) : nullptr;
+        if (field) field->setCurrentFile(path, true, juce::sendNotificationSync);
+        return field != nullptr;
+    };
+    const auto ex = root.getChildFile("examples/score-interchange");
+    if (!select(window, 0, ex.getChildFile("discovery-request.json"))
+        || !select(window, 1, ex.getChildFile("discovery-reply.json")) || !window->getButton(TRANS("Inspect files"))) {
+        finished(44); return;
+    }
+    window->getButton(TRANS("Inspect files"))->onClick();
+    awaitDialogReport(window, 2, TRANS("Inspect files"), "structured-transform-offer", 450, [=](bool ok) {
+        if (!ok || !window->getButton(TRANS("Check a saved Submit"))->isEnabled()) { finished(45); return; }
+        window->getButton(TRANS("Check a saved Submit"))->onClick();
+        auto* compare = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+        const auto fixture = root.getChildFile("tests/fixtures/sdk");
+        if (!select(compare, 0, fixture.getChildFile("10-generative-portable-project.ostfp"))
+            || !select(compare, 1, fixture.getChildFile("11-generation-submit.json"))
+            || !compare->getTextEditor("member") || !compare->getButton(TRANS("Check offer"))) { finished(46); return; }
+        compare->getTextEditor("member")->setText("resources/request.json");
+        compare->getButton(TRANS("Check offer"))->onClick();
+        awaitDialogReport(compare, 2, TRANS("Check offer"), "/prompt/language", 450, [=](bool verified) {
+            compare->exitModalState(0);
+            window->exitModalState(0);
+            finished(verified ? 0 : 47);
+        });
+    });
+}
+
 void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> finished) {
     auto* overview = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
     if (screenshot.endsWith(".offer.json")) {
@@ -287,10 +340,30 @@ void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> f
         checkDurationResult(dialog, 0, 450, std::move(finished));
         return;
     }
-    const bool expectCore = screenshot == "--core-note-window";
+    const bool visits = screenshot == "--visit-note-window";
+    const bool expectCore = visits || screenshot == "--core-note-window";
     auto* search = overview ? overview->getButton(expectCore ? TRANS("Find Core notes") : TRANS("Find Lite notes")) : nullptr;
     if (!search) { finished(expectCore ? 36 : checkCoreTimeline(screenshot)); return; }
     search->onClick();
     auto* dialog = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+    if (visits) {
+        awaitDialogReport(dialog, 0, TRANS("Find notes"), "second-out-note", 450, [=](bool ready) {
+            auto* axis = ready ? dialog->getComboBoxComponent("axis") : nullptr;
+            if (!axis || axis->getNumItems() != 2) { finished(48); return; }
+            axis->setSelectedItemIndex(1, juce::sendNotificationSync);
+            if (!axis->getText().contains("repeat") || dialog->getComboBoxComponent("track")->isEnabled()) { finished(49); return; }
+            dialog->getTextEditor("end")->setText("1200");
+            dialog->getButton(TRANS("Find notes"))->onClick();
+            auto* rows = dynamic_cast<juce::TextEditor*>(dialog->getCustomComponent(0));
+            awaitDialogReport(dialog, 0, TRANS("Find notes"), "second  960 - 1200", 450, [=](bool ok) {
+                const bool matched = ok && rows->getText().contains("first  240 - 720") && rows->getText().contains("first-out-note");
+                axis->setSelectedItemIndex(0, juce::sendNotificationSync);
+                const bool cleared = rows->getText().isEmpty() && dialog->getComboBoxComponent("track")->isEnabled();
+                dialog->exitModalState(0);
+                finished(matched && cleared ? 0 : 51);
+            });
+        });
+        return;
+    }
     checkWindowSearch(dialog, false, 450, std::move(finished));
 }

@@ -37,6 +37,10 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
+Open [Repeated chorus](examples/score-interchange/repeated-chorus.ostf) and choose **Find Core notes → Performance ticks / repeat**. The same written passage plays G on the first pass and C on the second. [Find the notes in each pass](docs/manual/en.md#sdk-visit-window)
+
+Use **File → Generation providers** to see which operations and output modes a provider offers. You can query a compatible endpoint, inspect a saved exchange offline, or check whether the advertised offer covers a saved generation request. [Try the sample exchange](docs/manual/en.md#sdk-providers)
+
 Check whether a phrase fits a generation provider's time limit before sending it. The two-tempo example contains a 960-tick selection that lasts exactly 0.72 seconds. [Compare a score, visit or audio interval](docs/manual/en.md#sdk-duration)
 
 Open [Two takes, one chorus](examples/score-interchange/two-takes-one-chorus.ostf) and choose **Find Core notes**. Search ticks 360 to 600 to see where the adopted melody overlaps the rhythm. You can also recover the original MusicXML or MIDI bytes retained inside an OSTFP 1.4 project. [Search a Core score](docs/manual/en.md#sdk-core-window) · [Recover an import](docs/manual/en.md#sdk-import-original)

@@ -1,7 +1,32 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "34e9873cfacbd09ce21e701a5977a63fda7b70a5",
+  "revision": "ba2fb6a40e5d014315d120339cacc936dbb253b9",
   "files": [
+    {
+      "upstream": "examples/sdk/visit-note-window/repeat.ostf",
+      "path": "examples/score-interchange/repeated-chorus.ostf",
+      "sha256": "2bd281d6045519887a2068571f6eaa84514b32792984113282b78f26efee41d2"
+    },
+    {
+      "upstream": "sdk/fixtures/core-visit-note-window.json",
+      "path": "tests/fixtures/sdk/core-visit-note-window.json",
+      "sha256": "882a8375ef48f4ba4f909b578bdff4a2ba75d4b158f674f0b221835b34886c7c"
+    },
+    {
+      "upstream": "examples/5.4/10-generative-portable-project.ostfp",
+      "path": "tests/fixtures/sdk/10-generative-portable-project.ostfp",
+      "sha256": "314929837f4ab1940016f8d1416d0f1395e8f410bbc7064a97aec007f5781873"
+    },
+    {
+      "upstream": "examples/5.4/13-generation-exchange.json",
+      "path": "tests/fixtures/sdk/13-generation-exchange.json",
+      "sha256": "01c60dba19a40805bc9de453ba35decb2973bd8f6ba7570845b02e0e20066d64"
+    },
+    {
+      "upstream": "examples/5.4/11-generation-submit.json",
+      "path": "tests/fixtures/sdk/11-generation-submit.json",
+      "sha256": "b161da273e4a50cadd226c5b5775217b05628d559e681e9a705cb4ca98a6f066"
+    },
     {
       "upstream": "examples/sdk/decimal-clocks.candidate.ostf",
       "path": "examples/score-interchange/two-tempos.ostf",
@@ -166,7 +191,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "47e5aad5bec6927452942423e4513722d1100b07d367a008322a2df1eacd2b51",
+      "sha256": "b0b5c8e4fe7fb30f17ea32ff42e2e2acc5a6ba06faacaa72de9ffedc33deb659",
       "sources": ["sdk/python/src/ostf_sdk", "LICENSE-CODE", "sdk/cpp/UNICODE-LICENSE"]
     },
     {

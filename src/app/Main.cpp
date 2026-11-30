@@ -227,6 +227,7 @@ int checkStockEffects(const juce::StringArray&);
 int checkStudioInstruments(const juce::StringArray&);
 int checkTrackView(const juce::File&);
 void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> finished);
+void checkSdkProvider(juce::Component& studio, const juce::File& root, std::function<void(int)> finished);
 int checkSdkCopyTools(const juce::StringArray&);
 int checkLiveSession(const juce::File&);
 std::unique_ptr<juce::Timer> startPluginFocusCheck(const juce::File&, std::function<void(int)>);
@@ -315,6 +316,14 @@ public:
             std::unique_ptr<juce::AudioIODeviceType> backend(juce::AudioIODeviceType::createAudioIODeviceType_ASIO());
             setApplicationReturnValue(backend && backend->getTypeName() == "ASIO" ? 0 : 1);
             quit();
+            return;
+        }
+        if (args.size() == 2 && args[0] == "--sdk-provider-smoke") {
+            juce::MessageManager::callAsync([this, root = juce::File(args[1])] {
+                mainWindow_ = createStudioWindow();
+                checkSdkProvider(*mainWindow_->getContentComponent(), root,
+                    [this](int code) { setApplicationReturnValue(code); quit(); });
+            });
             return;
         }
         if (args.size() == 3 && args[0] == "--gm-plugin-smoke") {

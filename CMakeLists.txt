@@ -187,7 +187,7 @@ if (OSTF_STUDIO_BUILD_GUI)
         SOURCES "${ostf_sdk_dir}/tool-proposals.js" "${ostf_sdk_dir}/score-metadata.js")
     juce_add_binary_data(OSTFWriterSdkData HEADER_NAME WriterSdkData.h NAMESPACE WriterSdkData
         SOURCES "${ostf_sdk_dir}/writer-sdk.zip" src/ui/sdk_writer.py)
-    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkClipCopy.cpp src/ui/SdkTimelineView.cpp src/ui/SdkEntryMidi.cpp src/ui/SdkExchangeView.cpp
+    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkClipCopy.cpp src/ui/SdkTimelineView.cpp src/ui/SdkEntryMidi.cpp src/ui/SdkExchangeView.cpp src/ui/SdkProviderView.cpp
         src/ui/SdkPerformanceTools.cpp src/ui/SdkPcmEvidence.cpp src/ui/SdkToolProposals.cpp "${JUCE_MODULES_DIR}/juce_javascript/juce_javascript.cpp"
         ${ostf_sdk_dir}/src/ostfp_deflate_zlib.cpp ${ostf_sdk_dir}/src/ostfp_manifest_json.cpp
         ${ostf_sdk_dir}/src/ostfp_manifest_members.cpp ${ostf_sdk_dir}/src/ostfp_member_identity.cpp
@@ -313,7 +313,11 @@ if (OSTF_STUDIO_BUILD_GUI)
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_core_window COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_core_window.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_visit_window COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_core_window.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>" --visits)
         add_test(NAME ostf_studio_sdk_duration COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_duration.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_provider COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_provider.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_arrangement_copy COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_arrangement_copy.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
@@ -355,7 +359,10 @@ if (OSTF_STUDIO_BUILD_GUI)
             add_test(NAME ostf_studio_sdk_duration_ui COMMAND OSTFStudio --sdk-timeline-smoke
                 "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/two-tempos.ostf"
                 "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/720ms.offer.json")
-            set_tests_properties(ostf_studio_sdk_lite_window_ui ostf_studio_sdk_core_window_ui ostf_studio_sdk_duration_ui PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE
+            add_test(NAME ostf_studio_sdk_provider_ui COMMAND OSTFStudio --sdk-provider-smoke "${CMAKE_SOURCE_DIR}")
+            add_test(NAME ostf_studio_sdk_visit_window_ui COMMAND OSTFStudio --sdk-timeline-smoke
+                "${CMAKE_SOURCE_DIR}/examples/score-interchange/repeated-chorus.ostf" --visit-note-window)
+            set_tests_properties(ostf_studio_sdk_lite_window_ui ostf_studio_sdk_core_window_ui ostf_studio_sdk_duration_ui ostf_studio_sdk_provider_ui ostf_studio_sdk_visit_window_ui PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE
                 ENVIRONMENT "OSTF_SDK_PYTHON=${Python3_EXECUTABLE}")
         endif()
         add_test(NAME ostf_studio_open_sdk_candidate COMMAND OSTFStudio --startup-smoke

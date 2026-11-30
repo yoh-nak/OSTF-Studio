@@ -40,6 +40,28 @@ Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or i
 
 The search reads the saved Core 6.0 score, including the verified score inside an OSTFP 2.0 project. Each result retains its full start and end, track, clip and note IDs. A probability describes a possible hit. The SDK excludes scores that use Clip Choices from this query.
 
+<a name="sdk-providers"></a>
+
+### Check a generation provider's offers (development build)
+
+1. Open **File → Generation providers**. Select Python 3.11 or later if prompted.
+2. Download the [discovery request](../../examples/score-interchange/discovery-request.json) and its [reply](../../examples/score-interchange/discovery-reply.json). Select them in that order and click **Inspect files**. This official example advertises the `transform` operation with `symbolic` output under `structured-transform-offer`. A filtered catalogue covers only the capabilities returned for that query.
+3. Click **Check a saved Submit**. Select the [original parent project](../../tests/fixtures/sdk/10-generative-portable-project.ostfp) and the [Submit message](../../tests/fixtures/sdk/11-generation-submit.json). Enter the request document's path inside the archive, `resources/request.json` for this example. Click **Check offer**. The result is **Unconfirmed** at `/prompt/language` because the offer leaves support for the requested language unspecified.
+4. To query a service, enter its discovery URL and click **Query provider**. Studio posts a fresh discovery message to a compatible JSON-over-HTTPS endpoint. Local providers can also use HTTP on loopback. The project and saved Submit are checked locally.
+
+<a name="sdk-visit-window"></a>
+
+### Find the notes in each pass of a repeated passage (development build)
+
+Open [Repeated chorus](../../examples/score-interchange/repeated-chorus.ostf) with **File → Open** and select **Find Core notes**. Set **Time axis** to **Performance ticks / repeat**, enter `0` and `1200`, and choose **Find notes**.
+
+| Visit | Selected melody | Source ticks | Performance ticks |
+| --- | --- | --- | --- |
+| first | G (MIDI 67) | 240–720 | 240–720 |
+| second | C (MIDI 60) | 240–720 | 960–1200 |
+
+The second visit selects a different take and ends partway through the written note. Both intervals are visible in the result. Switch back to **Source ticks** to filter the saved score by track and clip. Performance searches cover fixed finite Core 6.0 plans without Visit Part overrides or Clip Choices.
+
 <a name="sdk-duration"></a>
 
 **Check a selection against a generation provider's duration limit (development build)**

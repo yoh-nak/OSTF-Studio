@@ -1,0 +1,168 @@
+{
+  "protocol": "OSTF-Generation-Exchange",
+  "protocolVersion": "1.1.0",
+  "messageId": "submit-structured54",
+  "operation": "submit",
+  "payload": {
+    "idempotencyKey": "example-structured54-v1",
+    "request": {
+      "id": "request-structured-transform",
+      "baseContextId": "base-with-expression-and-dsp",
+      "operation": "transform",
+      "outputMode": "symbolic",
+      "scope": {
+        "kind": "selection",
+        "target": {
+          "contextId": "base-with-expression-and-dsp",
+          "jsonPointers": [
+            {
+              "document": "expression",
+              "pointer": ""
+            },
+            {
+              "document": "dsp",
+              "pointer": ""
+            }
+          ]
+        },
+        "readContext": [
+          {
+            "contextId": "base-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "score",
+                "pointer": ""
+              }
+            ]
+          },
+          {
+            "contextId": "base-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "production",
+                "pointer": ""
+              }
+            ]
+          }
+        ],
+        "protected": [
+          {
+            "contextId": "base-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "score",
+                "pointer": ""
+              }
+            ]
+          },
+          {
+            "contextId": "base-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "production",
+                "pointer": ""
+              }
+            ]
+          }
+        ],
+        "description": "Only Expression and DSP documents may change; preserve current Score/Production and all references required by those protected owners."
+      },
+      "prompt": {
+        "text": "Refine the expressive intent and portable graph parameters for a brighter chorus. Return the actual native Expression and DSP data, retaining all required graph identities and protected Score/Production data. Do not report an audio render or measured result.",
+        "language": "en"
+      },
+      "conditioning": [
+        {
+          "id": "condition-score",
+          "kind": "score",
+          "selection": {
+            "contextId": "base-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "score",
+                "pointer": ""
+              }
+            ]
+          }
+        },
+        {
+          "id": "condition-expression",
+          "kind": "expression",
+          "selection": {
+            "contextId": "base-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "expression",
+                "pointer": ""
+              }
+            ]
+          }
+        },
+        {
+          "id": "condition-dsp",
+          "kind": "portable-dsp",
+          "selection": {
+            "contextId": "base-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "dsp",
+                "pointer": ""
+              }
+            ]
+          }
+        }
+      ],
+      "outputRequirements": [
+        {
+          "id": "out-expression",
+          "priority": "required",
+          "kind": "expression",
+          "granularity": "project",
+          "coverage": "complete",
+          "baseSelection": {
+            "contextId": "base-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "expression",
+                "pointer": ""
+              }
+            ]
+          }
+        },
+        {
+          "id": "out-dsp",
+          "priority": "required",
+          "kind": "portable-dsp",
+          "granularity": "project",
+          "coverage": "complete",
+          "baseSelection": {
+            "contextId": "base-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "dsp",
+                "pointer": ""
+              }
+            ]
+          }
+        }
+      ],
+      "editRequirements": [],
+      "constraints": [],
+      "candidateCount": 1,
+      "engineCapabilityId": "unexecuted-authoring-capability",
+      "offerId": "structured-transform-offer",
+      "reproducibility": {
+        "mode": "stored-output"
+      }
+    },
+    "requestBytesBase64": "ewogICJpZCI6ICJyZXF1ZXN0LXN0cnVjdHVyZWQtdHJhbnNmb3JtIiwKICAiYmFzZUNvbnRleHRJZCI6ICJiYXNlLXdpdGgtZXhwcmVzc2lvbi1hbmQtZHNwIiwKICAib3BlcmF0aW9uIjogInRyYW5zZm9ybSIsCiAgIm91dHB1dE1vZGUiOiAic3ltYm9saWMiLAogICJzY29wZSI6IHsKICAgICJraW5kIjogInNlbGVjdGlvbiIsCiAgICAidGFyZ2V0IjogewogICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAianNvblBvaW50ZXJzIjogWwogICAgICAgIHsKICAgICAgICAgICJkb2N1bWVudCI6ICJleHByZXNzaW9uIiwKICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJkb2N1bWVudCI6ICJkc3AiLAogICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgIH0KICAgICAgXQogICAgfSwKICAgICJyZWFkQ29udGV4dCI6IFsKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfSwKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInByb2R1Y3Rpb24iLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICBdLAogICAgInByb3RlY3RlZCI6IFsKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfSwKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInByb2R1Y3Rpb24iLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICBdLAogICAgImRlc2NyaXB0aW9uIjogIk9ubHkgRXhwcmVzc2lvbiBhbmQgRFNQIGRvY3VtZW50cyBtYXkgY2hhbmdlOyBwcmVzZXJ2ZSBjdXJyZW50IFNjb3JlL1Byb2R1Y3Rpb24gYW5kIGFsbCByZWZlcmVuY2VzIHJlcXVpcmVkIGJ5IHRob3NlIHByb3RlY3RlZCBvd25lcnMuIgogIH0sCiAgInByb21wdCI6IHsKICAgICJ0ZXh0IjogIlJlZmluZSB0aGUgZXhwcmVzc2l2ZSBpbnRlbnQgYW5kIHBvcnRhYmxlIGdyYXBoIHBhcmFtZXRlcnMgZm9yIGEgYnJpZ2h0ZXIgY2hvcnVzLiBSZXR1cm4gdGhlIGFjdHVhbCBuYXRpdmUgRXhwcmVzc2lvbiBhbmQgRFNQIGRhdGEsIHJldGFpbmluZyBhbGwgcmVxdWlyZWQgZ3JhcGggaWRlbnRpdGllcyBhbmQgcHJvdGVjdGVkIFNjb3JlL1Byb2R1Y3Rpb24gZGF0YS4gRG8gbm90IHJlcG9ydCBhbiBhdWRpbyByZW5kZXIgb3IgbWVhc3VyZWQgcmVzdWx0LiIsCiAgICAibGFuZ3VhZ2UiOiAiZW4iCiAgfSwKICAiY29uZGl0aW9uaW5nIjogWwogICAgewogICAgICAiaWQiOiAiY29uZGl0aW9uLXNjb3JlIiwKICAgICAgImtpbmQiOiAic2NvcmUiLAogICAgICAic2VsZWN0aW9uIjogewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogImNvbmRpdGlvbi1leHByZXNzaW9uIiwKICAgICAgImtpbmQiOiAiZXhwcmVzc2lvbiIsCiAgICAgICJzZWxlY3Rpb24iOiB7CiAgICAgICAgImNvbnRleHRJZCI6ICJiYXNlLXdpdGgtZXhwcmVzc2lvbi1hbmQtZHNwIiwKICAgICAgICAianNvblBvaW50ZXJzIjogWwogICAgICAgICAgewogICAgICAgICAgICAiZG9jdW1lbnQiOiAiZXhwcmVzc2lvbiIsCiAgICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICAgIH0KICAgICAgICBdCiAgICAgIH0KICAgIH0sCiAgICB7CiAgICAgICJpZCI6ICJjb25kaXRpb24tZHNwIiwKICAgICAgImtpbmQiOiAicG9ydGFibGUtZHNwIiwKICAgICAgInNlbGVjdGlvbiI6IHsKICAgICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAgICJqc29uUG9pbnRlcnMiOiBbCiAgICAgICAgICB7CiAgICAgICAgICAgICJkb2N1bWVudCI6ICJkc3AiLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICB9CiAgXSwKICAib3V0cHV0UmVxdWlyZW1lbnRzIjogWwogICAgewogICAgICAiaWQiOiAib3V0LWV4cHJlc3Npb24iLAogICAgICAicHJpb3JpdHkiOiAicmVxdWlyZWQiLAogICAgICAia2luZCI6ICJleHByZXNzaW9uIiwKICAgICAgImdyYW51bGFyaXR5IjogInByb2plY3QiLAogICAgICAiY292ZXJhZ2UiOiAiY29tcGxldGUiLAogICAgICAiYmFzZVNlbGVjdGlvbiI6IHsKICAgICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAgICJqc29uUG9pbnRlcnMiOiBbCiAgICAgICAgICB7CiAgICAgICAgICAgICJkb2N1bWVudCI6ICJleHByZXNzaW9uIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogIm91dC1kc3AiLAogICAgICAicHJpb3JpdHkiOiAicmVxdWlyZWQiLAogICAgICAia2luZCI6ICJwb3J0YWJsZS1kc3AiLAogICAgICAiZ3JhbnVsYXJpdHkiOiAicHJvamVjdCIsCiAgICAgICJjb3ZlcmFnZSI6ICJjb21wbGV0ZSIsCiAgICAgICJiYXNlU2VsZWN0aW9uIjogewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogImRzcCIsCiAgICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICAgIH0KICAgICAgICBdCiAgICAgIH0KICAgIH0KICBdLAogICJlZGl0UmVxdWlyZW1lbnRzIjogW10sCiAgImNvbnN0cmFpbnRzIjogW10sCiAgImNhbmRpZGF0ZUNvdW50IjogMSwKICAiZW5naW5lQ2FwYWJpbGl0eUlkIjogInVuZXhlY3V0ZWQtYXV0aG9yaW5nLWNhcGFiaWxpdHkiLAogICJvZmZlcklkIjogInN0cnVjdHVyZWQtdHJhbnNmb3JtLW9mZmVyIiwKICAicmVwcm9kdWNpYmlsaXR5IjogewogICAgIm1vZGUiOiAic3RvcmVkLW91dHB1dCIKICB9Cn0K",
+    "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+    "requestByteLength": 3579,
+    "requestProject": {
+      "uri": "10-generative-portable-project.ostfp",
+      "sha256": "314929837f4ab1940016f8d1416d0f1395e8f410bbc7064a97aec007f5781873",
+      "byteLength": 21793,
+      "mediaType": "application/vnd.ostf-project+zip"
+    }
+  }
+}

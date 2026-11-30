@@ -522,10 +522,11 @@ def score_note_window(source, request, byte_limit):
 
     start, end = request["start"], request["end"]
     if any(not isinstance(tick, str) or not re.fullmatch(r"[0-9]{1,16}", tick) for tick in (start, end)):
-        raise SdkError("SDK.INVALID_ARGUMENT", "Enter nonnegative whole source ticks.")
+        raise SdkError("SDK.INVALID_ARGUMENT", "Enter nonnegative whole ticks.")
     declaration = describe_capabilities()
     offer = request["operation"]
-    core = offer == "core-note-window"
+    visit = offer == "core-visit-note-window"
+    core = visit or offer == "core-note-window"
     requirement = {"module": "midi" if core else "lite", "family": "OSTF" if core else "OSTF-Lite",
                    "version": "6.0.0" if core else "1.0.0", "action": "read", "featureIds": ["org.ostf.sdk." + offer + ".v1"]}
     assessment = check_implementation_offer(declaration, len(declaration), offer, {"requirements": [requirement]})
@@ -533,18 +534,25 @@ def score_note_window(source, request, byte_limit):
         finding["code"] not in ("bounded-claim-scope", "feature-semantics-unchecked") for finding in assessment["findings"]
     ):
         raise SdkError("SDK.UNSUPPORTED_FORMAT", "The SDK did not declare the requested note reader.")
-    if core:
+    if visit:
+        from ostf_sdk import read_core_visit_note_window
+        notes = read_core_visit_note_window(source, request["plan"], int(start), int(end), byte_limit, 100000)
+    elif core:
         from ostf_sdk import read_core_note_window
         notes = read_core_note_window(source, int(start), int(end), byte_limit, 100000,
                                       request.get("track") or None, request.get("clip") or None)
     else:
         notes = read_lite_note_window(source, int(start), int(end), byte_limit, 100000)
     rows = []
-    for note in notes[:256]:
+    for entry in notes[:256]:
+        note = entry.note if visit else entry
         row = {"id": note.id, "clipId": note.clip_id, "startTick": note.start_tick, "endTick": note.end_tick,
                "pitch": note.pitch, "velocity": note.velocity}
         if core:
             row.update(trackId=note.track_id, soundSlotId=note.sound_slot_id, probability=note.probability)
+        if visit:
+            row.update(visitId=entry.visit_id, performanceStartTick=entry.performance_start_tick,
+                       performanceEndTick=entry.performance_end_tick)
         rows.append(row)
     return {"count": len(notes), "notes": rows}
 
@@ -906,6 +914,76 @@ def project_exchange(folder, original, packaged, limits, options):
     (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
 
 
+def query_generation_provider(endpoint, limit):
+    """Studio's explicit JSON-over-HTTP transport for a discovery-only request."""
+    import http.client
+    import ipaddress
+    from urllib.parse import urlsplit
+
+    url = urlsplit(endpoint)
+    if not url.hostname or url.username is not None or url.password is not None or url.fragment:
+        raise ValueError("Enter a provider endpoint without credentials or a fragment.")
+    if url.scheme == "http":
+        try:
+            local = ipaddress.ip_address(url.hostname).is_loopback
+        except ValueError:
+            local = url.hostname == "localhost"
+        if not local:
+            raise ValueError("Remote generation providers require HTTPS.")
+        connection_type = http.client.HTTPConnection
+    elif url.scheme == "https":
+        connection_type = http.client.HTTPSConnection
+    else:
+        raise ValueError("A provider endpoint must use HTTPS or local HTTP.")
+    query = json.dumps({"protocol": "OSTF-Generation-Exchange", "protocolVersion": "1.1.0",
+                        "messageId": "discovery-" + uuid.uuid4().hex, "operation": "capabilitiesRequest",
+                        "payload": {}}).encode("utf-8")
+    connection = connection_type(url.hostname, url.port, timeout=12)
+    try:
+        path = (url.path or "/") + ("?" + url.query if url.query else "")
+        connection.request("POST", path, body=query, headers={"Content-Type": "application/json",
+                                                            "Accept": "application/json"})
+        response = connection.getresponse()
+        if not 200 <= response.status < 300:
+            raise ValueError(f"Generation provider returned HTTP {response.status}.")
+        reply = response.read(limit + 1)
+        if len(reply) > limit:
+            raise ValueError("SDK.RESOURCE_LIMIT: response exceeds the discovery message limit.")
+        return query, reply
+    finally:
+        connection.close()
+
+
+def inspect_provider(folder, request, limits):
+    from ostf_sdk import inspect_generation_capabilities, inspect_generation_submit_binding, correlate_generation_offer
+
+    limit = 2 << 20
+    if request["operation"] == "compare-provider-offer":
+        pair = (folder / "input").read_bytes()
+        split = request["querySize"]
+        discovery = inspect_generation_capabilities(pair[:split], pair[split:], limit)
+        binding = inspect_generation_submit_binding((folder / "message-1").read_bytes(), limit, limit,
+                                                   (folder / "message-0").read_bytes(), limits, request["member"])
+        result = correlate_generation_offer(discovery, binding)
+        report = {"status": result.status, "capability": result.capability_id, "offer": result.offer_id,
+                  "findings": [{"pointer": f.pointer, "required": f.required, "status": f.status} for f in result.findings]}
+    else:
+        if request["endpoint"]:
+            query, reply = query_generation_provider(request["endpoint"], limit)
+        else:
+            query, reply = ((folder / name).read_bytes() for name in ("message-0", "message-1"))
+        discovery = inspect_generation_capabilities(query, reply, limit)
+        (folder / "query").write_bytes(discovery.original_request.copy_bytes())
+        (folder / "reply").write_bytes(discovery.original_reply.copy_bytes())
+        capabilities = json.loads(discovery.original_reply.copy_bytes())["payload"]["capabilities"]
+        report = {"coverage": discovery.coverage, "capabilities": []}
+        for capability in capabilities:
+            report["capabilities"].append({"id": capability["id"], "offers": [
+                {"id": offer["id"], "operations": offer.get("operations", []), "modes": offer.get("outputModes", [])}
+                for offer in capability["offers"]]})
+    (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+
+
 def main():
     folder = Path(__file__).resolve().parent
     if sys.version_info < (3, 11):
@@ -921,6 +999,9 @@ def main():
                           write_draft_core_scale_additions, write_ostfp_scale_additions)
     request = json.loads((folder / "request.json").read_bytes())
     limits = OstfpLimits(max_archive_bytes=64 << 20, max_members=1024, max_expanded_bytes=128 << 20)
+    if request.get("operation") in ("discover-provider", "compare-provider-offer"):
+        inspect_provider(folder, request, limits)
+        return
     packaged = request["package"]
     budget = limits.max_archive_bytes if packaged else 4 << 20
     original = ByteSequence.capture((folder / "input").read_bytes(), budget)
@@ -938,7 +1019,7 @@ def main():
             return
         project_exchange(folder, original, packaged, limits, request)
         return
-    if request.get("operation") in ("lite-note-window", "core-note-window") and not packaged:
+    if request.get("operation") in ("lite-note-window", "core-note-window", "core-visit-note-window") and not packaged:
         report = score_note_window(original.copy_bytes(), request, budget)
         (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
         return

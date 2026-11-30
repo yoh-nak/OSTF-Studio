@@ -487,6 +487,44 @@ static juce::Result runSdkWorker(const SdkScoreInspection& inspected, const juce
     return runSdkWorker(inspected.scoreBytes, python, request, workspace);
 }
 
+juce::Result discoverSdkProvider(const juce::File& python, const juce::String& endpoint,
+        const juce::Array<juce::File>& savedMessages, SdkProviderCatalogue& result) {
+    if (savedMessages.size() != (endpoint.isEmpty() ? 2 : 0)) return juce::Result::fail("SDK.INVALID_ARGUMENT");
+    auto command = std::make_unique<juce::DynamicObject>();
+    command->setProperty("operation", "discover-provider");
+    command->setProperty("endpoint", endpoint);
+    AnalysisWorkspace workspace;
+    if (auto run = runSdkWorker({}, python, juce::var(command.release()), workspace, savedMessages); run.failed()) return run;
+    SdkProviderCatalogue catalogue;
+    catalogue.report = juce::JSON::parse(workspace.dir.getChildFile("report.json"));
+    if (!catalogue.report["capabilities"].isArray()
+        || !workspace.dir.getChildFile("query").loadFileAsData(catalogue.query)
+        || !workspace.dir.getChildFile("reply").loadFileAsData(catalogue.reply))
+        return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    result = std::move(catalogue);
+    return juce::Result::ok();
+}
+
+juce::Result compareSdkProviderOffer(const juce::File& python, const SdkProviderCatalogue& catalogue,
+        const juce::File& project, const juce::File& submit, const juce::String& member, juce::var& result) {
+    if (member.isEmpty() || catalogue.query.isEmpty() || catalogue.reply.isEmpty()) return juce::Result::fail("SDK.INVALID_ARGUMENT");
+    if (catalogue.query.getSize() > 2 * mib || catalogue.reply.getSize() > 2 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    auto pair = catalogue.query;
+    pair.append(catalogue.reply.getData(), catalogue.reply.getSize());
+    auto command = std::make_unique<juce::DynamicObject>();
+    command->setProperty("operation", "compare-provider-offer");
+    command->setProperty("querySize", int(catalogue.query.getSize()));
+    command->setProperty("member", member);
+    AnalysisWorkspace workspace;
+    const auto run = runSdkWorker({static_cast<const std::uint8_t*>(pair.getData()), pair.getSize()},
+        python, juce::var(command.release()), workspace, {project, submit}, 1);
+    if (run.failed()) return run;
+    auto report = juce::JSON::parse(workspace.dir.getChildFile("report.json"));
+    if (!report["findings"].isArray()) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    result = std::move(report);
+    return juce::Result::ok();
+}
+
 juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::MemoryBlock& inventory,
         const juce::File& python, juce::String action, juce::String member, int offset, int length,
         const juce::Array<juce::File>& messages, SdkExchangeFile& result, bool musicalSnapshot,
@@ -628,16 +666,19 @@ juce::Result compareSdkOfferDuration(const SdkScoreInspection& inspected, const 
 }
 
 juce::Result readSdkNoteWindow(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& start,
-                              const juce::String& end, const juce::String& track, const juce::String& clip, juce::var& result) {
+                              const juce::String& end, const juce::String& track, const juce::String& clip, juce::var& result,
+                              const juce::String& performancePlan) {
     result = juce::var();
     const bool lite = !inspected.originalLite.isEmpty();
     if (!lite && !isSdkCandidateScore(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
-    if (lite && (track.isNotEmpty() || clip.isNotEmpty())) return juce::Result::fail("SDK.INVALID_ARGUMENT");
+    if ((lite && performancePlan.isNotEmpty()) || ((lite || performancePlan.isNotEmpty()) && (track.isNotEmpty() || clip.isNotEmpty())))
+        return juce::Result::fail("SDK.INVALID_ARGUMENT");
     const std::span<const std::uint8_t> bytes = lite
         ? std::span(static_cast<const std::uint8_t*>(inspected.originalLite.getData()), inspected.originalLite.getSize())
         : std::span(inspected.scoreBytes);
     auto request = std::make_unique<juce::DynamicObject>();
-    request->setProperty("operation", lite ? "lite-note-window" : "core-note-window");
+    request->setProperty("operation", performancePlan.isNotEmpty() ? "core-visit-note-window" : lite ? "lite-note-window" : "core-note-window");
+    request->setProperty("plan", performancePlan);
     request->setProperty("track", track);
     request->setProperty("clip", clip);
     request->setProperty("package", false);

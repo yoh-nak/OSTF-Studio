@@ -144,6 +144,7 @@ static_assert(std::size(studioModes) == studioVocal - studioArrangement + 1);
 constexpr int historyLimits[]{16, 32, 64, 128}, historyMemoryOptions[]{8, 16, 32, 64}, meterRates[]{6, 12, 24};
 constexpr int historyCountMenu = 600, historyMemoryMenu = 610, meterRateMenu = 620;
 constexpr int chooseSdkPython = 635;
+constexpr int generationProviders = 636;
 juce::File configuredSdkPython(juce::PropertiesFile& settings) {
     const auto configured = settings.getValue("sdkWriterPython", juce::SystemStats::getEnvironmentVariable("OSTF_SDK_PYTHON", {}));
     if (configured.isNotEmpty()) return juce::File::isAbsolutePath(configured) ? juce::File(configured) : juce::File{};
@@ -1573,6 +1574,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
         case 0: {
             menu.addItem(createProject, TRANS("New project"));
             menu.addItem(openFile, TRANS("Open project..."));
+            menu.addItem(generationProviders, TRANS("Generation providers..."));
             menu.addItem(importDawProject, TRANS("Import DAWproject..."), !recordTrack_);
             juce::PopupMenu demos;
             for (std::size_t i = 0; i < std::size(gallery); ++i)
@@ -1783,6 +1785,21 @@ void MainComponent::menuItemSelected(int item, int) {
     }
     switch (item) {
         case openFile: inspectOSTF(); break;
+        case generationProviders: {
+            const auto safe = juce::Component::SafePointer<MainComponent>(this);
+            const auto open = [safe](juce::File python) {
+                if (safe) ostfstudio::showSdkProviders(*safe.getComponent(), python,
+                    [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
+            };
+            const auto python = configuredSdkPython(*viewPreferences_.getUserSettings());
+            if (python.existsAsFile()) open(python);
+            else selectSdkPython(chooser_, [safe, open](juce::File selected) {
+                if (!safe) return;
+                safe->viewPreferences_.getUserSettings()->setValue("sdkWriterPython", selected.getFullPathName());
+                open(selected);
+            });
+            break;
+        }
         case importDawProject: inspectOSTF(true); break;
         case exportDawProject: saveDocument(SaveFormat::dawproject); break;
         case pasteScaleReturn: pasteScaleChanges(juce::SystemClipboard::getTextFromClipboard()); break;

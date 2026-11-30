@@ -37,6 +37,10 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 ## 開発版で試せること
 
+[繰り返すコーラスの作例](examples/score-interchange/repeated-chorus.ostf)で、**Core楽譜のノートを検索 → 演奏順のティック / repeat** を選ぶと、同じフレーズが1回目はソ、2回目はドになる様子を確認できます。[演奏順にノートを検索する](docs/manual/README.md#sdk-visit-window)
+
+**ファイル → 生成サービス** で、サービスが受け付ける操作や出力形式を確認できます。接続先への問い合わせ、保存済みの応答の閲覧、作成済みの生成依頼と受付条件の照合に対応しました。[公式サンプルで試す](docs/manual/README.md#sdk-providers)
+
 生成サービスに渡したいフレーズが秒数上限に収まるか、手元で確認できます。テンポ変更をまたぐ960ティックがちょうど0.72秒になる例で試せます。[楽譜・演奏区間・音声素材の長さを照合する](docs/manual/README.md#sdk-duration)
 
 [Two takes, one chorus](examples/score-interchange/two-takes-one-chorus.ostf) の楽譜概要で **Core楽譜のノートを検索** を選び、360～600ティックを調べると、採用したテイクとリズムの音がどこで重なるか確認できます。OSTFP 1.4に保存した取り込み元の原本も、楽譜概要から回収できます。[Core楽譜の検索](docs/manual/README.md#sdk-core-window) · [原本の取り出し](docs/manual/README.md#sdk-import-original)

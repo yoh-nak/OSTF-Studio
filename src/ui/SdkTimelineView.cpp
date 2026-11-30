@@ -1,6 +1,7 @@
 #include "ui/SdkTimelineView.h"
 #include "ui/SdkProjectHistory.h"
 #include "ostf/ostfp_manifest_json.hpp"
+#include <algorithm>
 #include <map>
 #include <set>
 #include <tuple>
@@ -489,11 +490,22 @@ public:
     ScoreNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
                    std::function<void(std::function<void()>)> schedule)
         : AlertWindow(song->originalLite.isEmpty() ? TRANS("Find Core notes") : TRANS("Find Lite notes"),
-                      song->originalLite.isEmpty() ? TRANS("Search the saved score and active comps in source ticks.")
+                      song->originalLite.isEmpty() ? TRANS("Search the saved score or the notes in a fixed performance plan.")
                           + "  PPQ " + juce::String(song->score->ppq)
                           : TRANS("Search the saved melody in source ticks (960 per quarter note)."),
                       juce::MessageBoxIconType::NoIcon, &owner) {
         if (song->originalLite.isEmpty()) {
+            juce::StringArray axes{TRANS("Source ticks")};
+            for (const auto& plan : song->score->performancePlans) {
+                if (plan.defaultRealization != "fixed" || plan.visits.empty() ||
+                    std::any_of(plan.visits.begin(), plan.visits.end(), [](const auto& visit) { return !visit.parts.empty(); })) continue;
+                planIds.add(juce::String(plan.id));
+                axes.add(TRANS("Performance ticks") + "  /  " + displayText(plan.id));
+            }
+            if (!planIds.isEmpty()) {
+                addComboBox("axis", axes, TRANS("Time axis"));
+                getComboBoxComponent("axis")->setSelectedItemIndex(0, juce::dontSendNotification);
+            }
             juce::StringArray labels{TRANS("All tracks")};
             for (const auto& track : song->score->tracks)
                 labels.add(displayText(track.name.empty() ? track.id : track.name) + "  /  " + displayText(track.id));
@@ -502,6 +514,7 @@ public:
             auto* tracks = getComboBoxComponent("track");
             tracks->setSelectedItemIndex(0, juce::dontSendNotification);
             tracks->onChange = [this, song, tracks] {
+                clearResult();
                 auto* clips = getComboBoxComponent("clip");
                 clips->clear(juce::dontSendNotification);
                 clips->addItem(TRANS("All clips"), 1);
@@ -513,10 +526,22 @@ public:
                 clips->setEnabled(clips->getNumItems() > 1);
             };
             tracks->onChange();
+            getComboBoxComponent("clip")->onChange = [this] { clearResult(); };
+            if (auto* axis = getComboBoxComponent("axis"))
+                axis->onChange = [this, axis, tracks] {
+                    clearResult();
+                    const bool source = axis->getSelectedItemIndex() == 0;
+                    tracks->setEnabled(source);
+                    auto* clips = getComboBoxComponent("clip");
+                    clips->setEnabled(source && clips->getNumItems() > 1);
+                };
         }
         addTextEditor("start", "0", TRANS("From tick (inclusive)"));
         addTextEditor("end", juce::String(juce::int64(song->score->ppq) * 4), TRANS("To tick (exclusive)"));
-        for (auto* key : {"start", "end"}) getTextEditor(key)->setInputRestrictions(16, "0123456789");
+        for (auto* key : {"start", "end"}) {
+            getTextEditor(key)->setInputRestrictions(16, "0123456789");
+            getTextEditor(key)->onTextChange = [this] { clearResult(); };
+        }
         rows.setSize(520, 230);
         rows.setMultiLine(true);
         rows.setReadOnly(true);
@@ -527,8 +552,10 @@ public:
         addButton(label, 1, juce::KeyPress(juce::KeyPress::returnKey));
         getButton(label)->onClick = [this, song, python, schedule, label] {
             const auto start = getTextEditorContents("start"), end = getTextEditorContents("end");
-            juce::String trackId, clipId;
-            if (auto* tracks = getComboBoxComponent("track")) {
+            juce::String trackId, clipId, plan;
+            if (auto* axis = getComboBoxComponent("axis"); axis && axis->getSelectedItemIndex() > 0)
+                plan = planIds[axis->getSelectedItemIndex() - 1];
+            if (auto* tracks = getComboBoxComponent("track"); tracks && plan.isEmpty()) {
                 const auto index = tracks->getSelectedItemIndex() - 1;
                 if (juce::isPositiveAndBelow(index, int(song->score->tracks.size()))) {
                     const auto& track = song->score->tracks[size_t(index)];
@@ -538,14 +565,16 @@ public:
                 }
             }
             getButton(label)->setEnabled(false);
+            submitted_ = currentSelection();
             rows.setText(TRANS("Reading notes..."), false);
-            schedule([self = juce::Component::SafePointer(this), song, python, start, end, trackId, clipId, label] {
+            schedule([self = juce::Component::SafePointer(this), song, python, start, end, trackId, clipId, plan, label] {
                 juce::var report;
-                const auto status = readSdkNoteWindow(*song, python, start, end, trackId, clipId, report);
-                juce::MessageManager::callAsync([self, report, status, start, end, trackId, clipId, label] {
+                const auto status = readSdkNoteWindow(*song, python, start, end, trackId, clipId, report, plan);
+                juce::MessageManager::callAsync([self, report, status, start, end, trackId, clipId, plan, label] {
                     if (!self) return;
                     self->getButton(label)->setEnabled(true);
-                    self->rows.setText(status.failed() ? status.getErrorMessage() : describeNotes(report, start, end, trackId, clipId), false);
+                    if (self->submitted_ != self->currentSelection()) return;
+                    self->rows.setText(status.failed() ? status.getErrorMessage() : describeNotes(report, start, end, trackId, clipId, plan), false);
                     self->rows.setCaretPosition(0);
                 });
             });
@@ -554,11 +583,26 @@ public:
     }
     ~ScoreNoteWindow() override { removeCustomComponent(0); }
 private:
+    using Selection = std::tuple<juce::String, juce::String, int, int, int>;
+    Selection currentSelection() {
+        const auto selected = [this](const char* name) {
+            auto* box = getComboBoxComponent(name);
+            return box ? box->getSelectedId() : 0;
+        };
+        return {getTextEditorContents("start"), getTextEditorContents("end"), selected("axis"), selected("track"), selected("clip")};
+    }
+    void clearResult() {
+        if (submitted_ && *submitted_ != currentSelection()) {
+            submitted_.reset();
+            rows.clear();
+        }
+    }
     static juce::String describeNotes(const juce::var& report, const juce::String& start, const juce::String& end,
-                                      const juce::String& track, const juce::String& clip) {
+                                      const juce::String& track, const juce::String& clip, const juce::String& plan) {
         const auto& notes = *report["notes"].getArray();
         juce::StringArray lines{TRANS("Matching notes") + "  " + report["count"].toString() + "    [" + start + ", " + end + ")"};
         if (track.isNotEmpty()) lines.getReference(0) += "    " + track + (clip.isEmpty() ? juce::String{} : " / " + clip);
+        if (plan.isNotEmpty()) lines.getReference(0) += "    " + TRANS("Performance ticks") + " / " + plan;
         if (int(report["count"]) > notes.size()) lines.add(TRANS("Showing the first 256 matches. Narrow the range to see more."));
         for (const auto& note : notes) {
             const auto target = note["pitch"].isVoid() ? note["soundSlotId"].toString()
@@ -567,14 +611,19 @@ private:
             if (note.hasProperty("trackId")) owner = note["trackId"].toString() + " / " + owner;
             const auto probability = note.hasProperty("probability") ? "    " + TRANS("Probability") + " "
                 + juce::String::formatted("%.6g%%", 100.0 * double(note["probability"])) : juce::String{};
-            lines.add(target + "    " + note["startTick"].toString() + " - "
-                    + note["endTick"].toString() + "    " + TRANS("Velocity") + " "
+            auto timing = note["startTick"].toString() + " - " + note["endTick"].toString();
+            if (plan.isNotEmpty())
+                timing = note["visitId"].toString() + "  " + note["performanceStartTick"].toString() + " - "
+                    + note["performanceEndTick"].toString() + "    (" + TRANS("Source ticks") + " " + timing + ")";
+            lines.add(target + "    " + timing + "    " + TRANS("Velocity") + " "
                     + (note["velocity"].isVoid() ? TRANS("Unspecified") : note["velocity"].toString())
                     + probability + "    " + owner);
         }
         return lines.joinIntoString("\n");
     }
     juce::TextEditor rows;
+    juce::StringArray planIds;
+    std::optional<Selection> submitted_;
 };
 
 class DurationWindow final : public juce::AlertWindow, private juce::FilenameComponentListener {

@@ -8,6 +8,10 @@ The supported product builds share source for Windows x64 and macOS arm64. Each 
 
 ## SDK integration
 
+The Core note search also offers the performance clock when the score contains a fixed finite plan without Visit Part overrides. The SDK 0.4.0 reader resolves saved and per-visit comps, continuous joins and hard cuts from the verified Core bytes. Studio displays each occurrence's visit, original gate, and performance gate. The reader works with standalone scores and scores already verified inside OSTFP 2.0. [Repeat example](manual/en.md#sdk-visit-window)
+
+The File menu's generation provider reader uses the public SDK's `inspect_generation_capabilities` to bind a reply to its original request. Studio retains both byte sequences for the lifetime of the dialog. For an existing submission it verifies the chosen parent archive, request member and frozen Submit with `inspect_generation_submit_binding`, then calls `correlate_generation_offer`. The file worker owns the optional HTTP transport. It sends a fresh discovery envelope, bounds reply size and checks the TLS certificate on remote connections. Service authentication and job execution remain future work. [Provider workflow and fixtures](manual/en.md#sdk-providers)
+
 The score overview's duration check uses the selected provider Offer's original JSON bytes. For score or finite-visit ticks it passes the verified score bytes to the SDK. For source frames it passes the captured OSTFP 2.0 archive and selected Production resource ID so the SDK can verify the PCM binding and sample rate. The calculation runs on the file worker and does not submit a generation job. [Clocks and supported inputs](manual/en.md#sdk-duration)
 
 Core 6.0 note search passes the captured score bytes, source-tick interval and optional track/clip IDs to `read_core_note_window` after checking its named capability offer. OSTFP 2.0 uses its verified embedded score. The SDK resolves enabled notes and the saved comp, preserving full gates, sound slots and probabilities. A range is evaluated at the score's own PPQ. The results are read-only and run on the existing score worker.

@@ -102,6 +102,7 @@ juce::Result compareSdkOfferDuration(const SdkScoreInspection&, const juce::File
     const juce::File& offer, const SdkDurationTarget&, const juce::String& start, const juce::String& end,
     bool& withinLimit);
 juce::Result readSdkNoteWindow(const SdkScoreInspection&, const juce::File& python, const juce::String& start,
-                              const juce::String& end, const juce::String& track, const juce::String& clip, juce::var& result);
+                              const juce::String& end, const juce::String& track, const juce::String& clip, juce::var& result,
+                              const juce::String& performancePlan = {});
 juce::String sdkFramePosition(const ostf::OstfScoreOverview&, std::uint64_t tick, std::uint32_t sampleRate);
 }

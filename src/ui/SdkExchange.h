@@ -3,6 +3,14 @@
 
 namespace ostfstudio {
 struct SdkScoreInspection;
+struct SdkProviderCatalogue {
+    juce::MemoryBlock query, reply;
+    juce::var report;
+};
+juce::Result discoverSdkProvider(const juce::File& python, const juce::String& endpoint,
+    const juce::Array<juce::File>& savedMessages, SdkProviderCatalogue&);
+juce::Result compareSdkProviderOffer(const juce::File& python, const SdkProviderCatalogue&,
+    const juce::File& project, const juce::File& submit, const juce::String& member, juce::var& result);
 struct SdkExchangeFile {
     juce::MemoryBlock bytes;
     juce::var report;

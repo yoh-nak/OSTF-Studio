@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — SDK 0.4 performance-note search and generation provider offers
+
+On `codex/sdk-musical-context`, open [Repeated chorus](examples/score-interchange/repeated-chorus.ostf), select **Find Core notes → Performance ticks / repeat**, and search ticks 0–1200. Both visits contain a melody written at tick 240. The first uses MIDI 67 at performance ticks 240–720. The second uses MIDI 60 at 960–1200, where the visit cuts off the gate. The public reader resolves visit-specific comps and carries the original score gate. The bundled SDK and the 27-case fixture are pinned to official commit `ba2fb6a40e5d014315d120339cacc936dbb253b9`. [Visit search](docs/manual/en.md#sdk-visit-window)
+
+**File → Generation providers** can query a user-specified JSON POST endpoint or read saved request and reply files. It uses the SDK to identify the matching catalogue. **Check a saved Submit** corroborates its offer against an independently supplied OSTFP and the exact embedded request. In the documented example the outcome is **Unconfirmed** at `/prompt/language`. Only capability discovery uses the network. Job submission, service authentication, incoming job-state and candidate tracking still need a Studio workflow. Distributed Session history verification still needs a trusted starting snapshot and authenticated authority. The SDK's fixed visit reader excludes per-part overrides and Clip Choices. [Provider fixtures and controls](docs/manual/en.md#sdk-providers)
+
+Windows x64 Release built the standalone app and native test host. All 18 selected CTests passed across the regression run and the final six UI reruns. The UI checks caught a delayed control notification clearing a valid query result. The fix compares the submitted input values with the current controls. Coverage includes all 27 official visit vectors, packaged and standalone input, 16 provider checks and the four POST bodies sent to a loopback fixture. The SDK check matched 37 upstream files and three generated artifacts, and both JavaScript modules and the Python bundle reproduced. No external generation service, macOS build, installer or physical audio device was tested in this change.
+
 ## 2026-11-30 — Compare a selected interval with a provider's duration limit
 
 Use **File → Open → Check duration limit** on the [two-tempo example](examples/score-interchange/two-tempos.ostf). Select [the 0.72-second Offer](examples/score-interchange/720ms.offer.json), enter 480 and 1440 on the Source Tick axis, then compare. The result fits exactly. Extending the end by one tick exceeds the limit. Changing the axis to the reversed visit shows the performance positions instead. [User guide](docs/manual/en.md#sdk-duration)

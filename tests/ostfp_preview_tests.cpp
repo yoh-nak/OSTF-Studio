@@ -1678,6 +1678,22 @@ int main(int argc, char** argv) {
             return 0;
         } catch (const std::exception& e) { std::cerr << e.what(); return 1; }
     }
+    if (argc >= 4 && std::string_view(argv[1]) == "--sdk-provider") {
+        const juce::File python(argv[2]);
+        juce::Array<juce::File> files;
+        juce::String endpoint;
+        if (argc == 4) endpoint = argv[3];
+        else if (argc == 5 || argc == 8) files = {juce::File(argv[3]), juce::File(argv[4])};
+        else return 2;
+        ostfstudio::SdkProviderCatalogue catalogue;
+        auto status = ostfstudio::discoverSdkProvider(python, endpoint, files, catalogue);
+        juce::var report = catalogue.report;
+        if (status.wasOk() && argc == 8)
+            status = ostfstudio::compareSdkProviderOffer(python, catalogue, juce::File(argv[5]), juce::File(argv[6]), argv[7], report);
+        if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+        std::cout << juce::JSON::toString(report);
+        return 0;
+    }
     const bool localReview = argc >= 9 && std::string_view(argv[1]) == "--sdk-review-exchange";
     if (argc >= 9 && (localReview || std::string_view(argv[1]) == "--sdk-exchange" || std::string_view(argv[1]) == "--sdk-snapshot-exchange")) {
         const juce::File source(argv[2]), python(argv[3]), destination(argv[5]);
@@ -1759,7 +1775,8 @@ int main(int argc, char** argv) {
     const bool scoreCopy = (argc == 6 || argc == 7) && std::string_view(argv[1]) == "--sdk-score-copy";
     const bool liteWindow = argc == 6 && std::string_view(argv[1]) == "--sdk-lite-notes";
     const bool coreWindow = argc >= 6 && argc <= 8 && std::string_view(argv[1]) == "--sdk-core-notes";
-    const bool noteWindow = liteWindow || coreWindow;
+    const bool visitWindow = argc == 7 && std::string_view(argv[1]) == "--sdk-visit-notes";
+    const bool noteWindow = liteWindow || coreWindow || visitWindow;
     const bool durationCheck = argc >= 8 && argc <= 10 && std::string_view(argv[1]) == "--sdk-duration";
     if (scoreCopy || noteWindow || durationCheck || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
         const juce::File source(argv[2]), python(argv[3]);
@@ -1796,7 +1813,7 @@ int main(int argc, char** argv) {
                 juce::var report;
                 if (liteWindow != !doc.originalLite.isEmpty()) { std::cerr << "SDK.UNSUPPORTED_FORMAT"; return 1; }
                 const auto status = ostfstudio::readSdkNoteWindow(doc, python, argv[4], argv[5],
-                    argc >= 7 ? argv[6] : "", argc >= 8 ? argv[7] : "", report);
+                    coreWindow && argc >= 7 ? argv[6] : "", coreWindow && argc >= 8 ? argv[7] : "", report, visitWindow ? argv[6] : "");
                 if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
                 std::cout << juce::JSON::toString(report).toRawUTF8();
                 return 0;

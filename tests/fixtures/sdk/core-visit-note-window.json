@@ -1,0 +1,449 @@
+{
+  "source": "examples/sdk/visit-note-window/repeat.ostf",
+  "rows": [
+    [
+      "first",
+      240,
+      720,
+      "melody",
+      "second-out",
+      "second-out-note",
+      240,
+      720,
+      67,
+      null,
+      null,
+      1
+    ],
+    [
+      "first",
+      360,
+      480,
+      "rhythm",
+      "fill",
+      "pickup",
+      360,
+      480,
+      48,
+      null,
+      85,
+      1
+    ],
+    [
+      "first",
+      480,
+      600,
+      "rhythm",
+      "fill",
+      "hit",
+      480,
+      600,
+      null,
+      "brush",
+      null,
+      0.5
+    ],
+    [
+      "second",
+      960,
+      1200,
+      "melody",
+      "first-out",
+      "first-out-note",
+      240,
+      720,
+      60,
+      null,
+      null,
+      1
+    ],
+    [
+      "second",
+      1080,
+      1200,
+      "rhythm",
+      "fill",
+      "pickup",
+      360,
+      480,
+      48,
+      null,
+      85,
+      1
+    ],
+    [
+      "second",
+      960,
+      1200,
+      "melody",
+      "second-out",
+      "second-out-note",
+      240,
+      720,
+      67,
+      null,
+      null,
+      1
+    ],
+    [
+      "first",
+      240,
+      480,
+      "melody",
+      "second-out",
+      "second-out-note",
+      240,
+      720,
+      67,
+      null,
+      null,
+      1
+    ],
+    [
+      "second",
+      840,
+      1080,
+      "melody",
+      "first-out",
+      "first-out-note",
+      240,
+      720,
+      60,
+      null,
+      null,
+      1
+    ],
+    [
+      "second",
+      960,
+      1080,
+      "rhythm",
+      "fill",
+      "pickup",
+      360,
+      480,
+      48,
+      null,
+      85,
+      1
+    ]
+  ],
+  "cases": [
+    {
+      "name": "ordinal order, continuous join, override and hard cut",
+      "window": [
+        0,
+        1200
+      ],
+      "rows": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "hold crosses left edge",
+      "window": [
+        510,
+        511
+      ],
+      "rows": [
+        0,
+        2
+      ]
+    },
+    {
+      "name": "exclusive note release",
+      "window": [
+        600,
+        601
+      ],
+      "rows": [
+        0
+      ]
+    },
+    {
+      "name": "half-open Visit join",
+      "window": [
+        720,
+        960
+      ],
+      "rows": []
+    },
+    {
+      "name": "one tick at repeated attack",
+      "window": [
+        960,
+        961
+      ],
+      "rows": [
+        3
+      ]
+    },
+    {
+      "name": "empty",
+      "window": [
+        470,
+        470
+      ],
+      "rows": []
+    },
+    {
+      "name": "beyond route",
+      "window": [
+        1200,
+        1800
+      ],
+      "rows": []
+    },
+    {
+      "name": "explicit silent Comp",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "takeGroups/0/visitSelections/0/compId": null
+      },
+      "rows": [
+        0,
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "name": "saved Comp fallback",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "takeGroups/0/visitSelections": []
+      },
+      "rows": [
+        0,
+        1,
+        2,
+        5,
+        4
+      ]
+    },
+    {
+      "name": "source gap cuts and skips tails",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/1/sourceSectionIds": [
+          "a",
+          "c"
+        ]
+      },
+      "rows": [
+        6,
+        1,
+        7,
+        8
+      ]
+    },
+    {
+      "name": "entry inside held note does not synthesize attack",
+      "window": [
+        0,
+        1500
+      ],
+      "patch": {
+        "performancePlans/0/visits/0/sourceRange": {
+          "start": 520,
+          "duration": 120
+        }
+      },
+      "rows": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "unresolved selected Comp",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "takeGroups/0/visitSelections/0/compId": "missing"
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "invalid ordinal outside window",
+      "window": [
+        0,
+        0
+      ],
+      "patch": {
+        "performancePlans/0/visits/0/ordinal": 0
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "unknown plan",
+      "window": [
+        0,
+        1200
+      ],
+      "plan": "other",
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "negative tick",
+      "window": [
+        -1,
+        100
+      ],
+      "error": "SDK.INVALID_ARGUMENT"
+    },
+    {
+      "name": "reversed range",
+      "window": [
+        2,
+        1
+      ],
+      "error": "SDK.INVALID_ARGUMENT"
+    },
+    {
+      "name": "bounded work",
+      "window": [
+        0,
+        1200
+      ],
+      "checks": 1,
+      "error": "SDK.RESOURCE_LIMIT"
+    },
+    {
+      "name": "nonempty Part",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/0/parts": [
+          {
+            "trackId": "melody",
+            "realization": "open"
+          }
+        ]
+      },
+      "error": "SDK.UNSUPPORTED_FORMAT"
+    },
+    {
+      "name": "nonfixed default",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/defaultRealization": "silent"
+      },
+      "error": "SDK.UNSUPPORTED_FORMAT"
+    },
+    {
+      "name": "separate clip choices",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "clipChoices": {}
+      },
+      "error": "SDK.UNSUPPORTED_FORMAT"
+    },
+    {
+      "name": "duplicate Visit",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/0/id": "first"
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "window": [
+        0,
+        0
+      ],
+      "name": "duplicate Note ID",
+      "patch": {
+        "tracks/1/clips/0/notes/2/id": "hit"
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "window": [
+        0,
+        0
+      ],
+      "name": "missing Parts array",
+      "patch": {
+        "performancePlans/0/visits/0/parts": null
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "window": [
+        0,
+        0
+      ],
+      "name": "invalid source extent",
+      "patch": {
+        "performancePlans/0/visits/0/sourceRange": {
+          "start": 959,
+          "duration": 2
+        }
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "window": [
+        0,
+        0
+      ],
+      "name": "overflow of accumulated Performance Tick",
+      "patch": {
+        "takeGroups": [],
+        "timeline/duration": 9007199254740991,
+        "performancePlans/0/visits/0/sourceRange": {
+          "start": 0,
+          "duration": 9007199254740991
+        }
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "binary byte budget",
+      "window": [
+        0,
+        1200
+      ],
+      "bytes": 3,
+      "error": "SDK.RESOURCE_LIMIT"
+    },
+    {
+      "name": "Core 5.4 belongs to a different edition",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "version": "5.4.0"
+      },
+      "error": "SDK.UNSUPPORTED_FORMAT"
+    }
+  ]
+}
