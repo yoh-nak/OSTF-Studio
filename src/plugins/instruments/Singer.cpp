@@ -9,6 +9,7 @@
 
 namespace {
 using namespace ostfstudio::singing;
+constexpr double maxVocalReleaseSeconds = .044;
 
 class SyllableVoice {
   public:
@@ -138,7 +139,7 @@ class SyllableVoice {
                 // Let an established voiced syllable decay into the gap. A short
                 // note or an unvoiced ending keeps the original release time.
                 const bool voicedTail = waveReady && phone.onset != closure && !unvoicedEnglishConsonant && !voicedEnglishStop;
-                const auto seconds = voicedTail ? std::clamp(.12 * noteAge / sr, 1./36., .044) : 1./36.;
+                const auto seconds = voicedTail ? std::clamp(.12 * noteAge / sr, 1./36., maxVocalReleaseSeconds) : 1./36.;
                 releaseLength = std::max(1,juce::roundToInt(sr * seconds));
             }
             const double t = std::min(1., double(++releaseFrames) / releaseLength);
@@ -529,7 +530,7 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return .03; }
+    double getTailLengthSeconds() const override { return maxVocalReleaseSeconds; }
     bool isBusesLayoutSupported(const BusesLayout& l) const override {
         return l.getMainOutputChannelSet() == juce::AudioChannelSet::mono() ||
                l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();

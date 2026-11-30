@@ -244,6 +244,30 @@ int main(int argc, char** argv) {
     }
     if (argc < 2 || argc > 4) return 1;
     {
+        constexpr int rate = 48000, block = 256;
+        std::unique_ptr<juce::AudioProcessor> instance(createPluginFilter());
+        instance->setRateAndBufferSizeDetails(rate, block);
+        instance->prepareToPlay(rate, block);
+        juce::AudioBuffer<float> sound(2, block);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 62, .8f), 0);
+        for (int i = 0; i < 100; ++i) {
+            sound.clear();
+            instance->processBlock(sound, midi);
+            midi.clear();
+        }
+        midi.addEvent(juce::MidiMessage::noteOff(1, 62), 0);
+        int lastAudible = -1;
+        for (int offset = 0; offset < rate / 10; offset += block) {
+            sound.clear();
+            instance->processBlock(sound, midi);
+            midi.clear();
+            for (int i = 0; i < block; ++i)
+                if (std::abs(sound.getSample(0, i)) > 1.f / 32768) lastAudible = offset + i;
+        }
+        if (lastAudible < rate * .03 || lastAudible >= std::ceil(rate * instance->getTailLengthSeconds())) return 124;
+    }
+    {
         const auto score = juce::JSON::parse(juce::String::fromUTF8(R"({"tracks":[{"clips":[{"start":0,"notes":[{"id":"a","start":0,"duration":10},{"id":"b","start":10,"duration":10}]}]}],
             "lyrics":{"units":[{"id":"u","text":"っ"},{"id":"v","text":"し"}],"alignments":[{"unitIds":["u"],"noteIds":["a"]},{"unitIds":["v"],"noteIds":["b"]}]}})"));
         auto second = score["tracks"][0]["clips"][0]["notes"][1];
