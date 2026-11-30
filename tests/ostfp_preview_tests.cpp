@@ -1756,8 +1756,9 @@ int main(int argc, char** argv) {
         return result.wasOk() && juce::File(argv[3]).replaceWithData(output.getData(), output.getDataSize()) ? 0 : 3;
     }
     const bool scoreCopy = (argc == 6 || argc == 7) && std::string_view(argv[1]) == "--sdk-score-copy";
-    if (scoreCopy || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
-        const juce::File source(argv[2]), python(argv[3]), destination(argv[4]);
+    const bool noteWindow = argc == 6 && std::string_view(argv[1]) == "--sdk-lite-notes";
+    if (scoreCopy || noteWindow || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
+        const juce::File source(argv[2]), python(argv[3]);
         try {
             juce::FileInputStream input(source);
             ostfstudio::SdkScoreInspection doc;
@@ -1771,6 +1772,14 @@ int main(int argc, char** argv) {
                 if (!source.loadFileAsData(bytes)) return 1;
                 doc = ostfstudio::inspectSdkScore(bytes);
             }
+            if (noteWindow) {
+                juce::var report;
+                const auto status = ostfstudio::readSdkLiteNoteWindow(doc, python, argv[4], argv[5], report);
+                if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+                std::cout << juce::JSON::toString(report).toRawUTF8();
+                return 0;
+            }
+            const juce::File destination(argv[4]);
             if (scoreCopy) {
                 using Format = ostfstudio::SdkScoreCopyFormat;
                 const auto format = std::string_view(argv[5]) == "5.2.0" ? Format::editable52 : Format::baseline54;

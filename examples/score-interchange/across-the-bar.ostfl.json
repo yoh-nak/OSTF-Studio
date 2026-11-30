@@ -1,0 +1,12 @@
+{
+  "format": "OSTF-Lite", "version": "1.0.0", "title": "Across the bar",
+  "sections": [
+    {"name":"A","bars":1,"notes":[
+      {"at":3.5,"duration":0.5,"pitch":60,"velocity":84},
+      {"at":3,"duration":0.75,"pitch":55}]},
+    {"name":"B","bars":1,"notes":[
+      {"at":0.5,"duration":0.5,"pitch":72},
+      {"at":0,"duration":[1,3],"pitch":67},
+      {"at":0,"duration":1,"pitch":64,"velocity":72}]}
+  ]
+}

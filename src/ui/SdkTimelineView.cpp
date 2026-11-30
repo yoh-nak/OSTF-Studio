@@ -1,4 +1,5 @@
 #include "ui/SdkTimelineView.h"
+#include "ui/SdkLite.h"
 #include "ui/SdkProjectHistory.h"
 #include "ostf/ostfp_manifest_json.hpp"
 #include <map>
@@ -483,6 +484,58 @@ private:
     juce::TextEditor body;
 };
 
+class LiteNoteWindow final : public juce::AlertWindow {
+public:
+    LiteNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                   std::function<void(std::function<void()>)> schedule)
+        : AlertWindow(TRANS("Find Lite notes"), TRANS("Search the saved melody in source ticks (960 per quarter note)."),
+                      juce::MessageBoxIconType::NoIcon, &owner) {
+        addTextEditor("start", "0", TRANS("From tick (inclusive)"));
+        addTextEditor("end", "3840", TRANS("To tick (exclusive)"));
+        for (auto* key : {"start", "end"}) getTextEditor(key)->setInputRestrictions(16, "0123456789");
+        rows.setSize(520, 230);
+        rows.setMultiLine(true);
+        rows.setReadOnly(true);
+        rows.setScrollbarsShown(true);
+        rows.setName(TRANS("Matching notes"));
+        addCustomComponent(&rows);
+        const auto label = TRANS("Find notes");
+        addButton(label, 1, juce::KeyPress(juce::KeyPress::returnKey));
+        getButton(label)->onClick = [this, song, python, schedule, label] {
+            const auto start = getTextEditorContents("start"), end = getTextEditorContents("end");
+            getButton(label)->setEnabled(false);
+            rows.setText(TRANS("Reading notes..."), false);
+            schedule([self = juce::Component::SafePointer(this), song, python, start, end, label] {
+                juce::var report;
+                const auto status = readSdkLiteNoteWindow(*song, python, start, end, report);
+                juce::MessageManager::callAsync([self, report, status, start, end, label] {
+                    if (!self) return;
+                    self->getButton(label)->setEnabled(true);
+                    self->rows.setText(status.failed() ? status.getErrorMessage() : describeNotes(report, start, end), false);
+                    self->rows.setCaretPosition(0);
+                });
+            });
+        };
+        addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    }
+    ~LiteNoteWindow() override { removeCustomComponent(0); }
+private:
+    static juce::String describeNotes(const juce::var& report, const juce::String& start, const juce::String& end) {
+        const auto& notes = *report["notes"].getArray();
+        juce::StringArray lines{TRANS("Matching notes") + "  " + report["count"].toString() + "    [" + start + ", " + end + ")"};
+        if (int(report["count"]) > notes.size()) lines.add(TRANS("Showing the first 256 matches. Narrow the range to see more."));
+        for (const auto& note : notes) {
+            const auto pitch = juce::MidiMessage::getMidiNoteName(int(note["pitch"]), true, true, 4);
+            lines.add(pitch + " (" + note["pitch"].toString() + ")    " + note["startTick"].toString() + " - "
+                    + note["endTick"].toString() + "    " + TRANS("Velocity") + " "
+                    + (note["velocity"].isVoid() ? TRANS("Unspecified") : note["velocity"].toString())
+                    + "    " + note["clipId"].toString() + " / " + note["id"].toString());
+        }
+        return lines.joinIntoString("\n");
+    }
+    juce::TextEditor rows;
+};
+
 class OverviewWindow final : public juce::AlertWindow {
 public:
     OverviewWindow(const juce::String& title, const SdkScoreInspection& inspection, juce::Component& owner,
@@ -547,6 +600,13 @@ private:
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
     const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool tool, SdkClipSaver saveClip) {
     return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool), std::move(saveClip));
+}
+
+void showSdkLiteNotes(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                      std::function<void(std::function<void()>)> schedule) {
+    auto* dialog = new LiteNoteWindow(owner, std::move(song), python, std::move(schedule));
+    dialog->enterModalState(true, nullptr, true);
+    dialog->getButton(TRANS("Find notes"))->onClick();
 }
 
 void showSdkProjectHistory(juce::Component& owner, const juce::Result& status, const juce::var& report, SdkHistorySave save) {

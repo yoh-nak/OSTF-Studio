@@ -494,6 +494,25 @@ def compatible_score_copy(data, candidate, target, relocating):
         pos = comma + 1
 
 
+def lite_note_window(source, start, end, byte_limit):
+    from ostf_sdk import SdkError, check_implementation_offer, describe_capabilities, read_lite_note_window
+
+    if any(not isinstance(tick, str) or not re.fullmatch(r"[0-9]{1,16}", tick) for tick in (start, end)):
+        raise SdkError("SDK.INVALID_ARGUMENT", "Enter nonnegative whole source ticks.")
+    declaration = describe_capabilities()
+    requirement = {"module": "lite", "family": "OSTF-Lite", "version": "1.0.0", "action": "read",
+                   "featureIds": ["org.ostf.sdk.lite-note-window.v1"]}
+    assessment = check_implementation_offer(declaration, len(declaration), "lite-note-window", {"requirements": [requirement]})
+    # The pinned reader implements this feature and validates the entire Lite song within these two budgets.
+    if assessment["status"] == "unsupported" or any(
+        finding["code"] not in ("bounded-claim-scope", "feature-semantics-unchecked") for finding in assessment["findings"]
+    ):
+        raise SdkError("SDK.UNSUPPORTED_FORMAT", "The SDK did not declare the expected Lite note reader.")
+    notes = read_lite_note_window(source, int(start), int(end), byte_limit, 100000)
+    return {"count": len(notes), "notes": [{"id": n.id, "clipId": n.clip_id, "startTick": n.start_tick,
+            "endTick": n.end_tick, "pitch": n.pitch, "velocity": n.velocity} for n in notes[:256]]}
+
+
 def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id, omit_song_fields):
     from base64 import urlsafe_b64encode
     from ostf_sdk import (LiteCollapseError, LiteConversionLocations, convert_core_to_lite,
@@ -878,6 +897,10 @@ def main():
             project_proposal(folder, original, limits, request)
             return
         project_exchange(folder, original, packaged, limits, request)
+        return
+    if request.get("operation") == "lite-note-window" and not packaged:
+        report = lite_note_window(original.copy_bytes(), request["start"], request["end"], budget)
+        (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
         return
     if request.get("operation") == "expand-lite" and not packaged:
         from ostf_sdk import convert_lite_to_core

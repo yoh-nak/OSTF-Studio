@@ -226,7 +226,7 @@ private:
 int checkStockEffects(const juce::StringArray&);
 int checkStudioInstruments(const juce::StringArray&);
 int checkTrackView(const juce::File&);
-int checkSdkTimeline(const juce::String& screenshot);
+void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> finished);
 int checkSdkCopyTools(const juce::StringArray&);
 int checkLiveSession(const juce::File&);
 std::unique_ptr<juce::Timer> startPluginFocusCheck(const juce::File&, std::function<void(int)>);
@@ -347,10 +347,10 @@ public:
                 startup_.reset();
                 openQueuedDocument([this, startupSmoke, timelineSmoke, screenshot](bool opened) {
                     if (startupSmoke) {
-                        int result = mainWindow_ && mainWindow_->isShowing() && opened ? 0 : 1;
-                        if (result == 0 && timelineSmoke) result = checkSdkTimeline(screenshot);
-                        setApplicationReturnValue(result);
-                        quit();
+                        const auto finish = [this](int result) { setApplicationReturnValue(result); quit(); };
+                        const bool ready = mainWindow_ && mainWindow_->isShowing() && opened;
+                        if (ready && timelineSmoke) checkSdkTimeline(screenshot, finish);
+                        else finish(ready ? 0 : 1);
                     }
                 });
             });

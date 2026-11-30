@@ -36,6 +36,10 @@ Choose **File → Open** and select an OSTF 5.4.0 score, a 6.0.0 candidate, or i
 
 <a name="sdk-lite"></a>
 
+**Find notes sounding across a bar line.** Open [Across the bar](../../examples/score-interchange/across-the-bar.ostfl.json) using **File → Open**. Choose **Find Lite notes** in the overview. Enter **3600** for the start and **4320** for the end, then choose **Find notes**. The search reads the saved Lite melody at 960 ticks per quarter note.
+
+C4 (60) started at tick 3360 and ends at 3840. G4 (67) and E4 (64) both start at 3840. C5 (72) starts exactly at the exclusive end and belongs in the next selection. Each row shows the full start and end ticks, velocity when specified, and clip and note IDs. Rows follow the order in the song. For more than 256 matches, narrow the interval to see a smaller set.
+
 **Open or share a Lite score.** Choose **File → Open** and select a `.ostfl.json` file. The official SDK expands Lite 1.0 to Core 5.4 so you can inspect its tracks and notes in the overview. This operation uses Python 3.11 or later.
 
 To share a saved Core 5.4 score or OSTFP 1.4 project, open its overview and choose **Review Lite copy…**. If a conversion would lose extra tracks, notation, clip MIDI CC or companion documents, the review identifies the affected fields or files. When the score fits Lite, choose a separate `.ostfl.json` destination. To include pending overview edits, save a copy and reopen it before running the review.

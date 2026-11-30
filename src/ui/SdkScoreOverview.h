@@ -17,6 +17,7 @@ struct SdkWaveAsset {
 struct SdkScoreInspection {
     juce::String description;
     std::vector<std::uint8_t> scoreBytes;
+    juce::MemoryBlock originalLite;
     std::vector<SdkWaveAsset> waveAssets{};
     std::shared_ptr<const ostf::OstfScoreOverview> score;
     std::shared_ptr<const ostf::OstfpStoredZipInspection> package;

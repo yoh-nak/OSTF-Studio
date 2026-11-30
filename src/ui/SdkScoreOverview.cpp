@@ -563,9 +563,32 @@ juce::Result readSdkLiteScore(juce::InputStream& input, const juce::File& python
         auto expanded = inspectSdkScore(output);
         if (!supportsSdkLiteCopy(expanded)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
         expanded.description = TRANS("Expanded from OSTF Lite 1.0") + "\n" + expanded.description;
+        expanded.originalLite = std::move(data);
         inspected = std::move(expanded);
         return juce::Result::ok();
     } catch (const std::exception& error) { return juce::Result::fail(juce::String::fromUTF8(error.what())); }
+}
+
+juce::Result readSdkLiteNoteWindow(const SdkScoreInspection& inspected, const juce::File& python,
+                                  const juce::String& start, const juce::String& end, juce::var& result) {
+    result = juce::var();
+    const auto& source = inspected.originalLite;
+    if (source.isEmpty() || inspected.package) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "lite-note-window");
+    request->setProperty("package", false);
+    request->setProperty("start", start.trim());
+    request->setProperty("end", end.trim());
+    AnalysisWorkspace workspace;
+    if (auto run = runSdkWorker({static_cast<const std::uint8_t*>(source.getData()), source.getSize()}, python,
+                                juce::var(request.release()), workspace); run.failed()) return run;
+    const auto file = workspace.dir.getChildFile("report.json");
+    if (file.getSize() <= 0 || file.getSize() > mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    auto report = juce::JSON::parse(file);
+    if (!report["notes"].isArray() || !report["count"].isInt() || int(report["count"]) < report["notes"].size())
+        return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    result = std::move(report);
+    return juce::Result::ok();
 }
 
 juce::Result reviewSdkLiteCopy(const SdkScoreInspection& inspected, const juce::File& python, bool omitWrapperId,

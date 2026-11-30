@@ -37,6 +37,8 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 ## 開発版で試せること
 
+[Across the bar](examples/score-interchange/across-the-bar.ostfl.json) を開き、楽譜概要から **Lite楽譜のノートを検索** を選べます。開始3600・終了4320で検索すると、選択範囲にかかるドと、次の小節で同時に始まる2音が見つかります。[操作手順](docs/manual/README.md#sdk-lite)
+
 Core 5.4の楽譜をLiteで共有するとき、副題・曲の説明・言語タグのうち省く項目を選べます。項目を省く場合は、Lite楽譜と公式SDKの変換レポートを一つのZIPに保存します。[Lite楽譜の共有手順](docs/manual/README.md#sdk-lite)
 
 外部音源で曲の一部を演奏するときは、プロジェクト概要の「オーディオモデルとコンプ」から演奏区間を選び、区間内のティックに **0** を入力します。楽譜にあるバンク、音色番号、CC、ピッチベンドをバスごとに確認し、MIDIファイルに保存できます。スタンドアロン版では送信先を選んで外部音源にも送れます。[区間先頭のMIDI設定](docs/manual/README.md#visit-midi-setup)

@@ -1,0 +1,164 @@
+{
+  "source": "../../examples/sdk/note-window/phrase.ostfl.json",
+  "rows": [
+    [
+      "lite.note.1.1",
+      "lite.clip.1",
+      3360,
+      3840,
+      60,
+      84
+    ],
+    [
+      "lite.note.1.2",
+      "lite.clip.1",
+      2880,
+      3600,
+      55,
+      null
+    ],
+    [
+      "lite.note.2.1",
+      "lite.clip.2",
+      4320,
+      4800,
+      72,
+      null
+    ],
+    [
+      "lite.note.2.2",
+      "lite.clip.2",
+      3840,
+      4160,
+      67,
+      null
+    ],
+    [
+      "lite.note.2.3",
+      "lite.clip.2",
+      3840,
+      4800,
+      64,
+      72
+    ]
+  ],
+  "cases": [
+    {
+      "range": [
+        3600,
+        4320
+      ],
+      "rows": [
+        0,
+        3,
+        4
+      ]
+    },
+    {
+      "range": [
+        0,
+        7680
+      ],
+      "rows": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "range": [
+        4160,
+        4320
+      ],
+      "rows": [
+        4
+      ]
+    },
+    {
+      "range": [
+        3840,
+        3840
+      ],
+      "rows": []
+    },
+    {
+      "range": [
+        0,
+        2880
+      ],
+      "rows": []
+    },
+    {
+      "range": [
+        7680,
+        9999
+      ],
+      "rows": []
+    },
+    {
+      "range": [
+        4,
+        3
+      ],
+      "error": "SDK.INVALID_ARGUMENT"
+    },
+    {
+      "range": [
+        -1,
+        4
+      ],
+      "error": "SDK.INVALID_ARGUMENT"
+    },
+    {
+      "range": [
+        0,
+        0.5
+      ],
+      "error": "SDK.INVALID_ARGUMENT"
+    },
+    {
+      "range": [
+        0,
+        0
+      ],
+      "events": 6,
+      "error": "SDK.RESOURCE_LIMIT"
+    },
+    {
+      "range": [
+        0,
+        0
+      ],
+      "bytes": 1,
+      "error": "SDK.RESOURCE_LIMIT"
+    },
+    {
+      "range": [
+        0,
+        0
+      ],
+      "input": {},
+      "error": "SDK.UNSUPPORTED_FORMAT"
+    },
+    {
+      "range": [
+        0,
+        10
+      ],
+      "input": {
+        "format": "OSTF-Lite",
+        "version": "1.0.0",
+        "title": "",
+        "sections": [
+          {
+            "name": "A",
+            "bars": 1
+          }
+        ]
+      },
+      "rows": []
+    }
+  ]
+}

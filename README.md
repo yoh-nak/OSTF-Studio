@@ -37,6 +37,8 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
+Open [Across the bar](examples/score-interchange/across-the-bar.ostfl.json) and choose **Find Lite notes**. Search ticks 3600 to 4320 to see the C that rings into the selection and the two notes that start together in the next bar. [Search a Lite melody](docs/manual/en.md#sdk-lite)
+
 To share a Core 5.4 score in Lite format, you can explicitly omit its subtitle, description or language tags. Studio shows which fields would be lost and saves the Lite score and the SDK’s conversion report together in a ZIP. [Share a Lite score](docs/manual/en.md#sdk-lite)
 
 To set up an external instrument for a saved visit, open its MIDI setup in **Audio model and comps…**. Inspect the visit at tick 0, choose the score's MIDI bus and review its bank, program, controllers and pitch bend. Save the messages as a MIDI file or send them to a selected port in standalone Studio. [Visit setup guide](docs/manual/en.md#visit-midi-setup)
