@@ -37,6 +37,8 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
+Choose **Place MIDI clip...** in a verified generation job to put one of its phrases on a track in the open song. You can keep editing, undo the placement, or try the phrase with another instrument. [Place a candidate clip](docs/manual/en.md#sdk-generation-job)
+
 Open [Rest on repeat](examples/score-interchange/rest-on-repeat.ostf) and choose **Find Core notes → Performance ticks / repeat**. The first pass has melody and drums. The second pass uses a different melody take and leaves the drums silent. [Find the notes in each pass](docs/manual/en.md#sdk-visit-window)
 
 Under **File → Generation providers**, compare a candidate with the project you saved after submission. Keep your input gain while accepting the generator’s feedback gain, or choose which value to keep when both edited the same gain or expression point. Save the verified result as a separate OSTFP. [Check an offer](docs/manual/en.md#sdk-providers) · [Try the offline comparison](docs/manual/en.md#sdk-generation-job)

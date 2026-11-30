@@ -37,6 +37,8 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 ## 開発版で試せること
 
+生成候補の検証後に **MIDIクリップを配置...** を選ぶと、候補のフレーズを編集中の曲のトラックに置いて、好きな音源で試聴できます。配置は「元に戻す」で取り消せます。[候補のクリップを配置する手順](docs/manual/README.md#sdk-generation-job)
+
 [2回目だけ伴奏を休ませる作例](examples/score-interchange/rest-on-repeat.ostf)で、**Core楽譜のノートを検索 → 演奏順のティック / repeat** を選ぶと、1回目は旋律とドラム、2回目は別テイクの旋律だけが現れます。[演奏順にノートを検索する](docs/manual/README.md#sdk-visit-window)
 
 **ファイル → 生成サービス** で、届いた候補と依頼後に保存した編集を比較できます。手元の入力ゲインと候補のフィードバックゲインは両方を反映でき、同じゲインや表現レーンの同じ点を編集した場合は採用する値を選べます。結果は検証後に別のOSTFPとして保存できます。[受付条件の確認](docs/manual/README.md#sdk-providers) · [作例で候補と手元の編集を比較する](docs/manual/README.md#sdk-generation-job)

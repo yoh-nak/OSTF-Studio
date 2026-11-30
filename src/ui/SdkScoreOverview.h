@@ -84,6 +84,8 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream&);
 juce::Result saveInspectedScore(const juce::File& destination, const std::vector<std::uint8_t>& bytes);
 juce::Result checkSdkCopyDestination(const juce::File& destination, const juce::File& source);
 bool canCopySdkClip(const ostf::OstfScoreOverview&, size_t track, size_t clip);
+juce::Result placeSdkClip(const SdkScoreInspection&, size_t track, size_t clip, OstfpPreview&,
+                          size_t destination, juce::int64 tick, juce::MemoryBlock& before);
 juce::Result saveSdkClipCopy(const juce::File& destination, const juce::File& source,
                             const SdkScoreInspection&, size_t track, size_t clip);
 juce::Result saveRetitledScore(const juce::File& destination, const juce::File& sourceFile,

@@ -1,4 +1,6 @@
 #include "ui/SdkExchangeView.h"
+#include "ui/SdkScoreOverview.h"
+#include "ostf/ostfp_manifest_json.hpp"
 
 namespace ostfstudio {
 namespace {
@@ -92,11 +94,12 @@ juce::String describeJob(const juce::var& report) {
 
 class JobWindow final : public juce::AlertWindow {
 public:
-    JobWindow(juce::Component& owner, juce::File python, Schedule schedule, SdkGenerationJob job, juce::File directory)
+    JobWindow(juce::Component& owner, juce::File python, Schedule schedule, SdkGenerationJob job, juce::File directory,
+              SdkClipDestination destination)
         : AlertWindow(TRANS("Generation job"), job.submit.getFileName() + "\n"
             + TRANS("Send transmits the saved Submit JSON. The provider needs access to the parent project separately."),
             juce::MessageBoxIconType::NoIcon, &owner), python_(python), schedule_(std::move(schedule)), job_(std::move(job)),
-            directory_(std::move(directory)) {
+            directory_(std::move(directory)), destination_(std::move(destination)) {
         addTextEditor("endpoint", job_.endpoint, TRANS("Provider endpoint"));
         addComboBox("action", {TRANS("View saved job"), TRANS("Send saved Submit"), TRANS("Refresh job status"),
             TRANS("Import submission receipt"), TRANS("Import job state"), TRANS("Verify candidate project"),
@@ -107,6 +110,7 @@ public:
         addReportField(*this, result_);
         addButton(TRANS("View saved job"), 1);
         addButton(TRANS("Save output project..."), 2);
+        addButton(TRANS("Place MIDI clip..."), 3);
         addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
         auto* choice = getComboBoxComponent("action");
         choice->setSelectedItemIndex(0, juce::dontSendNotification);
@@ -139,6 +143,7 @@ private:
         getButton(1)->setButtonText(secondary);
         getButton(1)->setName(secondary);
         getButton(1)->setEnabled(!busy && (reviewed_ != nullptr || canChoose_));
+        getButton(2)->setEnabled(!busy && reviewed_ && destination_.place && destination_.playheadAndEnd && !destination_.tracks.isEmpty());
     }
     void chooseValues(const juce::var& comparison, juce::Array<juce::var> choices) {
         const auto& fields = *comparison["parameterConflicts"].getArray();
@@ -169,6 +174,7 @@ private:
         reviewed_.reset();
         canChoose_ = false;
         getButton(1)->setEnabled(false);
+        getButton(2)->setEnabled(false);
         static const juce::StringArray actions{"view", "send", "poll", "receipt", "state", "candidate", "cancel", "compare-edits"};
         const auto index = getComboBoxComponent("action")->getSelectedItemIndex();
         job_.endpoint = getTextEditorContents("endpoint").trim();
@@ -197,7 +203,10 @@ private:
                 if (status.wasOk() && !output->bytes.isEmpty()) {
                     self->reviewed_ = output;
                     self->getButton(1)->onClick = [self, job, message, candidate] {
-                        if (self) self->saveReviewed(job, message, candidate);
+                        if (self && self->selectionMatches(job, message, candidate)) self->saveReviewed(job, message, candidate);
+                    };
+                    self->getButton(2)->onClick = [self, job, message, candidate] {
+                        if (self && self->selectionMatches(job, message, candidate)) self->inspectClipSource(job);
                     };
                 } else if (status.wasOk() && report["candidate"]["status"].toString() == "listed"
                         && report["candidate"]["comparison"]["choiceBasis"].isArray()) {
@@ -211,15 +220,78 @@ private:
             });
         });
     }
-    void saveReviewed(const SdkGenerationJob& job, const juce::File& message, const juce::File& candidate) {
+    bool selectionMatches(const SdkGenerationJob& job, const juce::File& message, const juce::File& candidate) {
         if (!reviewed_ || job.endpoint != getTextEditorContents("endpoint").trim()
             || message != envelope_.getCurrentFile() || candidate != candidate_.getCurrentFile()
             || (job.editedProject != juce::File{} && job.editedProject != edited_.getCurrentFile())) {
             reviewed_.reset();
-            result_.setText(TRANS("Verify the selected candidate again before saving."));
+            result_.setText(TRANS("Verify the selected candidate again."));
             setBusy(false);
-            return;
+            return false;
         }
+        return true;
+    }
+    void inspectClipSource(const SdkGenerationJob& job) {
+        setBusy(true);
+        schedule_([self = juce::Component::SafePointer(this), output = reviewed_, job] {
+            std::shared_ptr<const SdkScoreInspection> source;
+            auto status = checkReviewedGenerationOutput(*output, job);
+            if (status.wasOk()) {
+                try {
+                    juce::MemoryInputStream input(output->bytes, false);
+                    source = std::make_shared<SdkScoreInspection>(inspectSdkPackage(input));
+                } catch (const std::exception& e) { status = juce::Result::fail(e.what()); }
+            }
+            juce::MessageManager::callAsync([self, status, source] {
+                if (!self) return;
+                self->setBusy(false);
+                if (status.failed()) self->result_.setText(status.getErrorMessage());
+                else self->chooseClip(source);
+            });
+        });
+    }
+    void chooseClip(std::shared_ptr<const SdkScoreInspection> source) {
+        juce::StringArray names;
+        std::vector<std::pair<size_t, size_t>> clips;
+        if (source->score) for (size_t t = 0; t < source->score->tracks.size(); ++t) {
+            const auto& track = source->score->tracks[t];
+            for (size_t c = 0; c < track.clips.size(); ++c) {
+                if (!canCopySdkClip(*source->score, t, c)) continue;
+                const auto& clip = track.clips[c];
+                names.add(juce::String(track.name) + " / " + clip.name.value_or(clip.id) + "  [" + clip.id + "]");
+                clips.emplace_back(t, c);
+            }
+        }
+        if (clips.empty()) { result_.setText(TRANS("No pitched MIDI clips in this output.")); return; }
+        auto* dialog = new juce::AlertWindow(TRANS("Place MIDI clip..."),
+            TRANS("Copy notes and MIDI events to an empty part of the open arrangement. Undo removes the copy."),
+            juce::MessageBoxIconType::NoIcon, this);
+        dialog->addComboBox("clip", names, TRANS("Source clip"));
+        dialog->getComboBoxComponent("clip")->setSelectedItemIndex(0, juce::dontSendNotification);
+        dialog->addComboBox("track", destination_.tracks, TRANS("Destination track"));
+        dialog->getComboBoxComponent("track")->setSelectedItemIndex(destination_.selected, juce::dontSendNotification);
+        const auto positions = destination_.playheadAndEnd();
+        dialog->addComboBox("position", {TRANS("End of song") + "  (" + juce::String(positions.second) + ")",
+            TRANS("Playhead") + "  (" + juce::String(positions.first) + ")"}, TRANS("Position in ticks"));
+        dialog->getComboBoxComponent("position")->setSelectedItemIndex(0, juce::dontSendNotification);
+        dialog->addButton(TRANS("Place clip"), 1);
+        dialog->addButton(TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        dialog->getButton(0)->onClick = [self = juce::Component::SafePointer(this), dialog, source, positions, clips = std::move(clips)] {
+            if (!self) return;
+            const int index = dialog->getComboBoxComponent("clip")->getSelectedItemIndex();
+            if (index < 0 || size_t(index) >= clips.size()) return;
+            const auto [track, clip] = clips[size_t(index)];
+            const auto tick = dialog->getComboBoxComponent("position")->getSelectedItemIndex() == 0
+                ? positions.second : positions.first;
+            const auto status = self->destination_.place(*source, track, clip,
+                dialog->getComboBoxComponent("track")->getSelectedItemIndex(), tick);
+            if (status.failed()) { dialog->setMessage(status.getErrorMessage()); return; }
+            self->result_.setText(TRANS("Placed MIDI clip in the open arrangement."));
+            dialog->exitModalState(1);
+        };
+        dialog->enterModalState(true, nullptr, true);
+    }
+    void saveReviewed(const SdkGenerationJob& job, const juce::File& message, const juce::File& candidate) {
         const auto source = job.editedProject == juce::File{} ? candidate : job.editedProject;
         auto target = source.getSiblingFile(source.getFileNameWithoutExtension() + "-output.ostfp").getNonexistentSibling();
         chooser_ = std::make_unique<juce::FileChooser>(getButton(1)->getButtonText(), target, "*.ostfp");
@@ -244,6 +316,7 @@ private:
     Schedule schedule_;
     SdkGenerationJob job_;
     juce::File directory_;
+    SdkClipDestination destination_;
     int selectedAction_ = 0;
     bool canChoose_ = false;
     std::shared_ptr<const SdkExchangeFile> reviewed_;
@@ -257,7 +330,7 @@ private:
 class OfferWindow final : public juce::AlertWindow {
 public:
     OfferWindow(juce::Component& owner, juce::File python, Schedule schedule, std::shared_ptr<const SdkProviderCatalogue> catalogue,
-                juce::String endpoint)
+                juce::String endpoint, SdkClipDestination destination)
         : AlertWindow(TRANS("Check a saved Submit"), TRANS("Choose the original parent project and its saved Submit message."),
                       juce::MessageBoxIconType::NoIcon, &owner) {
         addFileField(*this, project_);
@@ -267,14 +340,14 @@ public:
         addButton(TRANS("Check offer"), 1);
         addButton(TRANS("Open generation job"), 2);
         addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
-        getButton(1)->onClick = [this, python, schedule, endpoint] {
+        getButton(1)->onClick = [this, python, schedule, endpoint, destination] {
             SdkGenerationJob job{project_.getCurrentFile(), submit_.getCurrentFile(), getTextEditorContents("member").trim(), endpoint};
             if (!job.project.existsAsFile() || !job.submit.existsAsFile() || job.member.isEmpty()) {
                 result_.setText(TRANS("Choose both files and enter the request document path.")); return;
             }
             auto directory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
                 .getChildFile("OSTF Studio").getChildFile("generation-jobs");
-            showSdkGenerationJob(*this, python, schedule, std::move(job), directory);
+            showSdkGenerationJob(*this, python, schedule, std::move(job), directory, destination);
         };
         getButton(0)->setEnabled(catalogue != nullptr);
         getButton(0)->onClick = [this, python, schedule, catalogue] {
@@ -351,7 +424,7 @@ juce::String describeCatalogue(const SdkProviderCatalogue& catalogue) {
 
 class ProviderWindow final : public juce::AlertWindow {
 public:
-    ProviderWindow(juce::Component& owner, juce::File python, Schedule schedule)
+    ProviderWindow(juce::Component& owner, juce::File python, Schedule schedule, SdkClipDestination destination)
         : AlertWindow(TRANS("Generation providers"), TRANS("Query a provider endpoint or inspect a saved request and reply."),
                       juce::MessageBoxIconType::NoIcon, &owner), python_(python), schedule_(std::move(schedule)) {
         addTextEditor("endpoint", {}, TRANS("Provider endpoint"));
@@ -364,8 +437,8 @@ public:
         addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
         getButton(0)->onClick = [this] { discover(true); };
         getButton(1)->onClick = [this] { discover(false); };
-        getButton(2)->onClick = [this] {
-            (new OfferWindow(*this, python_, schedule_, catalogue_, getTextEditorContents("endpoint").trim()))->enterModalState(true, nullptr, true);
+        getButton(2)->onClick = [this, destination] {
+            (new OfferWindow(*this, python_, schedule_, catalogue_, getTextEditorContents("endpoint").trim(), destination))->enterModalState(true, nullptr, true);
         };
         setBusy(false);
     }
@@ -414,11 +487,12 @@ private:
 };
 }
 
-void showSdkProviders(juce::Component& owner, juce::File python, Schedule schedule) {
-    (new ProviderWindow(owner, python, std::move(schedule)))->enterModalState(true, nullptr, true);
+void showSdkProviders(juce::Component& owner, juce::File python, Schedule schedule, SdkClipDestination destination) {
+    (new ProviderWindow(owner, python, std::move(schedule), std::move(destination)))->enterModalState(true, nullptr, true);
 }
 
-void showSdkGenerationJob(juce::Component& owner, juce::File python, Schedule schedule, SdkGenerationJob job, juce::File directory) {
-    (new JobWindow(owner, python, std::move(schedule), std::move(job), std::move(directory)))->enterModalState(true, nullptr, true);
+void showSdkGenerationJob(juce::Component& owner, juce::File python, Schedule schedule, SdkGenerationJob job, juce::File directory,
+                          SdkClipDestination destination) {
+    (new JobWindow(owner, python, std::move(schedule), std::move(job), std::move(directory), std::move(destination)))->enterModalState(true, nullptr, true);
 }
 }

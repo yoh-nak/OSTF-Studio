@@ -37,11 +37,9 @@ List selectedScales(const juce::var& harmony, const juce::var& track, const juce
     }
     return result;
 }
-}
 
-juce::Result saveSdkClipCopy(const juce::File& destination, const juce::File& source,
-                            const SdkScoreInspection& inspection, size_t trackIndex, size_t clipIndex) {
-    if (auto status = checkSdkCopyDestination(destination, source); status.failed()) return status;
+juce::Result projectSdkClip(const SdkScoreInspection& inspection, size_t trackIndex, size_t clipIndex,
+                            std::unique_ptr<OstfpPreview>& preview) {
     if (!inspection.score || !canCopySdkClip(*inspection.score, trackIndex, clipIndex))
         return juce::Result::fail(TRANS("Select one clip with pitched notes."));
     const auto& bytes = inspection.scoreBytes;
@@ -75,9 +73,41 @@ juce::Result saveSdkClipCopy(const juce::File& destination, const juce::File& so
 
     const auto json = juce::JSON::toString(score, false, 16);
     juce::MemoryInputStream input(json.toRawUTF8(), json.getNumBytesAsUTF8(), false);
+    return readOstfPreview(input, preview);
+}
+}
+
+juce::Result saveSdkClipCopy(const juce::File& destination, const juce::File& source,
+                            const SdkScoreInspection& inspection, size_t trackIndex, size_t clipIndex) {
+    if (auto status = checkSdkCopyDestination(destination, source); status.failed()) return status;
     std::unique_ptr<OstfpPreview> preview;
-    if (auto status = readOstfPreview(input, preview); status.failed()) return status;
-    const auto* start = reinterpret_cast<const std::uint8_t*>(json.toRawUTF8());
-    return saveInspectedScore(destination, {start, start + json.getNumBytesAsUTF8()});
+    if (auto status = projectSdkClip(inspection, trackIndex, clipIndex, preview); status.failed()) return status;
+    const auto* start = static_cast<const std::uint8_t*>(preview->sourceScore.getData());
+    return saveInspectedScore(destination, {start, start + preview->sourceScore.getSize()});
+}
+
+juce::Result placeSdkClip(const SdkScoreInspection& inspection, size_t track, size_t clip,
+                          OstfpPreview& song, size_t destination, juce::int64 tick, juce::MemoryBlock& before) {
+    std::unique_ptr<OstfpPreview> preview;
+    if (auto result = projectSdkClip(inspection, track, clip, preview); result.failed()) return result;
+    auto payload = preview->copyMidiClip(0, inspection.score->tracks[track].clips[clip].id);
+    if (!payload.data.isObject()) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    if (preview->ppq != song.ppq) {
+        // Both timebases and all fields below have passed the editable reader.
+        const auto scaleTick = [&](juce::var item, const char* key) {
+            const auto value = static_cast<juce::int64>(item[key]);
+            if (value > 0x0fffffff || value < -0x0fffffff) return false;
+            const auto scaled = value * song.ppq;
+            if (scaled % preview->ppq != 0) return false;
+            item.getDynamicObject()->setProperty(key, scaled / preview->ppq);
+            return true;
+        };
+        const auto gridError = juce::Result::fail(TRANS("The destination grid cannot represent this clip's exact timing."));
+        if (!scaleTick(payload.data, "duration")) return gridError;
+        for (const auto* key : {"notes", "midiEvents"})
+            if (auto* items = payload.data[key].getArray()) for (const auto& item : *items)
+                if (!scaleTick(item, "start") || (item.hasProperty("duration") && !scaleTick(item, "duration"))) return gridError;
+    }
+    return song.placeMidiClip(payload, destination, tick, std::nullopt, {}, before);
 }
 }

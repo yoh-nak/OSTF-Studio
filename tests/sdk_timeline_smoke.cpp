@@ -2,6 +2,7 @@
 #include "ui/SdkCopyTool.h"
 #include "ui/SdkTimelineView.h"
 #include "ui/SdkExchangeView.h"
+#include "ui/OstfpPreview.h"
 #include "ui/AnalysisService.h"
 #include <juce_cryptography/juce_cryptography.h>
 #include <iostream>
@@ -324,7 +325,21 @@ static void checkCandidateStep(juce::AlertWindow* job, const juce::File& root, i
     awaitDialogReport(job, 3, actions[step], expected[step], 450, [=](bool ok) {
         auto* save = job->getButton(step == 4 ? TRANS("Save compared project as...") : TRANS("Save output project..."));
         if (!ok || !save || save->isEnabled() != (step >= 3)) { finished(54 + step); return; }
-        if (step < 4) checkCandidateStep(job, root, step + 1, finished);
+        auto* place = job->getButton(TRANS("Place MIDI clip..."));
+        if (!place || place->isEnabled() != (step >= 3)) { finished(67); return; }
+        if (step == 3) {
+            place->onClick();
+            awaitDialogReport(job, 3, actions[step], expected[step], 450, [=](bool ready) {
+                auto* picker = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+                auto* clips = picker ? picker->getComboBoxComponent("clip") : nullptr;
+                if (!ready || !clips || clips->getNumItems() != 2 || !picker->getButton(TRANS("Place clip"))) { finished(68); return; }
+                clips->setSelectedItemIndex(1, juce::dontSendNotification);
+                picker->getButton(TRANS("Place clip"))->onClick();
+                auto* message = dynamic_cast<juce::TextEditor*>(job->getCustomComponent(3));
+                if (!message || message->getText() != TRANS("Placed MIDI clip in the open arrangement.")) { finished(69); return; }
+                checkCandidateStep(job, root, step + 1, finished);
+            });
+        } else if (step < 4) checkCandidateStep(job, root, step + 1, finished);
         else {
             edited->setCurrentFile(root.getChildFile("examples/score-interchange/job-saved-edits.ostfp"), true, juce::sendNotificationSync);
             run->onClick();
@@ -389,8 +404,21 @@ void checkSdkProvider(juce::Component& studio, const juce::File& root, std::func
                 const juce::File python(juce::SystemStats::getEnvironmentVariable("OSTF_SDK_PYTHON", {}));
                 ostfstudio::SdkGenerationJob inputs{fixture.getChildFile("10-generative-portable-project.ostfp"),
                     fixture.getChildFile("11-generation-submit.json"), "resources/request.json", {}};
+                ostfstudio::SdkClipDestination destination;
+                destination.tracks.add("Guitar");
+                destination.playheadAndEnd = [] { return std::make_pair(juce::int64(240), juce::int64(960)); };
+                destination.place = [root](const ostfstudio::SdkScoreInspection& source, size_t track, size_t clip, int dest, juce::int64 tick) {
+                    if (!source.package || track != 0 || clip != 1 || dest != 0 || tick != 960)
+                        return juce::Result::fail("Wrong clip or destination");
+                    juce::FileInputStream stream(root.getChildFile("tests/fixtures/ostf52/03-midi-take-comp.ostf"));
+                    std::unique_ptr<ostfstudio::OstfpPreview> song;
+                    auto status = ostfstudio::readOstfPreview(stream, song);
+                    if (status.failed()) return status;
+                    juce::MemoryBlock before;
+                    return ostfstudio::placeSdkClip(source, track, clip, *song, size_t(dest), song->playbackEndTick(), before);
+                };
                 ostfstudio::showSdkGenerationJob(*owner, python, [](std::function<void()> work) { juce::Thread::launch(std::move(work)); },
-                    inputs, workspace->dir);
+                    inputs, workspace->dir, std::move(destination));
                 auto* review = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
                 checkCandidateStep(review, root, 0, [workspace, finished](int result) { finished(result); });
             });

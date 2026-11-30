@@ -25,6 +25,7 @@ struct SdkExchangeFile {
         return {text.toRawUTF8(), text.getNumBytesAsUTF8()};
     }
 };
+juce::Result checkReviewedGenerationOutput(const SdkExchangeFile&, const SdkGenerationJob&);
 juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& directory, const SdkGenerationJob&,
     const juce::String& action, const juce::File& envelope, const juce::File& candidate, juce::var& result,
     SdkExchangeFile* reviewedOutput = nullptr);

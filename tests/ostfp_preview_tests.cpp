@@ -1468,6 +1468,33 @@ static int checkSdkTakeAndClip(const juce::File& fixtures, const juce::File& pyt
             || saved["harmony"]["scales"].size() != 1 || saved["harmony"]["scales"][0]["targets"].size() != 1
             || saved["harmony"]["scales"][0]["targets"][0]["id"] != "recording"
             || readOstfPreview(stream, editable).failed() || !editable) return 94;
+        // The destination already contains a clip with the same IDs and a different timebase.
+        auto arrangement = saved.clone();
+        arrangement.getDynamicObject()->setProperty("ppq", 480);
+        arrangement["song"].getDynamicObject()->setProperty("title", "Unsaved rehearsal");
+        const auto text = juce::JSON::toString(arrangement);
+        juce::MemoryInputStream destinationInput(text.toRawUTF8(), text.getNumBytesAsUTF8(), false);
+        if (readOstfPreview(destinationInput, editable).failed()) return 101;
+        const auto originalScore = editable->sourceScore;
+        juce::MemoryBlock before;
+        if (placeSdkClip(doc, 0, 0, *editable, 0, 0, before).wasOk()
+            || editable->sourceScore != originalScore || !before.isEmpty()) return 102;
+        status = placeSdkClip(doc, 0, 0, *editable, 0, 960, before);
+        if (status.failed()) { std::cerr << status.getErrorMessage(); return 103; }
+        const auto after = editable->sourceScore;
+        const auto placedScore = juce::JSON::parse(after.toString());
+        const auto placed = placedScore["tracks"][0]["clips"][1];
+        if (before != originalScore || placedScore["song"]["title"] != "Unsaved rehearsal"
+            || placed["id"] == savedClip["id"] || placed["notes"][0]["id"] == note["id"]
+            || int(placed["start"]) != 960 || int(placed["duration"]) != 480
+            || int(placed["midiEvents"][0]["start"]) != 60 || int(placed["midiEvents"][0]["value"]) != 84
+            || int(placed["notes"][0]["duration"]) * 2 != int(note["duration"])
+            || editable->restoreNoteScore(before).failed() || editable->sourceScore != originalScore
+            || editable->restoreNoteScore(after).failed() || editable->sourceScore != after) return 104;
+        clip["midiEvents"][0].getDynamicObject()->setProperty("start", 121);
+        juce::MemoryBlock rejected;
+        if (placeSdkClip(inspect(), 0, 0, *editable, 0, 1440, rejected).wasOk()
+            || !rejected.isEmpty() || editable->sourceScore != after) return 105;
         source["takeGroups"][0].getDynamicObject()->setProperty("activeCompId", "missing");
         status = inspectSdkMidiTakes(inspect(), python, report);
         if (status.failed() || !report.contains("unresolved-active-comp   /takeGroups/0/activeCompId")) {

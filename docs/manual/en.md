@@ -61,6 +61,13 @@ The search reads the saved Core 6.0 score, including the verified score inside a
 
 Under **Changed project files**, the sample lists `expression.json` (point value 0.75 → 0.8), `dsp.json` (gain 0.25 → 0.2) and the updated manifest. The list covers added, removed and changed members. Small JSON documents show up to eight example changes to existing scalar values. Once the job lists the candidate, the SDK confirms its base and output contexts, and validation reports no errors, choose **Save output project...**. Open the saved OSTFP via **File → Open**. This copy contains the verified output snapshot, including its resources. Keep the original delivery archive for its request and generation history.
 
+**Use one phrase in the song you are editing**
+
+1. Open the editable song that will receive the phrase. If you want the phrase at a particular beat, move the playhead there before opening the generation job.
+2. After **Verify candidate project**, or after resolving a comparison, choose **Place MIDI clip...**. Pick the source clip and a pitched destination track. The sample offers two melody clips. Its generated changes affect gain and expression, so both melody clips also occur in its parent.
+3. Choose **End of song** or **Playhead**, check the tick shown, then click **Place clip**. Studio copies the notes and MIDI events into the open arrangement. An occupied range is refused. Different PPQs work when every event falls exactly on the destination grid.
+4. Close the dialogs and play the phrase with the destination track’s instrument. Use **Edit → Undo** to remove the copy or **Redo** to restore it. Save the open song when ready. For the complete generated project, including DSP and Expression, use **Save output project...** above.
+
 **If you edited the song after sending the request**
 
 1. Save your edits as an OSTFP 1.4 project. In the generation job, select **Compare candidate with saved edits**. Choose the candidate notice JSON, the delivered candidate OSTFP and your saved OSTFP, in that order. Click the comparison button.

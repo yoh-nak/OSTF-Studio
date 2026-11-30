@@ -569,11 +569,9 @@ juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& dir
     return juce::Result::ok();
 }
 
-juce::Result saveSdkGenerationOutput(const SdkExchangeFile& reviewed, const juce::File& destination,
-        const SdkGenerationJob& job, const juce::File& envelope, const juce::File& candidate) {
-    if (!destination.hasFileExtension("ostfp") || reviewed.bytes.isEmpty() || !bool(reviewed.report["canSaveOutput"]))
+juce::Result checkReviewedGenerationOutput(const SdkExchangeFile& reviewed, const SdkGenerationJob& job) {
+    if (reviewed.bytes.isEmpty() || !bool(reviewed.report["canSaveOutput"]))
         return juce::Result::fail("SDK.INVALID_ARGUMENT");
-    juce::Array<juce::File> inputs{job.submit, envelope, candidate};
     if (job.editedProject != juce::File{}) {
         const auto& expected = reviewed.report["comparison"]["editedSource"];
         juce::FileInputStream stream(job.editedProject);
@@ -581,8 +579,16 @@ juce::Result saveSdkGenerationOutput(const SdkExchangeFile& reviewed, const juce
         if (!stream.openedOk() || size <= 0 || size > 64 * mib || size != static_cast<juce::int64>(expected["byteLength"])
             || juce::SHA256(stream, size).toHexString() != expected["sha256"].toString())
             return juce::Result::fail(TRANS("The edited project changed. Compare the candidate again."));
-        inputs.add(job.editedProject);
     }
+    return juce::Result::ok();
+}
+
+juce::Result saveSdkGenerationOutput(const SdkExchangeFile& reviewed, const juce::File& destination,
+        const SdkGenerationJob& job, const juce::File& envelope, const juce::File& candidate) {
+    if (!destination.hasFileExtension("ostfp")) return juce::Result::fail("SDK.INVALID_ARGUMENT");
+    if (auto status = checkReviewedGenerationOutput(reviewed, job); status.failed()) return status;
+    juce::Array<juce::File> inputs{job.submit, envelope, candidate};
+    if (job.editedProject != juce::File{}) inputs.add(job.editedProject);
     return saveSdkExchange(reviewed, destination, job.project, inputs);
 }
 

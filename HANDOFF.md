@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Place a verified candidate clip in the open song
+
+On `codex/sdk-musical-context`, a Generation Exchange job can copy a pitched clip from its verified output into the open editable song. **Place MIDI clip...** selects the clip, destination track and position. It works after candidate verification and after a successful comparison. Placement uses the public SDK package and score readers, then the same projection as saving an editable clip. Studio’s paste transaction allocates new IDs, rejects overlaps and records a score edit for Undo and Redo. Exact tick conversion also covers note gates and controller events when the songs have different PPQs. The [manual](docs/manual/en.md#sdk-generation-job) describes the offline exercise.
+
+The upstream default branch was reviewed at `3f586ad83e55e82cf096fba9c7e2985642145b8c`. The published SDK pin is 0.5.0 (`706fd8395183b200f1551cae15e13e27e636ff02`). Further integration includes applying candidate DSP and Expression changes to an unsaved session, authenticated distributed session history, and generation-service authentication and resource transfer.
+
+Windows x64 Release built the standalone app and native test host. Eight CTests passed: SDK pin, SDK writer, generation job, arrangement copy, provider UI, languages, OSTFP project tests and piano edits. The provider UI test selected the second clip from the verified sample. The writer test checked placement and before/after restoration, exact PPQ conversion, overlap and inexact-grid refusal. Reproduce with `ctest -C Release --output-on-failure -R "^ostf_(sdk_pin|studio_(sdk_(writer|generation_job|arrangement_copy|provider_ui)|languages|ostfp_tests|piano_edits))$"`. macOS, external generation-service transport and hardware playback were not tested.
+
 ## 2026-11-30 — Reconcile competing gain and expression edits
 
 On `codex/sdk-musical-context`, the 5.4 Generation Exchange job compares edits within Portable DSP and Musical Expression companions identified by the SDK host inventory. Independent changes to gain nodes or expression points are retained together. For a competing value, the comparison shows the node or lane, JSON pointer and both values. **Choose parameter values...** lets the user inspect the original and select a value for each conflict. Choices belong to the exact base, edited archive and output used in that review. The result must pass the public SDK musical snapshot reader before it can be saved. The [offline exercise](docs/manual/en.md#sdk-generation-job) includes a saved project with two competing values and two independent edits.
