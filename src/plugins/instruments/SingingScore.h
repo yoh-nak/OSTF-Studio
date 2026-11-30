@@ -138,12 +138,14 @@ inline Lyrics lyricsFor(const juce::var& score) {
         }
     }
     for (const auto& track : items(score["tracks"])) {
-        std::multimap<double, juce::String> ordered;
+        struct LyricNote { juce::String id; double duration; };
+        std::multimap<double, LyricNote> ordered;
         for (const auto& clip : items(track["clips"])) {
             if (!bool(clip.getProperty("enabled", true))) continue;
             for (const auto& note : items(clip["notes"]))
                 if (bool(note.getProperty("enabled", true)))
-                    ordered.emplace(double(clip["start"]) + double(note["start"]), note["id"].toString());
+                    ordered.emplace(double(clip["start"]) + double(note["start"]),
+                                    LyricNote{note["id"].toString(), double(note["duration"])});
             for (const auto& perf : items(clip["vocalPerformances"]))
                 for (const auto& tech : items(perf["techniques"])) {
                     const auto id = tech["targetNoteId"].toString();
@@ -161,16 +163,33 @@ inline Lyrics lyricsFor(const juce::var& score) {
         }
         int lastVowel = 0;
         Onset heldOnset = vowelOnly;
-        for (const auto& [time, id] : ordered) {
-            if (auto found = lyrics.find(id); found != lyrics.end()) {
+        Phone* previous = nullptr;
+        double soundingUntil = -1.;
+        for (auto it = ordered.begin(); it != ordered.end(); ++it) {
+            const auto& [time, note] = *it;
+            const auto next = std::next(it);
+            const bool isolated = time >= soundingUntil && (next == ordered.end() || next->first != time);
+            if (!isolated || time != soundingUntil) previous = nullptr;
+            soundingUntil = std::max(soundingUntil, time + note.duration);
+            if (auto found = lyrics.find(note.id); found != lyrics.end() && !found->second.empty()) {
                 for (auto& phone : found->second) {
+                    // Keep the closure's mora timing. Reuse the active singer's isolated
+                    // S/SH attack for っさ and っし, including across touching notes.
+                    if (previous && previous->onset == closure && !previous->english && !phone.english) {
+                        if (phone.onset == sibilant || phone.onset == sh) {
+                            previous->english = phone.onset == sibilant ? 31 : 32;
+                            previous->vowel = phone.vowel;
+                        }
+                    }
+                    previous = &phone;
                     if (phone.onset == lengthMark) { phone.onset = heldOnset; phone.vowel = lastVowel; }
                     if (phone.onset != closure) {
                         heldOnset = phone.onset == moraN ? moraN : vowelOnly;
                         lastVowel = phone.vowel;
                     }
                 }
-            }
+                if (!isolated) previous = nullptr;
+            } else previous = nullptr;
         }
     }
     return lyrics;

@@ -235,6 +235,23 @@ int main(int argc, char** argv) {
         return temp.overwriteTargetFileWithTemporary() ? 0 : 13;
     }
     if (argc < 2 || argc > 4) return 1;
+    {
+        const auto score = juce::JSON::parse(juce::String::fromUTF8(R"({"tracks":[{"clips":[{"start":0,"notes":[{"id":"a","start":0,"duration":10},{"id":"b","start":10,"duration":10}]}]}],
+            "lyrics":{"units":[{"id":"u","text":"っ"},{"id":"v","text":"し"}],"alignments":[{"unitIds":["u"],"noteIds":["a"]},{"unitIds":["v"],"noteIds":["b"]}]}})"));
+        auto second = score["tracks"][0]["clips"][0]["notes"][1];
+        auto following = score["lyrics"]["units"][1];
+        auto closurePhone = [&] { return lyricsFor(score).at("a").front(); };
+        const auto held = closurePhone();
+        if (held.english != 32 || held.onset != closure
+            || articulationPositions({{}, held, {}}, .45) != articulationPositions({{}, {0,closure}, {}}, .45)) return 121;
+        second.getDynamicObject()->setProperty("start", 11);
+        if (closurePhone().english) return 122;
+        second.getDynamicObject()->setProperty("start", 9);
+        if (closurePhone().english) return 122;
+        second.getDynamicObject()->setProperty("start", 10);
+        following.getDynamicObject()->setProperty("text", juce::String::fromUTF8("か"));
+        if (closurePhone().english) return 122;
+    }
     for (auto pair : {std::pair{U"か\u3099", U"が"}, {U"ハ\u309a", U"パ"}, {U"シ\u3099ャ", U"ジャ"}, {U"ウ\u3099", U"ヴ"}}) {
         auto makeText = [](const char32_t* raw) { juce::String s; while (*raw) s += juce::String::charToString(*raw++); return s; };
         const auto input = makeText(pair.first), expected = makeText(pair.second);
