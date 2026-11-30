@@ -36,6 +36,7 @@ def pickup_score(name):
         units[-1]["text"] = "そー"
     else:
         units[-3]["text"], units[-2]["text"] = "し", "ろ"
+    score["lyrics"]["phrases"][0]["text"] = "".join(u["text"] for u in units)
     return score, -1 if name == "glass" else -3
 
 
@@ -74,6 +75,18 @@ def check_pickup(name):
     consonant["alphabet"] = "other"
     fallback = render(score, name+"-unknown-alphabet")
     assert not any(fallback[beat-1920:beat]) and fallback != authored
+    consonant["alphabet"] = "ipa"
+    for lead in (64, 96):
+        consonant.update(start=start-lead, duration=lead)
+        vowel.update(start=start, duration=duration)
+        pickup = render(score, f"{name}-written-pickup-{lead}")
+        first = beat - round(lead * 60 * 48000 / (tempo * score["ppq"]))
+        assert not any(pickup[first-480:first-1])
+        assert rms(pickup[first+96:beat-96]) > 70
+        assert abs(1200*math.log2(measured_pitch(pickup[beat+480:beat+1920],target)/target)) < 100
+    # An authored pickup longer than the rest must not displace the previous note.
+    consonant.update(start=start-480, duration=480)
+    assert render(score, name+"-occupied-pickup") == fallback
 
 
 def measured_pitch(samples, expected):

@@ -231,7 +231,7 @@ struct VoiceInterval {
 };
 
 struct AuthoredOnset {
-    juce::int64 ticks = 0;
+    juce::int64 ticks = 0; // Positive to the vowel inside the note, negative to a pre-beat consonant.
     int onset = -1, vowel = -1;
 };
 using AuthoredOnsets = std::map<juce::String, AuthoredOnset>;
@@ -241,10 +241,19 @@ using AuthoredOnsets = std::map<juce::String, AuthoredOnset>;
 inline AuthoredOnsets readAuthoredOnsets(const juce::var& score) {
     using Unit = std::pair<juce::String, juce::String>; // voice, unit
     std::map<Unit, juce::StringArray> aligned;
+    for (const auto& track : items(score["tracks"])) for (const auto& clip : items(track["clips"])) {
+        if (!bool(clip.getProperty("enabled", true))) continue;
+        for (const auto& perf : items(clip["vocalPerformances"]))
+            for (const auto& ph : items(perf["phonemeEvents"]))
+                aligned.try_emplace({perf["voiceId"].toString(), ph["unitId"].toString()});
+    }
+    if (aligned.empty()) return {};
     for (const auto& a : items(score["lyrics"]["alignments"]))
-        for (const auto& unit : items(a["unitIds"]))
-            for (const auto& id : items(a["noteIds"]))
-                aligned[{a["voiceId"].toString(), unit.toString()}].addIfNotAlreadyThere(id.toString());
+        for (const auto& unit : items(a["unitIds"])) {
+            const auto ref = aligned.find({a["voiceId"].toString(), unit.toString()});
+            if (ref != aligned.end())
+                for (const auto& id : items(a["noteIds"])) ref->second.addIfNotAlreadyThere(id.toString());
+        }
     AuthoredOnsets result;
     for (const auto& track : items(score["tracks"])) for (const auto& clip : items(track["clips"])) {
         if (items(clip["vocalPerformances"]).isEmpty() || !bool(clip.getProperty("enabled", true))) continue;
@@ -271,15 +280,19 @@ inline AuthoredOnsets readAuthoredOnsets(const juce::var& score) {
                 const auto& note = notes.at(id);
                 const juce::int64 start = note["start"], duration = note["duration"];
                 const juce::int64 vowelStart = v["start"], length = c["duration"];
-                if (start < 0 || vowelStart <= start || length != vowelStart - start || duration <= length
-                    || juce::int64(c["start"]) != start || juce::int64(v["duration"]) != duration - length
-                    || c["unitId"] != v["unitId"] || c["alphabet"] != "ipa" || v["alphabet"] != "ipa") continue;
+                if (start < 0 || duration <= 0 || length <= 0 || c["unitId"] != v["unitId"]
+                    || c["alphabet"] != "ipa" || v["alphabet"] != "ipa") continue;
+                const juce::int64 attack = c["start"], sustain = v["duration"];
+                const bool onBeat = attack == start && vowelStart > start && vowelStart - start == length
+                    && duration > length && sustain == duration - length;
+                const bool beforeBeat = attack == start - length && vowelStart == start && sustain == duration;
+                if (!onBeat && !beforeBeat) continue;
                 const auto cSymbol = c["symbol"].toString(), vSymbol = v["symbol"].toString();
                 const int onset = cSymbol == "s" ? sibilant :
                     (cSymbol == juce::String::fromUTF8("\xc9\x95") || cSymbol == juce::String::fromUTF8("\xca\x83")) ? sh : -1;
                 const int vowel = vSymbol == juce::String::fromUTF8("\xc9\xaf") ? 2 :
                     vSymbol.length() == 1 ? juce::String("aiueo").indexOf(vSymbol) : -1;
-                if (onset >= 0 && vowel >= 0) it->second = {length, onset, vowel};
+                if (onset >= 0 && vowel >= 0) it->second = {beforeBeat ? -length : length, onset, vowel};
             }
         }
     }
@@ -300,11 +313,19 @@ inline std::map<juce::String, double> sibilantPickups(std::vector<VoiceInterval>
         const double beat = clock.secondsAt(span.start);
         const double first = std::max(beat - .065, occupiedUntil ? clock.secondsAt(occupiedUntil) + .044 : 0.);
         const auto entry = lyrics.find(span.noteId);
-        if (!simultaneous && beat - first >= .030 && entry != lyrics.end() && !entry->second.empty()
-            && !authored.count(span.noteId)) {
+        if (!simultaneous && entry != lyrics.end() && !entry->second.empty()) {
             const auto& phone = entry->second.front();
-            if (!phone.english && !phone.glide && (phone.onset == sibilant || phone.onset == sh))
-                starts.emplace(span.noteId, first);
+            if (!phone.english && !phone.glide && (phone.onset == sibilant || phone.onset == sh)) {
+                const auto timing = authored.find(span.noteId);
+                if (timing == authored.end()) {
+                    if (beat - first >= .030) starts.emplace(span.noteId, first);
+                } else if (entry->second.size() == 1 && timing->second.ticks < 0
+                           && phone.onset == timing->second.onset && phone.vowel == timing->second.vowel
+                           && span.start >= 0 && span.start + timing->second.ticks >= occupiedUntil) {
+                    const double attack = clock.secondsAt(span.start + timing->second.ticks);
+                    if (beat - attack >= .001) starts.emplace(span.noteId, attack);
+                }
+            }
         }
         occupiedUntil = std::max(occupiedUntil, span.end);
     }

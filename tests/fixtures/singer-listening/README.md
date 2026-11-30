@@ -1,5 +1,16 @@
 # 日本語歌唱の聴き比べ
 
+## 休符後の「そ」と「し」
+
+下の各行は同じ歌詞、音符、テンポ、声種です。「そ」は100 BPM、「し」は126 BPMです。まず基準音声と自動配置を続けて聴き、休符の最後で子音が聞こえる時刻と、次の母音が拍に乗る位置を比べてください。2行とも開発用のフレーズです。
+
+| 聴きどころ | 改善前 | 自動配置 | 譜面で子音を拍から120 tick指定 | 譜面で子音を拍の96 tick前に指定 |
+| --- | --- | --- | --- | --- |
+| 「そー」への入り | [WAV](onsets/baseline/glass.wav) | [WAV](onsets/automatic/glass.wav)・[譜面](onsets/automatic/glass.ostf) | [WAV](onsets/on-beat/glass.wav)・[譜面](onsets/on-beat/glass.ostf) | [WAV](onsets/pickup/glass.wav)・[譜面](onsets/pickup/glass.ostf) |
+| 「しろく」の「し」 | [WAV](onsets/baseline/wind.wav) | [WAV](onsets/automatic/wind.wav)・[譜面](onsets/automatic/wind.ostf) | [WAV](onsets/on-beat/wind.wav)・[譜面](onsets/on-beat/wind.ostf) | [WAV](onsets/pickup/wind.wav)・[譜面](onsets/pickup/wind.ostf) |
+
+たとえば100 BPM、960 PPQで120 tickは75ミリ秒です。3列目の自動配置では母音を拍に置き、4列目では拍で「ス」の摩擦音を始め、75ミリ秒後に「オ」に移ります。最後の列では摩擦音が60ミリ秒先行します。母音の長さや子音の位置を確かめるには、対応する譜面を開いて再生してください。
+
 同じ OSTF を、付属の日本語声 Mei、パート 1、歌唱表現 100%、48 kHz、ブロック 256、モノラル 16 bit、エフェクトなしでレンダーした。WAV は曲頭から始まり、最後の音符の後に 250 ms の余韻を含む。音源は MMDAgent Project Team の HTS voice “Mei” から生成した Studio の CV バンクを使用。[音源のクレジットと CC BY 3.0 ライセンス](../../../assets/voices/LICENSE-Mei.txt)
 
 | 調整曲 | 聴きどころ | 基準音声 | 更新後 |

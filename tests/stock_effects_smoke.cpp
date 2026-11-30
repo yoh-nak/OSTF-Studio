@@ -229,7 +229,7 @@ int checkSingerPlayback(const juce::StringArray& args) {
     clip.getDynamicObject()->setProperty("vocalPerformances", juce::JSON::parse(
         R"([{"id":"perf","voiceId":"voice","breathEvents":[{"id":"b","start":3940,"duration":110,"intensity":0.65,"kind":"inhale"}]}])"));
     auto marker = clip["vocalPerformances"][0]["breathEvents"][0];
-    for (int pass=0; pass<6; ++pass) {
+    for (int pass=0; pass<7; ++pass) {
         const bool filtered = pass == 3;
         if (pass == 2)
             source["lyrics"]["units"][8].getDynamicObject()->setProperty("pronunciation", juce::String::fromUTF8("\xe3\x81\x9d"));
@@ -240,6 +240,12 @@ int checkSingerPlayback(const juce::StringArray& args) {
             phones[0].getDynamicObject()->setProperty("duration", split);
             phones[1].getDynamicObject()->setProperty("start", 4080 + split);
             phones[1].getDynamicObject()->setProperty("duration", int(clip["notes"][8]["duration"]) - split);
+            if (pass == 6) {
+                phones[0].getDynamicObject()->setProperty("start", 4080 - 96);
+                phones[0].getDynamicObject()->setProperty("duration", 96);
+                phones[1].getDynamicObject()->setProperty("start", 4080);
+                phones[1].getDynamicObject()->setProperty("duration", clip["notes"][8]["duration"]);
+            }
             clip["vocalPerformances"][0].getDynamicObject()->setProperty("phonemeEvents", phones);
         }
         marker.getDynamicObject()->setProperty("intensity",(pass == 1 || filtered) ? .65 : 0.);
@@ -286,7 +292,7 @@ int checkSingerPlayback(const juce::StringArray& args) {
         }
         engine->stop();
         // The isolated /s/ in pass 2 starts within the same monitored rest.
-        const bool expectRestAudio = pass == 1 || pass == 2;
+        const bool expectRestAudio = pass == 1 || pass == 2 || pass == 6;
         if ((filtered ? voicePeak>.0001f : voicePeak<.001f) || (expectRestAudio ? breathPeak<.001f : breathPeak>.0001f)) {
             std::cerr<<"Hosted singer pass "<<pass<<" voice "<<voicePeak<<" breath "<<breathPeak<<'\n';
             return 5;
