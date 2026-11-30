@@ -59,6 +59,27 @@ juce::String describeJob(const juce::var& report) {
         if (auto* findings = candidate["findings"].getArray())
             for (const auto& item : *findings)
                 rows.add(item["severity"].toString() + "  " + item["code"].toString() + "  " + item["status"].toString());
+        const auto& comparison = candidate["comparison"];
+        if (comparison.isObject()) {
+            const auto status = comparison["status"].toString();
+            juce::String summary = status;
+            if (status == "already-applied") summary = TRANS("The saved project already contains the candidate.");
+            else if (status == "use-candidate") summary = TRANS("No local edits since submission.");
+            else if (status == "keep-edits") summary = TRANS("The candidate makes no further changes.");
+            else if (status == "combined") summary = TRANS("Combined project verified.");
+            else if (status == "different-project") summary = TRANS("The project ID differs from the submitted score.");
+            else if (status == "conflict") summary = TRANS("Both versions changed the same file or title.");
+            else if (status == "review-layout") summary = TRANS("Review changes to project structure or assets.");
+            else if (status == "review-dependencies") summary = TRANS("The combined files have unresolved dependencies.");
+            rows.add(summary);
+            if (auto* files = comparison["localChanges"].getArray())
+                for (const auto& file : *files) rows.add(TRANS("Local edit") + "  " + file.toString());
+            if (auto* conflicts = comparison["conflicts"].getArray())
+                for (const auto& file : *conflicts) rows.add(TRANS("Conflict") + "  " + file.toString());
+            if (auto* history = comparison["omittedHistory"].getArray())
+                for (const auto& file : *history) rows.add(TRANS("History kept in source") + "  " + file.toString());
+            if (comparison.hasProperty("diagnostic")) rows.add(comparison["diagnostic"].toString());
+        }
     }
     return rows.joinIntoString("\n");
 }
@@ -73,9 +94,10 @@ public:
         addTextEditor("endpoint", job_.endpoint, TRANS("Provider endpoint"));
         addComboBox("action", {TRANS("View saved job"), TRANS("Send saved Submit"), TRANS("Refresh job status"),
             TRANS("Import submission receipt"), TRANS("Import job state"), TRANS("Verify candidate project"),
-            TRANS("Request cancellation")}, TRANS("Operation"));
+            TRANS("Request cancellation"), TRANS("Compare candidate with saved edits")}, TRANS("Operation"));
         addFileField(*this, envelope_);
         addFileField(*this, candidate_);
+        addFileField(*this, edited_);
         addReportField(*this, result_);
         addButton(TRANS("View saved job"), 1);
         addButton(TRANS("Save output project..."), 2);
@@ -99,24 +121,33 @@ private:
         const auto index = choice->getSelectedItemIndex();
         choice->setEnabled(!busy);
         getTextEditor("endpoint")->setEnabled(!busy);
-        envelope_.setEnabled(!busy && index >= 3 && index <= 5);
-        candidate_.setEnabled(!busy && index == 5);
+        envelope_.setEnabled(!busy && ((index >= 3 && index <= 5) || index == 7));
+        candidate_.setEnabled(!busy && (index == 5 || index == 7));
+        edited_.setEnabled(!busy && index == 7);
         getButton(0)->setButtonText(choice->getText());
         getButton(0)->setName(choice->getText());
         getButton(0)->setEnabled(!busy);
-        getButton(1)->setEnabled(!busy && index == 5 && reviewed_ != nullptr);
+        const auto save = index == 7 ? TRANS("Save compared project as...") : TRANS("Save output project...");
+        getButton(1)->setButtonText(save);
+        getButton(1)->setName(save);
+        getButton(1)->setEnabled(!busy && reviewed_ != nullptr);
     }
     void run() {
         reviewed_.reset();
         getButton(1)->setEnabled(false);
-        static const juce::StringArray actions{"view", "send", "poll", "receipt", "state", "candidate", "cancel"};
+        static const juce::StringArray actions{"view", "send", "poll", "receipt", "state", "candidate", "cancel", "compare-edits"};
         const auto index = getComboBoxComponent("action")->getSelectedItemIndex();
         job_.endpoint = getTextEditorContents("endpoint").trim();
+        job_.editedProject = index == 7 ? edited_.getCurrentFile() : juce::File{};
         if ((index == 1 || index == 2 || index == 6) && job_.endpoint.isEmpty()) {
             result_.setText(TRANS("Enter a provider endpoint.")); return;
         }
         const auto message = envelope_.getCurrentFile(), candidate = candidate_.getCurrentFile();
-        if ((index >= 3 && index <= 5 && !message.existsAsFile()) || (index == 5 && !candidate.existsAsFile())) {
+        if (index == 7 && !job_.editedProject.existsAsFile()) {
+            result_.setText(TRANS("Select the OSTFP containing your saved edits.")); return;
+        }
+        if ((((index >= 3 && index <= 5) || index == 7) && !message.existsAsFile())
+            || ((index == 5 || index == 7) && !candidate.existsAsFile())) {
             result_.setText(TRANS("Choose the message JSON and, for candidate verification, its OSTFP.")); return;
         }
         setBusy(true);
@@ -141,14 +172,16 @@ private:
     }
     void saveReviewed(const SdkGenerationJob& job, const juce::File& message, const juce::File& candidate) {
         if (!reviewed_ || job.endpoint != getTextEditorContents("endpoint").trim()
-            || message != envelope_.getCurrentFile() || candidate != candidate_.getCurrentFile()) {
+            || message != envelope_.getCurrentFile() || candidate != candidate_.getCurrentFile()
+            || (job.editedProject != juce::File{} && job.editedProject != edited_.getCurrentFile())) {
             reviewed_.reset();
             result_.setText(TRANS("Verify the selected candidate again before saving."));
             setBusy(false);
             return;
         }
-        auto target = candidate.getSiblingFile(candidate.getFileNameWithoutExtension() + "-output.ostfp").getNonexistentSibling();
-        chooser_ = std::make_unique<juce::FileChooser>(TRANS("Save output project..."), target, "*.ostfp");
+        const auto source = job.editedProject == juce::File{} ? candidate : job.editedProject;
+        auto target = source.getSiblingFile(source.getFileNameWithoutExtension() + "-output.ostfp").getNonexistentSibling();
+        chooser_ = std::make_unique<juce::FileChooser>(getButton(1)->getButtonText(), target, "*.ostfp");
         using Browser = juce::FileBrowserComponent;
         setBusy(true);
         chooser_->launchAsync(Browser::saveMode | Browser::canSelectFiles | Browser::warnAboutOverwriting,
@@ -175,6 +208,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser_;
     juce::FilenameComponent envelope_{TRANS("Exchange message"), {}, false, false, false, "*.json", {}, TRANS("Select the message JSON")};
     juce::FilenameComponent candidate_{TRANS("Candidate"), {}, false, false, false, "*.ostfp", {}, TRANS("Select the candidate OSTFP")};
+    juce::FilenameComponent edited_{TRANS("Saved edits"), {}, false, false, false, "*.ostfp", {}, TRANS("Select the OSTFP containing your saved edits.")};
     juce::TextEditor result_;
 };
 

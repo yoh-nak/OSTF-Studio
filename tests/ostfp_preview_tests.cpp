@@ -1678,16 +1678,23 @@ int main(int argc, char** argv) {
             return 0;
         } catch (const std::exception& e) { std::cerr << e.what(); return 1; }
     }
-    if (argc >= 9 && argc <= 12 && std::string_view(argv[1]) == "--sdk-generation-job") {
+    if (argc >= 9 && argc <= 14 && std::string_view(argv[1]) == "--sdk-generation-job") {
         ostfstudio::SdkGenerationJob job{juce::File(argv[6]), juce::File(argv[7]), argv[8], argv[5]};
+        const bool compare = std::string_view(argv[4]) == "compare-edits";
+        if ((compare && argc < 12) || (!compare && argc > 12)) return 2;
+        if (compare) job.editedProject = juce::File(argv[11]);
+        const bool save = argc >= (compare ? 13 : 12);
         juce::var report;
         const auto message = argc >= 10 ? juce::File(argv[9]) : juce::File{};
         const auto candidate = argc >= 11 ? juce::File(argv[10]) : juce::File{};
         ostfstudio::SdkExchangeFile output;
         auto status = ostfstudio::runSdkGenerationJob(juce::File(argv[2]), juce::File(argv[3]), job, argv[4],
-            message, candidate, report, argc == 12 ? &output : nullptr);
-        if (status.wasOk() && argc == 12)
-            status = ostfstudio::saveSdkGenerationOutput(output, juce::File(argv[11]), job, message, candidate);
+            message, candidate, report, save ? &output : nullptr);
+        if (status.wasOk() && save) {
+            // Simulate the edited file's contents changing while the Save dialog is open.
+            if (argc == 14) job.editedProject = juce::File(argv[13]);
+            status = ostfstudio::saveSdkGenerationOutput(output, juce::File(argv[compare ? 12 : 11]), job, message, candidate);
+        }
         if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
         std::cout << juce::JSON::toString(report);
         return 0;

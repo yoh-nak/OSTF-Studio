@@ -14,6 +14,7 @@ juce::Result compareSdkProviderOffer(const juce::File& python, const SdkProvider
 struct SdkGenerationJob {
     juce::File project, submit;
     juce::String member, endpoint;
+    juce::File editedProject;
 };
 struct SdkExchangeFile {
     juce::MemoryBlock bytes;

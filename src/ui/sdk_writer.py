@@ -1026,6 +1026,99 @@ def generation_context_changes(before, after):
     return changes
 
 
+def compare_generation_edits(base, candidate, edited_bytes, limits):
+    """Compare three closed musical snapshots. Only combine complete, SDK-verified members."""
+    from io import BytesIO
+    from zipfile import ZipFile, ZipInfo
+    from ostf_sdk import SdkError, project_ostfp_musical_snapshot
+
+    projection = project_ostfp_musical_snapshot(edited_bytes, limits)
+    edited = projection.snapshot
+    projects = (base, edited, candidate)
+    # Preserve number spelling in open-ended manifest data when comparing identities.
+    def number(token):
+        return ("number", token)
+
+    manifests = [json.loads(p.read_member("manifest.json").copy_bytes(), parse_int=number, parse_float=number)
+                 for p in projects]
+    identities = [{name: manifest if name == "manifest.json" else project.read_member(name).identify()
+                   for name in project.member_paths} for project, manifest in zip(projects, manifests)]
+    original, local, offered = identities
+    paths = sorted(original.keys() | local.keys() | offered.keys())
+    report = {"localChanges": [p for p in paths if local.get(p) != original.get(p)],
+              "editedSource": projection.original.identify().as_dict(),
+              "omittedHistory": list(projection.omitted_member_paths)}
+    def result(status, output=None):
+        report["status"] = status
+        return report, output
+
+    if manifests[0]["projectId"] != manifests[1]["projectId"]:
+        return result("different-project")
+    if local == offered:
+        return result("already-applied", edited.original)
+    if local == original:
+        return result("use-candidate", candidate.original)
+    if offered == original:
+        return result("keep-edits", edited.original)
+
+    conflicts = [p for p in paths if p != "manifest.json" and local.get(p) != offered.get(p)
+                 and local.get(p) != original.get(p) and offered.get(p) != original.get(p)]
+    titles = [m["title"] for m in manifests]
+    if titles[1] != titles[0] and titles[2] != titles[0] and titles[1] != titles[2]:
+        conflicts.append("manifest.json /title")
+    if conflicts:
+        report["conflicts"] = conflicts
+        return result("conflict")
+
+    # Combining files requires the same owners, resource bindings and assets. A different
+    # topology needs a decision about its dependencies before a new project can be written.
+    if (original.keys() != local.keys() or local.keys() != offered.keys()
+            or any(m.get("extensions") or m.get("metadata") for m in manifests)):
+        return result("review-layout")
+    def layout(manifest):
+        def descriptor(row):
+            return {key: value for key, value in row.items() if key != "sha256"}
+        return dict(manifest, title=None, score=descriptor(manifest["score"]),
+                    documents=[descriptor(row) for row in manifest["documents"]])
+    if not (layout(manifests[0]) == layout(manifests[1]) == layout(manifests[2])):
+        return result("review-layout")
+
+    template = candidate if titles[2] != titles[0] and titles[1] == titles[0] else edited
+    manifest = template.read_member("manifest.json").copy_bytes()
+    members = {}
+    substitutions = {}
+    for path in edited.member_paths:
+        if path == "manifest.json":
+            continue
+        owner = candidate if local[path] == original[path] else edited
+        members[path] = owner.read_member(path)
+        previous = template.read_member(path).identify()
+        chosen = identities[2 if owner is candidate else 1][path]
+        if previous != chosen:
+            old = ('"' + previous.sha256 + '"').encode("ascii")
+            if old in substitutions or manifest.count(old) != 1:
+                return result("review-layout")
+            substitutions[old] = ('"' + chosen.sha256 + '"').encode("ascii")
+    manifest = re.sub(rb'"[0-9a-f]{64}"', lambda m: substitutions.get(m[0], m[0]), manifest)
+
+    # Stored ZIP32 with the original member order, mtime-independent bytes and no extraction.
+    size = 22 + sum(76 + 2 * len(path.encode("utf-8")) for path in edited.member_paths)
+    size += len(manifest) + sum(member.byte_length for member in members.values())
+    if size > limits.max_archive_bytes:
+        return result("SDK.RESOURCE_LIMIT")
+    buffer = BytesIO()
+    with ZipFile(buffer, "w", allowZip64=False) as archive:
+        for path in edited.member_paths:
+            data = manifest if path == "manifest.json" else members[path].copy_bytes()
+            archive.writestr(ZipInfo(path), data)
+    try:
+        combined = project_ostfp_musical_snapshot(buffer.getvalue(), limits).snapshot
+    except SdkError as exc:
+        report["diagnostic"] = exc.diagnostic.code + " / " + str(exc)
+        return result("review-dependencies")
+    return result("combined", combined.original)
+
+
 def generation_job(folder, options, limits):
     import hashlib
     import sqlite3
@@ -1039,8 +1132,8 @@ def generation_job(folder, options, limits):
     limit = 2 << 20
     action, endpoint = options["action"], options["endpoint"]
     files = [folder / f"message-{i}" for i in range(options["messageCount"])]
-    candidate_archive = files[1] if action == "candidate" else None
-    raw_submit = files[2 if candidate_archive else 1].read_bytes()
+    candidate_archive = files[1] if action in ("candidate", "compare-edits") else None
+    raw_submit = files[-2 if action in ("receipt", "state", "candidate", "compare-edits") else -1].read_bytes()
     submit = inspect_generation_submit_binding(raw_submit, limit, limit, files[0].read_bytes(), limits, options["member"])
     def post(message, job_id=None):
         response = post_generation_message(endpoint, message, limit)
@@ -1104,7 +1197,7 @@ def generation_job(folder, options, limits):
                 if not current or not replay.job:
                     raise SdkError("SDK.STALE_ARTIFACT", "A different receipt is already saved for this submission.")
                 current = inspect_generation_job_history(submit, (initial, current, replay.job)).current
-            if action in ("poll", "state", "candidate", "cancel") and not current:
+            if action in ("poll", "state", "candidate", "compare-edits", "cancel") and not current:
                 raise ValueError("The provider rejected the submission. It has no job to track.")
             if action == "poll":
                 query = generation_query("statusRequest", {"jobId": current.job_id, "requestSha256": current.request_sha256,
@@ -1158,8 +1251,16 @@ def generation_job(folder, options, limits):
                 detail["canSaveOutput"] = (detail["status"] == "listed" and submit.active_context_status == "match"
                                            and publication.active_context_status == publication.base_context_status == "match"
                                            and not any(d["severity"] == "error" for d in detail["findings"]))
-                if detail["canSaveOutput"] and options.get("prepareOutput"):
-                    (folder / "output").write_bytes(publication.output_context_bytes.copy_bytes())
+                output = publication.output_context_bytes
+                if action == "compare-edits":
+                    comparison, output = compare_generation_edits(submit.base_context, publication.output_context,
+                                                                  files[2].read_bytes(), limits)
+                    detail["comparison"] = comparison
+                    detail["canSaveOutput"] = detail["canSaveOutput"] and output is not None
+                if detail["canSaveOutput"]:
+                    detail["saveSha256"] = output.identify().sha256
+                    if options.get("prepareOutput"):
+                        (folder / "output").write_bytes(output.copy_bytes())
                 db.execute("INSERT OR IGNORE INTO publications VALUES(?,?,?)",
                            (publication.candidate_id, publication.original.copy_bytes(), publication.artifact.archive_identity.sha256))
             report["checkedArchives"] = [{"id": item, "sha256": sha} for item, sha in

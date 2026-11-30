@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Compare a generation candidate with later saved edits
+
+On `codex/sdk-musical-context`, use **Compare candidate with saved edits** in the generation job. Select the publication notice, the candidate carrier and the independently saved OSTFP 1.4. The public SDK projects the saved project to its musical snapshot. Studio compares it with the request’s verified base and the candidate’s verified output. In the [offline walkthrough](docs/manual/en.md#sdk-generation-job), using the parent as the edited project reports no local changes. Using the carrier reports that the candidate is already present.
+
+When both sides edited a project with the same layout, Studio can combine complete documents and a project title, check the combined bytes with the SDK, and save a separate musical project. Divergent edits to one document or to the title require manual resolution. Resource and layout changes that need review are identified before saving. The source archives retain their generation history. A change to the saved input after review requires another comparison. The SDK remains pinned to the published 0.5.0 source `706fd8395183b200f1551cae15e13e27e636ff02`. The public default branch was checked at `3f586ad83e55e82cf096fba9c7e2985642145b8c`.
+
+Remaining integration includes unsaved arrangement edits and field-level conflict resolution, authenticated Distributed Session history, and generation-service authentication and resource transport.
+
+Windows x64 Release built the standalone app and the native test host. All seven selected CTests passed (SDK pin, languages, project open, exchange, provider, generation job and provider UI). The UI test selected the edited project in the actual generation job dialog. The native save test reopened the combined output, checked its member bytes, and rejected both a conflicting DSP edit and an input with changed contents but the same length. Reproduce the generation tests with `ctest -C Release --output-on-failure -R "ostf_studio_sdk_(generation_job|provider_ui)"` in the GUI build tree. macOS and a deployed provider were not tested in this change.
+
 ## 2026-11-30 — SDK 0.5 Visit Parts and reviewed generation output
 
 On `codex/sdk-musical-context`, open [Rest on repeat](examples/score-interchange/rest-on-repeat.ostf) and query performance ticks 0–1200 in plan `repeat`. There are three notes on the first pass and one on the second. The SDK returns the original source gate for each. The new capability also covers silent defaults and fully resolved per-track Parts; open Parts and Clip Choices remain outstanding. The pin uses the SDK 0.5.0 release source `706fd8395183b200f1551cae15e13e27e636ff02`; upstream recorded the published assets at `3f586ad83e55e82cf096fba9c7e2985642145b8c`.

@@ -288,23 +288,27 @@ static void awaitDialogReport(juce::Component::SafePointer<juce::AlertWindow> di
 
 static void checkCandidateStep(juce::AlertWindow* job, const juce::File& root, int step, std::function<void(int)> finished) {
     const juce::StringArray actions{TRANS("Import submission receipt"), TRANS("Verify candidate project"),
-                                    TRANS("Import job state"), TRANS("Verify candidate project")};
-    const juce::StringArray messages{"job-receipt.json", "job-candidate.json", "job-finished.json", "job-candidate.json"};
-    const juce::StringArray expected{"queued", "awaiting-job-state", "succeeded", "0.75 -> 0.8"};
+                                    TRANS("Import job state"), TRANS("Verify candidate project"), TRANS("Compare candidate with saved edits")};
+    const juce::StringArray messages{"job-receipt.json", "job-candidate.json", "job-finished.json", "job-candidate.json", "job-candidate.json"};
+    const juce::StringArray expected{"queued", "awaiting-job-state", "succeeded", "0.75 -> 0.8", TRANS("No local edits since submission.")};
     auto* mode = job ? job->getComboBoxComponent("action") : nullptr;
     auto* envelope = job ? dynamic_cast<juce::FilenameComponent*>(job->getCustomComponent(0)) : nullptr;
     auto* archive = job ? dynamic_cast<juce::FilenameComponent*>(job->getCustomComponent(1)) : nullptr;
-    if (!mode || !envelope || !archive) { finished(52); return; }
-    mode->setSelectedItemIndex(step == 0 ? 3 : step == 2 ? 4 : 5, juce::sendNotificationSync);
+    auto* edited = job ? dynamic_cast<juce::FilenameComponent*>(job->getCustomComponent(2)) : nullptr;
+    if (!mode || !envelope || !archive || !edited) { finished(52); return; }
+    constexpr int modes[]{3, 5, 4, 5, 7};
+    mode->setSelectedItemIndex(modes[step], juce::sendNotificationSync);
     envelope->setCurrentFile(root.getChildFile("examples/score-interchange").getChildFile(messages[step]), true, juce::sendNotificationSync);
     archive->setCurrentFile(root.getChildFile("tests/fixtures/sdk/12-generation-candidate.ostfp"), true, juce::sendNotificationSync);
+    if (step == 4) edited->setCurrentFile(root.getChildFile("tests/fixtures/sdk/10-generative-portable-project.ostfp"),
+                                          true, juce::sendNotificationSync);
     auto* run = job->getButton(actions[step]);
     if (!run || !run->isEnabled()) { finished(53); return; }
     run->onClick();
-    awaitDialogReport(job, 2, actions[step], expected[step], 450, [=](bool ok) {
-        auto* save = job->getButton(TRANS("Save output project..."));
-        if (!ok || !save || save->isEnabled() != (step == 3)) { finished(54 + step); return; }
-        if (step < 3) checkCandidateStep(job, root, step + 1, finished);
+    awaitDialogReport(job, 3, actions[step], expected[step], 450, [=](bool ok) {
+        auto* save = job->getButton(step == 4 ? TRANS("Save compared project as...") : TRANS("Save output project..."));
+        if (!ok || !save || save->isEnabled() != (step >= 3)) { finished(54 + step); return; }
+        if (step < 4) checkCandidateStep(job, root, step + 1, finished);
         else { job->exitModalState(0); finished(0); }
     });
 }
@@ -351,7 +355,7 @@ void checkSdkProvider(juce::Component& studio, const juce::File& root, std::func
             if (!view || !job->getTextEditor("endpoint")) { finished(48); return; }
             job->getTextEditor("endpoint")->setText("https://example.invalid/" + juce::Uuid().toString());
             view->onClick();
-            awaitDialogReport(job, 2, TRANS("View saved job"), "No saved receipt", 450, [=](bool reopened) {
+            awaitDialogReport(job, 3, TRANS("View saved job"), "No saved receipt", 450, [=](bool reopened) {
                 job->exitModalState(0);
                 compare->exitModalState(0);
                 window->exitModalState(0);

@@ -530,12 +530,15 @@ juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& dir
         SdkExchangeFile* reviewedOutput) {
     if (reviewedOutput) *reviewedOutput = {};
     const bool online = action == "send" || action == "poll" || action == "cancel";
-    const bool publication = action == "candidate";
+    const bool compareEdits = action == "compare-edits";
+    const bool publication = action == "candidate" || compareEdits;
     const bool import = publication || action == "receipt" || action == "state";
     if ((!online && !import && action != "view") || (online && job.endpoint.isEmpty())
         || job.member.isEmpty() || directory == juce::File{}) return juce::Result::fail("SDK.INVALID_ARGUMENT");
     juce::Array<juce::File> messages{job.project};
     if (publication) messages.add(candidate);
+    if (compareEdits) messages.add(job.editedProject);
+    const auto projectCount = messages.size();
     messages.add(job.submit);
     if (import) messages.add(envelope);
     auto command = std::make_unique<juce::DynamicObject>();
@@ -547,7 +550,7 @@ juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& dir
     command->setProperty("jobDirectory", directory.getFullPathName());
     command->setProperty("messageCount", messages.size());
     AnalysisWorkspace workspace;
-    auto status = runSdkWorker({}, python, juce::var(command.release()), workspace, messages, publication ? 2 : 1);
+    auto status = runSdkWorker({}, python, juce::var(command.release()), workspace, messages, projectCount);
     if (status.failed()) return status;
     auto report = juce::JSON::parse(workspace.dir.getChildFile("report.json"));
     if (!report["disposition"].isString()) return juce::Result::fail("SDK.INPUT_READ_FAILED");
@@ -555,7 +558,7 @@ juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& dir
         const auto file = workspace.dir.getChildFile("output");
         juce::MemoryBlock bytes;
         if (file.getSize() <= 0 || file.getSize() > 64 * mib || !file.loadFileAsData(bytes)
-            || juce::SHA256(bytes).toHexString() != report["candidate"]["outputSha256"].toString())
+            || juce::SHA256(bytes).toHexString() != report["candidate"]["saveSha256"].toString())
             return juce::Result::fail("SDK.STALE_ARTIFACT");
         reviewedOutput->bytes = std::move(bytes);
         reviewedOutput->report = report["candidate"];
@@ -568,7 +571,17 @@ juce::Result saveSdkGenerationOutput(const SdkExchangeFile& reviewed, const juce
         const SdkGenerationJob& job, const juce::File& envelope, const juce::File& candidate) {
     if (!destination.hasFileExtension("ostfp") || reviewed.bytes.isEmpty() || !bool(reviewed.report["canSaveOutput"]))
         return juce::Result::fail("SDK.INVALID_ARGUMENT");
-    return saveSdkExchange(reviewed, destination, job.project, {job.submit, envelope, candidate});
+    juce::Array<juce::File> inputs{job.submit, envelope, candidate};
+    if (job.editedProject != juce::File{}) {
+        const auto& expected = reviewed.report["comparison"]["editedSource"];
+        juce::FileInputStream stream(job.editedProject);
+        const auto size = stream.getTotalLength();
+        if (!stream.openedOk() || size <= 0 || size > 64 * mib || size != static_cast<juce::int64>(expected["byteLength"])
+            || juce::SHA256(stream, size).toHexString() != expected["sha256"].toString())
+            return juce::Result::fail(TRANS("The edited project changed. Compare the candidate again."));
+        inputs.add(job.editedProject);
+    }
+    return saveSdkExchange(reviewed, destination, job.project, inputs);
 }
 
 juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::MemoryBlock& inventory,

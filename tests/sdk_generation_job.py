@@ -1,6 +1,7 @@
 """Exercise Generation Exchange via the same native entry point used by the job dialog."""
 import concurrent.futures
 import hashlib
+from io import BytesIO
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -23,6 +24,58 @@ receipt = samples / "job-receipt.json"
 publication = samples / "job-candidate.json"
 terminal = samples / "job-finished.json"
 assert [json.loads(p.read_bytes()) for p in (receipt, publication, terminal)] == [messages[i] for i in (3, 6, 8)]
+
+def edit_snapshot(source, changes=None, **fields):
+    changes = changes or {}
+    output = BytesIO()
+    with zipfile.ZipFile(BytesIO(source)) as before, zipfile.ZipFile(output, "w") as after:
+        manifest = json.loads(before.read("manifest.json"))
+        manifest.update(fields)
+        for document in manifest["documents"]:
+            if document["path"] in changes:
+                document["sha256"] = hashlib.sha256(changes[document["path"]]).hexdigest()
+        for name in before.namelist():
+            data = json.dumps(manifest).encode() if name == "manifest.json" else changes.get(name, before.read(name))
+            after.writestr(name, data)
+    return output.getvalue()
+
+
+def compare_separate_companions(base_bytes, output_bytes):
+    sys.path[:0] = [str(root / "third_party/ostf-sdk/writer-sdk.zip"), str(root / "src/ui")]
+    from ostf_sdk import inspect_ostfp, OstfpLimits
+    from sdk_writer import compare_generation_edits
+    limits = OstfpLimits(64 << 20, 1024, 128 << 20)
+    base = inspect_ostfp(base_bytes, limits)
+    full = inspect_ostfp(output_bytes, limits)
+    local = edit_snapshot(base_bytes, {"expression.json": full.read_member("expression.json").copy_bytes()})
+    offer = edit_snapshot(base_bytes, {"dsp.json": full.read_member("dsp.json").copy_bytes()})
+    offer = inspect_ostfp(offer, limits)
+    result, merged = compare_generation_edits(base, offer, local, limits)
+    assert result["status"] == "combined", result
+    reopened = inspect_ostfp(merged.copy_bytes(), limits)
+    for path in full.member_paths:
+        if path != "manifest.json":
+            assert reopened.read_member(path).identify() == full.read_member(path).identify(), path
+    result, kept = compare_generation_edits(base, base, local, limits)
+    assert result["status"] == "keep-edits" and kept.copy_bytes() == local
+    # Competing project titles require a decision even when every audio member matches.
+    other = inspect_ostfp(edit_snapshot(base_bytes, title="Other title"), limits)
+    result, merged = compare_generation_edits(base, other, edit_snapshot(local, title="My title"), limits)
+    assert result["conflicts"] == ["manifest.json /title"] and merged is None
+    result, merged = compare_generation_edits(base, offer, edit_snapshot(local, metadata={"note": "Custom"}), limits)
+    assert result["status"] == "review-layout" and merged is None
+    # Both projects are valid on their own, but the offered Expression pins the old Production.
+    production = base.read_member("production.json")
+    new_production = production.copy_bytes() + b"\n"
+    old_digest = production.identify().sha256
+    new_digest = hashlib.sha256(new_production).hexdigest()
+    local_dsp = base.read_member("dsp.json").copy_bytes().replace(old_digest.encode(), new_digest.encode())
+    local = edit_snapshot(base_bytes, {"production.json": new_production, "dsp.json": local_dsp})
+    expression = json.loads(base.read_member("expression.json").copy_bytes())
+    expression["productionSha256"] = old_digest
+    pinned_offer = edit_snapshot(base_bytes, {"expression.json": json.dumps(expression).encode()})
+    result, merged = compare_generation_edits(base, inspect_ostfp(pinned_offer, limits), local, limits)
+    assert result["status"] == "review-dependencies" and "SDK.INVALID_MANIFEST" in result["diagnostic"] and merged is None
 
 
 class Provider(BaseHTTPRequestHandler):
@@ -108,9 +161,50 @@ def exercise(directory, server):
     assert verified["canSaveOutput"]
     with zipfile.ZipFile(candidate) as carrier:
         snapshot = carrier.read("contexts/output.ostfp")
+        base_snapshot = carrier.read("contexts/base.ostfp")
     assert verified["outputSha256"] == hashlib.sha256(snapshot).hexdigest()
     run("candidate", live, publication, candidate, destination)
     assert destination.read_bytes() == snapshot
+    compared = directory / "compared.ostfp"
+    edited = directory / "my-edits.ostfp"
+    def compare(path, *output, error=None):
+        return run("compare-edits", live, publication, candidate, path, *output, error=error)
+    result = compare(parent, compared)["candidate"]
+    assert result["comparison"]["status"] == "use-candidate" and compared.read_bytes() == snapshot
+    assert "generation.json" in result["comparison"]["omittedHistory"]
+    assert compare(candidate)["candidate"]["comparison"]["status"] == "already-applied"
+    edited.write_bytes(edit_snapshot(base_snapshot, title="My mix"))
+    result = compare(edited, compared)["candidate"]
+    assert result["comparison"]["status"] == "combined" and result["comparison"]["localChanges"] == ["manifest.json"]
+    assert result["saveSha256"] == hashlib.sha256(compared.read_bytes()).hexdigest() != result["outputSha256"]
+    with zipfile.ZipFile(compared) as merged, zipfile.ZipFile(BytesIO(snapshot)) as offered:
+        assert json.loads(merged.read("manifest.json"))["title"] == "My mix"
+        for path in offered.namelist():
+            if path != "manifest.json":
+                assert merged.read(path) == offered.read(path)
+        dsp = offered.read("dsp.json")
+    protected = edited.read_bytes()
+    compare(edited, edited, error="different file")
+    assert edited.read_bytes() == protected
+    resaved = directory / "resaved.ostfp"
+    resaved.write_bytes(edit_snapshot(base_snapshot, title="My dub"))
+    assert resaved.stat().st_size == edited.stat().st_size
+    before = compared.read_bytes()
+    compare(edited, compared, resaved, error="Compare the candidate again")
+    assert compared.read_bytes() == before
+    local_graph = json.loads(dsp)
+    local_graph["graphs"][0]["nodes"][0]["gain"] = 0.375
+    changed_dsp = json.dumps(local_graph).encode()
+    edited.write_bytes(edit_snapshot(base_snapshot, {"dsp.json": changed_dsp}))
+    result = compare(edited)["candidate"]
+    assert result["comparison"]["conflicts"] == ["dsp.json"] and not result["canSaveOutput"]
+    before = compared.read_bytes()
+    compare(edited, compared, error="SDK.INVALID_ARGUMENT")
+    assert compared.read_bytes() == before
+    edited.write_bytes(edit_snapshot(base_snapshot, projectId="another-project"))
+    result = compare(edited)["candidate"]
+    assert result["comparison"]["status"] == "different-project" and not result["canSaveOutput"]
+    compare_separate_companions(base_snapshot, snapshot)
     # Use protected inputs in the temp directory so even a regression cannot overwrite a repository fixture.
     candidate_copy = directory / "received.ostfp"
     candidate_copy.write_bytes(candidate.read_bytes())

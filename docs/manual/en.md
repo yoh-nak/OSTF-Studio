@@ -61,6 +61,12 @@ The search reads the saved Core 6.0 score, including the verified score inside a
 
 Under **Changed project files**, the sample lists `expression.json` (point value 0.75 → 0.8), `dsp.json` (gain 0.25 → 0.2) and the updated manifest. The list covers added, removed and changed members. Small JSON documents show up to eight example changes to existing scalar values. Once the job lists the candidate, the SDK confirms its base and output contexts, and validation reports no errors, choose **Save output project...**. Open the saved OSTFP via **File → Open**. This copy contains the verified output snapshot, including its resources. Keep the original delivery archive for its request and generation history.
 
+**If you edited the song after sending the request**
+
+1. Save your edits as an OSTFP 1.4 project. In the generation job, select **Compare candidate with saved edits**. Choose the candidate notice JSON, the delivered candidate OSTFP and your saved OSTFP, in that order. Click the comparison button.
+2. Review **Local edit** entries alongside the candidate changes. For example, if you edited the Expression document and the generator changed a separate DSP document, Studio can combine both and verify their references and assets. If both changed the same document differently, **Conflict** names the file. Changes to assets or package structure can also require manual review.
+3. Choose **Save compared project as...** to write the verified musical project. Compare again if you save more edits before writing the copy. Generation history stays in the source archives. To try the unedited case, choose the sample parent project as the third file.
+
 To stop a running job, select **Request cancellation** and click its button. A `requested` acknowledgement can arrive while the job is still running. Refresh its status to see the eventual outcome.
 
 <a name="sdk-visit-window"></a>

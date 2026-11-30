@@ -39,7 +39,7 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 [2回目だけ伴奏を休ませる作例](examples/score-interchange/rest-on-repeat.ostf)で、**Core楽譜のノートを検索 → 演奏順のティック / repeat** を選ぶと、1回目は旋律とドラム、2回目は別テイクの旋律だけが現れます。[演奏順にノートを検索する](docs/manual/README.md#sdk-visit-window)
 
-**ファイル → 生成サービス** で保存済みの依頼を送信し、進行状況を確認できます。候補が届いたら、元のプロジェクトから変わったファイルとパラメーターを確認し、検証した結果を別のプロジェクトとして保存できます。公式作例の表現値とDSPゲインの変更はオフラインでも確認できます。[受付条件の確認](docs/manual/README.md#sdk-providers) · [生成依頼の送信と候補の検証](docs/manual/README.md#sdk-generation-job)
+**ファイル → 生成サービス** で保存済みの依頼を送信し、進行状況を確認できます。候補が届いたら、依頼後に手元で保存した編集と比較できます。競合したファイル名を確認し、両立する変更を別のOSTFPにまとめて保存できます。公式作例の表現値とDSPゲインの変更はオフラインでも確認できます。[受付条件の確認](docs/manual/README.md#sdk-providers) · [生成依頼の送信と候補の比較](docs/manual/README.md#sdk-generation-job)
 
 生成サービスに渡したいフレーズが秒数上限に収まるか、手元で確認できます。テンポ変更をまたぐ960ティックがちょうど0.72秒になる例で試せます。[楽譜・演奏区間・音声素材の長さを照合する](docs/manual/README.md#sdk-duration)
 
