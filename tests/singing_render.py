@@ -67,6 +67,15 @@ def check_pickup(name):
         before = authored[boundary-1200:boundary-240]
         assert rms(before) > 45 and sum((a<0) != (b<0) for a,b in zip(before,before[1:])) > len(before)*.12
         assert abs(1200*math.log2(measured_pitch(authored[boundary+480:boundary+1920],target)/target)) < 100
+    # Accent the written hiss without carrying the change into the vowel.
+    perf = clip["vocalPerformances"][0]
+    perf["techniques"] = [{"id":"consonant-accent", "kind":"accent", "targetNoteId":note["id"],
+                           "start":start, "duration":consonant["duration"], "intensity":1}]
+    accented = render(score,name+"-consonant-accent")
+    attack = slice(beat+240,beat+1440)
+    assert rms(accented[attack]) > 1.20*rms(authored[attack])
+    assert accented[:beat-1] == authored[:beat-1] and accented[boundary+700:] == authored[boundary+700:]
+    del perf["techniques"]
     # Unit-only references resolve within the same voice and clip. Unsupported
     # alphabets use the usual on-beat CV, reserving the rest for the performer.
     for ph in (consonant, vowel):

@@ -1,5 +1,14 @@
 # 日本語歌唱の聴き比べ
 
+## 「そ」「し」の子音を強める
+
+子音を音符の頭から120 tickに割り当て、その区間だけを強く歌う指定です。「そ」の s と「し」の ɕ を聴き比べてください。続く母音の音量は同じです。
+
+| 調整曲 | 編集できる譜面 | 改善前 | 改善後 |
+| --- | --- | --- | --- |
+| ガラス越しの朝「そー」 | [OSTF](gestures/consonant/glass.ostf) | [WAV](gestures/consonant/glass-before.wav) | [WAV](gestures/consonant/glass-after.wav) |
+| 風を待つ「しろく」 | [OSTF](gestures/consonant/wind.ostf) | [WAV](gestures/consonant/wind-before.wav) | [WAV](gestures/consonant/wind-after.wav) |
+
 ## 伸ばした母音の途中でアクセントを付ける
 
 最後の母音を伸ばしたまま、その半分の位置で少し強く歌う指定です。「ガラス越しの朝」は母音の開始から450 ms、「風を待つ」は約238 msで強くなります。改善前は音の出だしで強くなっていました。どちらもMei、表現量100%、エフェクトなしです。

@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## Written accent on a Japanese sibilant — 2026-12-01
+
+Windows x64 Release built for native tests, VST3 and Studio. The seven singer/Studio CTests passed in 41.65 s. The pinned OSTF 5.1 JSON Schema validated all 20 listening scores using AJV 2020 with optional formats disabled.
+
+At `5eb18ac`, an accent covering just the authored 120-tick consonant in glass “そー” and wind “しろく” produced 0.00 dB of gain on the hiss in both dry renders. An in-note split now retains the accent on its unvoiced component. In the first 5–30 ms the gain is +2.15 dB for glass and +2.18 dB for wind, measured against the corresponding unaccented consonant. From 15 ms inside the following vowel to the end of each file, samples are identical to the unaccented version. The two-song regression also exercises the longer 240-tick consonant. The pre-beat pickup and ordinary CV paths keep their previous behavior. The score and SDK boundary are the same as the preceding two studies. [Sources and paired WAVs](tests/fixtures/singer-listening/README.md#そしの子音を強める). Reproduce with the render command below, substituting `gestures/consonant` for `gestures/timing`.
+
 ## Time a scoop, fall or accent inside a held note — 2026-12-01
 
 At `ada8b51`, a halfway accent rendered identically to a full-note accent in both glass and wind. A first-half fall also lasted to note-off. The same note-level OSTF 5.1 technique fields and SDK revision documented below now drive the written interval, including on a Studio transport seek. At 20–50 ms after the written accent onset, RMS rose 1.62 dB over the straight take in both songs. Before onset the PCM matched the straight take through the 1 ms timing tolerance. At 45–15 ms before the end of a first-half fall, pitch differences from each dry take measured −99 and −74 cents. At 75–105 ms after the boundary both differences measured zero. Straight and full-note controls, including the four-gesture combination, matched the preceding revision byte for byte.

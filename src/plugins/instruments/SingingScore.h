@@ -418,7 +418,13 @@ inline NoteArticulation noteArticulation(std::vector<Phone> phones, const juce::
         && it->second.ticks < end - start && seconds > 0.) {
         auto vowel = phones.front();
         if (!vowel.english && !vowel.glide && vowel.onset == it->second.onset && vowel.vowel == it->second.vowel) {
-            const auto consonant = pickupConsonant(vowel);
+            auto consonant = pickupConsonant(vowel);
+            // An explicitly timed s/sh inside the note carries its amplitude accent.
+            // Pre-beat pickups are outside the note and remain unaccented.
+            if (const int accent = vowel.strengthFor(attackAccent)) {
+                consonant.setDelivery(attackAccent, accent);
+                consonant.windows[attackAccent-scoop] = vowel.windowFor(attackAccent);
+            }
             vowel.onset = vowelOnly;
             const double split = (clock.secondsAt(start + it->second.ticks) - first) / seconds;
             return {{consonant, vowel}, {0., split, 1.}};
