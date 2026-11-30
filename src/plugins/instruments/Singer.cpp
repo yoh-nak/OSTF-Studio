@@ -51,7 +51,7 @@ class SyllableVoice {
         // A tightly gated short phrase can have a few milliseconds between
         // adjacent vowels even though the singer is still in the same breath.
         const double joinGap = p.durationMs > 0 && p.durationMs <= 150 ? .012 : .003;
-        const bool joinPitch = connected && waveReady && voicedJoin && !p.strengthFor(scoop)
+        const bool joinPitch = connected && waveReady && voicedJoin && (!p.strengthFor(scoop) || p.windowFor(scoop).startMs > 0)
             && key != pitch && (!released || releaseFrames <= sr * joinGap);
         const auto glideMs = p.durationMs > 0 ? std::min(22., p.durationMs * .25) : 22.;
         glideFrames = joinPitch ? std::max(1, juce::roundToInt(sr * glideMs * .001)) : 0;
@@ -180,6 +180,8 @@ class SyllableVoice {
         const double time = age++ / sr, held = noteAge++ / sr;
         if (phone.onset == closure) return 0;
         const auto strength = [&](Delivery kind) { return deliveryDepth * phone.strengthFor(kind) / 127.0; };
+        const double noteTime = held + expressionOffset;
+        const double noteMs = noteTime * 1000.;
         double cents = 0;
         if (phone.strengthFor(vibrato)) {
             double gate = 1.;
@@ -192,8 +194,16 @@ class SyllableVoice {
             }
             cents = vibratoCents(held + expressionOffset, strength(vibrato) * gate);
         }
-        if (phone.strengthFor(scoop)) cents += scoopCents(held,strength(scoop));
-        if (phone.strengthFor(fall)) cents += fallCents(time, phone.durationMs * .001, strength(fall));
+        if (phone.strengthFor(scoop)) {
+            const auto& w = phone.windowFor(scoop);
+            cents += w.endMs ? w.gate(noteMs)*scoopCents(std::max(0.,noteTime-w.startMs*.001),strength(scoop))
+                             : scoopCents(noteTime,strength(scoop));
+        }
+        if (phone.strengthFor(fall)) {
+            const auto& w = phone.windowFor(fall);
+            cents += w.endMs ? w.gate(noteMs)*fallCents(noteTime-w.startMs*.001,(w.endMs-w.startMs)*.001,strength(fall))
+                             : fallCents(time,phone.durationMs*.001,strength(fall));
+        }
         const double sustain = std::clamp((held - .15) / .28, 0., 1.);
         nominalHz = hz;
         if (noteAge <= static_cast<uint64_t>(glideFrames)) {
@@ -209,7 +219,11 @@ class SyllableVoice {
             const double rise = std::min(1., progress/.24);
             accent = (accentPhone & 64) ? 1. + .12*rise*std::exp(-2.6*progress) : .94;
         }
-        if (phone.strengthFor(attackAccent)) accent *= 1. + .38 * strength(attackAccent) * std::exp(-held / .075);
+        if (phone.strengthFor(attackAccent)) {
+            const auto& w = phone.windowFor(attackAccent);
+            const double localTime = std::max(0.,noteTime-w.startMs*.001);
+            accent *= 1. + .38 * strength(attackAccent) * std::exp(-localTime / .075) * (w.endMs ? w.gate(noteMs) : 1.);
+        }
         double arc = 1.;
         if (phone.durationMs >= 120) {
             const double u = std::clamp(time * 1000. / phone.durationMs,0.,1.);
@@ -815,7 +829,8 @@ public:
             if (event.numBytes == 16 && event.data[0] == 0xf0 && event.data[1] == 0x7d
                 && event.data[2] == 'O' && event.data[3] == 'S' && event.data[4] == 'V' && ++next != last) {
                 const auto ext = *next;
-                if ((ext.numBytes == 22 || ext.numBytes == 25 || ext.numBytes == 29) && std::equal(event.data,event.data+15,ext.data)) return;
+                if ((ext.numBytes == 22 || ext.numBytes == 25 || ext.numBytes == 29 || ext.numBytes == windowedPhoneBytes+2)
+                    && std::equal(event.data,event.data+15,ext.data)) return;
             }
             handle(event.getMessage());
         };
@@ -862,7 +877,10 @@ public:
                 phone.vibratoEndMs = p[17] + (p[18] << 7) + (p[19] << 14);
             }
             if (m.getSysExDataSize() >= 23) phone.elapsedAtSeekMs = p[20] + (p[21] << 7) + (p[22] << 14);
-            if (m.getSysExDataSize() == 27) std::copy_n(p+23, 4, phone.additionalStrength.begin());
+            if (m.getSysExDataSize() >= 27) std::copy_n(p+23, 4, phone.additionalStrength.begin());
+            if (m.getSysExDataSize() == windowedPhoneBytes)
+                for (size_t i=0; i<phone.windows.size(); ++i)
+                    phone.windows[i] = {readSingerTime(p+28+6*i),readSingerTime(p+31+6*i),(p[27] & (1u<<i)) != 0};
             articulation[p[4]][p[5]] = phone;
             for (auto& v : voices)
                 if (v.channel == p[4] + 1 && v.key == p[5] && !v.endingOn(v.channel))

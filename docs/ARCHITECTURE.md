@@ -1,5 +1,7 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
+For note-targeted scoop, fall and accent, Studio intersects the written interval with the target note and converts its edges through the tempo map before playback. A partial interval has a 20 ms eased transition at internal edges. A fall can finish on a non-final mora. The instrument uses elapsed note time on a transport seek. Full-note events retain their individual envelopes. The optional extended Studio-to-Singer articulation message also carries these windows.
+
 The native Formant Singer combines distinct note-targeted scoop, vibrato and fall in cents, and applies a separately scaled accent to the amplitude. The score reader and Studio MIDI scheduler compile the same per-phone strengths. The hosted instrument chases them on seek and retains the legacy articulation for older versions. Repeated events of the same kind on a note currently use the last event of that kind.
 
 A targeted OSTF vibrato covering part of one note is scheduled from the clip's tick offset using the playback tempo map. Formant Singer applies a 20 ms smooth gate at each edge. The host forwards the interval in its private articulation event and reconstructs elapsed note time when seeking. Embedded-score playback uses the same interval during synthesis. The older articulation layouts and whole-note vibrato retain their original rendering.

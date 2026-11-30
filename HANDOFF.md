@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## Time a scoop, fall or accent inside a held note — 2026-12-01
+
+At `ada8b51`, a halfway accent rendered identically to a full-note accent in both glass and wind. A first-half fall also lasted to note-off. The same note-level OSTF 5.1 technique fields and SDK revision documented below now drive the written interval, including on a Studio transport seek. At 20–50 ms after the written accent onset, RMS rose 1.62 dB over the straight take in both songs. Before onset the PCM matched the straight take through the 1 ms timing tolerance. At 45–15 ms before the end of a first-half fall, pitch differences from each dry take measured −99 and −74 cents. At 75–105 ms after the boundary both differences measured zero. Straight and full-note controls, including the four-gesture combination, matched the preceding revision byte for byte.
+
+Windows x64 Release, persistent `../sdk-native` build: singer tests, VST3 and Studio built. Seven selected CTests passed in 47.12 s, including hosted seeks before, during and after all four gesture kinds. The native render regression checks both tuning scores and note-external events. [Scores and paired audio](tests/fixtures/singer-listening/README.md#伸ばした母音の途中でアクセントを付ける). From this checkout run `../sdk-native/src/plugins/effects/Release/ostf_singing_tests.exe --render-score tests/fixtures/singer-listening/gestures/timing/glass.ostf <fresh.wav>`; substitute wind for the second song. Human A/B against matched Synthesizer V recordings is pending.
+
 ## Independent Japanese vocal gestures — 2026-12-01
 
 Windows x64 Release: built the native singer tests, VST3 and Studio in this checkout's persistent VS2022 tree. All seven singer/Studio CTests passed in 41.00 s after preserving note-window metadata at zero vibrato intensity. The native render test also checked silent removal of each gesture independently. Exact build and test targets are in the timed-vibrato section below.

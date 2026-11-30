@@ -133,6 +133,8 @@ A long note can hold a steady vowel and introduce vibrato halfway through. The s
 
 The same note can carry an accent, a scoop into pitch, vibrato and a falling release. Changing the order of these four techniques in the score gives the same performance. [Compare the dry Japanese recordings](tests/fixtures/singer-listening/README.md#一音に複数の表現を重ねる)
 
+On a held note you can place the accent halfway through the vowel or finish the fall before the note ends. [Hear the timed accents on two songs](tests/fixtures/singer-listening/README.md#伸ばした母音の途中でアクセントを付ける)
+
 Scale Editor follows the project open in Studio. Choose **Harmony** or a pitched track, select a chord, and use **Set scale** to write the assignment back to that project. Choose the audition instrument in the header. [Assign and audition scales](docs/manual/en.md#scale-assignment)
 
 Formant Singer matches complete multisyllable English words against their written katakana, within one note or across syllable-aligned notes. In the Paper Lantern Replies chorus this lets the short ending of **little** keep the time and pitch of its own note.

@@ -252,12 +252,20 @@ static bool checkHostedVibrato(juce::AudioPluginFormatManager& formats, const ju
         engine->stop();
         return output;
     };
-    // Inside the same sustained note, before, during and after the gesture.
-    for (int tick : {4160, 4640, 5080}) {
-        const auto plain = capture(tick, 0.), sung = capture(tick, 1.);
-        if (plain.empty() || sung.size()!=plain.size()
-            || std::none_of(plain.begin(),plain.end(),[](float x){return std::abs(x)>.001f;})
-            || ((sung != plain) != (tick == 4640))) return false;
+    // Seek before, during and after each gesture on the same held vowel.
+    for (const juce::String kind : {"vibrato", "accent", "scoop", "fall"}) {
+        auto techniques = performance[0]["techniques"];
+        techniques[0].getDynamicObject()->setProperty("kind",kind);
+        techniques[1].getDynamicObject()->setProperty("kind",kind == "vibrato" ? "accent" : "vibrato");
+        for (int tick : {4160, 4640, 5080}) {
+            const auto plain = capture(tick, 0.), sung = capture(tick, 1.);
+            if (plain.empty() || sung.size()!=plain.size()
+                || std::none_of(plain.begin(),plain.end(),[](float x){return std::abs(x)>.001f;})
+                || ((sung != plain) != (tick == 4640))) {
+                std::cerr << "Hosted singer gesture " << kind << " at tick " << tick << "\n";
+                return false;
+            }
+        }
     }
     return true;
 }

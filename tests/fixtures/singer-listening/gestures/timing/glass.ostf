@@ -1,0 +1,328 @@
+{
+  "format": "OSTF",
+  "version": "5.1.0",
+  "ppq": 960,
+  "song": {
+    "title": "ガラス越しの朝",
+    "primaryMelodyTrackId": "lead",
+    "melodyTrackIds": [
+      "lead"
+    ],
+    "primaryLyricDocumentId": "words"
+  },
+  "timeline": {
+    "duration": 7680,
+    "sections": [
+      {
+        "id": "section",
+        "name": "ガラス越しの朝",
+        "start": 0,
+        "duration": 7680
+      }
+    ],
+    "meterChanges": [
+      {
+        "at": 0,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ],
+    "tempoChanges": [
+      {
+        "at": 0,
+        "bpm": 100
+      }
+    ]
+  },
+  "harmony": {
+    "chords": [],
+    "scales": []
+  },
+  "tracks": [
+    {
+      "id": "lead",
+      "name": "Lead Vocal",
+      "role": "vocal",
+      "trackType": "melodic",
+      "midi": {
+        "mode": "singleChannel",
+        "channel": 1
+      },
+      "clips": [
+        {
+          "id": "clip",
+          "start": 0,
+          "duration": 7680,
+          "notes": [
+            {
+              "id": "n1",
+              "start": 0,
+              "duration": 480,
+              "pitch": 60,
+              "velocity": 46
+            },
+            {
+              "id": "n2",
+              "start": 480,
+              "duration": 240,
+              "pitch": 62,
+              "velocity": 70
+            },
+            {
+              "id": "n3",
+              "start": 720,
+              "duration": 240,
+              "pitch": 62,
+              "velocity": 70
+            },
+            {
+              "id": "n4",
+              "start": 960,
+              "duration": 480,
+              "pitch": 64,
+              "velocity": 84
+            },
+            {
+              "id": "n5",
+              "start": 1440,
+              "duration": 480,
+              "pitch": 65,
+              "velocity": 79
+            },
+            {
+              "id": "n6",
+              "start": 1920,
+              "duration": 480,
+              "pitch": 64,
+              "velocity": 70
+            },
+            {
+              "id": "n7",
+              "start": 2400,
+              "duration": 960,
+              "pitch": 67,
+              "velocity": 88
+            },
+            {
+              "id": "n8",
+              "start": 3360,
+              "duration": 480,
+              "pitch": 62,
+              "velocity": 60
+            },
+            {
+              "id": "n9",
+              "start": 4080,
+              "duration": 1440,
+              "pitch": 65,
+              "velocity": 72
+            }
+          ],
+          "vocalPerformances": [
+            {
+              "id": "perf",
+              "voiceId": "voice",
+              "noteIds": [
+                "n9"
+              ],
+              "techniques": [
+                {
+                  "id": "gesture-accent",
+                  "kind": "accent",
+                  "targetNoteId": "n9",
+                  "start": 4800,
+                  "duration": 720,
+                  "intensity": 0.85
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "soundSlots": [],
+  "lyrics": {
+    "documents": [
+      {
+        "id": "words",
+        "title": "ガラス越しの朝"
+      }
+    ],
+    "voices": [
+      {
+        "id": "voice",
+        "role": "lead",
+        "trackId": "lead",
+        "documentId": "words"
+      }
+    ],
+    "phrases": [
+      {
+        "id": "phrase",
+        "documentId": "words",
+        "text": "がらすごしのあっさりとうぇー",
+        "start": 0,
+        "duration": 5520
+      }
+    ],
+    "units": [
+      {
+        "id": "u1",
+        "phraseId": "phrase",
+        "text": "が",
+        "start": 0,
+        "duration": 480
+      },
+      {
+        "id": "u2",
+        "phraseId": "phrase",
+        "text": "ら",
+        "start": 480,
+        "duration": 240
+      },
+      {
+        "id": "u3",
+        "phraseId": "phrase",
+        "text": "す",
+        "start": 720,
+        "duration": 240
+      },
+      {
+        "id": "u4",
+        "phraseId": "phrase",
+        "text": "ご",
+        "start": 960,
+        "duration": 480
+      },
+      {
+        "id": "u5",
+        "phraseId": "phrase",
+        "text": "し",
+        "start": 1440,
+        "duration": 480
+      },
+      {
+        "id": "u6",
+        "phraseId": "phrase",
+        "text": "の",
+        "start": 1920,
+        "duration": 480
+      },
+      {
+        "id": "u7",
+        "phraseId": "phrase",
+        "text": "あっさり",
+        "start": 2400,
+        "duration": 960
+      },
+      {
+        "id": "u8",
+        "phraseId": "phrase",
+        "text": "と",
+        "start": 3360,
+        "duration": 480
+      },
+      {
+        "id": "u9",
+        "phraseId": "phrase",
+        "text": "うぇー",
+        "start": 4080,
+        "duration": 1440
+      }
+    ],
+    "alignments": [
+      {
+        "id": "a1",
+        "voiceId": "voice",
+        "unitIds": [
+          "u1"
+        ],
+        "noteIds": [
+          "n1"
+        ]
+      },
+      {
+        "id": "a2",
+        "voiceId": "voice",
+        "unitIds": [
+          "u2"
+        ],
+        "noteIds": [
+          "n2"
+        ]
+      },
+      {
+        "id": "a3",
+        "voiceId": "voice",
+        "unitIds": [
+          "u3"
+        ],
+        "noteIds": [
+          "n3"
+        ]
+      },
+      {
+        "id": "a4",
+        "voiceId": "voice",
+        "unitIds": [
+          "u4"
+        ],
+        "noteIds": [
+          "n4"
+        ]
+      },
+      {
+        "id": "a5",
+        "voiceId": "voice",
+        "unitIds": [
+          "u5"
+        ],
+        "noteIds": [
+          "n5"
+        ]
+      },
+      {
+        "id": "a6",
+        "voiceId": "voice",
+        "unitIds": [
+          "u6"
+        ],
+        "noteIds": [
+          "n6"
+        ]
+      },
+      {
+        "id": "a7",
+        "voiceId": "voice",
+        "unitIds": [
+          "u7"
+        ],
+        "noteIds": [
+          "n7"
+        ]
+      },
+      {
+        "id": "a8",
+        "voiceId": "voice",
+        "unitIds": [
+          "u8"
+        ],
+        "noteIds": [
+          "n8"
+        ]
+      },
+      {
+        "id": "a9",
+        "voiceId": "voice",
+        "unitIds": [
+          "u9"
+        ],
+        "noteIds": [
+          "n9"
+        ]
+      }
+    ]
+  }
+}

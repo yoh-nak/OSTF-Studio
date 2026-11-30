@@ -1,5 +1,14 @@
 # 日本語歌唱の聴き比べ
 
+## 伸ばした母音の途中でアクセントを付ける
+
+最後の母音を伸ばしたまま、その半分の位置で少し強く歌う指定です。「ガラス越しの朝」は母音の開始から450 ms、「風を待つ」は約238 msで強くなります。改善前は音の出だしで強くなっていました。どちらもMei、表現量100%、エフェクトなしです。
+
+| 調整曲 | 編集できる譜面 | 改善前 | 改善後 |
+| --- | --- | --- | --- |
+| ガラス越しの朝 | [OSTF](gestures/timing/glass.ostf) | [WAV](gestures/timing/glass-before.wav) | [WAV](gestures/timing/glass-after.wav) |
+| 風を待つ | [OSTF](gestures/timing/wind.ostf) | [WAV](gestures/timing/wind-before.wav) | [WAV](gestures/timing/wind-after.wav) |
+
 ## 一音に複数の表現を重ねる
 
 どちらの作例も最後の一音にアクセントとしゃくりを付け、後半にビブラートを入れ、語尾をフォールさせます。改善前は最後に記録したフォールだけが聞こえます。声はMei、表現量100%、リバーブなしです。

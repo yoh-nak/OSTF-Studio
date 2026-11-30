@@ -896,7 +896,7 @@ int main(int argc, char** argv) {
         clock.append(1440, 60.);
         Phone p{0, vowelOnly};
         p.delivery = vibrato;
-        const auto planned = noteArticulation({p},"note",960,2400,clock,{},{{"note",{1200,1920}}});
+        const auto planned = noteArticulation({p},"note",960,2400,clock,{},{{{"note",vibrato},{1200,1920,127}}});
         // The note starts at 0.5 s. The scored gesture spans 0.625–1.25 s.
         if (planned.phones.size()!=1 || planned.phones[0].vibratoStartMs!=125
             || planned.phones[0].vibratoEndMs!=750) return 130;

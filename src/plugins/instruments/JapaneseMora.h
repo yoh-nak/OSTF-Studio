@@ -9,6 +9,16 @@ namespace ostfstudio::singing {
 // Values 0–3 are used by the original Studio articulation messages.
 enum Onset { vowelOnly, sibilant, velar, moraN, g, z, t, d, n, h, b, pStop, m, r, y, w, sh, j, ch, ts, f, v, closure, lengthMark, onsetCount };
 enum Delivery { plain, vibrato, scoop, fall, attackAccent };
+struct GestureWindow {
+    int startMs = 0, endMs = 0;
+    bool reachesNoteEnd = false;
+    double gate(double noteMs) const {
+        double edge = startMs ? noteMs-startMs : 20.;
+        if (!reachesNoteEnd) edge = std::min(edge, endMs-noteMs);
+        const double t = std::clamp(edge/20., 0., 1.);
+        return t*t*(3.-2.*t);
+    }
+};
 enum class VowelTiming { regular, offglide, support, stressed };
 struct Phone {
     int vowel = 0, onset = vowelOnly, glide = 0, delivery = plain, intensity = 0;
@@ -20,7 +30,9 @@ struct Phone {
     int elapsedAtSeekMs = 0;
     // The primary delivery also serves hosts using the original articulation message.
     std::array<juce::uint8,4> additionalStrength{};
-    int strengthFor(Delivery kind) const { return delivery == kind ? intensity : additionalStrength[kind-1]; }
+    std::array<GestureWindow,3> windows{}; // Partial scoop, fall and accent, in note-relative time.
+    const GestureWindow& windowFor(Delivery kind) const { return windows[kind-scoop]; }
+    int strengthFor(Delivery kind) const { return kind == plain ? 0 : delivery == kind ? intensity : additionalStrength[kind-1]; }
     void setDelivery(Delivery kind, int strength) {
         if (delivery != plain && delivery != kind)
             additionalStrength[delivery-1] = static_cast<juce::uint8>(intensity);

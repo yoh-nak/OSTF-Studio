@@ -94,12 +94,10 @@ juce::MidiBuffer midiAtSeek(const juce::MidiBuffer& timeline, int sample, double
         }
         if (pendingBank[ch] != selectedBank[ch]) sendBank(pendingBank[ch]);
         for (const auto& [key, msg] : phones) if (key.first == ch && sounding[ch][key.second]) {
-            juce::uint8 data[27]{};
+            juce::uint8 data[ostfstudio::singing::windowedPhoneBytes]{};
             std::copy_n(msg.getSysExData(), msg.getSysExDataSize(), data);
             const auto ms = juce::roundToInt(std::clamp(1000.*(sample-attacks[ch][key.second])/sampleRate, 0., 2097151.));
-            data[20] = juce::uint8(ms & 127);
-            data[21] = juce::uint8((ms >> 7) & 127);
-            data[22] = juce::uint8(ms >> 14);
+            ostfstudio::singing::writeSingerTime(data+20, ms);
             ostfstudio::singing::addSingerPhone(result, juce::MidiMessage::createSysExMessage(data, std::max(23,msg.getSysExDataSize())), 0);
         }
         for (int pitch = 0; pitch < 128; ++pitch)
@@ -372,7 +370,7 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
     const auto& noteClock = renderClock ? *renderClock : clock_;
     std::optional<ostfstudio::singing::Lyrics> lyrics;
     ostfstudio::singing::AuthoredOnsets authored;
-    ostfstudio::singing::VibratoRanges vibratoRanges;
+    ostfstudio::singing::GestureRanges gestureRanges;
     juce::var singerScore;
     int noteCount = 0;
     std::array<bool, maxTracks> sharedHosts{};
@@ -434,7 +432,7 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
         if (tracks[outputTrack].instrument && tracks[outputTrack].instrument->getName() == "OSTF Formant Singer") {
             if (!lyrics) {
                 singerScore = juce::JSON::parse(project.sourceScore.toString());
-                lyrics = ostfstudio::singing::lyricsFor(singerScore, &vibratoRanges);
+                lyrics = ostfstudio::singing::lyricsFor(singerScore, &gestureRanges);
                 authored = ostfstudio::singing::readAuthoredOnsets(singerScore);
             }
             std::vector<ostfstudio::singing::VoiceInterval> occupied;
@@ -472,7 +470,7 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
                     const auto start = noteClock.secondsAt(n.startTick);
                     const auto duration = noteClock.secondsAt(n.endTick) - start;
                     const auto [phones, edges] = ostfstudio::singing::noteArticulation(entry->second, n.id,
-                        n.startTick, n.endTick, noteClock, authored, vibratoRanges);
+                        n.startTick, n.endTick, noteClock, authored, gestureRanges);
                     const auto pickup = pickups.find(n.id);
                     for (size_t p = 0; p < phones.size(); ++p) {
                         auto phone = phones[p];

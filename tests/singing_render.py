@@ -170,6 +170,24 @@ def exercise(name, index, alternate_reading):
     gestures[:] = [gesture]
     gesture.update(start=note["start"]+note["duration"], duration=split)
     assert original == render(edited, name+"-outside-vibrato")
+    for kind in ("accent", "scoop", "fall"):
+        gesture.update(kind=kind, start=note["start"]+note["duration"], duration=split)
+        assert original == render(edited, name+"-outside-"+kind)
+        gesture.update(start=note["start"]+split, duration=split//2)
+        partial = render(edited, name+"-partial-"+kind)
+        assert partial[:boundary-48] == original[:boundary-48]
+        finish = sample_at(gesture["start"]+gesture["duration"])
+        if kind == "accent":
+            onset = slice(boundary+960,boundary+2400)
+            assert rms(partial[onset]) > 1.12*rms(original[onset])
+            assert partial[finish+48:] == original[finish+48:]
+        else:
+            start = boundary+480 if kind == "scoop" else finish-2160
+            sounding = slice(start,start+1440)
+            cents = 1200*math.log2(measured_pitch(partial[sounding],target)/measured_pitch(original[sounding],target))
+            assert cents < -20, (name,kind,cents)
+            restored = slice(finish+1440,finish+2880)
+            assert abs(1200*math.log2(measured_pitch(partial[restored],target)/measured_pitch(original[restored],target))) < 45
     edited = copy.deepcopy(score)
     gap = next(a["start"]+a["duration"] for a,b in zip(notes, notes[1:]) if b["start"]-a["start"]-a["duration"] >= 240)
     marker = {"id":"breath", "kind":"inhale", "start":gap+100, "duration":110, "intensity":.65}
