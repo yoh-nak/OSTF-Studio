@@ -647,7 +647,7 @@ juce::Result saveSdkExchange(const SdkExchangeFile& prepared, const juce::File& 
     return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(prepared.bytes.getData()), prepared.bytes.getSize()}, true);
 }
 
-static juce::Result readLiteOutput(const juce::File& folder, juce::MemoryBlock& bytes) {
+static juce::Result readScoreOutput(const juce::File& folder, juce::MemoryBlock& bytes) {
     const auto file = folder.getChildFile("output");
     const auto size = file.getSize();
     if (size <= 0 || size > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
@@ -677,7 +677,7 @@ juce::Result readSdkLiteScore(juce::InputStream& input, const juce::File& python
                                python, juce::var(request.release()), workspace);
     if (status.failed()) return status;
     juce::MemoryBlock output;
-    if (auto read = readLiteOutput(workspace.dir, output); read.failed()) return read;
+    if (auto read = readScoreOutput(workspace.dir, output); read.failed()) return read;
     try {
         auto expanded = inspectSdkScore(output);
         if (!supportsSdkLiteCopy(expanded)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
@@ -817,7 +817,7 @@ juce::Result reviewSdkLiteCopy(const SdkScoreInspection& inspected, const juce::
         pointers.add(pointer);
     }
     juce::MemoryBlock output;
-    if (auto read = readLiteOutput(workspace.dir, output); read.failed()) return read;
+    if (auto read = readScoreOutput(workspace.dir, output); read.failed()) return read;
     const auto* begin = static_cast<const std::uint8_t*>(output.getData());
     const auto identity = ostf::ByteSequence::capture({begin, begin + output.getSize()}, 4 * mib).identify();
     if (report["output"]["sha256"].toString().toStdString() != identity.sha256 ||
@@ -855,13 +855,12 @@ juce::Result saveSdkLiteCopy(const juce::File& destination, const juce::File& so
     return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(copy.bytes.getData()), copy.bytes.getSize()});
 }
 
-static juce::Result readSdkReport(const SdkScoreInspection& inspected, const juce::File& python,
-                                 std::unique_ptr<juce::DynamicObject> request, juce::var& data, bool packaged = true,
-                                 const juce::Array<juce::File>& inputs = {}) {
+static juce::Result runSdkReport(AnalysisWorkspace& workspace, const SdkScoreInspection& inspected, const juce::File& python,
+                                std::unique_ptr<juce::DynamicObject> request, juce::var& data, bool packaged,
+                                const juce::Array<juce::File>& inputs) {
     if (!inspected.score || (packaged && !inspected.package)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     request->setProperty("package", packaged);
     request->setProperty("version", juce::String(inspected.score->version));
-    AnalysisWorkspace workspace;
     auto result = packaged ? runSdkWorker(inspected.package->original.copyBytes(), python, juce::var(request.release()), workspace, inputs)
                            : runSdkWorker(inspected, python, false, juce::var(request.release()), workspace);
     if (result.failed()) return result;
@@ -869,6 +868,13 @@ static juce::Result readSdkReport(const SdkScoreInspection& inspected, const juc
     if (output.getSize() <= 0 || output.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     data = juce::JSON::parse(output);
     return data.isObject() ? juce::Result::ok() : juce::Result::fail("SDK.INVALID_STRUCTURE");
+}
+
+static juce::Result readSdkReport(const SdkScoreInspection& inspected, const juce::File& python,
+                                 std::unique_ptr<juce::DynamicObject> request, juce::var& data, bool packaged = true,
+                                 const juce::Array<juce::File>& inputs = {}) {
+    AnalysisWorkspace workspace;
+    return runSdkReport(workspace, inspected, python, std::move(request), data, packaged, inputs);
 }
 
 juce::Result inspectSdkProjectHistory(const SdkScoreInspection& inspected, const juce::File& python, juce::var& report) {
@@ -928,11 +934,24 @@ juce::Result saveSdkPcmAudit(const juce::var& audit, const juce::File& destinati
 }
 
 juce::Result reviewSdkExpressionVelocity(const SdkScoreInspection& inspected, const juce::File& python,
-                                        const juce::String& plan, juce::var& review) {
+                                        const juce::String& plan, juce::var& review,
+                                        std::shared_ptr<const SdkScoreInspection>* clipSource) {
+    if (clipSource) clipSource->reset();
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "interpret-velocity");
     request->setProperty("id", plan);
-    return readSdkReport(inspected, python, std::move(request), review);
+    request->setProperty("prepareClip", clipSource != nullptr);
+    AnalysisWorkspace workspace;
+    auto status = runSdkReport(workspace, inspected, python, std::move(request), review, true, {});
+    if (status.failed() || !clipSource || review["report"]["evaluations"][0]["status"] != "proposed") return status;
+    juce::MemoryBlock edited;
+    if (auto read = readScoreOutput(workspace.dir, edited); read.failed()) return read;
+    if (juce::SHA256(edited).toHexString() != review["clipScoreSha256"].toString())
+        return juce::Result::fail("SDK.STALE_ARTIFACT");
+    try {
+        *clipSource = std::make_shared<SdkScoreInspection>(inspectSdkScore(edited));
+    } catch (const std::exception& e) { return juce::Result::fail(e.what()); }
+    return juce::Result::ok();
 }
 
 juce::Result saveSdkEqualityReport(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& claim,

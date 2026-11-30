@@ -1,4 +1,5 @@
 #include "ui/SdkPerformanceTools.h"
+#include "ui/SdkExchangeView.h"
 #include "ui/SdkScoreOverview.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -9,10 +10,11 @@ using Schedule = std::function<void(std::function<void()>)>;
 class PerformanceWindow final : public juce::AlertWindow {
 public:
     PerformanceWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> project, juce::File python,
-                      juce::File source, Schedule schedule, juce::var catalog)
+                      juce::File source, Schedule schedule, juce::var catalog, SdkClipDestination destination)
         : AlertWindow(catalog.hasProperty("claims") ? TRANS("Verify project resources...") : TRANS("Expression and Portable DSP"),
                       {}, juce::MessageBoxIconType::NoIcon, &owner),
-          project_(std::move(project)), python_(python), source_(source), schedule_(std::move(schedule)), catalog_(catalog) {
+          project_(std::move(project)), python_(python), source_(source), schedule_(std::move(schedule)), catalog_(catalog),
+          destination_(std::move(destination)) {
         if (addChoices("expression", TRANS("Expression lane"))) {
             addTextEditor("tick", "0", TRANS("Source tick"));
             getTextEditor("tick")->setInputRestrictions(16, "0123456789");
@@ -28,6 +30,22 @@ public:
         if (addChoices("velocity", TRANS("Velocity interpretation"))) {
             addButton(TRANS("Preview note velocity"), 3);
             getButton(TRANS("Preview note velocity"))->onClick = [this] { previewVelocity(); };
+            if (destination_.place && destination_.playheadAndEnd && !destination_.tracks.isEmpty()) {
+                addButton(TRANS("Place interpreted clip..."), 6);
+                place_ = getButton(TRANS("Place interpreted clip..."));
+                place_->setEnabled(false);
+                place_->onClick = [this] {
+                    if (!interpreted_) return;
+                    showSdkClipPlacement(*this, interpreted_, destination_, [self = juce::Component::SafePointer(this)](juce::String message) {
+                        if (self) self->setMessage(message);
+                    }, trackId_, clipId_);
+                };
+                getComboBoxComponent("velocity")->onChange = [this] {
+                    interpreted_.reset();
+                    place_->setEnabled(false);
+                    setMessage({});
+                };
+            }
         }
         if (addChoices("claims", TRANS("Resource comparison"))) {
             addButton(TRANS("Verify and save report..."), 4);
@@ -56,8 +74,11 @@ private:
         return catalog_[key][getComboBoxComponent(key)->getSelectedItemIndex()]["id"].toString();
     }
     void setBusy(bool busy) {
-        for (int i = 0; i < getNumButtons(); ++i)
-            if (auto* button = getButton(i); button->getCommandID() != 0) button->setEnabled(!busy);
+        for (int i = 0; i < getNumButtons(); ++i) {
+            auto* button = getButton(i);
+            if (button != getButton(TRANS("Close"))) button->setEnabled(!busy && (button != place_ || interpreted_));
+        }
+        if (auto* choice = getComboBoxComponent("velocity")) choice->setEnabled(!busy);
     }
     void sample() {
         setBusy(true);
@@ -77,11 +98,14 @@ private:
         });
     }
     void previewVelocity() {
+        interpreted_.reset();
         setBusy(true);
-        schedule_([self = juce::Component::SafePointer(this), project = project_, python = python_, plan = selected("velocity")] {
+        schedule_([self = juce::Component::SafePointer(this), project = project_, python = python_, plan = selected("velocity"),
+                   prepare = place_ != nullptr] {
             juce::var review;
-            const auto status = reviewSdkExpressionVelocity(*project, python, plan, review);
-            juce::MessageManager::callAsync([self, status, review, plan] {
+            std::shared_ptr<const SdkScoreInspection> clip;
+            const auto status = reviewSdkExpressionVelocity(*project, python, plan, review, prepare ? &clip : nullptr);
+            juce::MessageManager::callAsync([self, status, review, plan, clip] {
                 if (!self) return;
                 self->setBusy(false);
                 if (status.failed()) { self->setMessage(status.getErrorMessage()); return; }
@@ -94,6 +118,14 @@ private:
                 if (evaluation["status"].toString() == "proposed") {
                     const auto before = target["before"].isVoid() ? TRANS("Unspecified") : target["before"].toString();
                     lines.add(TRANS("Saved velocity") + " " + before + "   /   " + TRANS("Proposed velocity") + " " + evaluation["value"].toString());
+                    if (clip && self->selected("velocity") == plan) {
+                        self->trackId_ = target["trackId"].toString();
+                        self->clipId_ = target["clipId"].toString();
+                        if (self->trackId_.isNotEmpty() && self->clipId_.isNotEmpty()) {
+                            self->interpreted_ = clip;
+                            self->place_->setEnabled(true);
+                        }
+                    }
                 } else {
                     lines.add(TRANS("Unresolved") + "  " + evaluation["reasonCodes"][0].toString() + "  " + review["reviewReason"].toString());
                 }
@@ -161,24 +193,30 @@ private:
     juce::File python_, source_;
     Schedule schedule_;
     juce::var catalog_;
+    SdkClipDestination destination_;
+    std::shared_ptr<const SdkScoreInspection> interpreted_;
+    juce::String trackId_, clipId_;
+    juce::Button* place_ = nullptr;
     std::unique_ptr<juce::FileChooser> chooser_;
 };
 }
 
 void showSdkPerformanceTools(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> project,
-                             juce::File python, juce::File source, Schedule schedule, bool equalityOnly) {
-    schedule([owner = juce::Component::SafePointer(&owner), project, python, source, schedule, equalityOnly] {
+                             juce::File python, juce::File source, Schedule schedule, bool equalityOnly, SdkClipDestination destination,
+                             std::function<void()> ready) {
+    schedule([owner = juce::Component::SafePointer(&owner), project, python, source, schedule, equalityOnly, destination, ready] {
         juce::var catalog;
         const auto result = sdkPerformanceCatalog(*project, python, catalog, equalityOnly);
-        juce::MessageManager::callAsync([owner, project, python, source, schedule, catalog, result, equalityOnly] {
+        juce::MessageManager::callAsync([owner, project, python, source, schedule, catalog, result, equalityOnly, destination, ready] {
             if (!owner) return;
+            if (ready) ready();
             if (result.failed()) {
                 juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
                     equalityOnly ? TRANS("Verify project resources...") : TRANS("Expression and Portable DSP"),
                     result.getErrorMessage(), TRANS("Close"), owner.getComponent());
                 return;
             }
-            (new PerformanceWindow(*owner.getComponent(), project, python, source, schedule, catalog))->enterModalState(true, nullptr, true);
+            (new PerformanceWindow(*owner.getComponent(), project, python, source, schedule, catalog, destination))->enterModalState(true, nullptr, true);
         });
     });
 }

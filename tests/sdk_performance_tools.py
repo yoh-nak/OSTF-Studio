@@ -84,6 +84,29 @@ with TemporaryDirectory() as temp:
         assert review["target"] == dict(trackId="lite.melody", clipId="lite.clip.1", noteId="lite.note.1.1", atTick=0, before=80)
         result = review["report"]["evaluations"][0]
         assert (result["status"], result.get("value"), review["archiveIdentity"]["sha256"]) == ("proposed", 60, sha256(original).hexdigest()), review
+        arrangement = root / "tests/fixtures/ostf52/03-midi-take-comp.ostf"
+        saved = folder / "placed.ostf"
+        source_song = json.loads(arrangement.read_bytes())
+        placed_review = invoke(project, "place-interpretation", "velocity.main", arrangement, saved)
+        assert placed_review["target"] == review["target"] and "clipScoreSha256" in placed_review
+        placed_song = json.loads(saved.read_bytes())
+        authored_clips = source_song["tracks"][0]["clips"]
+        clips = placed_song["tracks"][0]["clips"]
+        assert clips[:-1] == authored_clips and placed_song["tracks"][1:] == source_song["tracks"][1:]
+        with ZipFile(project) as archive:
+            score = json.loads(archive.read(json.loads(archive.read("manifest.json"))["score"]["path"]))
+        source_notes = score["tracks"][0]["clips"][0]["notes"]
+        placed_notes = clips[-1]["notes"]
+        assert len(placed_notes) == len(source_notes)
+        for index, (placed, authored) in enumerate(zip(placed_notes, source_notes)):
+            assert placed["id"] != authored["id"] and placed["pitch"] == authored["pitch"]
+            assert placed.get("velocity") == (60 if index == 0 else authored.get("velocity"))
+            assert ("velocity" in placed) == (index == 0 or "velocity" in authored)
+            for key in ("start", "duration"):
+                assert placed[key] * score["ppq"] == authored[key] * placed_song["ppq"]
+        saved_bytes = saved.read_bytes()
+        unresolved = invoke(project, "place-interpretation", "velocity.conflict", arrangement, saved)
+        assert "clipScoreSha256" not in unresolved and saved.read_bytes() == saved_bytes
         conflict = invoke(project, "interpret", "velocity.conflict")["report"]["evaluations"][0]
         assert conflict["reasonCodes"] == ["priority-tie"] and "value" not in conflict
         for tick, expected in [(0, 0.25), (15360, 0.5), (30720, 0.75), (61440, None)]:
@@ -112,6 +135,8 @@ with TemporaryDirectory() as temp:
         result = guarded_review["report"]["evaluations"][0]
         assert result["reasonCodes"] == ["protected-or-strict-constraint"] and "value" not in result, result
         assert guarded_review["reviewReason"] == reason
+        blocked = invoke(guarded, "place-interpretation", "velocity.main", arrangement, saved)
+        assert blocked["reviewReason"] == reason and "clipScoreSha256" not in blocked and saved.read_bytes() == saved_bytes
 
     def later_direction(score):
         strict(score)

@@ -1983,6 +1983,7 @@ countries: jp
 "The edited project changed. Compare the candidate again." = "編集版が更新されました。候補をもう一度比較してください。"
 "Verify the selected candidate again." = "選び直した候補をもう一度検証してください。"
 "Place MIDI clip..." = "MIDIクリップを配置..."
+"Place interpreted clip..." = "提案値でクリップを配置..."
 "Place MIDI clip" = "MIDIクリップを配置"
 "No pitched MIDI clips in this output." = "この候補には音程付きのMIDIクリップがありません。"
 "Copy notes and MIDI events to an empty part of the open arrangement. Undo removes the copy." = "編集中の曲の空き位置にノートとMIDIイベントをコピーします。「元に戻す」で配置を取り消せます。"

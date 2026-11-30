@@ -1696,6 +1696,28 @@ int main(int argc, char** argv) {
                 status = saveSdkPcmAudit(juce::JSON::parse(juce::File(argv[5])), juce::File(argv[6]), inputs);
             }
             if (action == "interpret" && argc == 6) status = reviewSdkExpressionVelocity(project, python, argv[5], report);
+            if (action == "place-interpretation" && argc == 8) {
+                std::shared_ptr<const SdkScoreInspection> clip;
+                status = reviewSdkExpressionVelocity(project, python, argv[5], report, &clip);
+                if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+                if (!clip) { std::cout << juce::JSON::toString(report); return 0; }
+                juce::FileInputStream arrangement{juce::File(argv[6])};
+                std::unique_ptr<OstfpPreview> song;
+                if (readOstfPreview(arrangement, song).failed()) return 2;
+                const auto original = song->sourceScore;
+                const auto at = song->playbackEndTick();
+                juce::MemoryBlock before;
+                // The example targets the first clip. The UI separately limits the picker by both bound IDs.
+                status = placeSdkClip(*clip, 0, 0, *song, 0, at, before);
+                if (status.wasOk()) {
+                    const auto after = song->sourceScore;
+                    if (before != original || song->restoreNoteScore(before).failed() || song->sourceScore != original
+                        || song->restoreNoteScore(after).failed() || song->sourceScore != after) return 3;
+                    juce::MemoryOutputStream saved;
+                    status = writeOstfPreview(*song, saved);
+                    if (status.wasOk() && !juce::File(argv[7]).replaceWithData(saved.getData(), saved.getDataSize())) return 4;
+                }
+            }
             if (action == "verify" && argc == 7) status = saveSdkEqualityReport(project, python, argv[5], source, juce::File(argv[6]), report);
             if (action == "sample" && argc == 7) status = sampleSdkExpression(project, python, argv[5], argv[6], report);
             if (action == "render" && argc == 9) status = renderSdkDspWave(project, python, argv[5], source,

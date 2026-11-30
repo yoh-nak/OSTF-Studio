@@ -1,4 +1,5 @@
 #include "ui/SdkExchangeView.h"
+#include "ui/SdkPerformanceTools.h"
 #include "ui/SdkScoreOverview.h"
 #include "ostf/ostfp_manifest_json.hpp"
 
@@ -111,6 +112,7 @@ public:
         addButton(TRANS("View saved job"), 1);
         addButton(TRANS("Save output project..."), 2);
         addButton(TRANS("Place MIDI clip..."), 3);
+        addButton(TRANS("Expression and Portable DSP"), 4);
         addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
         auto* choice = getComboBoxComponent("action");
         choice->setSelectedItemIndex(0, juce::dontSendNotification);
@@ -144,6 +146,7 @@ private:
         getButton(1)->setName(secondary);
         getButton(1)->setEnabled(!busy && (reviewed_ != nullptr || canChoose_));
         getButton(2)->setEnabled(!busy && reviewed_ && destination_.place && destination_.playheadAndEnd && !destination_.tracks.isEmpty());
+        getButton(3)->setEnabled(!busy && reviewed_);
     }
     void chooseValues(const juce::var& comparison, juce::Array<juce::var> choices) {
         const auto& fields = *comparison["parameterConflicts"].getArray();
@@ -175,6 +178,7 @@ private:
         canChoose_ = false;
         getButton(1)->setEnabled(false);
         getButton(2)->setEnabled(false);
+        getButton(3)->setEnabled(false);
         static const juce::StringArray actions{"view", "send", "poll", "receipt", "state", "candidate", "cancel", "compare-edits"};
         const auto index = getComboBoxComponent("action")->getSelectedItemIndex();
         job_.endpoint = getTextEditorContents("endpoint").trim();
@@ -206,7 +210,10 @@ private:
                         if (self && self->selectionMatches(job, message, candidate)) self->saveReviewed(job, message, candidate);
                     };
                     self->getButton(2)->onClick = [self, job, message, candidate] {
-                        if (self && self->selectionMatches(job, message, candidate)) self->inspectClipSource(job);
+                        if (self && self->selectionMatches(job, message, candidate)) self->inspectOutput(job, candidate, false);
+                    };
+                    self->getButton(3)->onClick = [self, job, message, candidate] {
+                        if (self && self->selectionMatches(job, message, candidate)) self->inspectOutput(job, candidate, true);
                     };
                 } else if (status.wasOk() && report["candidate"]["status"].toString() == "listed"
                         && report["candidate"]["comparison"]["choiceBasis"].isArray()) {
@@ -231,9 +238,9 @@ private:
         }
         return true;
     }
-    void inspectClipSource(const SdkGenerationJob& job) {
+    void inspectOutput(const SdkGenerationJob& job, const juce::File& candidate, bool performance) {
         setBusy(true);
-        schedule_([self = juce::Component::SafePointer(this), output = reviewed_, job] {
+        schedule_([self = juce::Component::SafePointer(this), output = reviewed_, job, candidate, performance] {
             std::shared_ptr<const SdkScoreInspection> source;
             auto status = checkReviewedGenerationOutput(*output, job);
             if (status.wasOk()) {
@@ -242,54 +249,23 @@ private:
                     source = std::make_shared<SdkScoreInspection>(inspectSdkPackage(input));
                 } catch (const std::exception& e) { status = juce::Result::fail(e.what()); }
             }
-            juce::MessageManager::callAsync([self, status, source] {
+            juce::MessageManager::callAsync([self, status, source, candidate, performance] {
                 if (!self) return;
-                self->setBusy(false);
-                if (status.failed()) self->result_.setText(status.getErrorMessage());
-                else self->chooseClip(source);
+                if (status.wasOk() && performance) {
+                    showSdkPerformanceTools(*self.getComponent(), source, self->python_, candidate, self->schedule_, false, self->destination_,
+                        [self] { if (self) self->setBusy(false); });
+                } else {
+                    self->setBusy(false);
+                    if (status.failed()) self->result_.setText(status.getErrorMessage());
+                    else self->chooseClip(source);
+                }
             });
         });
     }
     void chooseClip(std::shared_ptr<const SdkScoreInspection> source) {
-        juce::StringArray names;
-        std::vector<std::pair<size_t, size_t>> clips;
-        if (source->score) for (size_t t = 0; t < source->score->tracks.size(); ++t) {
-            const auto& track = source->score->tracks[t];
-            for (size_t c = 0; c < track.clips.size(); ++c) {
-                if (!canCopySdkClip(*source->score, t, c)) continue;
-                const auto& clip = track.clips[c];
-                names.add(juce::String(track.name) + " / " + clip.name.value_or(clip.id) + "  [" + clip.id + "]");
-                clips.emplace_back(t, c);
-            }
-        }
-        if (clips.empty()) { result_.setText(TRANS("No pitched MIDI clips in this output.")); return; }
-        auto* dialog = new juce::AlertWindow(TRANS("Place MIDI clip..."),
-            TRANS("Copy notes and MIDI events to an empty part of the open arrangement. Undo removes the copy."),
-            juce::MessageBoxIconType::NoIcon, this);
-        dialog->addComboBox("clip", names, TRANS("Source clip"));
-        dialog->getComboBoxComponent("clip")->setSelectedItemIndex(0, juce::dontSendNotification);
-        dialog->addComboBox("track", destination_.tracks, TRANS("Destination track"));
-        dialog->getComboBoxComponent("track")->setSelectedItemIndex(destination_.selected, juce::dontSendNotification);
-        const auto positions = destination_.playheadAndEnd();
-        dialog->addComboBox("position", {TRANS("End of song") + "  (" + juce::String(positions.second) + ")",
-            TRANS("Playhead") + "  (" + juce::String(positions.first) + ")"}, TRANS("Position in ticks"));
-        dialog->getComboBoxComponent("position")->setSelectedItemIndex(0, juce::dontSendNotification);
-        dialog->addButton(TRANS("Place clip"), 1);
-        dialog->addButton(TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
-        dialog->getButton(0)->onClick = [self = juce::Component::SafePointer(this), dialog, source, positions, clips = std::move(clips)] {
-            if (!self) return;
-            const int index = dialog->getComboBoxComponent("clip")->getSelectedItemIndex();
-            if (index < 0 || size_t(index) >= clips.size()) return;
-            const auto [track, clip] = clips[size_t(index)];
-            const auto tick = dialog->getComboBoxComponent("position")->getSelectedItemIndex() == 0
-                ? positions.second : positions.first;
-            const auto status = self->destination_.place(*source, track, clip,
-                dialog->getComboBoxComponent("track")->getSelectedItemIndex(), tick);
-            if (status.failed()) { dialog->setMessage(status.getErrorMessage()); return; }
-            self->result_.setText(TRANS("Placed MIDI clip in the open arrangement."));
-            dialog->exitModalState(1);
-        };
-        dialog->enterModalState(true, nullptr, true);
+        showSdkClipPlacement(*this, std::move(source), destination_, [self = juce::Component::SafePointer(this)](juce::String message) {
+            if (self) self->result_.setText(message);
+        });
     }
     void saveReviewed(const SdkGenerationJob& job, const juce::File& message, const juce::File& candidate) {
         const auto source = job.editedProject == juce::File{} ? candidate : job.editedProject;
@@ -485,6 +461,52 @@ private:
     juce::FilenameComponent reply_{TRANS("Provider reply"), {}, false, false, false, "*.json", {}, TRANS("Select the reply JSON")};
     juce::TextEditor result_;
 };
+}
+
+void showSdkClipPlacement(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> source,
+                          const SdkClipDestination& destination, std::function<void(juce::String)> feedback,
+                          const juce::String& onlyTrack, const juce::String& onlyClip) {
+    juce::StringArray names;
+    std::vector<std::pair<size_t, size_t>> clips;
+    if (source->score) for (size_t t = 0; t < source->score->tracks.size(); ++t) {
+        const auto& track = source->score->tracks[t];
+        for (size_t c = 0; c < track.clips.size(); ++c) {
+            if ((onlyTrack.isNotEmpty() && track.id != onlyTrack.toStdString())
+                || (onlyClip.isNotEmpty() && track.clips[c].id != onlyClip.toStdString())) continue;
+            if (!canCopySdkClip(*source->score, t, c)) continue;
+            const auto& clip = track.clips[c];
+            names.add(juce::String(track.name) + " / " + clip.name.value_or(clip.id) + "  [" + clip.id + "]");
+            clips.emplace_back(t, c);
+        }
+    }
+    if (clips.empty()) { feedback(TRANS("No pitched MIDI clips in this output.")); return; }
+    auto* dialog = new juce::AlertWindow(TRANS("Place MIDI clip..."),
+        TRANS("Copy notes and MIDI events to an empty part of the open arrangement. Undo removes the copy."),
+        juce::MessageBoxIconType::NoIcon, &owner);
+    dialog->addComboBox("clip", names, TRANS("Source clip"));
+    dialog->getComboBoxComponent("clip")->setSelectedItemIndex(0, juce::dontSendNotification);
+    dialog->addComboBox("track", destination.tracks, TRANS("Destination track"));
+    dialog->getComboBoxComponent("track")->setSelectedItemIndex(destination.selected, juce::dontSendNotification);
+    const auto positions = destination.playheadAndEnd();
+    dialog->addComboBox("position", {TRANS("End of song") + "  (" + juce::String(positions.second) + ")",
+        TRANS("Playhead") + "  (" + juce::String(positions.first) + ")"}, TRANS("Position in ticks"));
+    dialog->getComboBoxComponent("position")->setSelectedItemIndex(0, juce::dontSendNotification);
+    dialog->addButton(TRANS("Place clip"), 1);
+    dialog->addButton(TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    dialog->getButton(0)->onClick = [parent = juce::Component::SafePointer(&owner), dialog, source, positions, destination, feedback, clips = std::move(clips)] {
+        if (!parent) return;
+        const int index = dialog->getComboBoxComponent("clip")->getSelectedItemIndex();
+        if (index < 0 || size_t(index) >= clips.size()) return;
+        const auto [track, clip] = clips[size_t(index)];
+        const auto tick = dialog->getComboBoxComponent("position")->getSelectedItemIndex() == 0
+            ? positions.second : positions.first;
+        const auto status = destination.place(*source, track, clip,
+            dialog->getComboBoxComponent("track")->getSelectedItemIndex(), tick);
+        if (status.failed()) { dialog->setMessage(status.getErrorMessage()); return; }
+        feedback(TRANS("Placed MIDI clip in the open arrangement."));
+        dialog->exitModalState(1);
+    };
+    dialog->enterModalState(true, nullptr, true);
 }
 
 void showSdkProviders(juce::Component& owner, juce::File python, Schedule schedule, SdkClipDestination destination) {

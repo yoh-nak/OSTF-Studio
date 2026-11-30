@@ -152,15 +152,16 @@ def pcm_evidence(folder, project, request):
         "sampleRateHz", "measurementConsistency")})
 
 
-def expression_velocity_review(project, identifier, limits, candidate):
+def expression_velocity_review(project, identifier, limits, candidate, clip_output=None):
     from ostf_sdk import (interpret_expression_velocity, inspect_ostfp_velocity_edit_scope,
                           write_draft_core_note_velocities, DraftVelocityChange, SdkError)
 
     target = {}
     review_reason = ""
+    edited_core = None
 
     def permits(proposal):
-        nonlocal review_reason
+        nonlocal review_reason, edited_core
         scope = inspect_ostfp_velocity_edit_scope(project.original.copy_bytes(), limits, candidate=candidate)
         if scope.archive_identity.sha256 != proposal["archiveSha256"]:
             raise ValueError("SDK.STALE_ARTIFACT")
@@ -195,16 +196,24 @@ def expression_velocity_review(project, identifier, limits, candidate):
             review_reason = "ensemble-interaction"
             return False
         try:
-            # Check the exact Note, extension dependencies and retained velocity-deviation endpoint on a disposable copy.
-            write_draft_core_note_velocities(core, limits.max_expanded_bytes, track_id=track["id"], clip_id=clip["id"],
+            # The public writer checks the exact Note, extension dependencies and retained velocity-deviation endpoint.
+            edit = write_draft_core_note_velocities(core, limits.max_expanded_bytes, track_id=track["id"], clip_id=clip["id"],
                 selected_note_ids=[note["id"]], changes=[DraftVelocityChange(note["id"], note.get("velocity"), proposal["velocity"])])
+            if clip_output is not None:
+                edited_core = edit.output
         except SdkError as exc:
             review_reason = exc.diagnostic.code
             return False
         return True
 
     result = interpret_expression_velocity(project, identifier, "studio." + uuid.uuid4().hex, 100000, permits)
-    return {**result, "target": target, "reviewReason": review_reason}
+    review = {**result, "target": target, "reviewReason": review_reason}
+    if clip_output is not None and result["report"]["evaluations"][0]["status"] == "proposed":
+        if edited_core is None:
+            raise ValueError("SDK.INVALID_STRUCTURE")
+        clip_output.write_bytes(edited_core.copy_bytes())
+        review["clipScoreSha256"] = edited_core.identify().sha256
+    return review
 
 
 def write_equality_report(folder, project, identifier):
@@ -233,7 +242,8 @@ def performance_operation(folder, project, request, limits, candidate):
     elif operation == "pcm-evidence":
         report = pcm_evidence(folder, project, request)
     elif operation == "interpret-velocity":
-        report = expression_velocity_review(project, request["id"], limits, candidate)
+        report = expression_velocity_review(project, request["id"], limits, candidate,
+                                           folder / "output" if request.get("prepareClip") else None)
     elif operation == "verify-equality":
         report = write_equality_report(folder, project, request["id"])
     elif operation == "sample-expression":

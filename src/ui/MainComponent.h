@@ -43,6 +43,8 @@ namespace Steinberg::Vst { class IComponent; }
 
 
 struct MotifSession;
+namespace ostfstudio { struct SdkClipDestination; }
+
 class MainComponent final : public juce::Component, public juce::TooltipClient, public juce::DragAndDropContainer,
                             public juce::FileDragAndDropTarget, public juce::DragAndDropTarget, private juce::MenuBarModel, private juce::MidiInputCallback, private juce::Timer, private juce::ScrollBar::Listener {
 public:
@@ -200,6 +202,7 @@ private:
     juce::StringArray getMenuBarNames() override;
     juce::PopupMenu getMenuForIndex(int index, const juce::String&) override;
     void menuItemSelected(int item, int topLevelMenuIndex) override;
+    ostfstudio::SdkClipDestination sdkClipDestination();
     void inspectOSTF(bool dawprojectOnly = false);
     void newProject();
     void adoptProject(std::unique_ptr<ostfstudio::OstfpPreview>, const juce::String&, bool, const juce::File&,

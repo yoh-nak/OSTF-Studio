@@ -148,6 +148,10 @@ The input must match the graph's sample rate and channel count. The offline rend
 
 **Preview a note velocity.** Open the Expression example above, select `velocity.main` under **Velocity interpretation** and click **Preview note velocity**. The first note has a saved velocity of 80. The energy curve suggests 60. Try `velocity.conflict` to see `priority-tie` when equally ranked lanes disagree. Previewing a suggestion leaves the saved performance intact.
 
+**Hear the proposed velocity in your arrangement.** First open an editable song with a pitched MIDI track, then open the Expression example through **File → Open** and preview `velocity.main`. Choose **Place interpreted clip...**, select a destination track, and choose **End of song** or **Playhead**. **Place clip** adds a copy of the phrase. Play it to hear the first note at 60 and the remaining notes at their authored velocities. **Edit → Undo** removes the phrase and **Redo** restores it. Save the song to keep the new clip. Selecting another interpretation clears the previous proposal. A tied or protected mapping cannot be placed.
+
+In a generation job, **Expression and Portable DSP** opens the verified output directly. After comparing saved edits, this button opens the reconciled output. Use **Read lane value** to inspect the curve or **Render a WAV...** to hear a supported DSP graph. The merged sample includes production metadata that requires separate review before a velocity can be proposed.
+
 <a id="sdk-resource-comparison"></a>
 
 ### Check whether packaged resources match

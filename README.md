@@ -37,6 +37,8 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
+Hear how an Expression lane shapes a phrase. In the example, the SDK proposes softening the opening note from 80 to 60. **Place interpreted clip...** puts the phrase on a track in your open song for playback and editing. [Try the Expression example](docs/manual/en.md#sdk-expression-dsp)
+
 Choose **Place MIDI clip...** in a verified generation job to put one of its phrases on a track in the open song. You can keep editing, undo the placement, or try the phrase with another instrument. [Place a candidate clip](docs/manual/en.md#sdk-generation-job)
 
 Open [Rest on repeat](examples/score-interchange/rest-on-repeat.ostf) and choose **Find Core notes → Performance ticks / repeat**. The first pass has melody and drums. The second pass uses a different melody take and leaves the drums silent. [Find the notes in each pass](docs/manual/en.md#sdk-visit-window)

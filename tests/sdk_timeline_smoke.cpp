@@ -2,6 +2,7 @@
 #include "ui/SdkCopyTool.h"
 #include "ui/SdkTimelineView.h"
 #include "ui/SdkExchangeView.h"
+#include "ui/SdkPerformanceTools.h"
 #include "ui/OstfpPreview.h"
 #include "ui/AnalysisService.h"
 #include <juce_cryptography/juce_cryptography.h>
@@ -287,6 +288,13 @@ static void awaitDialogReport(juce::Component::SafePointer<juce::AlertWindow> di
     next(text->getText().contains(expected));
 }
 
+static void awaitModalButton(juce::String name, int retries, std::function<void(juce::AlertWindow*)> ready) {
+    auto* dialog = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+    if (dialog && dialog->getButton(name) && dialog->getButton(name)->isEnabled()) { ready(dialog); return; }
+    if (retries == 0) { ready(nullptr); return; }
+    juce::Timer::callAfterDelay(100, [=] { awaitModalButton(name, retries - 1, ready); });
+}
+
 static void chooseCandidateParameter(juce::AlertWindow* job, int index, std::function<void(int)> finished) {
     auto* dialog = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
     const auto label = index == 0 ? TRANS("Saved value") + "  0.15" : TRANS("Candidate value") + "  0.8";
@@ -296,9 +304,15 @@ static void chooseCandidateParameter(juce::AlertWindow* job, int index, std::fun
         if (index == 0) { chooseCandidateParameter(job, 1, finished); return; }
         awaitDialogReport(job, 3, TRANS("Compare candidate with saved edits"), TRANS("Combined project verified."), 450, [=](bool ok) {
             auto* save = job->getButton(TRANS("Save compared project as..."));
-            const bool verified = ok && save && save->isEnabled();
-            job->exitModalState(0);
-            finished(verified ? 0 : 63);
+            auto* tools = job->getButton(TRANS("Expression and Portable DSP"));
+            if (!ok || !save || !save->isEnabled() || !tools || !tools->isEnabled()) { finished(63); return; }
+            tools->onClick();
+            awaitModalButton(TRANS("Render a WAV..."), 300, [=](juce::AlertWindow* performance) {
+                if (!performance || !performance->getComboBoxComponent("expression")) { finished(70); return; }
+                performance->exitModalState(0);
+                job->exitModalState(0);
+                finished(0);
+            });
         });
     });
 }
@@ -326,7 +340,8 @@ static void checkCandidateStep(juce::AlertWindow* job, const juce::File& root, i
         auto* save = job->getButton(step == 4 ? TRANS("Save compared project as...") : TRANS("Save output project..."));
         if (!ok || !save || save->isEnabled() != (step >= 3)) { finished(54 + step); return; }
         auto* place = job->getButton(TRANS("Place MIDI clip..."));
-        if (!place || place->isEnabled() != (step >= 3)) { finished(67); return; }
+        auto* performance = job->getButton(TRANS("Expression and Portable DSP"));
+        if (!place || place->isEnabled() != (step >= 3) || !performance || performance->isEnabled() != (step >= 3)) { finished(67); return; }
         if (step == 3) {
             place->onClick();
             awaitDialogReport(job, 3, actions[step], expected[step], 450, [=](bool ready) {
@@ -350,6 +365,48 @@ static void checkCandidateStep(juce::AlertWindow* job, const juce::File& root, i
                 chooseCandidateParameter(job, 0, finished);
             });
         }
+    });
+}
+
+static void checkExpressionPlacement(juce::Component& owner, const juce::File& fixture, const juce::File& python,
+                                     std::function<void(int)> finished) {
+    const auto path = fixture.getChildFile("03-musical-expression.ostfp");
+    juce::FileInputStream input(path);
+    auto source = std::make_shared<ostfstudio::SdkScoreInspection>(ostfstudio::inspectSdkPackage(input));
+    auto placed = std::make_shared<bool>(false);
+    ostfstudio::SdkClipDestination target;
+    target.tracks.add("Guitar");
+    target.playheadAndEnd = [] { return std::pair<juce::int64, juce::int64>{240, 960}; };
+    target.place = [placed](const ostfstudio::SdkScoreInspection& score, size_t track, size_t clip, int dest, juce::int64 tick) {
+        const auto json = juce::JSON::parse(juce::String::fromUTF8(reinterpret_cast<const char*>(score.scoreBytes.data()),
+            int(score.scoreBytes.size())));
+        *placed = track == 0 && clip == 0 && dest == 0 && tick == 960
+            && int(json["tracks"][0]["clips"][0]["notes"][0]["velocity"]) == 60;
+        return *placed ? juce::Result::ok() : juce::Result::fail("Wrong interpreted clip");
+    };
+    ostfstudio::showSdkPerformanceTools(owner, source, python, path,
+        [](std::function<void()> work) { juce::Thread::launch(std::move(work)); }, false, target);
+    awaitModalButton(TRANS("Preview note velocity"), 300, [=](juce::AlertWindow* panel) {
+        if (!panel) { finished(72); return; }
+        auto* place = panel->getButton(TRANS("Place interpreted clip..."));
+        if (!place || place->isEnabled()) { finished(73); return; }
+        panel->getButton(TRANS("Preview note velocity"))->onClick();
+        awaitModalButton(TRANS("Place interpreted clip..."), 300, [=](juce::AlertWindow* verified) {
+            if (verified != panel) { finished(74); return; }
+            place->onClick();
+            auto* picker = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+            auto* clips = picker ? picker->getComboBoxComponent("clip") : nullptr;
+            if (!clips || clips->getNumItems() != 1 || !picker->getButton(TRANS("Place clip"))) { finished(75); return; }
+            picker->getButton(TRANS("Place clip"))->onClick();
+            panel->getComboBoxComponent("velocity")->setSelectedItemIndex(1, juce::sendNotificationSync);
+            if (!*placed || place->isEnabled()) { finished(76); return; }
+            panel->getButton(TRANS("Preview note velocity"))->onClick();
+            awaitModalButton(TRANS("Preview note velocity"), 300, [=](juce::AlertWindow* unresolved) {
+                if (unresolved != panel || place->isEnabled()) { finished(77); return; }
+                panel->exitModalState(0);
+                finished(0);
+            });
+        });
     });
 }
 
@@ -420,7 +477,10 @@ void checkSdkProvider(juce::Component& studio, const juce::File& root, std::func
                 ostfstudio::showSdkGenerationJob(*owner, python, [](std::function<void()> work) { juce::Thread::launch(std::move(work)); },
                     inputs, workspace->dir, std::move(destination));
                 auto* review = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
-                checkCandidateStep(review, root, 0, [workspace, finished](int result) { finished(result); });
+                checkCandidateStep(review, root, 0, [workspace, owner, fixture, python, finished](int result) {
+                    if (result || !owner) { finished(result ? result : 71); return; }
+                    checkExpressionPlacement(*owner.getComponent(), fixture, python, finished);
+                });
             });
         });
     });

@@ -2,6 +2,7 @@
 #include <juce_core/juce_core.h>
 #include <functional>
 #include <memory>
+#include "ui/SdkExchange.h"
 
 namespace juce { class Component; }
 namespace ostfstudio {
@@ -12,7 +13,8 @@ juce::Result saveSdkPcmAudit(const juce::var& audit, const juce::File& destinati
 void showSdkPcmEvidence(juce::Component&, std::shared_ptr<const SdkScoreInspection>, juce::File python, juce::File source,
                         std::function<void(std::function<void()>)> schedule);
 juce::Result sdkPerformanceCatalog(const SdkScoreInspection&, const juce::File& python, juce::var& catalog, bool equalityOnly = false);
-juce::Result reviewSdkExpressionVelocity(const SdkScoreInspection&, const juce::File& python, const juce::String& plan, juce::var& review);
+juce::Result reviewSdkExpressionVelocity(const SdkScoreInspection&, const juce::File& python, const juce::String& plan,
+    juce::var& review, std::shared_ptr<const SdkScoreInspection>* clipSource = nullptr);
 juce::Result saveSdkEqualityReport(const SdkScoreInspection&, const juce::File& python, const juce::String& claim,
                                   const juce::File& source, const juce::File& destination, juce::var& receipt);
 juce::Result sampleSdkExpression(const SdkScoreInspection&, const juce::File& python, const juce::String& lane,
@@ -20,5 +22,6 @@ juce::Result sampleSdkExpression(const SdkScoreInspection&, const juce::File& py
 juce::Result renderSdkDspWave(const SdkScoreInspection&, const juce::File& python, const juce::String& graph,
                               const juce::File& project, const juce::File& wave, const juce::File& destination, bool tail);
 void showSdkPerformanceTools(juce::Component&, std::shared_ptr<const SdkScoreInspection>, juce::File python,
-                             juce::File source, std::function<void(std::function<void()>)> schedule, bool equalityOnly = false);
+                             juce::File source, std::function<void(std::function<void()>)> schedule, bool equalityOnly = false,
+                             SdkClipDestination destination = {}, std::function<void()> ready = {});
 }

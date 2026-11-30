@@ -3,12 +3,8 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace ostfstudio {
-struct SdkClipDestination {
-    juce::StringArray tracks;
-    int selected = 0;
-    std::function<std::pair<juce::int64, juce::int64>()> playheadAndEnd;
-    std::function<juce::Result(const SdkScoreInspection&, size_t, size_t, int, juce::int64)> place;
-};
+void showSdkClipPlacement(juce::Component&, std::shared_ptr<const SdkScoreInspection>, const SdkClipDestination&,
+    std::function<void(juce::String)> feedback, const juce::String& onlyTrack = {}, const juce::String& onlyClip = {});
 void showSdkProviders(juce::Component& owner, juce::File python, std::function<void(std::function<void()>)> schedule,
                       SdkClipDestination destination = {});
 void showSdkGenerationJob(juce::Component& owner, juce::File python, std::function<void(std::function<void()>)> schedule,

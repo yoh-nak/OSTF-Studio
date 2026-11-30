@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Use an Expression interpretation in the open arrangement
+
+On `codex/sdk-musical-context`, the Expression window can place a clip with the proposed note velocity into an editable song. `interpret_expression_velocity` runs the existing scope and protection checks. Only a proposed result may expose the captured output of `write_draft_core_note_velocities`. Studio checks its digest, reopens it through the SDK, limits the picker to the bound track and clip, and uses the same placement and undo transaction as a candidate clip. Selecting another interpretation invalidates the preview. Generation jobs can now open Expression and Portable DSP on the retained verified or reconciled bytes. The [offline walkthrough](docs/manual/en.md#sdk-expression-dsp) uses the 80 → 60 note in the Expression fixture.
+
+Upstream develop was checked at `eaf7f4eba555ae58ba32036ec1461e7bf3ab532e`. Its latest published SDK remains 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02`. Remaining work includes applying complete Expression lanes and DSP graphs to live processing, authenticated generation-service transport, resource transfer and authenticated distributed session history.
+
+Windows x64 Release built the standalone app and native test host. Nine CTests passed. The performance test placed the interpreted phrase from both Core 5.4 and 6.0 packages into a 480 PPQ song, checked its saved notes and restored both sides of the edit. The provider UI test exercised placement, switching to a conflicting interpretation, and opening the DSP controls on the reconciled output. Reproduce with `ctest -C Release --output-on-failure -R "^ostf_(sdk_pin|studio_(sdk_(writer|generation_job|performance_tools|arrangement_copy|provider_ui)|languages|ostfp_tests|piano_edits))$"`. macOS and hardware playback remain unverified.
+
 ## 2026-11-30 — Place a verified candidate clip in the open song
 
 On `codex/sdk-musical-context`, a Generation Exchange job can copy a pitched clip from its verified output into the open editable song. **Place MIDI clip...** selects the clip, destination track and position. It works after candidate verification and after a successful comparison. Placement uses the public SDK package and score readers, then the same projection as saving an editable clip. Studio’s paste transaction allocates new IDs, rejects overlaps and records a score edit for Undo and Redo. Exact tick conversion also covers note gates and controller events when the songs have different PPQs. The [manual](docs/manual/en.md#sdk-generation-job) describes the offline exercise.

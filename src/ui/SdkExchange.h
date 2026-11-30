@@ -3,6 +3,12 @@
 
 namespace ostfstudio {
 struct SdkScoreInspection;
+struct SdkClipDestination {
+    juce::StringArray tracks;
+    int selected = 0;
+    std::function<std::pair<juce::int64, juce::int64>()> playheadAndEnd;
+    std::function<juce::Result(const SdkScoreInspection&, size_t, size_t, int, juce::int64)> place;
+};
 struct SdkProviderCatalogue {
     juce::MemoryBlock query, reply;
     juce::var report;

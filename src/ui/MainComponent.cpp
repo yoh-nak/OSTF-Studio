@@ -1695,6 +1695,46 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
     return menu;
 }
 
+ostfstudio::SdkClipDestination MainComponent::sdkClipDestination() {
+    auto safe = juce::Component::SafePointer(this);
+    ostfstudio::SdkClipDestination target;
+    juce::StringArray ids;
+    if (safe->project_) for (size_t i = 0; i < safe->project_->sourceTrackCount(); ++i) {
+        if (safe->project_->trackKinds[i] != ostfstudio::TrackKind::pitched) continue;
+        if (safe->selectedTrack_ == i) target.selected = ids.size();
+        const auto id = safe->project_->trackIds[int(i)];
+        ids.add(id);
+        target.tracks.add(juce::String::fromUTF8(safe->project_->trackLanes[i].label) + "  [" + id + "]");
+    }
+    target.playheadAndEnd = [safe] {
+        return safe && safe->project_ ? std::make_pair(std::max<juce::int64>(0, safe->cursorTick_), safe->project_->playbackEndTick())
+                                      : std::pair<juce::int64, juce::int64>{};
+    };
+    target.place = [safe, ids, generation = safe->projectGeneration_](const ostfstudio::SdkScoreInspection& source,
+                      size_t track, size_t clip, int index, juce::int64 tick) {
+        if (!safe || safe->projectGeneration_ != generation || !safe->canEditTracks() || safe->recordTrack_
+            || safe->livePerformanceActive_ || safe->chordReviewBlocksSwitch() || !juce::isPositiveAndBelow(index, ids.size()))
+            return juce::Result::fail(TRANS("The arrangement is unavailable for editing."));
+        const auto dest = safe->project_->trackIds.indexOf(ids[index]);
+        if (dest < 0) return juce::Result::fail(TRANS("Choose a matching destination track."));
+        const bool playing = safe->transportActive_;
+        if (playing) safe->stopTransport();
+        juce::MemoryBlock before;
+        auto status = ostfstudio::placeSdkClip(source, track, clip, *safe->project_, size_t(dest), tick, before);
+        if (status.failed()) { if (playing) safe->startTransport(false); return status; }
+        safe->rememberScoreEdit(std::move(before), "Place MIDI clip");
+        safe->theory_.reset();
+        safe->refreshTheory();
+        safe->selectTrack(size_t(dest));
+        safe->selectEditorClip(1. + double(tick) / safe->project_->ticksPerBar, false);
+        safe->clipInsertionTick_ = tick;
+        safe->finishNoteEdit(playing);
+        safe->repaint();
+        return status;
+    };
+    return target;
+}
+
 void MainComponent::menuItemSelected(int item, int) {
     if (item >= studioArrangement && item <= studioVocal) {
         studioModeIndex_ = item - studioArrangement;
@@ -1790,41 +1830,7 @@ void MainComponent::menuItemSelected(int item, int) {
             const auto safe = juce::Component::SafePointer<MainComponent>(this);
             const auto open = [safe](juce::File python) {
                 if (!safe) return;
-                ostfstudio::SdkClipDestination target;
-                juce::StringArray ids;
-                if (safe->project_) for (size_t i = 0; i < safe->project_->sourceTrackCount(); ++i) {
-                    if (safe->project_->trackKinds[i] != ostfstudio::TrackKind::pitched) continue;
-                    if (safe->selectedTrack_ == i) target.selected = ids.size();
-                    const auto id = safe->project_->trackIds[int(i)];
-                    ids.add(id);
-                    target.tracks.add(juce::String::fromUTF8(safe->project_->trackLanes[i].label) + "  [" + id + "]");
-                }
-                target.playheadAndEnd = [safe] {
-                    return safe && safe->project_ ? std::make_pair(std::max<juce::int64>(0, safe->cursorTick_), safe->project_->playbackEndTick())
-                                                  : std::pair<juce::int64, juce::int64>{};
-                };
-                target.place = [safe, ids, generation = safe->projectGeneration_](const ostfstudio::SdkScoreInspection& source,
-                                  size_t track, size_t clip, int index, juce::int64 tick) {
-                    if (!safe || safe->projectGeneration_ != generation || !safe->canEditTracks() || safe->recordTrack_
-                        || safe->livePerformanceActive_ || safe->chordReviewBlocksSwitch() || !juce::isPositiveAndBelow(index, ids.size()))
-                        return juce::Result::fail(TRANS("The arrangement is unavailable for editing."));
-                    const auto dest = safe->project_->trackIds.indexOf(ids[index]);
-                    if (dest < 0) return juce::Result::fail(TRANS("Choose a matching destination track."));
-                    const bool playing = safe->transportActive_;
-                    if (playing) safe->stopTransport();
-                    juce::MemoryBlock before;
-                    auto status = ostfstudio::placeSdkClip(source, track, clip, *safe->project_, size_t(dest), tick, before);
-                    if (status.failed()) { if (playing) safe->startTransport(false); return status; }
-                    safe->rememberScoreEdit(std::move(before), "Place MIDI clip");
-                    safe->theory_.reset();
-                    safe->refreshTheory();
-                    safe->selectTrack(size_t(dest));
-                    safe->selectEditorClip(1. + double(tick) / safe->project_->ticksPerBar, false);
-                    safe->clipInsertionTick_ = tick;
-                    safe->finishNoteEdit(playing);
-                    safe->repaint();
-                    return status;
-                };
+                auto target = safe->sdkClipDestination();
                 ostfstudio::showSdkProviders(*safe.getComponent(), python,
                     [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); }, std::move(target));
             };
@@ -3969,7 +3975,8 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     } else if (choice == 9 || choice == 10) {
                         withPython(true, [safe, owner, inspected, sourceFile, choice](juce::File runtime) {
                             if (safe && owner) ostfstudio::showSdkPerformanceTools(*owner.getComponent(), inspected, runtime, sourceFile,
-                                [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); }, choice == 10);
+                                [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); }, choice == 10,
+                                safe->sdkClipDestination());
                         });
                     } else if (choice == 5) {
                         withPython(true, [safe, owner, inspected, edits](juce::File runtime) {
