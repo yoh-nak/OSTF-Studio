@@ -2,6 +2,8 @@
 
 ## Resume a gesture after a tempo change — 2026-12-01
 
+Last verified implementation: `e4fba82` on `codex/formant-singer-japanese`. The Windows standalone, VST3, tests, local package and listening materials below correspond to that revision. The six implementation commits beginning with `ada8b51` are local to the feature branch.
+
 Branch `codex/formant-singer-japanese`. At `61509d6` both development songs lost the first audible part of their accent when starting 96 ticks after the tempo doubled. From 10–30 ms after playback began, comparing a marked note with intensity zero gave 0.00 dB on both songs. The embedded Singer now retains the parsed score clock outside the callback and uses it to restore elapsed gesture time when the destination host BPM agrees with the score. The measured gain became +1.82 dB on glass and +1.96 dB on wind. The regression compares gain with uninterrupted playback at the same musical position for both doubled and halved host tempo (within 0.20 dB). Independent host tempo automation before a jump cannot be reconstructed from a destination BPM alone. Files, input keys and the upstream SDK revision are unchanged from the preceding study.
 
 Reproduce the mid-note excerpt from the feature checkout using this command. For wind, use `wind.ostf` and tick `4416`. For the baseline, build this test driver against the Singer code from `61509d6`. [Compare the two before/after pairs](tests/fixtures/singer-listening/README.md#テンポ変更後の母音から再生する).
