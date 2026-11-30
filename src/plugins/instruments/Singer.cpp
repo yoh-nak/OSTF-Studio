@@ -11,6 +11,34 @@ namespace {
 using namespace ostfstudio::singing;
 constexpr double maxVocalReleaseSeconds = .044;
 
+// A band of turbulent air. Only an explicit OSTF breath marker starts it.
+// Filter coefficients are prepared once; the audio loop uses fixed-size state.
+struct BreathVoice {
+    double phase = 1., increment = 0., gain = 0.;
+    float low = 0, high = 0;
+    bool inhale = true;
+    std::uint32_t noise = 137;
+    void start(double strength, bool inward, double step, double elapsed = 0.) {
+        phase = elapsed;
+        increment = step;
+        gain = strength;
+        inhale = inward;
+        low = high = 0;
+    }
+    float sample(float lowCoefficient, float highCoefficient) {
+        if (phase >= 1.) return 0;
+        const double position = phase;
+        phase += increment;
+        noise = noise * 1664525u + 1013904223u;
+        const float white = float(double(noise) / 2147483648. - 1.);
+        high += highCoefficient * (white - high);
+        low += lowCoefficient * (high - low);
+        const double arch = 4. * position * (1. - position);
+        const double contour = inhale ? (.5 + position) : (1.5 - position);
+        return float(.18 * gain * arch * arch * contour * (high-low));
+    }
+};
+
 class SyllableVoice {
   public:
     int channel = -1, key = -1, accentPhone = 0;
@@ -544,12 +572,16 @@ public:
     juce::AudioProcessorEditor* createEditor() override { return new Editor(*this); }
     void prepareToPlay(double r, int) override {
         rate = r;
+        breathLow = float(1.-std::exp(-juce::MathConstants<double>::twoPi * 850./rate));
+        breathHigh = float(1.-std::exp(-juce::MathConstants<double>::twoPi * 5200./rate));
         depthRamp.reset(rate,.015);
         reset();
     }
     void releaseResources() override {}
     void reset() override {
         voices = {};
+        breaths = {};
+        breathCursor = activeBreath = -1;
         articulation = {};
         bend.fill(1.0);
         for (auto& gain : expression) {
@@ -678,12 +710,32 @@ public:
                 auto it = std::upper_bound(sequence->begin(), sequence->end(), beat,
                                            [](double at, const auto& s) { return at < s.start; });
                 cursor = static_cast<int>(it - sequence->begin()) - 1;
+                const auto& part = parts[size_t(selected)];
+                const double tick = beat * part.ppq;
+                const auto next = std::upper_bound(part.breaths.begin(),part.breaths.end(),tick,
+                    [](double at,const BreathEvent& event){return at < event.start;});
+                breathCursor = int(next-part.breaths.begin())-1;
             }
         }
         auto ev = midi.cbegin();
         const auto end = midi.cend();
         for (int i = 0; i < b.getNumSamples(); ++i) {
             if (sequence) {
+                const auto& part = parts[size_t(selected)];
+                const double tick = beat * part.ppq;
+                while (breathCursor+1 < int(part.breaths.size()) && part.breaths[size_t(breathCursor+1)].start <= tick)
+                    ++breathCursor;
+                if (breathCursor >= 0) {
+                    const auto& event = part.breaths[size_t(breathCursor)];
+                    if (tick < event.end) {
+                        // Follow the host clock, including a seek into a breath or a tempo change.
+                        const double progress = (tick-event.start) / (event.end-event.start);
+                        if (activeBreath != breathCursor) {
+                            breaths[0].start(event.intensity,event.inhale,0.,progress);
+                            activeBreath = breathCursor;
+                        } else breaths[0].phase = progress;
+                    } else breaths[0].phase = 1.;
+                }
                 while (cursor + 1 < int(sequence->size()) && (*sequence)[size_t(cursor + 1)].start <= beat)
                     ++cursor;
                 const int active = cursor >= 0 && beat < (*sequence)[size_t(cursor)].end ? cursor : -1;
@@ -712,6 +764,9 @@ public:
             for (size_t ch=0; ch<expression.size(); ++ch)
                 channelExpression[ch]=expression[ch].getNextValue();
             float sample = 0;
+            for (size_t ch=0; ch<breaths.size(); ++ch)
+                if (breaths[ch].phase < 1.)
+                    sample += channelExpression[ch] * breaths[ch].sample(breathLow,breathHigh);
             for (auto& v : voices)
                 if (v.key >= 0)
                     sample += v.sample(rate, bend[v.channel - 1], channelExpression[v.channel - 1], depth, synthesisFFT);
@@ -763,7 +818,12 @@ public:
             if (!releaseFirst(*it)) handle((*it).getMessage());
     }
     void handle(const juce::MidiMessage& m) {
-        if (isPhone(m)) {
+        const auto* bytes = m.isSysEx() ? m.getSysExData() : nullptr;
+        if (bytes && m.getSysExDataSize()==11 && bytes[0]==0x7d && bytes[1]=='O' && bytes[2]=='S'
+            && bytes[3]=='B' && bytes[4]<16 && bytes[5]<=1) {
+            const auto ms = bytes[7] | (bytes[8]<<7) | (bytes[9]<<14) | (bytes[10]<<21);
+            if (ms > 0) breaths[bytes[4]].start(bytes[6]/127.,bytes[5]!=0,1000./(ms*rate));
+        } else if (isPhone(m)) {
             const auto* p = m.getSysExData();
             Phone phone{p[6], p[7]};
             if (m.getSysExDataSize() >= 11) { phone.glide = p[8]; phone.delivery = p[9]; phone.intensity = p[10]; }
@@ -795,6 +855,7 @@ public:
             else
                 gain.setCurrentAndTargetValue(target);
         } else if (m.isNoteOff() || m.isAllNotesOff() || m.isAllSoundOff()) {
+            if (!m.isNoteOff()) breaths[size_t(m.getChannel()-1)].phase = 1.;
             for (auto& v : voices)
                 if (v.channel == m.getChannel() && (!m.isNoteOff() || v.key == m.getNoteNumber()))
                     v.stopNote();
@@ -808,6 +869,9 @@ public:
     juce::SmoothedValue<float> depthRamp{1.f};
     juce::dsp::FFT synthesisFFT{RecordedMora::waveOrder};
     std::array<Voice, 16> voices{};
+    std::array<BreathVoice, 16> breaths{};
+    int breathCursor = -1, activeBreath = -1;
+    float breathLow = 0, breathHigh = 0;
     const VoiceBank& factoryBank = VoiceBank::factory();
     std::unique_ptr<VoiceBank> bank;
     int builtin = 0;

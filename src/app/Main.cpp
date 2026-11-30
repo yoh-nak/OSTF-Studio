@@ -225,6 +225,7 @@ private:
 
 int checkStockEffects(const juce::StringArray&);
 int checkStudioInstruments(const juce::StringArray&);
+int checkSingerPlayback(const juce::StringArray&);
 int checkTrackView(const juce::File&);
 void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> finished);
 void checkSdkProvider(juce::Component& studio, const juce::File& root, std::function<void(int)> finished);
@@ -298,9 +299,9 @@ public:
             });
             return;
         }
-        if (args.size() == 3 && args[0] == "--studio-instruments-smoke") {
+        if (args.size() == 3 && (args[0] == "--studio-instruments-smoke" || args[0] == "--singer-playback-smoke")) {
             juce::MessageManager::callAsync([this,args] {
-                setApplicationReturnValue(checkStudioInstruments(args));
+                setApplicationReturnValue(args[0] == "--singer-playback-smoke" ? checkSingerPlayback(args) : checkStudioInstruments(args));
                 quit();
             });
             return;

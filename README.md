@@ -125,7 +125,7 @@ Formant Singer recognises the small ッ before a matching English final stop in 
 
 When a single lyric spans several pitches, Formant Singer sings the initial consonant once and releases the word on the last note. Its OSTF reader follows tempo changes inside a note when timing the consonants and vowels.
 
-Hear two Japanese phrases before and after the pronunciation changes, or open their scores and change the notes yourself. The comparison includes a separate blind listening protocol. Listener parity with Synthesizer V is pending. [Japanese singing examples](tests/fixtures/singer-listening/README.md)
+Hear two Japanese phrases before and after the pronunciation changes, then listen to an inhale placed between phrases in the same score. The comparison includes editable scores and a separate blind listening protocol. Listener parity with Synthesizer V is pending. [Japanese singing examples](tests/fixtures/singer-listening/README.md)
 
 Scale Editor follows the project open in Studio. Choose **Harmony** or a pitched track, select a chord, and use **Set scale** to write the assignment back to that project. Choose the audition instrument in the header. [Assign and audition scales](docs/manual/en.md#scale-assignment)
 

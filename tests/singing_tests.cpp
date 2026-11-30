@@ -200,6 +200,7 @@ int main(int argc, char** argv) {
         if (!(bpm > 0)) return 1;
         double end = 0;
         for (const auto& syllable : parts.front().syllables) end = std::max(end, syllable.end);
+        for (const auto& breath : parts.front().breaths) end = std::max(end, double(breath.end) / parts.front().ppq);
         constexpr int rate = 48000, block = 256;
         Head head;
         head.position.setBpm(bpm);
@@ -243,6 +244,23 @@ int main(int argc, char** argv) {
         return temp.overwriteTargetFileWithTemporary() ? 0 : 13;
     }
     if (argc < 2 || argc > 4) return 1;
+    {
+        std::unique_ptr<juce::AudioProcessor> instance(createPluginFilter());
+        instance->setRateAndBufferSizeDetails(48000, 1024);
+        instance->prepareToPlay(48000, 1024);
+        juce::MidiBuffer events;
+        juce::AudioBuffer<float> sound(2, 1024);
+        sound.clear();
+        events.addEvent(breathMessage(2, {0, 1, .65, true}, .012), 85);
+        instance->processBlock(sound, events);
+        if (sound.getMagnitude(0,0,85) != 0 || sound.getRMSLevel(0,160,380) < .001
+            || sound.getMagnitude(0,662,362) != 0) return 125;
+        events.clear();
+        events.addEvent(breathMessage(2, {0,1,1.,false}, .15), 0);
+        events.addEvent(juce::MidiMessage::allSoundOff(2), 600);
+        instance->processBlock(sound, events);
+        if (sound.getMagnitude(0,200,400) <= 0 || sound.getMagnitude(0,600,424) != 0) return 125;
+    }
     {
         constexpr int rate = 48000, block = 256;
         std::unique_ptr<juce::AudioProcessor> instance(createPluginFilter());

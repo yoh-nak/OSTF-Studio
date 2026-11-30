@@ -219,9 +219,51 @@ struct Syllable {
     Phone phone;
     bool continuesNote = false;
 };
+struct BreathEvent {
+    juce::int64 start, end; // absolute score ticks
+    double intensity;
+    bool inhale;
+};
+
+template <typename IncludePerformance>
+inline std::vector<BreathEvent> readBreaths(const juce::var& track, IncludePerformance include) {
+    std::vector<BreathEvent> result;
+    for (const auto& clip : items(track["clips"])) {
+        if (!bool(clip.getProperty("enabled", true))) continue;
+        const auto base = juce::int64(clip["start"]);
+        if (base < 0) continue;
+        for (const auto& performance : items(clip["vocalPerformances"])) {
+            const auto& markers = items(performance["breathEvents"]);
+            if (markers.isEmpty() || !include(clip, performance)) continue;
+            for (const auto& marker : markers) {
+                const auto offset = juce::int64(marker["start"]), length = juce::int64(marker["duration"]);
+                const auto kind = marker["kind"].toString();
+                const double strength = double(marker.getProperty("intensity", .5));
+                constexpr auto limit = std::numeric_limits<juce::int64>::max();
+                if ((kind != "inhale" && kind != "exhale") || !(strength > 0) || length <= 0 || offset > limit-base) continue;
+                const auto first = base+offset;
+                if (first > limit-length || first+length <= 0) continue;
+                result.push_back({std::max<juce::int64>(0,first),first+length,std::min(1.,strength),kind=="inhale"});
+            }
+        }
+    }
+    std::stable_sort(result.begin(),result.end(),[](const auto& a,const auto& b){return a.start < b.start;});
+    return result;
+}
+
+// Studio-private articulation, scheduled only for the Formant Singer instrument.
+inline juce::MidiMessage breathMessage(int channel, const BreathEvent& event, double seconds) {
+    const auto ms = static_cast<unsigned>(std::clamp(seconds * 1000. + .5, 1., 268435455.));
+    const juce::uint8 data[]{0x7d,'O','S','B',juce::uint8(channel-1),juce::uint8(event.inhale),
+        juce::uint8(juce::roundToInt(event.intensity*127)),juce::uint8(ms&127),juce::uint8((ms>>7)&127),
+        juce::uint8((ms>>14)&127),juce::uint8((ms>>21)&127)};
+    return juce::MidiMessage::createSysExMessage(data,11);
+}
 struct Part {
     juce::String name;
     std::vector<Syllable> syllables;
+    juce::int64 ppq;
+    std::vector<BreathEvent> breaths;
 };
 inline std::vector<Part> readParts(const juce::var& song) {
     const auto ppq = juce::int64(song["ppq"]);
@@ -238,9 +280,15 @@ inline std::vector<Part> readParts(const juce::var& song) {
     }
     if (clock.empty()) clock.append(0,120.);
     for (const auto& track : items(song["tracks"])) {
-        Part part{track["name"].toString(), {}};
         if (track["trackType"] == "drum")
             continue;
+        Part part{track["name"].toString(), {}, ppq, readBreaths(track, [](const auto& clip,const auto& perf) {
+            const auto& targets = items(perf["noteIds"]);
+            if (targets.isEmpty()) return true;
+            for (const auto& note : items(clip["notes"]))
+                if (bool(note.getProperty("enabled",true)) && targets.contains(note["id"])) return true;
+            return false;
+        })};
         for (const auto& clip : items(track["clips"])) {
             if (!bool(clip.getProperty("enabled", true)))
                 continue;
@@ -274,9 +322,11 @@ inline std::vector<Part> readParts(const juce::var& song) {
         }
         std::stable_sort(part.syllables.begin(), part.syllables.end(),
                          [](auto& a, auto& b) { return a.start < b.start; });
-        if (!part.syllables.empty())
+        if (!part.syllables.empty() || !part.breaths.empty())
             parts.push_back(std::move(part));
     }
+    // Preserve the part indices saved by versions which skipped breath-only tracks.
+    std::stable_partition(parts.begin(), parts.end(), [](const Part& p) { return !p.syllables.empty(); });
     return parts;
 }
 } // namespace ostfstudio::singing

@@ -421,6 +421,10 @@ if (OSTF_STUDIO_BUILD_GUI)
         add_test(NAME ostf_studio_instruments COMMAND OSTFStudio --studio-instruments-smoke
             "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/first-light-vector.ostfp")
         set_tests_properties(ostf_studio_instruments PROPERTIES TIMEOUT 90)
+        add_test(NAME ostf_studio_singer_playback COMMAND OSTFStudio --singer-playback-smoke
+            "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>/OSTF Formant Singer.vst3"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/singer-listening/glass.ostf")
+        set_tests_properties(ostf_studio_singer_playback PROPERTIES TIMEOUT 90)
         add_test(NAME ostf_studio_stock_effects COMMAND OSTFStudio --stock-effects-smoke
             "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>" "$<TARGET_FILE_DIR:OSTFGMSoundModule_VST3>/../.."
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/blue-hour-waltz.ostfp")

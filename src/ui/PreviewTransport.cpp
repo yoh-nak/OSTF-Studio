@@ -361,6 +361,7 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
                                                 int semitones, Timelines& timelines, bool patchesOnly, std::span<const ostfstudio::TakeSelection> auditions, const ostfstudio::TempoMap* renderClock) const {
     const auto& noteClock = renderClock ? *renderClock : clock_;
     std::optional<ostfstudio::singing::Lyrics> lyrics;
+    juce::var singerScore;
     int noteCount = 0;
     std::array<bool, maxTracks> sharedHosts{};
     for (const auto& route : tracks)
@@ -419,7 +420,28 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
             return note.enabled;
         };
         if (tracks[outputTrack].instrument && tracks[outputTrack].instrument->getName() == "OSTF Formant Singer") {
-            if (!lyrics) lyrics = ostfstudio::singing::lyricsFor(juce::JSON::parse(project.sourceScore.toString()));
+            if (!lyrics) {
+                singerScore = juce::JSON::parse(project.sourceScore.toString());
+                lyrics = ostfstudio::singing::lyricsFor(singerScore);
+            }
+            for (const auto& sourceTrack : ostfstudio::singing::items(singerScore["tracks"])) {
+                if (int(track) >= project.trackIds.size() || sourceTrack["id"].toString() != project.trackIds[int(track)]) continue;
+                const auto include = [&](const juce::var& clip, const juce::var& performance) {
+                    const auto id = clip["id"].toString();
+                    if (!setup.onlyClips.isEmpty() && !setup.onlyClips.contains(id)) return false;
+                    const auto& targets = ostfstudio::singing::items(performance["noteIds"]);
+                    if (targets.isEmpty() && ostfstudio::singing::items(clip["notes"]).isEmpty()) return true;
+                    for (const auto& note : project.pitchedNotes[track])
+                        if (note.clipId == id && (targets.isEmpty() || targets.contains(juce::var(note.id))) && audible(note)) return true;
+                    return false;
+                };
+                for (const auto& event : ostfstudio::singing::readBreaths(sourceTrack,include)) {
+                    const double start = noteClock.secondsAt(event.start), end = noteClock.secondsAt(event.end);
+                    if (start * sampleRate_ > std::numeric_limits<int>::max() || !(end > start)) continue;
+                    midi->addEvent(ostfstudio::singing::breathMessage(setup.midiChannel,event,end-start),juce::roundToInt(start*sampleRate_));
+                }
+                break;
+            }
             for (const auto& n : project.pitchedNotes[track]) if (audible(n)) {
                 const int key=n.pitch+(n.fixedTrigger?0:shift);
                 if (key<0 || key>127) continue;

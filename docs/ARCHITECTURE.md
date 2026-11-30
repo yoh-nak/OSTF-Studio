@@ -2,6 +2,8 @@
 
 Studio's MIDI scheduler and the Formant Singer score reader share lyric alignment and mora timing. For Japanese they compose kana voicing marks during pronunciation, select recorded w-glides, and sustain sibilant geminates inside words and across adjacent monophonic notes. The plug-in advertises its 44 ms maximum voiced release to the host. [Editable scores, dry renders and listening protocol](../tests/fixtures/singer-listening/README.md)
 
+Both routes read explicit inhale/exhale events from the clip's vocal performance. Studio schedules them on the tempo map for the selected singer and audible clip/performance. Embedded playback follows the host beat. Each channel renders shaped, band-limited noise at the marked intensity. The sampler uses fixed-size state and prepares filter coefficients before playback.
+
 Package audio review and history use the SDK document inventory. Proposal review reads each projected Score's title, and generation retries identify the original Submit bytes. Restoring a checkpoint checks both length and digest through the SDK. The [replacement audit](SDK_REPLACEMENT_AUDIT.md) traces these calls from the Studio controls and records edition and data requirements for the remaining candidates.
 
 Generation jobs can place a pitched clip from the verified output snapshot into an open editable song. The SDK package reader supplies the score and clip identities. The host reuses the editable clip projection, converts exact tick ratios and runs the ordinary MIDI clip paste and score undo transaction. Destination track routing and project timing govern playback. Applying an entire candidate’s companion changes to an unsaved session remains open.

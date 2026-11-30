@@ -39,6 +39,40 @@ def wav_bytes(samples, gain):
     return values.tobytes()
 
 
+def summarize(folder):
+    manifest = json.loads((folder / "organizer-only.json").read_text(encoding="utf-8"))
+    key = manifest["key"]
+    pairs, comments, seen = {}, [], set()
+    for sheet in sorted(folder.glob("listener-*/ratings.csv")):
+        listener = sheet.parent.name
+        with sheet.open(encoding="utf-8-sig", newline="") as f:
+            rows = csv.reader(f)
+            next(rows)
+            for clip, natural, clarity, phrasing, comment in rows:
+                identity = f"{listener}/{clip}"
+                if identity not in key or identity in seen:
+                    raise ValueError(f"unexpected or duplicate clip: {identity}")
+                seen.add(identity)
+                song, source = key[identity]
+                if comment.strip():
+                    comments.append([listener, song, source, comment.strip()])
+                marks = [value.strip() for value in (natural, clarity, phrasing)]
+                if all(not mark for mark in marks):
+                    continue
+                if any(mark not in ("1","2","3","4","5") for mark in marks):
+                    raise ValueError(f"{identity}: enter all three ratings, each from 1 to 5")
+                pairs.setdefault((listener, song), {})[source] = list(map(int, marks))
+    complete = {k: p for k,p in pairs.items() if len(p)==2}
+    print(f"Complete listener/song pairs: {len(complete)} / {len(key)//2}")
+    if complete:
+        print(f"Listeners: {len({k[0] for k in complete})}; songs: {len({k[1] for k in complete})}")
+        for i, label in enumerate(("naturalness", "clarity", "phrasing")):
+            means = [sum(p[source][i] for p in complete.values()) / len(complete) for source in ("first","second")]
+            print(f"{label}: first {means[0]:.2f}, second {means[1]:.2f}, paired difference {means[0]-means[1]:+.2f}")
+    for listener, song, source, comment in comments:
+        print(f"{listener} / {song} / {source}: {comment}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("first", type=Path)
@@ -90,4 +124,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--summarize"]:
+        parser = argparse.ArgumentParser(description="Summarize completed pairs and timestamped complaints.")
+        parser.add_argument("--summarize", type=Path, required=True)
+        summarize(parser.parse_args().summarize)
+    else:
+        main()

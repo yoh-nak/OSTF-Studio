@@ -87,6 +87,21 @@ def exercise(name, index, alternate_reading):
             "start":note["start"], "duration":note["duration"]}]}]
     expressed = render(edited, name+"-delivery")
     assert original[window] != expressed[window]
+    edited = copy.deepcopy(score)
+    gap = next(a["start"]+a["duration"] for a,b in zip(notes, notes[1:]) if b["start"]-a["start"]-a["duration"] >= 240)
+    marker = {"id":"breath", "kind":"inhale", "start":gap+100, "duration":110, "intensity":.65}
+    perf = {"id":"breathing", "voiceId":"voice", "breathEvents":[marker]}
+    edited["tracks"][0]["clips"][0]["vocalPerformances"] = [perf]
+    inhaled = render(edited, name+"-inhale")
+    lo, hi = sample_at(marker["start"]), sample_at(marker["start"]+marker["duration"])
+    assert inhaled[:lo-1] == original[:lo-1] and inhaled[hi+1:] == original[hi+1:]
+    assert rms(inhaled[lo:hi]) > 80 and not any(original[lo:hi])
+    marker["kind"] = "exhale"
+    exhaled = render(edited, name+"-exhale")
+    mid = (lo+hi)//2
+    assert rms(exhaled[lo:mid]) > rms(inhaled[lo:mid]) and rms(exhaled[mid:hi]) < rms(inhaled[mid:hi])
+    marker["intensity"] = 0
+    assert original == render(edited, name+"-no-breath")
     print(f"{name}: geminate {20*math.log10(rms(hiss)/32768):.1f} dBFS, pitch {before:.1f} → {after:.1f} Hz")
 
 
