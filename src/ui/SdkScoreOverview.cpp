@@ -526,7 +526,9 @@ juce::Result compareSdkProviderOffer(const juce::File& python, const SdkProvider
 }
 
 juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& directory, const SdkGenerationJob& job,
-        const juce::String& action, const juce::File& envelope, const juce::File& candidate, juce::var& result) {
+        const juce::String& action, const juce::File& envelope, const juce::File& candidate, juce::var& result,
+        SdkExchangeFile* reviewedOutput) {
+    if (reviewedOutput) *reviewedOutput = {};
     const bool online = action == "send" || action == "poll" || action == "cancel";
     const bool publication = action == "candidate";
     const bool import = publication || action == "receipt" || action == "state";
@@ -538,6 +540,7 @@ juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& dir
     if (import) messages.add(envelope);
     auto command = std::make_unique<juce::DynamicObject>();
     command->setProperty("operation", "generation-job");
+    command->setProperty("prepareOutput", reviewedOutput != nullptr);
     command->setProperty("action", action);
     command->setProperty("member", job.member);
     command->setProperty("endpoint", job.endpoint);
@@ -548,8 +551,24 @@ juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& dir
     if (status.failed()) return status;
     auto report = juce::JSON::parse(workspace.dir.getChildFile("report.json"));
     if (!report["disposition"].isString()) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    if (reviewedOutput && publication && bool(report["candidate"]["canSaveOutput"])) {
+        const auto file = workspace.dir.getChildFile("output");
+        juce::MemoryBlock bytes;
+        if (file.getSize() <= 0 || file.getSize() > 64 * mib || !file.loadFileAsData(bytes)
+            || juce::SHA256(bytes).toHexString() != report["candidate"]["outputSha256"].toString())
+            return juce::Result::fail("SDK.STALE_ARTIFACT");
+        reviewedOutput->bytes = std::move(bytes);
+        reviewedOutput->report = report["candidate"];
+    }
     result = std::move(report);
     return juce::Result::ok();
+}
+
+juce::Result saveSdkGenerationOutput(const SdkExchangeFile& reviewed, const juce::File& destination,
+        const SdkGenerationJob& job, const juce::File& envelope, const juce::File& candidate) {
+    if (!destination.hasFileExtension("ostfp") || reviewed.bytes.isEmpty() || !bool(reviewed.report["canSaveOutput"]))
+        return juce::Result::fail("SDK.INVALID_ARGUMENT");
+    return saveSdkExchange(reviewed, destination, job.project, {job.submit, envelope, candidate});
 }
 
 juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::MemoryBlock& inventory,
@@ -704,7 +723,7 @@ juce::Result readSdkNoteWindow(const SdkScoreInspection& inspected, const juce::
         ? std::span(static_cast<const std::uint8_t*>(inspected.originalLite.getData()), inspected.originalLite.getSize())
         : std::span(inspected.scoreBytes);
     auto request = std::make_unique<juce::DynamicObject>();
-    request->setProperty("operation", performancePlan.isNotEmpty() ? "core-visit-note-window" : lite ? "lite-note-window" : "core-note-window");
+    request->setProperty("operation", performancePlan.isNotEmpty() ? "core-visit-part-note-window" : lite ? "lite-note-window" : "core-note-window");
     request->setProperty("plan", performancePlan);
     request->setProperty("track", track);
     request->setProperty("clip", clip);

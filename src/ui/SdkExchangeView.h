@@ -4,6 +4,8 @@
 
 namespace ostfstudio {
 void showSdkProviders(juce::Component& owner, juce::File python, std::function<void(std::function<void()>)> schedule);
+void showSdkGenerationJob(juce::Component& owner, juce::File python, std::function<void(std::function<void()>)> schedule,
+    SdkGenerationJob job, juce::File directory);
 void readSdkProposalStatus(juce::Component& owner, juce::MemoryBlock reply, juce::File source, juce::File python,
     std::function<void(std::function<void()>)> schedule, std::function<void(bool)> opened);
 void reviewSdkProposal(juce::Component& owner, juce::MemoryBlock proposal, juce::File source, juce::File python,

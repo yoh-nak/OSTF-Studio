@@ -15,8 +15,6 @@ struct SdkGenerationJob {
     juce::File project, submit;
     juce::String member, endpoint;
 };
-juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& directory, const SdkGenerationJob&,
-    const juce::String& action, const juce::File& envelope, const juce::File& candidate, juce::var& result);
 struct SdkExchangeFile {
     juce::MemoryBlock bytes;
     juce::var report;
@@ -25,6 +23,11 @@ struct SdkExchangeFile {
         return {text.toRawUTF8(), text.getNumBytesAsUTF8()};
     }
 };
+juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& directory, const SdkGenerationJob&,
+    const juce::String& action, const juce::File& envelope, const juce::File& candidate, juce::var& result,
+    SdkExchangeFile* reviewedOutput = nullptr);
+juce::Result saveSdkGenerationOutput(const SdkExchangeFile&, const juce::File& destination,
+    const SdkGenerationJob&, const juce::File& envelope, const juce::File& candidate);
 juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::MemoryBlock& inventory,
     const juce::File& python, juce::String action, juce::String member, int offset, int length,
     const juce::Array<juce::File>& messages, SdkExchangeFile&, bool musicalSnapshot = false,

@@ -1,6 +1,8 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "ui/SdkCopyTool.h"
 #include "ui/SdkTimelineView.h"
+#include "ui/SdkExchangeView.h"
+#include "ui/AnalysisService.h"
 #include <juce_cryptography/juce_cryptography.h>
 #include <iostream>
 
@@ -284,7 +286,31 @@ static void awaitDialogReport(juce::Component::SafePointer<juce::AlertWindow> di
     next(text->getText().contains(expected));
 }
 
+static void checkCandidateStep(juce::AlertWindow* job, const juce::File& root, int step, std::function<void(int)> finished) {
+    const juce::StringArray actions{TRANS("Import submission receipt"), TRANS("Verify candidate project"),
+                                    TRANS("Import job state"), TRANS("Verify candidate project")};
+    const juce::StringArray messages{"job-receipt.json", "job-candidate.json", "job-finished.json", "job-candidate.json"};
+    const juce::StringArray expected{"queued", "awaiting-job-state", "succeeded", "0.75 -> 0.8"};
+    auto* mode = job ? job->getComboBoxComponent("action") : nullptr;
+    auto* envelope = job ? dynamic_cast<juce::FilenameComponent*>(job->getCustomComponent(0)) : nullptr;
+    auto* archive = job ? dynamic_cast<juce::FilenameComponent*>(job->getCustomComponent(1)) : nullptr;
+    if (!mode || !envelope || !archive) { finished(52); return; }
+    mode->setSelectedItemIndex(step == 0 ? 3 : step == 2 ? 4 : 5, juce::sendNotificationSync);
+    envelope->setCurrentFile(root.getChildFile("examples/score-interchange").getChildFile(messages[step]), true, juce::sendNotificationSync);
+    archive->setCurrentFile(root.getChildFile("tests/fixtures/sdk/12-generation-candidate.ostfp"), true, juce::sendNotificationSync);
+    auto* run = job->getButton(actions[step]);
+    if (!run || !run->isEnabled()) { finished(53); return; }
+    run->onClick();
+    awaitDialogReport(job, 2, actions[step], expected[step], 450, [=](bool ok) {
+        auto* save = job->getButton(TRANS("Save output project..."));
+        if (!ok || !save || save->isEnabled() != (step == 3)) { finished(54 + step); return; }
+        if (step < 3) checkCandidateStep(job, root, step + 1, finished);
+        else { job->exitModalState(0); finished(0); }
+    });
+}
+
 void checkSdkProvider(juce::Component& studio, const juce::File& root, std::function<void(int)> finished) {
+    const auto owner = juce::Component::SafePointer(&studio);
     for (auto* child : studio.getChildren())
         if (auto* menu = dynamic_cast<juce::MenuBarComponent*>(child)) {
             auto file = menu->getModel()->getMenuForIndex(0, {});
@@ -329,7 +355,15 @@ void checkSdkProvider(juce::Component& studio, const juce::File& root, std::func
                 job->exitModalState(0);
                 compare->exitModalState(0);
                 window->exitModalState(0);
-                finished(reopened ? 0 : 49);
+                if (!reopened || !owner) { finished(49); return; }
+                auto workspace = std::make_shared<ostfstudio::AnalysisWorkspace>();
+                const juce::File python(juce::SystemStats::getEnvironmentVariable("OSTF_SDK_PYTHON", {}));
+                ostfstudio::SdkGenerationJob inputs{fixture.getChildFile("10-generative-portable-project.ostfp"),
+                    fixture.getChildFile("11-generation-submit.json"), "resources/request.json", {}};
+                ostfstudio::showSdkGenerationJob(*owner, python, [](std::function<void()> work) { juce::Thread::launch(std::move(work)); },
+                    inputs, workspace->dir);
+                auto* review = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+                checkCandidateStep(review, root, 0, [workspace, finished](int result) { finished(result); });
             });
         });
     });
@@ -351,7 +385,8 @@ void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> f
         checkDurationResult(dialog, 0, 450, std::move(finished));
         return;
     }
-    const bool visits = screenshot == "--visit-note-window";
+    const bool perTrack = screenshot == "--visit-part-window";
+    const bool visits = perTrack || screenshot == "--visit-note-window";
     const bool expectCore = visits || screenshot == "--core-note-window";
     auto* search = overview ? overview->getButton(expectCore ? TRANS("Find Core notes") : TRANS("Find Lite notes")) : nullptr;
     if (!search) { finished(expectCore ? 36 : checkCoreTimeline(screenshot)); return; }
@@ -367,7 +402,9 @@ void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> f
             dialog->getButton(TRANS("Find notes"))->onClick();
             auto* rows = dynamic_cast<juce::TextEditor*>(dialog->getCustomComponent(0));
             awaitDialogReport(dialog, 0, TRANS("Find notes"), "second  960 - 1200", 450, [=](bool ok) {
-                const bool matched = ok && rows->getText().contains("first  240 - 720") && rows->getText().contains("first-out-note");
+                const auto text = rows->getText();
+                const bool matched = ok && text.contains("first  240 - 720") && text.contains("first-out-note")
+                    && (!perTrack || (text.contains(TRANS("Matching notes") + "  4 ") && text.contains("pickup") && text.contains("hit")));
                 axis->setSelectedItemIndex(0, juce::sendNotificationSync);
                 const bool cleared = rows->getText().isEmpty() && dialog->getComboBoxComponent("track")->isEnabled();
                 dialog->exitModalState(0);

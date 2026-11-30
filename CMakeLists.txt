@@ -364,7 +364,9 @@ if (OSTF_STUDIO_BUILD_GUI)
             add_test(NAME ostf_studio_sdk_provider_ui COMMAND OSTFStudio --sdk-provider-smoke "${CMAKE_SOURCE_DIR}")
             add_test(NAME ostf_studio_sdk_visit_window_ui COMMAND OSTFStudio --sdk-timeline-smoke
                 "${CMAKE_SOURCE_DIR}/examples/score-interchange/repeated-chorus.ostf" --visit-note-window)
-            set_tests_properties(ostf_studio_sdk_lite_window_ui ostf_studio_sdk_core_window_ui ostf_studio_sdk_duration_ui ostf_studio_sdk_provider_ui ostf_studio_sdk_visit_window_ui PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE
+            add_test(NAME ostf_studio_sdk_visit_parts_ui COMMAND OSTFStudio --sdk-timeline-smoke
+                "${CMAKE_SOURCE_DIR}/examples/score-interchange/rest-on-repeat.ostf" --visit-part-window)
+            set_tests_properties(ostf_studio_sdk_lite_window_ui ostf_studio_sdk_core_window_ui ostf_studio_sdk_duration_ui ostf_studio_sdk_provider_ui ostf_studio_sdk_visit_window_ui ostf_studio_sdk_visit_parts_ui PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE
                 ENVIRONMENT "OSTF_SDK_PYTHON=${Python3_EXECUTABLE}")
         endif()
         add_test(NAME ostf_studio_open_sdk_candidate COMMAND OSTFStudio --startup-smoke

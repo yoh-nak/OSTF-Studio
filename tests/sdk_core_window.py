@@ -18,7 +18,9 @@ native_cases = {"both tracks", "pickup before clip", "active comp", "inactive ou
 report_fields = ("trackId", "clipId", "id", "startTick", "endTick", "pitch", "soundSlotId", "velocity", "probability")
 if visits:
     report_fields = ("visitId", "performanceStartTick", "performanceEndTick", *report_fields)
-    native_cases = {case["name"] for case in fixture["cases"] if "error" not in case} | {"unknown plan", "nonempty Part", "reversed range"}
+    native_cases = {case["name"] for case in fixture["cases"] if "error" not in case} | {
+        "unknown plan", "nonempty Part", "reversed range", "open outside the query has no partial result",
+        "unspecified default missing track even outside window"}
 
 
 def native_query(path, window, scope, expected, error=None):
@@ -39,7 +41,8 @@ def native_query(path, window, scope, expected, error=None):
 with TemporaryDirectory() as folder:
     score = Path(folder) / "song.ostf"
     for case in fixture["cases"]:
-        data = json.loads(example)
+        data = json.loads((root / "examples/score-interchange" / Path(case["source"]).name).read_bytes()
+                          if "source" in case else example)
         for path, value in case.get("patch", {}).items():
             *steps, key = path.split("/")
             owner = data
@@ -76,6 +79,11 @@ with TemporaryDirectory() as folder:
     if visits:
         first = fixture["cases"][0]
         native_query(package, first["window"], ["repeat"], [fixture["rows"][i] for i in first["rows"]])
+        per_track = next(case for case in fixture["cases"] if "source" in case)
+        per_track_bytes = (root / "examples/score-interchange" / Path(per_track["source"]).name).read_bytes()
+        package.write_bytes(package_score(per_track_bytes, OstfpLimits(64 << 20, 1024, 128 << 20),
+                                          "rest-test", "Rest on repeat").original.copy_bytes())
+        native_query(package, per_track["window"], ["repeat"], [fixture["rows"][i] for i in per_track["rows"]])
     else:
         native_query(package, [360, 600], ["rhythm", "fill"], fixture["rows"][1:3])
 print(f"Verified {len(fixture['cases'])} {fixture_id} cases and Studio score/project selection.")

@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "e5d1349362e521b0b485b79b09baf6e4d7215999",
+  "revision": "706fd8395183b200f1551cae15e13e27e636ff02",
   "files": [
     {
       "upstream": "examples/sdk/visit-note-window/repeat.ostf",
@@ -8,9 +8,14 @@
       "sha256": "2bd281d6045519887a2068571f6eaa84514b32792984113282b78f26efee41d2"
     },
     {
+      "upstream": "examples/sdk/visit-note-window/rest-on-repeat.ostf",
+      "path": "examples/score-interchange/rest-on-repeat.ostf",
+      "sha256": "48fe68f4ba876c194718efbf3245d77f703d1e7cbe5d24abd87f49294320cbf0"
+    },
+    {
       "upstream": "sdk/fixtures/core-visit-note-window.json",
       "path": "tests/fixtures/sdk/core-visit-note-window.json",
-      "sha256": "882a8375ef48f4ba4f909b578bdff4a2ba75d4b158f674f0b221835b34886c7c"
+      "sha256": "f85cd92eda313cc2de4fd5c2bb2e497d84bd1f5e07b386e6a46f08c7fb4c7c3b"
     },
     {
       "upstream": "examples/5.4/10-generative-portable-project.ostfp",
@@ -191,7 +196,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "b0b5c8e4fe7fb30f17ea32ff42e2e2acc5a6ba06faacaa72de9ffedc33deb659",
+      "sha256": "3e76c7998f38e06a0d621e95cc801f805cbc74c481a7943ec38d28b519ee41ef",
       "sources": ["sdk/python/src/ostf_sdk", "LICENSE-CODE", "sdk/cpp/UNICODE-LICENSE"]
     },
     {

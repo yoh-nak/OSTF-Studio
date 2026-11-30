@@ -47,6 +47,15 @@ juce::String describeJob(const juce::var& report) {
     if (candidate.isObject()) {
         rows.add(candidate["id"].toString() + "  /  " + candidate["status"].toString());
         rows.add("SHA-256  " + candidate["sha256"].toString());
+        if (auto* changes = candidate["changes"].getArray()) {
+            rows.add(TRANS("Changed project files") + "  " + juce::String(changes->size()));
+            for (const auto& change : *changes) {
+                rows.add(change["kind"].toString() + "  " + change["path"].toString());
+                if (auto* values = change["values"].getArray())
+                    for (const auto& v : *values)
+                        rows.add("    " + v["pointer"].toString() + "    " + v["before"].toString() + " -> " + v["after"].toString());
+            }
+        }
         if (auto* findings = candidate["findings"].getArray())
             for (const auto& item : *findings)
                 rows.add(item["severity"].toString() + "  " + item["code"].toString() + "  " + item["status"].toString());
@@ -56,10 +65,11 @@ juce::String describeJob(const juce::var& report) {
 
 class JobWindow final : public juce::AlertWindow {
 public:
-    JobWindow(juce::Component& owner, juce::File python, Schedule schedule, SdkGenerationJob job)
+    JobWindow(juce::Component& owner, juce::File python, Schedule schedule, SdkGenerationJob job, juce::File directory)
         : AlertWindow(TRANS("Generation job"), job.submit.getFileName() + "\n"
             + TRANS("Send transmits the saved Submit JSON. The provider needs access to the parent project separately."),
-            juce::MessageBoxIconType::NoIcon, &owner), python_(python), schedule_(std::move(schedule)), job_(std::move(job)) {
+            juce::MessageBoxIconType::NoIcon, &owner), python_(python), schedule_(std::move(schedule)), job_(std::move(job)),
+            directory_(std::move(directory)) {
         addTextEditor("endpoint", job_.endpoint, TRANS("Provider endpoint"));
         addComboBox("action", {TRANS("View saved job"), TRANS("Send saved Submit"), TRANS("Refresh job status"),
             TRANS("Import submission receipt"), TRANS("Import job state"), TRANS("Verify candidate project"),
@@ -68,6 +78,7 @@ public:
         addFileField(*this, candidate_);
         addReportField(*this, result_);
         addButton(TRANS("View saved job"), 1);
+        addButton(TRANS("Save output project..."), 2);
         addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
         auto* choice = getComboBoxComponent("action");
         choice->setSelectedItemIndex(0, juce::dontSendNotification);
@@ -75,6 +86,7 @@ public:
             const int index = choice->getSelectedItemIndex();
             if (index == selectedAction_) return;
             selectedAction_ = index;
+            reviewed_.reset();
             result_.clear();
             setBusy(false);
         };
@@ -90,9 +102,13 @@ private:
         envelope_.setEnabled(!busy && index >= 3 && index <= 5);
         candidate_.setEnabled(!busy && index == 5);
         getButton(0)->setButtonText(choice->getText());
+        getButton(0)->setName(choice->getText());
         getButton(0)->setEnabled(!busy);
+        getButton(1)->setEnabled(!busy && index == 5 && reviewed_ != nullptr);
     }
     void run() {
+        reviewed_.reset();
+        getButton(1)->setEnabled(false);
         static const juce::StringArray actions{"view", "send", "poll", "receipt", "state", "candidate", "cancel"};
         const auto index = getComboBoxComponent("action")->getSelectedItemIndex();
         job_.endpoint = getTextEditorContents("endpoint").trim();
@@ -105,22 +121,58 @@ private:
         }
         setBusy(true);
         result_.setText(TRANS("Checking exchange data..."));
-        schedule_([self = juce::Component::SafePointer(this), python = python_, job = job_, action = actions[index], message, candidate] {
-            const auto directory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                .getChildFile("OSTF Studio").getChildFile("generation-jobs");
+        schedule_([self = juce::Component::SafePointer(this), python = python_, job = job_, directory = directory_,
+                   action = actions[index], message, candidate] {
             juce::var report;
-            const auto status = runSdkGenerationJob(python, directory, job, action, message, candidate, report);
-            juce::MessageManager::callAsync([self, report, status] {
+            auto output = std::make_shared<SdkExchangeFile>();
+            const auto status = runSdkGenerationJob(python, directory, job, action, message, candidate, report, output.get());
+            juce::MessageManager::callAsync([self, report, status, output, job, message, candidate] {
                 if (!self) return;
+                if (status.wasOk() && !output->bytes.isEmpty()) {
+                    self->reviewed_ = output;
+                    self->getButton(1)->onClick = [self, job, message, candidate] {
+                        if (self) self->saveReviewed(job, message, candidate);
+                    };
+                }
                 self->result_.setText(status.wasOk() ? describeJob(report) : status.getErrorMessage());
                 self->setBusy(false);
             });
         });
     }
+    void saveReviewed(const SdkGenerationJob& job, const juce::File& message, const juce::File& candidate) {
+        if (!reviewed_ || job.endpoint != getTextEditorContents("endpoint").trim()
+            || message != envelope_.getCurrentFile() || candidate != candidate_.getCurrentFile()) {
+            reviewed_.reset();
+            result_.setText(TRANS("Verify the selected candidate again before saving."));
+            setBusy(false);
+            return;
+        }
+        auto target = candidate.getSiblingFile(candidate.getFileNameWithoutExtension() + "-output.ostfp").getNonexistentSibling();
+        chooser_ = std::make_unique<juce::FileChooser>(TRANS("Save output project..."), target, "*.ostfp");
+        using Browser = juce::FileBrowserComponent;
+        setBusy(true);
+        chooser_->launchAsync(Browser::saveMode | Browser::canSelectFiles | Browser::warnAboutOverwriting,
+            [self = juce::Component::SafePointer(this), output = reviewed_, job, message, candidate](const juce::FileChooser& picker) {
+                if (!self) return;
+                const auto destination = picker.getResult();
+                if (destination == juce::File{}) { self->setBusy(false); return; }
+                self->schedule_([self, output, job, message, candidate, destination] {
+                    const auto status = saveSdkGenerationOutput(*output, destination, job, message, candidate);
+                    juce::MessageManager::callAsync([self, status, destination] {
+                        if (!self) return;
+                        self->setMessage(status.wasOk() ? TRANS("Saved") + "  " + destination.getFileName() : status.getErrorMessage());
+                        self->setBusy(false);
+                    });
+                });
+            });
+    }
     juce::File python_;
     Schedule schedule_;
     SdkGenerationJob job_;
+    juce::File directory_;
     int selectedAction_ = 0;
+    std::shared_ptr<const SdkExchangeFile> reviewed_;
+    std::unique_ptr<juce::FileChooser> chooser_;
     juce::FilenameComponent envelope_{TRANS("Exchange message"), {}, false, false, false, "*.json", {}, TRANS("Select the message JSON")};
     juce::FilenameComponent candidate_{TRANS("Candidate"), {}, false, false, false, "*.ostfp", {}, TRANS("Select the candidate OSTFP")};
     juce::TextEditor result_;
@@ -144,7 +196,9 @@ public:
             if (!job.project.existsAsFile() || !job.submit.existsAsFile() || job.member.isEmpty()) {
                 result_.setText(TRANS("Choose both files and enter the request document path.")); return;
             }
-            (new JobWindow(*this, python, schedule, std::move(job)))->enterModalState(true, nullptr, true);
+            auto directory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                .getChildFile("OSTF Studio").getChildFile("generation-jobs");
+            showSdkGenerationJob(*this, python, schedule, std::move(job), directory);
         };
         getButton(0)->setEnabled(catalogue != nullptr);
         getButton(0)->onClick = [this, python, schedule, catalogue] {
@@ -286,5 +340,9 @@ private:
 
 void showSdkProviders(juce::Component& owner, juce::File python, Schedule schedule) {
     (new ProviderWindow(owner, python, std::move(schedule)))->enterModalState(true, nullptr, true);
+}
+
+void showSdkGenerationJob(juce::Component& owner, juce::File python, Schedule schedule, SdkGenerationJob job, juce::File directory) {
+    (new JobWindow(owner, python, std::move(schedule), std::move(job), std::move(directory)))->enterModalState(true, nullptr, true);
 }
 }

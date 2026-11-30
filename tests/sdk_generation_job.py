@@ -1,5 +1,6 @@
 """Exercise Generation Exchange via the same native entry point used by the job dialog."""
 import concurrent.futures
+import hashlib
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import zipfile
 
 
 root = Path(__file__).resolve().parents[1]
@@ -87,6 +89,10 @@ def exercise(directory, server):
     assert run("view", live)["sequence"] == 0
     pending = run("candidate", live, publication, candidate)["candidate"]
     assert pending["status"] == "awaiting-job-state" and pending["findings"] == [], pending
+    assert not pending["canSaveOutput"]
+    destination = directory / "reviewed.ostfp"
+    run("candidate", live, publication, candidate, destination, error="SDK.INVALID_ARGUMENT")
+    assert not destination.exists()
     assert run("poll", live)["state"] == "running"
     assert run("poll", live)["sequence"] == 3
     assert run("state", live, write("old.json", messages[5]))["state"] == "succeeded"
@@ -94,6 +100,22 @@ def exercise(directory, server):
     assert sum(p == "/job" for p, _ in server.posts) == 3
     verified = run("candidate", live, publication, candidate)["candidate"]
     assert verified["status"] == "listed" and verified["sha256"] == messages[6]["payload"]["resultProject"]["sha256"]
+    changes = {change["path"]: change for change in verified["changes"]}
+    assert set(changes) == {"dsp.json", "expression.json", "manifest.json"}
+    for path, key, before, after in (("dsp.json", "/gain", "0.25", "0.2"), ("expression.json", "/value", "0.75", "0.8")):
+        assert any(v["pointer"].endswith(key) and (v["before"], v["after"]) == (before, after)
+                   for v in changes[path]["values"])
+    assert verified["canSaveOutput"]
+    with zipfile.ZipFile(candidate) as carrier:
+        snapshot = carrier.read("contexts/output.ostfp")
+    assert verified["outputSha256"] == hashlib.sha256(snapshot).hexdigest()
+    run("candidate", live, publication, candidate, destination)
+    assert destination.read_bytes() == snapshot
+    # Use protected inputs in the temp directory so even a regression cannot overwrite a repository fixture.
+    candidate_copy = directory / "received.ostfp"
+    candidate_copy.write_bytes(candidate.read_bytes())
+    run("candidate", live, publication, candidate_copy, candidate_copy, error="different file")
+    assert candidate_copy.read_bytes() == candidate.read_bytes()
     changed_sequence = dict(messages[6], payload=dict(messages[6]["payload"], publishedAtSequence=3))
     run("candidate", live, write("revised-publication.json", changed_sequence), candidate, error="SDK.STALE_ARTIFACT")
     assert run("view", live)["checkedArchives"] == [{"id": verified["id"], "sha256": verified["sha256"]}]

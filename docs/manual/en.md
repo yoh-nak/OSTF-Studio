@@ -59,6 +59,8 @@ The search reads the saved Core 6.0 score, including the verified score inside a
 4. To work online, enter the provider's endpoint, select **Send saved Submit** and click the send button. The Submit includes your prompt and request data. Arrange access to the parent archive with the provider separately. Click **Refresh job status** for a new state report.
 5. After restarting Studio, select the same parent project, Submit, document path and endpoint. **View saved job** reads the last verified state from this computer. If the connection dropped during submission, retry using the exact same Submit file and endpoint.
 
+Under **Changed project files**, the sample lists `expression.json` (point value 0.75 → 0.8), `dsp.json` (gain 0.25 → 0.2) and the updated manifest. The list covers added, removed and changed members. Small JSON documents show up to eight example changes to existing scalar values. Once the job lists the candidate, the SDK confirms its base and output contexts, and validation reports no errors, choose **Save output project...**. Open the saved OSTFP via **File → Open**. This copy contains the verified output snapshot, including its resources. Keep the original delivery archive for its request and generation history.
+
 To stop a running job, select **Request cancellation** and click its button. A `requested` acknowledgement can arrive while the job is still running. Refresh its status to see the eventual outcome.
 
 <a name="sdk-visit-window"></a>
@@ -72,7 +74,9 @@ Open [Repeated chorus](../../examples/score-interchange/repeated-chorus.ostf) wi
 | first | G (MIDI 67) | 240–720 | 240–720 |
 | second | C (MIDI 60) | 240–720 | 960–1200 |
 
-The second visit selects a different take and ends partway through the written note. Both intervals are visible in the result. Switch back to **Source ticks** to filter the saved score by track and clip. Performance searches cover fixed finite Core 6.0 plans without Visit Part overrides or Clip Choices.
+The second visit selects a different take and ends partway through the written note. Switch back to **Source ticks** to filter the saved score by track and clip.
+
+Open [Rest on repeat](../../examples/score-interchange/rest-on-repeat.ostf) and repeat the search from 0 to 1200. The first visit returns three notes (melody, drum pickup and hit). Only the melody falls in the second visit, at ticks 960–1200. A fully silent interval returns zero matches. If a track’s realization is open or unspecified, or the score uses Clip Choices, the SDK returns a diagnostic for the query.
 
 <a name="sdk-duration"></a>
 

@@ -1678,11 +1678,16 @@ int main(int argc, char** argv) {
             return 0;
         } catch (const std::exception& e) { std::cerr << e.what(); return 1; }
     }
-    if (argc >= 9 && argc <= 11 && std::string_view(argv[1]) == "--sdk-generation-job") {
+    if (argc >= 9 && argc <= 12 && std::string_view(argv[1]) == "--sdk-generation-job") {
         ostfstudio::SdkGenerationJob job{juce::File(argv[6]), juce::File(argv[7]), argv[8], argv[5]};
         juce::var report;
-        const auto status = ostfstudio::runSdkGenerationJob(juce::File(argv[2]), juce::File(argv[3]), job, argv[4],
-            argc >= 10 ? juce::File(argv[9]) : juce::File{}, argc == 11 ? juce::File(argv[10]) : juce::File{}, report);
+        const auto message = argc >= 10 ? juce::File(argv[9]) : juce::File{};
+        const auto candidate = argc >= 11 ? juce::File(argv[10]) : juce::File{};
+        ostfstudio::SdkExchangeFile output;
+        auto status = ostfstudio::runSdkGenerationJob(juce::File(argv[2]), juce::File(argv[3]), job, argv[4],
+            message, candidate, report, argc == 12 ? &output : nullptr);
+        if (status.wasOk() && argc == 12)
+            status = ostfstudio::saveSdkGenerationOutput(output, juce::File(argv[11]), job, message, candidate);
         if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
         std::cout << juce::JSON::toString(report);
         return 0;

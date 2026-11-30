@@ -341,7 +341,7 @@
       "error": "SDK.UNSUPPORTED_FORMAT"
     },
     {
-      "name": "nonfixed default",
+      "name": "silent default suppresses both Visits",
       "window": [
         0,
         1200
@@ -349,7 +349,7 @@
       "patch": {
         "performancePlans/0/defaultRealization": "silent"
       },
-      "error": "SDK.UNSUPPORTED_FORMAT"
+      "rows": []
     },
     {
       "name": "separate clip choices",
@@ -444,6 +444,342 @@
         "version": "5.4.0"
       },
       "error": "SDK.UNSUPPORTED_FORMAT"
+    },
+    {
+      "name": "second Visit mutes rhythm while selecting alternate melody",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/0/parts": [
+          {
+            "trackId": "rhythm",
+            "realization": "silent"
+          }
+        ]
+      },
+      "rows": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "silent melody supersedes saved Comp on first Visit",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/1/parts": [
+          {
+            "trackId": "melody",
+            "realization": "silent"
+          }
+        ]
+      },
+      "rows": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "silent first Visit still advances the performance clock",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/1/parts": [
+          {
+            "trackId": "rhythm",
+            "realization": "silent"
+          },
+          {
+            "trackId": "melody",
+            "realization": "silent"
+          }
+        ]
+      },
+      "rows": [
+        3,
+        4
+      ]
+    },
+    {
+      "name": "explicit fixed restores melody over silent default",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/defaultRealization": "silent",
+        "performancePlans/0/visits/0/parts": [
+          {
+            "trackId": "melody",
+            "realization": "fixed"
+          }
+        ]
+      },
+      "rows": [
+        3
+      ]
+    },
+    {
+      "name": "empty selection with valid silent Parts",
+      "window": [
+        100,
+        100
+      ],
+      "patch": {
+        "performancePlans/0/visits/0/parts": [
+          {
+            "trackId": "melody",
+            "realization": "fixed"
+          },
+          {
+            "trackId": "rhythm",
+            "realization": "silent"
+          }
+        ]
+      },
+      "rows": []
+    },
+    {
+      "name": "unspecified default with all owners resolved",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/defaultRealization": "unspecified",
+        "performancePlans/0/visits/1/parts": [
+          {
+            "trackId": "melody",
+            "realization": "fixed"
+          },
+          {
+            "trackId": "rhythm",
+            "realization": "silent"
+          }
+        ],
+        "performancePlans/0/visits/0/parts": [
+          {
+            "trackId": "melody",
+            "realization": "silent"
+          },
+          {
+            "trackId": "rhythm",
+            "realization": "fixed"
+          }
+        ]
+      },
+      "rows": [
+        0,
+        4
+      ]
+    },
+    {
+      "name": "unspecified default missing track even outside window",
+      "window": [
+        0,
+        1
+      ],
+      "patch": {
+        "performancePlans/0/defaultRealization": "unspecified",
+        "performancePlans/0/visits/1/parts": [
+          {
+            "trackId": "melody",
+            "realization": "fixed"
+          },
+          {
+            "trackId": "rhythm",
+            "realization": "silent"
+          }
+        ],
+        "performancePlans/0/visits/0/parts": [
+          {
+            "trackId": "melody",
+            "realization": "fixed"
+          }
+        ]
+      },
+      "error": "SDK.UNSUPPORTED_FORMAT"
+    },
+    {
+      "name": "open outside the query has no partial result",
+      "window": [
+        0,
+        600
+      ],
+      "patch": {
+        "performancePlans/0/visits/0/parts": [
+          {
+            "trackId": "rhythm",
+            "realization": "open"
+          }
+        ]
+      },
+      "error": "SDK.UNSUPPORTED_FORMAT"
+    },
+    {
+      "name": "missing track binding",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/0/parts": [
+          {
+            "trackId": "absent",
+            "realization": "fixed"
+          }
+        ]
+      },
+      "error": "SDK.UNRESOLVED_RESOURCE"
+    },
+    {
+      "name": "duplicate Part binding",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/0/parts": [
+          {
+            "trackId": "rhythm",
+            "realization": "silent"
+          },
+          {
+            "trackId": "rhythm",
+            "realization": "fixed"
+          }
+        ]
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "unknown realization",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/1/parts": [
+          {
+            "trackId": "melody",
+            "realization": "autoplay"
+          }
+        ]
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "unknown default",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/defaultRealization": "auto"
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "valid explicit role replacement",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/1/parts": [
+          {
+            "trackId": "melody",
+            "realization": "fixed",
+            "role": "lead",
+            "replacesDirectionIds": [
+              "role-one"
+            ]
+          }
+        ],
+        "tracks/0/directions": [
+          {
+            "id": "role-one",
+            "type": "playingRole",
+            "start": 0,
+            "duration": 480,
+            "parameters": {
+              "role": "support"
+            }
+          }
+        ]
+      },
+      "rows": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "unresolved playingRole replacement",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/1/parts": [
+          {
+            "trackId": "melody",
+            "realization": "fixed",
+            "role": "lead",
+            "replacesDirectionIds": [
+              "missing"
+            ]
+          }
+        ]
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "silent Part plus null Comp selection",
+      "window": [
+        0,
+        1200
+      ],
+      "patch": {
+        "performancePlans/0/visits/0/parts": [
+          {
+            "trackId": "rhythm",
+            "realization": "silent"
+          }
+        ],
+        "takeGroups/0/visitSelections/0/compId": null
+      },
+      "rows": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "published rest-on-repeat score",
+      "source": "examples/sdk/visit-note-window/rest-on-repeat.ostf",
+      "window": [
+        0,
+        1200
+      ],
+      "rows": [
+        0,
+        1,
+        2,
+        3
+      ]
     }
   ]
 }

@@ -525,7 +525,7 @@ def score_note_window(source, request, byte_limit):
         raise SdkError("SDK.INVALID_ARGUMENT", "Enter nonnegative whole ticks.")
     declaration = describe_capabilities()
     offer = request["operation"]
-    visit = offer == "core-visit-note-window"
+    visit = offer == "core-visit-part-note-window"
     core = visit or offer == "core-note-window"
     requirement = {"module": "midi" if core else "lite", "family": "OSTF" if core else "OSTF-Lite",
                    "version": "6.0.0" if core else "1.0.0", "action": "read", "featureIds": ["org.ostf.sdk." + offer + ".v1"]}
@@ -988,6 +988,44 @@ def inspect_provider(folder, request, limits):
     (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
 
 
+def generation_context_changes(before, after):
+    old_paths, new_paths = set(before.member_paths), set(after.member_paths)
+    changes = []
+    for path in sorted(old_paths | new_paths):
+        old = before.read_member(path) if path in old_paths else None
+        new = after.read_member(path) if path in new_paths else None
+        if old is not None and new is not None and old.identify() == new.identify():
+            continue
+        change = {"path": path, "kind": "added" if old is None else "removed" if new is None else "changed"}
+        changes.append(change)
+        # File-level changes are exhaustive. Short scalar previews make small parameter edits legible.
+        if (old is None or new is None or not path.endswith((".json", ".ostf"))
+                or max(old.byte_length, new.byte_length) > 128 * 1024):
+            continue
+        try:
+            left, right = (json.loads(doc.copy_bytes()) for doc in (old, new))
+        except (ValueError, RecursionError):
+            continue
+        preview = []
+        def visit(a, b, pointer, depth):
+            if len(preview) >= 8 or depth > 32:
+                return
+            if isinstance(a, dict) and isinstance(b, dict):
+                for key in a:
+                    if key in b:
+                        visit(a[key], b[key], pointer + "/" + key.replace("~", "~0").replace("/", "~1"), depth + 1)
+            elif isinstance(a, list) and isinstance(b, list):
+                for i, (x, y) in enumerate(zip(a, b)):
+                    visit(x, y, pointer + "/" + str(i), depth + 1)
+            elif not isinstance(a, (list, dict)) and not isinstance(b, (list, dict)) and (type(a) != type(b) or a != b):
+                preview.append({"pointer": pointer[:256], "before": json.dumps(a, ensure_ascii=False)[:120],
+                                "after": json.dumps(b, ensure_ascii=False)[:120]})
+        visit(left, right, "", 0)
+        if preview:
+            change["values"] = preview
+    return changes
+
+
 def generation_job(folder, options, limits):
     import hashlib
     import sqlite3
@@ -1114,6 +1152,14 @@ def generation_job(folder, options, limits):
                                        "sequence": publication.published_at_sequence, "sha256": publication.artifact.archive_identity.sha256,
                                        "findings": [{"code": d.code, "severity": d.severity, "status": d.status}
                                                     for d in validate_generation_candidate(publication)]}
+                detail = report["candidate"]
+                detail["changes"] = generation_context_changes(submit.base_context, publication.output_context)
+                detail["outputSha256"] = publication.output_context_bytes.identify().sha256
+                detail["canSaveOutput"] = (detail["status"] == "listed" and submit.active_context_status == "match"
+                                           and publication.active_context_status == publication.base_context_status == "match"
+                                           and not any(d["severity"] == "error" for d in detail["findings"]))
+                if detail["canSaveOutput"] and options.get("prepareOutput"):
+                    (folder / "output").write_bytes(publication.output_context_bytes.copy_bytes())
                 db.execute("INSERT OR IGNORE INTO publications VALUES(?,?,?)",
                            (publication.candidate_id, publication.original.copy_bytes(), publication.artifact.archive_identity.sha256))
             report["checkedArchives"] = [{"id": item, "sha256": sha} for item, sha in
@@ -1159,7 +1205,7 @@ def main():
             return
         project_exchange(folder, original, packaged, limits, request)
         return
-    if request.get("operation") in ("lite-note-window", "core-note-window", "core-visit-note-window") and not packaged:
+    if request.get("operation") in ("lite-note-window", "core-note-window", "core-visit-part-note-window") and not packaged:
         report = score_note_window(original.copy_bytes(), request, budget)
         (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
         return

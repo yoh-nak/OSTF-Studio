@@ -497,8 +497,7 @@ public:
         if (song->originalLite.isEmpty()) {
             juce::StringArray axes{TRANS("Source ticks")};
             for (const auto& plan : song->score->performancePlans) {
-                if (plan.defaultRealization != "fixed" || plan.visits.empty() ||
-                    std::any_of(plan.visits.begin(), plan.visits.end(), [](const auto& visit) { return !visit.parts.empty(); })) continue;
+                if (plan.visits.empty()) continue;
                 planIds.add(juce::String(plan.id));
                 axes.add(TRANS("Performance ticks") + "  /  " + displayText(plan.id));
             }

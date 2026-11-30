@@ -1958,3 +1958,6 @@ countries: jp
 "Cancellation reply" = "取り消し要求への応答"
 "Request cancellation" = "取り消しを要求"
 "Checked archive" = "照合済みのファイル"
+"Changed project files" = "内容が変わったファイル"
+"Save output project..." = "候補の結果を別プロジェクトとして保存..."
+"Verify the selected candidate again before saving." = "保存する前に、選び直した候補をもう一度検証してください。"

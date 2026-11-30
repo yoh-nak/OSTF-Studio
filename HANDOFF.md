@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — SDK 0.5 Visit Parts and reviewed generation output
+
+On `codex/sdk-musical-context`, open [Rest on repeat](examples/score-interchange/rest-on-repeat.ostf) and query performance ticks 0–1200 in plan `repeat`. There are three notes on the first pass and one on the second. The SDK returns the original source gate for each. The new capability also covers silent defaults and fully resolved per-track Parts; open Parts and Clip Choices remain outstanding. The pin uses the SDK 0.5.0 release source `706fd8395183b200f1551cae15e13e27e636ff02`; upstream recorded the published assets at `3f586ad83e55e82cf096fba9c7e2985642145b8c`.
+
+Use the [generation job walkthrough](docs/manual/en.md#sdk-generation-job) to compare a candidate against the submitted project. The sample lists changes in the manifest, expression and DSP documents. Saving the reviewed result writes the complete verified output context as an OSTFP copy. The source, delivery archive and active edits are separate. Remaining work includes applying a reviewed change to an already edited arrangement, authenticated Distributed Session history and generation-service resource transport.
+
+Windows x64 Release built the standalone app and native test host. All 27 `ostf_studio_sdk_*` CTests passed, along with the SDK pin and language checks (29 tests total). The visit reader passed all 43 official cases. The generation test compared the saved project byte for byte with the delivered output and checked that saving over the delivery archive is refused. The app tests exercised per-track rests and the change preview, including when the save button becomes available. The pin check matched 38 upstream files and three generated artifacts. The Python bundle and both JavaScript modules reproduced from the release source. macOS and an external generation service have not been tested in this change.
+
 ## 2026-11-30 — Generation Exchange client jobs
 
 On `codex/sdk-musical-context`, **File → Generation providers → Check a saved Submit → Open generation job** sends the selected Submit, reads locally retained receipts, polls status, requests cancellation and checks a delivered candidate OSTFP with the public SDK. Reopen with the original project, Submit, request member and endpoint. The SQLite files live under the user's application data in `OSTF Studio/generation-jobs`. The [offline walkthrough](docs/manual/en.md#sdk-generation-job) uses exact messages extracted from the pinned upstream scenario. The pin now uses the source of the official SDK 0.4.0 release, `e5d1349362e521b0b485b79b09baf6e4d7215999`. Upstream recorded the published downloads in `27406862435321d80d97d9f3b847c02f3689f005`.
