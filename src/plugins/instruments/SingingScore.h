@@ -230,10 +230,67 @@ struct VoiceInterval {
     juce::String noteId; // Empty for breaths and other occupied intervals.
 };
 
+struct AuthoredOnset {
+    juce::int64 ticks = 0;
+    int onset = -1, vowel = -1;
+};
+using AuthoredOnsets = std::map<juce::String, AuthoredOnset>;
+
+// Read only a contiguous IPA consonant and nucleus covering one aligned note.
+// Any more detailed transcription reserves that note from automatic anticipation.
+inline AuthoredOnsets readAuthoredOnsets(const juce::var& score) {
+    using Unit = std::pair<juce::String, juce::String>; // voice, unit
+    std::map<Unit, juce::StringArray> aligned;
+    for (const auto& a : items(score["lyrics"]["alignments"]))
+        for (const auto& unit : items(a["unitIds"]))
+            for (const auto& id : items(a["noteIds"]))
+                aligned[{a["voiceId"].toString(), unit.toString()}].addIfNotAlreadyThere(id.toString());
+    AuthoredOnsets result;
+    for (const auto& track : items(score["tracks"])) for (const auto& clip : items(track["clips"])) {
+        if (items(clip["vocalPerformances"]).isEmpty() || !bool(clip.getProperty("enabled", true))) continue;
+        std::map<juce::String, juce::var> notes;
+        for (const auto& n : items(clip["notes"])) notes.emplace(n["id"].toString(), n);
+        for (const auto& perf : items(clip["vocalPerformances"])) {
+            std::map<juce::String, std::vector<juce::var>> byNote;
+            for (const auto& ph : items(perf["phonemeEvents"])) {
+                const auto ref = aligned.find({perf["voiceId"].toString(), ph["unitId"].toString()});
+                if (ref == aligned.end()) continue;
+                const auto target = ph["noteId"].toString();
+                for (const auto& id : ref->second)
+                    if ((target.isEmpty() || id == target) && notes.count(id)
+                        && (items(perf["noteIds"]).isEmpty() || items(perf["noteIds"]).contains(juce::var(id))))
+                        byNote[id].push_back(ph);
+            }
+            for (auto& [id, events] : byNote) {
+                auto [it, unique] = result.emplace(id, AuthoredOnset{});
+                if (!unique) { it->second = {}; continue; }
+                if (events.size() != 2) continue;
+                if (juce::int64(events[1]["start"]) < juce::int64(events[0]["start"])) std::swap(events[0], events[1]);
+                const auto& c = events.front();
+                const auto& v = events.back();
+                const auto& note = notes.at(id);
+                const juce::int64 start = note["start"], duration = note["duration"];
+                const juce::int64 vowelStart = v["start"], length = c["duration"];
+                if (start < 0 || vowelStart <= start || length != vowelStart - start || duration <= length
+                    || juce::int64(c["start"]) != start || juce::int64(v["duration"]) != duration - length
+                    || c["unitId"] != v["unitId"] || c["alphabet"] != "ipa" || v["alphabet"] != "ipa") continue;
+                const auto cSymbol = c["symbol"].toString(), vSymbol = v["symbol"].toString();
+                const int onset = cSymbol == "s" ? sibilant :
+                    (cSymbol == juce::String::fromUTF8("\xc9\x95") || cSymbol == juce::String::fromUTF8("\xca\x83")) ? sh : -1;
+                const int vowel = vSymbol == juce::String::fromUTF8("\xc9\xaf") ? 2 :
+                    vSymbol.length() == 1 ? juce::String("aiueo").indexOf(vSymbol) : -1;
+                if (onset >= 0 && vowel >= 0) it->second = {length, onset, vowel};
+            }
+        }
+    }
+    return result;
+}
+
 // Give phrase-initial Japanese sibilants room in the rest. The vowel,
 // dynamics and the written note end stay on the original musical grid.
 inline std::map<juce::String, double> sibilantPickups(std::vector<VoiceInterval> intervals,
-                                                      const Lyrics& lyrics, const TempoMap& clock) {
+                                                      const Lyrics& lyrics, const TempoMap& clock,
+                                                      const AuthoredOnsets& authored) {
     std::stable_sort(intervals.begin(), intervals.end(), [](const auto& a, const auto& b) { return a.start < b.start; });
     std::map<juce::String, double> starts;
     juce::int64 occupiedUntil = 0;
@@ -243,7 +300,8 @@ inline std::map<juce::String, double> sibilantPickups(std::vector<VoiceInterval>
         const double beat = clock.secondsAt(span.start);
         const double first = std::max(beat - .065, occupiedUntil ? clock.secondsAt(occupiedUntil) + .044 : 0.);
         const auto entry = lyrics.find(span.noteId);
-        if (!simultaneous && beat - first >= .030 && entry != lyrics.end() && !entry->second.empty()) {
+        if (!simultaneous && beat - first >= .030 && entry != lyrics.end() && !entry->second.empty()
+            && !authored.count(span.noteId)) {
             const auto& phone = entry->second.front();
             if (!phone.english && !phone.glide && (phone.onset == sibilant || phone.onset == sh))
                 starts.emplace(span.noteId, first);
@@ -257,6 +315,29 @@ inline Phone pickupConsonant(const Phone& syllable) {
     Phone prefix{syllable.vowel, syllable.onset};
     prefix.english = syllable.onset == sh ? 32 : 31; // Existing isolated S/SH articulation.
     return prefix;
+}
+
+struct NoteArticulation {
+    std::vector<Phone> phones;
+    std::vector<double> edges;
+};
+
+inline NoteArticulation noteArticulation(const std::vector<Phone>& phones, const juce::String& id,
+                                         juce::int64 start, juce::int64 end, const TempoMap& clock,
+                                         const AuthoredOnsets& authored) {
+    const double first = clock.secondsAt(start), seconds = clock.secondsAt(end) - first;
+    const auto it = authored.find(id);
+    if (phones.size() == 1 && it != authored.end() && it->second.ticks > 0
+        && it->second.ticks < end - start && seconds > 0.) {
+        auto vowel = phones.front();
+        if (!vowel.english && !vowel.glide && vowel.onset == it->second.onset && vowel.vowel == it->second.vowel) {
+            const auto consonant = pickupConsonant(vowel);
+            vowel.onset = vowelOnly;
+            const double split = (clock.secondsAt(start + it->second.ticks) - first) / seconds;
+            return {{consonant, vowel}, {0., split, 1.}};
+        }
+    }
+    return {phones, articulationPositions(phones, seconds)};
 }
 
 template <typename IncludePerformance>
@@ -305,6 +386,7 @@ inline std::vector<Part> readParts(const juce::var& song) {
     if (song["format"] != "OSTF" || !(ppq > 0))
         return parts;
     const auto lyrics = lyricsFor(song);
+    const auto authored = readAuthoredOnsets(song);
     const auto& tempos = items(song["timeline"]["tempoChanges"]);
     TempoMap clock(ppq);
     for (const auto& tempo : tempos) {
@@ -348,10 +430,9 @@ inline std::vector<Part> readParts(const juce::var& song) {
                     part.syllables.push_back({first, last, key, vel, {}});
                     continue;
                 }
-                const auto& phones = entry->second;
+                const auto [phones, edges] = noteArticulation(entry->second, id, start, end, clock, authored);
                 if (!phones.empty()) firstSyllables.emplace_back(part.syllables.size(), id);
                 const auto startSeconds = clock.secondsAt(start), seconds = clock.secondsAt(end) - startSeconds;
-                const auto edges = articulationPositions(phones, seconds);
                 double from = first;
                 for (size_t i = 0; i < phones.size(); ++i) {
                     const double to = i + 1 == phones.size() ? last : clock.tickAt(startSeconds + seconds * edges[i + 1]) / ppq;
@@ -360,7 +441,7 @@ inline std::vector<Part> readParts(const juce::var& song) {
                 }
             }
         }
-        const auto pickups = sibilantPickups(std::move(occupied), lyrics, clock);
+        const auto pickups = sibilantPickups(std::move(occupied), lyrics, clock, authored);
         for (const auto& [index, id] : firstSyllables) {
             const auto pickup = pickups.find(id);
             if (pickup == pickups.end()) continue;

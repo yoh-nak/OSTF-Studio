@@ -229,10 +229,19 @@ int checkSingerPlayback(const juce::StringArray& args) {
     clip.getDynamicObject()->setProperty("vocalPerformances", juce::JSON::parse(
         R"([{"id":"perf","voiceId":"voice","breathEvents":[{"id":"b","start":3940,"duration":110,"intensity":0.65,"kind":"inhale"}]}])"));
     auto marker = clip["vocalPerformances"][0]["breathEvents"][0];
-    for (int pass=0; pass<4; ++pass) {
+    for (int pass=0; pass<6; ++pass) {
         const bool filtered = pass == 3;
         if (pass == 2)
             source["lyrics"]["units"][8].getDynamicObject()->setProperty("pronunciation", juce::String::fromUTF8("\xe3\x81\x9d"));
+        if (pass >= 4) {
+            const int split = pass == 4 ? 120 : 240;
+            auto phones = juce::JSON::parse(R"([{"id":"p1","unitId":"u9","noteId":"n9","alphabet":"ipa","symbol":"s","start":4080},
+                {"id":"p2","unitId":"u9","noteId":"n9","alphabet":"ipa","symbol":"o"}])");
+            phones[0].getDynamicObject()->setProperty("duration", split);
+            phones[1].getDynamicObject()->setProperty("start", 4080 + split);
+            phones[1].getDynamicObject()->setProperty("duration", int(clip["notes"][8]["duration"]) - split);
+            clip["vocalPerformances"][0].getDynamicObject()->setProperty("phonemeEvents", phones);
+        }
         marker.getDynamicObject()->setProperty("intensity",(pass == 1 || filtered) ? .65 : 0.);
         auto singer = load(formats,juce::File(args[1]));
         const auto text = juce::JSON::toString(source);
@@ -254,14 +263,26 @@ int checkSingerPlayback(const juce::StringArray& args) {
         if (engine->preparePlayback(*song,routes,{},48000,256).failed()) return 4;
         const int first = juce::roundToInt(song->clock.secondsAt(3940)*48000.);
         const int last = juce::roundToInt(song->clock.secondsAt(4050)*48000.);
+        const int probe = juce::roundToInt(song->clock.secondsAt(4080+175)*48000.);
+        int changes = 0;
+        float previous = 0.f;
         float voicePeak=0, breathPeak=0;
         juce::AudioBuffer<float> block(2,256);
-        for (int pos=0;pos<last;pos+=256) {
+        for (int pos=0;pos<(pass>=4 ? probe+960 : last);pos+=256) {
             block.clear();
             engine->renderBlock(block.getArrayOfWritePointers(),2,256);
             if (pos<first-4800) voicePeak=std::max(voicePeak,block.getMagnitude(0,0,256));
             const int lo=std::max(pos,first), hi=std::min(pos+256,last);
             if (hi>lo) breathPeak=std::max(breathPeak,block.getMagnitude(0,lo-pos,hi-lo));
+            for (int k=std::max(pos,probe);k<std::min(pos+256,probe+960);++k) {
+                const float sample = block.getSample(0,k-pos);
+                changes += (sample<0) != (previous<0);
+                previous = sample;
+            }
+        }
+        if ((pass == 4 && (changes < 2 || changes > 100)) || (pass == 5 && changes < 120)) {
+            std::cerr << "Hosted phoneme boundary pass " << pass << " crossings " << changes << '\n';
+            return 6;
         }
         engine->stop();
         // The isolated /s/ in pass 2 starts within the same monitored rest.

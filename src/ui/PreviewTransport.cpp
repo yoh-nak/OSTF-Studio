@@ -361,6 +361,7 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
                                                 int semitones, Timelines& timelines, bool patchesOnly, std::span<const ostfstudio::TakeSelection> auditions, const ostfstudio::TempoMap* renderClock) const {
     const auto& noteClock = renderClock ? *renderClock : clock_;
     std::optional<ostfstudio::singing::Lyrics> lyrics;
+    ostfstudio::singing::AuthoredOnsets authored;
     juce::var singerScore;
     int noteCount = 0;
     std::array<bool, maxTracks> sharedHosts{};
@@ -423,6 +424,7 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
             if (!lyrics) {
                 singerScore = juce::JSON::parse(project.sourceScore.toString());
                 lyrics = ostfstudio::singing::lyricsFor(singerScore);
+                authored = ostfstudio::singing::readAuthoredOnsets(singerScore);
             }
             std::vector<ostfstudio::singing::VoiceInterval> occupied;
             for (const auto& n : project.pitchedNotes[track])
@@ -448,7 +450,7 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
             }
             // A shared instrument can receive other tracks on this channel.
             if (sharedPart) occupied.clear();
-            const auto pickups = ostfstudio::singing::sibilantPickups(std::move(occupied), *lyrics, noteClock);
+            const auto pickups = ostfstudio::singing::sibilantPickups(std::move(occupied), *lyrics, noteClock, authored);
             for (const auto& n : project.pitchedNotes[track]) if (audible(n)) {
                 const int key=n.pitch+(n.fixedTrigger?0:shift);
                 if (key<0 || key>127) continue;
@@ -458,10 +460,11 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
                 } else {
                     const auto start = noteClock.secondsAt(n.startTick);
                     const auto duration = noteClock.secondsAt(n.endTick) - start;
-                    const auto edges = ostfstudio::singing::articulationPositions(entry->second, duration);
+                    const auto [phones, edges] = ostfstudio::singing::noteArticulation(entry->second, n.id,
+                        n.startTick, n.endTick, noteClock, authored);
                     const auto pickup = pickups.find(n.id);
-                    for (size_t p = 0; p < entry->second.size(); ++p) {
-                        auto phone = entry->second[p];
+                    for (size_t p = 0; p < phones.size(); ++p) {
+                        auto phone = phones[p];
                         if (p == 0 && pickup != pickups.end()) {
                             const int first = juce::roundToInt(pickup->second * sampleRate_);
                             const int beat = juce::roundToInt(start * sampleRate_);

@@ -49,6 +49,31 @@ def check_pickup(name):
     assert rms(hiss) > 70 and sum((a < 0) != (b < 0) for a,b in zip(hiss,hiss[1:])) > len(hiss)*.12
     target = 440 * 2**((note["pitch"]-69)/12)
     assert abs(1200 * math.log2(measured_pitch(samples[beat+480:beat+1920], target) / target)) < 100
+    clip = score["tracks"][0]["clips"][0]
+    unit = score["lyrics"]["units"][index]["id"]
+    symbols = ("s", "o") if name == "glass" else ("ɕ", "i")
+    start, duration = note["start"], note["duration"]
+    clip["vocalPerformances"] = [{"id": "perf", "voiceId": "voice", "noteIds": [note["id"]],
+        "phonemeEvents": [{"id": f"ph{i+1}", "unitId": unit, "noteId": note["id"],
+            "alphabet": "ipa", "symbol": symbol} for i, symbol in enumerate(symbols)]}]
+    consonant, vowel = clip["vocalPerformances"][0]["phonemeEvents"]
+    for split in (120, 240):
+        consonant.update(start=start, duration=split)
+        vowel.update(start=start+split, duration=duration-split)
+        authored = render(score, f"{name}-phonemes-{split}")
+        assert not any(authored[beat-1920:beat]), name
+        boundary = beat + round(split * 60 * 48000 / (tempo * score["ppq"]))
+        before = authored[boundary-1200:boundary-240]
+        assert rms(before) > 45 and sum((a<0) != (b<0) for a,b in zip(before,before[1:])) > len(before)*.12
+        assert abs(1200*math.log2(measured_pitch(authored[boundary+480:boundary+1920],target)/target)) < 100
+    # Unit-only references resolve within the same voice and clip. Unsupported
+    # alphabets use the usual on-beat CV, reserving the rest for the performer.
+    for ph in (consonant, vowel):
+        del ph["noteId"]
+    assert render(score, name+"-unit-refs") == authored
+    consonant["alphabet"] = "other"
+    fallback = render(score, name+"-unknown-alphabet")
+    assert not any(fallback[beat-1920:beat]) and fallback != authored
 
 
 def measured_pitch(samples, expected):
