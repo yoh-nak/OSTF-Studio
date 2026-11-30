@@ -235,6 +235,13 @@ int main(int argc, char** argv) {
         return temp.overwriteTargetFileWithTemporary() ? 0 : 13;
     }
     if (argc < 2 || argc > 4) return 1;
+    for (auto pair : {std::pair{U"か\u3099", U"が"}, {U"ハ\u309a", U"パ"}, {U"シ\u3099ャ", U"ジャ"}, {U"ウ\u3099", U"ヴ"}}) {
+        auto makeText = [](const char32_t* raw) { juce::String s; while (*raw) s += juce::String::charToString(*raw++); return s; };
+        const auto input = makeText(pair.first), expected = makeText(pair.second);
+        const auto canonical = sungReading(expected, {}), combined = sungReading(input, {});
+        if (composeKanaMarks(input) != expected || canonical.size() != 1 || combined.size() != 1
+            || canonical.front().sampleKey() != combined.front().sampleKey()) return 120;
+    }
     {
         RecordedMora::Wave a{}, b{};
         for (int i=0; i<RecordedMora::waveSize; ++i) {

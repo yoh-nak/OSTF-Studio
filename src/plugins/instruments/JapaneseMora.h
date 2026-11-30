@@ -63,8 +63,29 @@ inline std::optional<Phone> romanMora(const juce::String& token) {
     return {};
 }
 
+// Compose voiced kana while reading. Keep the user's original score bytes for saving.
+inline juce::String composeKanaMarks(const juce::String& text) {
+    if (!text.containsChar(0x3099) && !text.containsChar(0x309a)) return text;
+    juce::String result;
+    for (auto p = text.getCharPointer(); !p.isEmpty();) {
+        auto c = p.getAndAdvance();
+        const auto mark = *p;
+        if (mark == 0x3099 || mark == 0x309a) {
+            const bool katakana = c >= 0x30a1 && c <= 0x30f6;
+            const auto base = katakana ? c - 0x60 : c;
+            constexpr std::u32string_view voiced = U"かきくけこさしすせそたちつてとはひふへほ";
+            constexpr std::u32string_view plosive = U"はひふへほ";
+            if (mark == 0x3099 && base == U'う') { c = katakana ? 0x30f4 : 0x3094; ++p; }
+            else if (mark == 0x3099 && voiced.find(base) != voiced.npos) { ++c; ++p; }
+            else if (mark == 0x309a && plosive.find(base) != plosive.npos) { c += 2; ++p; }
+        }
+        result += juce::String::charToString(c);
+    }
+    return result;
+}
+
 inline std::vector<Phone> pronounce(const juce::String& text, bool strict = false) {
-    const auto lower = text.trim().toLowerCase();
+    const auto lower = composeKanaMarks(text).trim().toLowerCase();
     if (auto mora = romanMora(lower)) return {*mora};
     std::vector<Phone> phones;
     int latinOnset = vowelOnly;

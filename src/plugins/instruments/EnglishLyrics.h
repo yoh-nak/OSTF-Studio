@@ -83,7 +83,7 @@ inline std::vector<Phone> lyricPhones(const juce::String& reading) {
 }
 
 inline bool isKatakanaReading(const juce::String& reading) {
-    for (auto c : reading)
+    for (auto c : composeKanaMarks(reading))
         if ((c < 0x30a1 || c > 0x30f6) && c != 0x30fc) return false;
     return reading.isNotEmpty();
 }
@@ -176,7 +176,7 @@ inline std::vector<Phone> sungReading(const juce::String& text, const juce::Stri
     const auto& written = reading.isEmpty() ? text : reading;
     auto kana = lyricPhones(written);
     if (kana.size() < 2 || !isKatakanaReading(written)) return kana;
-    if (text.isEmpty() || text == written) {
+    if (text.isEmpty() || composeKanaMarks(text) == composeKanaMarks(written)) {
         auto supportKana = [](const Phone& p) {
             if (p.glide || p.morae != 1) return false;
             if (p.vowel == 4) return p.onset == t || p.onset == d;
