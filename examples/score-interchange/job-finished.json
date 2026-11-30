@@ -1,0 +1,17 @@
+{
+  "protocol": "OSTF-Generation-Exchange",
+  "protocolVersion": "1.1.0",
+  "messageId": "g54-succeeded",
+  "operation": "jobState",
+  "payload": {
+    "jobId": "job-structured54",
+    "requestId": "request-structured-transform",
+    "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+    "sequence": 3,
+    "state": "succeeded",
+    "cancellationRequested": false,
+    "candidateIds": [
+      "candidate-structured-transform"
+    ]
+  }
+}

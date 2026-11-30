@@ -39,7 +39,7 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 Open [Repeated chorus](examples/score-interchange/repeated-chorus.ostf) and choose **Find Core notes → Performance ticks / repeat**. The same written passage plays G on the first pass and C on the second. [Find the notes in each pass](docs/manual/en.md#sdk-visit-window)
 
-Use **File → Generation providers** to see which operations and output modes a provider offers. You can query a compatible endpoint, inspect a saved exchange offline, or check whether the advertised offer covers a saved generation request. [Try the sample exchange](docs/manual/en.md#sdk-providers)
+Use **File → Generation providers** to check a provider's offers, send a saved generation request, follow its job and verify the returned candidate project. You can also try the complete exchange offline using the official example files. [Check an offer](docs/manual/en.md#sdk-providers) · [Send a request and verify its candidate](docs/manual/en.md#sdk-generation-job)
 
 Check whether a phrase fits a generation provider's time limit before sending it. The two-tempo example contains a 960-tick selection that lasts exactly 0.72 seconds. [Compare a score, visit or audio interval](docs/manual/en.md#sdk-duration)
 

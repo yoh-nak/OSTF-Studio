@@ -1678,6 +1678,15 @@ int main(int argc, char** argv) {
             return 0;
         } catch (const std::exception& e) { std::cerr << e.what(); return 1; }
     }
+    if (argc >= 9 && argc <= 11 && std::string_view(argv[1]) == "--sdk-generation-job") {
+        ostfstudio::SdkGenerationJob job{juce::File(argv[6]), juce::File(argv[7]), argv[8], argv[5]};
+        juce::var report;
+        const auto status = ostfstudio::runSdkGenerationJob(juce::File(argv[2]), juce::File(argv[3]), job, argv[4],
+            argc >= 10 ? juce::File(argv[9]) : juce::File{}, argc == 11 ? juce::File(argv[10]) : juce::File{}, report);
+        if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+        std::cout << juce::JSON::toString(report);
+        return 0;
+    }
     if (argc >= 4 && std::string_view(argv[1]) == "--sdk-provider") {
         const juce::File python(argv[2]);
         juce::Array<juce::File> files;

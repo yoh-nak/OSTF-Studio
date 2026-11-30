@@ -25,9 +25,111 @@ juce::String offerStatus(const juce::String& status) {
     return status;
 }
 
+juce::String describeJob(const juce::var& report) {
+    juce::StringArray rows{TRANS("Submission receipt") + "  " + report["disposition"].toString()};
+    if (report.hasProperty("job")) {
+        rows.add(report["job"].toString() + "  /  " + report["state"].toString() + "  #" + report["sequence"].toString());
+        const auto& progress = report["progress"];
+        if (progress.isObject()) rows.add(progress["phase"].toString() + "  " + progress["completed"].toString()
+            + " / " + progress["total"].toString() + " " + progress["unit"].toString());
+        if (bool(report["cancellationRequested"])) rows.add(TRANS("Cancellation requested"));
+        if (auto* ids = report["candidates"].getArray())
+            for (const auto& id : *ids) rows.add(TRANS("Candidate") + "  " + id.toString());
+    }
+    if (report.hasProperty("cancellation")) rows.add(TRANS("Cancellation reply") + "  " + report["cancellation"].toString());
+    if (auto* diagnostics = report["diagnostics"].getArray())
+        for (const auto& entry : *diagnostics) rows.add(entry["code"].toString() + "  " + entry["message"].toString());
+    const auto& candidate = report["candidate"];
+    if (!candidate.isObject())
+        if (auto* checked = report["checkedArchives"].getArray())
+            for (const auto& item : *checked)
+                rows.add(TRANS("Checked archive") + "  " + item["id"].toString() + "  /  " + item["sha256"].toString());
+    if (candidate.isObject()) {
+        rows.add(candidate["id"].toString() + "  /  " + candidate["status"].toString());
+        rows.add("SHA-256  " + candidate["sha256"].toString());
+        if (auto* findings = candidate["findings"].getArray())
+            for (const auto& item : *findings)
+                rows.add(item["severity"].toString() + "  " + item["code"].toString() + "  " + item["status"].toString());
+    }
+    return rows.joinIntoString("\n");
+}
+
+class JobWindow final : public juce::AlertWindow {
+public:
+    JobWindow(juce::Component& owner, juce::File python, Schedule schedule, SdkGenerationJob job)
+        : AlertWindow(TRANS("Generation job"), job.submit.getFileName() + "\n"
+            + TRANS("Send transmits the saved Submit JSON. The provider needs access to the parent project separately."),
+            juce::MessageBoxIconType::NoIcon, &owner), python_(python), schedule_(std::move(schedule)), job_(std::move(job)) {
+        addTextEditor("endpoint", job_.endpoint, TRANS("Provider endpoint"));
+        addComboBox("action", {TRANS("View saved job"), TRANS("Send saved Submit"), TRANS("Refresh job status"),
+            TRANS("Import submission receipt"), TRANS("Import job state"), TRANS("Verify candidate project"),
+            TRANS("Request cancellation")}, TRANS("Operation"));
+        addFileField(*this, envelope_);
+        addFileField(*this, candidate_);
+        addReportField(*this, result_);
+        addButton(TRANS("View saved job"), 1);
+        addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        auto* choice = getComboBoxComponent("action");
+        choice->setSelectedItemIndex(0, juce::dontSendNotification);
+        choice->onChange = [this, choice] {
+            const int index = choice->getSelectedItemIndex();
+            if (index == selectedAction_) return;
+            selectedAction_ = index;
+            result_.clear();
+            setBusy(false);
+        };
+        getButton(0)->onClick = [this] { run(); };
+        setBusy(false);
+    }
+private:
+    void setBusy(bool busy) {
+        auto* choice = getComboBoxComponent("action");
+        const auto index = choice->getSelectedItemIndex();
+        choice->setEnabled(!busy);
+        getTextEditor("endpoint")->setEnabled(!busy);
+        envelope_.setEnabled(!busy && index >= 3 && index <= 5);
+        candidate_.setEnabled(!busy && index == 5);
+        getButton(0)->setButtonText(choice->getText());
+        getButton(0)->setEnabled(!busy);
+    }
+    void run() {
+        static const juce::StringArray actions{"view", "send", "poll", "receipt", "state", "candidate", "cancel"};
+        const auto index = getComboBoxComponent("action")->getSelectedItemIndex();
+        job_.endpoint = getTextEditorContents("endpoint").trim();
+        if ((index == 1 || index == 2 || index == 6) && job_.endpoint.isEmpty()) {
+            result_.setText(TRANS("Enter a provider endpoint.")); return;
+        }
+        const auto message = envelope_.getCurrentFile(), candidate = candidate_.getCurrentFile();
+        if ((index >= 3 && index <= 5 && !message.existsAsFile()) || (index == 5 && !candidate.existsAsFile())) {
+            result_.setText(TRANS("Choose the message JSON and, for candidate verification, its OSTFP.")); return;
+        }
+        setBusy(true);
+        result_.setText(TRANS("Checking exchange data..."));
+        schedule_([self = juce::Component::SafePointer(this), python = python_, job = job_, action = actions[index], message, candidate] {
+            const auto directory = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                .getChildFile("OSTF Studio").getChildFile("generation-jobs");
+            juce::var report;
+            const auto status = runSdkGenerationJob(python, directory, job, action, message, candidate, report);
+            juce::MessageManager::callAsync([self, report, status] {
+                if (!self) return;
+                self->result_.setText(status.wasOk() ? describeJob(report) : status.getErrorMessage());
+                self->setBusy(false);
+            });
+        });
+    }
+    juce::File python_;
+    Schedule schedule_;
+    SdkGenerationJob job_;
+    int selectedAction_ = 0;
+    juce::FilenameComponent envelope_{TRANS("Exchange message"), {}, false, false, false, "*.json", {}, TRANS("Select the message JSON")};
+    juce::FilenameComponent candidate_{TRANS("Candidate"), {}, false, false, false, "*.ostfp", {}, TRANS("Select the candidate OSTFP")};
+    juce::TextEditor result_;
+};
+
 class OfferWindow final : public juce::AlertWindow {
 public:
-    OfferWindow(juce::Component& owner, juce::File python, Schedule schedule, std::shared_ptr<const SdkProviderCatalogue> catalogue)
+    OfferWindow(juce::Component& owner, juce::File python, Schedule schedule, std::shared_ptr<const SdkProviderCatalogue> catalogue,
+                juce::String endpoint)
         : AlertWindow(TRANS("Check a saved Submit"), TRANS("Choose the original parent project and its saved Submit message."),
                       juce::MessageBoxIconType::NoIcon, &owner) {
         addFileField(*this, project_);
@@ -35,7 +137,16 @@ public:
         addTextEditor("member", {}, TRANS("Request document path inside the parent project"));
         addReportField(*this, result_);
         addButton(TRANS("Check offer"), 1);
+        addButton(TRANS("Open generation job"), 2);
         addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        getButton(1)->onClick = [this, python, schedule, endpoint] {
+            SdkGenerationJob job{project_.getCurrentFile(), submit_.getCurrentFile(), getTextEditorContents("member").trim(), endpoint};
+            if (!job.project.existsAsFile() || !job.submit.existsAsFile() || job.member.isEmpty()) {
+                result_.setText(TRANS("Choose both files and enter the request document path.")); return;
+            }
+            (new JobWindow(*this, python, schedule, std::move(job)))->enterModalState(true, nullptr, true);
+        };
+        getButton(0)->setEnabled(catalogue != nullptr);
         getButton(0)->onClick = [this, python, schedule, catalogue] {
             const auto project = project_.getCurrentFile(), submit = submit_.getCurrentFile();
             const auto member = getTextEditorContents("member").trim();
@@ -124,7 +235,7 @@ public:
         getButton(0)->onClick = [this] { discover(true); };
         getButton(1)->onClick = [this] { discover(false); };
         getButton(2)->onClick = [this] {
-            if (catalogue_) (new OfferWindow(*this, python_, schedule_, catalogue_))->enterModalState(true, nullptr, true);
+            (new OfferWindow(*this, python_, schedule_, catalogue_, getTextEditorContents("endpoint").trim()))->enterModalState(true, nullptr, true);
         };
         setBusy(false);
     }
@@ -135,7 +246,7 @@ private:
         reply_.setEnabled(!busy);
         getButton(0)->setEnabled(!busy);
         getButton(1)->setEnabled(!busy);
-        getButton(2)->setEnabled(!busy && catalogue_ != nullptr);
+        getButton(2)->setEnabled(!busy);
     }
     void discover(bool online) {
         catalogue_.reset();

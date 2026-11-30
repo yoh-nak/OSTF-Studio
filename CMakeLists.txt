@@ -317,6 +317,8 @@ if (OSTF_STUDIO_BUILD_GUI)
             "$<TARGET_FILE:ostf_studio_ostfp_tests>" --visits)
         add_test(NAME ostf_studio_sdk_duration COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_duration.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_generation_job COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_generation_job.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_provider COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_provider.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_arrangement_copy COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_arrangement_copy.py"

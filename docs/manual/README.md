@@ -49,6 +49,18 @@
 3. その条件で既存の依頼を受け付けられるか調べるには **保存済みの生成依頼を照合** を押し、[元の親プロジェクト](../../tests/fixtures/sdk/10-generative-portable-project.ostfp)と[Submitメッセージ](../../tests/fixtures/sdk/11-generation-submit.json)を選びます。この作例の文書パスは `resources/request.json` です。**受付条件と照合** を押すと「未確認」と `/prompt/language` が表示されます。サービスの宣言からは、依頼で必須としたプロンプト言語の対応を確認できないためです。
 4. 実際のサービスに問い合わせるときは、そのサービスが指定するURLを入力して **受付条件を問い合わせる** を押します。StudioはJSONのPOSTに対応したHTTPS接続先と、ローカルのHTTP接続先を利用できます。送信内容は新規の問い合わせメッセージです。生成依頼と楽曲ファイルの照合は手元で行います。
 
+<a name="sdk-generation-job"></a>
+
+### 生成依頼を送信して、返ってきた候補を確認する（開発版）
+
+1. **ファイル → 生成サービス → 保存済みの生成依頼を照合** を開きます。[親プロジェクト](../../tests/fixtures/sdk/10-generative-portable-project.ostfp)と[保存済みの生成依頼](../../tests/fixtures/sdk/11-generation-submit.json)を選び、文書パスに `resources/request.json` と入力して **生成ジョブを開く** を押します。受付条件の問い合わせは省略できます。
+2. ローカルで試すときは接続先を空欄にします。操作で **受付応答を読み込む** を選び、[受付応答の例](../../examples/score-interchange/job-receipt.json) を指定して同名のボタンを押します。`job-structured54` が `queued`（待機中）になります。次に **状態通知を読み込む** で[完了通知](../../examples/score-interchange/job-finished.json)を読み込むと、`succeeded` と通知番号 `#3` が表示されます。
+3. **候補プロジェクトを検証** で[候補の通知](../../examples/score-interchange/job-candidate.json)と[候補のOSTFP](../../tests/fixtures/sdk/12-generation-candidate.ostfp)を選びます。`listed` はその候補がジョブの状態通知にも載っていることを示します。先に候補を検証すると `awaiting-job-state` になります。状態を更新した後にもう一度検証できます。採用するかは別途判断できます。
+4. サービスに依頼するときは、対応する接続先を入力し **生成依頼を送信** を選んで押します。Submitに含まれるプロンプトと依頼内容が送信されます。親プロジェクトはサービスが取得できる場所に別途用意します。**ジョブの状態を問い合わせる** で最新の状態を確認できます。
+5. Studioを開き直したら、同じ親プロジェクト、Submit、文書パス、接続先を指定し **保存したジョブを表示** を押します。最後に確認した状態を手元で表示します。通信が途中で切れた場合も、元のSubmitファイルと同じ接続先で再試行してください。
+
+進行中の依頼を取り消すときは **取り消しを要求** を選んで実行します。`requested` はサービスが要求を受け付けた状態です。実際に終了したかは **ジョブの状態を問い合わせる** で確認できます。
+
 <a name="sdk-visit-window"></a>
 
 ### 同じ小節で、演奏する回によって変わる音を調べる（開発版）

@@ -525,6 +525,33 @@ juce::Result compareSdkProviderOffer(const juce::File& python, const SdkProvider
     return juce::Result::ok();
 }
 
+juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& directory, const SdkGenerationJob& job,
+        const juce::String& action, const juce::File& envelope, const juce::File& candidate, juce::var& result) {
+    const bool online = action == "send" || action == "poll" || action == "cancel";
+    const bool publication = action == "candidate";
+    const bool import = publication || action == "receipt" || action == "state";
+    if ((!online && !import && action != "view") || (online && job.endpoint.isEmpty())
+        || job.member.isEmpty() || directory == juce::File{}) return juce::Result::fail("SDK.INVALID_ARGUMENT");
+    juce::Array<juce::File> messages{job.project};
+    if (publication) messages.add(candidate);
+    messages.add(job.submit);
+    if (import) messages.add(envelope);
+    auto command = std::make_unique<juce::DynamicObject>();
+    command->setProperty("operation", "generation-job");
+    command->setProperty("action", action);
+    command->setProperty("member", job.member);
+    command->setProperty("endpoint", job.endpoint);
+    command->setProperty("jobDirectory", directory.getFullPathName());
+    command->setProperty("messageCount", messages.size());
+    AnalysisWorkspace workspace;
+    auto status = runSdkWorker({}, python, juce::var(command.release()), workspace, messages, publication ? 2 : 1);
+    if (status.failed()) return status;
+    auto report = juce::JSON::parse(workspace.dir.getChildFile("report.json"));
+    if (!report["disposition"].isString()) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    result = std::move(report);
+    return juce::Result::ok();
+}
+
 juce::Result prepareSdkExchange(const SdkScoreInspection* project, const juce::MemoryBlock& inventory,
         const juce::File& python, juce::String action, juce::String member, int offset, int length,
         const juce::Array<juce::File>& messages, SdkExchangeFile& result, bool musicalSnapshot,

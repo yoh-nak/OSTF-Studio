@@ -49,6 +49,18 @@ The search reads the saved Core 6.0 score, including the verified score inside a
 3. Click **Check a saved Submit**. Select the [original parent project](../../tests/fixtures/sdk/10-generative-portable-project.ostfp) and the [Submit message](../../tests/fixtures/sdk/11-generation-submit.json). Enter the request document's path inside the archive, `resources/request.json` for this example. Click **Check offer**. The result is **Unconfirmed** at `/prompt/language` because the offer leaves support for the requested language unspecified.
 4. To query a service, enter its discovery URL and click **Query provider**. Studio posts a fresh discovery message to a compatible JSON-over-HTTPS endpoint. Local providers can also use HTTP on loopback. The project and saved Submit are checked locally.
 
+<a name="sdk-generation-job"></a>
+
+### Send a generation request and verify its candidate (development build)
+
+1. Open **File → Generation providers → Check a saved Submit**. Select the [parent project](../../tests/fixtures/sdk/10-generative-portable-project.ostfp) and [saved Submit](../../tests/fixtures/sdk/11-generation-submit.json), enter `resources/request.json`, then select **Open generation job**. You can open this dialog before querying a catalogue.
+2. To try the workflow offline, leave the endpoint blank. Select **Import submission receipt**, choose the [sample receipt](../../examples/score-interchange/job-receipt.json) and click the button with the same name. Job `job-structured54` is queued. Choose **Import job state** and load the [completion notice](../../examples/score-interchange/job-finished.json) to see `succeeded` at sequence 3.
+3. Select **Verify candidate project** and choose the [publication message](../../examples/score-interchange/job-candidate.json) and the [candidate OSTFP](../../tests/fixtures/sdk/12-generation-candidate.ostfp). The result shows the archive hash, SDK findings and whether the job lists this candidate. If you verify before its publication sequence reaches Studio, the result reads `awaiting-job-state`. Update the state and check again to see `listed`. Verification leaves the current song open.
+4. To work online, enter the provider's endpoint, select **Send saved Submit** and click the send button. The Submit includes your prompt and request data. Arrange access to the parent archive with the provider separately. Click **Refresh job status** for a new state report.
+5. After restarting Studio, select the same parent project, Submit, document path and endpoint. **View saved job** reads the last verified state from this computer. If the connection dropped during submission, retry using the exact same Submit file and endpoint.
+
+To stop a running job, select **Request cancellation** and click its button. A `requested` acknowledgement can arrive while the job is still running. Refresh its status to see the eventual outcome.
+
 <a name="sdk-visit-window"></a>
 
 ### Find the notes in each pass of a repeated passage (development build)

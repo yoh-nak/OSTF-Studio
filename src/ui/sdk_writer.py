@@ -914,8 +914,8 @@ def project_exchange(folder, original, packaged, limits, options):
     (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
 
 
-def query_generation_provider(endpoint, limit):
-    """Studio's explicit JSON-over-HTTP transport for a discovery-only request."""
+def post_generation_message(endpoint, message, limit):
+    """Post one caller-selected envelope. Resource URIs are independent of this transport."""
     import http.client
     import ipaddress
     from urllib.parse import urlsplit
@@ -935,23 +935,26 @@ def query_generation_provider(endpoint, limit):
         connection_type = http.client.HTTPSConnection
     else:
         raise ValueError("A provider endpoint must use HTTPS or local HTTP.")
-    query = json.dumps({"protocol": "OSTF-Generation-Exchange", "protocolVersion": "1.1.0",
-                        "messageId": "discovery-" + uuid.uuid4().hex, "operation": "capabilitiesRequest",
-                        "payload": {}}).encode("utf-8")
     connection = connection_type(url.hostname, url.port, timeout=12)
     try:
         path = (url.path or "/") + ("?" + url.query if url.query else "")
-        connection.request("POST", path, body=query, headers={"Content-Type": "application/json",
-                                                            "Accept": "application/json"})
+        connection.request("POST", path, body=message, headers={"Content-Type": "application/json",
+                                                              "Accept": "application/json"})
         response = connection.getresponse()
         if not 200 <= response.status < 300:
             raise ValueError(f"Generation provider returned HTTP {response.status}.")
         reply = response.read(limit + 1)
         if len(reply) > limit:
-            raise ValueError("SDK.RESOURCE_LIMIT: response exceeds the discovery message limit.")
-        return query, reply
+            raise ValueError("SDK.RESOURCE_LIMIT: response exceeds the message limit.")
+        return reply
     finally:
         connection.close()
+
+
+def generation_query(operation, payload):
+    return json.dumps({"protocol": "OSTF-Generation-Exchange", "protocolVersion": "1.1.0",
+                       "messageId": operation + "-" + uuid.uuid4().hex, "operation": operation,
+                       "payload": payload}).encode("utf-8")
 
 
 def inspect_provider(folder, request, limits):
@@ -969,7 +972,8 @@ def inspect_provider(folder, request, limits):
                   "findings": [{"pointer": f.pointer, "required": f.required, "status": f.status} for f in result.findings]}
     else:
         if request["endpoint"]:
-            query, reply = query_generation_provider(request["endpoint"], limit)
+            query = generation_query("capabilitiesRequest", {})
+            reply = post_generation_message(request["endpoint"], query, limit)
         else:
             query, reply = ((folder / name).read_bytes() for name in ("message-0", "message-1"))
         discovery = inspect_generation_capabilities(query, reply, limit)
@@ -982,6 +986,139 @@ def inspect_provider(folder, request, limits):
                 {"id": offer["id"], "operations": offer.get("operations", []), "modes": offer.get("outputModes", [])}
                 for offer in capability["offers"]]})
     (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+
+
+def generation_job(folder, options, limits):
+    import hashlib
+    import sqlite3
+    from contextlib import closing
+    from ostf_sdk import (SdkError, inspect_generation_submit_binding, inspect_generation_submission,
+                          inspect_generation_status_reply, inspect_generation_cancellation_reply,
+                          inspect_generation_job_state, inspect_generation_job_history,
+                          inspect_generation_candidate_binding, correlate_generation_candidate,
+                          validate_generation_candidate, inspect_generation_diagnostic)
+
+    limit = 2 << 20
+    action, endpoint = options["action"], options["endpoint"]
+    files = [folder / f"message-{i}" for i in range(options["messageCount"])]
+    candidate_archive = files[1] if action == "candidate" else None
+    raw_submit = files[2 if candidate_archive else 1].read_bytes()
+    submit = inspect_generation_submit_binding(raw_submit, limit, limit, files[0].read_bytes(), limits, options["member"])
+    def post(message, job_id=None):
+        response = post_generation_message(endpoint, message, limit)
+        wire = json.loads(response)
+        if isinstance(wire, dict) and wire.get("operation") == "diagnostic":
+            notice = inspect_generation_diagnostic(response, limit, submit, job_id, json.loads(message)["messageId"])
+            raise ValueError("\n".join(d.code + (" / " + d.message if d.message else "") for d in notice.diagnostics))
+        return response
+
+    key = json.loads(raw_submit)["payload"].get("idempotencyKey")
+    if not isinstance(key, str) or not key:
+        raise SdkError("SDK.INVALID_STRUCTURE", "A frozen Submit needs an idempotency key.")
+    digest = hashlib.sha256(raw_submit).hexdigest()
+    namespace = hashlib.sha256(json.dumps([endpoint, key], ensure_ascii=True).encode()).hexdigest()
+    directory = Path(options["jobDirectory"])
+    path = directory / (namespace + ".sqlite3")
+    if action not in ("send", "receipt") and not path.is_file():
+        raise ValueError("No saved receipt for this request and endpoint.")
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path, timeout=20)) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS job (id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL, "
+                   "receipt BLOB, state BLOB, cancel_query BLOB)")
+        db.execute("CREATE TABLE IF NOT EXISTS publications (candidate_id TEXT PRIMARY KEY, envelope BLOB NOT NULL, sha256 TEXT NOT NULL)")
+        # Reserve the wire identity before sending: a lost reply may still mean the provider accepted it.
+        if action == "send":
+            with db:
+                db.execute("INSERT OR IGNORE INTO job(id, digest) VALUES(1, ?)", (digest,))
+        # Only this endpoint/key is locked, including while a request is in flight.
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            saved = db.execute("SELECT digest, receipt, state, cancel_query FROM job WHERE id=1").fetchone()
+            if saved and saved[0] != digest:
+                raise SdkError("SDK.STALE_ARTIFACT", "This idempotency key already belongs to a different saved Submit.")
+            receipt, last, cancel_query = saved[1:] if saved else (None, None, None)
+            if not receipt and action not in ("send", "receipt"):
+                raise ValueError("No verified receipt. Retry with the same Submit and endpoint or import its reply.")
+            if action == "receipt":
+                incoming = files[-1].read_bytes()
+            elif action == "send" and not receipt:
+                incoming = post(raw_submit)
+            else:
+                incoming = None
+            acceptance = inspect_generation_submission(receipt or incoming, limit, submit)
+            if not receipt:
+                receipt = acceptance.original.copy_bytes()
+                db.execute("INSERT INTO job(id,digest,receipt) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET receipt=excluded.receipt",
+                           (digest, receipt))
+            initial = acceptance.job
+            current = initial
+            if last:
+                if json.loads(last)["operation"] == "submission":
+                    current = inspect_generation_submission(last, limit, submit).job
+                elif cancel_query:
+                    current = inspect_generation_cancellation_reply(cancel_query, last, limit, submit, initial).current
+                else:
+                    current = inspect_generation_job_state(last, limit, submit, initial).current
+                current = inspect_generation_job_history(submit, (initial, current)).current
+            report = {"disposition": acceptance.disposition}
+            if incoming and incoming != receipt:
+                replay = inspect_generation_submission(incoming, limit, submit)
+                if not current or not replay.job:
+                    raise SdkError("SDK.STALE_ARTIFACT", "A different receipt is already saved for this submission.")
+                current = inspect_generation_job_history(submit, (initial, current, replay.job)).current
+            if action in ("poll", "state", "candidate", "cancel") and not current:
+                raise ValueError("The provider rejected the submission. It has no job to track.")
+            if action == "poll":
+                query = generation_query("statusRequest", {"jobId": current.job_id, "requestSha256": current.request_sha256,
+                                                           "afterSequence": current.sequence})
+                reply = post(query, current.job_id)
+                update = inspect_generation_status_reply(query, reply, limit, submit, current)
+                current = update.current
+                report["update"] = update.status
+            if action == "state":
+                update = inspect_generation_job_state(files[-1].read_bytes(), limit, submit, current)
+                current = update.current
+                report["update"] = update.status
+            if action == "cancel":
+                query = generation_query("cancel", {"jobId": current.job_id, "requestSha256": current.request_sha256})
+                reply = post(query, current.job_id)
+                update = inspect_generation_cancellation_reply(query, reply, limit, submit, current)
+                current = update.current
+                cancel_query = query
+                report["cancellation"] = update.disposition
+                report["diagnostics"] = json.loads(reply)["payload"].get("diagnostics", [])
+            if current:
+                history = inspect_generation_job_history(submit, (initial, current))
+                current = history.current
+                if current.original.copy_bytes() not in (receipt, last):
+                    db.execute("UPDATE job SET state=?, cancel_query=? WHERE id=1",
+                               (current.original.copy_bytes(), cancel_query if action == "cancel" else None))
+                report.update(job=current.job_id, sequence=current.sequence, state=current.state,
+                              cancellationRequested=current.cancellation_requested, candidates=current.candidate_ids)
+                if current.progress:
+                    p = current.progress
+                    report["progress"] = {"phase": p.phase_id, "completed": p.completed_units, "total": p.total_units, "unit": p.unit}
+            else:
+                report["diagnostics"] = json.loads(receipt)["payload"]["diagnostics"]
+            if candidate_archive:
+                archive_bytes = candidate_archive.read_bytes()
+                publication = inspect_generation_candidate_binding(files[-1].read_bytes(), limit, submit, current.job_id,
+                                                                   archive_bytes, limits)
+                history = inspect_generation_job_history(submit, (initial, current), (publication,))
+                prior = db.execute("SELECT envelope FROM publications WHERE candidate_id=?", (publication.candidate_id,)).fetchone()
+                if prior and prior[0] != publication.original.copy_bytes():
+                    # Rebind the retained notice to the supplied archive, then compare immutable publication data.
+                    previous = inspect_generation_candidate_binding(prior[0], limit, submit, current.job_id, archive_bytes, limits)
+                    correlate_generation_candidate(publication, current, previous)
+                report["candidate"] = {"id": publication.candidate_id, "status": history.candidates[0].status,
+                                       "sequence": publication.published_at_sequence, "sha256": publication.artifact.archive_identity.sha256,
+                                       "findings": [{"code": d.code, "severity": d.severity, "status": d.status}
+                                                    for d in validate_generation_candidate(publication)]}
+                db.execute("INSERT OR IGNORE INTO publications VALUES(?,?,?)",
+                           (publication.candidate_id, publication.original.copy_bytes(), publication.artifact.archive_identity.sha256))
+            report["checkedArchives"] = [{"id": item, "sha256": sha} for item, sha in
+                                         db.execute("SELECT candidate_id,sha256 FROM publications ORDER BY candidate_id")]
+    (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
 
 
 def main():
@@ -1001,6 +1138,9 @@ def main():
     limits = OstfpLimits(max_archive_bytes=64 << 20, max_members=1024, max_expanded_bytes=128 << 20)
     if request.get("operation") in ("discover-provider", "compare-provider-offer"):
         inspect_provider(folder, request, limits)
+        return
+    if request.get("operation") == "generation-job":
+        generation_job(folder, request, limits)
         return
     packaged = request["package"]
     budget = limits.max_archive_bytes if packaged else 4 << 20

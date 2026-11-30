@@ -11,6 +11,12 @@ juce::Result discoverSdkProvider(const juce::File& python, const juce::String& e
     const juce::Array<juce::File>& savedMessages, SdkProviderCatalogue&);
 juce::Result compareSdkProviderOffer(const juce::File& python, const SdkProviderCatalogue&,
     const juce::File& project, const juce::File& submit, const juce::String& member, juce::var& result);
+struct SdkGenerationJob {
+    juce::File project, submit;
+    juce::String member, endpoint;
+};
+juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& directory, const SdkGenerationJob&,
+    const juce::String& action, const juce::File& envelope, const juce::File& candidate, juce::var& result);
 struct SdkExchangeFile {
     juce::MemoryBlock bytes;
     juce::var report;

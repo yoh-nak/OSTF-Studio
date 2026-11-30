@@ -1,0 +1,152 @@
+{
+  "protocol": "OSTF-Generation-Exchange",
+  "protocolVersion": "1.1.0",
+  "messageId": "g54-candidate",
+  "operation": "candidate",
+  "payload": {
+    "jobId": "job-structured54",
+    "requestId": "request-structured-transform",
+    "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+    "publishedAtSequence": 2,
+    "candidate": {
+      "id": "candidate-structured-transform",
+      "requestId": "request-structured-transform",
+      "engineCapabilityId": "unexecuted-authoring-capability",
+      "offerId": "structured-transform-offer",
+      "baseContextId": "base-with-expression-and-dsp",
+      "outputContextId": "output-with-expression-and-dsp",
+      "origin": {
+        "kind": "authored-fixture",
+        "description": "Hand-authored structured output for an unexecuted Generation Exchange workflow. Only one later Expression point and one portable feedback gain were changed. No AI, converter, renderer, protocol service, measurement or verification was executed."
+      },
+      "outputs": [
+        {
+          "id": "output-expression",
+          "requirementId": "out-expression",
+          "selection": {
+            "contextId": "output-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "expression",
+                "pointer": ""
+              }
+            ]
+          },
+          "coverage": {
+            "granularity": "project",
+            "status": "complete",
+            "universe": {
+              "contextId": "output-with-expression-and-dsp",
+              "jsonPointers": [
+                {
+                  "document": "expression",
+                  "pointer": ""
+                }
+              ]
+            },
+            "covered": [
+              {
+                "contextId": "output-with-expression-and-dsp",
+                "jsonPointers": [
+                  {
+                    "document": "expression",
+                    "pointer": ""
+                  }
+                ]
+              }
+            ],
+            "gaps": []
+          },
+          "resourceIds": [
+            "snapshot-output"
+          ],
+          "description": "The complete native Expression document is present in the output context. energy.main at tick 30720 is authored as 0.8 instead of 0.75; all lane and vocabulary identities remain the same."
+        },
+        {
+          "id": "output-portable-dsp",
+          "requirementId": "out-dsp",
+          "selection": {
+            "contextId": "output-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "dsp",
+                "pointer": ""
+              }
+            ]
+          },
+          "coverage": {
+            "granularity": "project",
+            "status": "complete",
+            "universe": {
+              "contextId": "output-with-expression-and-dsp",
+              "jsonPointers": [
+                {
+                  "document": "dsp",
+                  "pointer": ""
+                }
+              ]
+            },
+            "covered": [
+              {
+                "contextId": "output-with-expression-and-dsp",
+                "jsonPointers": [
+                  {
+                    "document": "dsp",
+                    "pointer": ""
+                  }
+                ]
+              }
+            ],
+            "gaps": []
+          },
+          "resourceIds": [
+            "snapshot-output"
+          ],
+          "description": "The complete native DSP document and required source/coefficient resources are present in the output context. portable-chain node feedback has gain 0.2 instead of 0.25. No acoustic outcome is claimed."
+        }
+      ],
+      "assessments": [
+        {
+          "id": "expected-expression-provided",
+          "requirementId": "out-expression",
+          "status": "met",
+          "basis": "authored-fixture",
+          "detail": "Illustrative expected structural outcome: the requested complete native Expression selection is supplied. This is not a performed verification, artistic acceptance or measurement of a brighter chorus.",
+          "affectedSelection": {
+            "contextId": "output-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "expression",
+                "pointer": ""
+              }
+            ]
+          }
+        },
+        {
+          "id": "expected-dsp-provided",
+          "requirementId": "out-dsp",
+          "status": "met",
+          "basis": "authored-fixture",
+          "detail": "Illustrative expected structural outcome: the requested complete native Portable DSP selection and its resource closure are supplied. The graph was not executed and perceived brightness, fidelity and acoustic equivalence were not evaluated.",
+          "affectedSelection": {
+            "contextId": "output-with-expression-and-dsp",
+            "jsonPointers": [
+              {
+                "document": "dsp",
+                "pointer": ""
+              }
+            ]
+          }
+        }
+      ],
+      "editabilityClaims": [],
+      "reproducibility": "stored-output-only"
+    },
+    "resultProject": {
+      "uri": "12-generation-candidate.ostfp",
+      "sha256": "61d637038b1c257d8ec1d0cfe44bfddef8080b0358a578e28712ed696bf92ded",
+      "byteLength": 31869,
+      "mediaType": "application/vnd.ostf-project+zip"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "ba2fb6a40e5d014315d120339cacc936dbb253b9",
+  "revision": "e5d1349362e521b0b485b79b09baf6e4d7215999",
   "files": [
     {
       "upstream": "examples/sdk/visit-note-window/repeat.ostf",

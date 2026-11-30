@@ -317,9 +317,20 @@ void checkSdkProvider(juce::Component& studio, const juce::File& root, std::func
         compare->getTextEditor("member")->setText("resources/request.json");
         compare->getButton(TRANS("Check offer"))->onClick();
         awaitDialogReport(compare, 2, TRANS("Check offer"), "/prompt/language", 450, [=](bool verified) {
-            compare->exitModalState(0);
-            window->exitModalState(0);
-            finished(verified ? 0 : 47);
+            auto* open = compare->getButton(TRANS("Open generation job"));
+            if (!verified || !open) { finished(47); return; }
+            open->onClick();
+            auto* job = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+            auto* view = job ? job->getButton(TRANS("View saved job")) : nullptr;
+            if (!view || !job->getTextEditor("endpoint")) { finished(48); return; }
+            job->getTextEditor("endpoint")->setText("https://example.invalid/" + juce::Uuid().toString());
+            view->onClick();
+            awaitDialogReport(job, 2, TRANS("View saved job"), "No saved receipt", 450, [=](bool reopened) {
+                job->exitModalState(0);
+                compare->exitModalState(0);
+                window->exitModalState(0);
+                finished(reopened ? 0 : 49);
+            });
         });
     });
 }
