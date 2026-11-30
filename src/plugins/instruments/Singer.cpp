@@ -51,7 +51,7 @@ class SyllableVoice {
         // A tightly gated short phrase can have a few milliseconds between
         // adjacent vowels even though the singer is still in the same breath.
         const double joinGap = p.durationMs > 0 && p.durationMs <= 150 ? .012 : .003;
-        const bool joinPitch = connected && waveReady && voicedJoin && p.delivery != scoop
+        const bool joinPitch = connected && waveReady && voicedJoin && !p.strengthFor(scoop)
             && key != pitch && (!released || releaseFrames <= sr * joinGap);
         const auto glideMs = p.durationMs > 0 ? std::min(22., p.durationMs * .25) : 22.;
         glideFrames = joinPitch ? std::max(1, juce::roundToInt(sr * glideMs * .001)) : 0;
@@ -179,9 +179,9 @@ class SyllableVoice {
         if (released && envelope == 0) { key = channel = -1; return 0; }
         const double time = age++ / sr, held = noteAge++ / sr;
         if (phone.onset == closure) return 0;
-        const double strength = deliveryDepth * phone.intensity / 127.0;
+        const auto strength = [&](Delivery kind) { return deliveryDepth * phone.strengthFor(kind) / 127.0; };
         double cents = 0;
-        if (phone.delivery == vibrato) {
+        if (phone.strengthFor(vibrato)) {
             double gate = 1.;
             if (phone.vibratoEndMs > 0) {
                 const double ms = (held + expressionOffset) * 1000.;
@@ -190,10 +190,10 @@ class SyllableVoice {
                 const double t = std::clamp(edge / 20., 0., 1.);
                 gate = t*t*(3.-2.*t);
             }
-            cents = vibratoCents(held + expressionOffset, strength * gate);
+            cents = vibratoCents(held + expressionOffset, strength(vibrato) * gate);
         }
-        if (phone.delivery == scoop) cents = scoopCents(held,strength);
-        if (phone.delivery == fall) cents = fallCents(time, phone.durationMs * .001, strength);
+        if (phone.strengthFor(scoop)) cents += scoopCents(held,strength(scoop));
+        if (phone.strengthFor(fall)) cents += fallCents(time, phone.durationMs * .001, strength(fall));
         const double sustain = std::clamp((held - .15) / .28, 0., 1.);
         nominalHz = hz;
         if (noteAge <= static_cast<uint64_t>(glideFrames)) {
@@ -209,7 +209,7 @@ class SyllableVoice {
             const double rise = std::min(1., progress/.24);
             accent = (accentPhone & 64) ? 1. + .12*rise*std::exp(-2.6*progress) : .94;
         }
-        if (phone.delivery == attackAccent) accent *= 1. + .38 * strength * std::exp(-held / .075);
+        if (phone.strengthFor(attackAccent)) accent *= 1. + .38 * strength(attackAccent) * std::exp(-held / .075);
         double arc = 1.;
         if (phone.durationMs >= 120) {
             const double u = std::clamp(time * 1000. / phone.durationMs,0.,1.);
@@ -815,7 +815,7 @@ public:
             if (event.numBytes == 16 && event.data[0] == 0xf0 && event.data[1] == 0x7d
                 && event.data[2] == 'O' && event.data[3] == 'S' && event.data[4] == 'V' && ++next != last) {
                 const auto ext = *next;
-                if ((ext.numBytes == 22 || ext.numBytes == 25) && std::equal(event.data,event.data+15,ext.data)) return;
+                if ((ext.numBytes == 22 || ext.numBytes == 25 || ext.numBytes == 29) && std::equal(event.data,event.data+15,ext.data)) return;
             }
             handle(event.getMessage());
         };
@@ -861,7 +861,8 @@ public:
                 phone.vibratoStartMs = p[14] + (p[15] << 7) + (p[16] << 14);
                 phone.vibratoEndMs = p[17] + (p[18] << 7) + (p[19] << 14);
             }
-            if (m.getSysExDataSize() == 23) phone.elapsedAtSeekMs = p[20] + (p[21] << 7) + (p[22] << 14);
+            if (m.getSysExDataSize() >= 23) phone.elapsedAtSeekMs = p[20] + (p[21] << 7) + (p[22] << 14);
+            if (m.getSysExDataSize() == 27) std::copy_n(p+23, 4, phone.additionalStrength.begin());
             articulation[p[4]][p[5]] = phone;
             for (auto& v : voices)
                 if (v.channel == p[4] + 1 && v.key == p[5] && !v.endingOn(v.channel))

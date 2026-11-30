@@ -1,5 +1,14 @@
 # 日本語歌唱の聴き比べ
 
+## 一音に複数の表現を重ねる
+
+どちらの作例も最後の一音にアクセントとしゃくりを付け、後半にビブラートを入れ、語尾をフォールさせます。改善前は最後に記録したフォールだけが聞こえます。声はMei、表現量100%、リバーブなしです。
+
+| 調整曲 | 同じ入力譜面 | 改善前 | 改善後 |
+| --- | --- | --- | --- |
+| ガラス越しの朝 | [OSTF](gestures/layers/glass.ostf) | [WAV](gestures/layers/glass-before.wav) | [WAV](gestures/layers/glass-after.wav) |
+| 風を待つ | [OSTF](gestures/layers/wind.ostf) | [WAV](gestures/layers/wind-before.wav) | [WAV](gestures/layers/wind-after.wav) |
+
 ## ロングトーンの後半にビブラートを入れる
 
 どちらの譜面でも、最後の母音をまっすぐ伸ばし、音符の中間からビブラートがかかるよう指定しています。同じ譜面の改善前と改善後を比べてください。「ガラス越しの朝」は最後の音の450ミリ秒後、「風を待つ」は238ミリ秒後が指定位置です。

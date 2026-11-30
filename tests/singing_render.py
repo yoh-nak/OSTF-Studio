@@ -155,6 +155,19 @@ def exercise(name, index, alternate_reading):
     assert late[:boundary-48] == original[:boundary-48]
     assert expressed[:boundary-48] != original[:boundary-48]
     assert late[boundary+960:boundary+3000] != original[boundary+960:boundary+3000]
+    gestures = edited["tracks"][0]["clips"][0]["vocalPerformances"][0]["techniques"]
+    extras = [dict(gesture, id=kind, kind=kind, start=note["start"], duration=note["duration"], intensity=.85)
+              for kind in ("accent", "scoop", "fall")]
+    gestures.extend(extras)
+    combined = render(edited, name+"-combined")
+    gestures.reverse()
+    assert combined == render(edited, name+"-reordered")
+    for tech in gestures:
+        depth = tech["intensity"]
+        tech["intensity"] = 0
+        assert combined != render(edited, name+"-without-"+tech["kind"])
+        tech["intensity"] = depth
+    gestures[:] = [gesture]
     gesture.update(start=note["start"]+note["duration"], duration=split)
     assert original == render(edited, name+"-outside-vibrato")
     edited = copy.deepcopy(score)

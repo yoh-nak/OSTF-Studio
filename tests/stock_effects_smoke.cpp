@@ -223,7 +223,8 @@ bool checkEffect(juce::AudioPluginInstance& instance, const ostfstudio::StockEff
 static bool checkHostedVibrato(juce::AudioPluginFormatManager& formats, const juce::File& plugin, juce::var score) {
     auto clip = score["tracks"][0]["clips"][0];
     auto performance = juce::JSON::parse(R"([{"id":"perf","voiceId":"voice","noteIds":["n9"],"techniques":[
-        {"id":"v","kind":"vibrato","targetNoteId":"n9","start":4560,"duration":480,"intensity":1}]}])");
+        {"id":"v","kind":"vibrato","targetNoteId":"n9","start":4560,"duration":480,"intensity":1},
+        {"id":"a","kind":"accent","targetNoteId":"n9","start":4080,"duration":1440,"intensity":0.85}]}])");
     clip.getDynamicObject()->setProperty("vocalPerformances", performance);
     const auto capture = [&](int seekTick, double depth) {
         std::vector<float> output;

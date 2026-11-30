@@ -1,0 +1,352 @@
+{
+  "format": "OSTF",
+  "version": "5.1.0",
+  "ppq": 960,
+  "song": {
+    "title": "風を待つ",
+    "primaryMelodyTrackId": "lead",
+    "melodyTrackIds": [
+      "lead"
+    ],
+    "primaryLyricDocumentId": "words"
+  },
+  "timeline": {
+    "duration": 7680,
+    "sections": [
+      {
+        "id": "section",
+        "name": "風を待つ",
+        "start": 0,
+        "duration": 7680
+      }
+    ],
+    "meterChanges": [
+      {
+        "at": 0,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ],
+    "tempoChanges": [
+      {
+        "at": 0,
+        "bpm": 126
+      }
+    ]
+  },
+  "harmony": {
+    "chords": [],
+    "scales": []
+  },
+  "tracks": [
+    {
+      "id": "lead",
+      "name": "Lead Vocal",
+      "role": "vocal",
+      "trackType": "melodic",
+      "midi": {
+        "mode": "singleChannel",
+        "channel": 1
+      },
+      "clips": [
+        {
+          "id": "clip",
+          "start": 0,
+          "duration": 7680,
+          "notes": [
+            {
+              "id": "n1",
+              "start": 0,
+              "duration": 480,
+              "pitch": 65,
+              "velocity": 57
+            },
+            {
+              "id": "n2",
+              "start": 480,
+              "duration": 240,
+              "pitch": 65,
+              "velocity": 72
+            },
+            {
+              "id": "n3",
+              "start": 720,
+              "duration": 240,
+              "pitch": 65,
+              "velocity": 72
+            },
+            {
+              "id": "n4",
+              "start": 960,
+              "duration": 480,
+              "pitch": 62,
+              "velocity": 75
+            },
+            {
+              "id": "n5",
+              "start": 1440,
+              "duration": 960,
+              "pitch": 69,
+              "velocity": 88
+            },
+            {
+              "id": "n6",
+              "start": 2400,
+              "duration": 480,
+              "pitch": 67,
+              "velocity": 74
+            },
+            {
+              "id": "n7",
+              "start": 3120,
+              "duration": 360,
+              "pitch": 64,
+              "velocity": 65
+            },
+            {
+              "id": "n8",
+              "start": 3480,
+              "duration": 360,
+              "pitch": 62,
+              "velocity": 68
+            },
+            {
+              "id": "n9",
+              "start": 3840,
+              "duration": 960,
+              "pitch": 60,
+              "velocity": 61
+            }
+          ],
+          "vocalPerformances": [
+            {
+              "id": "perf",
+              "voiceId": "voice",
+              "noteIds": [
+                "n9"
+              ],
+              "techniques": [
+                {
+                  "id": "gesture-accent",
+                  "kind": "accent",
+                  "targetNoteId": "n9",
+                  "start": 3840,
+                  "duration": 960,
+                  "intensity": 0.85
+                },
+                {
+                  "id": "gesture-scoop",
+                  "kind": "scoop",
+                  "targetNoteId": "n9",
+                  "start": 3840,
+                  "duration": 960,
+                  "intensity": 0.85
+                },
+                {
+                  "id": "vib",
+                  "kind": "vibrato",
+                  "targetNoteId": "n9",
+                  "intensity": 1,
+                  "start": 4320,
+                  "duration": 480
+                },
+                {
+                  "id": "gesture-fall",
+                  "kind": "fall",
+                  "targetNoteId": "n9",
+                  "start": 3840,
+                  "duration": 960,
+                  "intensity": 0.85
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "soundSlots": [],
+  "lyrics": {
+    "documents": [
+      {
+        "id": "words",
+        "title": "風を待つ"
+      }
+    ],
+    "voices": [
+      {
+        "id": "voice",
+        "role": "lead",
+        "trackId": "lead",
+        "documentId": "words"
+      }
+    ],
+    "phrases": [
+      {
+        "id": "phrase",
+        "documentId": "words",
+        "text": "ウィンドをまっしろにえがく",
+        "start": 0,
+        "duration": 4800
+      }
+    ],
+    "units": [
+      {
+        "id": "u1",
+        "phraseId": "phrase",
+        "text": "ウィ",
+        "start": 0,
+        "duration": 480
+      },
+      {
+        "id": "u2",
+        "phraseId": "phrase",
+        "text": "ン",
+        "start": 480,
+        "duration": 240
+      },
+      {
+        "id": "u3",
+        "phraseId": "phrase",
+        "text": "ド",
+        "start": 720,
+        "duration": 240
+      },
+      {
+        "id": "u4",
+        "phraseId": "phrase",
+        "text": "を",
+        "start": 960,
+        "duration": 480
+      },
+      {
+        "id": "u5",
+        "phraseId": "phrase",
+        "text": "まっしろ",
+        "start": 1440,
+        "duration": 960
+      },
+      {
+        "id": "u6",
+        "phraseId": "phrase",
+        "text": "に",
+        "start": 2400,
+        "duration": 480
+      },
+      {
+        "id": "u7",
+        "phraseId": "phrase",
+        "text": "え",
+        "start": 3120,
+        "duration": 360
+      },
+      {
+        "id": "u8",
+        "phraseId": "phrase",
+        "text": "が",
+        "start": 3480,
+        "duration": 360
+      },
+      {
+        "id": "u9",
+        "phraseId": "phrase",
+        "text": "く",
+        "start": 3840,
+        "duration": 960
+      }
+    ],
+    "alignments": [
+      {
+        "id": "a1",
+        "voiceId": "voice",
+        "unitIds": [
+          "u1"
+        ],
+        "noteIds": [
+          "n1"
+        ]
+      },
+      {
+        "id": "a2",
+        "voiceId": "voice",
+        "unitIds": [
+          "u2"
+        ],
+        "noteIds": [
+          "n2"
+        ]
+      },
+      {
+        "id": "a3",
+        "voiceId": "voice",
+        "unitIds": [
+          "u3"
+        ],
+        "noteIds": [
+          "n3"
+        ]
+      },
+      {
+        "id": "a4",
+        "voiceId": "voice",
+        "unitIds": [
+          "u4"
+        ],
+        "noteIds": [
+          "n4"
+        ]
+      },
+      {
+        "id": "a5",
+        "voiceId": "voice",
+        "unitIds": [
+          "u5"
+        ],
+        "noteIds": [
+          "n5"
+        ]
+      },
+      {
+        "id": "a6",
+        "voiceId": "voice",
+        "unitIds": [
+          "u6"
+        ],
+        "noteIds": [
+          "n6"
+        ]
+      },
+      {
+        "id": "a7",
+        "voiceId": "voice",
+        "unitIds": [
+          "u7"
+        ],
+        "noteIds": [
+          "n7"
+        ]
+      },
+      {
+        "id": "a8",
+        "voiceId": "voice",
+        "unitIds": [
+          "u8"
+        ],
+        "noteIds": [
+          "n8"
+        ]
+      },
+      {
+        "id": "a9",
+        "voiceId": "voice",
+        "unitIds": [
+          "u9"
+        ],
+        "noteIds": [
+          "n9"
+        ]
+      }
+    ]
+  }
+}

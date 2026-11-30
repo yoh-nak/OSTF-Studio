@@ -94,13 +94,13 @@ juce::MidiBuffer midiAtSeek(const juce::MidiBuffer& timeline, int sample, double
         }
         if (pendingBank[ch] != selectedBank[ch]) sendBank(pendingBank[ch]);
         for (const auto& [key, msg] : phones) if (key.first == ch && sounding[ch][key.second]) {
-            juce::uint8 data[23]{};
-            std::copy_n(msg.getSysExData(), std::min(20, msg.getSysExDataSize()), data);
+            juce::uint8 data[27]{};
+            std::copy_n(msg.getSysExData(), msg.getSysExDataSize(), data);
             const auto ms = juce::roundToInt(std::clamp(1000.*(sample-attacks[ch][key.second])/sampleRate, 0., 2097151.));
             data[20] = juce::uint8(ms & 127);
             data[21] = juce::uint8((ms >> 7) & 127);
             data[22] = juce::uint8(ms >> 14);
-            ostfstudio::singing::addSingerPhone(result, juce::MidiMessage::createSysExMessage(data, 23), 0);
+            ostfstudio::singing::addSingerPhone(result, juce::MidiMessage::createSysExMessage(data, std::max(23,msg.getSysExDataSize())), 0);
         }
         for (int pitch = 0; pitch < 128; ++pitch)
             if (const auto velocity = sounding[ch][pitch])

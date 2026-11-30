@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <array>
 #include <string_view>
 #include <optional>
 #include <vector>
@@ -17,6 +18,16 @@ struct Phone {
     VowelTiming vowelTiming = VowelTiming::regular; // Used when allocating the lyric unit's time.
     int vibratoStartMs = 0, vibratoEndMs = 0; // A partial scored interval relative to the note attack.
     int elapsedAtSeekMs = 0;
+    // The primary delivery also serves hosts using the original articulation message.
+    std::array<juce::uint8,4> additionalStrength{};
+    int strengthFor(Delivery kind) const { return delivery == kind ? intensity : additionalStrength[kind-1]; }
+    void setDelivery(Delivery kind, int strength) {
+        if (delivery != plain && delivery != kind)
+            additionalStrength[delivery-1] = static_cast<juce::uint8>(intensity);
+        delivery = kind;
+        intensity = strength;
+        additionalStrength[kind-1] = 0;
+    }
     int sampleKey() const { return (onset * 3 + glide) * 5 + vowel; }
 };
 

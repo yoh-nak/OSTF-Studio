@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Independent Japanese vocal gestures — 2026-12-01
+
+Windows x64 Release: built the native singer tests, VST3 and Studio in this checkout's persistent VS2022 tree. All seven singer/Studio CTests passed in 41.00 s after preserving note-window metadata at zero vibrato intensity. The native render test also checked silent removal of each gesture independently. Exact build and test targets are in the timed-vibrato section below.
+
+Baseline `b145040` rendered accent followed by vibrato identically to vibrato alone on both tuning songs. Reversing their order produced accent alone. Four distinct gestures now retain their independent depths during native synthesis and hosted MIDI playback. Reversing all four produced byte-identical audio. Adding the accent to late vibrato raised the first 50 ms RMS by 1.67 dB in glass and 1.24 dB in wind. The five controls (plain, vibrato, scoop, fall, accent alone) matched the original WAVs byte for byte on each score. Peak magnitudes for the four-gesture renders were 15248 and 14880 in signed PCM16. Tests remove each gesture independently. The primary articulation remains available to earlier Singer versions.
+
+The pinned official SDK 0.5.0 revision is `706fd8395183b200f1551cae15e13e27e636ff02`. Reviewed its scope, developer guide, Python score reference and vocal-reference tests. The historical 5.1 schema and shipped shared-lyrics fixture use the existing `vocalPerformances[].techniques` array. The SDK checks references but supplies no acoustic combiner or envelope. Studio resolves note IDs and clip timing before playback and combines pitch in cents and accent in amplitude. The project writer and vocabulary are unchanged.
+
 ## Timed vibrato on sustained Japanese vowels — 2026-11-30
 
 Last verified implementation: `9614919` on `codex/formant-singer-japanese`, following automatic pickups `e9d08e7`, in-note IPA timing `ed31e1c` and written pickups `de220d8`.

@@ -154,19 +154,19 @@ inline Lyrics lyricsFor(const juce::var& score, VibratoRanges* vibratoRanges = n
                     const auto delivery = kind == "vibrato" ? vibrato : kind == "scoop" ? scoop
                         : kind == "fall" ? fall : kind == "accent" ? attackAccent : plain;
                     if (id.isEmpty() || delivery == plain) continue;
-                    if (vibratoRanges) {
+                    if (vibratoRanges && delivery == vibrato) {
                         vibratoRanges->erase(id);
                         const juce::int64 base = clip["start"], offset = tech["start"], length = tech["duration"];
                         constexpr auto limit = std::numeric_limits<juce::int64>::max();
-                        if (delivery == vibrato && base >= 0 && tech.hasProperty("start") && length > 0
+                        if (base >= 0 && tech.hasProperty("start") && length > 0
                             && offset <= limit - base && base + offset <= limit - length)
                             vibratoRanges->emplace(id, std::pair{base + offset, base + offset + length});
                     }
                     auto& phones = lyrics[id];
                     if (phones.empty()) phones.push_back({});
                     for (auto& phone : phones) {
-                        phone.delivery = delivery == fall && &phone != &phones.back() ? plain : delivery;
-                        phone.intensity = juce::jlimit(0, 127, juce::roundToInt(double(tech.getProperty("intensity", 0.5)) * 127));
+                        if (delivery != fall || &phone == &phones.back())
+                            phone.setDelivery(delivery, juce::jlimit(0, 127, juce::roundToInt(double(tech.getProperty("intensity", 0.5)) * 127)));
                     }
                 }
         }
@@ -212,13 +212,15 @@ inline juce::MidiMessage phoneMessage(int ch, int key, Phone phone, double durat
         juce::uint8(phone.delivery), juce::uint8(phone.intensity), juce::uint8(phone.english),
         juce::uint8(ms & 127), juce::uint8(ms >> 7),
         juce::uint8(phone.vibratoStartMs & 127), juce::uint8((phone.vibratoStartMs >> 7) & 127), juce::uint8(phone.vibratoStartMs >> 14),
-        juce::uint8(phone.vibratoEndMs & 127), juce::uint8((phone.vibratoEndMs >> 7) & 127), juce::uint8(phone.vibratoEndMs >> 14)};
-    return juce::MidiMessage::createSysExMessage(data, phone.vibratoEndMs ? 20 : ms ? 14 : phone.english ? 12 : 11);
+        juce::uint8(phone.vibratoEndMs & 127), juce::uint8((phone.vibratoEndMs >> 7) & 127), juce::uint8(phone.vibratoEndMs >> 14),
+        0,0,0, phone.additionalStrength[0], phone.additionalStrength[1], phone.additionalStrength[2], phone.additionalStrength[3]};
+    const bool layered = phone.additionalStrength != std::array<juce::uint8,4>{};
+    return juce::MidiMessage::createSysExMessage(data, layered ? 27 : phone.vibratoEndMs ? 20 : ms ? 14 : phone.english ? 12 : 11);
 }
 inline bool isPhone(const juce::MidiMessage& m) {
     if (!m.isSysEx()) return false;
     const int size = m.getSysExDataSize();
-    if (size != 8 && size != 11 && size != 12 && size != 14 && size != 20 && size != 23) return false;
+    if (size != 8 && size != 11 && size != 12 && size != 14 && size != 20 && size != 23 && size != 27) return false;
     const auto* p = m.getSysExData();
     return p[0] == 0x7d && p[1] == 'O' && p[2] == 'S' && p[3] == 'V' && p[4] < 16 && p[5] < 128 && p[6] < 5
         && (size < 12 || (size >= 14 && p[11] == 0) || ((p[11] & 63) >= 1 && (p[11] & 63) <= 39))
@@ -374,8 +376,11 @@ inline NoteArticulation noteArticulation(std::vector<Phone> phones, const juce::
                 return juce::roundToInt(std::clamp(offset * 1000., 0., 2097151.));
             };
             const int from = ms(begin), to = ms(finish);
-            for (auto& phone : phones) if (phone.delivery == vibrato) {
-                if (to <= from) phone.delivery = plain;
+            for (auto& phone : phones) if (phone.delivery == vibrato || phone.strengthFor(vibrato)) {
+                if (to <= from) {
+                    if (phone.delivery == vibrato) phone.intensity = 0;
+                    phone.additionalStrength[vibrato-1] = 0;
+                }
                 else { phone.vibratoStartMs = from; phone.vibratoEndMs = to; }
             }
         }

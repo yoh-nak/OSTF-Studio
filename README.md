@@ -131,6 +131,8 @@ On the development branch, listen for the Japanese **s** in そ or **sh** in し
 
 A long note can hold a steady vowel and introduce vibrato halfway through. The singer follows the targeted vibrato interval on its clip's timeline. [Hear two examples with late vibrato](tests/fixtures/singer-listening/README.md#ロングトーンの後半にビブラートを入れる)
 
+The same note can carry an accent, a scoop into pitch, vibrato and a falling release. Changing the order of these four techniques in the score gives the same performance. [Compare the dry Japanese recordings](tests/fixtures/singer-listening/README.md#一音に複数の表現を重ねる)
+
 Scale Editor follows the project open in Studio. Choose **Harmony** or a pitched track, select a chord, and use **Set scale** to write the assignment back to that project. Choose the audition instrument in the header. [Assign and audition scales](docs/manual/en.md#scale-assignment)
 
 Formant Singer matches complete multisyllable English words against their written katakana, within one note or across syllable-aligned notes. In the Paper Lantern Replies chorus this lets the short ending of **little** keep the time and pitch of its own note.
