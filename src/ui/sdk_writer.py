@@ -1,5 +1,6 @@
 """Studio's worker adapter for the public, product-independent OSTF Python SDK."""
 import json
+from dataclasses import dataclass, field
 from pathlib import Path
 import re
 import sys
@@ -1026,11 +1027,98 @@ def generation_context_changes(before, after):
     return changes
 
 
-def compare_generation_edits(base, candidate, edited_bytes, limits):
-    """Compare three closed musical snapshots. Only combine complete, SDK-verified members."""
+@dataclass(frozen=True, slots=True)
+class GenerationNumber:
+    text: str
+    start: int = field(compare=False)
+    end: int = field(compare=False)
+
+
+def generation_parameter_view(raw, role):
+    """Separate editable numbers from a verified companion, retaining their original byte offsets."""
+    # Match whole JSON strings so digits in IDs, escaped keys or instructions are never replaced.
+    tokens = re.finditer(rb'"(?:[^"\\]|\\.)*"|(-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)', raw)
+    numbers = (m for m in tokens if m[1] is not None)
+
+    def number(spelling):
+        token = next(numbers)
+        return GenerationNumber(spelling, token.start(), token.end())
+
+    def check_extensions(obj):
+        if obj.get("extensions"):
+            raise ValueError("Extension dependencies require review")
+        return obj
+
+    shape = json.loads(raw, parse_int=number, parse_float=number, object_hook=check_extensions)
+    fields = {}
+    def take(row, key, pointer, label):
+        value = row.get(key)
+        if isinstance(value, GenerationNumber):
+            fields[pointer] = (label, value)
+            row[key] = None
+
+    if role == "dsp":
+        for g, graph in enumerate(shape["graphs"]):
+            for n, node in enumerate(graph["nodes"]):
+                if node["kind"] == "gain":
+                    take(node, "gain", f"/graphs/{g}/nodes/{n}/gain", graph["id"] + " / " + node["id"])
+    elif role == "expression":
+        for i, lane in enumerate(shape["lanes"]):
+            for j, point in enumerate(lane.get("points", [])):
+                if isinstance(point.get("atTick"), GenerationNumber):
+                    take(point, "value", f"/lanes/{i}/points/{j}/value", lane["id"] + " @ " + point["atTick"].text)
+    return shape, fields
+
+
+def merge_generation_parameters(documents, role, path, choices, conflicts):
+    from ostf_sdk import ByteSequence
+    from decimal import Decimal
+
+    limit = 1 << 20
+    if max(doc.byte_length for doc in documents) > limit:
+        return None
+    raw = [doc.copy_bytes() for doc in documents]
+    try:
+        views = [generation_parameter_view(data, role) for data in raw]
+    except (KeyError, TypeError, AttributeError, ValueError, RecursionError):
+        return None
+    base, local, offered = (fields for _, fields in views)
+    # The remaining trees include ordered graph/node IDs, point times, all bindings and resources.
+    if (not (views[0][0] == views[1][0] == views[2][0])
+            or not (base.keys() == local.keys() == offered.keys())):
+        return None
+    replacements = []
+    for pointer in base:
+        label, saved = local[pointer]
+        original, proposed = base[pointer][1], offered[pointer][1]
+        old, mine, theirs = (Decimal(v.text) for v in (original, saved, proposed))
+        if mine == theirs or theirs == old:
+            continue
+        if mine != old:
+            index = len(conflicts)
+            conflicts.append({"path": path, "pointer": pointer, "label": label,
+                              "base": original.text, "saved": saved.text, "candidate": proposed.text})
+            if index >= len(choices):
+                continue
+            conflicts[-1]["selected"] = conflicts[-1][choices[index]]
+            if choices[index] == "saved":
+                continue
+        replacements.append((saved.start, saved.end, proposed.text.encode("ascii")))
+    # Splice only the selected tokens. Preserve whitespace, member order and all other numeric spellings.
+    chunks = []
+    pos = 0
+    for start, end, value in sorted(replacements):
+        chunks.extend((raw[1][pos:start], value))
+        pos = end
+    chunks.append(raw[1][pos:])
+    return ByteSequence.capture(b"".join(chunks), limit * 2)
+
+
+def compare_generation_edits(base, candidate, edited_bytes, limits, resolution=None):
+    """Compare three closed musical snapshots and verify a separately saved result."""
     from io import BytesIO
     from zipfile import ZipFile, ZipInfo
-    from ostf_sdk import SdkError, project_ostfp_musical_snapshot
+    from ostf_sdk import SdkError, inspect_ostfp_host_inventory, project_ostfp_musical_snapshot
 
     projection = project_ostfp_musical_snapshot(edited_bytes, limits)
     edited = projection.snapshot
@@ -1052,7 +1140,15 @@ def compare_generation_edits(base, candidate, edited_bytes, limits):
         report["status"] = status
         return report, output
 
-    if manifests[0]["projectId"] != manifests[1]["projectId"]:
+    choices = []
+    if resolution is not None:
+        basis = [base.original.identify().sha256, report["editedSource"]["sha256"], candidate.original.identify().sha256]
+        choices = resolution.get("choices")
+        if (resolution.get("basis") != basis or not isinstance(choices, list) or not choices
+                or any(c not in ("saved", "candidate") for c in choices)):
+            raise SdkError("SDK.STALE_ARTIFACT", "Compare the projects again before choosing parameter values.")
+
+    if not (manifests[0]["projectId"] == manifests[1]["projectId"] == manifests[2]["projectId"]):
         return result("different-project")
     if local == offered:
         return result("already-applied", edited.original)
@@ -1061,14 +1157,9 @@ def compare_generation_edits(base, candidate, edited_bytes, limits):
     if offered == original:
         return result("keep-edits", edited.original)
 
-    conflicts = [p for p in paths if p != "manifest.json" and local.get(p) != offered.get(p)
-                 and local.get(p) != original.get(p) and offered.get(p) != original.get(p)]
     titles = [m["title"] for m in manifests]
     if titles[1] != titles[0] and titles[2] != titles[0] and titles[1] != titles[2]:
-        conflicts.append("manifest.json /title")
-    if conflicts:
-        report["conflicts"] = conflicts
-        return result("conflict")
+        report["conflicts"] = ["manifest.json /title"]
 
     # Combining files requires the same owners, resource bindings and assets. A different
     # topology needs a decision about its dependencies before a new project can be written.
@@ -1083,6 +1174,33 @@ def compare_generation_edits(base, candidate, edited_bytes, limits):
     if not (layout(manifests[0]) == layout(manifests[1]) == layout(manifests[2])):
         return result("review-layout")
 
+    overlap = [p for p in paths if p != "manifest.json" and local[p] != offered[p]
+               and local[p] != original[p] and offered[p] != original[p]]
+    combined_members = {}
+    parameter_conflicts = []
+    if overlap:
+        inventory = inspect_ostfp_host_inventory(base)
+        roles = {doc["path"]: doc["role"] for doc in inventory["documents"]
+                 if doc["version"] == "1.0.0" and doc["role"] in ("dsp", "expression")}
+        for path in overlap:
+            combined = None
+            if path in roles:
+                documents = [p.read_member(path) for p in projects]
+                combined = merge_generation_parameters(documents, roles[path], path, choices, parameter_conflicts)
+            if combined is None:
+                report.setdefault("conflicts", []).append(path)
+            else:
+                combined_members[path] = combined
+    if parameter_conflicts:
+        report["parameterConflicts"] = parameter_conflicts
+    if choices and len(choices) != len(parameter_conflicts):
+        raise SdkError("SDK.STALE_ARTIFACT", "The parameter choices no longer match this comparison.")
+    if report.get("conflicts") or (parameter_conflicts and not choices):
+        if parameter_conflicts and not report.get("conflicts"):
+            report["choiceBasis"] = [base.original.identify().sha256, report["editedSource"]["sha256"],
+                                     candidate.original.identify().sha256]
+        return result("conflict")
+
     template = candidate if titles[2] != titles[0] and titles[1] == titles[0] else edited
     manifest = template.read_member("manifest.json").copy_bytes()
     members = {}
@@ -1091,9 +1209,9 @@ def compare_generation_edits(base, candidate, edited_bytes, limits):
         if path == "manifest.json":
             continue
         owner = candidate if local[path] == original[path] else edited
-        members[path] = owner.read_member(path)
+        members[path] = combined_members[path] if path in combined_members else owner.read_member(path)
         previous = template.read_member(path).identify()
-        chosen = identities[2 if owner is candidate else 1][path]
+        chosen = members[path].identify() if path in combined_members else identities[2 if owner is candidate else 1][path]
         if previous != chosen:
             old = ('"' + previous.sha256 + '"').encode("ascii")
             if old in substitutions or manifest.count(old) != 1:
@@ -1254,7 +1372,9 @@ def generation_job(folder, options, limits):
                 output = publication.output_context_bytes
                 if action == "compare-edits":
                     comparison, output = compare_generation_edits(submit.base_context, publication.output_context,
-                                                                  files[2].read_bytes(), limits)
+                                                                  files[2].read_bytes(), limits, options.get("resolution"))
+                    if not detail["canSaveOutput"]:
+                        comparison.pop("choiceBasis", None)
                     detail["comparison"] = comparison
                     detail["canSaveOutput"] = detail["canSaveOutput"] and output is not None
                 if detail["canSaveOutput"]:

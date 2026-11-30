@@ -286,6 +286,22 @@ static void awaitDialogReport(juce::Component::SafePointer<juce::AlertWindow> di
     next(text->getText().contains(expected));
 }
 
+static void chooseCandidateParameter(juce::AlertWindow* job, int index, std::function<void(int)> finished) {
+    auto* dialog = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+    const auto label = index == 0 ? TRANS("Saved value") + "  0.15" : TRANS("Candidate value") + "  0.8";
+    if (!dialog || !dialog->getButton(label)) { finished(61 + index); return; }
+    dialog->getButton(label)->triggerClick();
+    juce::Timer::callAfterDelay(200, [=] {
+        if (index == 0) { chooseCandidateParameter(job, 1, finished); return; }
+        awaitDialogReport(job, 3, TRANS("Compare candidate with saved edits"), TRANS("Combined project verified."), 450, [=](bool ok) {
+            auto* save = job->getButton(TRANS("Save compared project as..."));
+            const bool verified = ok && save && save->isEnabled();
+            job->exitModalState(0);
+            finished(verified ? 0 : 63);
+        });
+    });
+}
+
 static void checkCandidateStep(juce::AlertWindow* job, const juce::File& root, int step, std::function<void(int)> finished) {
     const juce::StringArray actions{TRANS("Import submission receipt"), TRANS("Verify candidate project"),
                                     TRANS("Import job state"), TRANS("Verify candidate project"), TRANS("Compare candidate with saved edits")};
@@ -309,7 +325,16 @@ static void checkCandidateStep(juce::AlertWindow* job, const juce::File& root, i
         auto* save = job->getButton(step == 4 ? TRANS("Save compared project as...") : TRANS("Save output project..."));
         if (!ok || !save || save->isEnabled() != (step >= 3)) { finished(54 + step); return; }
         if (step < 4) checkCandidateStep(job, root, step + 1, finished);
-        else { job->exitModalState(0); finished(0); }
+        else {
+            edited->setCurrentFile(root.getChildFile("examples/score-interchange/job-saved-edits.ostfp"), true, juce::sendNotificationSync);
+            run->onClick();
+            awaitDialogReport(job, 3, actions[step], "energy.main @ 30720", 450, [=](bool conflict) {
+                auto* choose = job->getButton(TRANS("Choose parameter values..."));
+                if (!conflict || !choose || !choose->isEnabled()) { finished(60); return; }
+                choose->onClick();
+                chooseCandidateParameter(job, 0, finished);
+            });
+        }
     });
 }
 

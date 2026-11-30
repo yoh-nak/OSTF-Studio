@@ -15,6 +15,7 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 fixtures = root / "tests/fixtures/sdk"
 samples = root / "examples/score-interchange"
+sys.path[:0] = [str(root / "third_party/ostf-sdk/writer-sdk.zip"), str(root / "src/ui")]
 parent = fixtures / "10-generative-portable-project.ostfp"
 submit = fixtures / "11-generation-submit.json"
 candidate = fixtures / "12-generation-candidate.ostfp"
@@ -41,7 +42,6 @@ def edit_snapshot(source, changes=None, **fields):
 
 
 def compare_separate_companions(base_bytes, output_bytes):
-    sys.path[:0] = [str(root / "third_party/ostf-sdk/writer-sdk.zip"), str(root / "src/ui")]
     from ostf_sdk import inspect_ostfp, OstfpLimits
     from sdk_writer import compare_generation_edits
     limits = OstfpLimits(64 << 20, 1024, 128 << 20)
@@ -76,6 +76,53 @@ def compare_separate_companions(base_bytes, output_bytes):
     pinned_offer = edit_snapshot(base_bytes, {"expression.json": json.dumps(expression).encode()})
     result, merged = compare_generation_edits(base, inspect_ostfp(pinned_offer, limits), local, limits)
     assert result["status"] == "review-dependencies" and "SDK.INVALID_MANIFEST" in result["diagnostic"] and merged is None
+
+
+def compare_parameters(base_bytes, output_bytes):
+    from ostf_sdk import inspect_ostfp, OstfpLimits, SdkError
+    from sdk_writer import compare_generation_edits
+    limits = OstfpLimits(64 << 20, 1024, 128 << 20)
+    base, candidate = (inspect_ostfp(data, limits) for data in (base_bytes, output_bytes))
+    local = (samples / "job-saved-edits.ostfp").read_bytes()
+    review, merged = compare_generation_edits(base, candidate, local, limits)
+    assert review["status"] == "conflict" and merged is None
+    assert [(f["label"], f["base"], f["saved"], f["candidate"]) for f in review["parameterConflicts"]] == [
+        ("portable-chain / feedback", "0.25", "0.15", "0.2"), ("energy.main @ 30720", "0.75", "0.7", "0.8")]
+    # Every choice applies to the exact three files shown. A mix of choices must retain other local edits.
+    resolution = {"basis": review["choiceBasis"], "choices": ["saved", "candidate"]}
+    report, merged = compare_generation_edits(base, candidate, local, limits, resolution)
+    assert report["status"] == "combined"
+    assert [f["selected"] for f in report["parameterConflicts"]] == ["0.15", "0.8"]
+    reopened = inspect_ostfp(merged.copy_bytes(), limits)
+    with zipfile.ZipFile(BytesIO(local)) as saved:
+        expr = saved.read("expression.json")
+        assert expr.count(b'"value": 0.7\n') == 1
+        assert reopened.read_member("expression.json").copy_bytes() == expr.replace(b'"value": 0.7\n', b'"value": 0.8\n')
+        for name in saved.namelist():
+            if name not in ("expression.json", "manifest.json"):
+                assert reopened.read_member(name).copy_bytes() == saved.read(name)
+    for changed_file, decisions in ((edit_snapshot(local, title="Later save"), resolution),
+                                    (local, dict(resolution, choices=["saved"])),
+                                    (local, dict(resolution, choices=["save", "candidate"]))):
+        try:
+            compare_generation_edits(base, candidate, changed_file, limits, decisions)
+        except SdkError as exc:
+            assert exc.diagnostic.code == "SDK.STALE_ARTIFACT"
+        else:
+            raise AssertionError("Invalidated parameter choices produced an output")
+    # Reordering nodes (with the same IDs) or moving an expression point needs structural review.
+    graph = json.loads(base.read_member("dsp.json").copy_bytes())
+    graph["graphs"][0]["nodes"].reverse()
+    expression = base.read_member("expression.json").copy_bytes().replace(b'"atTick": 30720', b'"atTick": 30000')
+    altered = edit_snapshot(base_bytes, {"dsp.json": json.dumps(graph).encode(), "expression.json": expression})
+    report, merged = compare_generation_edits(base, candidate, altered, limits)
+    assert merged is None and report["conflicts"] == ["dsp.json", "expression.json"] and "choiceBasis" not in report
+    # Equal values with different numeric spellings do not require a choice.
+    raw = base.read_member("dsp.json").copy_bytes().replace(b'"gain": 0.25', b'"gain": 0.2000')
+    report, merged = compare_generation_edits(base, candidate, edit_snapshot(base_bytes, {"dsp.json": raw}), limits)
+    assert report["status"] == "combined" and "parameterConflicts" not in report
+    reopened = inspect_ostfp(merged.copy_bytes(), limits)
+    assert reopened.read_member("dsp.json").copy_bytes() == raw
 
 
 class Provider(BaseHTTPRequestHandler):
@@ -182,7 +229,6 @@ def exercise(directory, server):
         for path in offered.namelist():
             if path != "manifest.json":
                 assert merged.read(path) == offered.read(path)
-        dsp = offered.read("dsp.json")
     protected = edited.read_bytes()
     compare(edited, edited, error="different file")
     assert edited.read_bytes() == protected
@@ -192,12 +238,19 @@ def exercise(directory, server):
     before = compared.read_bytes()
     compare(edited, compared, resaved, error="Compare the candidate again")
     assert compared.read_bytes() == before
-    local_graph = json.loads(dsp)
-    local_graph["graphs"][0]["nodes"][0]["gain"] = 0.375
-    changed_dsp = json.dumps(local_graph).encode()
-    edited.write_bytes(edit_snapshot(base_snapshot, {"dsp.json": changed_dsp}))
+    with zipfile.ZipFile(BytesIO(base_snapshot)) as original:
+        dsp = original.read("dsp.json")
+        expression = original.read("expression.json")
+    changed_dsp = dsp.replace(b'"gain": 0.5', b'"gain": 3.75000000000000001e-1')
+    changed_expr = expression.replace(b'"value": 0.9', b'"value": 0.85000')
+    edited.write_bytes(edit_snapshot(base_snapshot, {"dsp.json": changed_dsp, "expression.json": changed_expr}))
+    assert compare(edited, compared)["candidate"]["comparison"]["status"] == "combined"
+    with zipfile.ZipFile(compared) as merged:
+        assert merged.read("dsp.json") == changed_dsp.replace(b'"gain": 0.25', b'"gain": 0.2')
+        assert merged.read("expression.json") == changed_expr.replace(b'"value": 0.75', b'"value": 0.8')
+    edited.write_bytes((samples / "job-saved-edits.ostfp").read_bytes())
     result = compare(edited)["candidate"]
-    assert result["comparison"]["conflicts"] == ["dsp.json"] and not result["canSaveOutput"]
+    assert len(result["comparison"]["parameterConflicts"]) == 2 and not result["canSaveOutput"]
     before = compared.read_bytes()
     compare(edited, compared, error="SDK.INVALID_ARGUMENT")
     assert compared.read_bytes() == before
@@ -205,6 +258,7 @@ def exercise(directory, server):
     result = compare(edited)["candidate"]
     assert result["comparison"]["status"] == "different-project" and not result["canSaveOutput"]
     compare_separate_companions(base_snapshot, snapshot)
+    compare_parameters(base_snapshot, snapshot)
     # Use protected inputs in the temp directory so even a regression cannot overwrite a repository fixture.
     candidate_copy = directory / "received.ostfp"
     candidate_copy.write_bytes(candidate.read_bytes())
@@ -257,12 +311,13 @@ def exercise(directory, server):
     run("state", "offline-rejected", terminal, error="no job")
 
 
-with tempfile.TemporaryDirectory() as tmp, HTTPServer(("127.0.0.1", 0), Provider) as server:
-    server.posts = []
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        exercise(Path(tmp), server)
-    finally:
-        server.shutdown()
-        thread.join()
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp, HTTPServer(("127.0.0.1", 0), Provider) as server:
+        server.posts = []
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            exercise(Path(tmp), server)
+        finally:
+            server.shutdown()
+            thread.join()

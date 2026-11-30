@@ -64,8 +64,9 @@ Under **Changed project files**, the sample lists `expression.json` (point value
 **If you edited the song after sending the request**
 
 1. Save your edits as an OSTFP 1.4 project. In the generation job, select **Compare candidate with saved edits**. Choose the candidate notice JSON, the delivered candidate OSTFP and your saved OSTFP, in that order. Click the comparison button.
-2. Review **Local edit** entries alongside the candidate changes. For example, if you edited the Expression document and the generator changed a separate DSP document, Studio can combine both and verify their references and assets. If both changed the same document differently, **Conflict** names the file. Changes to assets or package structure can also require manual review.
-3. Choose **Save compared project as...** to write the verified musical project. Compare again if you save more edits before writing the copy. Generation history stays in the source archives. To try the unedited case, choose the sample parent project as the third file.
+2. Read the **Local edit** entries. If you adjusted the input gain and the generator adjusted feedback gain in the same DSP document, Studio keeps both. It can also combine edits to different points on an Expression lane.
+3. If both edits set the same parameter to different values, click **Choose parameter values...**. Try the [saved edits example](../../examples/score-interchange/job-saved-edits.ostfp) as the third file. Choose **Saved value 0.15** for feedback and **Candidate value 0.8** for the expression point at tick 30720. The resulting project also keeps your input gain of 0.375 and final expression value of 0.85. Cancel during selection to start over.
+4. Choose **Save compared project as...** after SDK verification. Compare again if you save further edits before writing the copy. Competing titles, changes to node order or point timing, and other unsupported same-document conflicts need manual reconciliation. The source archives contain the generation history.
 
 To stop a running job, select **Request cancellation** and click its button. A `requested` acknowledgement can arrive while the job is still running. Refresh its status to see the eventual outcome.
 

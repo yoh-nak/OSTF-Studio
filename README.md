@@ -39,7 +39,7 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 Open [Rest on repeat](examples/score-interchange/rest-on-repeat.ostf) and choose **Find Core notes → Performance ticks / repeat**. The first pass has melody and drums. The second pass uses a different melody take and leaves the drums silent. [Find the notes in each pass](docs/manual/en.md#sdk-visit-window)
 
-Under **File → Generation providers**, send a saved request and follow its progress. When a candidate arrives, compare its files and parameter values with edits you saved after submission. Studio names conflicting files and can save compatible changes together in a separate OSTFP. The offline example changes an expression point and a DSP gain. [Check an offer](docs/manual/en.md#sdk-providers) · [Send a request and review its candidate](docs/manual/en.md#sdk-generation-job)
+Under **File → Generation providers**, compare a candidate with the project you saved after submission. Keep your input gain while accepting the generator’s feedback gain, or choose which value to keep when both edited the same gain or expression point. Save the verified result as a separate OSTFP. [Check an offer](docs/manual/en.md#sdk-providers) · [Try the offline comparison](docs/manual/en.md#sdk-generation-job)
 
 Check whether a phrase fits a generation provider's time limit before sending it. The two-tempo example contains a 960-tick selection that lasts exactly 0.72 seconds. [Compare a score, visit or audio interval](docs/manual/en.md#sdk-duration)
 

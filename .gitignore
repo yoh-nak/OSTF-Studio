@@ -56,5 +56,6 @@ secrets.json
 !tests/fixtures/sdk/audio-comps.ostfp
 !tests/fixtures/sdk/audio-comp-render.ostfp
 !examples/demo-songs/*.ostfp
+!examples/score-interchange/job-saved-edits.ostfp
 *.zip
 !third_party/ostf-sdk/writer-sdk.zip

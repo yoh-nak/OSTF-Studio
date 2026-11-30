@@ -68,7 +68,7 @@ juce::String describeJob(const juce::var& report) {
             else if (status == "keep-edits") summary = TRANS("The candidate makes no further changes.");
             else if (status == "combined") summary = TRANS("Combined project verified.");
             else if (status == "different-project") summary = TRANS("The project ID differs from the submitted score.");
-            else if (status == "conflict") summary = TRANS("Both versions changed the same file or title.");
+            else if (status == "conflict") summary = TRANS("Review the competing edits below.");
             else if (status == "review-layout") summary = TRANS("Review changes to project structure or assets.");
             else if (status == "review-dependencies") summary = TRANS("The combined files have unresolved dependencies.");
             rows.add(summary);
@@ -76,6 +76,12 @@ juce::String describeJob(const juce::var& report) {
                 for (const auto& file : *files) rows.add(TRANS("Local edit") + "  " + file.toString());
             if (auto* conflicts = comparison["conflicts"].getArray())
                 for (const auto& file : *conflicts) rows.add(TRANS("Conflict") + "  " + file.toString());
+            if (auto* fields = comparison["parameterConflicts"].getArray())
+                for (const auto& f : *fields)
+                    rows.add(f["path"].toString() + "  " + f["label"].toString() + "  " + f["pointer"].toString()
+                        + "    " + TRANS("Saved value") + " " + f["saved"].toString()
+                        + "    " + TRANS("Candidate value") + " " + f["candidate"].toString()
+                        + (f.hasProperty("selected") ? "    " + TRANS("Selected value") + " " + f["selected"].toString() : juce::String{}));
             if (auto* history = comparison["omittedHistory"].getArray())
                 for (const auto& file : *history) rows.add(TRANS("History kept in source") + "  " + file.toString());
             if (comparison.hasProperty("diagnostic")) rows.add(comparison["diagnostic"].toString());
@@ -109,6 +115,7 @@ public:
             if (index == selectedAction_) return;
             selectedAction_ = index;
             reviewed_.reset();
+            canChoose_ = false;
             result_.clear();
             setBusy(false);
         };
@@ -128,17 +135,45 @@ private:
         getButton(0)->setName(choice->getText());
         getButton(0)->setEnabled(!busy);
         const auto save = index == 7 ? TRANS("Save compared project as...") : TRANS("Save output project...");
-        getButton(1)->setButtonText(save);
-        getButton(1)->setName(save);
-        getButton(1)->setEnabled(!busy && reviewed_ != nullptr);
+        const auto secondary = canChoose_ ? TRANS("Choose parameter values...") : save;
+        getButton(1)->setButtonText(secondary);
+        getButton(1)->setName(secondary);
+        getButton(1)->setEnabled(!busy && (reviewed_ != nullptr || canChoose_));
     }
-    void run() {
+    void chooseValues(const juce::var& comparison, juce::Array<juce::var> choices) {
+        const auto& fields = *comparison["parameterConflicts"].getArray();
+        if (choices.size() == fields.size()) {
+            auto resolution = std::make_unique<juce::DynamicObject>();
+            resolution->setProperty("basis", comparison["choiceBasis"]);
+            resolution->setProperty("choices", juce::var(choices));
+            run(juce::var(resolution.release()));
+            return;
+        }
+        const auto& f = fields.getReference(choices.size());
+        auto* dialog = new juce::AlertWindow(TRANS("Choose parameter values..."),
+            juce::String(choices.size() + 1) + " / " + juce::String(fields.size()) + "    " + f["path"].toString()
+            + "\n" + f["label"].toString() + "    " + f["pointer"].toString()
+            + "\n" + TRANS("Original value") + "  " + f["base"].toString(),
+            juce::MessageBoxIconType::QuestionIcon, this);
+        dialog->addButton(TRANS("Saved value") + "  " + f["saved"].toString(), 1);
+        dialog->addButton(TRANS("Candidate value") + "  " + f["candidate"].toString(), 2);
+        dialog->addButton(TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        dialog->enterModalState(true, juce::ModalCallbackFunction::create(
+            [self = juce::Component::SafePointer(this), comparison, choices](int button) mutable {
+                if (!self || (button != 1 && button != 2)) return;
+                choices.add(button == 1 ? "saved" : "candidate");
+                self->chooseValues(comparison, std::move(choices));
+            }), true);
+    }
+    void run(juce::var resolution = {}) {
         reviewed_.reset();
+        canChoose_ = false;
         getButton(1)->setEnabled(false);
         static const juce::StringArray actions{"view", "send", "poll", "receipt", "state", "candidate", "cancel", "compare-edits"};
         const auto index = getComboBoxComponent("action")->getSelectedItemIndex();
         job_.endpoint = getTextEditorContents("endpoint").trim();
         job_.editedProject = index == 7 ? edited_.getCurrentFile() : juce::File{};
+        job_.parameterResolution = std::move(resolution);
         if ((index == 1 || index == 2 || index == 6) && job_.endpoint.isEmpty()) {
             result_.setText(TRANS("Enter a provider endpoint.")); return;
         }
@@ -163,6 +198,12 @@ private:
                     self->reviewed_ = output;
                     self->getButton(1)->onClick = [self, job, message, candidate] {
                         if (self) self->saveReviewed(job, message, candidate);
+                    };
+                } else if (status.wasOk() && report["candidate"]["status"].toString() == "listed"
+                        && report["candidate"]["comparison"]["choiceBasis"].isArray()) {
+                    self->canChoose_ = true;
+                    self->getButton(1)->onClick = [self, comparison = report["candidate"]["comparison"]] {
+                        if (self) self->chooseValues(comparison, {});
                     };
                 }
                 self->result_.setText(status.wasOk() ? describeJob(report) : status.getErrorMessage());
@@ -204,6 +245,7 @@ private:
     SdkGenerationJob job_;
     juce::File directory_;
     int selectedAction_ = 0;
+    bool canChoose_ = false;
     std::shared_ptr<const SdkExchangeFile> reviewed_;
     std::unique_ptr<juce::FileChooser> chooser_;
     juce::FilenameComponent envelope_{TRANS("Exchange message"), {}, false, false, false, "*.json", {}, TRANS("Select the message JSON")};

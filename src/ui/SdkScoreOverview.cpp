@@ -544,6 +544,8 @@ juce::Result runSdkGenerationJob(const juce::File& python, const juce::File& dir
     auto command = std::make_unique<juce::DynamicObject>();
     command->setProperty("operation", "generation-job");
     command->setProperty("prepareOutput", reviewedOutput != nullptr);
+    if (compareEdits && job.parameterResolution.isObject())
+        command->setProperty("resolution", job.parameterResolution);
     command->setProperty("action", action);
     command->setProperty("member", job.member);
     command->setProperty("endpoint", job.endpoint);

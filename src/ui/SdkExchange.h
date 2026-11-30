@@ -15,6 +15,7 @@ struct SdkGenerationJob {
     juce::File project, submit;
     juce::String member, endpoint;
     juce::File editedProject;
+    juce::var parameterResolution;
 };
 struct SdkExchangeFile {
     juce::MemoryBlock bytes;

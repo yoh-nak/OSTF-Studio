@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-11-30 — Reconcile competing gain and expression edits
+
+On `codex/sdk-musical-context`, the 5.4 Generation Exchange job compares edits within Portable DSP and Musical Expression companions identified by the SDK host inventory. Independent changes to gain nodes or expression points are retained together. For a competing value, the comparison shows the node or lane, JSON pointer and both values. **Choose parameter values...** lets the user inspect the original and select a value for each conflict. Choices belong to the exact base, edited archive and output used in that review. The result must pass the public SDK musical snapshot reader before it can be saved. The [offline exercise](docs/manual/en.md#sdk-generation-job) includes a saved project with two competing values and two independent edits.
+
+The official default branch was checked at `3f586ad83e55e82cf096fba9c7e2985642145b8c`. The published SDK pin is 0.5.0 (`706fd8395183b200f1551cae15e13e27e636ff02`). The SDK supplies document roles, project identities and archive validation. Choosing values is Studio behavior. Other conflicts, including changes to point timing and node layout, need separate review. Remaining integration includes applying changes to the unsaved arrangement with undo, authenticated session history and provider authentication/resource transfer.
+
+Windows x64 Release built the standalone application and native test host. Seven distinct CTests passed across two runs. The final run covered the SDK pin, project reader, generation job, languages and provider UI. The provider and exchange tests also passed. The UI test made one saved and one candidate selection in the actual dialog. The data tests reopened the resulting project, checked exact parameter bytes, and refused stale choices and overlapping structural edits. Reproduce the feature checks with `ctest -C Release --output-on-failure -R "ostf_studio_sdk_(generation_job|provider_ui)$"`. macOS and a deployed generation service were not tested.
+
 ## 2026-11-30 — Compare a generation candidate with later saved edits
 
 On `codex/sdk-musical-context`, use **Compare candidate with saved edits** in the generation job. Select the publication notice, the candidate carrier and the independently saved OSTFP 1.4. The public SDK projects the saved project to its musical snapshot. Studio compares it with the request’s verified base and the candidate’s verified output. In the [offline walkthrough](docs/manual/en.md#sdk-generation-job), using the parent as the edited project reports no local changes. Using the carrier reports that the candidate is already present.
