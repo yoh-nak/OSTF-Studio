@@ -2,6 +2,8 @@
 
 [English](space-and-tone.en.md) · [図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
 
+開発版のVisual Reverbで残響を解析できます。標準の空間系はCore Reverb、Core Delayです。 [開発版の操作画面](../manual/development-preview.ja.md#visual-reverb)
+
 残響、反復、揺れ、歪みを加えます。ギター用の処理や、複数のエフェクトを重ねるラックもここにあります。
 
 [Reverb](#reverb) · [Delay](#delay) · [Chorus](#chorus) · [Phaser](#phaser) · [Flanger](#flanger) · [Harmonizer](#harmonizer) · [Distortion](#distortion) · [Guitar Amp](#guitar-amp) · [Electric Guitar Rig](#electric-guitar-rig) · [Acoustic Guitar Rig](#acoustic-guitar-rig) · [Bass Rig](#bass-rig) · [Effect Rack](#effect-rack) · [SUPER KNOBBER REVERB](#super-knobber-reverb)

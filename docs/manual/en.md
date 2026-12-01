@@ -2,6 +2,8 @@
 
 [日本語](README.md) · [Illustrated plug-in guide](../plugins/en.md) · [Project home](../../README.md)
 
+[See the development build · DAW / OSTF Tools / plug-ins](development-preview.en.md)
+
 Public Alpha 3 includes the standalone application and 58 VST3s for Windows x64 and Apple silicon. The screenshots show Studio running on Windows.
 
 Compose and revise your OSTF in ChatGPT on the web, then convert the chosen performance to MIDI. [Illustrated guide](chatgpt-files.en.md) · [30 prompts to copy](chatgpt-prompts.en.md) · [Import a multitrack MIDI file](chatgpt-files.en.md#multitrack-midi)

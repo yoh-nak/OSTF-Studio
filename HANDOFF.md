@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Windows development preview
+
+The English and Japanese manuals link to the same 17 Windows x64 captures in `docs/images/development-preview`. The README and illustrated plug-in guide link to the preview. The published alpha inventory and its download links remain aligned with the release.
+
+Capture from a configured Studio build using the live-session, vocal-track and browser smoke commands. The reverb export and native instrument tests capture Asterism, the three PM Synth editors, Visual Reverb and the Core effects. The browser sample used Note Split and Scale Editor. The guide identifies the image as a sample of the installed devices. macOS and packaging are outside the screenshot validation.
+
+`python -B tests/illustrated_guides.py` checked 58 devices in both languages and links in 38 pages. The six installer-choice checks passed. Seven Windows instrument and reverb cases passed in the development worktree used for capture.
+
 ## Web ChatGPT file guides
 
 The public guides start with composing in web ChatGPT, then convert the approved OSTF performance to MIDI. The bilingual prompt library contains 30 examples per language. The Motif Study pair changes only the notes on Solo Guitar, using Verse A bars 3–4 to write the interlude in bars 9–16. The public-alpha.3 source places a part from an external OSTF on a compatible arrangement track at the cursor (header) or the drop time (timeline), retaining source offsets. A multi-part file prompts for its source track. The illustrated guide distinguishes this from opening the whole score and from importing MIDI. Both new OSTFs passed the Windows development build’s startup smoke. Independent MIDI readback matched 30 Melody, 16 Bass and 29 Solo Guitar notes including onsets, ends, pitches, channels, velocities and the three program changes. The guide also covers direct MIDI drops, distributing import result rows and opening a new song. The published Windows Evening Walk screenshots were retained. The updated guitar drop walkthrough was checked against the release source; a fresh Explorer/Finder drag on each platform remains a release-candidate check. [Prompt catalogue](docs/manual/chatgpt-prompts.en.md) · [Release checks](docs/RELEASING.md)

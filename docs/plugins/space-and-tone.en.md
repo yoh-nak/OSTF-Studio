@@ -2,6 +2,8 @@
 
 [日本語](space-and-tone.md) · [All plug-ins](en.md) · [Studio user manual](../manual/en.md)
 
+The development build adds the Visual Reverb analyzer rack and lists the standard spatial effects as Core Reverb and Core Delay. [See the current editors](../manual/development-preview.en.md#visual-reverb)
+
 Add space, echoes, movement or drive. This group also includes instrument-specific rigs and a rack for parallel effect chains.
 
 [Reverb](#reverb) · [Delay](#delay) · [Chorus](#chorus) · [Phaser](#phaser) · [Flanger](#flanger) · [Harmonizer](#harmonizer) · [Distortion](#distortion) · [Guitar Amp](#guitar-amp) · [Electric Guitar Rig](#electric-guitar-rig) · [Acoustic Guitar Rig](#acoustic-guitar-rig) · [Bass Rig](#bass-rig) · [Effect Rack](#effect-rack) · [SUPER KNOBBER REVERB](#super-knobber-reverb)

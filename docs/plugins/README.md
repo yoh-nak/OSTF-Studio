@@ -2,6 +2,8 @@
 
 [English](en.md) · [Studio操作マニュアル](../manual/README.md)
 
+[画面で見る開発版 · DAW / OSTF Tools / プラグイン](../manual/development-preview.ja.md)
+
 公開アルファ3に同梱する58本のVST3を用途別に紹介します。「公開アルファ3で追加」はアルファ2以降に加わった17本の目印です。各項目には実際の操作画面と、最初に試す操作があります。
 
 他のDAWを使う場合、音源はインストゥルメントトラックに、リバーブやチューナーは音声を通すFXスロットに挿します。Studioの音符やテイクを編集するときは、DAWに **OSTF Studio (VST3)** を読み込み、その中でツールを開きます。 [他のDAWでの起動手順](../manual/README.md#studio-vst3)

@@ -2,6 +2,8 @@
 
 [日本語](README.md) · [Studio user manual](../manual/en.md)
 
+[See the development build · DAW / OSTF Tools / plug-ins](../manual/development-preview.en.md)
+
 Public Alpha 3 includes all 58 VST3s shown here. The 17 devices introduced since Alpha 2 are marked in the guide. Each entry shows the editor and a first control to try.
 
 In another DAW, load an instrument on an instrument track or put a reverb or tuner in an audio effect slot. To edit a Studio project’s notes and takes, load **OSTF Studio (VST3)** in your DAW and open its tools inside the workstation. [Set up Studio in another DAW](../manual/en.md#studio-vst3)

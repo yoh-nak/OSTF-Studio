@@ -2,6 +2,8 @@
 
 🌐 [<img src="docs/images/flags/gb.svg" width="28" alt="English" title="English">](README.md) · <img src="docs/images/flags/jp.svg" width="28" alt="日本語" title="日本語"> **日本語** · [<img src="docs/images/flags/es.svg" width="28" alt="Español" title="Español">](docs/languages/es.md) · [<img src="docs/images/flags/fr.svg" width="28" alt="Français" title="Français">](docs/languages/fr.md) · [<img src="docs/images/flags/de.svg" width="28" alt="Deutsch" title="Deutsch">](docs/languages/de.md) · [<img src="docs/images/flags/br.svg" width="28" alt="Português (Brasil)" title="Português (Brasil)">](docs/languages/pt-BR.md) · [<img src="docs/images/flags/cn.svg" width="28" alt="简体中文" title="简体中文">](docs/languages/zh-CN.md) · [<img src="docs/images/flags/kr.svg" width="28" alt="한국어" title="한국어">](docs/languages/ko.md) · [<img src="docs/images/flags/tw.svg" width="28" alt="繁體中文" title="繁體中文">](docs/languages/zh-TW.md) · [<img src="docs/images/flags/it.svg" width="28" alt="Italiano" title="Italiano">](docs/languages/it.md) · [<img src="docs/images/flags/nl.svg" width="28" alt="Nederlands" title="Nederlands">](docs/languages/nl.md) · [<img src="docs/images/flags/ua.svg" width="28" alt="Українська" title="Українська">](docs/languages/uk.md) · [<img src="docs/images/flags/tr.svg" width="28" alt="Türkçe" title="Türkçe">](docs/languages/tr.md) · [<img src="docs/images/flags/id.svg" width="28" alt="Bahasa Indonesia" title="Bahasa Indonesia">](docs/languages/id.md)
 
+[画面で見る開発版 · DAW / OSTF Tools / プラグイン](docs/manual/development-preview.ja.md)
+
 ## Web版ChatGPTだけでOSTFを作る
 
 OSTFの原点は、ChatGPTとの対話で曲を作ることです。「夕暮れを歩くような4小節を」と曲のイメージを伝え、コード、メロディー、ベースを作ってもらい、`.ostf` の楽譜として保存します。ここまで、ブラウザーのChatGPTだけでできます。完成したOSTFを指定すれば、同じ演奏をMIDIに変換できます。
