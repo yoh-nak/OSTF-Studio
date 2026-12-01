@@ -8,7 +8,7 @@ To judge this return in the whole mix, open the master strip and switch between 
 
 **Visual** is the premium effects series. **Core Reverb** is its three-control standard counterpart. Play a representative passage and press **Listen (2 s)**. Review the proposed space, decay, pre-delay and damping, then press **Apply** to audition. The assistant measures bass energy, brightness and level variation at the insert or send. Playback tempo sets the suggested timing when supplied by the host. Dry / Wet and output gain keep their current settings.
 
-**Tail spectrogram** shows where energy lingers after a note ends. **Wet / input band balance** plots the level difference in 31 bands. Amber above the centre means wet predominates, teal below means the input predominates. The range is ±18 dB.
+**Tail spectrogram** shows where energy lingers after a note ends. **Wet / input band balance** plots the level difference in 31 bands. Amber above the centre means wet predominates, teal below means the input predominates. The range is ±18 dB. The rack meters show the input, reverb and output levels. Select **Hold** to pause the analyzer display while the effect continues processing audio.
 
 ![Visual Reverb controls](../images/plugins/super-knobber-reverb.png)
 

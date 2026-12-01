@@ -81,7 +81,30 @@ void Lead::getStateInformation(juce::MemoryBlock &data) {
         copyXmlToBinary(*xml, data);
 }
 void Lead::setStateInformation(const void *data, int size) {
-    if (auto xml = getXmlFromBinary(data, size); xml && xml->hasTagName(state.state.getType())) {
+    auto xml = getXmlFromBinary(data, size);
+#if OSTF_ASTERISM
+    if (xml && xml->hasTagName("SuperKnobberPad")) {
+        const auto old = juce::ValueTree::fromXml(*xml);
+        const int oldProgram = juce::jlimit(0, factoryCount - leadCount - 1,
+                                          static_cast<int>(old.getProperty("program", 0)));
+        juce::ValueTree migrated(state.state.getType());
+        migrated.copyPropertiesAndChildrenFrom(old, nullptr);
+        const int newProgram = leadCount + oldProgram;
+        migrated.setProperty("program", newProgram, nullptr);
+        // Old Pad states omit Lead-only controls such as vibrato. Start those
+        // from this Pad preset so a previous Lead patch cannot affect recall.
+        for (size_t i = 0; i < activeControls.size(); ++i) {
+            const auto* id = activeControls[i].id;
+            if (migrated.getChildWithProperty("id", id).isValid()) continue;
+            juce::ValueTree parameter("PARAM");
+            parameter.setProperty("id", id, nullptr);
+            parameter.setProperty("value", factoryValue(newProgram, i), nullptr);
+            migrated.appendChild(parameter, nullptr);
+        }
+        xml = migrated.createXml();
+    }
+#endif
+    if (xml && xml->hasTagName(state.state.getType())) {
         auto tree = juce::ValueTree::fromXml(*xml);
         program.store(
             juce::jlimit(0, getNumPrograms() - 1, static_cast<int>(tree.getProperty("program", 0))));

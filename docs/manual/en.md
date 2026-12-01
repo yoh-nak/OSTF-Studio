@@ -347,9 +347,9 @@ In the piano roll, select a phrase and press **Ctrl+D** (Windows) or **Cmd+D** (
 
 To move a group of clips, Ctrl/Cmd-click the clips you want and drag the body of any selected clip horizontally on its own track. Their spacing and tracks stay together. Shift-clicking track headers selects the range in the visible track order.
 
-### Find Asterism, the physical models and Visual Reverb
+### Find instruments and effects in the browser
 
-In the plug-in browser, select **OSTF Studio** as manufacturer. Choose **Inst** for **Asterism** and **Physical Modeling Synth - Guitar / Organ / Piano**. Choose a Lead or Pad preset inside Asterism. For the premium reverb, select **FX**, search for **Visual Reverb**, and drag it onto the track. The standard reverb is **Core Reverb**.
+In the plug-in browser, select **OSTF Studio** as manufacturer. Choose **Inst** to find **Asterism**, **AN Synth** (analog), **WT Synth** (wavetable), **FM Synth**, and **PM Synth Guitar / Organ / Piano** (physical modeling). Choose a Lead or Pad preset inside Asterism. For the premium reverb, select **FX**, search for **Visual Reverb**, and drag it onto the track. The standard reverb is **Core Reverb**.
 
 ![Asterism and the three physical models in the instrument list](../images/flagship-browser.png)
 

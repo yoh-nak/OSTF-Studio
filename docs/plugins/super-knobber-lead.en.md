@@ -4,9 +4,9 @@
 
 Choose **Asterism** on a MIDI instrument track. Select **Lead / GM** or **Pad / GM** in the genre menu. Both banks use the same three voices. Raise **String Mix** on a lead patch to layer in the bowed ensemble.
 
-Hold a note and drag an OSC trace horizontally to morph from triangle through saw to pulse. The waveform follows the voice's phase, tuning and modulated pulse width. Raise **FM Mix**, then trace the arrows from operator 6 to the body, tine and bell carriers. The loop shows operator 6 feedback.
+Hold a note and drag an OSC trace horizontally to morph from triangle through saw to pulse. The bright front trace follows the voice's phase, tuning and modulated pulse width. The traces behind it preview nearby positions in the morph range. Raise **FM Mix**, then trace the arrows from operator 6 to the body, tine and bell carriers. The loop shows operator 6 feedback.
 
-Earlier Lead sessions load Asterism. Earlier Pad sessions load **Legacy Pad**. All 188 Pad programs are also available in Asterism.
+Studio reloads saved Pad tracks in Asterism and retains their Pad preset and state.
 
 ![Asterism controls](../images/plugins/super-knobber-lead.png)
 

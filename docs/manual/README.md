@@ -357,7 +357,9 @@ OSTFP 1.4（楽譜5.4）と候補版OSTFP 2.0（楽譜6.0）では、**「楽譜
 
 ### 新しい音源とVisual Reverbを選ぶ
 
-プラグインブラウザーでメーカーを **OSTF Studio** にします。**音源（Inst）** には **Asterism** と **Physical Modeling Synth - Guitar / Organ / Piano** があります。LeadとPadはAsterismのプリセットで切り替えます。**FX** に切り替えて **Visual Reverb** を検索し、使いたいトラックへドラッグします。通常のリバーブは **Core Reverb** です。
+プラグインブラウザーでメーカーを **OSTF Studio** にします。**音源（Inst）** には **Asterism** と **PM Synth Guitar / Organ / Piano** があります。LeadとPadはAsterismのプリセットで切り替えます。**FX** に切り替えて **Visual Reverb** を検索し、使いたいトラックへドラッグします。通常のリバーブは **Core Reverb** です。
+
+基本音源の一覧名は **AN Synth**（アナログ）、**WT Synth**（ウェーブテーブル）、**FM Synth**、**PM Synth Guitar / Organ / Piano**（物理モデリング）です。
 
 ![音源一覧のAsterismと物理モデリング3機種](../images/flagship-browser.png)
 

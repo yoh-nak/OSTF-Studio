@@ -321,7 +321,7 @@ static void reverbTests(const File &file, const File &samples) {
     native->setRateAndBufferSizeDetails(48000, 256);
     native->prepareToPlay(48000, 256);
     std::unique_ptr<AudioProcessorEditor> ui(native->createEditor());
-    ui->setSize(850, 640);
+    ui->setSize(990, 704);
     juce::Random noise(19);
     juce::AudioBuffer<float> input(2, 256);
     juce::MidiBuffer events;

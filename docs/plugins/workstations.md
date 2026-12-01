@@ -6,7 +6,7 @@
 
 ワークステーション・音源はDAWの音源枠に挿します。Studioのプロジェクトを編集するOSTFツールは、対応トラックのスパナから開けます。
 
-[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [Asterism](#super-knobber-lead) · [Legacy Pad](#super-knobber-pad) · [Physical Modeling Synth - Piano](#super-knobber-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose) · [OSTF Quantize](#ostf-quantize) · [Physical Modeling Synth - Organ](#super-knobber-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
+[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [AN Synth](#analog-synth) · [WT Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [Asterism](#super-knobber-lead) · [PM Synth Piano](#super-knobber-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose) · [OSTF Quantize](#ostf-quantize) · [PM Synth Organ](#super-knobber-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
 
 ## OSTF Studio
 
@@ -133,21 +133,25 @@ OSTFの旋律と歌詞を歌わせる音源です。普段のDAWでは **Load OS
 
 ![FM Synth — Glass Keysの変調波と出力波形、変調比2対1、Toneノブ](../images/plugins/fm-synth.png)
 
-## Analog Synth
+<a id="analog-synth"></a>
+
+## AN Synth
 
 木製サイドパネルの内側に、発音開始時のローパス特性を表示します。**Tone** を上げてカーブの折れ曲がりが高域側へ移る様子を見ながら、同じベースラインを弾いてみてください。
 
 ベースラインのエンベロープは、伸ばした低音と短い連打の両方で聴くと決めやすくなります。
 
-![Analog Synth — Round Bassのローパス特性を示す琥珀色の画面と木製の側板](../images/plugins/analog-synth.png)
+![AN Synth — Round Bassのローパス特性を示す琥珀色の画面と木製の側板](../images/plugins/analog-synth.png)
 
-## Wavetable Synth
+<a id="wavetable-synth"></a>
+
+## WT Synth
 
 **Tone** を動かすと、積層表示の中で基準位置の波形が明るく浮かびます。**Air Pad** と **Digital Stab** を切り替えて、音の動きも聴き比べてください。
 
 コードを伸ばしてテーブル位置を動かし、主旋律と一緒に鳴らしても聞き取りやすい位置を探します。
 
-![Wavetable Synth — Air Padの波形を積み重ねて描画し、基準位置15%を強調した画面](../images/plugins/wavetable-synth.png)
+![WT Synth — Air Padの波形を積み重ねて描画し、基準位置15%を強調した画面](../images/plugins/wavetable-synth.png)
 
 ## Drum Machine
 
@@ -169,6 +173,8 @@ MIDIノートをキック、スネア、ハイハットなどに割り当てる�
 
 <a id="super-knobber-lead"></a>
 
+<a id="super-knobber-pad"></a>
+
 ## Asterism
 
 M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏できます。上部でジャンルとプリセットを選びます。たとえば **Lead / GM → GM 082 Lead 2 sawtooth** を選び、**FM / Table / Filter → Cutoff** を動かすと、原音の明るさを調整できます。ノブはDAWから直接オートメーションできます。
@@ -181,23 +187,10 @@ M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏で�
 
 [詳しい操作と入出力](super-knobber-lead.md)
 
-<a id="super-knobber-pad"></a>
-
-## Legacy Pad
-
-**公開アルファ3で追加**
-
-**GM → GM 093 Pad 5 bowed** で和音を伸ばしてみてください。Oscillators ページの **String Mix** で弦の層を加え、**Bow Noise** で弓の擦れ、**Ensemble** で左右の揺れを調整できます。M4L版PAD v1.0の188音色を収録しています。
-
-前のコードが消える前に次を弾き、リリースがコード間にどの程度重なるかを聴きます。
-
-![Legacy Padのオシレーターと弦の操作画面](../images/plugins/super-knobber-pad.png)
-
-[プラグイン図鑑の目次に戻る](README.md)
-
 <a id="super-knobber-piano"></a>
+<a id="physical-modeling-synth---piano"></a>
 
-## Physical Modeling Synth - Piano
+## PM Synth Piano
 
 **公開アルファ3で追加**
 
@@ -207,7 +200,7 @@ M4L版LEAD v1.2の音色を、Studioや他のDAWのMIDIトラックで演奏で�
 
 同じコードを弱く弾いたときと強く弾いたときの響きを聴いてから、Aメロやサビの音色を決めます。
 
-![Physical Modeling Synth - Pianoのハンマー、弦、共鳴とダンパーの操作画面](../images/plugins/super-knobber-piano.png)
+![PM Synth Pianoのハンマー、弦、共鳴とダンパーの操作画面](../images/plugins/super-knobber-piano.png)
 
 ## OSTF Chord Trigger
 
@@ -240,8 +233,9 @@ MIDIまたはドラムトラックで、作りたい小節にカーソルを置�
 ![OSTF Quantize](../images/plugins/ostf-quantize.png)
 
 <a id="super-knobber-organ"></a>
+<a id="physical-modeling-synth---organ"></a>
 
-## Physical Modeling Synth - Organ
+## PM Synth Organ
 
 **公開アルファ3で追加**
 
@@ -251,7 +245,7 @@ MIDIまたはドラムトラックで、作りたい小節にカーソルを置�
 
 同じ音色設定で伸ばした和音と裏拍の短い和音を弾き、曲中での聞こえ方を比較します。
 
-![Physical Modeling Synth - Organ](../images/plugins/super-knobber-organ.png)
+![PM Synth Organ](../images/plugins/super-knobber-organ.png)
 
 ## OSTF Arpeggiator
 
@@ -282,8 +276,9 @@ MIDIまたはドラムトラックで、作りたい小節にカーソルを置�
 ![OSTF Legato](../images/plugins/ostf-legato.png)
 
 <a id="super-knobber-guitar"></a>
+<a id="physical-modeling-synth---guitar"></a>
 
-## Physical Modeling Synth - Guitar
+## PM Synth Guitar
 
 **公開アルファ3で追加**
 
@@ -293,7 +288,7 @@ MIDIまたはドラムトラックで、作りたい小節にカーソルを置�
 
 同じ短いリフでワウのペダル位置を2か所試し、ペダルを動かしたい区間にCC11を録音します。
 
-![Physical Modeling Synth - Guitar](../images/plugins/super-knobber-guitar.png)
+![PM Synth Guitar](../images/plugins/super-knobber-guitar.png)
 
 ## OSTF Practice Drummer
 

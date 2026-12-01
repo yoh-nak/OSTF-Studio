@@ -49,6 +49,7 @@ inline juce::Array<juce::PluginDescription> pluginCatalog(const juce::Array<juce
         return parent == appDirectory || parent == appDirectory.getChildFile("OSTF Studio Effects") ? 2 : 1;
     };
     for (const auto& type : scanned) {
+        if (sameVst3Class(type, retiredPadDescription())) continue;
         if (isOstfGenerator(type) || isOstfArranger(type) || isStudioWorkstation(type)) continue;
         auto* previous = std::find_if(result.begin(), result.end(), [&](const auto& p) { return sameVst3Class(p, type); });
         if (previous == result.end()) result.add(type);
@@ -76,7 +77,9 @@ inline void registerBundledVst3(juce::KnownPluginList& library, const juce::Stri
         if (!bundle.isDirectory()) continue;
         juce::OwnedArray<juce::PluginDescription> found;
         const auto cached = library.getTypeForFile(bundle.getFullPathName());
-        const bool oldName = cached && (cached->name.startsWith("OSTF ") || cached->name.startsWith("SUPER KNOBBER ")
+        const bool oldName = cached && (cached->name.startsWith("OSTF ") || cached->name.startsWith("SUPER KNOBBER ") || cached->name.startsWith("Physical Modeling Synth - ")
+            || cached->name == "Analog Synth" || cached->name == "Wavetable Synth"
+            || cached->name == "PM Guitar" || cached->name == "PM Organ" || cached->name == "PM Piano"
             || (filename == "OSTF Reverb.vst3" && cached->name == "Reverb")
             || (filename == "OSTF Delay.vst3" && cached->name == "Delay"))
             && !advertisesTrackTool(*cached) && cached->name != "OSTF Formant Singer";

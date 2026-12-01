@@ -22,7 +22,7 @@ Choose Setup for Windows x64 or the disk image for a Mac with Apple silicon. Bot
 
 ## Try Public Alpha 3
 
-The illustrated guides cover **58 VST3s**, including 17 introduced since Public Alpha 2. Open **File → Demo songs** to try these workflows.
+The illustrated guides cover **57 devices**. The development build combines Lead and Pad in Asterism. Open **File → Demo songs** to try these workflows.
 
 | Demo | What to try |
 | --- | --- |
@@ -37,7 +37,7 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
-**Asterism** combines the Lead and Pad banks in one 376-preset instrument. Drag an oscillator trace to morph its sound or follow the FM routing while playing. The Organ, Piano and Guitar now appear under **Physical Modeling Synth**. [Asterism guide](docs/plugins/super-knobber-lead.en.md) · [Instrument models](docs/plugins/workstations.en.md#super-knobber-organ)
+**Asterism** combines the Lead and Pad banks in one 376-preset instrument. Drag an oscillator trace to morph its sound or follow the FM routing while playing. The instrument browser uses **AN Synth**, **WT Synth**, **FM Synth**, and **PM Synth Guitar / Organ / Piano**. [Asterism guide](docs/plugins/super-knobber-lead.en.md) · [Instrument models](docs/plugins/workstations.en.md#super-knobber-organ)
 
 **Visual Reverb** opens the premium Visual effects series. Watch the tail across time and frequency, compare wet and input levels by band, or listen to two seconds of dry input for a space suggestion. **Core Reverb** and **Core Delay** are the standard spatial effects. [Visual Reverb guide](docs/plugins/super-knobber-reverb.en.md)
 
@@ -378,7 +378,7 @@ OSTF Core stores chord voicing snapshots under `harmony.chords[].voicing` and pe
 
 In **File → Demo songs → First Light Vector**, Prism Arpeggio plays the FM synth, Offbeat Sub the analog synth, Drums the drum machine, and Wide Halo Pad the wavetable synth. Each VST3 has four factory presets numbered PC 0–3. Select **Program Change** in a MIDI track's performance lane and use **Enter value…** to set the tick and program number. At bar 49 all four tracks switch to PC 2. Open the pad's Wave Analyzer insert to see the change in its spectrum.
 
-Public Alpha 3 adds hardware-style editors for the three [guitar and bass rigs](docs/plugins/space-and-tone.en.md#electric-guitar-rig) and interactive synthesis displays for [FM, Analog and Wavetable Synth](docs/plugins/workstations.en.md#fm-synth).
+Public Alpha 3 adds hardware-style editors for the three [guitar and bass rigs](docs/plugins/space-and-tone.en.md#electric-guitar-rig) and interactive synthesis displays for [FM Synth, AN Synth and WT Synth](docs/plugins/workstations.en.md#fm-synth).
 
 Open **Plug-in Browser → Audio files** and choose a local sample folder. Drag a WAV, AIFF, FLAC or MP3 onto an audio track at the desired time. Studio offers to replace the clip on occupied tracks. Compressed audio and AIFF are decoded to PCM WAV for project playback. The current import limit is 16 MiB per asset, mono or stereo.
 

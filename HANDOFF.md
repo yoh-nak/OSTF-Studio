@@ -1,5 +1,23 @@
 # OSTF Studio development handoff
 
+## Standalone Pad retirement
+
+The default GitHub documentation was advanced to `a2ecb3e`. The public catalogue links to the current development screenshots and presents the former Lead and Pad banks under Asterism. Published Alpha 3 binaries still have their release inventory.
+
+The development installer catalogue omits Skp1. Studio's browser filters the retired class by vendor and VST3 ID even when an old bundle remains in the host scan cache. The Studio track restore path resolves Skp1 to Asterism and rewrites the assignment on successful load. Asterism reads the historical parameter state, maps the program into its Pad bank and fills Lead-only controls from that Pad preset. The old VST3 is isolated in `PadCompatibilityFixtures` for the regression. The pinned SDK at `706fd8395183b200f1551cae15e13e27e636ff02` was reviewed for portable device references. Replacement and binary VST3 state belong to Studio, with the existing instrument-reference schema.
+
+Windows x64 Release built the stock devices and passed the hosted comparison for two old Pad programs with an edited cutoff. The two-channel rendered output matched within 0.00002 per sample. Browser coverage verifies the retired ID and an unrelated ID with the same name. Run `ctest --test-dir ../sdk-native -C Release -R "^ostf_(knobber_(tests|pad_host|piano_host|organ_host|guitar_host)|studio_(flagship_browser|track_view|vocal_piano))$" --output-on-failure`. The installer catalogue reports 57 devices. macOS, external hosts, in-rack nested device migration and package generation were unverified.
+
+## Flagship rack displays and synth names
+
+Worktree `build-tools/sdk-musical-context`, branch `codex/flagship-rack-displays`, last built baseline `967c50b`. The browser labels are AN Synth, WT Synth, FM Synth and PM Synth Guitar / Organ / Piano. The device catalog still uses the original bundle names and class IDs. Stock VST3 lookup and project recall accept the previous names. The browser regression checks each label and tests name aliases against the correct and incorrect class IDs. Instruments dropped on the chord-voicing tools button now continue through track assignment unless the dragged plug-in is an OSTF Tool. The reported physical synth drop still needs reproduction on an ordinary track.
+
+The velocity meter uses more of the track header. Asterism's oscillator displays show the current waveform and adjacent morph settings. Visual Reverb has a rack-style editor with signal meters, spectrogram and a display Hold control. These are Studio VST3 host and display changes. The pinned OSTF SDK scope and developer guide were reviewed at `706fd8395183b200f1551cae15e13e27e636ff02`. The project reader and plugin fixtures remain the applicable upstream contracts.
+
+Windows x64 Release built Studio and the affected VST3s in `../sdk-native`. The nominal-width velocity meter now reserves 45% of the area available after the track buttons. The vocal-piano smoke check passed at 400, 487 and 760 px. The browser test passed with the new synth labels, old-name lookup and class-ID checks, and filter snapshots for instruments, effects and OSTF Tools. All seven selected instrument and reverb regression cases passed. The 17 current GUI captures are in `../sdk-native/rack-guide-captures`. The documentation is on `codex/current-illustrated-guides`, based on the public main branch. The ordinary browser-to-track mouse drag for a PM Synth and macOS verification are still open.
+
+Use `ctest --test-dir ../sdk-native -C Release -R "^ostf_studio_(flagship_browser|pitch_demo|cc_demo|live_session|vocal_piano|track_view)$" --output-on-failure` for Studio regression and the instrument/reverb cases in the prior entry for the native checks. Set `OSTF_TOOLS_BROWSER_PNG`, `OSTF_INSTRUMENT_BROWSER_PNG` and `OSTF_REVERB_BROWSER_PNG` for the browser. For the lyric header, set `OSTF_LYRIC_HEADER_PNG` and run `--vocal-track-smoke` with `examples/demo-songs/paper-lantern-replies.ostfp`.
+
 ## Stock devices in the development browser and recording meters — 2026-12-01
 
 Branch `codex/track-meters-and-bundled-browser`, based on `3bbd3a8`. Windows had an installed copy with the former Lead name, while the latest instrument and effect bundles had built into `StudioEffects/Release`. The standalone now discovers that directory from its own JUCE build layout and prefers its real VST3 classes over duplicates from the system cache. Asterism, the three Physical Modeling Synth instruments and Visual Reverb are tested through the browser filters and plug-in factory. Legacy Pad remains available to existing projects.

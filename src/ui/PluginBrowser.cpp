@@ -242,6 +242,13 @@ std::optional<juce::PluginDescription> PluginBrowser::find(const juce::String& i
                 auto legacy=plugin;
                 legacy.name=device.name;
                 if (legacy.createIdentifierString()==identifier) return true;
+                if (plugin.name.startsWith("PM Synth ")) {
+                    const auto instrument = plugin.name.substring(9);
+                    legacy.name = "PM " + instrument;
+                    if (legacy.createIdentifierString()==identifier) return true;
+                    legacy.name = "Physical Modeling Synth - " + instrument;
+                    if (legacy.createIdentifierString()==identifier) return true;
+                }
                 legacy.name=device.originalDisplayName();
                 if (legacy.createIdentifierString()==identifier) return true;
             }
@@ -450,7 +457,6 @@ void PluginBrowser::refreshTree() {
         const auto& plugin = types.getReference(i);
         const bool bundled = plugin.pluginFormatName=="VST3" && plugin.manufacturerName=="OSTF Studio";
         // Keep compatibility devices loadable and searchable without offering a second Pad bank by default.
-        if (bundled && plugin.name=="Legacy Pad" && words.isEmpty()) { types.remove(i); continue; }
         const auto text = plugin.name + " " + displayManufacturer(plugin) + " " + plugin.category
                         + (bundled ? " "+juce::File(plugin.fileOrIdentifier).getFileNameWithoutExtension() : juce::String{});
         if ((index >= 0 && !displayManufacturer(plugin).equalsIgnoreCase(selected))

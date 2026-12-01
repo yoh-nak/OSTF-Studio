@@ -63,6 +63,10 @@ set(instrument_catalog "${CMAKE_CURRENT_SOURCE_DIR}/../instruments/catalog.json"
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${instrument_catalog}")
 file(READ "${instrument_catalog}" instruments)
 string(JSON instrument_count LENGTH "${instruments}")
+# Compile the historic class for comparing real VST3 state in tests only.
+string(JSON instruments SET "${instruments}" ${instrument_count}
+    [[{"type":"SuperKnobberPad","displayName":"Legacy Pad","name":"SUPER KNOBBER PAD","code":"Skp1"}]])
+math(EXPR instrument_count "${instrument_count} + 1")
 math(EXPR last_instrument "${instrument_count} - 1")
 juce_add_binary_data(PracticeGroovesData NAMESPACE PracticeData HEADER_NAME PracticeResources.h SOURCES ../tools/PracticeGrooves.js)
 foreach(i RANGE 0 ${last_instrument})
@@ -110,10 +114,14 @@ foreach(i RANGE 0 ${last_instrument})
         set(plugin_name "${display_name}")
     endif()
     set(target "OSTFSynth${type}")
+    set(instrument_copy_dir "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>")
+    if(type STREQUAL "SuperKnobberPad")
+        set(instrument_copy_dir "${CMAKE_BINARY_DIR}/PadCompatibilityFixtures/$<CONFIG>")
+    endif()
     juce_add_plugin(${target} COMPANY_NAME "OSTF Studio" BUNDLE_ID "org.ostf.instrument.${code}"
         PLUGIN_MANUFACTURER_CODE Ostf PLUGIN_CODE "${code}" PRODUCT_NAME "${name}" PLUGIN_NAME "${plugin_name}"
         IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE FORMATS VST3 VST3_CATEGORIES Instrument Synth
-        VST3_COPY_DIR "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>" COPY_PLUGIN_AFTER_BUILD FALSE)
+        VST3_COPY_DIR "${instrument_copy_dir}" COPY_PLUGIN_AFTER_BUILD FALSE)
     if(type STREQUAL "InstrumentRack")
         target_sources(${target} PRIVATE ../rack/Factory.cpp)
         target_link_libraries(${target} PRIVATE ostf_rack_host juce::juce_audio_processors)
@@ -143,6 +151,10 @@ foreach(i RANGE 0 ${last_instrument})
     target_link_libraries(${target} PRIVATE ostf_effect_dsp juce::juce_recommended_config_flags)
     ostf_attach_notices(${target}_VST3)
     juce_enable_copy_plugin_step(${target})
+    if(type STREQUAL "SuperKnobberPad")
+        set_target_properties(${target} ${target}_VST3 ${target}_All PROPERTIES EXCLUDE_FROM_ALL TRUE)
+        continue()
+    endif()
     if(missing_label)
         string(APPEND instrument_names "    {\"${name}\", \"${code}\"},\n")
     else()
@@ -219,7 +231,7 @@ add_dependencies(ostf_knobber_tests OSTFSynthSuperKnobberLead_VST3 OSTFSynthSupe
 add_test(NAME ostf_knobber_tests COMMAND ostf_knobber_tests
     "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>/SUPER KNOBBER LEAD.vst3")
 add_test(NAME ostf_knobber_pad_host COMMAND ostf_knobber_tests
-    "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>/SUPER KNOBBER PAD.vst3")
+    "${CMAKE_BINARY_DIR}/PadCompatibilityFixtures/$<CONFIG>/SUPER KNOBBER PAD.vst3")
 add_test(NAME ostf_knobber_piano_host COMMAND ostf_knobber_tests
     "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>/SUPER KNOBBER PIANO.vst3")
 add_test(NAME ostf_knobber_guitar_host COMMAND ostf_knobber_tests

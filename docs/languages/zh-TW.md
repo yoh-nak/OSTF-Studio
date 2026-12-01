@@ -20,6 +20,6 @@ Windows x64 請選安裝程式；使用 Apple 晶片的 Mac 請選 DMG。兩個�
 
 公開 Alpha 3 版包含獨立應用程式與 58 個 VST3 外掛，比 Alpha 2 多了 17 個。
 
-[圖解手冊（英文）](../manual/en.md) · [58 個外掛程式圖鑑（英文）](../plugins/en.md)
+[圖解手冊（英文）](../manual/en.md) · [57 個外掛程式圖鑑（英文）](../plugins/en.md)
 
 免費下載。歡迎贊助樂器開發、測試與文件維護。 [Buy Me a Coffee](https://buymeacoffee.com/yohsukenak)

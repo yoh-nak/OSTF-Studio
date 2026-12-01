@@ -22,7 +22,7 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 ## 公開アルファ3の画面と操作
 
-図鑑には全58本のVST3を掲載しています。うち17本は公開アルファ2以降の追加です。**ファイル → デモ曲** で次の操作を試せます。
+図鑑には57機種を掲載しています。開発版ではLeadとPadをAsterismに統合しました。**ファイル → デモ曲** で次の操作を試せます。
 
 | デモ | 試せる操作 |
 | --- | --- |
@@ -37,7 +37,7 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 ## 開発版で試せること
 
-**Asterism** ではリードとパッドの計376音色を切り替えられます。波形をドラッグして音色を変え、FMの変調経路を図で確認できます。物理モデリング音源は **Physical Modeling Synth - Organ / Piano / Guitar** の3機種です。[Asterismのガイド](docs/plugins/super-knobber-lead.md) · [楽器別のガイド](docs/plugins/workstations.md#super-knobber-organ)
+**Asterism** ではリードとパッドの計376音色を切り替えられます。波形をドラッグして音色を変え、FMの変調経路を図で確認できます。物理モデリング音源は **PM Synth Organ / Piano / Guitar** の3機種です。[Asterismのガイド](docs/plugins/super-knobber-lead.md) · [楽器別のガイド](docs/plugins/workstations.md#super-knobber-organ)
 
 高品位エフェクト **Visual Reverb** では、残響が残る帯域と、原音を覆いそうな帯域をグラフで確認できます。2秒間の入力から設定の候補も得られます。標準の空間系は **Core Reverb** と **Core Delay** です。[Visual Reverbのガイド](docs/plugins/super-knobber-reverb.md)
 

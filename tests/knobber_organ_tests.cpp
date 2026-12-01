@@ -6,7 +6,7 @@ juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter();
 int main(int argc, char **argv) {
   juce::ScopedJuceInitialiser_GUI gui;
   std::unique_ptr<juce::AudioProcessor> organ(createPluginFilter());
-  if (organ->getName() != "Physical Modeling Synth - Organ" ||
+  if (organ->getName() != "PM Synth Organ" ||
       organ->getNumPrograms() != 242 ||
       organ->getProgramName(0) != "GM 017 Drawbar Organ" ||
       !organ->getProgramName(3).containsIgnoreCase("Church"))

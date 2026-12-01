@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/MidiGeneratorPattern.h"
+#include "StockEffects.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
 // A scan hint only. Insertion also queries the live component interface.
@@ -21,11 +22,38 @@ inline bool isStudioWorkstation(const juce::PluginDescription& plugin) {
     return plugin.pluginFormatName == "VST3" && plugin.name == "OSTF Studio" && plugin.manufacturerName == "OSTF Studio";
 }
 
+inline const juce::PluginDescription& retiredPadDescription() {
+    static const auto description = [] {
+        const ostfstudio::StockEffect oldPad{"SUPER KNOBBER PAD", "Skp1"};
+        juce::PluginDescription plugin;
+        plugin.name = oldPad.name;
+        plugin.manufacturerName = "OSTF Studio";
+        plugin.pluginFormatName = "VST3";
+        plugin.isInstrument = true;
+        plugin.uniqueId = oldPad.chainId().fromLastOccurrenceOf("|", false, false).getIntValue();
+        return plugin;
+    }();
+    return description;
+}
+
 inline bool matchesVst3Instrument(const juce::var& reference, const juce::PluginDescription& description) {
     if (reference["format"] != "vst3" || !description.isInstrument || description.pluginFormatName != "VST3") return false;
     const auto requestedName = reference["name"].toString();
-    if (description.name != requestedName && !(description.manufacturerName == "OSTF Studio"
-        && (requestedName == "OSTF " + description.name || description.name == "OSTF " + requestedName))) return false;
+    const auto matchesName = [&] {
+        if (description.name == requestedName) return true;
+        if (description.manufacturerName != "OSTF Studio") return false;
+        if (requestedName == "OSTF " + description.name || description.name == "OSTF " + requestedName) return true;
+        for (const auto& device : ostfstudio::stockInstruments) {
+            if (!device.label || description.name != device.label) continue;
+            if (requestedName == device.name || requestedName == device.originalDisplayName()) return true;
+            if (description.name.startsWith("PM Synth ")) {
+                const auto instrument = description.name.substring(9);
+                return requestedName == "Physical Modeling Synth - " + instrument || requestedName == "PM " + instrument;
+            }
+        }
+        return false;
+    };
+    if (!matchesName()) return false;
     const auto vendor = reference["vendor"].toString();
     if (vendor.isNotEmpty() && description.manufacturerName != vendor) return false;
     const auto id = reference["pluginId"].toString();
@@ -37,4 +65,10 @@ inline bool matchesVst3Instrument(const juce::var& reference, const juce::Plugin
     for (int i = 0; i < 32; i += 8)
         hash = hash * 31u + static_cast<std::uint32_t>(id.substring(i, i + 8).getHexValue32());
     return hash == static_cast<std::uint32_t>(description.uniqueId);
+}
+
+inline bool isRetiredPadAssignment(const juce::var& reference) {
+    auto description = retiredPadDescription();
+    if (reference["name"] == "Legacy Pad") description.name = "Legacy Pad";
+    return matchesVst3Instrument(reference, description);
 }

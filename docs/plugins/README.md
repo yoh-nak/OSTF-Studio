@@ -2,19 +2,19 @@
 
 [English](en.md) · [Studio操作マニュアル](../manual/README.md)
 
-公開アルファ3に同梱する58本のVST3を用途別に紹介します。「公開アルファ3で追加」はアルファ2以降に加わった17本の目印です。各項目には実際の操作画面と、最初に試す操作があります。
+開発版の57機種を用途別に紹介します。LeadとPadの音色はAsterismに統合しました。各項目には実際の操作画面と、最初に試す操作があります。
 
 他のDAWを使う場合、音源はインストゥルメントトラックに、リバーブやチューナーは音声を通すFXスロットに挿します。Studioの音符やテイクを編集するときは、DAWに **OSTF Studio (VST3)** を読み込み、その中でツールを開きます。 [他のDAWでの起動手順](../manual/README.md#studio-vst3)
 
 新しいツールを試すなら、フレーズの強弱は [Velocity Range](workstations.md#ostf-velocity-range)、和音の分散は [Arpeggiator](workstations.md#ostf-arpeggiator)、拍の配置は [Rhythm Generator](workstations.md#ostf-rhythm-generator) から始められます。各機種の「公開アルファ3で追加」が追加機種の目印です。
 
-自分のドラム音源で練習するには [Practice Drummer](workstations.md#ostf-practice-drummer)、既存のフレーズを別の音域で試すには [Transpose](workstations.md#ostf-transpose) を開きます。CC11でワウを演奏できるギター音源は [Physical Modeling Synth - Guitar](workstations.md#physical-modeling-synth---guitar) です。
+自分のドラム音源で練習するには [Practice Drummer](workstations.md#ostf-practice-drummer)、既存のフレーズを別の音域で試すには [Transpose](workstations.md#ostf-transpose) を開きます。CC11でワウを演奏できるギター音源は [PM Synth Guitar](workstations.md#pm-synth-guitar) です。
 
-## [作曲ツールと音源 (26)](workstations.md)
+## [作曲ツールと音源 (25)](workstations.md)
 
 [<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.md)
 
-[OSTF Studio](workstations.md#ostf-studio) · [OSTF Scale Editor](workstations.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.md#ostf-note-split) · [OSTF Motif Expander](workstations.md#ostf-motif-expander) · [GM Sound Module](workstations.md#gm-sound-module) · [OSTF Formant Singer](workstations.md#ostf-formant-singer) · [FM Synth](workstations.md#fm-synth) · [Analog Synth](workstations.md#analog-synth) · [Wavetable Synth](workstations.md#wavetable-synth) · [Drum Machine](workstations.md#drum-machine) · [Instrument Rack](workstations.md#instrument-rack) · [Asterism](workstations.md#asterism) · [Legacy Pad](workstations.md#legacy-pad) · [Physical Modeling Synth - Piano](workstations.md#physical-modeling-synth---piano) · [OSTF Chord Trigger](workstations.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.md#ostf-practice-drummer) · [OSTF Transpose](workstations.md#ostf-transpose) · [OSTF Quantize](workstations.md#ostf-quantize) · [OSTF Arpeggiator](workstations.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.md#ostf-velocity-range) · [OSTF Legato](workstations.md#ostf-legato) · [Physical Modeling Synth - Organ](workstations.md#physical-modeling-synth---organ) · [Physical Modeling Synth - Guitar](workstations.md#physical-modeling-synth---guitar)
+[OSTF Studio](workstations.md#ostf-studio) · [OSTF Scale Editor](workstations.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.md#ostf-note-split) · [OSTF Motif Expander](workstations.md#ostf-motif-expander) · [GM Sound Module](workstations.md#gm-sound-module) · [OSTF Formant Singer](workstations.md#ostf-formant-singer) · [FM Synth](workstations.md#fm-synth) · [AN Synth](workstations.md#an-synth) · [WT Synth](workstations.md#wt-synth) · [Drum Machine](workstations.md#drum-machine) · [Instrument Rack](workstations.md#instrument-rack) · [Asterism](workstations.md#asterism) · [PM Synth Piano](workstations.md#pm-synth-piano) · [OSTF Chord Trigger](workstations.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.md#ostf-practice-drummer) · [OSTF Transpose](workstations.md#ostf-transpose) · [OSTF Quantize](workstations.md#ostf-quantize) · [OSTF Arpeggiator](workstations.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.md#ostf-velocity-range) · [OSTF Legato](workstations.md#ostf-legato) · [PM Synth Organ](workstations.md#pm-synth-organ) · [PM Synth Guitar](workstations.md#pm-synth-guitar)
 
 ## [EQ・フィルター・ダイナミクス (16)](eq-dynamics.md)
 

@@ -20,6 +20,6 @@ Apri File → Demo songs → Copper Mile. Premi le cuffie su una take di chitarr
 
 La terza alfa comprende l’applicazione e 58 plug-in VST3, 17 in più rispetto alla seconda.
 
-[Manuale illustrato (inglese)](../manual/en.md) · [Guida ai 58 plug-in (inglese)](../plugins/en.md)
+[Manuale illustrato (inglese)](../manual/en.md) · [Guida ai 57 plug-in (inglese)](../plugins/en.md)
 
 Studio è gratuito. Puoi contribuire allo sviluppo degli strumenti, ai test e alla documentazione. [Buy Me a Coffee](https://buymeacoffee.com/yohsukenak)

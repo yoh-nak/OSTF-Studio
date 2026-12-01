@@ -1,5 +1,6 @@
 #pragma once
 #include "Lead.h"
+#include "../../RackSurface.h"
 
 namespace knobber {
 class InstrumentDisplay final : public juce::Component, private juce::Timer {
@@ -29,30 +30,55 @@ class InstrumentDisplay final : public juce::Component, private juce::Timer {
         const double pw = frame.sounding ? frame.pulseWidth[index] : synth.state.getRawParameterValue(id+"_pw")->load()*.01;
         const juce::Colour colours[]{mint,amber,violet};
         const auto ink = colours[index];
-        caption(g,r.removeFromTop(18),"OSC "+juce::String(index+1)+"   "+juce::String(int(wave*100))+"%",ink);
+        ostfstudio::rack::glass(g,oscillatorArea(index),ink);
+        r.reduce(5,3);
+        auto header=r.removeFromTop(20);
+        caption(g,header,"OSC  "+juce::String(index+1),ink);
+        g.setFont(juce::FontOptions(11.f));
+        g.drawText(juce::String(juce::roundToInt(wave*100))+"%",header,juce::Justification::centredRight);
+        const float gain=synth.state.getParameter(id+"_lvl")->getValue();
+        auto rail=r.removeFromBottom(4);
+        g.setColour(ink.withAlpha(.13f)); g.fillRect(rail);
+        g.setColour(ink.withAlpha(.82f)); g.fillRect(rail.withWidth(rail.getWidth()*gain));
         r.reduce(2,5);
-        g.setColour(ink.withAlpha(.13f));
-        for (int i=0;i<5;++i) g.drawVerticalLine(int(r.getX()+r.getWidth()*i/4),r.getY(),r.getBottom());
-        g.drawHorizontalLine(int(r.getCentreY()),r.getX(),r.getRight());
-        juce::Path line;
-        for (int i=0;i<=160;++i) {
-            const double phase = std::fmod(i/161. + (frame.sounding ? frame.phase[index] : 0.),1.);
-            const double signal = vosc(phase,frame.sounding ? frame.phaseStep[index] : .001,wave,pw);
-            const float x=r.getX()+r.getWidth()*i/160, y=r.getCentreY()-float(signal)*r.getHeight()*.44f;
-            if (i==0) line.startNewSubPath(x,y); else line.lineTo(x,y);
+        for (int i=0; i<=8; ++i) {
+            g.setColour(ink.withAlpha(i%2 ? .055f : .15f));
+            g.drawVerticalLine(int(r.getX()+r.getWidth()*i/8),r.getY(),r.getBottom());
         }
-        g.setColour(ink);
-        g.strokePath(line,juce::PathStrokeType(1.8f));
-        if (frame.sounding) {
-            const double phase = frame.phase[index];
-            const float y = r.getCentreY()-float(vosc(phase,frame.phaseStep[index],wave,pw))*r.getHeight()*.44f;
-            g.fillEllipse(r.getX()-2,y-3,6,6);
+        g.setColour(ink.withAlpha(.11f));
+        for (int i=1; i<4; ++i) g.drawHorizontalLine(int(r.getY()+r.getHeight()*i/4),r.getX(),r.getRight());
+
+        // The rear slices show nearby settings of the same oscillator. The front slice
+        // uses the exact current morph, pulse width and voice phase used for playback.
+        constexpr int layers=7, points=144;
+        const double start=frame.sounding ? frame.phase[index] : 0.;
+        const double step=frame.sounding ? frame.phaseStep[index] : .001;
+        const float depthX=r.getWidth()*.14f, depthY=r.getHeight()*.26f;
+        const float frontY=r.getCentreY()+depthY*.46f, amplitude=r.getHeight()*.32f;
+        for (int layer=layers-1; layer>=0; --layer) {
+            const float z=float(layer)/(layers-1);
+            const double shape=std::lerp(wave,wave<.5 ? 1. : 0.,double(z)*.52);
+            juce::Path line;
+            for (int i=0; i<=points; ++i) {
+                const double phase=std::fmod(start+double(i)/points,1.);
+                const float x=r.getX()+depthX*z+(r.getWidth()-depthX)*i/points;
+                const float y=frontY-depthY*z-amplitude*float(vosc(phase,step,shape,pw));
+                if (i==0) line.startNewSubPath(x,y); else line.lineTo(x,y);
+            }
+            if (layer) {
+                g.setColour(ink.withAlpha(.085f+.22f*(1.f-z)));
+                g.strokePath(line,juce::PathStrokeType(1.f));
+            } else {
+                ostfstudio::rack::phosphor(g,line,ink);
+            }
         }
     }
     void routing(juce::Graphics& g, Rect r) {
         const float depth=synth.state.getRawParameterValue("fm_index")->load();
         const float fb=synth.state.getRawParameterValue("fm_feedback")->load();
-        caption(g,r.removeFromTop(17),"FM   /   Index "+juce::String(depth,1)+"     OP6 feedback "+juce::String(int(fb))+"%",amber);
+        ostfstudio::rack::glass(g,r,amber);
+        r.reduce(10,6);
+        caption(g,r.removeFromTop(21),"FM   /   Index "+juce::String(depth,1)+"     OP6 feedback "+juce::String(int(fb))+"%",amber);
         struct Node { float x,y; const char* text; };
         constexpr Node nodes[]{{.08f,.48f,"6"},{.32f,.23f,"5"},{.57f,.12f,"4"},{.52f,.87f,"3"},
                                {.85f,.12f,"Body 1"},{.85f,.87f,"Body 2"},{.85f,.37f,"Tine 1 / Bell 2"},{.85f,.62f,"Tine 2 / Bell 1"}};
@@ -61,7 +87,7 @@ class InstrumentDisplay final : public juce::Component, private juce::Timer {
         for (auto edge : {std::pair{0,1},{1,2},{0,3},{2,4},{3,5},{1,6},{0,7}}) {
             auto a=pos(edge.first), b=pos(edge.second);
             juce::Line<float> wire(a,b);
-            g.drawLine(wire,1.f);
+            g.drawLine(wire,1.5f);
             g.drawArrow({wire.getPointAlongLineProportionally(.48f),wire.getPointAlongLineProportionally(.6f)},1,5,4);
         }
         const auto feedback=pos(0);
@@ -74,6 +100,7 @@ class InstrumentDisplay final : public juce::Component, private juce::Timer {
         for (int i=0;i<8;++i) {
             auto box=Rect(i<4 ? 21.f : r.getWidth()*.29f,16.f).withCentre(pos(i));
             g.setColour(juce::Colour(0xff28343e));g.fillRoundedRectangle(box,4);
+            g.setColour((i<4 ? amber : mint).withAlpha(.42f));g.drawRoundedRectangle(box,4,1.f);
             g.setColour(i<4 ? amber : mint);g.setFont(juce::FontOptions(11.f));
             g.drawText(nodes[i].text,box,juce::Justification::centred);
         }
@@ -114,7 +141,7 @@ public:
         const auto frame=synth.readDisplay();
 #if OSTF_ASTERISM
         for (int i=0;i<3;++i) oscillator(g,i,frame);
-        r.removeFromLeft(getWidth()*.61f); routing(g,r.reduced(6,5));
+        r.removeFromLeft(getWidth()*.61f); routing(g,r.reduced(5,4));
 #elif OSTF_KNOBBER_ORGAN
         r.reduce(14,6);caption(g,r.removeFromTop(19),"TONEWHEEL   /   Harmonic registration",amber);
         constexpr const char* ids[]{"draw16","draw53","draw8","draw4","draw223","draw2","draw135","draw113","draw1"};

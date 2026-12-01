@@ -7,6 +7,7 @@
   {
     "type": "Analog",
     "name": "OSTF Analog Synth",
+    "displayName": "AN Synth",
     "code": "Oan1"
   },
   {
@@ -17,6 +18,7 @@
   {
     "type": "Wavetable",
     "name": "OSTF Wavetable Synth",
+    "displayName": "WT Synth",
     "code": "Owt1"
   },
   {"type":"Singer","name":"OSTF Formant Singer","code":"Osg1"},
@@ -35,8 +37,7 @@
   {"type":"GuitarVoicer","name":"OSTF Guitar Voicer","code":"Ogv1","installerGroup":"composition","requiresStudio":true},
   {"type":"InstrumentRack","name":"OSTF Instrument Rack","code":"Oir1"},
   {"type":"SuperKnobberLead","displayName":"Asterism","name":"SUPER KNOBBER LEAD","code":"Skl1"},
-  {"type":"SuperKnobberPad","displayName":"Legacy Pad","name":"SUPER KNOBBER PAD","code":"Skp1"},
-  {"type":"SuperKnobberPiano","displayName":"Physical Modeling Synth - Piano","name":"SUPER KNOBBER PIANO","code":"Skn1"},
-  {"type":"SuperKnobberOrgan","displayName":"Physical Modeling Synth - Organ","name":"SUPER KNOBBER ORGAN","code":"Sko1"},
-  {"type":"SuperKnobberGuitar","displayName":"Physical Modeling Synth - Guitar","name":"SUPER KNOBBER GUITAR","code":"Skg1"}
+  {"type":"SuperKnobberPiano","displayName":"PM Synth Piano","name":"SUPER KNOBBER PIANO","code":"Skn1"},
+  {"type":"SuperKnobberOrgan","displayName":"PM Synth Organ","name":"SUPER KNOBBER ORGAN","code":"Sko1"},
+  {"type":"SuperKnobberGuitar","displayName":"PM Synth Guitar","name":"SUPER KNOBBER GUITAR","code":"Skg1"}
 ]

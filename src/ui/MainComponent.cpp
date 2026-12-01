@@ -2507,8 +2507,10 @@ void MainComponent::itemDropped(const SourceDetails& details) {
         if (i<trackControls_.size()) {
             auto& button=trackControls_[i]->tools;
             if (button.isShowing() && button.getLocalBounds().contains(button.getLocalPoint(this,details.localPosition))) {
-                if (const auto plugin=pluginBrowser_->find(id.substring(10));plugin && advertisesTrackTool(*plugin)) addTool(i,*plugin);
-                return;
+                if (const auto plugin = pluginBrowser_->find(id.substring(10)); plugin && advertisesTrackTool(*plugin)) {
+                    addTool(i, *plugin);
+                    return;
+                }
             }
         }
     }
@@ -3013,11 +3015,15 @@ void MainComponent::restoreLocalInstrument(std::size_t index, const juce::Array<
         loadTrackPlugin(index, *track.inactiveInstrument, true, track.inactiveInstrumentState);
         return;
     }
+    const bool migratingPad = isRetiredPadAssignment(track.instrumentAssignment);
     const auto* match = findInstrument(types, [&](const auto& description) {
+        if (migratingPad)
+            return description.name == "Asterism" && description.manufacturerName == "OSTF Studio"
+                && description.pluginFormatName == "VST3" && description.isInstrument;
         return matchesVst3Instrument(track.instrumentAssignment, description);
     });
     if (!match) track.plugin.setButtonText(track.instrumentAssignment["name"].toString() + TRANS(" (missing)"));
-    else loadTrackPlugin(index, *match, true, track.inactiveInstrumentState);
+    else loadTrackPlugin(index, *match, true, track.inactiveInstrumentState, migratingPad);
 }
 
 namespace {
@@ -6103,7 +6109,7 @@ void MainComponent::discoverTrackPlugin(std::size_t index) {
         });
 }
 
-void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescription& description, bool restoring, juce::MemoryBlock state) {
+void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescription& description, bool restoring, juce::MemoryBlock state, bool migratingPad) {
     auto& strip = *trackControls_[index];
     if (strip.loading) return;
     if (!restoring && advertisesTrackTool(description)) { addTool(index,description); return; }
@@ -6146,7 +6152,7 @@ void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescrip
     statusLabel_.setText(TRANS("Loading plug-in: ") + description.name, juce::dontSendNotification);
     auto self = juce::Component::SafePointer<MainComponent>(this);
     const auto generation = projectGeneration_;
-    auto installed = [self, index, generation, description, restoring, state = std::move(state)]
+    auto installed = [self, index, generation, description, restoring, migratingPad, state = std::move(state)]
         (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String& error) {
         if (self == nullptr || self->projectGeneration_ != generation) return;
         auto& target = *self->trackControls_[index];
@@ -6160,6 +6166,11 @@ void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescrip
         self->stopTransport();
         target.editor.reset();
         if (description.isInstrument) instance->disableNonMainBuses();
+        if (migratingPad) {
+            // Choose the first Pad preset when the original session has no device state.
+            if (state.isEmpty()) instance->setCurrentProgram(instance->getNumPrograms() / 2);
+            target.instrumentAssignment = instrumentReference(description);
+        }
         if (!state.isEmpty()) instance->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
         if (self->project_) self->connectScaleEditor(*instance);
         target.playableInstrument = PreviewTransport::supportsInstrument(*instance);
@@ -9708,7 +9719,12 @@ void MainComponent::resized() {
                 };
                 if (canArm) strip.arm.setBounds(switchBounds());
                 strip.cue.setBounds(switchBounds());
-                if (midi) strip.velocity.setBounds(row.removeFromLeft(trackHeaderWidth < 420 ? 22 : 32));
+                if (midi) {
+                    // Share the space after the switches with the instrument selector.
+                    const int available = row.getWidth() - (strip.size.compact() ? 63 : 115);
+                    const int width = juce::jlimit(22, 104, available * 9 / 20);
+                    strip.velocity.setBounds(row.removeFromLeft(width).reduced(1, 0));
+                }
             };
             const auto placeInputGain = [&](juce::Rectangle<int> gain) {
                 const auto textBox=gain.getWidth()>=85 ? juce::Slider::TextBoxRight : juce::Slider::NoTextBox;

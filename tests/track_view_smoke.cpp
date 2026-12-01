@@ -438,7 +438,14 @@ private:
                 || strip.meter.getWidth()<140 || strip.meter.getHeight()<22
                 || strip.meter.getBounds().intersects(strip.mix.getBounds())
                 || strip.overlay.getY()!=strip.tools.getY() || strip.mix.getY()!=strip.tools.getY()
-                || !strip.velocity.isVisible()) return 37;
+                || !strip.velocity.isVisible() || strip.velocity.getWidth() < (width>=487 ? 48 : 32)
+                || strip.velocity.getBounds().intersects(strip.plugin.getBounds())) {
+                std::cerr << "Track header at " << width << " px: velocity "
+                          << strip.velocity.getWidth() << " px, level meter "
+                          << strip.meter.getBounds().toString() << ", mixer "
+                          << strip.mix.getBounds().toString() << '\n';
+                return 37;
+            }
         }
         studio.preferredHeaderWidth_=previousWidth;
         studio.resized();
@@ -643,6 +650,7 @@ private:
             studio.verticalScroll_.setCurrentRangeStart(previousScroll + studio.trackGroupBounds(lead).getY()
                 - studio.rowOverlay_.getY() - studio.timelineRowHeight(),juce::sendNotificationSync);
             studio.resized();
+            studio.trackControls_[lead]->velocity.strike(project.pitchedNotes[lead].front().velocity.value_or(80));
             auto crop = studio.trackGroupBounds(lead).withWidth(studio.trackHeaderWidth + 380);
             crop = crop.getIntersection(studio.rowOverlay_.getBounds());
             juce::FileOutputStream stream{juce::File(headerImage)};
@@ -2630,6 +2638,19 @@ int checkLiveSession(const juce::File& fixture) {
 }
 
 int checkFlagshipBrowser() {
+    auto legacy = retiredPadDescription();
+    legacy.name = "Legacy Pad";
+    auto reference = juce::var(new juce::DynamicObject);
+    auto* fields = reference.getDynamicObject();
+    fields->setProperty("format", "vst3");
+    fields->setProperty("name", legacy.name);
+    fields->setProperty("vendor", legacy.manufacturerName);
+    fields->setProperty("namespace", "org.juce.vst3.uid");
+    fields->setProperty("pluginId", juce::String::toHexString(legacy.uniqueId));
+    if (!isRetiredPadAssignment(reference) || !pluginCatalog({legacy}, {}).isEmpty()) return 13;
+    ++legacy.uniqueId;
+    fields->setProperty("pluginId", juce::String::toHexString(legacy.uniqueId));
+    if (isRetiredPadAssignment(reference) || pluginCatalog({legacy}, {}).size() != 1) return 14;
     PluginBrowser browser;
     browser.setBounds(0, 0, 410, 900);
     juce::TreeView* tree = nullptr;
@@ -2638,12 +2659,13 @@ int checkFlagshipBrowser() {
         if (auto* view = dynamic_cast<juce::TreeView*>(child)) tree = view;
     if (!tree) return 1;
     auto* maker = dynamic_cast<juce::ComboBox*>(browser.findChildWithID("plugin-manufacturer"));
-    if (!maker) return 1;
+    auto* search = dynamic_cast<juce::TextEditor*>(browser.findChildWithID("plugin-search"));
+    if (!maker || !search) return 1;
     for (int i=0; i<maker->getNumItems(); ++i)
         if (maker->getItemText(i)=="OSTF Studio") { maker->setSelectedItemIndex(i,juce::sendNotificationSync); break; }
     juce::AudioPluginFormatManager formats;
     formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
-    for (const auto* filter : {"plugin-type-all", "plugin-type-instruments", "plugin-type-effects"}) {
+    for (const auto* filter : {"plugin-type-all", "plugin-type-instruments", "plugin-type-effects", "plugin-type-tools"}) {
         auto* button = dynamic_cast<juce::Button*>(browser.findChildWithID(filter));
         if (!button) return 2;
         button->setToggleState(true, juce::dontSendNotification);
@@ -2659,10 +2681,12 @@ int checkFlagshipBrowser() {
                 seen.add(type->name);
             }
         }
-        const bool instruments = juce::String(filter) != "plugin-type-effects";
-        const bool effects = juce::String(filter) != "plugin-type-instruments";
-        for (const auto* name : {"Asterism", "Physical Modeling Synth - Piano", "Physical Modeling Synth - Organ",
-                                 "Physical Modeling Synth - Guitar", "Visual Reverb"}) {
+        const bool tools = juce::String(filter) == "plugin-type-tools";
+        const bool instruments = !tools && juce::String(filter) != "plugin-type-effects";
+        const bool effects = !tools && juce::String(filter) != "plugin-type-instruments";
+        if (tools && !seen.contains("OSTF Note Split")) return 12;
+        for (const auto* name : {"AN Synth", "WT Synth", "Asterism", "PM Synth Piano", "PM Synth Organ",
+                                 "PM Synth Guitar", "Visual Reverb"}) {
             const bool effect = juce::String(name) == "Visual Reverb";
             if (std::count(seen.begin(), seen.end(), juce::String(name)) != int(effect ? effects : instruments)) {
                 std::cerr << "Browser filter " << filter << " missing or duplicate: " << name << '\n';
@@ -2675,21 +2699,44 @@ int checkFlagshipBrowser() {
                 });
                 juce::String error;
                 if (it==types.end() || !formats.createPluginInstance(*it, 44100, 256, error)) return 5;
+                for (const auto& device : ostfstudio::stockInstruments) {
+                    if (!device.label || it->name != device.label) continue;
+                    juce::StringArray legacyNames{device.name, device.originalDisplayName()};
+                    if (it->name.startsWith("PM Synth ")) {
+                        const auto instrument = it->name.substring(9);
+                        legacyNames.add("Physical Modeling Synth - " + instrument);
+                        legacyNames.add("PM " + instrument);
+                    }
+                    for (const auto& legacyName : legacyNames) {
+                        auto legacy = *it;
+                        legacy.name = legacyName;
+                        const auto found = browser.find(legacy.createIdentifierString());
+                        if (!found || !sameVst3Class(*found, *it)) return 9;
+                        auto reference = juce::var(new juce::DynamicObject);
+                        auto* fields = reference.getDynamicObject();
+                        fields->setProperty("format", "vst3");
+                        fields->setProperty("name", legacyName);
+                        fields->setProperty("vendor", it->manufacturerName);
+                        fields->setProperty("namespace", "org.juce.vst3.uid");
+                        fields->setProperty("pluginId", juce::String::toHexString(it->uniqueId));
+                        if (!matchesVst3Instrument(reference, *it)) return 10;
+                        fields->setProperty("pluginId", juce::String::toHexString(it->uniqueId ^ 1));
+                        if (matchesVst3Instrument(reference, *it)) return 11;
+                    }
+                }
                 const auto local = developmentDeviceDirectory(studioBundleDirectory(
                     juce::File::getSpecialLocation(juce::File::currentExecutableFile)));
                 if (local.isDirectory() && juce::File(it->fileOrIdentifier).getParentDirectory()!=local) return 8;
             }
         }
-        const auto capture=juce::SystemStats::getEnvironmentVariable(instruments ? "OSTF_INSTRUMENT_BROWSER_PNG"
+        const auto capture=juce::SystemStats::getEnvironmentVariable(tools ? "OSTF_TOOLS_BROWSER_PNG" : instruments ? "OSTF_INSTRUMENT_BROWSER_PNG"
                                                                                 : "OSTF_REVERB_BROWSER_PNG",{});
         if ((!instruments || !effects) && capture.isNotEmpty()) {
-            if (!instruments) {
-                auto* search = dynamic_cast<juce::TextEditor*>(browser.findChildWithID("plugin-search"));
-                if (!search) return 7;
+            if (!instruments && !tools) {
                 search->setText("Visual Reverb",false);
                 search->onTextChange();
             }
-            const auto crop = browser.getLocalBounds().withHeight(instruments ? 450 : 245);
+            const auto crop = browser.getLocalBounds().withHeight(instruments || tools ? 450 : 245);
             juce::Image image(juce::Image::RGB,crop.getWidth(),crop.getHeight(),true);
             {
                 juce::Graphics graphics(image);
@@ -2699,6 +2746,8 @@ int checkFlagshipBrowser() {
             juce::FileOutputStream out{juce::File(capture)};
             if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
                 || !juce::PNGImageFormat().writeImageToStream(image,out)) return 7;
+            search->setText({}, false);
+            search->onTextChange();
         }
         for (const auto& name : seen)
             if (name=="Legacy Pad" || name.startsWith("SUPER KNOBBER ")) return 6;

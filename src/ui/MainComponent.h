@@ -330,7 +330,7 @@ private:
     friend int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance>, std::unique_ptr<juce::AudioPluginInstance>);
     void scanTrackPlugin(std::size_t index);
     void discoverTrackPlugin(std::size_t index);
-    void loadTrackPlugin(std::size_t index, const juce::PluginDescription& description, bool restoring = false, juce::MemoryBlock state = {});
+    void loadTrackPlugin(std::size_t index, const juce::PluginDescription& description, bool restoring = false, juce::MemoryBlock state = {}, bool migratingPad = false);
     void openTrackPluginEditor(std::size_t index);
     void useTrackSinger(size_t index, bool automatic);
     void beginReading(juce::String id);
