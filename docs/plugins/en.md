@@ -4,7 +4,7 @@
 
 [See the development build · DAW / OSTF Tools / plug-ins](../manual/development-preview.en.md)
 
-Public Alpha 3 includes all 58 VST3s shown here. The 17 devices introduced since Alpha 2 are marked in the guide. Each entry shows the editor and a first control to try.
+This catalogue shows 57 devices. The development build combines the Lead and Pad banks in Asterism. The published Alpha 3 still contains its original 58 VST3s.
 
 In another DAW, load an instrument on an instrument track or put a reverb or tuner in an audio effect slot. To edit a Studio project’s notes and takes, load **OSTF Studio (VST3)** in your DAW and open its tools inside the workstation. [Set up Studio in another DAW](../manual/en.md#studio-vst3)
 
@@ -12,11 +12,11 @@ To try the new MIDI tools, start with [Velocity Range](workstations.en.md#ostf-v
 
 To rehearse a part with your own drum sound, use [Practice Drummer](workstations.en.md#ostf-practice-drummer). To move an existing phrase into another register, use [Transpose](workstations.en.md#ostf-transpose). For a playable electric guitar sound with CC11 wah, load [SUPER KNOBBER GUITAR](workstations.en.md#super-knobber-guitar) as the instrument.
 
-## [Composition and instruments (26)](workstations.en.md)
+## [Composition and instruments (25)](workstations.en.md)
 
 [<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.en.md)
 
-[OSTF Studio](workstations.en.md#ostf-studio) · [OSTF Scale Editor](workstations.en.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.en.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.en.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.en.md#ostf-note-split) · [OSTF Motif Expander](workstations.en.md#ostf-motif-expander) · [GM Sound Module](workstations.en.md#gm-sound-module) · [OSTF Formant Singer](workstations.en.md#ostf-formant-singer) · [FM Synth](workstations.en.md#fm-synth) · [Analog Synth](workstations.en.md#analog-synth) · [Wavetable Synth](workstations.en.md#wavetable-synth) · [Drum Machine](workstations.en.md#drum-machine) · [Instrument Rack](workstations.en.md#instrument-rack) · [SUPER KNOBBER LEAD](workstations.en.md#super-knobber-lead) · [SUPER KNOBBER PAD](workstations.en.md#super-knobber-pad) · [SUPER KNOBBER PIANO](workstations.en.md#super-knobber-piano) · [OSTF Chord Trigger](workstations.en.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.en.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.en.md#ostf-practice-drummer) · [OSTF Transpose](workstations.en.md#ostf-transpose) · [OSTF Quantize](workstations.en.md#ostf-quantize) · [OSTF Arpeggiator](workstations.en.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.en.md#ostf-velocity-range) · [OSTF Legato](workstations.en.md#ostf-legato) · [SUPER KNOBBER ORGAN](workstations.en.md#super-knobber-organ) · [SUPER KNOBBER GUITAR](workstations.en.md#super-knobber-guitar)
+[OSTF Studio](workstations.en.md#ostf-studio) · [OSTF Scale Editor](workstations.en.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.en.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.en.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.en.md#ostf-note-split) · [OSTF Motif Expander](workstations.en.md#ostf-motif-expander) · [GM Sound Module](workstations.en.md#gm-sound-module) · [OSTF Formant Singer](workstations.en.md#ostf-formant-singer) · [FM Synth](workstations.en.md#fm-synth) · [Analog Synth](workstations.en.md#analog-synth) · [Wavetable Synth](workstations.en.md#wavetable-synth) · [Drum Machine](workstations.en.md#drum-machine) · [Instrument Rack](workstations.en.md#instrument-rack) · [Asterism](workstations.en.md#asterism) · [SUPER KNOBBER PIANO](workstations.en.md#super-knobber-piano) · [OSTF Chord Trigger](workstations.en.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.en.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.en.md#ostf-practice-drummer) · [OSTF Transpose](workstations.en.md#ostf-transpose) · [OSTF Quantize](workstations.en.md#ostf-quantize) · [OSTF Arpeggiator](workstations.en.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.en.md#ostf-velocity-range) · [OSTF Legato](workstations.en.md#ostf-legato) · [SUPER KNOBBER ORGAN](workstations.en.md#super-knobber-organ) · [SUPER KNOBBER GUITAR](workstations.en.md#super-knobber-guitar)
 
 ## [EQ, filtering and dynamics (16)](eq-dynamics.en.md)
 

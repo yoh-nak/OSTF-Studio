@@ -4,7 +4,7 @@
 
 [画面で見る開発版 · DAW / OSTF Tools / プラグイン](../manual/development-preview.ja.md)
 
-公開アルファ3に同梱する58本のVST3を用途別に紹介します。「公開アルファ3で追加」はアルファ2以降に加わった17本の目印です。各項目には実際の操作画面と、最初に試す操作があります。
+図鑑では57機種を紹介します。開発版ではLeadとPadの音色をAsterismに統合しました。配布済みの公開アルファ3には、当時の58本のVST3が含まれます。
 
 他のDAWを使う場合、音源はインストゥルメントトラックに、リバーブやチューナーは音声を通すFXスロットに挿します。Studioの音符やテイクを編集するときは、DAWに **OSTF Studio (VST3)** を読み込み、その中でツールを開きます。 [他のDAWでの起動手順](../manual/README.md#studio-vst3)
 
@@ -12,11 +12,11 @@
 
 自分のドラム音源で練習するには [Practice Drummer](workstations.md#ostf-practice-drummer)、既存のフレーズを別の音域で試すには [Transpose](workstations.md#ostf-transpose) を開きます。CC11でワウを演奏できるギター音源は [SUPER KNOBBER GUITAR](workstations.md#super-knobber-guitar) です。
 
-## [作曲ツールと音源 (26)](workstations.md)
+## [作曲ツールと音源 (25)](workstations.md)
 
 [<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.md)
 
-[OSTF Studio](workstations.md#ostf-studio) · [OSTF Scale Editor](workstations.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.md#ostf-note-split) · [OSTF Motif Expander](workstations.md#ostf-motif-expander) · [GM Sound Module](workstations.md#gm-sound-module) · [OSTF Formant Singer](workstations.md#ostf-formant-singer) · [FM Synth](workstations.md#fm-synth) · [Analog Synth](workstations.md#analog-synth) · [Wavetable Synth](workstations.md#wavetable-synth) · [Drum Machine](workstations.md#drum-machine) · [Instrument Rack](workstations.md#instrument-rack) · [SUPER KNOBBER LEAD](workstations.md#super-knobber-lead) · [SUPER KNOBBER PAD](workstations.md#super-knobber-pad) · [SUPER KNOBBER PIANO](workstations.md#super-knobber-piano) · [OSTF Chord Trigger](workstations.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.md#ostf-practice-drummer) · [OSTF Transpose](workstations.md#ostf-transpose) · [OSTF Quantize](workstations.md#ostf-quantize) · [OSTF Arpeggiator](workstations.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.md#ostf-velocity-range) · [OSTF Legato](workstations.md#ostf-legato) · [SUPER KNOBBER ORGAN](workstations.md#super-knobber-organ) · [SUPER KNOBBER GUITAR](workstations.md#super-knobber-guitar)
+[OSTF Studio](workstations.md#ostf-studio) · [OSTF Scale Editor](workstations.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.md#ostf-note-split) · [OSTF Motif Expander](workstations.md#ostf-motif-expander) · [GM Sound Module](workstations.md#gm-sound-module) · [OSTF Formant Singer](workstations.md#ostf-formant-singer) · [FM Synth](workstations.md#fm-synth) · [Analog Synth](workstations.md#analog-synth) · [Wavetable Synth](workstations.md#wavetable-synth) · [Drum Machine](workstations.md#drum-machine) · [Instrument Rack](workstations.md#instrument-rack) · [Asterism](workstations.md#asterism) · [SUPER KNOBBER PIANO](workstations.md#super-knobber-piano) · [OSTF Chord Trigger](workstations.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.md#ostf-practice-drummer) · [OSTF Transpose](workstations.md#ostf-transpose) · [OSTF Quantize](workstations.md#ostf-quantize) · [OSTF Arpeggiator](workstations.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.md#ostf-velocity-range) · [OSTF Legato](workstations.md#ostf-legato) · [SUPER KNOBBER ORGAN](workstations.md#super-knobber-organ) · [SUPER KNOBBER GUITAR](workstations.md#super-knobber-guitar)
 
 ## [EQ・フィルター・ダイナミクス (16)](eq-dynamics.md)
 

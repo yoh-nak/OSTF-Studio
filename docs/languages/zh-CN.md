@@ -30,7 +30,7 @@ Windows x64 用户请选择安装程序，使用 Apple 芯片的 Mac 用户请�
 
 公开 Alpha 3 版包含 58 个 VST3 插件，比 Alpha 2 多 17 个。在 Copper Mile 中，可以跟着乐队伴奏对比两遍吉他演奏，并记下听感。
 
-[图文手册（英语）](../manual/en.md) · [全部 58 个插件的图鉴（英语）](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
+[图文手册（英语）](../manual/en.md) · [全部 57 个插件的图鉴（英语）](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
 
 ## 支持开发
 

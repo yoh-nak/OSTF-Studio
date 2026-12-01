@@ -24,6 +24,6 @@ Open File → Demo songs → Copper Mile. Klik op het koptelefoontje bij een git
 
 Publieke alfa 3 bevat de toepassing en 58 VST3-plug-ins, 17 meer dan alfa 2.
 
-[Geïllustreerde handleiding (Engels)](../manual/en.md) · [Gids voor alle 58 plug-ins (Engels)](../plugins/en.md)
+[Geïllustreerde handleiding (Engels)](../manual/en.md) · [Gids voor alle 57 plug-ins (Engels)](../plugins/en.md)
 
 Studio is gratis. Met een bijdrage steun je de ontwikkeling van instrumenten, het testen en de documentatie. [Buy Me a Coffee](https://buymeacoffee.com/yohsukenak)

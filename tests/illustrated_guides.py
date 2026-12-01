@@ -21,7 +21,12 @@ def anchors(text):
 
 
 def verify():
-    devices = {p["name"] if p["code"] == "Osd1" else display_name(p) for p in catalog()}
+    release = catalog()
+    # The catalogue describes the unified development instrument. The published
+    # alpha and its installer still carry the two historical VST3 classes.
+    devices = {"Asterism" if p["code"] == "Skl1" else
+               p["name"] if p["code"] == "Osd1" else display_name(p)
+               for p in release if p["code"] != "Skp1"}
     # Both guides identify the devices introduced in this public alpha.
     inventories = []
     for suffix, index in ((".en.md", "en.md"), (".md", "README.md")):
@@ -41,7 +46,8 @@ def verify():
                 if body.lstrip().startswith(preview_label):
                     preview.add(name)
                 assert f"({page.name}#{slug})" in overview, (page, name)
-                assert f"](../images/plugins/{slug}.png)" in body, (page, name)
+                image_slug = "super-knobber-lead" if name == "Asterism" else slug
+                assert f"](../images/plugins/{image_slug}.png)" in body, (page, name)
         assert seen == devices, (index, seen ^ devices)
         inventories.append((seen, preview))
     assert inventories[0] == inventories[1], "The two guides disagree on devices or preview status"
@@ -64,8 +70,8 @@ def verify():
         assert links == assets, (home, "download links")
         if home.parent.name == "languages":
             entries, previews = inventories[0]
-            release_count = str(len(entries))
-            preview_count = str(len(previews))
+            release_count = str(len(release))
+            preview_count = str(len(previews) + any(p["code"] == "Skp1" for p in release))
             inventory_line = next((line for line in body.splitlines()
                                    if "VST3" in line and release_count in re.findall(r"\d+", line)), "")
             assert preview_count in re.findall(r"\d+", inventory_line), (home, "development additions")

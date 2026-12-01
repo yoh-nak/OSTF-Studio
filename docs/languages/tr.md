@@ -24,6 +24,6 @@ File → Demo songs → Copper Mile yolunu izleyin. Bir gitar kaydındaki kulakl
 
 Alfa 3, bağımsız uygulamayı ve 58 VST3 eklentisini içerir. Alfa 2’den bu yana 17 eklenti eklenmiştir.
 
-[Görsel kullanım kılavuzu (İngilizce)](../manual/en.md) · [58 eklentinin rehberi (İngilizce)](../plugins/en.md)
+[Görsel kullanım kılavuzu (İngilizce)](../manual/en.md) · [57 eklentinin rehberi (İngilizce)](../plugins/en.md)
 
 Studio ücretsizdir. Bağışlarınız enstrüman geliştirme, test ve belgeleme çalışmalarını destekler. [Buy Me a Coffee](https://buymeacoffee.com/yohsukenak)

@@ -32,7 +32,7 @@ Choose Setup for Windows x64 or the disk image for a Mac with Apple silicon. Bot
 
 ## Try Public Alpha 3
 
-The illustrated guides cover **58 VST3s**, including 17 introduced since Public Alpha 2. Open **File → Demo songs** to try these workflows.
+The illustrated guides cover **57 devices**, with Lead and Pad shown together under Asterism in the development build. Open **File → Demo songs** to try these workflows.
 
 | Demo | What to try |
 | --- | --- |
