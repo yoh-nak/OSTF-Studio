@@ -10,13 +10,13 @@
 
 新しいツールを試すなら、フレーズの強弱は [Velocity Range](workstations.md#ostf-velocity-range)、和音の分散は [Arpeggiator](workstations.md#ostf-arpeggiator)、拍の配置は [Rhythm Generator](workstations.md#ostf-rhythm-generator) から始められます。各機種の「公開アルファ3で追加」が追加機種の目印です。
 
-自分のドラム音源で練習するには [Practice Drummer](workstations.md#ostf-practice-drummer)、既存のフレーズを別の音域で試すには [Transpose](workstations.md#ostf-transpose) を開きます。CC11でワウを演奏できるギター音源は [SUPER KNOBBER GUITAR](workstations.md#super-knobber-guitar) です。
+自分のドラム音源で練習するには [Practice Drummer](workstations.md#ostf-practice-drummer)、既存のフレーズを別の音域で試すには [Transpose](workstations.md#ostf-transpose) を開きます。CC11でワウを演奏できるギター音源は [PM Synth Guitar](workstations.md#pm-synth-guitar) です。
 
 ## [作曲ツールと音源 (25)](workstations.md)
 
 [<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.md)
 
-[OSTF Studio](workstations.md#ostf-studio) · [OSTF Scale Editor](workstations.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.md#ostf-note-split) · [OSTF Motif Expander](workstations.md#ostf-motif-expander) · [GM Sound Module](workstations.md#gm-sound-module) · [OSTF Formant Singer](workstations.md#ostf-formant-singer) · [FM Synth](workstations.md#fm-synth) · [Analog Synth](workstations.md#analog-synth) · [Wavetable Synth](workstations.md#wavetable-synth) · [Drum Machine](workstations.md#drum-machine) · [Instrument Rack](workstations.md#instrument-rack) · [Asterism](workstations.md#asterism) · [SUPER KNOBBER PIANO](workstations.md#super-knobber-piano) · [OSTF Chord Trigger](workstations.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.md#ostf-practice-drummer) · [OSTF Transpose](workstations.md#ostf-transpose) · [OSTF Quantize](workstations.md#ostf-quantize) · [OSTF Arpeggiator](workstations.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.md#ostf-velocity-range) · [OSTF Legato](workstations.md#ostf-legato) · [SUPER KNOBBER ORGAN](workstations.md#super-knobber-organ) · [SUPER KNOBBER GUITAR](workstations.md#super-knobber-guitar)
+[OSTF Studio](workstations.md#ostf-studio) · [OSTF Scale Editor](workstations.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.md#ostf-note-split) · [OSTF Motif Expander](workstations.md#ostf-motif-expander) · [GM Sound Module](workstations.md#gm-sound-module) · [OSTF Formant Singer](workstations.md#ostf-formant-singer) · [FM Synth](workstations.md#fm-synth) · [AN Synth](workstations.md#an-synth) · [WT Synth](workstations.md#wt-synth) · [Drum Machine](workstations.md#drum-machine) · [Instrument Rack](workstations.md#instrument-rack) · [Asterism](workstations.md#asterism) · [PM Synth Piano](workstations.md#pm-synth-piano) · [OSTF Chord Trigger](workstations.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.md#ostf-practice-drummer) · [OSTF Transpose](workstations.md#ostf-transpose) · [OSTF Quantize](workstations.md#ostf-quantize) · [OSTF Arpeggiator](workstations.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.md#ostf-velocity-range) · [OSTF Legato](workstations.md#ostf-legato) · [PM Synth Organ](workstations.md#pm-synth-organ) · [PM Synth Guitar](workstations.md#pm-synth-guitar)
 
 ## [EQ・フィルター・ダイナミクス (16)](eq-dynamics.md)
 
@@ -26,9 +26,9 @@
 
 ## [空間・モジュレーション・ギター・ラック (13)](space-and-tone.md)
 
-[<img src="../images/plugins/super-knobber-reverb.png" alt="SUPER KNOBBER REVERB" width="360">](space-and-tone.md)
+[<img src="../images/plugins/super-knobber-reverb.png" alt="Visual Reverb" width="360">](space-and-tone.md)
 
-[Reverb](space-and-tone.md#reverb) · [Delay](space-and-tone.md#delay) · [Chorus](space-and-tone.md#chorus) · [Phaser](space-and-tone.md#phaser) · [Flanger](space-and-tone.md#flanger) · [Harmonizer](space-and-tone.md#harmonizer) · [Distortion](space-and-tone.md#distortion) · [Guitar Amp](space-and-tone.md#guitar-amp) · [Electric Guitar Rig](space-and-tone.md#electric-guitar-rig) · [Acoustic Guitar Rig](space-and-tone.md#acoustic-guitar-rig) · [Bass Rig](space-and-tone.md#bass-rig) · [Effect Rack](space-and-tone.md#effect-rack) · [SUPER KNOBBER REVERB](space-and-tone.md#super-knobber-reverb)
+[Core Reverb](space-and-tone.md#core-reverb) · [Core Delay](space-and-tone.md#core-delay) · [Chorus](space-and-tone.md#chorus) · [Phaser](space-and-tone.md#phaser) · [Flanger](space-and-tone.md#flanger) · [Harmonizer](space-and-tone.md#harmonizer) · [Distortion](space-and-tone.md#distortion) · [Guitar Amp](space-and-tone.md#guitar-amp) · [Electric Guitar Rig](space-and-tone.md#electric-guitar-rig) · [Acoustic Guitar Rig](space-and-tone.md#acoustic-guitar-rig) · [Bass Rig](space-and-tone.md#bass-rig) · [Effect Rack](space-and-tone.md#effect-rack) · [Visual Reverb](space-and-tone.md#visual-reverb)
 
 ## [解析・チューニング・素材の取り出し (3)](analysis.md)
 

@@ -22,11 +22,25 @@ def anchors(text):
 
 def verify():
     release = catalog()
-    # The catalogue describes the unified development instrument. The published
-    # alpha and its installer still carry the two historical VST3 classes.
-    devices = {"Asterism" if p["code"] == "Skl1" else
-               p["name"] if p["code"] == "Osd1" else display_name(p)
-               for p in release if p["code"] != "Skp1"}
+    # The development guides use current names and stable screenshot filenames.
+    # The published alpha still uses the original class and bundle names.
+    renamed = {
+        "Skl1": ("Asterism", "super-knobber-lead"),
+        "Skn1": ("PM Synth Piano", "super-knobber-piano"),
+        "Sko1": ("PM Synth Organ", "super-knobber-organ"),
+        "Skg1": ("PM Synth Guitar", "super-knobber-guitar"),
+        "Skr1": ("Visual Reverb", "super-knobber-reverb"),
+        "Oan1": ("AN Synth", "analog-synth"),
+        "Owt1": ("WT Synth", "wavetable-synth"),
+        "Of01": ("Core Reverb", "reverb"),
+        "Of18": ("Core Delay", "delay"),
+    }
+    devices = {
+        renamed[p["code"]][0] if p["code"] in renamed else
+        p["name"] if p["code"] == "Osd1" else display_name(p)
+        for p in release if p["code"] != "Skp1"
+    }
+    screenshot_slugs = dict(renamed.values())
     # Both guides identify the devices introduced in this public alpha.
     inventories = []
     for suffix, index in ((".en.md", "en.md"), (".md", "README.md")):
@@ -46,7 +60,7 @@ def verify():
                 if body.lstrip().startswith(preview_label):
                     preview.add(name)
                 assert f"({page.name}#{slug})" in overview, (page, name)
-                image_slug = "super-knobber-lead" if name == "Asterism" else slug
+                image_slug = screenshot_slugs.get(name, slug)
                 assert f"](../images/plugins/{image_slug}.png)" in body, (page, name)
         assert seen == devices, (index, seen ^ devices)
         inventories.append((seen, preview))

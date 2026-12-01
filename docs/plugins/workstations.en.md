@@ -6,7 +6,7 @@ The development build combines Lead and Pad in Asterism and lists the physical m
 
 Load the workstation or a playable instrument in your DAW’s instrument slot. To edit the notes of a Studio project in Public Alpha 3, open an OSTF Tool from a compatible track’s wrench inside Studio.
 
-[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [Analog Synth](#analog-synth) · [Wavetable Synth](#wavetable-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [Asterism](#asterism) · [SUPER KNOBBER PIANO](#super-knobber-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose) · [OSTF Quantize](#ostf-quantize) · [SUPER KNOBBER ORGAN](#super-knobber-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
+[OSTF Studio](#ostf-studio) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [GM Sound Module](#gm-sound-module) · [OSTF Formant Singer](#ostf-formant-singer) · [FM Synth](#fm-synth) · [AN Synth](#an-synth) · [WT Synth](#wt-synth) · [Drum Machine](#drum-machine) · [Instrument Rack](#instrument-rack) · [Asterism](#asterism) · [PM Synth Piano](#pm-synth-piano) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose) · [OSTF Quantize](#ostf-quantize) · [PM Synth Organ](#pm-synth-organ) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato)
 
 ## OSTF Studio
 
@@ -131,21 +131,25 @@ Hold the same note while changing the timbre, then repeat it higher to hear how 
 
 ![FM Synth — Glass Keys with overlaid modulation and carrier waveforms, a 2-to-1 ratio and a Tone knob](../images/plugins/fm-synth.png)
 
-## Analog Synth
+<a id="analog-synth"></a>
+
+## AN Synth
 
 Turn **Tone** while playing a bass line. The amber curve shows how the low-pass response at note onset shifts toward higher frequencies.
 
 Compare a held bass note and a short repeated note when choosing the envelope for a bass line.
 
-![Analog Synth — wood-sided panel with the amber Round Bass filter response](../images/plugins/analog-synth.png)
+![AN Synth — wood-sided panel with the amber Round Bass filter response](../images/plugins/analog-synth.png)
 
-## Wavetable Synth
+<a id="wavetable-synth"></a>
+
+## WT Synth
 
 Turn **Tone** to move the highlighted reference waveform through the table. Compare the movement of **Air Pad** with **Digital Stab**.
 
 Sustain a chord while moving through the table to hear which positions leave room for the lead.
 
-![Wavetable Synth — stacked Air Pad waveforms with the reference frame highlighted at 15%](../images/plugins/wavetable-synth.png)
+![WT Synth — stacked Air Pad waveforms with the reference frame highlighted at 15%](../images/plugins/wavetable-synth.png)
 
 ## Drum Machine
 
@@ -180,15 +184,19 @@ Test a sustained note and a two-note leap when choosing a preset. The leap makes
 
 [Signal path and controls](super-knobber-lead.en.md)
 
-## SUPER KNOBBER PIANO
+<a id="super-knobber-piano"></a>
+
+## PM Synth Piano
 
 **New in Public Alpha 3**
+
+The 88-key display follows the notes held by the three model voices.
 
 Choose **GM → GM 001 Acoustic Grand Piano**. Play a three-note chord, hold the sustain pedal and release the keys. **Damper**, **Sympathetic** and **Pedal Resonance** shape the tail. Compare **GM 005 Electric Piano 1** for a different attack. The instrument ports 119 programs across 38 banks from PIANO v1.5. It shares LEAD’s quality selector, MIDI CC learn and effects layout.
 
 Play the same chord softly and firmly before adjusting the tone for a verse or chorus.
 
-![SUPER KNOBBER PIANO showing hammer, strings, resonances and damper](../images/plugins/super-knobber-piano.png)
+![PM Synth Piano showing hammer, strings, resonances and damper](../images/plugins/super-knobber-piano.png)
 
 ## OSTF Chord Trigger
 
@@ -220,15 +228,19 @@ Start with the notes that should lock to the beat. Leave expressive pickups outs
 
 ![OSTF Quantize](../images/plugins/ostf-quantize.png)
 
-## SUPER KNOBBER ORGAN
+<a id="super-knobber-organ"></a>
+
+## PM Synth Organ
 
 **New in Public Alpha 3**
+
+The registration display follows the nine drawbars.
 
 Select **GM / Core → GM 017 Drawbar Organ**. Pull the 16-foot and 8-foot drawbars toward you to bring out the lower harmonics, then raise Rotary Mix and change Rotary Speed while holding a chord. Compare the rock, church and reed programs. The v1.0 factory bank contains 242 programs in 40 categories. The three-voice instrument shares LEAD’s effects, MIDI CC Learn and 2× quality switch.
 
 Compare the same registration on a held chord and a short offbeat stab.
 
-![SUPER KNOBBER ORGAN](../images/plugins/super-knobber-organ.png)
+![PM Synth Organ](../images/plugins/super-knobber-organ.png)
 
 ## OSTF Arpeggiator
 
@@ -258,15 +270,19 @@ Listen to the gap before the next phrase when setting the maximum interval to co
 
 ![OSTF Legato](../images/plugins/ostf-legato.png)
 
-## SUPER KNOBBER GUITAR
+<a id="super-knobber-guitar"></a>
+
+## PM Synth Guitar
 
 **New in Public Alpha 3**
+
+The neck shows possible positions on the first twelve frets in standard tuning. A pitch may appear on several strings.
 
 Choose a genre and preset, then play a riff. The bank contains 296 sounds across 37 genres. Use **Strings / Body** for pickup and string colour, **Pick / Articulation** for muting and slides, and **Amp / Cabinet** for the amp and microphone. Turn on **Manual wah** in **Pedalboard** to sweep the pedal with MIDI CC11.
 
 Compare the same short riff with the wah parked at two pedal positions before recording a CC11 sweep.
 
-![SUPER KNOBBER GUITAR](../images/plugins/super-knobber-guitar.png)
+![PM Synth Guitar](../images/plugins/super-knobber-guitar.png)
 
 ## OSTF Practice Drummer
 

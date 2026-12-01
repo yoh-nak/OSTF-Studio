@@ -6,7 +6,7 @@
 
 残響、反復、揺れ、歪みを加えます。ギター用の処理や、複数のエフェクトを重ねるラックもここにあります。
 
-[Reverb](#reverb) · [Delay](#delay) · [Chorus](#chorus) · [Phaser](#phaser) · [Flanger](#flanger) · [Harmonizer](#harmonizer) · [Distortion](#distortion) · [Guitar Amp](#guitar-amp) · [Electric Guitar Rig](#electric-guitar-rig) · [Acoustic Guitar Rig](#acoustic-guitar-rig) · [Bass Rig](#bass-rig) · [Effect Rack](#effect-rack) · [SUPER KNOBBER REVERB](#super-knobber-reverb)
+[Core Reverb](#core-reverb) · [Core Delay](#core-delay) · [Chorus](#chorus) · [Phaser](#phaser) · [Flanger](#flanger) · [Harmonizer](#harmonizer) · [Distortion](#distortion) · [Guitar Amp](#guitar-amp) · [Electric Guitar Rig](#electric-guitar-rig) · [Acoustic Guitar Rig](#acoustic-guitar-rig) · [Bass Rig](#bass-rig) · [Effect Rack](#effect-rack) · [Visual Reverb](#visual-reverb)
 
 公開アルファ3で追加のReverb、Delay、Chorus、Phaser、Flangerでは、フレーズを再生しながら **Wet %** フェーダーで原音と処理音のバランスを調整できます。左右のメーターはエフェクト出力のピークです。[トラックのFXチェーンを並べ替える](../manual/README.md#fx-rack)
 
@@ -14,13 +14,17 @@
 
 ギターの音作りでは短いリフをGuitar Ampで鳴らします。同じリフにChorus、Phaser、Flangerを順に試すと、揺れ方の違いを聴き取れます。
 
-## Reverb
+<a id="reverb"></a>
+
+## Core Reverb
 
 音に部屋の響きを加えます。リターンで使うときは **Wet %** を100にし、各トラックのセンドで残響量を調整します。**Room size %** で空間の大きさが変わります。
 
 ![Reverbの画面。部屋の大きさ、ダンピング、ウェット量](../images/plugins/reverb.png)
 
-## Delay
+<a id="delay"></a>
+
+## Core Delay
 
 一定の間隔で音を繰り返します。歌の語尾を伸ばすようなエコーにするには、**Delay ms** で間隔を、**Feedback %** で繰り返しの残り方を調整します。
 
@@ -86,7 +90,9 @@
 
 ![Effect Rackの画面。並列レイヤーの音量とインサートの操作欄](../images/plugins/effect-rack.png)
 
-## SUPER KNOBBER REVERB
+<a id="super-knobber-reverb"></a>
+
+## Visual Reverb
 
 空間のタイプ、入力素材、スタイルを選びます。Dry / Wet、Decay、Pre Delay、Output はどの詳細ページでも操作できます。リターンでは通常 Dry / Wet を100％にします。IN は入力、WET は実際にミックスに加わる残響、OUT は合成後の出力のピークです。
 
@@ -94,7 +100,7 @@
 
 尾を聴き比べるには、短い音を鳴らしてから入力を止め、アナライザーを **Wet RMS** とステレオ相関の表示に切り替えます。RMSは残響の平均レベル、相関は残響の左右の似かより具合です。5帯域のRT60は各帯域に設定した減衰時間の目安です。
 
-![SUPER KNOBBER REVERBの画面。入力と残響のスペクトル、ピークメーター、初期反射の設定](../images/plugins/super-knobber-reverb.png)
+![Visual Reverbの画面。入力と残響のスペクトル、ピークメーター、初期反射の設定](../images/plugins/super-knobber-reverb.png)
 
 [詳しい操作と入出力](super-knobber-reverb.md)
 

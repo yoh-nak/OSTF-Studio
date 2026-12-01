@@ -2,6 +2,8 @@
 
 ## Windows development preview
 
+The regular bilingual catalogue uses the current PM Synth, AN Synth, WT Synth, Visual Reverb and Core effect names and screenshots. Historical section anchors still lead to their current entries. The editor snapshot test captured AN Synth and WT Synth from the current instrument factory.
+
 The English and Japanese manuals link to the same 17 Windows x64 captures in `docs/images/development-preview`. The README and illustrated plug-in guide link to the preview. The published alpha inventory and its download links remain aligned with the release.
 
 Capture from a configured Studio build using the live-session, vocal-track and browser smoke commands. The reverb export and native instrument tests capture Asterism, the three PM Synth editors, Visual Reverb and the Core effects. The browser sample used Note Split and Scale Editor. The guide identifies the image as a sample of the installed devices. macOS and packaging are outside the screenshot validation.

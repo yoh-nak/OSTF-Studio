@@ -6,7 +6,7 @@ The development build adds the Visual Reverb analyzer rack and lists the standar
 
 Add space, echoes, movement or drive. This group also includes instrument-specific rigs and a rack for parallel effect chains.
 
-[Reverb](#reverb) · [Delay](#delay) · [Chorus](#chorus) · [Phaser](#phaser) · [Flanger](#flanger) · [Harmonizer](#harmonizer) · [Distortion](#distortion) · [Guitar Amp](#guitar-amp) · [Electric Guitar Rig](#electric-guitar-rig) · [Acoustic Guitar Rig](#acoustic-guitar-rig) · [Bass Rig](#bass-rig) · [Effect Rack](#effect-rack) · [SUPER KNOBBER REVERB](#super-knobber-reverb)
+[Core Reverb](#core-reverb) · [Core Delay](#core-delay) · [Chorus](#chorus) · [Phaser](#phaser) · [Flanger](#flanger) · [Harmonizer](#harmonizer) · [Distortion](#distortion) · [Guitar Amp](#guitar-amp) · [Electric Guitar Rig](#electric-guitar-rig) · [Acoustic Guitar Rig](#acoustic-guitar-rig) · [Bass Rig](#bass-rig) · [Effect Rack](#effect-rack) · [Visual Reverb](#visual-reverb)
 
 In the Windows development rack panels for Reverb, Delay, Chorus, Phaser and Flanger, play a phrase and move the **Wet %** fader to hear the blend. The two peak meters show the processed output. [Reorder the track’s FX chain](../manual/en.md#fx-rack)
 
@@ -14,13 +14,17 @@ To place a vocal in a room, start with a reverb return. To hear individual repea
 
 To shape a guitar tone, play a short riff through Guitar Amp. Try modulation on the same riff to compare the motion of Chorus, Phaser and Flanger.
 
-## Reverb
+<a id="reverb"></a>
+
+## Core Reverb
 
 Adds room reflections and a reverb tail. On a return, set **Wet %** to 100 and control the amount from the track send. Change **Room size %** to vary the space.
 
 ![Reverb showing room size, damping and wet level](../images/plugins/reverb.png)
 
-## Delay
+<a id="delay"></a>
+
+## Core Delay
 
 Repeats the signal as an echo. Set **Delay ms** for the space between repeats, then use **Feedback %** to control how long a phrase trails away.
 
@@ -86,7 +90,9 @@ Sends the same audio into parallel effect chains. Add a chain with **+ Effect la
 
 ![Effect Rack showing parallel layers with a level control and serial inserts](../images/plugins/effect-rack.png)
 
-## SUPER KNOBBER REVERB
+<a id="super-knobber-reverb"></a>
+
+## Visual Reverb
 
 Choose a space, source profile and style. Dry / Wet, Decay, Pre Delay and Output stay visible above the detail pages. On a return, use 100% wet. The IN, WET and OUT meters show the peaks of the input, the reverb contribution after mixing, and the combined output.
 
@@ -94,7 +100,7 @@ Use the analyzer to compare input with wet, hear and see the effect of input fil
 
 For a tail comparison, play a short hit and stop the input. Select the wet RMS and stereo correlation display. RMS follows the average wet level. Correlation shows how similar the left and right tails are. The five RT60 values are the decay targets for each band.
 
-![SUPER KNOBBER REVERB showing input and wet spectrum, peak meters and reflection controls](../images/plugins/super-knobber-reverb.png)
+![Visual Reverb showing input and wet spectrum, peak meters and reflection controls](../images/plugins/super-knobber-reverb.png)
 
 [Signal path and controls](super-knobber-reverb.en.md)
 
