@@ -1,6 +1,8 @@
 # OSTF Studio user manual
 
-[日本語](README.md) · [Illustrated plug-in guide](../plugins/en.md) · [Project home](../../README.md) · [Español](es.md) · [简体中文](zh-CN.md)
+[![English](../images/navigation/lang-en.svg)](en.md) [![日本語](../images/navigation/lang-ja.svg)](README.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
+
+[Illustrated plug-in guide](../plugins/en.md) · [Project home](../../README.md)
 
 [See the development build · DAW / OSTF Tools / plug-ins](development-preview.en.md)
 

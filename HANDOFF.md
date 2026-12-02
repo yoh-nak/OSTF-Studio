@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Shared documentation language buttons
+
+The public manual, ChatGPT guides, development preview and development notes use the same locale SVG buttons as the top page and plug-in guide. Each button links to the corresponding edition of the current topic. Topics with two editions expose English and Japanese. Historical repository translations offer the maintained four-language overview row. Fixed the ChatGPT guide buttons by matching each SVG viewBox to its 44 px canvas. This is a documentation change outside the OSTF SDK boundary.
+
 ## Repository overview buttons
 
 The seven documentation and feedback links on each of the four repository overview pages now use the existing 44 px SVG button style. Localized labels and link destinations are preserved. This documentation change has no SDK boundary. The guide check verifies button coverage and link targets.

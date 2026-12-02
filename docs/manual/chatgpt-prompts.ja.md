@@ -1,6 +1,8 @@
 # ChatGPTでOSTFを作るプロンプトガイド
 
-[初めてOSTFを作る方へ・画像ガイド](chatgpt-files.ja.md) · [English](chatgpt-prompts.en.md)
+[![English](../images/navigation/lang-en.svg)](chatgpt-prompts.en.md) [![日本語](../images/navigation/lang-ja.svg)](chatgpt-prompts.ja.md)
+
+[初めてOSTFを作る方へ・画像ガイド](chatgpt-files.ja.md)
 
 「3〜4小節の歌を覚えて、間奏でギターに弾かせたい」。OSTFには、歌の音符も、間奏の位置も、その場所で鳴るコードも入っています。下の例文をChatGPTに貼ると、どこを参照し、どのパートに何を書くかを指定できます。
 

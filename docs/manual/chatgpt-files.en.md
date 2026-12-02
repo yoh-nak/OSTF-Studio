@@ -1,6 +1,8 @@
 # Create OSTF with ChatGPT and turn it into MIDI or a printed score
 
-[日本語](chatgpt-files.ja.md) · [30 composition and arrangement prompts](chatgpt-prompts.en.md) · [Studio user manual](en.md) · [Español](chatgpt-files.es.md) · [简体中文](chatgpt-files.zh-CN.md)
+[![English](../images/navigation/lang-en.svg)](chatgpt-files.en.md) [![日本語](../images/navigation/lang-ja.svg)](chatgpt-files.ja.md) [![Español](../images/navigation/lang-es.svg)](chatgpt-files.es.md) [![简体中文](../images/navigation/lang-zh.svg)](chatgpt-files.zh-CN.md)
+
+[30 composition and arrangement prompts](chatgpt-prompts.en.md) · [Studio user manual](en.md)
 
 Ask for “four bars that feel like an evening walk,” and ChatGPT can write an OSTF score with chords, a melody and a bass line. OSTF began with this way of composing in conversation.
 

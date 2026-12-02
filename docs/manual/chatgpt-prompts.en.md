@@ -1,6 +1,8 @@
 # ChatGPT prompt guide for creating OSTF
 
-[Create your first OSTF score — illustrated guide](chatgpt-files.en.md) · [日本語](chatgpt-prompts.ja.md)
+[![English](../images/navigation/lang-en.svg)](chatgpt-prompts.en.md) [![日本語](../images/navigation/lang-ja.svg)](chatgpt-prompts.ja.md)
+
+[Create your first OSTF score — illustrated guide](chatgpt-files.en.md)
 
 “I want the guitar in the interlude to sound like the vocal in bars 3–4.” An OSTF score gives the chat the melody, the location of the interlude and the chords under both. These prompts name the source, the destination and a musical choice you can listen for.
 

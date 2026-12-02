@@ -1,6 +1,8 @@
 # OSTF Studio development build
 
-[日本語](development-preview.ja.md) · [User manual](en.md) · [All plug-ins](../plugins/en.md)
+[![English](../images/navigation/lang-en.svg)](development-preview.en.md) [![日本語](../images/navigation/lang-ja.svg)](development-preview.ja.md)
+
+[User manual](en.md) · [All plug-ins](../plugins/en.md)
 
 This Windows x64 development preview covers arrangement, recording, OSTF Tools, instruments and reverb. Use the user manual and plug-in catalogue for the published alpha.
 

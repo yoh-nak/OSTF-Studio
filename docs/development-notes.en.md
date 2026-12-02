@@ -1,5 +1,7 @@
 # Development and release notes
 
+[![English](images/navigation/lang-en.svg)](development-notes.en.md) [![日本語](images/navigation/lang-ja.svg)](development-notes.ja.md)
+
 [Back to the project overview](../README.md) · [CHANGELOG](../CHANGELOG.md)
 
 [Release notes and corresponding source](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) · [Public Alpha 2, including Intel Mac and Windows Portable](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.2) · [Changelog](../CHANGELOG.md)

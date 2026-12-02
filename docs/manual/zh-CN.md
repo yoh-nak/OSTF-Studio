@@ -1,6 +1,8 @@
 # OSTF Studio 入门
 
-[项目首页](../languages/zh-CN.md) · [English](en.md) · [日本語](README.md) · [Español](es.md)
+[![English](../images/navigation/lang-en.svg)](en.md) [![日本語](../images/navigation/lang-ja.svg)](README.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
+
+[项目首页](../languages/zh-CN.md)
 
 1. 从[项目首页](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3)下载 Studio。启动应用后，在 **Settings** 选择音频和 MIDI 设备。
 2. 选择 **File → Demo songs → Paper Lantern Replies**，点击 **Play**。**Live Session** 按段落显示不同演奏版本，**Piano Roll** 可查看音符。

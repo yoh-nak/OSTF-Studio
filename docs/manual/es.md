@@ -1,6 +1,8 @@
 # Primeros pasos con OSTF Studio
 
-[Inicio](../languages/es.md) · [English](en.md) · [日本語](README.md) · [简体中文](zh-CN.md)
+[![English](../images/navigation/lang-en.svg)](en.md) [![日本語](../images/navigation/lang-ja.svg)](README.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
+
+[Inicio](../languages/es.md)
 
 1. Descarga Studio desde la [página del proyecto](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3). Abre la aplicación y selecciona tus dispositivos de sonido y MIDI en **Settings**.
 2. Elige **File → Demo songs → Paper Lantern Replies** y pulsa **Play**. La vista **Live Session** muestra tomas por sección. Pulsa **Piano Roll** para ver las notas.

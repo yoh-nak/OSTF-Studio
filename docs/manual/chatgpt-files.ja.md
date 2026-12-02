@@ -1,6 +1,8 @@
 # ChatGPTでOSTFを作り、MIDIや楽譜にする
 
-[English](chatgpt-files.en.md) · [作曲・編曲プロンプト30例](chatgpt-prompts.ja.md) · [Studio操作マニュアル](README.md) · [Español](chatgpt-files.es.md) · [简体中文](chatgpt-files.zh-CN.md)
+[![English](../images/navigation/lang-en.svg)](chatgpt-files.en.md) [![日本語](../images/navigation/lang-ja.svg)](chatgpt-files.ja.md) [![Español](../images/navigation/lang-es.svg)](chatgpt-files.es.md) [![简体中文](../images/navigation/lang-zh.svg)](chatgpt-files.zh-CN.md)
+
+[作曲・編曲プロンプト30例](chatgpt-prompts.ja.md) · [Studio操作マニュアル](README.md)
 
 「夕暮れを歩くような4小節を」と言葉で頼むと、ChatGPTでコード進行と演奏を含むOSTFの楽譜を作れます。この対話による作曲がOSTFの原点です。
 

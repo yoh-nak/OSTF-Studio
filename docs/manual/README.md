@@ -1,6 +1,8 @@
 # OSTF Studio 操作マニュアル
 
-[English](en.md) · [プラグイン図鑑](../plugins/README.md) · [リポジトリのトップ](../../README.ja.md) · [Español](es.md) · [简体中文](zh-CN.md)
+[![English](../images/navigation/lang-en.svg)](en.md) [![日本語](../images/navigation/lang-ja.svg)](README.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
+
+[プラグイン図鑑](../plugins/README.md) · [リポジトリのトップ](../../README.ja.md)
 
 [画面で見る開発版 · DAW / OSTF Tools / プラグイン](development-preview.ja.md)
 

@@ -4,6 +4,7 @@ import struct
 import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
@@ -123,6 +124,28 @@ def verify():
             asset = f"/navigation/{key}-{lang}.svg"
             assert f"{asset})](" in body, (home, asset)
 
+
+    for lang in languages:
+        svg = ElementTree.parse(ROOT / "docs/images/navigation" / f"chatgpt-guide-{lang}.svg").getroot()
+        assert svg.get("height") == "44" and svg.get("viewBox") == f'0 0 {svg.get("width")} 44', lang
+
+    manual = ROOT / "docs/manual"
+    documentation_topics = (
+        (manual, dict(zip(languages, ("en.md", "README.md", "es.md", "zh-CN.md")))),
+        (manual, dict(zip(languages, ("chatgpt-files.en.md", "chatgpt-files.ja.md",
+                                      "chatgpt-files.es.md", "chatgpt-files.zh-CN.md")))),
+        (manual, {lang: f"chatgpt-prompts.{lang}.md" for lang in ("en", "ja")}),
+        (manual, {lang: f"development-preview.{lang}.md" for lang in ("en", "ja")}),
+        (ROOT / "docs", {lang: f"development-notes.{lang}.md" for lang in ("en", "ja")}),
+    )
+    for folder, expected in documentation_topics:
+        prefix = "../images/navigation/" if folder == manual else "images/navigation/"
+        for name in expected.values():
+            page = folder / name
+            line = page.read_text(encoding="utf-8").splitlines()[2]
+            nav = re.findall(r"\[!\[[^\]]+\]\(" + re.escape(prefix) +
+                             r"lang-(\w+)\.svg\)\]\(([^)]+)\)", line)
+            assert nav == list(expected.items()), (page, "documentation language navigation")
 
     # Placing generated music on existing tracks is release-specific. Both
     # editions must declare the candidate they describe before packaging.

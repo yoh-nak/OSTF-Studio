@@ -1,6 +1,8 @@
 # 用 ChatGPT 创建 OSTF 并生成乐谱 PDF
 
-[English](chatgpt-files.en.md) · [日本語](chatgpt-files.ja.md) · [Español](chatgpt-files.es.md) · [项目首页](../languages/zh-CN.md)
+[![English](../images/navigation/lang-en.svg)](chatgpt-files.en.md) [![日本語](../images/navigation/lang-ja.svg)](chatgpt-files.ja.md) [![Español](../images/navigation/lang-es.svg)](chatgpt-files.es.md) [![简体中文](../images/navigation/lang-zh.svg)](chatgpt-files.zh-CN.md)
+
+[项目首页](../languages/zh-CN.md)
 
 ## 创建与编辑 OSTF
 

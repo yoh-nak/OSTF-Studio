@@ -1,6 +1,8 @@
 # OSTF Studio 開発版の画面ガイド
 
-[English](development-preview.en.md) · [ユーザーマニュアル](README.md) · [全プラグイン](../plugins/README.md)
+[![English](../images/navigation/lang-en.svg)](development-preview.en.md) [![日本語](../images/navigation/lang-ja.svg)](development-preview.ja.md)
+
+[ユーザーマニュアル](README.md) · [全プラグイン](../plugins/README.md)
 
 Windows x64の開発版で、アレンジ、録音、OSTF Tools、音源、リバーブの操作を紹介します。公開アルファの操作と配布機材は、ユーザーマニュアルとプラグイン一覧で確認できます。
 

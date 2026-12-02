@@ -1,5 +1,7 @@
 # 開発ノートと版ごとの案内
 
+[![English](images/navigation/lang-en.svg)](development-notes.en.md) [![日本語](images/navigation/lang-ja.svg)](development-notes.ja.md)
+
 [トップページに戻る](../README.ja.md) · [CHANGELOG](../CHANGELOG.md)
 
 [リリースノートと対応ソース](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) · [公開アルファ2（Intel Mac・Windows Portable を含む）](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.2) · [変更履歴](../CHANGELOG.md)
@@ -71,7 +73,6 @@ Scale Editorのヘッダーで試聴音源を選び、構成または全曲で�
 
 主旋律とコーラスの歌詞欄には、再生カーソルのコードに結び付いた表示歌詞が大きく出ます。発音歌詞は各ノートに沿って表示します。
 
-[English](../README.md) · **日本語**
 
 「表示」の「コード適合」「スケール適合」をオンにすると、グローバルトラックの各コード・スケールの右端に、全有音程トラックの適合率が表示されます。区間をまたぐ音は、その区間に重なった長さだけを集計します。枠の色は50%未満が赤、75%未満が橙、90%未満が黄、90%以上が緑です。短い区間はポインターを合わせると数値を確認できます。
 

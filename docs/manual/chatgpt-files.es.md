@@ -1,6 +1,8 @@
 # Crear OSTF con ChatGPT y preparar una partitura PDF
 
-[English](chatgpt-files.en.md) · [日本語](chatgpt-files.ja.md) · [简体中文](chatgpt-files.zh-CN.md) · [Inicio](../languages/es.md)
+[![English](../images/navigation/lang-en.svg)](chatgpt-files.en.md) [![日本語](../images/navigation/lang-ja.svg)](chatgpt-files.ja.md) [![Español](../images/navigation/lang-es.svg)](chatgpt-files.es.md) [![简体中文](../images/navigation/lang-zh.svg)](chatgpt-files.zh-CN.md)
+
+[Inicio](../languages/es.md)
 
 ## Componer o editar en OSTF
 
