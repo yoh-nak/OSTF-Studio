@@ -40,8 +40,10 @@ def verify():
         p["name"] if p["code"] == "Osd1" else display_name(p)
         for p in release if p["code"] != "Skp1"
     }
-    # The public catalogue also documents the locally verified Visual Mic prototype.
-    devices.add("Visual Mic")
+    # The public catalogue includes these development devices alongside the Alpha 3 inventory.
+    prototypes = {"Visual Mic": "Ovm1", "Visual Pickup": "Ovp1"}
+    devices.update(prototypes)
+    released_codes = {p["code"] for p in release}
     screenshot_slugs = dict(renamed.values())
     # Both guides identify the devices introduced in this public alpha.
     inventories = []
@@ -59,9 +61,9 @@ def verify():
                 slug = name.lower().replace(" ", "-")
                 assert name not in seen, f"Duplicate device in {page}: {name}"
                 seen.add(name)
-                if name == "Visual Mic" and not any(p["code"] == "Ovm1" for p in release):
+                if name in prototypes and prototypes[name] not in released_codes:
                     prototype = "**Development prototype." if index == "en.md" else "**開発版の試作です。"
-                    assert body.lstrip().startswith(prototype), (page, "Visual Mic availability")
+                    assert body.lstrip().startswith(prototype), (page, name, "development prototype availability")
                 if body.lstrip().startswith(preview_label):
                     preview.add(name)
                 assert f"({page.name}#{slug})" in overview, (page, name)

@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Public Visual Mic and Visual Pickup catalogue
+
+The bilingual GitHub gallery covers 59 development devices. Visual Mic documents its independent low-cut and proximity controls. Visual Pickup covers pickup matching, guitar and bass categories, and the WAV body IR, blend, EQ and compressor. The Windows editor captures come from the tested development commit 5e3e94a. Both entries identify the devices as development prototypes outside the Public Alpha 3 installers. This update carries the guide and images. The catalogue and installer-choice checks passed.
+
 ## GitHub buttons and Visual Mic catalogue preview
 
 The four overview pages use the OSTF project's language artwork and the original Studio support button. Their download buttons open the currently published alpha release directly. The releases buttons open the full GitHub release history. The catalogue adds Visual Mic with the real Windows prototype capture from `308cd66` and identifies it as a development prototype. The released installers and their inventory retain the Alpha 3 version.

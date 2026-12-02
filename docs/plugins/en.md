@@ -4,7 +4,7 @@
 
 [See the development build · DAW / OSTF Tools / plug-ins](../manual/development-preview.en.md)
 
-This catalogue shows 58 devices. The development build combines the Lead and Pad banks in Asterism. The published Alpha 3 still contains its original 58 VST3s.
+This catalogue shows 59 development devices. The development build combines the Lead and Pad banks in Asterism. The published Alpha 3 still contains its original 58 VST3s.
 
 In another DAW, load an instrument on an instrument track or put a reverb or tuner in an audio effect slot. To edit a Studio project’s notes and takes, load **OSTF Studio (VST3)** in your DAW and open its tools inside the workstation. [Set up Studio in another DAW](../manual/en.md#studio-vst3)
 
@@ -18,11 +18,11 @@ To rehearse a part with your own drum sound, use [Practice Drummer](workstations
 
 [OSTF Studio](workstations.en.md#ostf-studio) · [OSTF Scale Editor](workstations.en.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.en.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.en.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.en.md#ostf-note-split) · [OSTF Motif Expander](workstations.en.md#ostf-motif-expander) · [GM Sound Module](workstations.en.md#gm-sound-module) · [OSTF Formant Singer](workstations.en.md#ostf-formant-singer) · [FM Synth](workstations.en.md#fm-synth) · [AN Synth](workstations.en.md#an-synth) · [WT Synth](workstations.en.md#wt-synth) · [Drum Machine](workstations.en.md#drum-machine) · [Instrument Rack](workstations.en.md#instrument-rack) · [Asterism](workstations.en.md#asterism) · [PM Synth Piano](workstations.en.md#pm-synth-piano) · [OSTF Chord Trigger](workstations.en.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.en.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.en.md#ostf-practice-drummer) · [OSTF Transpose](workstations.en.md#ostf-transpose) · [OSTF Quantize](workstations.en.md#ostf-quantize) · [OSTF Arpeggiator](workstations.en.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.en.md#ostf-velocity-range) · [OSTF Legato](workstations.en.md#ostf-legato) · [PM Synth Organ](workstations.en.md#pm-synth-organ) · [PM Synth Guitar](workstations.en.md#pm-synth-guitar)
 
-## [EQ, filtering and dynamics (17)](eq-dynamics.en.md)
+## [EQ, filtering and dynamics (18)](eq-dynamics.en.md)
 
-[<img src="../images/plugins/visual-mic.png" alt="Visual Mic" width="360">](eq-dynamics.en.md#visual-mic)
+[<img src="../images/plugins/visual-mic.png" alt="Visual Mic" width="360">](eq-dynamics.en.md#visual-mic) [<img src="../images/plugins/visual-pickup.png" alt="Visual Pickup" width="360">](eq-dynamics.en.md#visual-pickup)
 
-[EQ](eq-dynamics.en.md#eq) · [Parametric EQ](eq-dynamics.en.md#parametric-eq) · [8-Band EQ](eq-dynamics.en.md#8-band-eq) · [Graphic EQ](eq-dynamics.en.md#graphic-eq) · [Dynamic EQ](eq-dynamics.en.md#dynamic-eq) · [Filter](eq-dynamics.en.md#filter) · [High-Pass Filter](eq-dynamics.en.md#high-pass-filter) · [Low-Pass Filter](eq-dynamics.en.md#low-pass-filter) · [Compressor](eq-dynamics.en.md#compressor) · [Bus Compressor](eq-dynamics.en.md#bus-compressor) · [Multiband Compressor](eq-dynamics.en.md#multiband-compressor) · [Multiband Bus Compressor](eq-dynamics.en.md#multiband-bus-compressor) · [Limiter](eq-dynamics.en.md#limiter) · [Gate](eq-dynamics.en.md#gate) · [De-Esser](eq-dynamics.en.md#de-esser) · [Unmask](eq-dynamics.en.md#unmask) · [Visual Mic](eq-dynamics.en.md#visual-mic)
+[EQ](eq-dynamics.en.md#eq) · [Parametric EQ](eq-dynamics.en.md#parametric-eq) · [8-Band EQ](eq-dynamics.en.md#8-band-eq) · [Graphic EQ](eq-dynamics.en.md#graphic-eq) · [Dynamic EQ](eq-dynamics.en.md#dynamic-eq) · [Filter](eq-dynamics.en.md#filter) · [High-Pass Filter](eq-dynamics.en.md#high-pass-filter) · [Low-Pass Filter](eq-dynamics.en.md#low-pass-filter) · [Compressor](eq-dynamics.en.md#compressor) · [Bus Compressor](eq-dynamics.en.md#bus-compressor) · [Multiband Compressor](eq-dynamics.en.md#multiband-compressor) · [Multiband Bus Compressor](eq-dynamics.en.md#multiband-bus-compressor) · [Limiter](eq-dynamics.en.md#limiter) · [Gate](eq-dynamics.en.md#gate) · [De-Esser](eq-dynamics.en.md#de-esser) · [Unmask](eq-dynamics.en.md#unmask) · [Visual Mic](eq-dynamics.en.md#visual-mic) · [Visual Pickup](eq-dynamics.en.md#visual-pickup)
 
 ## [Space, modulation, guitars and racks (13)](space-and-tone.en.md)
 
