@@ -9,4 +9,4 @@
 
 ![Sesión en vivo de OSTF Studio](../images/development-preview/ostf-studio-live-session.png)
 
-[Crear OSTF y partituras PDF con ChatGPT](chatgpt-files.es.md) · [Catálogo ilustrado de plug-ins (inglés)](../plugins/en.md) · [Manual completo (inglés)](en.md)
+[Crear OSTF y partituras PDF con ChatGPT](chatgpt-files.es.md) · [Catálogo ilustrado de plug-ins](../plugins/es.md) · [Manual completo (inglés)](en.md)

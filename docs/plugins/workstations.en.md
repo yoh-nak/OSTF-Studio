@@ -1,6 +1,8 @@
 # Composition and instruments
 
-[日本語](workstations.md) · [All plug-ins](en.md) · [Studio user manual](../manual/en.md)
+[![English](../images/navigation/lang-en.svg)](workstations.en.md) [![日本語](../images/navigation/lang-ja.svg)](workstations.md) [![Español](../images/navigation/lang-es.svg)](workstations.es.md) [![简体中文](../images/navigation/lang-zh.svg)](workstations.zh-CN.md)
+
+[All plug-ins](en.md) · [Studio user manual](../manual/en.md)
 
 The development build combines Lead and Pad in Asterism and lists the physical models as PM Synth Guitar, Organ and Piano. [See the current editors](../manual/development-preview.en.md#instrument-plug-ins)
 

@@ -1,6 +1,8 @@
 # プラグイン図鑑
 
-[English](en.md) · [Studio操作マニュアル](../manual/README.md)
+[![English](../images/navigation/lang-en.svg)](en.md) [![日本語](../images/navigation/lang-ja.svg)](README.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
+
+[Studio操作マニュアル](../manual/README.md)
 
 [画面で見る開発版 · DAW / OSTF Tools / プラグイン](../manual/development-preview.ja.md)
 

@@ -1,6 +1,8 @@
 # Asterism
 
-[English](super-knobber-lead.en.md) · [図鑑の目次](README.md)
+[![English](../images/navigation/lang-en.svg)](super-knobber-lead.en.md) [![日本語](../images/navigation/lang-ja.svg)](super-knobber-lead.md) [![Español](../images/navigation/lang-es.svg)](super-knobber-lead.es.md) [![简体中文](../images/navigation/lang-zh.svg)](super-knobber-lead.zh-CN.md)
+
+[図鑑の目次](README.md)
 
 MIDIトラックの音源に **Asterism** を選びます。ジャンル欄の **Lead / GM** と **Pad / GM** から両方のバンクを開けます。どちらも同じ3ボイスで演奏できます。リードに弦の音を重ねるには、Oscillators ページの **String Mix** を上げます。
 

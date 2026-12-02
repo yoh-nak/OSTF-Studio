@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Four-language plug-in guide
+
+The eight plug-in guide topics each have four directly linked language pages, using the same official OSTF SVG buttons as the repository overview. The Spanish and Simplified Chinese editions provide illustrated usage summaries for all 59 devices and localized pages for OSTF Studio, Asterism and Visual Reverb. Their README and manual entry links open the corresponding catalogue. This is a documentation change outside the OSTF SDK boundary. The guide test checks reciprocal navigation, device coverage, development availability labels and local links.
+
 ## Public Visual Mic and Visual Pickup catalogue
 
 The bilingual GitHub gallery covers 59 development devices. Visual Mic documents its independent low-cut and proximity controls. Visual Pickup covers pickup matching, guitar and bass categories, and the WAV body IR, blend, EQ and compressor. The Windows editor captures come from the tested development commit 5e3e94a. Both entries identify the devices as development prototypes outside the Public Alpha 3 installers. This update carries the guide and images. The catalogue and installer-choice checks passed.

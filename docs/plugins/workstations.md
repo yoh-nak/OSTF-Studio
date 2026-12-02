@@ -1,6 +1,8 @@
 # 作曲ツールと音源
 
-[English](workstations.en.md) · [図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
+[![English](../images/navigation/lang-en.svg)](workstations.en.md) [![日本語](../images/navigation/lang-ja.svg)](workstations.md) [![Español](../images/navigation/lang-es.svg)](workstations.es.md) [![简体中文](../images/navigation/lang-zh.svg)](workstations.zh-CN.md)
+
+[図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
 
 開発版ではLeadとPadをAsterismに統合し、物理モデリング音源をPM Synth Guitar、Organ、Pianoと表示します。 [開発版の操作画面](../manual/development-preview.ja.md#音源プラグイン)
 

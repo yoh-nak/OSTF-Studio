@@ -1,6 +1,8 @@
 # EQ・フィルター・ダイナミクス
 
-[English](eq-dynamics.en.md) · [図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
+[![English](../images/navigation/lang-en.svg)](eq-dynamics.en.md) [![日本語](../images/navigation/lang-ja.svg)](eq-dynamics.md) [![Español](../images/navigation/lang-es.svg)](eq-dynamics.es.md) [![简体中文](../images/navigation/lang-zh.svg)](eq-dynamics.zh-CN.md)
+
+[図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
 
 周波数の偏り、音量差、他のトラックとの重なりを調整するときに使います。音を処理したいトラックかバスのFX枠に挿します。
 

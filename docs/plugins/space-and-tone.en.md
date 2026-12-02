@@ -1,6 +1,8 @@
 # Space, modulation, guitars and racks
 
-[日本語](space-and-tone.md) · [All plug-ins](en.md) · [Studio user manual](../manual/en.md)
+[![English](../images/navigation/lang-en.svg)](space-and-tone.en.md) [![日本語](../images/navigation/lang-ja.svg)](space-and-tone.md) [![Español](../images/navigation/lang-es.svg)](space-and-tone.es.md) [![简体中文](../images/navigation/lang-zh.svg)](space-and-tone.zh-CN.md)
+
+[All plug-ins](en.md) · [Studio user manual](../manual/en.md)
 
 The development build adds the Visual Reverb analyzer rack and lists the standard spatial effects as Core Reverb and Core Delay. [See the current editors](../manual/development-preview.en.md#visual-reverb)
 

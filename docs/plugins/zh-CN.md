@@ -1,0 +1,33 @@
+# 插件图鉴
+
+[![English](../images/navigation/lang-en.svg)](en.md) [![日本語](../images/navigation/lang-ja.svg)](README.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
+
+[Studio 操作手册](../manual/zh-CN.md)
+
+本图鉴介绍开发版的 59 个设备。公开 Alpha 3 安装包包含该版本的 58 个 VST3。Visual Mic 和 Visual Pickup 标为开发版原型。
+
+在其他 DAW 中，将乐器放到乐器轨道，将效果器放到音频效果插槽。若要编辑 Studio 项目的音符和录制版本，请加载 OSTF Studio (VST3) 乐器。
+
+## [作曲工具与乐器 (25)](workstations.zh-CN.md)
+
+[<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.zh-CN.md)
+
+[OSTF Studio](workstations.zh-CN.md#ostf-studio) · [OSTF Scale Editor](workstations.zh-CN.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.zh-CN.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.zh-CN.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.zh-CN.md#ostf-note-split) · [OSTF Motif Expander](workstations.zh-CN.md#ostf-motif-expander) · [GM Sound Module](workstations.zh-CN.md#gm-sound-module) · [OSTF Formant Singer](workstations.zh-CN.md#ostf-formant-singer) · [FM Synth](workstations.zh-CN.md#fm-synth) · [AN Synth](workstations.zh-CN.md#an-synth) · [WT Synth](workstations.zh-CN.md#wt-synth) · [Drum Machine](workstations.zh-CN.md#drum-machine) · [Instrument Rack](workstations.zh-CN.md#instrument-rack) · [Asterism](workstations.zh-CN.md#asterism) · [PM Synth Piano](workstations.zh-CN.md#pm-synth-piano) · [OSTF Chord Trigger](workstations.zh-CN.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.zh-CN.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.zh-CN.md#ostf-practice-drummer) · [OSTF Transpose](workstations.zh-CN.md#ostf-transpose) · [OSTF Quantize](workstations.zh-CN.md#ostf-quantize) · [OSTF Arpeggiator](workstations.zh-CN.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.zh-CN.md#ostf-velocity-range) · [OSTF Legato](workstations.zh-CN.md#ostf-legato) · [PM Synth Organ](workstations.zh-CN.md#pm-synth-organ) · [PM Synth Guitar](workstations.zh-CN.md#pm-synth-guitar)
+
+## [均衡、滤波与动态 (18)](eq-dynamics.zh-CN.md)
+
+[<img src="../images/plugins/visual-mic.png" alt="Visual Mic" width="360">](eq-dynamics.zh-CN.md#visual-mic) [<img src="../images/plugins/visual-pickup.png" alt="Visual Pickup" width="360">](eq-dynamics.zh-CN.md#visual-pickup)
+
+[EQ](eq-dynamics.zh-CN.md#eq) · [Parametric EQ](eq-dynamics.zh-CN.md#parametric-eq) · [8-Band EQ](eq-dynamics.zh-CN.md#8-band-eq) · [Graphic EQ](eq-dynamics.zh-CN.md#graphic-eq) · [Dynamic EQ](eq-dynamics.zh-CN.md#dynamic-eq) · [Filter](eq-dynamics.zh-CN.md#filter) · [High-Pass Filter](eq-dynamics.zh-CN.md#high-pass-filter) · [Low-Pass Filter](eq-dynamics.zh-CN.md#low-pass-filter) · [Compressor](eq-dynamics.zh-CN.md#compressor) · [Bus Compressor](eq-dynamics.zh-CN.md#bus-compressor) · [Multiband Compressor](eq-dynamics.zh-CN.md#multiband-compressor) · [Multiband Bus Compressor](eq-dynamics.zh-CN.md#multiband-bus-compressor) · [Limiter](eq-dynamics.zh-CN.md#limiter) · [Gate](eq-dynamics.zh-CN.md#gate) · [De-Esser](eq-dynamics.zh-CN.md#de-esser) · [Unmask](eq-dynamics.zh-CN.md#unmask) · [Visual Mic](eq-dynamics.zh-CN.md#visual-mic) · [Visual Pickup](eq-dynamics.zh-CN.md#visual-pickup)
+
+## [空间、调制、吉他与机架 (13)](space-and-tone.zh-CN.md)
+
+[<img src="../images/plugins/super-knobber-reverb.png" alt="Visual Reverb" width="360">](space-and-tone.zh-CN.md)
+
+[Core Reverb](space-and-tone.zh-CN.md#core-reverb) · [Core Delay](space-and-tone.zh-CN.md#core-delay) · [Chorus](space-and-tone.zh-CN.md#chorus) · [Phaser](space-and-tone.zh-CN.md#phaser) · [Flanger](space-and-tone.zh-CN.md#flanger) · [Harmonizer](space-and-tone.zh-CN.md#harmonizer) · [Distortion](space-and-tone.zh-CN.md#distortion) · [Guitar Amp](space-and-tone.zh-CN.md#guitar-amp) · [Electric Guitar Rig](space-and-tone.zh-CN.md#electric-guitar-rig) · [Acoustic Guitar Rig](space-and-tone.zh-CN.md#acoustic-guitar-rig) · [Bass Rig](space-and-tone.zh-CN.md#bass-rig) · [Effect Rack](space-and-tone.zh-CN.md#effect-rack) · [Visual Reverb](space-and-tone.zh-CN.md#visual-reverb)
+
+## [分析、调音与分轨 (3)](analysis.zh-CN.md)
+
+[<img src="../images/plugins/wave-analyzer.png" alt="Wave Analyzer" width="360">](analysis.zh-CN.md)
+
+[Wave Analyzer](analysis.zh-CN.md#wave-analyzer) · [Universal Tuner](analysis.zh-CN.md#universal-tuner) · [Stem Separator](analysis.zh-CN.md#stem-separator)

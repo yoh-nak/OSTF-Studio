@@ -1,6 +1,8 @@
 # Illustrated plug-in guide
 
-[日本語](README.md) · [Studio user manual](../manual/en.md)
+[![English](../images/navigation/lang-en.svg)](en.md) [![日本語](../images/navigation/lang-ja.svg)](README.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
+
+[Studio user manual](../manual/en.md)
 
 [See the development build · DAW / OSTF Tools / plug-ins](../manual/development-preview.en.md)
 

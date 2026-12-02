@@ -1,4 +1,4 @@
-"""Match the bilingual illustrated catalogue to the devices in this build."""
+"""Check the illustrated catalogue, language navigation and relative links."""
 import re
 import struct
 import sys
@@ -45,13 +45,30 @@ def verify():
     devices.update(prototypes)
     released_codes = {p["code"] for p in release}
     screenshot_slugs = dict(renamed.values())
-    # Both guides identify the devices introduced in this public alpha.
+    # Language buttons always lead to the corresponding page, including pages with device details.
+    plugin_languages = (
+        ("en", ".en.md", "en.md", "**New in Public Alpha 3**", "**Development prototype."),
+        ("ja", ".md", "README.md", "**公開アルファ3で追加**", "**開発版の試作です。"),
+        ("es", ".es.md", "es.md", "**Novedad en Alpha 3 pública**", "**Prototipo de desarrollo."),
+        ("zh", ".zh-CN.md", "zh-CN.md", "**公开 Alpha 3 新增**", "**开发版原型。"),
+    )
+    plugin_pages = set()
+    for topic in ("", *GROUPS, "ostf-studio", "super-knobber-lead", "super-knobber-reverb"):
+        expected = {lang: topic + suffix if topic else index
+                    for lang, suffix, index, _, _ in plugin_languages}
+        for filename in expected.values():
+            page = GALLERY / filename
+            plugin_pages.add(page)
+            body = page.read_text(encoding="utf-8")
+            nav = re.findall(r"\[!\[[^\]]+\]\(\.\./images/navigation/lang-(\w+)\.svg\)\]\(([^)]+)\)", body)
+            assert nav == list(expected.items()), (page, "plug-in language navigation")
+    assert plugin_pages == set(GALLERY.glob("*.md")), "A plug-in page lacks a language mapping"
+
     inventories = []
-    for suffix, index in ((".en.md", "en.md"), (".md", "README.md")):
+    for _, suffix, index, preview_label, prototype in plugin_languages:
         overview = (GALLERY / index).read_text(encoding="utf-8")
         seen = set()
         preview = set()
-        preview_label = "**New in Public Alpha 3**" if index == "en.md" else "**公開アルファ3で追加**"
         for group in GROUPS:
             page = GALLERY / (group + suffix)
             sections = re.split(r"^## ([^\n]+)\n", page.read_text(encoding="utf-8"), flags=re.MULTILINE)
@@ -62,7 +79,6 @@ def verify():
                 assert name not in seen, f"Duplicate device in {page}: {name}"
                 seen.add(name)
                 if name in prototypes and prototypes[name] not in released_codes:
-                    prototype = "**Development prototype." if index == "en.md" else "**開発版の試作です。"
                     assert body.lstrip().startswith(prototype), (page, name, "development prototype availability")
                 if body.lstrip().startswith(preview_label):
                     preview.add(name)
@@ -71,7 +87,7 @@ def verify():
                 assert f"](../images/plugins/{image_slug}.png)" in body, (page, name)
         assert seen == devices, (index, seen ^ devices)
         inventories.append((seen, preview))
-    assert inventories[0] == inventories[1], "The two guides disagree on devices or preview status"
+    assert all(inventory == inventories[0] for inventory in inventories), "Plug-in guides disagree on devices or preview status"
 
     homepages = [ROOT / "README.md", ROOT / "README.ja.md", ROOT / "docs/languages/es.md", ROOT / "docs/languages/zh-CN.md"]
     funding = (ROOT / ".github/FUNDING.yml").read_text(encoding="utf-8")

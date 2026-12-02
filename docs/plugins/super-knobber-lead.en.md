@@ -1,6 +1,8 @@
 # Asterism
 
-[日本語](super-knobber-lead.md) · [All plug-ins](en.md)
+[![English](../images/navigation/lang-en.svg)](super-knobber-lead.en.md) [![日本語](../images/navigation/lang-ja.svg)](super-knobber-lead.md) [![Español](../images/navigation/lang-es.svg)](super-knobber-lead.es.md) [![简体中文](../images/navigation/lang-zh.svg)](super-knobber-lead.zh-CN.md)
+
+[All plug-ins](en.md)
 
 Choose **Asterism** on a MIDI instrument track. Select **Lead / GM** or **Pad / GM** in the genre menu. Both banks use the same three voices. Raise **String Mix** on a lead patch to layer in the bowed ensemble.
 

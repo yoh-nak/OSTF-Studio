@@ -1,6 +1,8 @@
 # EQ, filtering and dynamics
 
-[日本語](eq-dynamics.md) · [All plug-ins](en.md) · [Studio user manual](../manual/en.md)
+[![English](../images/navigation/lang-en.svg)](eq-dynamics.en.md) [![日本語](../images/navigation/lang-ja.svg)](eq-dynamics.md) [![Español](../images/navigation/lang-es.svg)](eq-dynamics.es.md) [![简体中文](../images/navigation/lang-zh.svg)](eq-dynamics.zh-CN.md)
+
+[All plug-ins](en.md) · [Studio user manual](../manual/en.md)
 
 Insert these on the track or bus whose tone, dynamics or space in the mix you want to change.
 

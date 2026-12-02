@@ -1,6 +1,8 @@
 # 空間・モジュレーション・ギター・ラック
 
-[English](space-and-tone.en.md) · [図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
+[![English](../images/navigation/lang-en.svg)](space-and-tone.en.md) [![日本語](../images/navigation/lang-ja.svg)](space-and-tone.md) [![Español](../images/navigation/lang-es.svg)](space-and-tone.es.md) [![简体中文](../images/navigation/lang-zh.svg)](space-and-tone.zh-CN.md)
+
+[図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
 
 開発版のVisual Reverbで残響を解析できます。標準の空間系はCore Reverb、Core Delayです。 [開発版の操作画面](../manual/development-preview.ja.md#visual-reverb)
 

@@ -10,7 +10,7 @@
 
 [![Especificación oficial de OSTF](../images/navigation/ostf-es.svg)](https://github.com/yoh-nak/Open-Song-Timeline-Format/tree/develop) [![Descargar](../images/navigation/download-es.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) [![Todas las versiones](../images/navigation/releases-es.svg)](https://github.com/yoh-nak/OSTF-Studio/releases)
 
-[Guía de ChatGPT](../manual/chatgpt-files.es.md) · [Primeros pasos con Studio](../manual/es.md) · [Catálogo de plug-ins (inglés)](../plugins/en.md)
+[Guía de ChatGPT](../manual/chatgpt-files.es.md) · [Primeros pasos con Studio](../manual/es.md) · [Catálogo de plug-ins](../plugins/es.md)
 
 ![OSTF Studio Live Session](../images/development-preview/ostf-studio-live-session.png)
 

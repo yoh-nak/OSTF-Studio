@@ -9,4 +9,4 @@
 
 ![OSTF Studio 的实时演奏界面](../images/development-preview/ostf-studio-live-session.png)
 
-[用 ChatGPT 创建 OSTF 和乐谱 PDF](chatgpt-files.zh-CN.md) · [插件图鉴（英语）](../plugins/en.md) · [完整手册（英语）](en.md)
+[用 ChatGPT 创建 OSTF 和乐谱 PDF](chatgpt-files.zh-CN.md) · [插件图鉴](../plugins/zh-CN.md) · [完整手册（英语）](en.md)

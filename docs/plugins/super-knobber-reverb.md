@@ -1,6 +1,8 @@
 # Visual Reverb
 
-[English](super-knobber-reverb.en.md) · [図鑑の目次](README.md)
+[![English](../images/navigation/lang-en.svg)](super-knobber-reverb.en.md) [![日本語](../images/navigation/lang-ja.svg)](super-knobber-reverb.md) [![Español](../images/navigation/lang-es.svg)](super-knobber-reverb.es.md) [![简体中文](../images/navigation/lang-zh.svg)](super-knobber-reverb.zh-CN.md)
+
+[図鑑の目次](README.md)
 
 **用途と入出力**　モノ入力にはモノ出力、ステレオ入力にはステレオ出力で使えます。トラックのFX枠ではDry / Wetで原音と混ぜ、センド用リターンでは100% wetにして送り量を調整します。
 

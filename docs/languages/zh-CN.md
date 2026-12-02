@@ -10,7 +10,7 @@
 
 [![OSTF 官方规范](../images/navigation/ostf-zh.svg)](https://github.com/yoh-nak/Open-Song-Timeline-Format/tree/develop) [![下载](../images/navigation/download-zh.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) [![全部发行版本](../images/navigation/releases-zh.svg)](https://github.com/yoh-nak/OSTF-Studio/releases)
 
-[ChatGPT 使用指南](../manual/chatgpt-files.zh-CN.md) · [Studio 入门](../manual/zh-CN.md) · [插件图鉴（英语）](../plugins/en.md)
+[ChatGPT 使用指南](../manual/chatgpt-files.zh-CN.md) · [Studio 入门](../manual/zh-CN.md) · [插件图鉴](../plugins/zh-CN.md)
 
 ![OSTF Studio Live Session](../images/development-preview/ostf-studio-live-session.png)
 
