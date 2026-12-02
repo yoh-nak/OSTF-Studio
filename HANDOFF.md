@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Public Formant Singer input monitor guide
+
+All four editions of the plug-in catalogue show the redesigned development Singer editor. The image comes from the Windows editor test receiving Japanese text, a phoneme and expression events. The entry explains the current note and recent articulations, marks the updated screen as development, and preserves the Public Alpha 3 installer information. The 62-device catalogue and link checks passed.
+
 ## Public Visual Noise and Visual Rider guide
 
 The four-language gallery covers 62 development devices and now includes Visual Noise Gate, Visual Noise Cancel and Visual Rider. The Noise Cancel entry documents the separate Line and Mic learning modes. The Rider entry illustrates the input and output levels, target, gain history and moving fader. The three editor captures are from the Windows x64 development build. The gallery labels all three effects as development prototypes and retains Public Alpha 3 installer links and inventory. The illustration, four-language navigation and installer-choice checks passed.

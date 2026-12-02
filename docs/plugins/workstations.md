@@ -125,7 +125,9 @@ OSTFの旋律と歌詞を歌わせる音源です。普段のDAWでは **Load OS
 
 「Paper Lantern Replies」のLead Vocalを選ぶと、ピアノロールの発音入力で1音の読みを変更して試せます。
 
-![OSTF Formant Singerの画面。OSTFの曲、ボーカルパートとビブラートの深さ](../images/plugins/ostf-formant-singer.png)
+開発版では、再生中の**歌唱入力（Vocal Input）**に、ノートに割り当てた歌詞、現在の音素、音程、MIDIチャンネルを表示します。**Received Expression**ではCC11、ノートに設定したビブラート・しゃくり・フォール・アクセントの量と、MIDIピッチベンドを確認できます。**Recent Articulation**には直前の発音やブレスが並びます。Studioで歌唱トラックを再生するか、OSTFを読み込んでホストからパートを再生します。歌詞の割り当てがないMIDIノートも確認できます。
+
+![日本語の受信歌詞、音素、歌唱表現と直近の発音履歴を表示したOSTF Formant Singer](../images/plugins/ostf-formant-singer.png)
 
 ## FM Synth
 

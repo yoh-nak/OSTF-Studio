@@ -62,7 +62,9 @@
 
 给旋律分配歌声音源，在 Studio 中编辑歌词和发音。更改音节与音符的对应关系后试听效果。
 
-![OSTF Formant Singer 操作界面](../images/plugins/ostf-formant-singer.png)
+在开发版中，**Vocal Input** 显示与音符对齐的歌词、当前音素、音高和 MIDI 通道。**Received Expression** 显示 CC11、已写入的颤音、上滑音、下滑音、重音和 MIDI 弯音。**Recent Articulation** 显示最近的音节或换气。可在 Studio 中播放声乐轨，也可加载 OSTF 并用宿主控制播放。没有对齐歌词的 MIDI 音符也会显示。
+
+![OSTF Formant Singer 显示接收的日语歌词、音素、表情和发音历史](../images/plugins/ostf-formant-singer.png)
 
 ## FM Synth
 
