@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Repository overview buttons
+
+The seven documentation and feedback links on each of the four repository overview pages now use the existing 44 px SVG button style. Localized labels and link destinations are preserved. This documentation change has no SDK boundary. The guide check verifies button coverage and link targets.
+
 ## Four-language plug-in guide
 
 The eight plug-in guide topics each have four directly linked language pages, using the same official OSTF SVG buttons as the repository overview. The Spanish and Simplified Chinese editions provide illustrated usage summaries for all 59 devices and localized pages for OSTF Studio, Asterism and Visual Reverb. Their README and manual entry links open the corresponding catalogue. This is a documentation change outside the OSTF SDK boundary. The guide test checks reciprocal navigation, device coverage, development availability labels and local links.

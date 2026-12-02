@@ -117,6 +117,12 @@ def verify():
         buttons = re.findall(r"\[!\[[^\]]+\]\([^)]*/navigation/lang-(\w+)\.svg\)\]\(([^)]+)\)", nav)
         destinations = {key: (home.parent / link).resolve() for key, link in buttons}
         assert len(buttons) == len(expected_languages) and destinations == expected_languages, (home, "language navigation")
+        assert not any(line.startswith("[") and not line.startswith("[![") for line in body.splitlines()), (
+            home, "overview links should be buttons")
+        for key in ("chatgpt-guide", "manual", "plugins", "studio-preview", "dev-notes", "changelog", "feedback"):
+            asset = f"/navigation/{key}-{lang}.svg"
+            assert f"{asset})](" in body, (home, asset)
+
 
     # Placing generated music on existing tracks is release-specific. Both
     # editions must declare the candidate they describe before packaging.

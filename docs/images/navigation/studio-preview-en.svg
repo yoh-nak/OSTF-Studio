@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="44" viewBox="0 0 232 44" role="img" aria-label="User guide and demos">
+  <rect x=".5" y=".5" width="231" height="43" rx="8" fill="#263749" stroke="#68879a"/>
+  <g transform="translate(10 10)" stroke="#f3f8fe" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-2-13 5 2.5-5 2.5z"/></g>
+  <text x="42" y="28" fill="#f3f8fe" font-family="system-ui, sans-serif" font-size="16" font-weight="600">User guide and demos</text>
+</svg>

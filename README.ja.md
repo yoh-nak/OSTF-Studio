@@ -10,7 +10,7 @@
 
 [![OSTF 公式規格](docs/images/navigation/ostf-ja.svg)](https://github.com/yoh-nak/Open-Song-Timeline-Format/tree/develop) [![ダウンロード](docs/images/navigation/download-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) [![リリース一覧](docs/images/navigation/releases-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/releases)
 
-[ChatGPTガイド](docs/manual/chatgpt-files.ja.md) · [操作マニュアル](docs/manual/README.md) · [プラグイン図鑑](docs/plugins/README.md)
+[![ChatGPTガイド](docs/images/navigation/chatgpt-guide-ja.svg)](docs/manual/chatgpt-files.ja.md) [![操作マニュアル](docs/images/navigation/manual-ja.svg)](docs/manual/README.md) [![プラグイン図鑑](docs/images/navigation/plugins-ja.svg)](docs/plugins/README.md)
 
 ![OSTF Studioのライブセッションとピアノロール](docs/images/development-preview/ostf-studio-live-session.png)
 
@@ -22,8 +22,8 @@ Windows x64版とAppleシリコン搭載Mac版を用意しています。
 
 [![Windows x64 Setup](docs/images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_Windows_x64_Setup.exe) [![macOS Apple silicon](docs/images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_macOS_arm64.dmg)
 
-[画像で見るStudio](docs/manual/development-preview.ja.md) · [開発ノート](docs/development-notes.ja.md) · [変更履歴](CHANGELOG.md)
+[![画像で見るStudio](docs/images/navigation/studio-preview-ja.svg)](docs/manual/development-preview.ja.md) [![開発ノート](docs/images/navigation/dev-notes-ja.svg)](docs/development-notes.ja.md) [![変更履歴](docs/images/navigation/changelog-ja.svg)](CHANGELOG.md)
 
-[ご意見・不具合報告](https://github.com/yoh-nak/OSTF-Studio/issues)
+[![ご意見・不具合報告](docs/images/navigation/feedback-ja.svg)](https://github.com/yoh-nak/OSTF-Studio/issues)
 
 現在のドキュメントの案内言語は英語、日本語、スペイン語、簡体字中国語です。正式リリース後に拡充します。

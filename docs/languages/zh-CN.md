@@ -10,7 +10,7 @@
 
 [![OSTF 官方规范](../images/navigation/ostf-zh.svg)](https://github.com/yoh-nak/Open-Song-Timeline-Format/tree/develop) [![下载](../images/navigation/download-zh.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) [![全部发行版本](../images/navigation/releases-zh.svg)](https://github.com/yoh-nak/OSTF-Studio/releases)
 
-[ChatGPT 使用指南](../manual/chatgpt-files.zh-CN.md) · [Studio 入门](../manual/zh-CN.md) · [插件图鉴](../plugins/zh-CN.md)
+[![ChatGPT 使用指南](../images/navigation/chatgpt-guide-zh.svg)](../manual/chatgpt-files.zh-CN.md) [![Studio 入门](../images/navigation/manual-zh.svg)](../manual/zh-CN.md) [![插件图鉴](../images/navigation/plugins-zh.svg)](../plugins/zh-CN.md)
 
 ![OSTF Studio Live Session](../images/development-preview/ostf-studio-live-session.png)
 
@@ -22,8 +22,8 @@
 
 [![Windows x64 Setup](../images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_Windows_x64_Setup.exe) [![macOS Apple silicon](../images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_macOS_arm64.dmg)
 
-[开发版截图（英语）](../manual/development-preview.en.md) · [开发记录（英语）](../development-notes.en.md) · [更新记录](../../CHANGELOG.md)
+[![开发版截图（英语）](../images/navigation/studio-preview-zh.svg)](../manual/development-preview.en.md) [![开发记录（英语）](../images/navigation/dev-notes-zh.svg)](../development-notes.en.md) [![更新记录](../images/navigation/changelog-zh.svg)](../../CHANGELOG.md)
 
-[反馈](https://github.com/yoh-nak/OSTF-Studio/issues)
+[![反馈](../images/navigation/feedback-zh.svg)](https://github.com/yoh-nak/OSTF-Studio/issues)
 
 当前文档提供英语、日语、西班牙语和简体中文入口，正式发布后计划扩充语言。

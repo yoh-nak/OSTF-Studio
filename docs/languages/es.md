@@ -10,7 +10,7 @@
 
 [![Especificación oficial de OSTF](../images/navigation/ostf-es.svg)](https://github.com/yoh-nak/Open-Song-Timeline-Format/tree/develop) [![Descargar](../images/navigation/download-es.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) [![Todas las versiones](../images/navigation/releases-es.svg)](https://github.com/yoh-nak/OSTF-Studio/releases)
 
-[Guía de ChatGPT](../manual/chatgpt-files.es.md) · [Primeros pasos con Studio](../manual/es.md) · [Catálogo de plug-ins](../plugins/es.md)
+[![Guía de ChatGPT](../images/navigation/chatgpt-guide-es.svg)](../manual/chatgpt-files.es.md) [![Primeros pasos con Studio](../images/navigation/manual-es.svg)](../manual/es.md) [![Catálogo de plug-ins](../images/navigation/plugins-es.svg)](../plugins/es.md)
 
 ![OSTF Studio Live Session](../images/development-preview/ostf-studio-live-session.png)
 
@@ -22,8 +22,8 @@ Instaladores para Windows x64 y Mac con chip de Apple.
 
 [![Windows x64 Setup](../images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_Windows_x64_Setup.exe) [![macOS Apple silicon](../images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_macOS_arm64.dmg)
 
-[Vista del desarrollo (inglés)](../manual/development-preview.en.md) · [Notas de desarrollo (inglés)](../development-notes.en.md) · [Historial](../../CHANGELOG.md)
+[![Vista del desarrollo (inglés)](../images/navigation/studio-preview-es.svg)](../manual/development-preview.en.md) [![Notas de desarrollo (inglés)](../images/navigation/dev-notes-es.svg)](../development-notes.en.md) [![Historial](../images/navigation/changelog-es.svg)](../../CHANGELOG.md)
 
-[Comentarios](https://github.com/yoh-nak/OSTF-Studio/issues)
+[![Comentarios](../images/navigation/feedback-es.svg)](https://github.com/yoh-nak/OSTF-Studio/issues)
 
 La documentación está disponible inicialmente en inglés, japonés, español y chino simplificado. Se prevén más idiomas después del lanzamiento estable.
