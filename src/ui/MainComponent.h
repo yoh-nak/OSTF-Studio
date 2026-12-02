@@ -257,10 +257,24 @@ private:
     std::set<size_t> bounceSelection(size_t clicked) const;
     void bounceTracks(size_t clicked);
     bool canBounce(std::size_t track) const;
+    bool canChangeFreeze() const;
+    std::size_t freezeOwner(std::size_t track) const;
+    bool trackFrozen(std::size_t track) const;
+    bool canFreeze(std::size_t track) const;
+    void freezeTracks(std::optional<std::size_t> track);
+    void unfreezeTracks(std::optional<std::size_t> track);
+    void invalidateFrozenTracks();
+    void verifyFrozenSources();
+    void hideFrozenEditors(std::size_t track);
+    bool rejectFrozenPluginEdit(std::size_t track);
+    std::map<std::size_t, std::shared_ptr<const PreviewTransport::FrozenAudio>> frozenTracks_;
+    juce::MemoryBlock frozenScore_;
+    std::vector<ostfstudio::ProjectAudio> frozenRegions_;
+    std::size_t freezeRevision_ = 0;
     void chooseAudioExport();
     void renderAudio(std::optional<std::size_t> track, ostfstudio::audioexport::Settings,
                      int tailSeconds, const juce::File& target = {}, std::set<size_t> sources = {},
-                     std::vector<ClipHit> clips = {});
+                     std::vector<ClipHit> clips = {}, bool freeze = false);
     std::unique_ptr<juce::ThreadWithProgressWindow> renderJob_;
     bool rendering_ = false;
     void editTracks(ostfstudio::TrackKind kind, std::optional<std::size_t> remove = {},
@@ -570,7 +584,7 @@ private:
     int topBasicsHeight() const;
     int timelineRowHeight() const;
     void editSongField(SongBasicsPanel::Field, const juce::String&, int);
-    void markSessionEdited();
+    void markSessionEdited(bool affectsFreeze = true);
     void refreshWindowTitle();
     void parentHierarchyChanged() override;
     // Plug-ins may notify on the audio thread. Update the document caption on the message thread.

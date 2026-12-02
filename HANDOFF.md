@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Track freeze and unfreeze — 2026-12-02
+
+Right-click an Arrangement or Mixer track header for track freeze or use Track → Freeze all tracks and Unfreeze all tracks. The existing cloned offline transport captures each track after its inserts and before channel mixing. The installed buffers replace live instruments and inserts during normal Arrangement playback. Shared instruments freeze as one group. External MIDI and sidechain participants are excluded. Writes to the original score and media are unnecessary because the bounded float cache lasts for the open session.
+
+Reviewed OSTF SDK 0.5.0 at 706fd8395183b200f1551cae15e13e27e636ff02, the developer guide for stored_renderers.alternatives and render_portable_dsp_serial, and the delayed-inversion example. Those interfaces inspect authored package assets or process explicit PCM with Portable DSP operations. A transient cache of Studio's live VST3 graph stays in Studio. No OSTF/OSTFP schema, package contract or SDK pin changed.
+
+Windows x64 Release uses cmake --build ../sdk-native --config Release --target OSTFStudio ostf_gm_channel_activity_tests --parallel 4. Run ctest --test-dir ../sdk-native -C Release -R "^ostf_(studio_(pitch_demo|track_view|cc_demo|gm_plugin)|gm_channel_activity_tests)$" --output-on-failure. The Windows build and all five selected checks passed. The pitch demo exercises single and batch freeze/unfreeze, score and audio retention, and sample comparison after seek with changed pan and fader. Set OSTF_TRACK_FREEZE_PNG to an absolute path to capture the native frozen header through that test. macOS and package generation are separate checks.
+
 ## GM Sound Module 16-part editor — 2026-12-02
 
 The default 16-Part Mixer exposes program, volume, pan, expression, mute and solo for every MIDI channel. The meter bank stays visible in Part Detail, which exposes SoundFont bank MSB/LSB, transpose, fine tuning, pitch bend and sustain for the selected part, plus system level and tuning. The new controls use the existing SoundFont renderer and saved OSTF_GM plug-in state. The published plug-in identifier and program automation parameters are preserved.

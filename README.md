@@ -504,6 +504,10 @@ The gallery contains seven songs in eight projects. Package loading verifies dec
 ## Licensing
 OSTF Studio's original application and bundled plug-in code is available under **GPL-3.0-only**. Distribution uses the GPLv3 option for the ASIO SDK and AGPLv3 for JUCE. Each release includes the matching source and build scripts. [GPLv3](LICENSE) · [Dependency licenses and source](licenses/NOTICE.md)
 
+### Track freeze
+
+The development build freezes one track or all eligible tracks through the **Track** menu. Arrangement playback reuses the rendered instrument and insert audio while the track's mixer controls remain available. Unfreeze restores live processing. The cache lasts for the open session. [Freeze and unfreeze tracks](docs/manual/en.md#track-freeze)
+
 ### Track inputs and patch changes
 
 Track headers show mute in yellow, solo in blue and record arm in red. The headphone switch sends pre-fader audio to the Cue strip. On an audio track, IN selects an enabled mono input or adjacent stereo pair. Its input meter follows the recording gain even with playback stopped.

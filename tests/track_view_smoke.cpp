@@ -2338,6 +2338,31 @@ int checkLiveSession(const juce::File& fixture) {
         // Read live spectra while rendering the same source through a bus, return and Cue.
         // Byte comparison catches changes to either channel, including sample alignment.
         const size_t track = *main.selectedTrack_;
+        const auto waitForFreeze = [&] {
+            const auto deadline = juce::Time::getMillisecondCounterHiRes() + 20000;
+            while (main.rendering_ && juce::Time::getMillisecondCounterHiRes() < deadline) {
+                juce::Thread::sleep(10);
+                juce::Timer::callPendingTimersSynchronously();
+            }
+            return !main.rendering_;
+        };
+        const auto scoreBytes = main.project_->sourceScore;
+        const auto regions = main.project_->audio;
+        if (!main.canFreeze(track)) return 58;
+        main.freezeTracks(track);
+        if (!waitForFreeze() || !main.trackFrozen(track) || main.frozenTracks_.size() != 1) return 59;
+        const auto frozen = main.frozenTracks_.at(track);
+        if (frozen->stereo.getMagnitude(0, frozen->stereo.getNumSamples()) <= .001f) return 60;
+        if (main.project_->sourceScore != scoreBytes || main.project_->audio != regions) return 61;
+        main.unfreezeTracks(track);
+        if (main.trackFrozen(track)) return 62;
+
+        main.freezeTracks({});
+        if (!waitForFreeze() || !main.trackFrozen(track)) return 63;
+        if (!capture("OSTF_TRACK_FREEZE_PNG")) return 64;
+        main.unfreezeTracks({});
+        if (!main.frozenTracks_.empty()) return 65;
+
         const auto bus = PreviewTransport::maxTracks + ostfstudio::busOutput(0);
         const auto send = PreviewTransport::maxTracks + ostfstudio::returnOutput(0);
         const auto cue = PreviewTransport::cueSpectrumSlot;
@@ -2371,6 +2396,33 @@ int checkLiveSession(const juce::File& fixture) {
             }
         }
         if (heard!=mask || measured->takeMeters().rms[track][0]<=0.f) return 52;
+        auto frozenTransport = std::make_unique<PreviewTransport>();
+        auto frozenRoutes = tracks;
+        frozenRoutes[track].playSource = false;
+        frozenRoutes[track].frozen = frozen;
+        const auto freezeRate = frozen->sampleRate;
+        reference->stop();
+        for (auto* transport : {reference.get(), frozenTransport.get()}) {
+            if (transport->preparePlayback(*main.project_, transport == reference.get() ? tracks : frozenRoutes,
+                                           {}, freezeRate, block).failed()) return 66;
+            ostfstudio::ChannelMix mix;
+            mix.volumeDb = -6.0;
+            mix.pan = .31f;
+            for (size_t i = 0; i < tracks.size(); ++i) transport->setChannelMix(i, mix, i == track, 0);
+            transport->setOutputMix({});
+            transport->seekToTick(clip->startTick);
+        }
+        bool audible = false;
+        for (int n = 0; n < 64; ++n) {
+            reference->renderBlock(a.getArrayOfWritePointers(), 2, block);
+            frozenTransport->renderBlock(b.getArrayOfWritePointers(), 2, block);
+            audible |= b.getMagnitude(0, block) > .001f;
+            for (int ch = 0; ch < 2; ++ch)
+                for (int sample = 0; sample < block; ++sample)
+                    if (std::abs(a.getSample(ch, sample) - b.getSample(ch, sample)) > .00002f) return 67;
+        }
+        if (!audible) return 68;
+
         const auto savedMode = main.trackDisplayMode_.getSelectedId();
         main.trackDisplayMode_.setSelectedId(1,juce::dontSendNotification); main.resized();
         auto& strip = *main.trackControls_[track];

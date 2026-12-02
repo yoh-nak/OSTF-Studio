@@ -18,6 +18,7 @@ public:
   juce::String trackName;
   std::vector<Segment> segments;
   std::vector<ostfstudio::ProjectAudio> clips;
+  std::map<size_t, std::shared_ptr<PreviewTransport::FrozenAudio>> frozen;
   Tick frames = 0, position = 0;
   juce::Result result = juce::Result::ok();
   std::function<void(RenderJob &)> completed;
@@ -30,6 +31,16 @@ public:
     return true;
   }
   void run() override {
+    if (!frozen.empty()) {
+      juce::AudioBuffer<float> block(2, ae::blockSize);
+      while (position < frames) {
+        if (!read(block, int(std::min<Tick>(ae::blockSize, frames - position)))) {
+          result = juce::Result::fail("Cancelled");
+          return;
+        }
+      }
+      return;
+    }
     if (segments.empty()) {
       result = ae::encode(
           file, settings, frames, [this](auto &b, int n) { return read(b, n); },
@@ -72,7 +83,7 @@ public:
   void threadComplete(bool cancelled) override {
     transport.stop();
     plugins.clear();
-    if (cancelled && (position != frames || !segments.empty()))
+    if (cancelled && (position != frames || !segments.empty() || !frozen.empty()))
       result = juce::Result::fail("Cancelled");
     completed(*this);
     clips.clear();
@@ -106,6 +117,102 @@ bool MainComponent::canBounce(size_t track) const {
          project_->sourceTrackCount() < project_->maxTracks &&
          !project_->importedProduction;
 }
+bool MainComponent::canChangeFreeze() const {
+  return canEditTracks() && !transportActive_ && !recordTrack_ && cellPlayers_.empty() && !rendering_;
+}
+
+size_t MainComponent::freezeOwner(size_t track) const {
+  return trackControls_[track]->outputTrack.value_or(track);
+}
+
+bool MainComponent::trackFrozen(size_t track) const {
+  return track < trackControls_.size() && frozenTracks_.contains(freezeOwner(track));
+}
+
+bool MainComponent::canFreeze(size_t track) const {
+  if (!canChangeFreeze() || track >= project_->sourceTrackCount() || track >= trackControls_.size())
+    return false;
+  const auto owner = freezeOwner(track);
+  if (owner >= project_->sourceTrackCount() || owner >= trackControls_.size() ||
+      owner >= PreviewTransport::maxTracks || frozenTracks_.contains(owner))
+    return false;
+  const auto& strip = *trackControls_[owner];
+  if (project_->trackKinds[owner] == ostfstudio::TrackKind::audio) {
+    if (std::none_of(project_->audio.begin(), project_->audio.end(), [owner](const auto& clip) {
+      return clip.track == owner;
+    })) return false;
+  } else if (!strip.instance || !strip.playableInstrument || strip.instrumentPower.bypassed->load()) {
+    return false;
+  }
+  for (size_t i = 0; i < trackControls_.size(); ++i) {
+    if (freezeOwner(i) == owner && midiOutputs_.contains(project_->trackIds[int(i)])) return false;
+    for (const auto& fx : trackControls_[i]->effects.slots) {
+      if (fx.power.bypassed->load()) continue;
+      const auto key = project_->trackIds.indexOf(fx.keyTrackId);
+      if ((i == owner && !fx.effect && fx.id.isNotEmpty()) ||
+          (fx.effect && key >= 0 && size_t(key) < trackControls_.size() &&
+           (i == owner || freezeOwner(size_t(key)) == owner))) return false;
+    }
+  }
+  for (const auto& output : outputControls_)
+    for (const auto& fx : output.effects.slots) {
+      const auto key = project_->trackIds.indexOf(fx.keyTrackId);
+      if (fx.effect && !fx.power.bypassed->load() && key >= 0 &&
+          size_t(key) < trackControls_.size() && freezeOwner(size_t(key)) == owner) return false;
+    }
+  return true;
+}
+
+void MainComponent::invalidateFrozenTracks() {
+  ++freezeRevision_;
+  if (frozenTracks_.empty()) return;
+  const bool playingFrozen = transportActive_ && !recordTrack_ && !listeningTake_ &&
+      workspaceMode_ == WorkspaceMode::arrangement && auditionShift_ == 0 && auditionRate_ == 1.0 &&
+      sourcePitchAuditions_.empty();
+  frozenTracks_.clear();
+  frozenScore_.reset();
+  frozenRegions_.clear();
+  if (playingFrozen) stopTransport();
+  repaint();
+}
+
+void MainComponent::verifyFrozenSources() {
+  if (!frozenTracks_.empty() && (project_->sourceScore != frozenScore_ || project_->audio != frozenRegions_))
+    invalidateFrozenTracks();
+}
+
+void MainComponent::unfreezeTracks(std::optional<size_t> track) {
+  if (!canChangeFreeze()) return;
+  if (track) {
+    if (!trackFrozen(*track)) return;
+    if (frozenTracks_.size() == 1) invalidateFrozenTracks();
+    else frozenTracks_.erase(freezeOwner(*track));
+  } else {
+    if (frozenTracks_.empty()) return;
+    invalidateFrozenTracks();
+  }
+  statusLabel_.setText(track ? TRANS("Track unfrozen") : TRANS("All tracks unfrozen"), juce::dontSendNotification);
+  repaint();
+}
+
+void MainComponent::freezeTracks(std::optional<size_t> track) {
+  if (!canChangeFreeze()) return;
+  verifyFrozenSources();
+  std::set<size_t> owners;
+  if (track) {
+    if (canFreeze(*track)) owners.insert(freezeOwner(*track));
+  } else {
+    for (size_t i = 0; i < trackControls_.size(); ++i)
+      if (canFreeze(i)) owners.insert(freezeOwner(i));
+  }
+  if (owners.empty()) return;
+  ae::Settings settings;
+  if (deviceSettings_)
+    if (auto* device = deviceSettings_->devices().getCurrentAudioDevice())
+      settings.rate = juce::roundToInt(device->getCurrentSampleRate());
+  renderAudio({}, settings, 0, {}, std::move(owners), {}, true);
+}
+
 void MainComponent::chooseAudioExport() {
   if (!canEditTracks() || rendering_ || recordTrack_)
     return;
@@ -193,11 +300,11 @@ void MainComponent::chooseAudioExport() {
 }
 void MainComponent::renderAudio(std::optional<size_t> track,
                                 ae::Settings settings, int tail,
-                                const juce::File &target, std::set<size_t> sources, std::vector<ClipHit> clips) {
+                                const juce::File &target, std::set<size_t> sources, std::vector<ClipHit> clips, bool freeze) {
   if (!canEditTracks() || rendering_ || recordTrack_ ||
       (track && !canBounce(*track)))
     return;
-  if (!track)
+  if (!track && !freeze)
     for (const auto &clip : project_->audio)
       if (clip.localFile == target) {
         statusLabel_.setText(
@@ -240,7 +347,7 @@ void MainComponent::renderAudio(std::optional<size_t> track,
   for (const auto& clip : clips) sources.insert(clip.track);
   std::set<size_t> owners, keys;
   for (auto source : sources) {
-    if (!canBounce(source) || dest(source)>=routes.size()) {
+    if ((!freeze && !canBounce(source)) || dest(source)>=routes.size()) {
       report(TRANS("Missing instrument destination."));
       return;
     }
@@ -269,7 +376,7 @@ void MainComponent::renderAudio(std::optional<size_t> track,
         inserts.keyTracks[copy] = dest(size_t(key));
     }
   };
-  if (!track)
+  if (!track && !freeze)
     for (size_t i = 0; i < outputControls_.size(); ++i)
       chain(outputControls_[i].effects, i);
   for (size_t i = 0; i < routes.size() && error.isEmpty(); ++i) {
@@ -282,9 +389,9 @@ void MainComponent::renderAudio(std::optional<size_t> track,
     auto &route = routes[i];
     route.outputTrack = ctl.outputTrack;
     route.midiChannel = ctl.midiChannel;
-    route.playSource = !track || sources.contains(i) || keys.contains(destination);
+    route.playSource = freeze ? owners.contains(destination) : !track || sources.contains(i) || keys.contains(destination);
     for (const auto& clip : clips) if (clip.track==i) route.onlyClips.add(clip.id);
-    const bool renderStrip = !track || owners.contains(i) || keys.contains(i);
+    const bool renderStrip = freeze ? owners.contains(i) : !track || owners.contains(i) || keys.contains(i);
     if (route.playSource && midiOutputs_.contains(project_->trackIds[int(i)])) {
       if (track || mixer_.isAudible(i)) {
         error = TRANS("Record the external MIDI instrument to audio first.") +
@@ -307,31 +414,50 @@ void MainComponent::renderAudio(std::optional<size_t> track,
         !trackControls_[destination]->playableInstrument) {
       error = TRANS("Choose a local instrument before bouncing.");
     }
-    if (!track || owners.contains(i))
+    if ((!track && !freeze) || owners.contains(i))
       chain(ctl.effects, PreviewTransport::outputCount + i);
-    auto mix = track ? ostfstudio::ChannelMix{} : mixer_.channel(i);
-    if (sources.size()>1) {
+    auto mix = (track || freeze) ? ostfstudio::ChannelMix{} : mixer_.channel(i);
+    if (track && sources.size()>1) {
       mix.volumeDb = mixer_.channel(i).volumeDb;
       mix.pan = mixer_.channel(i).pan;
     }
-    job->transport.setChannelMix(i, mix, track ? owners.contains(i) : mixer_.isAudible(i), 0);
+    job->transport.setChannelMix(i, mix, (track || freeze) ? owners.contains(i) : mixer_.isAudible(i), 0);
   }
   if (error.isNotEmpty()) {
     report(error);
     return;
   }
-  job->transport.setOutputMix(track ? ostfstudio::MixerRouting{}
+  job->transport.setOutputMix((track || freeze) ? ostfstudio::MixerRouting{}
                                     : mixer_.routing());
   job->transport.setOutputPairs(0, -1);
   auto prepared = job->transport.preparePlayback(
       *project_, routes, inserts, settings.rate, ae::blockSize,
-      track ? 0 : auditionShift_, track ? 1.0 : auditionRate_);
+      (track || freeze) ? 0 : auditionShift_, (track || freeze) ? 1.0 : auditionRate_);
   if (prepared.failed()) {
     report(prepared.getErrorMessage());
     return;
   }
   job->frames = job->transport.setRenderTail(tail);
-  if (track) {
+  if (freeze) {
+    constexpr Tick cacheLimit = 256 * 1024 * 1024;
+    Tick bytes = job->frames * 2 * sizeof(float) * owners.size();
+    for (const auto& [index, cache] : frozenTracks_)
+      bytes += Tick(cache->stereo.getNumSamples()) * 2 * sizeof(float);
+    if (bytes > cacheLimit) {
+      report(TRANS("The selected tracks exceed the freeze cache capacity. Freeze fewer tracks at a time."));
+      return;
+    }
+    PreviewTransport::FreezeCapture capture{};
+    for (auto owner : owners) {
+      auto cache = std::make_shared<PreviewTransport::FrozenAudio>();
+      cache->sampleRate = settings.rate;
+      cache->stereo.setSize(2, int(job->frames));
+      cache->stereo.clear();
+      capture[owner] = &cache->stereo;
+      job->frozen.emplace(owner, std::move(cache));
+    }
+    job->transport.setFreezeCapture(capture);
+  } else if (track) {
     job->trackName =
         juce::String::fromUTF8(project_->trackLanes[*track].label) +
         " - Bounce";
@@ -383,7 +509,9 @@ void MainComponent::renderAudio(std::optional<size_t> track,
     }
   }
   job->completed = [safe = juce::Component::SafePointer<MainComponent>(this),
-                    generation = projectGeneration_, track](RenderJob &done) {
+                    generation = projectGeneration_, revision = freezeRevision_, track, freeze,
+                    score = freeze ? project_->sourceScore : juce::MemoryBlock{},
+                    regions = freeze ? project_->audio : std::vector<ostfstudio::ProjectAudio>{}](RenderJob &done) {
     if (!safe)
       return;
     safe->rendering_ = false;
@@ -398,7 +526,19 @@ void MainComponent::renderAudio(std::optional<size_t> track,
                                  juce::dontSendNotification);
       return;
     }
-    if (track) {
+    if (freeze) {
+      if (generation != safe->projectGeneration_ || revision != safe->freezeRevision_ ||
+          score != safe->project_->sourceScore || regions != safe->project_->audio) return;
+      for (auto& [index, cache] : done.frozen) {
+        safe->hideFrozenEditors(index);
+        safe->frozenTracks_.emplace(index, std::move(cache));
+      }
+      safe->frozenScore_ = score;
+      safe->frozenRegions_ = regions;
+      safe->statusLabel_.setText(TRANS("Frozen instrument or audio strips") + ": " +
+                                juce::String(int(done.frozen.size())), juce::dontSendNotification);
+      safe->repaint();
+    } else if (track) {
       if (generation != safe->projectGeneration_ || !safe->canBounce(*track))
         return;
       Bounce bounce{done.trackName, std::move(done.clips)};

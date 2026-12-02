@@ -129,7 +129,7 @@ bool stackTimelineNavigation(int innerWidth, int workspaceHeight) {
 enum MenuCommand { openFile = 1, createProject, showPiano, showMixer, showDevices, showAbout, showPlugins,
                    saveScore, saveProject, showOutputs, addPitched, addDrums, addAudio, removeTrack,
                    exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, studioArrangement, studioLyric, studioVocal, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
-                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes };
+                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, freezeTrackItem, unfreezeTrackItem, freezeAllItem, unfreezeAllItem };
 constexpr struct { const char* name; const char* first; const char* second; const char* third; } studioModes[] {
     {"AI Arrangement Studio", "Keep just piano and bass in the verse. Suggest an eight-bar build into the chorus.",
                               "Suggest two bass lines with different rhythms over these chords.",
@@ -1366,7 +1366,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     mixer_.chooseHardwareOutput = [this](bool cue, juce::Component* anchor) { chooseHardwareOutput(cue,anchor); };
     mixer_.recordArmChanged = [this](size_t track, bool armed) { setRecordArm(track, armed); };
     mixer_.channelChanged = [this](std::size_t index) {
-        markSessionEdited();
+        markSessionEdited(false);
         auto& controls = *trackControls_[index];
         const auto& mix = mixer_.channel(index);
         controls.mute.setToggleState(mix.muted, juce::dontSendNotification);
@@ -1379,7 +1379,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     };
     mixer_.cueMonitorChanged = [this](bool listen) { transport_.setListenToCue(listen); };
     mixer_.routingChanged = [this] {
-        markSessionEdited();
+        markSessionEdited(false);
         for (std::size_t i = 0; i < outputControls_.size(); ++i) {
             outputControls_[i].volume.setValue(mixer_.outputVolume(i), juce::dontSendNotification);
             outputControls_[i].mute.setToggleState(mixer_.routing().outputMuted[i], juce::dontSendNotification);
@@ -1688,6 +1688,14 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             menu.addItem(renameTrackItem, TRANS("Rename track..."), editable && selectedTrack_ && *selectedTrack_ < project_->sourceTrackCount());
             menu.addItem(copyTrack, TRANS("Duplicate track"), add && selectedTrack_ && *selectedTrack_ < project_->sourceTrackCount());
             menu.addItem(bounceTrackAudio, TRANS("Bounce tracks to one audio track") + (selectedTrack_ ? " (" + juce::String(int(bounceSelection(*selectedTrack_).size())) + ")" : juce::String{}), selectedTrack_ && canBounce(*selectedTrack_));
+            const auto selectedFrozen = selectedTrack_ && trackFrozen(*selectedTrack_);
+            menu.addItem(selectedFrozen ? unfreezeTrackItem : freezeTrackItem,
+                         selectedFrozen ? TRANS("Unfreeze track") : TRANS("Freeze track"),
+                         selectedFrozen ? canChangeFreeze() : selectedTrack_ && canFreeze(*selectedTrack_));
+            bool freezable = false;
+            for (size_t i = 0; project_ && i < project_->sourceTrackCount() && !freezable; ++i) freezable = canFreeze(i);
+            menu.addItem(freezeAllItem, TRANS("Freeze all tracks"), freezable);
+            menu.addItem(unfreezeAllItem, TRANS("Unfreeze all tracks"), canChangeFreeze() && !frozenTracks_.empty());
             menu.addItem(removeTrack, TRANS("Delete selected track..."), editable && selectedTrack_ && *selectedTrack_ < project_->sourceTrackCount());
             break;
         }
@@ -1894,6 +1902,10 @@ void MainComponent::menuItemSelected(int item, int) {
         case exportMidi0: saveDocument(SaveFormat::midi0); break;
         case exportMixAudio: chooseAudioExport(); break;
         case bounceTrackAudio: if(selectedTrack_) bounceTracks(*selectedTrack_); break;
+        case freezeTrackItem: if (selectedTrack_) freezeTracks(selectedTrack_); break;
+        case unfreezeTrackItem: if (selectedTrack_) unfreezeTracks(selectedTrack_); break;
+        case freezeAllItem: freezeTracks({}); break;
+        case unfreezeAllItem: unfreezeTracks({}); break;
         case exportMidi1: saveDocument(SaveFormat::midi1); break;
         case languageSystem:
         case languageEnglish:
@@ -3073,6 +3085,10 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         selectTrack(static_cast<std::size_t>(armed),true);
     }
     if (!project_ || (recording && (!selectedTrack_ || selectedGlobal_ == TimelineLane::tempo))) return;
+    verifyFrozenSources();
+    const bool useFrozen = !recording && !monitorOnly && !listeningTake_ &&
+        workspaceMode_ == WorkspaceMode::arrangement && auditionShift_ == 0 && auditionRate_ == 1.0 &&
+        sourcePitchAuditions_.empty();
     if (recording && *selectedTrack_ >= project_->sourceTrackCount()) {
         statusLabel_.setText(TRANS("Select a pitched or drum track for MIDI recording."), juce::dontSendNotification);
         return;
@@ -3147,6 +3163,12 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         auto& route = tracks.back();
         const auto id=project_->trackIds[int(i)];
         route.auditionSourcePitch = sourcePitchAuditions_.contains(id);
+        if (useFrozen) if (auto it = frozenTracks_.find(destination); it != frozenTracks_.end()) {
+            route.playSource = false;
+            route.instrument = nullptr;
+            if (i == destination) route.frozen = it->second;
+            continue;
+        }
         if(liveAudio && isArmed(id) && project_->trackKinds[i]==ostfstudio::TrackKind::audio) {
             const auto input=audioInputs_[id];
             route.monitorWidth=captureChannels_.contains(id)?captureChannels_[id]:1;
@@ -3191,7 +3213,7 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
     };
     for (std::size_t i = 0; i < outputControls_.size(); ++i) copyEffects(outputControls_[i].effects, inserts[i]);
     for (std::size_t i = 0; i < std::min(trackControls_.size(), PreviewTransport::maxTracks); ++i)
-        if ((!monitorOnly || tracks[i].instrument || tracks[i].monitorInput>=0 || (inputTrack && i == monitorDest)) && !tracks[i].external) copyEffects(trackControls_[i]->effects, inserts[PreviewTransport::outputCount + i]);
+        if ((!monitorOnly || tracks[i].instrument || tracks[i].monitorInput>=0 || (inputTrack && i == monitorDest)) && !tracks[i].external && !tracks[i].frozen) copyEffects(trackControls_[i]->effects, inserts[PreviewTransport::outputCount + i]);
     auto start = cursorTick_ >= project_->playbackEndTick() ? 0 : std::max<juce::int64>(0, cursorTick_);
     PreviewTransport::TakeOptions take;
     if (inputTrack) take.recordMode = static_cast<PreviewTransport::RecordMode>(midiRecordModes_[project_->trackIds[int(*inputTrack)]]);
@@ -3269,7 +3291,7 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         statusLabel_.setText(TRANS("No playable instrument on: ") + unavailable.front()
                              + (unavailable.size() > 1 ? TRANS(" (and other tracks)") : ""), juce::dontSendNotification);
     else if (!recording && project_->audio.empty()
-             && std::none_of(tracks.begin(), tracks.end(), [](const auto& track) { return track.instrument || track.external; }))
+             && std::none_of(tracks.begin(), tracks.end(), [](const auto& track) { return track.instrument || track.external || track.frozen; }))
         statusLabel_.setText(TRANS("Assign a VST3 instrument to hear playback"), juce::dontSendNotification);
     startTimerHz(24);
 }
@@ -4252,6 +4274,7 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     selectedAudioId_.clear();
     arrangementClipFocus_ = false;
     boundarySelected_ = false;
+    invalidateFrozenTracks();
     ++projectGeneration_;
     pendingReview_.clear();
     globalTools_.toolSlots.clear();
@@ -4624,7 +4647,8 @@ void MainComponent::parentHierarchyChanged() {
         window->setName(getName());
 }
 
-void MainComponent::markSessionEdited() {
+void MainComponent::markSessionEdited(bool affectsFreeze) {
+    if (affectsFreeze) invalidateFrozenTracks();
     if (hostAudio_ && hostAudio_->projectChanged) hostAudio_->projectChanged();
     if (sessionEdited_) return;
     sessionEdited_ = true;
@@ -4790,6 +4814,12 @@ void MainComponent::showRowMenu(bool output, std::size_t index) {
         menu.addItem(trackTakeMenu, TRANS("Takes"), project_->trackKinds[index]!=ostfstudio::TrackKind::audio && !recordTrack_ && pendingReview_.empty());
     }
     menu.addItem(renameTrackItem, TRANS("Rename track..."));
+    if (!output) {
+        const auto frozen = trackFrozen(index);
+        menu.addItem(frozen ? unfreezeTrackItem : freezeTrackItem,
+                     frozen ? TRANS("Unfreeze track") : TRANS("Freeze track"),
+                     frozen ? canChangeFreeze() : canFreeze(index));
+    }
     if(!output) menu.addItem(bounceTrackAudio,TRANS("Bounce tracks to one audio track") + " (" + juce::String(int(bounceSelection(index).size())) + ")",canBounce(index));
     if (!output || index != 0) {
         menu.addItem(copyTrack, TRANS("Duplicate track"), room);
@@ -4815,6 +4845,8 @@ void MainComponent::showRowMenu(bool output, std::size_t index) {
             if (choice == initialPatchItem && !output) safe->showPatch(index, 0);
             if (choice == renameTrackItem) safe->renameTrack(index, output);
             if (choice == bounceTrackAudio && !output) safe->bounceTracks(index);
+            if (choice == freezeTrackItem && !output) safe->freezeTracks(index);
+            if (choice == unfreezeTrackItem && !output) safe->unfreezeTracks(index);
             if (choice == removeTrack) safe->confirmRemoval(output, index);
             if (choice == copyTrack) {
                 if (output) safe->editOutput(send, index);
@@ -4944,6 +4976,7 @@ void MainComponent::editOutput(bool send, std::optional<std::size_t> source, boo
     selectedAudioId_.clear();
     arrangementClipFocus_ = false;
     boundarySelected_ = false;
+    invalidateFrozenTracks();
     ++projectGeneration_;
     workspaceMode_ = WorkspaceMode::arrangement;
     showOutputTracks_ = true;
@@ -5030,6 +5063,7 @@ void MainComponent::editTracks(ostfstudio::TrackKind kind, std::optional<std::si
     selectedAudioId_.clear();
     arrangementClipFocus_ = false;
     boundarySelected_ = false;
+    invalidateFrozenTracks();
     ++projectGeneration_;
     if (remove) {
         previous.erase(previous.begin() + static_cast<std::ptrdiff_t>(*remove));
@@ -6210,10 +6244,22 @@ juce::String MainComponent::instrumentWindowTitle(size_t owner) const {
     return strip.instance->getName() + group + " / " + parts.joinIntoString(" + ");
 }
 
+void MainComponent::hideFrozenEditors(size_t track) {
+    auto& strip = *trackControls_[track];
+    if (strip.editor) strip.editor->setVisible(false);
+    for (auto& slot : strip.effects.slots) if (slot.editor) slot.editor->setVisible(false);
+}
+
+bool MainComponent::rejectFrozenPluginEdit(size_t track) {
+    if (!trackFrozen(track)) return false;
+    statusLabel_.setText(TRANS("Stop playback and unfreeze the track to edit this plug-in."), juce::dontSendNotification);
+    return true;
+}
+
 void MainComponent::openTrackPluginEditor(std::size_t index) {
     if (!project_ || index >= trackControls_.size()) return;
     index = trackControls_[index]->outputTrack.value_or(index);
-    if (index >= trackControls_.size()) return;
+    if (index >= trackControls_.size() || rejectFrozenPluginEdit(index)) return;
     auto& strip = *trackControls_[index];
     auto& instance = strip.instance;
     auto& pluginEditor = strip.editor;
@@ -7041,6 +7087,7 @@ void MainComponent::refreshScaleEditors() {
     for (const auto& output : outputControls_) update(output.effects);
 }
 void MainComponent::openEffectEditor(bool output, std::size_t index, std::size_t position) {
+    if (!output && rejectFrozenPluginEdit(index)) return;
     auto& slot = effectChain(output, index).slots[position];
     if (project_) connectScaleEditor(*slot.effect);
     if (!slot.editor) {
@@ -9207,6 +9254,7 @@ void MainComponent::editPerformancePoint(juce::String id, juce::int64 tick, std:
 }
 
 void MainComponent::refreshEditor() {
+    if (project_) verifyFrozenSources();
     queueMixerPluginRefresh();
     refreshTrackActions();
     const bool arranging = workspaceMode_ == WorkspaceMode::arrangement;
@@ -10015,8 +10063,9 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
     };
     auto drawLane = [&](const ostfstudio::ArrangementLane& lane, int y, juce::Colour colour, std::optional<ViewButton::Icon> icon = {}, std::optional<size_t> track = {}) {
         const auto grip = track ? trackOrderHandle(*track) : juce::Rectangle<int>{};
-        const auto row = drawRow(lane.kind == TimelineLane::none ? juce::String::fromUTF8(lane.label) : juce::translate(lane.label),
-                                 y, icon, !track && lane.kind != TimelineLane::none, grip.getWidth());
+        auto name = lane.kind == TimelineLane::none ? juce::String::fromUTF8(lane.label) : juce::translate(lane.label);
+        if (track && trackFrozen(*track)) name = "[" + TRANS("Frozen") + "] " + name;
+        const auto row = drawRow(name, y, icon, !track && lane.kind != TimelineLane::none, grip.getWidth());
         if (!grip.isEmpty()) {
             g.setColour(juce::Colour(muted));
             for (int dy : {-4, 0, 4})

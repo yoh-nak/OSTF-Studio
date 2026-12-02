@@ -33,6 +33,11 @@ public:
         std::function<void(const juce::MidiBuffer&, double, double)> send;
         std::function<void()> clearPending;
     };
+    struct FrozenAudio {
+        double sampleRate = 0;
+        juce::AudioBuffer<float> stereo;
+    };
+    using FreezeCapture = std::array<juce::AudioBuffer<float>*, maxTracks>;
     struct TrackSetup {
         std::optional<std::size_t> outputTrack;
         juce::AudioProcessor* instrument = nullptr; // Owned and rendered by this track.
@@ -46,6 +51,7 @@ public:
         // Preview sources paired with their MIDI channel on this destination.
         std::vector<std::pair<juce::AudioProcessor*,int>> toolPreviews;
         bool auditionSourcePitch = false;
+        std::shared_ptr<const FrozenAudio> frozen;
     };
     static bool supportsInstrument(const juce::AudioPluginInstance& instrument);
     static bool supportsInsert(const juce::AudioPluginInstance& effect);
@@ -137,6 +143,9 @@ public:
     juce::Result preparePlayback(const ostfstudio::OstfpPreview&, std::span<const TrackSetup>, const Inserts&,
                                  double sampleRate, int blockSize, int semitones = 0, double tempoRate = 1, bool monitorOnly = false, std::span<const ostfstudio::TakeSelection> auditions = {});
     void renderBlock(float* const* output, int channels, int samples, const float* const* input = nullptr, int inputs = 0);
+    // Call on a prepared offline transport. The caller owns the preallocated
+    // stereo destinations until the offline render stops.
+    void setFreezeCapture(FreezeCapture capture) { freezeCapture_ = capture; }
     // Call only on a private, prepared offline transport before its first block.
     juce::int64 setRenderTail(int seconds) {
         lastSample_ += juce::int64(sampleRate_ * seconds);
@@ -177,6 +186,7 @@ private:
     std::atomic<unsigned> soundingRevision_{0};
     bool liveWaiting_ = false, liveEntered_ = false, releaseOnStandby_ = false;
     std::vector<TrackSetup> playbackRoutes_;
+    FreezeCapture freezeCapture_{};
     int playbackShift_ = 0;
     void mixRenderedTrack(size_t track, juce::AudioBuffer<float>&, int count, int first, double timelineStep);
     void renderInstruments(float* const* output, int channels, int count, int first, int end, bool listenToCue);
