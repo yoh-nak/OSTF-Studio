@@ -54,9 +54,15 @@ Divide las notas seleccionadas en ataques más cortos. Revisa las posiciones, du
 
 ## GM Sound Module
 
-Selecciona un programa GM y compara los sonidos. Un único módulo puede recibir varios canales MIDI con programas distintos.
+Instrumento General MIDI de 16 partes que reproduce varios canales MIDI en una sola instancia. Las capturas corresponden a la versión en desarrollo.
 
-![Controles de GM Sound Module](../images/plugins/gm-sound-module.png)
+En **16-Part Mixer** puedes ajustar el programa, el volumen, el panorama, la expresión, el silencio y el solo de los 16 canales en una pantalla. Los medidores y **Playing Ch** indican qué partes están sonando. Reproduce **Blue Hour Waltz (Shared GM)** desde el compás 9 para comparar la actividad de la batería con la salida de audio compartida.
+
+![Mezclador de 16 partes de GM Sound Module](../images/plugins/gm-sound-module-mixer.png)
+
+Haz clic en un número de canal o selecciona un canal en **Part Detail**. Ajusta el MSB y LSB del banco, la transposición, la afinación fina, el rango de inflexión de tono en semitonos y cents y el pedal de resonancia. El nivel y la afinación de **System / All Parts** se aplican a todas las partes. **Load SoundFont** carga un SF2 y **Factory bank** restaura el banco incluido. Las variaciones ausentes usan el programa base.
+
+![Ajustes de parte y sistema de GM Sound Module](../images/plugins/gm-sound-module-part.png)
 
 ## OSTF Formant Singer
 

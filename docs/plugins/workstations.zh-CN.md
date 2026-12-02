@@ -54,9 +54,15 @@
 
 ## GM Sound Module
 
-选择 GM 音色并试听。同一个模块可在多个 MIDI 通道上接收不同的节目设置。
+一个实例即可播放多个 MIDI 通道的 16 声部 General MIDI 音源。下图来自开发版本。
 
-![GM Sound Module 操作界面](../images/plugins/gm-sound-module.png)
+在 **16-Part Mixer** 中，可以在同一屏幕上调整全部 16 个通道的音色、音量、声像、表情、静音和独奏。顶部电平表和 **Playing Ch** 显示正在发声的声部。将 **Blue Hour Waltz (Shared GM)** 从第 9 小节开始播放，即可对照鼓组通道的活动和共享音源的音频输出。
+
+![GM Sound Module 的 16 声部混音器](../images/plugins/gm-sound-module-mixer.png)
+
+单击混音器中的通道编号，或在 **Part Detail** 中选择通道。每个声部可设置音色库的 MSB 和 LSB、移调、微调音、弯音范围（半音及音分）和延音。**System / All Parts** 的电平及调音作用于全部声部。用 **Load SoundFont** 载入 SF2，或用 **Factory bank** 恢复预置音色库。找不到变体时会回退到基础音色。
+
+![GM Sound Module 的声部详细设置和系统设置](../images/plugins/gm-sound-module-part.png)
 
 ## OSTF Formant Singer
 

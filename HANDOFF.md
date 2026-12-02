@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Public GM Sound Module mixer and detail guide
+
+The four-language plug-in catalogue illustrates the 16-Part Mixer and Part Detail with native Windows editor captures from development commit db09db7. The development VST3 build and three related Windows tests passed. The guide retains the published Public Alpha 3 inventory and installer links. The illustrated-guide check covers 62 catalogue entries in each language and relative links across 50 guides.
+
 ## Public Formant Singer input monitor guide
 
 All four editions of the plug-in catalogue show the redesigned development Singer editor. The image comes from the Windows editor test receiving Japanese text, a phoneme and expression events. The entry explains the current note and recent articulations, marks the updated screen as development, and preserves the Public Alpha 3 installer information. The 62-device catalogue and link checks passed. All four Singer sections now reference the dedicated ostf-formant-singer-monitor.png URL so GitHub can load the updated editor independently of the older image URL.

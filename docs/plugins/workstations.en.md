@@ -109,11 +109,15 @@ On a sustained guitar or keyboard note, listen to the attack of each subdivision
 
 ## GM Sound Module
 
-A 16-part General MIDI instrument. Send piano and bass to different MIDI channels, choose a sound for each part and watch the corresponding channel meters.
+A 16-part General MIDI instrument that plays multiple MIDI channels through a single instance. The screens below show the development build.
 
-In Blue Hour Waltz (Shared GM), play from bar 9 and watch the drum part’s channel activity alongside the piano strip’s shared audio output.
+Use the **16-Part Mixer** to adjust program, volume, pan, expression, mute and solo for all 16 channels on one screen. The top meters and **Playing Ch** identify sounding parts. In **Blue Hour Waltz (Shared GM)**, play from bar 9 to compare the drum channel's activity with the shared audio output.
 
-![GM Sound Module showing MIDI parts and channel controls](../images/plugins/gm-sound-module.png)
+![GM Sound Module 16-part mixer](../images/plugins/gm-sound-module-mixer.png)
+
+Click a channel number in the mixer or select a channel in **Part Detail**. Edit bank MSB and LSB, transpose, fine tuning, pitch-bend semitones and cents, and sustain for that part. **System / All Parts** applies its level and tuning to every part. Use **Load SoundFont** to load an SF2 or **Factory bank** to restore the supplied bank. Missing variations fall back to the base program.
+
+![GM Sound Module part detail and system controls](../images/plugins/gm-sound-module-part.png)
 
 ## OSTF Formant Singer
 
