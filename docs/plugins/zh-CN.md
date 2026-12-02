@@ -8,17 +8,17 @@
 
 在其他 DAW 中，将乐器放到乐器轨道，将效果器放到音频效果插槽。若要编辑 Studio 项目的音符和录制版本，请加载 OSTF Studio (VST3) 乐器。
 
-## [乐器 (12)](workstations.zh-CN.md#catalogue-instruments)
+## [乐器 (12)](instruments.zh-CN.md)
 
-[<img src="../images/plugins/gm-sound-module-mixer.png" alt="GM Sound Module" width="360">](workstations.zh-CN.md#gm-sound-module)
+[<img src="../images/plugins/gm-sound-module-mixer.png" alt="GM Sound Module" width="360">](instruments.zh-CN.md#gm-sound-module)
 
-[OSTF Studio](workstations.zh-CN.md#ostf-studio) · [GM Sound Module](workstations.zh-CN.md#gm-sound-module) · [OSTF Formant Singer](workstations.zh-CN.md#ostf-formant-singer) · [FM Synth](workstations.zh-CN.md#fm-synth) · [AN Synth](workstations.zh-CN.md#an-synth) · [WT Synth](workstations.zh-CN.md#wt-synth) · [Drum Machine](workstations.zh-CN.md#drum-machine) · [Instrument Rack](workstations.zh-CN.md#instrument-rack) · [Asterism](workstations.zh-CN.md#asterism) · [PM Synth Piano](workstations.zh-CN.md#pm-synth-piano) · [PM Synth Organ](workstations.zh-CN.md#pm-synth-organ) · [PM Synth Guitar](workstations.zh-CN.md#pm-synth-guitar)
+[OSTF Studio](instruments.zh-CN.md#ostf-studio) · [GM Sound Module](instruments.zh-CN.md#gm-sound-module) · [OSTF Formant Singer](instruments.zh-CN.md#ostf-formant-singer) · [FM Synth](instruments.zh-CN.md#fm-synth) · [AN Synth](instruments.zh-CN.md#an-synth) · [WT Synth](instruments.zh-CN.md#wt-synth) · [Drum Machine](instruments.zh-CN.md#drum-machine) · [Instrument Rack](instruments.zh-CN.md#instrument-rack) · [Asterism](instruments.zh-CN.md#asterism) · [PM Synth Piano](instruments.zh-CN.md#pm-synth-piano) · [PM Synth Organ](instruments.zh-CN.md#pm-synth-organ) · [PM Synth Guitar](instruments.zh-CN.md#pm-synth-guitar)
 
-## [OSTF Tools (13)](workstations.zh-CN.md#catalogue-ostf-tools)
+## [OSTF Tools (13)](ostf-tools.zh-CN.md)
 
-[<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.zh-CN.md#ostf-scale-editor)
+[<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](ostf-tools.zh-CN.md#ostf-scale-editor)
 
-[OSTF Scale Editor](workstations.zh-CN.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.zh-CN.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.zh-CN.md#ostf-guitar-voicer) · [OSTF Motif Expander](workstations.zh-CN.md#ostf-motif-expander) · [OSTF Note Split](workstations.zh-CN.md#ostf-note-split) · [OSTF Chord Trigger](workstations.zh-CN.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.zh-CN.md#ostf-rhythm-generator) · [OSTF Quantize](workstations.zh-CN.md#ostf-quantize) · [OSTF Arpeggiator](workstations.zh-CN.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.zh-CN.md#ostf-velocity-range) · [OSTF Legato](workstations.zh-CN.md#ostf-legato) · [OSTF Practice Drummer](workstations.zh-CN.md#ostf-practice-drummer) · [OSTF Transpose](workstations.zh-CN.md#ostf-transpose)
+[OSTF Scale Editor](ostf-tools.zh-CN.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.zh-CN.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.zh-CN.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.zh-CN.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.zh-CN.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.zh-CN.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.zh-CN.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.zh-CN.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.zh-CN.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.zh-CN.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.zh-CN.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.zh-CN.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.zh-CN.md#ostf-transpose)
 
 ## [均衡、滤波与动态 (21)](eq-dynamics.zh-CN.md)
 

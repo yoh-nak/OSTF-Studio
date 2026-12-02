@@ -38,9 +38,9 @@ Windows x64の開発版で、アレンジ、録音、OSTF Tools、音源、リ�
 
 ![OSTF Toolsで絞り込んだプラグインブラウザー](../images/development-preview/ostf-tools-browser.png)
 
-この画面ではNote SplitとScale Editorを検出しています。利用できるツールはインストールしたVST3に応じて変わります。音符を分割するには、対象ノートをピアノロールで選んで **Note Split** を開きます。 [Note Splitの操作](../plugins/workstations.md#ostf-note-split)
+この画面ではNote SplitとScale Editorを検出しています。利用できるツールはインストールしたVST3に応じて変わります。音符を分割するには、対象ノートをピアノロールで選んで **Note Split** を開きます。 [Note Splitの操作](../plugins/ostf-tools.md#ostf-note-split)
 
-目的に合わせて使い方を選べます。 [Transpose](../plugins/workstations.md#ostf-transpose) · [Motif Expander](../plugins/workstations.md#ostf-motif-expander) · [Scale Editor](../plugins/workstations.md#ostf-scale-editor)
+目的に合わせて使い方を選べます。 [Transpose](../plugins/ostf-tools.md#ostf-transpose) · [Motif Expander](../plugins/ostf-tools.md#ostf-motif-expander) · [Scale Editor](../plugins/ostf-tools.md#ostf-scale-editor)
 
 ## 音源プラグイン
 

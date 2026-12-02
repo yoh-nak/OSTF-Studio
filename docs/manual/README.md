@@ -206,9 +206,9 @@ DAW用のインストール構成を選んだ場合は、作曲支援の一覧�
 
 ![Motif Expanderで同じ時間軸に並ぶ元の演奏と変奏。上部には元のトラック、テイク、小節が表示されます](../images/plugins/ostf-motif-expander.png)
 
-Velocity Shaperでは、構成とテイクを選び、全体の強さを決めてから入りと終わりを調整します。さらに小節番号を押せば、その小節だけにアクセントを足せます。コードの変わり目に合わせる場合は「コード」を選びます。「指示の例」からAIへの表現指示を作り、適用前に試聴できます。運指の比較にはGuitar Voicer、選択音の連打にはNote Splitを使えます。 [ツールごとの操作画面](../plugins/workstations.md#ostf-velocity-shaper)
+Velocity Shaperでは、構成とテイクを選び、全体の強さを決めてから入りと終わりを調整します。さらに小節番号を押せば、その小節だけにアクセントを足せます。コードの変わり目に合わせる場合は「コード」を選びます。「指示の例」からAIへの表現指示を作り、適用前に試聴できます。運指の比較にはGuitar Voicer、選択音の連打にはNote Splitを使えます。 [ツールごとの操作画面](../plugins/ostf-tools.md#ostf-velocity-shaper)
 
-和音を作るにはルート音を選び、トラックのスパナから **Chord Trigger** を開きます。リズムは小節にカーソルを置き、**Rhythm Generator** で作れます。録音した演奏のタイミングを整えるには、ノートを選んで **Quantize** の補正量を調整します。どれもプレビューを見て **適用** すると譜面に書き込まれ、1回の取り消しで元に戻せます。[各ツールの操作画面](../plugins/workstations.md#ostf-chord-trigger)
+和音を作るにはルート音を選び、トラックのスパナから **Chord Trigger** を開きます。リズムは小節にカーソルを置き、**Rhythm Generator** で作れます。録音した演奏のタイミングを整えるには、ノートを選んで **Quantize** の補正量を調整します。どれもプレビューを見て **適用** すると譜面に書き込まれ、1回の取り消しで元に戻せます。[各ツールの操作画面](../plugins/ostf-tools.md#ostf-chord-trigger)
 
 <a name="velocity"></a>
 
@@ -216,7 +216,7 @@ Velocity Shaperでは、構成とテイクを選び、全体の強さを決め�
 
 静かな音を持ち上げ、飛び出した音だけを抑えたいときは、ピアノロールで対象のテイクの音符を選びます。トラックのスパナから **OSTF Velocity Range** を開き、選択を取得します。たとえば下限を60、上限を100にすると、45の音は60に、112の音は100になり、80の音はそのままです。
 
-変更数を確認して **適用** を押します。元に戻す操作は1回です。同じ強さにそろえたい場合は、ピアノロールの開始ベロシティーを設定して **固定** を押します。構成全体を徐々に盛り上げる場合は [Velocity Shaper](../plugins/workstations.md#ostf-velocity-shaper) で開始と終わりを調整します。
+変更数を確認して **適用** を押します。元に戻す操作は1回です。同じ強さにそろえたい場合は、ピアノロールの開始ベロシティーを設定して **固定** を押します。構成全体を徐々に盛り上げる場合は [Velocity Shaper](../plugins/ostf-tools.md#ostf-velocity-shaper) で開始と終わりを調整します。
 
 ![OSTF Velocity Rangeの上下限と、元の強さがどの値になるかを示すグラフ](../images/plugins/ostf-velocity-range.png)
 

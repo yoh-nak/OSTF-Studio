@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "packaging"))
 from plugin_choices import catalog, display_name
 
 GALLERY = ROOT / "docs/plugins"
-GROUPS = ("workstations", "eq-dynamics", "space-and-tone", "analysis")
+GROUPS = ("instruments", "ostf-tools", "eq-dynamics", "space-and-tone", "analysis")
 
 
 def anchors(text):
@@ -47,9 +47,9 @@ def verify():
     devices.update(prototypes)
     released_codes = {p["code"] for p in release}
     workstation_categories = {
-        "catalogue-instruments": {renamed.get(p["code"], (display_name(p),))[0] for p in release
+        "instruments": {renamed.get(p["code"], (display_name(p),))[0] for p in release
                                   if p["group"] == "instruments" and p["code"] != "Skp1"} | {"OSTF Studio"},
-        "catalogue-ostf-tools": {p["name"] for p in release if p.get("requiresStudio")},
+        "ostf-tools": {p["name"] for p in release if p.get("requiresStudio")},
     }
     screenshot_slugs = dict(renamed.values())
     screenshot_slugs["GM Sound Module"] = "gm-sound-module-mixer"
@@ -62,7 +62,7 @@ def verify():
         ("zh", ".zh-CN.md", "zh-CN.md", "**公开 Alpha 3 新增**", "**开发版原型。"),
     )
     plugin_pages = set()
-    for topic in ("", *GROUPS, "ostf-studio", "super-knobber-lead", "super-knobber-reverb"):
+    for topic in ("", *GROUPS, "workstations", "ostf-studio", "super-knobber-lead", "super-knobber-reverb"):
         expected = {lang: topic + suffix if topic else index
                     for lang, suffix, index, _, _ in plugin_languages}
         for filename in expected.values():
@@ -81,28 +81,17 @@ def verify():
         for group in GROUPS:
             page = GALLERY / (group + suffix)
             detail = page.read_text(encoding="utf-8")
-            if group == "workstations":
-                all_sections = []
-                for anchor, expected_devices in workstation_categories.items():
-                    heading = re.search(rf'^<a name="{anchor}"></a>$', detail, re.MULTILINE)
-                    assert heading, (page, anchor)
-                    section = re.split(r'^<a name="catalogue-', detail[heading.end():], maxsplit=1,
-                                       flags=re.MULTILINE)[0]
-                    sections = re.split(r"^### ([^\n]+)\n", section, flags=re.MULTILINE)
-                    assert set(sections[1::2]) == expected_devices, (page, anchor, "classification")
-                    destination = re.escape(f"{page.name}#{anchor}")
-                    index_section = re.search(rf"^## \[[^\n]*?\((\d+)\)\]\({destination}\)\n(.*?)(?=^## |\Z)",
-                                              overview, re.MULTILINE | re.DOTALL)
-                    assert index_section and int(index_section[1]) == len(expected_devices), (index, anchor, "device count")
-                    links = set(re.findall(rf"\[([^<\[\]\n]+)\]\({re.escape(page.name)}#[^)]+\)", index_section[2]))
-                    assert links == expected_devices, (index, anchor, "device links")
-                    all_sections.extend(zip(sections[1::2], sections[2::2]))
-            else:
-                sections = re.split(r"^## ([^\n]+)\n", detail, flags=re.MULTILINE)
-                count = re.search(rf"^## \[.*?\((\d+)\)\]\({re.escape(page.name)}\)$", overview, re.MULTILINE)
-                assert count and int(count[1]) == len(sections[1::2]), (index, group, "device count")
-                all_sections = zip(sections[1::2], sections[2::2])
-            for name, body in all_sections:
+            sections = re.split(r"^## ([^\n]+)\n", detail, flags=re.MULTILINE)
+            count = re.search(rf"^## \[.*?\((\d+)\)\]\({re.escape(page.name)}\)$", overview, re.MULTILINE)
+            assert count and int(count[1]) == len(sections[1::2]), (index, group, "device count")
+            if group in workstation_categories:
+                assert set(sections[1::2]) == workstation_categories[group], (page, "classification")
+                legacy = (GALLERY / ("workstations" + suffix)).read_text(encoding="utf-8")
+                assert f'<a name="catalogue-{group}"></a>' in legacy and f"]({page.name})" in legacy, page
+                for name in sections[1::2]:
+                    slug = name.lower().replace(" ", "-")
+                    assert f'<a name="{slug}"></a>[{name}]({page.name}#{slug})' in legacy, (page, name)
+            for name, body in zip(sections[1::2], sections[2::2]):
                 slug = name.lower().replace(" ", "-")
                 assert name not in seen, f"Duplicate device in {page}: {name}"
                 seen.add(name)

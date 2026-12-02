@@ -38,9 +38,9 @@ Choose **Plug-ins → OSTF Tools** to show devices with the blue wrench. Drag a 
 
 ![The plug-in browser filtered to OSTF Tools](../images/development-preview/ostf-tools-browser.png)
 
-This example shows Note Split and Scale Editor. The list reflects the VST3s installed on the machine. To split selected notes, select them in the piano roll and open **Note Split**. [Note Split guide](../plugins/workstations.en.md#ostf-note-split)
+This example shows Note Split and Scale Editor. The list reflects the VST3s installed on the machine. To split selected notes, select them in the piano roll and open **Note Split**. [Note Split guide](../plugins/ostf-tools.en.md#ostf-note-split)
 
-See the tool guides for input and routing details. [Transpose](../plugins/workstations.en.md#ostf-transpose) · [Motif Expander](../plugins/workstations.en.md#ostf-motif-expander) · [Scale Editor](../plugins/workstations.en.md#ostf-scale-editor)
+See the tool guides for input and routing details. [Transpose](../plugins/ostf-tools.en.md#ostf-transpose) · [Motif Expander](../plugins/ostf-tools.en.md#ostf-motif-expander) · [Scale Editor](../plugins/ostf-tools.en.md#ostf-scale-editor)
 
 ## Instrument plug-ins
 

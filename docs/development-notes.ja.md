@@ -132,7 +132,7 @@ OSTF Studio は、楽曲の構造と演奏情報を OSTF 5.0 で扱う Windows�
 
 「ファイル → デモ曲 → First Light Vector」では、アルペジオにFM、ベースにアナログ、ドラムにドラムマシン、パッドにウェーブテーブル音源を使用します。各音源のプリセットはプログラムチェンジの値0〜3で選べます。49小節目で4パートの音色が切り替わります。
 
-公開アルファ3では、[ギターとベースの3つのリグ](../docs/plugins/space-and-tone.md#electric-guitar-rig)をペダルとアンプの配置で操作できます。[FM・Analog・Wavetable Synth](../docs/plugins/workstations.md#fm-synth)には、Toneと音色選択に連動する表示を加えました。
+公開アルファ3では、[ギターとベースの3つのリグ](../docs/plugins/space-and-tone.md#electric-guitar-rig)をペダルとアンプの配置で操作できます。[FM・Analog・Wavetable Synth](../docs/plugins/instruments.md#fm-synth)には、Toneと音色選択に連動する表示を加えました。
 
 右ペインの「オーディオ素材」でフォルダを開き、WAV・AIFF・FLAC・MP3をオーディオトラックにドラッグできます。ピアノロールでは対象レーンを選び、「数値を入力」からプログラム番号やCC値などを指定できます。
 
@@ -270,7 +270,7 @@ alpha 3 では、各トラックの横メーターとミキサーの縦メータ
 
 編集中の曲でグローバルのスケールレーンを右クリックし、**「この小節のスケールを提案…」**を選ぶと、Scale Editor が公式SDKを通じて、その小節のコードに合うスケールを提案します。既存の指定がある区間は保持されます。候補をまとめて適用でき、1回の「元に戻す」で編集前に戻れます。
 
-公開アルファ3の Note Split は、プレビューした分割案を公式SDKで検証してから、編集中のテイクに適用できます。「元に戻す」1回で分割前のフレーズに戻ります。[Note Split の使い方](../docs/plugins/workstations.md#ostf-note-split)
+公開アルファ3の Note Split は、プレビューした分割案を公式SDKで検証してから、編集中のテイクに適用できます。「元に戻す」1回で分割前のフレーズに戻ります。[Note Split の使い方](../docs/plugins/ostf-tools.md#ostf-note-split)
 
 プラグインブラウザーでスキャン済みのVST3を右クリックすると、小節のスケールや、選択ノートのベロシティー・分割の提案を確認して適用できます。Scale Editor、Velocity Shaper、Velocity Range、Note Splitは、Studio以外の対応ホストからも公式SDKの共通インターフェースで利用できます。[SDK対応ツールの使い方](../docs/manual/README.md#sdk-tools)
 
