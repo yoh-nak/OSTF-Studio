@@ -30,5 +30,6 @@
   {"type":"Unmask","name":"OSTF Unmask","code":"Of29","category":"Dynamics"},
   {"type":"EffectRack","name":"OSTF Effect Rack","code":"Oer1","category":"Tools"},
   {"type":"SuperKnobberReverb","displayName":"Visual Reverb","name":"SUPER KNOBBER REVERB","code":"Skr1","category":"Reverb"},
+  {"type":"VisualMic","name":"OSTF Visual Mic","code":"Ovm1","category":"EQ"},
   {"type":"UniversalTuner","name":"Universal Tuner","code":"Utn1","category":"Analyzer","installerGroup":"utilities"}
 ]

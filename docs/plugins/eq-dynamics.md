@@ -4,7 +4,7 @@
 
 周波数の偏り、音量差、他のトラックとの重なりを調整するときに使います。音を処理したいトラックかバスのFX枠に挿します。
 
-[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask)
+[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic)
 
 対応エフェクトの **MIDI CC** では、パラメーターを選んでコントローラーを動かすと、チャンネルとCC番号が登録されます。エフェクトにもMIDIが届くようにホストでルーティングしてください。割り当て済みの項目から再学習・解除ができ、設定はそのインスタンスに保存されます。
 
@@ -113,3 +113,13 @@
 ![Unmaskの画面。最大カット量、キー入力のしきい値、アタック、リリース](../images/plugins/unmask.png)
 
 [プラグイン図鑑の目次に戻る](README.md)
+
+## Visual Mic
+
+開発版で、録音済みの声やマイクの入力トラックに **Visual Mic** を挿します。録音に使ったマイクと変換先を選びます。各列の上段には入力・変換先の参考特性とフラット補正のEQ、下段には実信号のスペクトルを表示します。3列の下段は同じdBFS目盛りで比較できます。
+
+**Audition input** で入力音、**Flatten** で補正後、**Convert** で変換後を聴きます。各段の補正はおおむね8 dBまでです。フラット化したあとも実信号には声や楽器のスペクトルが残ります。
+
+初期のプロファイルはフラット基準、SM57、SM58、U 87 Ai（カーディオイド・ローカット解除）です。メーカーの代表曲線を1 kHz基準で近似しています。距離・角度・部屋・マイクの個体差を含めた比較には実機測定が必要です。マイクの絵は独自の図で、各プロファイルからメーカーの原図を開けます。 [Shure SM57](https://www.shure.com/en-US/docs/guide/SM57) · [Shure SM58](https://www.shure.com/en-US/docs/guide/SM58) · [Neumann U 87 Ai](https://www.neumann.com/en/products/microphones/u-87-ai/)
+
+![入力、フラット、変換後の3段を表示したVisual Mic](../images/plugins/visual-mic.png)

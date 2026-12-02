@@ -22,7 +22,7 @@ Choose Setup for Windows x64 or the disk image for a Mac with Apple silicon. Bot
 
 ## Try Public Alpha 3
 
-The illustrated guides cover **57 devices**. The development build combines Lead and Pad in Asterism. Open **File → Demo songs** to try these workflows.
+The illustrated guides cover **58 devices**. The development build combines Lead and Pad in Asterism and adds Visual Mic for comparing and matching microphone response. [Visual Mic guide](docs/plugins/eq-dynamics.en.md#visual-mic) Open **File → Demo songs** to try these workflows.
 
 | Demo | What to try |
 | --- | --- |

@@ -2686,8 +2686,8 @@ int checkFlagshipBrowser() {
         const bool effects = !tools && juce::String(filter) != "plugin-type-instruments";
         if (tools && !seen.contains("OSTF Note Split")) return 12;
         for (const auto* name : {"AN Synth", "WT Synth", "Asterism", "PM Synth Piano", "PM Synth Organ",
-                                 "PM Synth Guitar", "Visual Reverb"}) {
-            const bool effect = juce::String(name) == "Visual Reverb";
+                                 "PM Synth Guitar", "Visual Reverb", "Visual Mic"}) {
+            const bool effect = juce::String(name) == "Visual Reverb" || juce::String(name) == "Visual Mic";
             if (std::count(seen.begin(), seen.end(), juce::String(name)) != int(effect ? effects : instruments)) {
                 std::cerr << "Browser filter " << filter << " missing or duplicate: " << name << '\n';
                 return 4;

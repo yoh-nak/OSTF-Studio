@@ -4,7 +4,7 @@
 
 Insert these on the track or bus whose tone, dynamics or space in the mix you want to change.
 
-[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask)
+[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic)
 
 To map a hardware knob, route MIDI to the effect, open **MIDI CC**, choose a parameter and turn the knob. The menu displays the learned channel and CC number. Choose a mapped parameter to relearn or remove it. The mapping is saved with that effect instance.
 
@@ -113,3 +113,13 @@ Makes room for a second track using a sidechain. Insert it on a guitar, send the
 ![Unmask showing maximum cut, key threshold, attack and release](../images/plugins/unmask.png)
 
 [Return to the plug-in guide](en.md)
+
+## Visual Mic
+
+In the development build, place **Visual Mic** on a recorded voice or microphone input. Choose the microphone used to record it and the target you want to audition. The upper graphs show the approximate source and target reference curves and the correction EQ. The lower graphs show the three measured signals on the same dBFS scale.
+
+Press **Audition input**, **Flatten**, or **Convert** to listen to the corresponding signal. Both processed spectra remain visible while you compare. The correction is bounded to approximately 8 dB per stage. The Flat spectrum retains the shape of the voice or instrument.
+
+The first library has a unity reference, SM57, SM58, and U 87 Ai cardioid with low cut off. The curves approximate published typical responses, normalized at 1 kHz. Room acoustics, placement, proximity effect and microphone variation require physical comparison. The interface draws its own microphone illustrations and links to the original manufacturer charts. [Shure SM57](https://www.shure.com/en-US/docs/guide/SM57) · [Shure SM58](https://www.shure.com/en-US/docs/guide/SM58) · [Neumann U 87 Ai](https://www.neumann.com/en/products/microphones/u-87-ai/)
+
+![Visual Mic with three simultaneous spectra and a target microphone selected](../images/plugins/visual-mic.png)

@@ -177,6 +177,12 @@ Single-track bounce renders the instrument, inserts and detector inputs before t
 
 The part score can share the workspace with the editable piano roll. Both use the same part and score edit history. The audio clip editor places timing above detected pitch and writes clip-local semitone changes independently of linked warp markers.
 
+## Visual Mic prototype
+
+A mono or stereo insert runs an inverse source EQ followed by a target EQ. Broad biquads fit approximate, 1 kHz-normalized manufacturer curves at device initialization. The source and target filters are bounded to approximately 8 dB per stage. Profile changes crossfade between prepared signal paths. The audition control crossfades among input, flat and converted signals. A matching source and target pass the unchanged sample in Convert mode. Independent stereo channels share coefficients with separate histories.
+
+Each stage uses the existing nonblocking spectrum window. The editor calculates FFTs, which only display signal data. The APVTS stores two profile IDs and the audition mode as ordinary VST3 state. The pin review used OSTF SDK 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02`; normal plug-in identity and opaque state are the relevant boundary. The measured curves and DSP are local to the plug-in.
+
 ## Asterism, Physical Modeling Synth and spatial effects
 
 A standalone running in its JUCE build tree looks up stock VST3s in that configuration’s StudioEffects directory. The browser chooses the built class over a matching installed class, including when a prior scan cached its former display name. Other installed instruments remain available.

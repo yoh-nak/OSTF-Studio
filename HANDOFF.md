@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Visual Mic prototype — 2026-12-02
+
+Visual Mic is a mono/stereo VST3 with Shure SM57, SM58, Neumann U 87 Ai cardioid with low cut off, and a unity reference. The source and target charts are original plots of rounded points from the cited manufacturer data. The chassis icons are original illustrations. The editor reports the source EQ, source, flat and converted spectra, and the selected audible stage.
+
+Windows x64 Release used the persistent `../sdk-native` tree. Build `OSTFFxVisualMic_VST3 ostf_visual_mic_tests OSTFStudio`; run `ctest --test-dir ../sdk-native -C Release -R "^ostf_(visual_mic_tests|studio_flagship_browser)$" --output-on-failure`. Both tests passed. The effect test checks audible mode routing and measured gain at 44.1/48/96 kHz, the per-stage EQ cap, dry/same-model identity, stereo isolation, VST3 parameter state round-trip through the native processor and the editor's Flatten button. The Studio test scans the bundle and instantiates it as an effect. To reproduce the image, run `ostf_visual_mic_tests.exe <absolute output path>`. The test captures all three visible spectra using a synthetic multitone. No listening study or physical microphone, external DAW, macOS or installer validation has been performed.
+
+SDK 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02` provides the existing portable plug-in reference boundary. The FFT window, parameter tree and processor coefficients use Studio/JUCE. Model and documentation sources are linked in the bilingual catalogue. The GitHub doc navigation and score PDF guide were independently published at `ffca700`.
+
 ## Standalone Pad retirement
 
 The default GitHub documentation was advanced to `a2ecb3e`. The public catalogue links to the current development screenshots and presents the former Lead and Pad banks under Asterism. Published Alpha 3 binaries still have their release inventory.
