@@ -34,5 +34,6 @@
   {"type":"VisualPickup","name":"OSTF Visual Pickup","code":"Ovp1","category":"EQ"},
   {"type":"VisualNoiseGate","name":"OSTF Visual Noise Gate","code":"Ovg1","category":"Dynamics"},
   {"type":"VisualNoiseCancel","name":"OSTF Visual Noise Cancel","code":"Ovn1","category":"Restoration"},
+  {"type":"VisualRider","name":"OSTF Visual Rider","code":"Ovr2","category":"Dynamics"},
   {"type":"UniversalTuner","name":"Universal Tuner","code":"Utn1","category":"Analyzer","installerGroup":"utilities"}
 ]

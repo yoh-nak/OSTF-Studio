@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Visual Noise Cancel Mic mode and Visual Rider — 2026-12-02
+
+Line remains the original two-second noise profile. Mic measures three seconds of room tone and reduces cuts in bins dominated by strong foreground sound. Two independent profiles persist in the VST3 state. A legacy single-profile state is loaded as Line. Visual Rider (Ovr2) applies a stereo-linked, gradually changing gain toward a target level, with independent boost and cut bounds, a response control and a minimum activity level. The graph shows input, output and target, with a gain history strip and a moving fader. The effect reports zero additional samples of latency.
+
+Reviewed SDK 0.5.0 (706fd8395183b200f1551cae15e13e27e636ff02) scope and serial gain/delay example. The contract concerns resource-bound rendering and neither implements room-noise analysis nor controls a live plug-in fader. Both effects use Studio's existing VST3 boundary and opaque state.
+
+Build with cmake --build ../sdk-native --config Release --target OSTFFxVisualNoiseCancel_VST3 OSTFFxVisualRider_VST3 ostf_visual_noise_cancel_tests ostf_visual_rider_tests OSTFStudio. Run ctest --test-dir ../sdk-native -C Release -R "^ostf_(visual_(noise_(gate|cancel)|rider)_tests|studio_flagship_browser)$" --output-on-failure. Tests use synthetic inputs at 44.1, 48 and 96 kHz. At 48 kHz Mic mode reduced the 155 Hz fan component by 11.86 dB and preserved the 510 Hz test component to within 0.2 dB. Rider changed stable inputs from -26.75 and -12.91 dBFS to -21.25 and -18.75 dBFS with a -20 dBFS target and checked channel balance, bypass, quiet gaps, boost limits and recall. Both test executables accept an absolute PNG path. The guide assets come from those captures. Physical microphones and instruments, macOS, external DAWs and installer generation remain unverified.
+
 ## Visual Noise Cancel — 2026-12-02
 
 Visual Noise Cancel (Ovn1) learns a stationary noise spectrum from two seconds of idle line input. It uses conservative stereo-linked, frequency-dependent attenuation with an adjustable ceiling. Input, Cleaned and Removed let users check the dry signal, processed signal and difference. The applied profile and control values are saved in VST3 state. A sample-rate change requires relearning. Visual Noise Gate (Ovg1) remains a separate effect for quiet gaps.

@@ -147,10 +147,24 @@ The graph shows the input detector and open threshold, with output and gain redu
 
 ## Visual Noise Cancel
 
-**Development prototype.** Use it on a recorded line-input track to reduce steady hum or hiss, including during playing. Leave the instrument connected at its playing volume, stop playing, and choose **Learn idle noise (2 s)**. Click **Apply profile**, then compare **Input** and **Cleaned**. **Removed** plays the difference. If you hear recognizable notes there, lower **Maximum reduction**.
+**Development prototype.** Choose a mode for the source:
+
+- **Line** learns electrical hum or hiss. Keep the device at its playing level, stop playing, and choose **Learn idle noise (2 s)**.
+- **Mic** learns steady room noise such as an air conditioner. Keep the microphone position and gain set for recording, stay silent, and choose **Learn room noise (3 s)**. The Mic mask reduces attenuation in bands dominated by the voice.
+
+Click **Apply profile**, then compare **Input** and **Cleaned**. **Removed** plays the difference. If it contains recognizable notes or consonants, lower **Maximum reduction**. Each mode retains its own profile. Mic mode attenuates noise in the microphone signal.
 
 The display shows the input, measured profile and estimated cleaned spectrum. Frequency bands with a strong signal above the profile receive less attenuation. Noise overlapping a similarly quiet note can still affect that note. The analysis window adds about 43 ms at 48 kHz, so audition this during editing and mixing. The plug-in preserves the profile and control settings in its state. Relearn after a change in sample rate, gain or noise conditions.
 
 For quiet intervals where reducing the whole signal is appropriate, use [Visual Noise Gate](#visual-noise-gate). A noise profile is useful for steady noise and can introduce artifacts when noise varies substantially or competes with the desired sound. [Audacity Noise Reduction reference](https://manual.audacityteam.org/man/noise_reduction.html)
 
 ![Visual Noise Cancel showing the input, noise profile and cleaned spectrum](../images/plugins/visual-noise-cancel.png)
+
+
+## Visual Rider
+
+**Development prototype.** Insert it on a vocal or bass track and set **Target level** while listening to the mix. Visual Rider estimates phrase level and moves a linked gain fader up or down. The upper display compares input, output and target level, and the moving fader at right shows the applied gain in dB.
+
+**Max boost** and **Max cut** limit the range. **Response** controls how gradually the fader follows changes. Set **Ignore below** above the noise floor so quiet gaps do not get boosted. Toggle **Ride enabled** for comparison. The rider adds no lookahead and has no peak limiter. Leave some headroom if the track has loud transients.
+
+![Visual Rider showing input, output, target and automatic gain](../images/plugins/visual-rider.png)

@@ -109,8 +109,13 @@ int main(int argc, char** argv) {
         choose(*fx, "monitor", 1);
         MemoryBlock saved;
         fx->getStateInformation(saved);
+        auto legacy = ValueTree::fromXml(*AudioProcessor::getXmlFromBinary(saved.getData(), int(saved.getSize())));
+        legacy.removeChild(legacy.getChildWithProperty("id", "mode"), nullptr);
+        MemoryBlock oldState;
+        AudioProcessor::copyXmlToBinary(*legacy.createXml(), oldState);
         std::unique_ptr<AudioProcessor> reopened(createPluginFilter());
-        reopened->setStateInformation(saved.getData(), int(saved.getSize()));
+        choose(*reopened, "mode", 1);
+        reopened->setStateInformation(oldState.getData(), int(oldState.getSize()));
         reopened->prepareToPlay(rate, 173);
         const auto restored = render(*reopened, 2 * count, count, playing);
         if (std::abs(amplitude(restored[0], rate, 120.) - amplitude(cleaned[0], rate, 120.)) > .00003) return 7;
@@ -125,11 +130,42 @@ int main(int argc, char** argv) {
         for (size_t n = size_t(count / 2); n < size_t(count); ++n)
             if (std::abs(zero[0][n] - input[0][n]) > 1.e-6f) return 8;
 
+        choose(*fx, "mode", 1);
+        const auto fan = [=](int ch, int n) {
+            return (.012f * oscillate(n, 155., rate) + .007f * oscillate(n, 290., rate)) * (ch == 0 ? 1.f : .8f)
+                + .002f * noise(n, ch);
+        };
+        const auto singing = [=](int ch, int n) {
+            return fan(ch, n) + .06f * oscillate(n, 510., rate) + .034f * oscillate(n, 1020., rate);
+        };
+        const auto unchangedMic = render(*fx, 0, count, singing);
+        if (std::abs(amplitude(unchangedMic[0], rate, 155.) - .012) > .0003) return 10;
+        learn->onClick();
+        render(*fx, 0, int(3.2 * rate), fan);
+        apply->onClick();
+        fx->reset();
+        const auto mic = render(*fx, 0, count, singing);
+        const auto fanReduction = 20 * std::log10(amplitude(mic[0], rate, 155.) / .012);
+        if (fanReduction > -6. || std::abs(20 * std::log10(amplitude(mic[0], rate, 510.) / .06)) > .2) return 11;
+
+        MemoryBlock both;
+        fx->getStateInformation(both);
+        auto pair = std::unique_ptr<AudioProcessor>(createPluginFilter());
+        pair->setStateInformation(both.getData(), int(both.getSize()));
+        pair->prepareToPlay(rate, 173);
+        const auto micRestored = render(*pair, 0, count, singing);
+        if (std::abs(amplitude(mic[0], rate, 155.) - amplitude(micRestored[0], rate, 155.)) > .00004) return 12;
+        choose(*pair, "mode", 0);
+        pair->reset();
+        const auto lineRestored = render(*pair, 2 * count, count, playing);
+        if (std::abs(amplitude(lineRestored[0], rate, 120.) - amplitude(cleaned[0], rate, 120.)) > .00004) return 13;
+        std::cout << rate << " Hz Mic mode synthetic fan at 155 Hz: " << fanReduction << " dB\n";
+
         if (argc == 2 && rate == 48000.) {
             auto* manager = MessageManager::getInstance();
             int result = 0;
             Timer::callAfterDelay(50, [&] {
-                render(*fx, 2 * count, 8192, playing);
+                render(*fx, 0, 8192, singing);
                 Timer::callAfterDelay(130, [&] {
                     FileOutputStream out{File(String::fromUTF8(argv[1]))};
                     if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()

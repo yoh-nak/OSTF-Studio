@@ -26,7 +26,7 @@ Crie uma faixa de instrumento na sua DAW e carregue **OSTF Studio**. Na janela d
 
 A alfa pública 3 reúne 58 plug-ins VST3, 17 a mais que a alfa 2. Em Copper Mile, ouça duas tomadas de guitarra com a banda e anote qual funciona melhor.
 
-[Manual ilustrado (em inglês)](../manual/en.md) · [Catálogo dos 61 plug-ins (em inglês)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
+[Manual ilustrado (em inglês)](../manual/en.md) · [Catálogo dos 62 plug-ins (em inglês)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
 
 ## Apoie o desenvolvimento
 

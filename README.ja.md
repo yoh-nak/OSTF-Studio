@@ -22,7 +22,7 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 ## 公開アルファ3の画面と操作
 
-図鑑には61機種を掲載しています。開発版のVisual Micはマイクの特性を補正・変換します。Visual Pickupはギター／ベースのDIを変換し、ボディIRでアコースティック風に調整できます。 Visual Noise Gateは無演奏区間を減衰し、Visual Noise Cancelはノイズの周波数を学習して演奏中も抑えます。 [Visual Mic](docs/plugins/eq-dynamics.md#visual-mic) · [Visual Pickup](docs/plugins/eq-dynamics.md#visual-pickup) · [Visual Noise Gate](docs/plugins/eq-dynamics.md#visual-noise-gate) · [Visual Noise Cancel](docs/plugins/eq-dynamics.md#visual-noise-cancel)
+図鑑には62機種を掲載しています。開発版のVisual Micはマイクの特性を補正・変換します。Visual Pickupはギター／ベースのDIを変換し、ボディIRでアコースティック風に調整できます。 Visual Noise Gateは無演奏区間を減衰し、Visual Noise Cancelはラインやマイクのノイズを学習し、Visual Riderは目標に向けてトラックの音量を調整します。 [Visual Mic](docs/plugins/eq-dynamics.md#visual-mic) · [Visual Pickup](docs/plugins/eq-dynamics.md#visual-pickup) · [Visual Noise Gate](docs/plugins/eq-dynamics.md#visual-noise-gate) · [Visual Noise Cancel](docs/plugins/eq-dynamics.md#visual-noise-cancel) · [Visual Rider](docs/plugins/eq-dynamics.md#visual-rider)
 
 **ファイル → デモ曲** で次の操作を試せます。
 

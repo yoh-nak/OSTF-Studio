@@ -193,9 +193,13 @@ The ordinary VST3 state stores the applied threshold, reduction, hold, release a
 
 ## Visual Noise Cancel
 
-This separate mono/stereo VST3 estimates the noise power per FFT bin from two seconds of unprocessed input. Applying a profile enables bounded power subtraction. Time and adjacent-bin smoothing soften discontinuities. One joint-level detector and gain mask preserve stereo balance. Square-root Hann windows with 75% overlap synthesize only the removed component, which is subtracted from an identically delayed dry signal. Input and Removed audition modes expose the dry input and the difference separately. Display calculations do not change the DSP.
+This separate mono/stereo VST3 estimates the noise power per FFT bin from two seconds of unprocessed Line input or three seconds of ambient Mic input. Line and Mic keep separate profiles. Mic uses a gentler mask in voice-dominant bins and rejects more variable learning intervals. Existing single-profile state restores as Line. Applying a profile enables bounded power subtraction. Time and adjacent-bin smoothing soften discontinuities. One joint-level detector and gain mask preserve stereo balance. Square-root Hann windows with 75% overlap synthesize only the removed component, which is subtracted from an identically delayed dry signal. Input and Removed audition modes expose the dry input and the difference separately. Display calculations do not change the DSP.
 
 The host is told the processing delay of one analysis window. Window sizes of 2048, 4096 and 8192 samples keep the resolution roughly constant at standard sample rates. Standard VST3 state embeds the applied power spectrum and its reference sample rate. A saved profile is used only at its original rate. The published SDK 0.5.0 at 706fd8395183b200f1551cae15e13e27e636ff02 documents Portable DSP serial gain and delay for known package graphs. Adaptive spectral processing and the VST3 state here remain host-local.
+
+## Visual Rider
+
+This mono/stereo insert measures a linked 10 ms RMS window, averages the level over time and steers one smooth gain fader toward the target with a 1.25 dB dead band. User controls cap positive and negative gain separately. Below the activity floor the fader returns toward unity. The effect reports no extra processing latency and applies one gain to both channels. Input and output level measurements and applied gain are transferred to the editor through atomics. The VST3 state retains the five controls and enable flag.
 
 ## Asterism, Physical Modeling Synth and spatial effects
 

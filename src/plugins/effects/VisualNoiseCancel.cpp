@@ -14,6 +14,7 @@ constexpr size_t baseOrder = 11, maxWindow = 1u << (baseOrder + 2);
 constexpr size_t maxBins = maxWindow / 2 + 1, points = 111;
 using Power = std::array<float, maxBins>;
 enum class Learn { idle, listening, ready, unstable, silent };
+constexpr std::array<const char*, 2> profileKeys{"noisePower", "micNoisePower"};
 
 struct Profile {
     double rate = 0;
@@ -26,6 +27,8 @@ Tree::ParameterLayout parameters() {
         NormalisableRange<float>{0.f, 24.f, .1f}, 12.f, AudioParameterFloatAttributes().withLabel("dB")));
     layout.add(std::make_unique<AudioParameterChoice>(ParameterID{"monitor", 1}, "Monitor",
         StringArray{"Input", "Cleaned", "Removed"}, 1));
+    layout.add(std::make_unique<AudioParameterChoice>(ParameterID{"mode", 1}, "Input mode",
+        StringArray{"Line", "Mic"}, 0));
     return layout;
 }
 
@@ -39,7 +42,7 @@ public:
     Processor() : AudioProcessor(BusesProperties().withInput("Input", AudioChannelSet::stereo(), true)
                                                   .withOutput("Output", AudioChannelSet::stereo(), true)),
                   state(*this, nullptr, "VisualNoiseCancel", parameters()),
-                  depth(state.getRawParameterValue("depth")), monitor(state.getRawParameterValue("monitor")) {}
+                  depth(state.getRawParameterValue("depth")), monitor(state.getRawParameterValue("monitor")), inputMode(state.getRawParameterValue("mode")) {}
 
     const String getName() const override { return "Visual Noise Cancel"; }
     bool acceptsMidi() const override { return false; }
@@ -78,6 +81,7 @@ public:
         position = samples = 0;
         requestSeen = request.load(std::memory_order_relaxed);
         profileSeen = 0;
+        lastMode = -1;
         active = {};
         gains.fill(1.f);
         monitorMode = 0;
@@ -92,38 +96,43 @@ public:
     void processBlock(AudioBuffer<float>& buffer, MidiBuffer&) override { process(buffer, false); }
     void processBlockBypassed(AudioBuffer<float>& buffer, MidiBuffer&) override { process(buffer, true); }
 
+    int mode() const { return int(inputMode->load(std::memory_order_relaxed)); }
+
     void beginLearn() { request.fetch_add(1, std::memory_order_relaxed); }
 
     void apply() {
         const SpinLock::ScopedLockType guard(exchange);
-        if (learn.load(std::memory_order_acquire) != Learn::ready) return;
-        saved = learned;
+        const auto selected = mode();
+        if (learn.load(std::memory_order_acquire) != Learn::ready || learnedMode != selected) return;
+        saved[size_t(selected)] = learned;
         revision.fetch_add(1, std::memory_order_release);
     }
 
     void clear() {
         const SpinLock::ScopedLockType guard(exchange);
-        saved = {};
+        saved[size_t(mode())] = {};
         revision.fetch_add(1, std::memory_order_release);
     }
 
     double profileRate() const {
         const SpinLock::ScopedLockType guard(exchange);
-        return saved.rate;
+        return saved[size_t(mode())].rate;
     }
 
     void getStateInformation(MemoryBlock& dest) override {
         auto tree = state.copyState();
-        Profile profile;
+        std::array<Profile, profileKeys.size()> profiles;
         {
             const SpinLock::ScopedLockType guard(exchange);
-            profile = saved;
+            profiles = saved;
         }
-        if (profile.rate > 0.) {
+        for (size_t i = 0; i < profiles.size(); ++i) {
+            const auto& profile = profiles[i];
+            if (profile.rate <= 0.) continue;
             MemoryOutputStream data;
             data.writeDouble(profile.rate);
             for (const auto power : profile.power) data.writeFloat(power);
-            tree.setProperty("noisePower", data.getMemoryBlock().toBase64Encoding(), nullptr);
+            tree.setProperty(profileKeys[i], data.getMemoryBlock().toBase64Encoding(), nullptr);
         }
         if (auto xml = tree.createXml()) copyXmlToBinary(*xml, dest);
     }
@@ -131,25 +140,35 @@ public:
     void setStateInformation(const void* data, int size) override {
         if (auto xml = getXmlFromBinary(data, size); xml && xml->hasTagName(state.state.getType())) {
             auto tree = ValueTree::fromXml(*xml);
-            Profile profile;
-            MemoryBlock bytes;
-            const auto encoded = tree.getProperty("noisePower").toString();
-            if (encoded.length() <= 32768 && bytes.fromBase64Encoding(encoded)
-                && bytes.getSize() == sizeof(double) + maxBins * sizeof(float)) {
-                MemoryInputStream stream(bytes, false);
-                profile.rate = stream.readDouble();
-                bool valid = profile.rate >= 8000 && profile.rate <= 384000;
-                for (auto& band : profile.power) {
-                    band = stream.readFloat();
-                    valid = valid && std::isfinite(band) && band >= 0.f && band < 1.e12f;
+            std::array<Profile, profileKeys.size()> profiles;
+            for (size_t i = 0; i < profiles.size(); ++i) {
+                auto& profile = profiles[i];
+                MemoryBlock bytes;
+                const auto encoded = tree.getProperty(profileKeys[i]).toString();
+                if (encoded.length() <= 32768 && bytes.fromBase64Encoding(encoded)
+                    && bytes.getSize() == sizeof(double) + maxBins * sizeof(float)) {
+                    MemoryInputStream stream(bytes, false);
+                    profile.rate = stream.readDouble();
+                    bool valid = profile.rate >= 8000 && profile.rate <= 384000;
+                    for (auto& band : profile.power) {
+                        band = stream.readFloat();
+                        valid = valid && std::isfinite(band) && band >= 0.f && band < 1.e12f;
+                    }
+                    if (!valid) profile = {};
                 }
-                if (!valid) profile = {};
+                tree.removeProperty(profileKeys[i], nullptr);
             }
-            tree.removeProperty("noisePower", nullptr);
             {
                 const SpinLock::ScopedLockType guard(exchange);
-                saved = profile;
+                saved = profiles;
                 revision.fetch_add(1, std::memory_order_release);
+            }
+            // A state written before the Mic mode existed carries the original Line profile.
+            if (!tree.getChildWithProperty("id", "mode").isValid()) {
+                ValueTree defaultMode("PARAM");
+                defaultMode.setProperty("id", "mode", nullptr);
+                defaultMode.setProperty("value", 0.f, nullptr);
+                tree.appendChild(defaultMode, nullptr);
             }
             state.replaceState(tree);
         }
@@ -195,10 +214,18 @@ private:
 
     void frame(int count) {
         const auto nextRevision = revision.load(std::memory_order_acquire);
-        if (nextRevision != profileSeen) {
+        const auto selected = mode();
+        if (selected != lastMode) {
+            learn.store(Learn::idle, std::memory_order_release);
+            progress.store(0, std::memory_order_relaxed);
+            active.rate = 0.;
+        }
+        if (nextRevision != profileSeen || selected != lastMode) {
             const SpinLock::ScopedTryLockType guard(exchange);
             if (guard.isLocked()) {
-                active = std::abs(saved.rate - rate) < .1 ? saved : Profile{};
+                const auto& profile = saved[size_t(selected)];
+                active = std::abs(profile.rate - rate) < .1 ? profile : Profile{};
+                lastMode = selected;
                 profileSeen = revision.load(std::memory_order_relaxed);
             }
         }
@@ -208,7 +235,8 @@ private:
             capturePower.fill(0.f);
             captureFrames = 0;
             maxFrame = totalFrames = 0.f;
-            desiredFrames = std::max(1, roundToInt(2. * rate / hop));
+            captureMode = selected;
+            desiredFrames = std::max(1, roundToInt((selected == 0 ? 2. : 3.) * rate / hop));
             skipFrames = int(windowSize / hop);
             progress.store(0);
             learn.store(Learn::listening, std::memory_order_release);
@@ -240,9 +268,11 @@ private:
         const auto floor = Decibels::decibelsToGain(-depth->load(std::memory_order_relaxed));
         for (size_t b = 0; b < bins; ++b) {
             const auto noise = active.power[b];
-            const auto ratio = 1.22f * noise / std::max(power[b], 1.e-12f);
+            auto ratio = 1.22f * noise / std::max(power[b], 1.e-12f);
+            // Mic mode leaves bins dominated by voice closer to their original amplitude.
+            if (selected == 1) ratio *= std::clamp((ratio - .13f) / .62f, 0.f, 1.f);
             const auto target = std::sqrt(std::max(floor * floor, 1.f - ratio));
-            const float follow = target > gains[b] ? .83f : .33f;
+            const float follow = selected == 0 ? (target > gains[b] ? .83f : .33f) : (target > gains[b] ? .9f : .22f);
             gains[b] += follow * (target - gains[b]);
         }
 
@@ -283,7 +313,7 @@ private:
             if (captureFrames < desiredFrames) return;
         }
         const auto mean = totalFrames / float(desiredFrames);
-        if (mean < .00002f || maxFrame > 9.f * mean) {
+        if (mean < .00002f || maxFrame > (captureMode == 0 ? 9.f : 5.f) * mean) {
             learn.store(mean < .00002f ? Learn::silent : Learn::unstable, std::memory_order_release);
             return;
         }
@@ -291,13 +321,14 @@ private:
         if (guard.isLocked()) {
             learned = {};
             learned.rate = rate;
+            learnedMode = captureMode;
             for (size_t b = 0; b < bins; ++b) learned.power[b] = capturePower[b] / float(desiredFrames);
             learn.store(Learn::ready, std::memory_order_release);
         }
     }
 
     void publishPlot(const Power& input, const Power& filtered) {
-        const auto captured = learn.load(std::memory_order_relaxed) == Learn::ready;
+        const auto captured = learn.load(std::memory_order_relaxed) == Learn::ready && learnedMode == mode();
         for (size_t i = 0; i < points; ++i) {
             const double hz = 20. * std::pow(1000., double(i) / (points - 1));
             const size_t bin = std::min(bins - 1, size_t(std::round(hz * windowSize / rate)));
@@ -313,10 +344,13 @@ private:
 
     std::atomic<float>* depth;
     std::atomic<float>* monitor;
+    std::atomic<float>* inputMode;
     std::atomic<unsigned int> request{0}, revision{1};
     unsigned int requestSeen = 0, profileSeen = 0;
     mutable SpinLock exchange;
-    Profile learned, saved, active;
+    Profile learned, active;
+    std::array<Profile, profileKeys.size()> saved{};
+    int lastMode = -1, learnedMode = 0, captureMode = 0;
     std::array<Stream, 2> channels;
     std::array<float, maxWindow> window{};
     Power gains{}, capturePower{};
@@ -341,15 +375,18 @@ public:
         apply.onClick = [this] { processor.apply(); refresh(); };
         clear.setButtonText("Clear");
         clear.onClick = [this] { processor.clear(); refresh(); };
+        inputMode.addItemList({"Line", "Mic"}, 1);
+        inputMode.setTitle("Input mode");
         listen.addItemList({"Input", "Cleaned", "Removed"}, 1);
         listen.setTitle("Audition");
         depth.setSliderStyle(Slider::LinearHorizontal);
         depth.setTextBoxStyle(Slider::TextBoxRight, false, 75, 24);
         depth.setTextValueSuffix(" dB");
         depth.setTitle("Maximum reduction");
-        for (auto* component : std::array<Component*, 5>{&learn, &apply, &clear, &listen, &depth})
+        for (auto* component : std::array<Component*, 6>{&learn, &apply, &clear, &inputMode, &listen, &depth})
             addAndMakeVisible(*component);
         depthAttachment = std::make_unique<Tree::SliderAttachment>(p.state, "depth", depth);
+        modeAttachment = std::make_unique<Tree::ComboBoxAttachment>(p.state, "mode", inputMode);
         listenAttachment = std::make_unique<Tree::ComboBoxAttachment>(p.state, "monitor", listen);
         processor.visible.store(true, std::memory_order_relaxed);
         setResizable(true, true);
@@ -367,7 +404,9 @@ public:
     void resized() override {
         auto area = getLocalBounds().reduced(19);
         auto head = area.removeFromTop(49);
-        listen.setBounds(head.removeFromRight(180).withTrimmedTop(5).withHeight(28));
+        listen.setBounds(head.removeFromRight(138).withTrimmedTop(5).withHeight(28));
+        head.removeFromRight(8);
+        inputMode.setBounds(head.removeFromRight(100).withTrimmedTop(5).withHeight(28));
         auto actions = area.removeFromTop(30);
         learn.setBounds(actions.removeFromLeft(168));
         actions.removeFromLeft(6);
@@ -441,6 +480,8 @@ private:
 
     void refresh() {
         const auto phase = processor.learn.load(std::memory_order_acquire);
+        const bool mic = processor.mode() == 1;
+        learn.setButtonText(mic ? "Learn room noise (3 s)" : "Learn idle noise (2 s)");
         const auto appliedRate = processor.profileRate();
         learn.setEnabled(phase != Learn::listening);
         apply.setEnabled(phase == Learn::ready);
@@ -449,7 +490,7 @@ private:
             case Learn::listening:
                 status = "Measuring idle input " + String(processor.progress.load()) + "%"; break;
             case Learn::unstable:
-                status = "Input changed during measurement. Leave the instrument idle."; break;
+                status = mic ? "Input changed during measurement. Keep the room quiet." : "Input changed during measurement. Leave the instrument idle."; break;
             case Learn::silent:
                 status = "No usable noise measured. Check input routing."; break;
             default:
@@ -460,16 +501,16 @@ private:
                 else if (phase == Learn::ready)
                     status = "Profile measured. Apply it to hear the result.";
                 else
-                    status = "Leave the instrument idle at its playing volume.";
+                    status = mic ? "Keep mic gain fixed and measure before singing." : "Leave the instrument idle at its playing volume.";
                 break;
         }
     }
 
     Processor& processor;
     TextButton learn, apply, clear;
-    ComboBox listen;
+    ComboBox listen, inputMode;
     Slider depth;
-    std::unique_ptr<Tree::ComboBoxAttachment> listenAttachment;
+    std::unique_ptr<Tree::ComboBoxAttachment> listenAttachment, modeAttachment;
     std::unique_ptr<Tree::SliderAttachment> depthAttachment;
     Rectangle<int> statusArea, depthLabel;
     Rectangle<float> graph;
