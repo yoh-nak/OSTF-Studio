@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Public track freeze manual
+
+The English, Japanese, Spanish and Simplified Chinese manuals document single-track and batch freeze/unfreeze. The shared screenshot shows the Windows Arrangement view with both audio tracks frozen in the Four Notes demo after the batch command. Development commit 6abc1b0 passed the Windows x64 build and five relevant tests. The catalogue and relative-link checker passed across the published guides. This update documents the development build and preserves the existing installer links.
+
 ## Public GM Sound Module mixer and detail guide
 
 The four-language plug-in catalogue illustrates the 16-Part Mixer and Part Detail with native Windows editor captures from development commit db09db7. The development VST3 build and three related Windows tests passed. The guide retains the published Public Alpha 3 inventory and installer links. The illustrated-guide check covers 62 catalogue entries in each language and relative links across 50 guides.

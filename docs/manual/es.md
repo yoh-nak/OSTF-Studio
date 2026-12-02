@@ -12,3 +12,13 @@
 ![Sesión en vivo de OSTF Studio](../images/development-preview/ostf-studio-live-session.png)
 
 [Crear OSTF y partituras PDF con ChatGPT](chatgpt-files.es.md) · [Catálogo ilustrado de plug-ins](../plugins/es.md) · [Manual completo (inglés)](en.md)
+
+<a name="track-freeze"></a>
+
+## Congelar y descongelar pistas (versión en desarrollo)
+
+Detén la reproducción. Haz clic derecho en la cabecera de la pista en Arrangement o Mixer y selecciona **Freeze track**. El nombre de la pista aparece con **[Frozen]** en Arrangement. Elige **Unfreeze track** para volver al instrumento y los efectos originales. Para hacerlo en bloque, usa **Track → Freeze all tracks** o **Track → Unfreeze all tracks**.
+
+Durante la reproducción normal en Arrangement, Studio reutiliza temporalmente el audio del instrumento y los efectos de inserción. Puedes seguir ajustando el volumen, el panorama y los envíos. Las pistas que comparten instrumento se congelan juntas. Se omiten las pistas MIDI externas, las que intervienen en una cadena lateral y las pistas MIDI sin instrumento disponible. La caché dura durante la sesión abierta. Las notas, tomas y clips de audio permanecen en el proyecto.
+
+![Dos pistas de audio congeladas en la vista Arrangement](../images/track-freeze-development.png)

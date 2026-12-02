@@ -10,6 +10,8 @@ Public Alpha 3 includes the standalone application and 58 VST3s for Windows x64 
 
 Create or revise a score in ChatGPT, then generate MIDI or printable notation from the saved OSTF. [Illustrated guide](chatgpt-files.en.md) · [Prompt guide](chatgpt-prompts.en.md) · [Lead sheets and score PDFs](chatgpt-files.en.md#score-pdf) · [Multitrack MIDI import](chatgpt-files.en.md#multitrack-midi)
 
+[Freeze and unfreeze tracks](#track-freeze)
+
 <a name="ostf-in-practice"></a>
 
 ## Making music with a shared OSTF score
@@ -295,6 +297,20 @@ Open **Score** and click **Piano Roll** in the top toolbar. Picking a part in th
 - **Studio is missing from the instrument browser.** Check that your build includes **OSTF Studio (VST3)**. Windows Setup installs it under `C:\Program Files\Common Files\VST3\OSTF Studio`. Enable the system VST3 folder in the host and rescan.
 - **The song position does not move.** Return the DAW to the song start and check **Follow DAW transport** and the host Play button.
 - **The timeline moves but the track is silent.** Check instrument assignments in Studio, then the Studio master meter and the host track’s stereo output in order. Install the demo’s instruments and effects on the same computer.
+
+<a name="track-freeze"></a>
+
+## Freeze and unfreeze tracks (development build)
+
+1. Stop playback. Right-click a track header in Arrangement or Mixer and choose **Freeze track**.
+2. When rendering finishes, the Arrangement track name starts with **[Frozen]**. Choose **Unfreeze track** from the same menu to resume processing the original instrument and inserts.
+3. For a batch operation, choose **Track → Freeze all tracks** or **Track → Unfreeze all tracks**.
+
+During normal Arrangement playback, Studio reuses temporary audio from the instrument and track inserts. Volume, pan, mute, solo, sends and output routing remain adjustable. Tracks sharing an instrument freeze together. Batch freeze skips external MIDI, tracks involved in sidechaining, and MIDI tracks without a playable instrument.
+
+Notes, takes and audio clips stay in the project. Freeze lasts for the open session and clears when the song is reopened or source material or plug-in routing changes. Editing the source during frozen playback also stops playback. Recording, take audition, Live Session and export use the original processing path.
+
+![Two audio tracks marked Frozen in the development Arrangement view](../images/track-freeze-development.png)
 
 <a name="audio-export"></a>
 
