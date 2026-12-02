@@ -46,6 +46,11 @@ def verify():
                   "Visual Noise Cancel": "Ovn1", "Visual Rider": "Ovr2"}
     devices.update(prototypes)
     released_codes = {p["code"] for p in release}
+    workstation_categories = {
+        "catalogue-instruments": {renamed.get(p["code"], (display_name(p),))[0] for p in release
+                                  if p["group"] == "instruments" and p["code"] != "Skp1"} | {"OSTF Studio"},
+        "catalogue-ostf-tools": {p["name"] for p in release if p.get("requiresStudio")},
+    }
     screenshot_slugs = dict(renamed.values())
     screenshot_slugs["GM Sound Module"] = "gm-sound-module-mixer"
     screenshot_slugs["OSTF Formant Singer"] = "ostf-formant-singer-monitor"
@@ -75,10 +80,29 @@ def verify():
         preview = set()
         for group in GROUPS:
             page = GALLERY / (group + suffix)
-            sections = re.split(r"^## ([^\n]+)\n", page.read_text(encoding="utf-8"), flags=re.MULTILINE)
-            count = re.search(rf"^## \[.*?\((\d+)\)\]\({re.escape(page.name)}\)$", overview, re.MULTILINE)
-            assert count and int(count[1]) == len(sections[1::2]), (index, group, "device count")
-            for name, body in zip(sections[1::2], sections[2::2]):
+            detail = page.read_text(encoding="utf-8")
+            if group == "workstations":
+                all_sections = []
+                for anchor, expected_devices in workstation_categories.items():
+                    heading = re.search(rf'^<a name="{anchor}"></a>$', detail, re.MULTILINE)
+                    assert heading, (page, anchor)
+                    section = re.split(r'^<a name="catalogue-', detail[heading.end():], maxsplit=1,
+                                       flags=re.MULTILINE)[0]
+                    sections = re.split(r"^### ([^\n]+)\n", section, flags=re.MULTILINE)
+                    assert set(sections[1::2]) == expected_devices, (page, anchor, "classification")
+                    destination = re.escape(f"{page.name}#{anchor}")
+                    index_section = re.search(rf"^## \[[^\n]*?\((\d+)\)\]\({destination}\)\n(.*?)(?=^## |\Z)",
+                                              overview, re.MULTILINE | re.DOTALL)
+                    assert index_section and int(index_section[1]) == len(expected_devices), (index, anchor, "device count")
+                    links = set(re.findall(rf"\[([^<\[\]\n]+)\]\({re.escape(page.name)}#[^)]+\)", index_section[2]))
+                    assert links == expected_devices, (index, anchor, "device links")
+                    all_sections.extend(zip(sections[1::2], sections[2::2]))
+            else:
+                sections = re.split(r"^## ([^\n]+)\n", detail, flags=re.MULTILINE)
+                count = re.search(rf"^## \[.*?\((\d+)\)\]\({re.escape(page.name)}\)$", overview, re.MULTILINE)
+                assert count and int(count[1]) == len(sections[1::2]), (index, group, "device count")
+                all_sections = zip(sections[1::2], sections[2::2])
+            for name, body in all_sections:
                 slug = name.lower().replace(" ", "-")
                 assert name not in seen, f"Duplicate device in {page}: {name}"
                 seen.add(name)

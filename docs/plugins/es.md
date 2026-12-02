@@ -8,11 +8,17 @@ La guía reúne 62 dispositivos de desarrollo. Los instaladores de Alpha 3 públ
 
 En otra DAW, coloca los instrumentos en pistas de instrumento y los efectos en ranuras de audio. Para editar notas y tomas de un proyecto de Studio, abre OSTF Studio (VST3) como instrumento.
 
-## [Composición e instrumentos (25)](workstations.es.md)
+## [Instrumentos (12)](workstations.es.md#catalogue-instruments)
 
-[<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.es.md)
+[<img src="../images/plugins/gm-sound-module-mixer.png" alt="GM Sound Module" width="360">](workstations.es.md#gm-sound-module)
 
-[OSTF Studio](workstations.es.md#ostf-studio) · [OSTF Scale Editor](workstations.es.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.es.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.es.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.es.md#ostf-note-split) · [OSTF Motif Expander](workstations.es.md#ostf-motif-expander) · [GM Sound Module](workstations.es.md#gm-sound-module) · [OSTF Formant Singer](workstations.es.md#ostf-formant-singer) · [FM Synth](workstations.es.md#fm-synth) · [AN Synth](workstations.es.md#an-synth) · [WT Synth](workstations.es.md#wt-synth) · [Drum Machine](workstations.es.md#drum-machine) · [Instrument Rack](workstations.es.md#instrument-rack) · [Asterism](workstations.es.md#asterism) · [PM Synth Piano](workstations.es.md#pm-synth-piano) · [OSTF Chord Trigger](workstations.es.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.es.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.es.md#ostf-practice-drummer) · [OSTF Transpose](workstations.es.md#ostf-transpose) · [OSTF Quantize](workstations.es.md#ostf-quantize) · [OSTF Arpeggiator](workstations.es.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.es.md#ostf-velocity-range) · [OSTF Legato](workstations.es.md#ostf-legato) · [PM Synth Organ](workstations.es.md#pm-synth-organ) · [PM Synth Guitar](workstations.es.md#pm-synth-guitar)
+[OSTF Studio](workstations.es.md#ostf-studio) · [GM Sound Module](workstations.es.md#gm-sound-module) · [OSTF Formant Singer](workstations.es.md#ostf-formant-singer) · [FM Synth](workstations.es.md#fm-synth) · [AN Synth](workstations.es.md#an-synth) · [WT Synth](workstations.es.md#wt-synth) · [Drum Machine](workstations.es.md#drum-machine) · [Instrument Rack](workstations.es.md#instrument-rack) · [Asterism](workstations.es.md#asterism) · [PM Synth Piano](workstations.es.md#pm-synth-piano) · [PM Synth Organ](workstations.es.md#pm-synth-organ) · [PM Synth Guitar](workstations.es.md#pm-synth-guitar)
+
+## [OSTF Tools (13)](workstations.es.md#catalogue-ostf-tools)
+
+[<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.es.md#ostf-scale-editor)
+
+[OSTF Scale Editor](workstations.es.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.es.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.es.md#ostf-guitar-voicer) · [OSTF Motif Expander](workstations.es.md#ostf-motif-expander) · [OSTF Note Split](workstations.es.md#ostf-note-split) · [OSTF Chord Trigger](workstations.es.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.es.md#ostf-rhythm-generator) · [OSTF Quantize](workstations.es.md#ostf-quantize) · [OSTF Arpeggiator](workstations.es.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.es.md#ostf-velocity-range) · [OSTF Legato](workstations.es.md#ostf-legato) · [OSTF Practice Drummer](workstations.es.md#ostf-practice-drummer) · [OSTF Transpose](workstations.es.md#ostf-transpose)
 
 ## [EQ, filtros y dinámica (21)](eq-dynamics.es.md)
 

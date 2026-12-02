@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Public instrument and OSTF Tools catalogue categories
+
+The four illustrated catalogue editions give playable instruments and OSTF Tools separate sections, thumbnails and index links. OSTF Studio is listed with the instruments because its VST3 loads in a host instrument slot. Existing device anchors and screenshots are retained. The catalogue check verifies classification against the installer inventory and the Studio requirement for the tools. This documentation change does not cross an OSTF SDK boundary.
+
 ## Public track freeze manual
 
 The English, Japanese, Spanish and Simplified Chinese manuals document single-track and batch freeze/unfreeze. The shared screenshot shows the Windows Arrangement view with both audio tracks frozen in the Four Notes demo after the batch command. Development commit 6abc1b0 passed the Windows x64 build and five relevant tests. The catalogue and relative-link checker passed across the published guides. This update documents the development build and preserves the existing installer links.
