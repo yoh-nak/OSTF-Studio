@@ -597,6 +597,8 @@ Neon Platforms saves two instrument devices with the same GM VST3 class ID. Guit
 
 First Light Vector uses the Studio clip timing extension on the Transition Sweep region. The cycle is four quarter notes and the region repeats three times. Two interior warp points define the same source mapping on every cycle. OSTF 5.0 carries these settings in the Studio extension. The OSTFP Production Session 0.3 document carries them in its Studio host extension. A host must understand that extension to reproduce the non-linear timing.
 
+The GM Sound Module editor shows a 16-part mixer with per-channel meters, program, volume, pan, expression, mute and solo. A part-detail view exposes the part bank, tuning, sustain, bend range and the existing system volume and tuning settings. Both views use the same channel state as incoming MIDI. The VST3 identifier, automatable program parameter IDs and state schema are preserved.
+
 The GM Sound Module accepts bank MSB/LSB followed by program change, including melodic selection on channel 10 and percussion on channels 10 and 11. It handles GM System On, GM2 System On, master volume/tuning and part tuning controls. The bundled FluidR3 bank supplies a subset of GM2 variations. Unavailable variations fall back to the base program. The module makes no GM2 conformance claim. Full sound-set coverage, controller destinations and effects require additional implementation and verification.
 
 The compressor's Listen button measures three seconds of local input. Its proposed threshold targets three dB of static reduction at the 90th percentile of active 20 ms peaks, using the current ratio. Apply updates the existing threshold parameter. Silence produces no suggestion.

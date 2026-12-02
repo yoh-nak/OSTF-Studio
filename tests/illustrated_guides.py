@@ -25,6 +25,7 @@ def verify():
     # A product rename keeps its original illustration URL usable by existing links.
     screenshot_slugs = {display_name(p): p["name"].removeprefix("OSTF ").lower().replace(" ", "-")
                         for p in catalog() if p.get("displayName")}
+    screenshot_slugs["GM Sound Module"] = "gm-sound-module-mixer"
     # Both guides identify the devices introduced in this public alpha.
     inventories = []
     for suffix, index in ((".en.md", "en.md"), (".md", "README.md")):

@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## GM Sound Module 16-part editor — 2026-12-02
+
+The default 16-Part Mixer exposes program, volume, pan, expression, mute and solo for every MIDI channel. The meter bank stays visible in Part Detail, which exposes SoundFont bank MSB/LSB, transpose, fine tuning, pitch bend and sustain for the selected part, plus system level and tuning. The new controls use the existing SoundFont renderer and saved OSTF_GM plug-in state. The published plug-in identifier and program automation parameters are preserved.
+
+Reviewed SDK 0.5.0 at 706fd8395183b200f1551cae15e13e27e636ff02, its developer guide for inspect_visit_playback and the core-visit-note-window fixture in SCOPE.json. These contracts inspect score notes and MIDI references on a Visit. The editor controls a live SF2 instance through the existing Studio VST3 boundary. No OSTF schema, SDK pin or score serialization changed.
+
+Windows x64 Release uses cmake --build ../sdk-native --config Release --target OSTFGMSoundModule_VST3 ostf_gm_channel_activity_tests --parallel 4. Run ctest --test-dir ../sdk-native -C Release -R "^ostf_(gm_channel_activity_tests|studio_gm_plugin|studio_cc_demo)$" --output-on-failure. The Windows build and all three tests passed. Coverage includes the shared-instrument meter isolation, MIDI program callbacks, editing and reloading all 16 levels, bank and tuning recall, and master level reaching the rendered audio. Use ostf_gm_channel_activity_tests --capture <absolute mixer PNG> <absolute detail PNG> for the native editor screenshots. The capture exercises the bundled preview bank. macOS, installer packaging and external DAWs remain unverified.
+
 ## OSTF Formant Singer input monitor — 2026-12-02
 
 The redesigned Singer editor shows the aligned lyric, current internal phone, pitch, MIDI channel, received gesture strengths, CC11, pitch bend and recent articulations or breath events. The existing voice, score, part, MIDI CC and expression-depth controls remain available. Studio sends a bounded display-only UTF-8 label before the existing articulation and notes and restores it on seek. File playback retains the aligned lyric in the existing syllable schedule. The snapshot is fixed-size and the render thread never waits on the editor.

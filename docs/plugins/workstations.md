@@ -109,11 +109,15 @@ MIDIトラックの **Tools → OSTF Note Split** を開き、ピアノロール
 
 ## GM Sound Module
 
-1台で16のMIDIチャンネルを受けるGeneral MIDI音源です。ピアノとベースを別チャンネルに割り当て、各パートの音色を選ぶと、1つの音源でアンサンブルを鳴らせます。
+複数のMIDIチャンネルを1台で鳴らせる16パートの音源です。以下の画面は開発版のものです。
 
-「Blue Hour Waltz (Shared GM)」の9小節目から再生すると、ドラムのMIDIチャンネルの受信とピアノ側にまとまる音声出力を見比べられます。
+**16-Part Mixer** では、全16チャンネルの音色・音量・パン・エクスプレッション・ミュート・ソロを一画面で操作できます。上段のメーターと **Playing Ch** で発音中のパートを確認できます。付属デモ **Blue Hour Waltz (Shared GM)** を9小節目から再生すると、ドラムのチャンネルと共有音源の出力を見比べられます。
 
-![GM Sound Moduleの画面。MIDIパートとチャンネル別の設定](../images/plugins/gm-sound-module.png)
+![GM Sound Moduleの16パートミキサー](../images/plugins/gm-sound-module-mixer.png)
+
+ミキサーのチャンネル番号をクリックするか、**Part Detail** でチャンネルを選びます。パートごとにバンクのMSB・LSB、移調、微調律、ピッチベンド幅とセント、サステインを設定できます。**System / All Parts** の音量と調律は全パートに適用されます。**Load SoundFont** でSF2を読み込み、**Factory bank** で標準バンクに戻せます。選んだバンクに目的のバリエーションがなければ基本音色にフォールバックします。
+
+![GM Sound Moduleのパート詳細設定と全体設定](../images/plugins/gm-sound-module-part.png)
 
 ## OSTF Formant Singer
 
