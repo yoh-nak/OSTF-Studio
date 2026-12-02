@@ -42,7 +42,8 @@ def verify():
         for p in release if p["code"] != "Skp1"
     }
     # The public catalogue includes these development devices alongside the Alpha 3 inventory.
-    prototypes = {"Visual Mic": "Ovm1", "Visual Pickup": "Ovp1"}
+    prototypes = {"Visual Mic": "Ovm1", "Visual Pickup": "Ovp1", "Visual Noise Gate": "Ovg1",
+                  "Visual Noise Cancel": "Ovn1", "Visual Rider": "Ovr2"}
     devices.update(prototypes)
     released_codes = {p["code"] for p in release}
     screenshot_slugs = dict(renamed.values())

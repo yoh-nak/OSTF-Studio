@@ -4,7 +4,7 @@
 
 [Índice de plug-ins](es.md) · [Manual de Studio](../manual/es.md)
 
-[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic) · [Visual Pickup](#visual-pickup)
+[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic) · [Visual Pickup](#visual-pickup) · [Visual Noise Gate](#visual-noise-gate) · [Visual Noise Cancel](#visual-noise-cancel) · [Visual Rider](#visual-rider)
 
 ## EQ
 
@@ -121,5 +121,29 @@ Inserta el efecto en una señal DI limpia y elige **Electric guitar** o **Electr
 Usa un IR autorizado que corresponda al tipo de instrumento. Los analizadores siguen la señal en cada etapa y la gráfica superior del IR muestra su respuesta antes de aplicar EQ y compresión.
 
 ![Controles de Visual Pickup](../images/plugins/visual-pickup.png)
+
+## Visual Noise Gate
+
+**Prototipo de desarrollo.** Los instaladores de Alpha 3 pública no lo incluyen.
+
+Con la entrada de línea al nivel de interpretación, pulsa **Learn idle noise (2 s)** sin tocar y luego **Apply learned threshold**. Ajusta **Hold** y **Release** para conservar las colas. La puerta atenúa en los silencios y deja pasar la señal cuando se abre.
+
+![Controles de Visual Noise Gate](../images/plugins/visual-noise-gate.png)
+
+## Visual Noise Cancel
+
+**Prototipo de desarrollo.** Los instaladores de Alpha 3 pública no lo incluyen.
+
+Usa **Line** para zumbido eléctrico: deja el instrumento en silencio y mide dos segundos. Usa **Mic** para aire acondicionado u otros sonidos constantes de la sala: conserva el ajuste del micrófono y mide tres segundos antes de cantar. Los perfiles se guardan por separado. Pulsa **Apply profile** y usa **Removed** para comprobar si también se ha reducido parte de la interpretación. A 48 kHz, la latencia es de unos 43 ms.
+
+![Controles de Visual Noise Cancel](../images/plugins/visual-noise-cancel.png)
+
+## Visual Rider
+
+**Prototipo de desarrollo.** Los instaladores de Alpha 3 pública no lo incluyen.
+
+Pon **Target level** al nivel que busques en la mezcla. El fader automático sube o baja una sola ganancia estéreo y muestra sus movimientos junto a la entrada y la salida. **Max boost** y **Max cut** limitan el recorrido. **Ignore below** hace volver el fader a la ganancia unitaria durante los silencios. El efecto no añade latencia de anticipación.
+
+![Controles de Visual Rider](../images/plugins/visual-rider.png)
 
 [Índice de plug-ins](es.md)

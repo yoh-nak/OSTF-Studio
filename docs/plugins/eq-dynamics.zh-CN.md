@@ -4,7 +4,7 @@
 
 [插件目录](zh-CN.md) · [Studio 操作手册](../manual/zh-CN.md)
 
-[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic) · [Visual Pickup](#visual-pickup)
+[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic) · [Visual Pickup](#visual-pickup) · [Visual Noise Gate](#visual-noise-gate) · [Visual Noise Cancel](#visual-noise-cancel) · [Visual Rider](#visual-rider)
 
 ## EQ
 
@@ -121,5 +121,29 @@
 请选择允许使用且与乐器类型相符的 IR。分析器显示各阶段的信号，IR 的上方曲线显示施加均衡和压缩前的响应。
 
 ![Visual Pickup 操作界面](../images/plugins/visual-pickup.png)
+
+## Visual Noise Gate
+
+**开发版原型。** 公开 Alpha 3 安装包未包含此插件。
+
+保持线路输入的演奏音量，停奏后按 **Learn idle noise (2 s)**，再按 **Apply learned threshold**。用 **Hold** 和 **Release** 保留尾音。门限在静音段衰减信号，开启时让信号通过。
+
+![操作界面：Visual Noise Gate](../images/plugins/visual-noise-gate.png)
+
+## Visual Noise Cancel
+
+**开发版原型。** 公开 Alpha 3 安装包未包含此插件。
+
+用 **Line** 处理线路嗡声，在停奏时测量两秒。用 **Mic** 处理空调等稳定的室内噪声，保持录音用的麦克风位置和增益，在开唱前测量三秒。两种模式分别保存噪声轮廓。按 **Apply profile** 后用 **Removed** 检查是否同时削弱了演奏。48 kHz 时延迟约 43 毫秒。
+
+![操作界面：Visual Noise Cancel](../images/plugins/visual-noise-cancel.png)
+
+## Visual Rider
+
+**开发版原型。** 公开 Alpha 3 安装包未包含此插件。
+
+按混音需要设定 **Target level**。自动推子升降左右声道共用的增益，图形显示输入、输出和推子动作。用 **Max boost** 和 **Max cut** 限制调整范围。低于 **Ignore below** 时，推子回到等倍增益。效果器没有前瞻延迟。
+
+![操作界面：Visual Rider](../images/plugins/visual-rider.png)
 
 [插件目录](zh-CN.md)

@@ -6,7 +6,7 @@
 
 Insert these on the track or bus whose tone, dynamics or space in the mix you want to change.
 
-[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic) · [Visual Pickup](#visual-pickup)
+[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic) · [Visual Pickup](#visual-pickup) · [Visual Noise Gate](#visual-noise-gate) · [Visual Noise Cancel](#visual-noise-cancel) · [Visual Rider](#visual-rider)
 
 To map a hardware knob, route MIDI to the effect, open **MIDI CC**, choose a parameter and turn the knob. The menu displays the learned channel and CC number. Choose a mapped parameter to relearn or remove it. The mapping is saved with that effect instance.
 
@@ -140,3 +140,36 @@ Insert the effect on a clean DI, choose **Electric guitar** or **Electric bass**
 For acoustic-style shaping, enable **Acoustic body IR** and choose **Load WAV IR**. Use a mono or stereo instrument body WAV up to 0.5 seconds and 1 MiB, with permission to use it. Choose **Convert** and adjust the IR blend. **Body EQ** and **Comp** independently shape the wet signal, and the live converted spectrum follows the result. The top chart in this mode shows the loaded IR before those controls. The VST3 state carries the loaded WAV. With an empty IR slot, the converted tap follows the corrected DI.
 
 The match depends on body style and pickup type. IR processing shapes the recorded signal's resonances and cannot recapture the original instrument's radiation or playing response. Fishman's guide describes instrument-matched imaging, direct-signal blending, EQ and compression. [Aura Spectrum guide](https://www.fishman.com/wp-content/uploads/2025/06/Aura-Spectrum-User-Guide.pdf)
+
+## Visual Noise Gate
+
+**Development prototype. The public Alpha 3 installers predate this plug-in.** Insert it on the line-input track for a guitar, bass, keyboard or other device. Keep the instrument volume and interface gain at their playing levels. Stop playing and choose **Learn idle noise (2 s)**. Review the measured noise level, then choose **Apply learned threshold** to enable the gate. If the input changed during measurement or was too low to measure, check the signal and learn again.
+
+The graph shows the input detector and open threshold, with output and gain reduction in the header. Once the gate opens, audio passes at unity gain. Four milliseconds of lookahead help preserve the first attack. The VST3 reports this delay to the host. Lower **Open threshold** if a soft note fails to open the gate. Increase **Hold** or **Release** to retain decays, and reduce **Reduction** for a gentler transition. Electrical noise that overlaps a note remains audible while the gate is open. For monitoring, allow for the four milliseconds of plug-in latency.
+
+![Visual Noise Gate showing input history, learned threshold and gain reduction](../images/plugins/visual-noise-gate.png)
+
+
+## Visual Noise Cancel
+
+**Development prototype. The public Alpha 3 installers predate this plug-in.** Choose a mode for the source:
+
+- **Line** learns electrical hum or hiss. Keep the device at its playing level, stop playing, and choose **Learn idle noise (2 s)**.
+- **Mic** learns steady room noise such as an air conditioner. Keep the microphone position and gain set for recording, stay silent, and choose **Learn room noise (3 s)**. The Mic mask reduces attenuation in bands dominated by the voice.
+
+Click **Apply profile**, then compare **Input** and **Cleaned**. **Removed** plays the difference. If it contains recognizable notes or consonants, lower **Maximum reduction**. Each mode retains its own profile. Mic mode attenuates noise in the microphone signal.
+
+The display shows the input, measured profile and estimated cleaned spectrum. Frequency bands with a strong signal above the profile receive less attenuation. Noise overlapping a similarly quiet note can still affect that note. The analysis window adds about 43 ms at 48 kHz, so audition this during editing and mixing. The plug-in preserves the profile and control settings in its state. Relearn after a change in sample rate, gain or noise conditions.
+
+For quiet intervals where reducing the whole signal is appropriate, use [Visual Noise Gate](#visual-noise-gate). A noise profile is useful for steady noise and can introduce artifacts when noise varies substantially or competes with the desired sound. [Audacity Noise Reduction reference](https://manual.audacityteam.org/man/noise_reduction.html)
+
+![Visual Noise Cancel showing the input, noise profile and cleaned spectrum](../images/plugins/visual-noise-cancel.png)
+
+
+## Visual Rider
+
+**Development prototype. The public Alpha 3 installers predate this plug-in.** Insert it on a vocal or bass track and set **Target level** while listening to the mix. Visual Rider estimates phrase level and moves a linked gain fader up or down. The upper display compares input, output and target level, and the moving fader at right shows the applied gain in dB.
+
+**Max boost** and **Max cut** limit the range. **Response** controls how gradually the fader follows changes. Set **Ignore below** above the noise floor so quiet gaps do not get boosted. Toggle **Ride enabled** for comparison. The rider adds no lookahead and has no peak limiter. Leave some headroom if the track has loud transients.
+
+![Visual Rider showing input, output, target and automatic gain](../images/plugins/visual-rider.png)

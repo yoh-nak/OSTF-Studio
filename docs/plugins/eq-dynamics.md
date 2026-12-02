@@ -6,7 +6,7 @@
 
 周波数の偏り、音量差、他のトラックとの重なりを調整するときに使います。音を処理したいトラックかバスのFX枠に挿します。
 
-[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic) · [Visual Pickup](#visual-pickup)
+[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic) · [Visual Pickup](#visual-pickup) · [Visual Noise Gate](#visual-noise-gate) · [Visual Noise Cancel](#visual-noise-cancel) · [Visual Rider](#visual-rider)
 
 対応エフェクトの **MIDI CC** では、パラメーターを選んでコントローラーを動かすと、チャンネルとCC番号が登録されます。エフェクトにもMIDIが届くようにホストでルーティングしてください。割り当て済みの項目から再学習・解除ができ、設定はそのインスタンスに保存されます。
 
@@ -137,3 +137,36 @@
 アコースティック風の音にするには、**Acoustic body IR** を有効にし、**Load WAV IR** で利用権限のあるギターやベースのボディIRを読み込みます。0.5秒、1 MiB以内のモノラル／ステレオWAVに対応します。**Convert** を選び、補正後のDIとIR処理音の混合比を調整します。**Body EQ** と **Comp** はIR処理音に個別に適用でき、変化を下段のスペクトルで確認できます。上段は読み込んだIRの周波数応答です。WAVはプラグイン状態に保存され、IRが空の場合は補正後のDIが出力されます。
 
 楽器のボディやピックアップに合うIRを選ぶと比較しやすくなります。IRで加えられるのは主にボディの共鳴で、弦の反応や生楽器の鳴り方は入力の演奏に依存します。Fishmanのガイドでは楽器に合わせたイメージの選択、DIとのブレンド、EQ、コンプを解説しています。 [Aura Spectrumガイド](https://www.fishman.com/wp-content/uploads/2025/06/Aura-Spectrum-User-Guide.pdf)
+
+## Visual Noise Gate
+
+**開発版の試作です。公開アルファ3の配布版には含まれません。** ギター、ベース、キーボードなどのライン入力トラックに挿します。機材の音量と入力ゲインを演奏時のままにして、音を出さずに **Learn idle noise (2 s)** を押します。測定値を確認し、**Apply learned threshold** でゲートを有効にします。測定中に入力レベルが大きく変動したり、信号が小さすぎたりした場合は、入力を確認して再測定します。
+
+グラフに入力の検出レベルとしきい値、右上に出力と減衰量を表示します。ゲートが開いた間は等倍で通し、約4 msの先読みで音の立ち上がりを保ちます。弱く弾くと音が途切れる場合は **Open threshold** を下げます。余韻を伸ばすには **Hold** や **Release** を長くし、切れ方を穏やかにするには **Reduction** を小さくします。演奏音と重なったノイズはゲートが開いている間も残ります。入力をモニターするとプラグインの先読み分だけ遅延が加わります。
+
+![入力の履歴、しきい値、減衰量を表示するVisual Noise Gate](../images/plugins/visual-noise-gate.png)
+
+
+## Visual Noise Cancel
+
+**開発版の試作です。公開アルファ3の配布版には含まれません。** 入力に合わせてモードを選びます。
+
+- **Line** は電気的なハムやヒス向けです。機材を演奏時の音量にして音を止め、**Learn idle noise (2 s)** を押します。
+- **Mic** はエアコンなど、マイクが拾った定常音向けです。録音時のマイク位置とゲインを保ち、歌い始める前に **Learn room noise (3 s)** を押します。歌声のほうが強い帯域では減衰を弱めます。
+
+**Apply profile** を押して、**Input** と **Cleaned** を比較します。**Removed** で取り除いた成分を聴き、音符や子音が聞き取れる場合は **Maximum reduction** を下げます。学習したプロファイルはモードごとに保存されます。
+
+入力、学習したノイズ、補正後の推定スペクトルを表示します。ノイズの見積もりより十分に強い帯域の減衰は小さくなります。弱い演奏音とノイズが同じ帯域に重なると、演奏音も減衰することがあります。48 kHzでは約43 msの処理遅延が加わるため、録音後の編集・ミックスに向いています。適用したプロファイルと設定は保存されます。入力ゲイン、ノイズの状態、サンプルレートが変わったら再学習します。
+
+休符で信号全体を下げる用途には [Visual Noise Gate](#visual-noise-gate) を使えます。周波数ベースの方式は定常ノイズに向いており、変動が大きいノイズや演奏に重なる強いノイズでは音への影響が増えます。 [AudacityのNoise Reduction解説](https://manual.audacityteam.org/man/noise_reduction.html)
+
+![Visual Noise Cancelの入力、ノイズプロファイル、補正後スペクトル](../images/plugins/visual-noise-cancel.png)
+
+
+## Visual Rider
+
+**開発版の試作です。公開アルファ3の配布版には含まれません。** ボーカルやベースのトラックに挿し、ミックスを聴きながら **Target level** を設定します。フレーズの平均レベルに合わせてフェーダー相当のゲインを上下します。入力・出力・目標の推移をグラフで、適用中のゲインを右側のフェーダーとdB値で確認できます。
+
+**Max boost** と **Max cut** で上下限、**Response** で追従の速さを調整します。**Ignore below** より小さい信号ではゲインを等倍に戻すので、休符のノイズを持ち上げにくくできます。**Ride enabled** で比較できます。先読みやピークリミッターを使わないため、強いアタックのあるトラックでは出力に余裕を持たせます。
+
+![入力・出力と自動フェーダーの動きを表示するVisual Rider](../images/plugins/visual-rider.png)

@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Public Visual Noise and Visual Rider guide
+
+The four-language gallery covers 62 development devices and now includes Visual Noise Gate, Visual Noise Cancel and Visual Rider. The Noise Cancel entry documents the separate Line and Mic learning modes. The Rider entry illustrates the input and output levels, target, gain history and moving fader. The three editor captures are from the Windows x64 development build. The gallery labels all three effects as development prototypes and retains Public Alpha 3 installer links and inventory. The illustration, four-language navigation and installer-choice checks passed.
+
 ## Shared documentation language buttons
 
 The public manual, ChatGPT guides, development preview and development notes use the same locale SVG buttons as the top page and plug-in guide. Each button links to the corresponding edition of the current topic. Topics with two editions expose English and Japanese. Historical repository translations offer the maintained four-language overview row. Fixed the ChatGPT guide buttons by matching each SVG viewBox to its 44 px canvas. This is a documentation change outside the OSTF SDK boundary.
