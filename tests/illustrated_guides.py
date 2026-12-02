@@ -47,6 +47,7 @@ def verify():
     devices.update(prototypes)
     released_codes = {p["code"] for p in release}
     screenshot_slugs = dict(renamed.values())
+    screenshot_slugs["OSTF Formant Singer"] = "ostf-formant-singer-monitor"
     # Language buttons always lead to the corresponding page, including pages with device details.
     plugin_languages = (
         ("en", ".en.md", "en.md", "**New in Public Alpha 3**", "**Development prototype."),

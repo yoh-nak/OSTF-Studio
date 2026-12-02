@@ -64,7 +64,7 @@ Asigna un sonido de voz a una melodía y edita la letra y su pronunciación en S
 
 En la compilación de desarrollo, **Vocal Input** muestra la letra alineada, el fonema actual, la nota y el canal MIDI. **Received Expression** muestra CC11, vibrato, deslizamiento de entrada, caída, acento y pitch bend MIDI. **Recent Articulation** recoge las últimas sílabas o respiraciones. Reproduce la parte en Studio o carga un OSTF y arranca el transporte de la DAW. También se muestran las notas MIDI sin letra alineada.
 
-![Letra japonesa recibida, fonema, expresión e historial en OSTF Formant Singer](../images/plugins/ostf-formant-singer.png)
+![Letra japonesa recibida, fonema, expresión e historial en OSTF Formant Singer](../images/plugins/ostf-formant-singer-monitor.png)
 
 ## FM Synth
 

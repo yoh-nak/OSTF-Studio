@@ -2,7 +2,7 @@
 
 ## Public Formant Singer input monitor guide
 
-All four editions of the plug-in catalogue show the redesigned development Singer editor. The image comes from the Windows editor test receiving Japanese text, a phoneme and expression events. The entry explains the current note and recent articulations, marks the updated screen as development, and preserves the Public Alpha 3 installer information. The 62-device catalogue and link checks passed.
+All four editions of the plug-in catalogue show the redesigned development Singer editor. The image comes from the Windows editor test receiving Japanese text, a phoneme and expression events. The entry explains the current note and recent articulations, marks the updated screen as development, and preserves the Public Alpha 3 installer information. The 62-device catalogue and link checks passed. All four Singer sections now reference the dedicated ostf-formant-singer-monitor.png URL so GitHub can load the updated editor independently of the older image URL.
 
 ## Public Visual Noise and Visual Rider guide
 
