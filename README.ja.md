@@ -24,6 +24,8 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 図鑑には62機種を掲載しています。開発版のVisual Micはマイクの特性を補正・変換します。Visual Pickupはギター／ベースのDIを変換し、ボディIRでアコースティック風に調整できます。 Visual Noise Gateは無演奏区間を減衰し、Visual Noise Cancelはラインやマイクのノイズを学習し、Visual Riderは目標に向けてトラックの音量を調整します。 [Visual Mic](docs/plugins/eq-dynamics.md#visual-mic) · [Visual Pickup](docs/plugins/eq-dynamics.md#visual-pickup) · [Visual Noise Gate](docs/plugins/eq-dynamics.md#visual-noise-gate) · [Visual Noise Cancel](docs/plugins/eq-dynamics.md#visual-noise-cancel) · [Visual Rider](docs/plugins/eq-dynamics.md#visual-rider)
 
+開発版のOSTF Formant Singerでは、再生中の歌詞・音素・受信した歌唱表現を確認できます。 [Singerの画面](docs/plugins/workstations.md#ostf-formant-singer)
+
 **ファイル → デモ曲** で次の操作を試せます。
 
 | デモ | 試せる操作 |

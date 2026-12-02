@@ -1,4 +1,5 @@
 #include "../PluginCcMap.h"
+#include "../RackSurface.h"
 #include "../StudioPluginEditor.h"
 #include "SingingScore.h"
 #include "VoiceBank.h"
@@ -42,6 +43,8 @@ struct BreathVoice {
 class SyllableVoice {
   public:
     int channel = -1, key = -1, accentPhone = 0;
+    const Phone& monitorPhone() const noexcept { return phone; }
+    bool isReleasing() const noexcept { return released; }
     void start(int ch, int pitch, float velocity, Phone p, double sr, const VoiceBank* bank) {
         const bool connected = key >= 0 && channel == ch && envelope > .01;
         const auto targetHz = juce::MidiMessage::getMidiNoteInHertz(pitch);
@@ -559,12 +562,58 @@ class Voice : public SyllableVoice {
         length = remaining = std::max(1, int(seconds * sr));
     }
 };
+struct MonitorEvent {
+    LyricLabel text{};
+    Phone phone{};
+    int key = -1, channel = -1;
+    bool breath = false, inhale = false;
+
+    bool matches(const MonitorEvent& other) const {
+        return text == other.text && key == other.key && channel == other.channel
+            && breath == other.breath && inhale == other.inhale
+            && phone.english == other.phone.english && phone.onset == other.phone.onset
+            && phone.vowel == other.phone.vowel && phone.glide == other.phone.glide;
+    }
+};
+
+struct MonitorState {
+    MonitorEvent active;
+    std::array<MonitorEvent, 5> recent{};
+    size_t count = 0, next = 0;
+    float expression = 1.f, depth = 1.f;
+    double pitchBend = 0.;
+    bool release = false;
+};
+
+juce::String phoneLabel(const Phone& p) {
+    if (const auto code = size_t(p.english & 63); code > 0) {
+        constexpr std::array labels{"", "AA","AE","AH","AO","AW","AY","EH","ER","EY","IH","IY","OW","OY","UH","UW",
+            "B","CH","D","DH","F","G","HH","JH","K","L","M","N","NG","P","R","S","SH","T","TH","V","W","Y","Z","ZH"};
+        return code < labels.size() ? juce::String(labels[code]) : juce::String(code);
+    }
+    constexpr std::array onsets{"", "s", "k", "n", "g", "z", "t", "d", "n", "h", "b", "p", "m", "r", "y", "w",
+                                 "sh", "j", "ch", "ts", "f", "v", "", ""};
+    if (p.onset == moraN) return juce::String::fromUTF8("\xe3\x82\x93") + " / N";
+    if (p.onset == closure) return juce::String::fromUTF8("\xe3\x81\xa3") + " / closure";
+    if (p.onset == lengthMark) return "Long vowel";
+    const auto vowel = juce::jlimit(0, 4, p.vowel);
+    const auto glide = p.glide == 1 ? "y" : p.glide == 2 && p.onset != w ? "w" : "";
+    return juce::String(onsets[size_t(juce::jlimit(0, int(onsets.size()) - 1, p.onset))])
+        + glide + juce::String("aiueo").substring(vowel, vowel + 1);
+}
+
+juce::String readableLyric(const LyricLabel& label) {
+    return juce::CharPointer_UTF8::isValidString(label.data(), int(label.size()))
+        ? juce::String::fromUTF8(label.data()) : juce::String{};
+}
+
 class Singer;
-class Editor final : public ostfstudio::StudioPluginEditor, private juce::ChangeListener {
+class Editor final : public ostfstudio::StudioPluginEditor, private juce::ChangeListener, private juce::Timer {
   public:
     explicit Editor(Singer&);
     ~Editor() override;
     void resized() override;
+    void paint(juce::Graphics&) override;
 
   private:
     Singer& singer;
@@ -573,13 +622,16 @@ class Editor final : public ostfstudio::StudioPluginEditor, private juce::Change
     juce::TextButton importVoice{"Load voice folder..."};
     juce::ComboBox voicePicker;
     juce::ComboBox parts;
-    juce::Label status, voiceStatus;
+    juce::Label status, voiceStatus, lyric, phone, eventStatus;
+    juce::Rectangle<float> currentPanel, expressionPanel, historyPanel;
+    MonitorState monitor;
     juce::Label depthLabel;
     juce::Slider depthSlider;
     std::unique_ptr<juce::SliderParameterAttachment> depthAttachment;
     juce::ImageComponent portrait;
     std::unique_ptr<juce::FileChooser> chooser;
     void refresh();
+    void timerCallback() override;
     void changeListenerCallback(juce::ChangeBroadcaster*) override { refresh(); }
 };
 class Singer final : public juce::AudioProcessor, public juce::ChangeBroadcaster {
@@ -608,6 +660,11 @@ public:
     void setCurrentProgram(int) override {}
     const juce::String getProgramName(int) override { return "Formant voice"; }
     void changeProgramName(int, const juce::String&) override {}
+    MonitorState readMonitor() const {
+        const juce::SpinLock::ScopedLockType guard(monitorLock);
+        return monitor;
+    }
+
     bool hasEditor() const override { return true; }
     juce::AudioProcessorEditor* createEditor() override { return new Editor(*this); }
     void prepareToPlay(double r, int) override {
@@ -623,6 +680,10 @@ public:
         breaths = {};
         breathCursor = activeBreath = -1;
         articulation = {};
+        for (auto& channel : noteLabels) channel.fill({});
+        sequenceLabel = {};
+        focusVoice = 0;
+        publishMonitor(false);
         bend.fill(1.0);
         for (auto& gain : expression) {
             gain.reset(rate, .004);
@@ -791,6 +852,7 @@ public:
                 if (active != lastIndex) {
                     if (active >= 0) {
                         const auto& s = (*sequence)[size_t(active)];
+                        sequenceLabel = s.label;
                         auto phone = s.phone;
                         phone.durationMs = std::clamp(juce::roundToInt((s.end - s.start) * 1000 / (step * rate)), 1, 16383);
                         if (s.continuesNote && lastIndex >= 0 && lastIndex + 1 == active)
@@ -830,10 +892,47 @@ public:
                 b.setSample(ch, i, sample);
         }
         expected = beat;
+        publishMonitor(sequence != nullptr);
         midi.clear();
     }
 
   private:
+    void publishMonitor(bool inScore) {
+        const juce::SpinLock::ScopedTryLockType guard(monitorLock);
+        if (!guard.isLocked()) return;
+        MonitorEvent event;
+        const Voice* voice = &voices[focusVoice];
+        if (voice->key < 0) {
+            const auto next = std::find_if(voices.begin(), voices.end(), [](const Voice& v) { return v.key >= 0; });
+            voice = next != voices.end() ? &*next : nullptr;
+        }
+        const auto air = std::find_if(breaths.begin(), breaths.end(), [](const BreathVoice& b) { return b.phase < 1.; });
+        if (voice) {
+            event.key = voice->key;
+            event.channel = voice->channel;
+            event.phone = voice->monitorPhone();
+            event.text = inScore ? sequenceLabel : noteLabels[size_t(event.channel - 1)][size_t(event.key)];
+            monitor.expression = expression[size_t(event.channel - 1)].getCurrentValue();
+            monitor.pitchBend = std::log2(bend[size_t(event.channel - 1)]) * 1200.;
+            monitor.release = voice->isReleasing();
+        } else {
+            monitor.expression = 1.f;
+            monitor.pitchBend = 0.;
+            monitor.release = false;
+        }
+        if (air != breaths.end()) {
+            event.breath = true;
+            event.inhale = air->inhale;
+        }
+        monitor.depth = depthRamp.getCurrentValue();
+        if ((event.key >= 0 || event.breath) && !event.matches(monitor.active)) {
+            monitor.recent[monitor.next] = event;
+            monitor.next = (monitor.next + 1) % monitor.recent.size();
+            monitor.count = std::min(monitor.count + 1, monitor.recent.size());
+        }
+        monitor.active = event;
+    }
+
     int elapsedGestureMs(double attack, double beat, juce::int64 ppq, double hostBpm) const {
         double seconds = (beat-attack)*60./hostBpm;
         const auto startTick = std::llround(attack*ppq);
@@ -895,7 +994,9 @@ public:
             if (!releaseFirst(*it)) handleEvent(it);
     }
     void handleSingerData(const juce::uint8* p, int size) {
-        if (size == 11 && p[0]==0x7d && p[1]=='O' && p[2]=='S'
+        if (isSingerLyric(p, size)) {
+            noteLabels[p[4]][p[5]] = readSingerLyric(p, size);
+        } else if (size == 11 && p[0]==0x7d && p[1]=='O' && p[2]=='S'
             && p[3]=='B' && p[4]<16 && p[5]<=1) {
             const auto ms = p[7] | (p[8]<<7) | (p[9]<<14) | (p[10]<<21);
             if (ms > 0) breaths[p[4]].start(p[6]/127.,p[5]!=0,1000./(ms*rate));
@@ -938,6 +1039,7 @@ public:
             if (target == voices.end()) target = std::find_if(voices.begin(), voices.end(),
                 [](const Voice& v) { return v.key < 0; });
             if (target == voices.end()) target = voices.begin();
+            focusVoice = size_t(target - voices.begin());
             target->start(m.getChannel(), m.getNoteNumber(), m.getFloatVelocity(),
                           articulation[m.getChannel() - 1][m.getNoteNumber()], rate, activeBank());
             articulation[m.getChannel() - 1][m.getNoteNumber()].elapsedAtSeekMs = 0;
@@ -978,6 +1080,11 @@ public:
     std::array<double, 16> bend{};
     std::array<juce::SmoothedValue<float>,16> expression{};
     std::array<std::array<Phone, 128>, 16> articulation{};
+    std::array<std::array<LyricLabel, 128>, 16> noteLabels{};
+    LyricLabel sequenceLabel{};
+    size_t focusVoice = 0;
+    mutable juce::SpinLock monitorLock;
+    MonitorState monitor;
 };
 juce::Image loadPortrait(const juce::File& file) {
     if (!file.existsAsFile() || file.getSize() > 8*1024*1024) return {};
@@ -1056,9 +1163,26 @@ Editor::Editor(Singer& s) : StudioPluginEditor(s), singer(s), ccButton(s.ccMap) 
         singer.setVoice({},error,false,choice-1);
         refresh();
     };
-    setSize(560, singer.studioHost ? 180 : 215);
+    for (auto* label : {&status, &voiceStatus, &depthLabel, &lyric, &phone, &eventStatus}) {
+        label->setColour(juce::Label::textColourId, juce::Colour(0xffd6eaef));
+        label->setMinimumHorizontalScale(.7f);
+    }
+    lyric.setFont(juce::FontOptions(32.f, juce::Font::bold));
+    phone.setFont(juce::FontOptions(17.f, juce::Font::bold));
+    eventStatus.setFont(juce::FontOptions(12.f));
+    lyric.setComponentID("singer-monitor-lyric");
+    phone.setComponentID("singer-monitor-phone");
+    eventStatus.setComponentID("singer-monitor-status");
+    addAndMakeVisible(lyric);
+    addAndMakeVisible(phone);
+    addAndMakeVisible(eventStatus);
+    setResizable(true, true);
+    setResizeLimits(750, 465, 1350, 790);
+    setSize(862, 503);
+    timerCallback();
+    startTimerHz(30);
 }
-Editor::~Editor() { singer.removeChangeListener(this); }
+Editor::~Editor() { stopTimer(); singer.removeChangeListener(this); }
 void Editor::refresh() {
     int index;
     const auto names = singer.trackNames(index);
@@ -1081,25 +1205,123 @@ void Editor::refresh() {
     resized();
 }
 void Editor::resized() {
-    auto r = getLocalBounds().reduced(12);
-    if (portrait.isVisible()) { portrait.setBounds(r.removeFromLeft(94)); r.removeFromLeft(8); }
-    auto heading=r.removeFromTop(32); ccButton.setBounds(heading.removeFromRight(76).reduced(1));
-    status.setBounds(heading);
-    r.removeFromTop(8);
-    auto row = r.removeFromTop(singer.studioHost ? 0 : 32);
-    open.setBounds(row.removeFromLeft(115));
-    row.removeFromLeft(6);
-    parts.setBounds(row);
-    r.removeFromTop(7);
-    voiceStatus.setBounds(r.removeFromTop(30));
-    auto voices = r.removeFromTop(30);
-    importVoice.setBounds(voices.removeFromRight(158));
-    voices.removeFromRight(6);
-    voicePicker.setBounds(voices);
-    r.removeFromTop(4);
-    auto depth=r.removeFromTop(30);
-    depthLabel.setBounds(depth.removeFromLeft(155));
-    depthSlider.setBounds(depth);
+    auto area = getLocalBounds().reduced(18);
+    auto title = area.removeFromTop(54);
+    ccButton.setBounds(title.removeFromRight(83).withTrimmedTop(7).withHeight(28));
+    status.setBounds(title.withTrimmedTop(32).withHeight(21));
+    if (!singer.studioHost) {
+        auto row = area.removeFromTop(30);
+        open.setBounds(row.removeFromLeft(123));
+        row.removeFromLeft(8);
+        parts.setBounds(row);
+        area.removeFromTop(6);
+    }
+    auto voice = area.removeFromTop(33);
+    if (portrait.isVisible()) portrait.setBounds(voice.removeFromLeft(35).reduced(2));
+    voicePicker.setBounds(voice.removeFromLeft(211).reduced(1));
+    voice.removeFromLeft(7);
+    importVoice.setBounds(voice.removeFromRight(145).reduced(1));
+    voiceStatus.setBounds(voice);
+    area.removeFromTop(10);
+
+    auto depth = area.removeFromBottom(34);
+    depthLabel.setBounds(depth.removeFromLeft(181));
+    depthSlider.setBounds(depth.removeFromLeft(std::min(300, depth.getWidth())));
+    area.removeFromBottom(8);
+    historyPanel = area.removeFromBottom(89).toFloat();
+    area.removeFromBottom(9);
+    currentPanel = area.removeFromLeft(area.getWidth() * 58 / 100).toFloat();
+    area.removeFromLeft(9);
+    expressionPanel = area.toFloat();
+    auto content = currentPanel.toNearestInt().reduced(14, 6);
+    content.removeFromTop(25);
+    lyric.setBounds(content.removeFromTop(61));
+    phone.setBounds(content.removeFromTop(33));
+    eventStatus.setBounds(content.removeFromTop(28));
+}
+
+void Editor::timerCallback() {
+    monitor = singer.readMonitor();
+    const auto& event = monitor.active;
+    const auto written = readableLyric(event.text);
+    lyric.setText(event.key >= 0 ? (written.isNotEmpty() ? written : "Untexted note")
+                               : event.breath ? (event.inhale ? "Inhale" : "Exhale") : "Waiting for input",
+                  juce::dontSendNotification);
+    phone.setText(event.key >= 0 ? "Phone   /   " + phoneLabel(event.phone) : "", juce::dontSendNotification);
+    auto detail = event.key >= 0
+        ? juce::MidiMessage::getMidiNoteName(event.key, true, true, 4) + "  /  Ch " + juce::String(event.channel)
+        : juce::String{};
+    if (event.key >= 0 && event.phone.durationMs > 0)
+        detail += "  /  " + juce::String(event.phone.durationMs) + " ms";
+    if (monitor.release) detail += "   /   Release";
+    if (event.breath && event.key >= 0) detail += event.inhale ? "   /   Inhale" : "   /   Exhale";
+    eventStatus.setText(detail, juce::dontSendNotification);
+    repaint();
+}
+
+void Editor::paint(juce::Graphics& g) {
+    using namespace juce;
+    const auto all = getLocalBounds().toFloat();
+    const auto accent = Colour(0xff80dfd0);
+    const auto levelInk = Colour(0xff9abcf7);
+    const auto text = Colour(0xffe2f1f4);
+    ostfstudio::rack::metal(g, all, Colour(face.panel).interpolatedWith(Colour(0xff293e48), .7f),
+                           Colour(face.background).interpolatedWith(Colour(0xff152129), .65f));
+    for (float x : {9.f, all.getRight()-9.f})
+        for (float y : {9.f, all.getBottom()-9.f}) ostfstudio::rack::screw(g,x,y);
+    g.setColour(text);
+    g.setFont(FontOptions(26.f, Font::bold));
+    g.drawText("OSTF Formant Singer", 22, 12, 420, 31, Justification::centredLeft);
+    for (const auto& panel : {currentPanel, expressionPanel, historyPanel})
+        ostfstudio::rack::glass(g, panel, accent);
+
+    const auto label = [&](const String& value, Rectangle<float> bounds, Colour ink) {
+        g.setFont(FontOptions(11.f, Font::bold));
+        g.setColour(ink);
+        g.drawText(value, bounds, Justification::centredLeft);
+    };
+    label("VOCAL INPUT", currentPanel.reduced(15.f, 6.f).withHeight(25.f), accent);
+    auto controls = expressionPanel.reduced(13.f, 5.f);
+    label("RECEIVED EXPRESSION", controls.removeFromTop(23.f), accent);
+    const auto& p = monitor.active.phone;
+    const auto bar = [&](const String& name, float value, Colour ink) {
+        auto row = controls.removeFromTop(std::min(21.f, controls.getHeight()));
+        label(name, row.removeFromLeft(77.f), text);
+        auto digits = row.removeFromRight(36.f);
+        label(String(roundToInt(value * 100.f)) + "%", digits, ink);
+        auto rail = row.reduced(4.f, 7.f);
+        g.setColour(Colour(0xff203840));
+        g.fillRoundedRectangle(rail, 2.f);
+        g.setColour(ink);
+        g.fillRoundedRectangle(rail.withWidth(rail.getWidth()*std::clamp(value,0.f,1.f)), 2.f);
+    };
+    bar("CC11", monitor.active.key >= 0 ? monitor.expression : 0.f, levelInk);
+    for (const auto& [name, kind] : std::array<std::pair<const char*, Delivery>,4>{{
+             {"Vibrato",vibrato},{"Scoop",scoop},{"Fall",fall},{"Accent",attackAccent}}})
+        bar(name, monitor.active.key >= 0 ? p.strengthFor(kind)/127.f : 0.f, accent);
+    if (monitor.active.key >= 0)
+        label("PITCH BEND   " + String(monitor.pitchBend, 1) + " cents",
+              controls.removeFromTop(18.f), levelInk);
+
+    auto history = historyPanel.reduced(12.f, 5.f);
+    label("RECENT ARTICULATION", history.removeFromTop(21.f), accent);
+    const float space = history.getWidth() / float(monitor.recent.size());
+    for (size_t i = 0; i < monitor.count; ++i) {
+        const auto& event = monitor.recent[(monitor.next + monitor.recent.size() - monitor.count + i) % monitor.recent.size()];
+        const bool latest = i + 1 == monitor.count;
+        auto card = history.removeFromLeft(space).withTrimmedRight(5.f).withTrimmedBottom(2.f);
+        g.setColour(latest ? Colour(0xff29544e) : Colour(0xff1b2c35));
+        g.fillRoundedRectangle(card, 4.f);
+        auto content = card.reduced(7.f, 3.f).toNearestInt();
+        auto labelText = readableLyric(event.text);
+        if (labelText.isEmpty()) labelText = event.key >= 0 ? phoneLabel(event.phone) : event.inhale ? "Inhale" : "Exhale";
+        g.setColour(text);
+        g.setFont(FontOptions(16.f, Font::bold));
+        g.drawFittedText(labelText, content.removeFromTop(22), Justification::centredLeft, 1);
+        if (event.key >= 0)
+            label(MidiMessage::getMidiNoteName(event.key, true, true, 4) + "  /  " + phoneLabel(event.phone),
+                  content.toFloat(), latest ? accent : levelInk);
+    }
 }
 } // namespace
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new Singer; }

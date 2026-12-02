@@ -8,6 +8,42 @@
 
 namespace ostfstudio::singing {
 using Lyrics = std::map<juce::String, std::vector<Phone>>;
+using LyricLabels = std::map<juce::String, juce::String>;
+using LyricLabel = std::array<char, 97>;
+
+inline LyricLabel lyricLabel(const juce::String& text) {
+    LyricLabel label{};
+    text.substring(0, 24).copyToUTF8(label.data(), label.size());
+    return label;
+}
+
+// Internal Studio-to-Singer display packet. UTF-8 bytes use two MIDI-safe nibbles.
+inline juce::MidiMessage singerLyricMessage(int channel, int key, const juce::String& text) {
+    const auto label = lyricLabel(text);
+    std::array<juce::uint8, 6 + 2 * (LyricLabel{}.size() - 1)> data{
+        0x7d,'O','S','L',juce::uint8(channel - 1),juce::uint8(key)};
+    int length = 6;
+    for (const auto character : label) {
+        if (!character) break;
+        const auto byte = juce::uint8(character);
+        data[size_t(length++)] = byte >> 4;
+        data[size_t(length++)] = byte & 15;
+    }
+    return juce::MidiMessage::createSysExMessage(data.data(), length);
+}
+
+inline bool isSingerLyric(const juce::uint8* data, int size) {
+    return size >= 6 && size <= 6 + 2 * int(LyricLabel{}.size() - 1) && (size - 6) % 2 == 0
+        && data[0] == 0x7d && data[1] == 'O' && data[2] == 'S' && data[3] == 'L' && data[4] < 16 && data[5] < 128
+        && std::all_of(data + 6, data + size, [](auto n) { return n <= 15; });
+}
+
+inline LyricLabel readSingerLyric(const juce::uint8* data, int size) {
+    LyricLabel text{};
+    for (int i = 6; i < size; i += 2)
+        text[size_t((i - 6) / 2)] = static_cast<char>((data[i] << 4) | data[i + 1]);
+    return text;
+}
 inline const juce::Array<juce::var>& items(const juce::var& v) {
     static const juce::Array<juce::var> empty;
     return v.isArray() ? *v.getArray() : empty;
@@ -54,15 +90,20 @@ struct WrittenGesture {
     int strength;
 };
 using GestureRanges = std::map<std::pair<juce::String,Delivery>, WrittenGesture>;
-inline Lyrics lyricsFor(const juce::var& score, GestureRanges* ranges = nullptr) {
+inline Lyrics lyricsFor(const juce::var& score, GestureRanges* ranges = nullptr, LyricLabels* labels = nullptr) {
     Lyrics lyrics;
     Lyrics readings;
+    LyricLabels written;
     LyricStarts unitStarts;
     std::map<juce::String, std::vector<juce::var>> phraseUnits;
     for (const auto& unit : items(score["lyrics"]["units"])) {
         if (unit.hasProperty("start")) unitStarts.emplace(unit["id"].toString(),juce::int64(unit["start"]));
         auto reading = unit["pronunciation"].toString().trim();
-        readings[unit["id"].toString()] = sungReading(unit["text"].toString().trim(), reading);
+        const auto id = unit["id"].toString();
+        const auto text = unit["text"].toString().trim();
+        auto phones = sungReading(text, reading);
+        if (labels && !phones.empty()) written.emplace(id, text.isNotEmpty() ? text : reading);
+        readings[id] = std::move(phones);
         phraseUnits[unit["phraseId"].toString()].push_back(unit);
     }
     // A word such as "city" can be written across the note units "ci" and "ty".
@@ -120,6 +161,8 @@ inline Lyrics lyricsFor(const juce::var& score, GestureRanges* ranges = nullptr)
             for (size_t i = 0; i < notes.size(); ++i) {
                 const auto src = readings.find(syllables[i]);
                 if (src == readings.end()) continue;
+                if (labels) if (const auto label = written.find(syllables[i]); label != written.end())
+                    (*labels)[notes[i]] += label->second;
                 auto& dest = lyrics[notes[i]];
                 dest.insert(dest.end(),src->second.begin(),src->second.end());
             }
@@ -133,6 +176,12 @@ inline Lyrics lyricsFor(const juce::var& score, GestureRanges* ranges = nullptr)
             phones.insert(phones.end(), next.begin(), next.end());
         }
         if (phones.empty()) continue;
+        if (labels) {
+            juce::String text;
+            for (const auto& unit : items(alignment["unitIds"]))
+                if (const auto entry = written.find(unit.toString()); entry != written.end()) text += entry->second;
+            for (const auto& id : ids) (*labels)[id.toString()] += text;
+        }
         if (alignment["unitIds"].size()==1 && ids.size()>1) {
             appendMelisma(lyrics,phones,ids,noteStarts);
             continue;
@@ -262,6 +311,7 @@ struct Syllable {
     Phone phone;
     bool continuesNote = false;
     double noteStart = -1.; // Beats, for chasing the expression clock on transport jumps.
+    LyricLabel label{};
 };
 struct BreathEvent {
     juce::int64 start, end; // absolute score ticks
@@ -481,7 +531,8 @@ inline std::vector<Part> readParts(const juce::var& song, TempoMap* playbackCloc
     if (song["format"] != "OSTF" || !(ppq > 0))
         return parts;
     GestureRanges ranges;
-    const auto lyrics = lyricsFor(song, &ranges);
+    LyricLabels labels;
+    const auto lyrics = lyricsFor(song, &ranges, &labels);
     const auto authored = readAuthoredOnsets(song);
     const auto& tempos = items(song["timeline"]["tempoChanges"]);
     TempoMap clock(ppq);
@@ -529,10 +580,12 @@ inline std::vector<Part> readParts(const juce::var& song, TempoMap* playbackCloc
                 const auto [phones, edges] = noteArticulation(entry->second, id, start, end, clock, authored, ranges);
                 if (!phones.empty()) firstSyllables.emplace_back(part.syllables.size(), id);
                 const auto startSeconds = clock.secondsAt(start), seconds = clock.secondsAt(end) - startSeconds;
+                const auto label = labels.find(id);
+                const auto display = label == labels.end() ? LyricLabel{} : lyricLabel(label->second);
                 double from = first;
                 for (size_t i = 0; i < phones.size(); ++i) {
                     const double to = i + 1 == phones.size() ? last : clock.tickAt(startSeconds + seconds * edges[i + 1]) / ppq;
-                    part.syllables.push_back({from, to, key, vel, phones[i], i > 0, first});
+                    part.syllables.push_back({from, to, key, vel, phones[i], i > 0, first, display});
                     from = to;
                 }
             }
@@ -543,7 +596,7 @@ inline std::vector<Part> readParts(const juce::var& song, TempoMap* playbackCloc
             if (pickup == pickups.end()) continue;
             auto& vowel = part.syllables[index];
             Syllable prefix{clock.tickAt(pickup->second) / ppq, vowel.start, vowel.key,
-                            vowel.velocity, pickupConsonant(vowel.phone)};
+                            vowel.velocity, pickupConsonant(vowel.phone), false, -1., vowel.label};
             vowel.phone.onset = vowelOnly;
             part.syllables.push_back(prefix);
         }

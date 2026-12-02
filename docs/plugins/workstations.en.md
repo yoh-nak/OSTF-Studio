@@ -121,7 +121,9 @@ For a short phrase, try a vocal part with the English word as its display lyric 
 
 In Paper Lantern Replies, select Lead Vocal and use the piano-roll pronunciation editor to try a different reading for one note.
 
-![OSTF Formant Singer showing OSTF song, vocal part and vibrato depth](../images/plugins/ostf-formant-singer.png)
+In the development build, **Vocal Input** shows the aligned lyric, current phone, note and channel while the singer plays. **Received Expression** displays CC11, the authored vibrato, scoop, fall and accent amounts, and the MIDI pitch bend. **Recent Articulation** follows the last few syllables or breath events. Play a vocal track in Studio, or load an OSTF and play its part from the host transport. A MIDI note with no aligned lyrics is shown as an untexted note.
+
+![OSTF Formant Singer with a received Japanese lyric, phone, expression and articulation history](../images/plugins/ostf-formant-singer.png)
 
 ## FM Synth
 

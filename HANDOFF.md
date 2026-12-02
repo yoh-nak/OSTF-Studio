@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## OSTF Formant Singer input monitor — 2026-12-02
+
+The redesigned Singer editor shows the aligned lyric, current internal phone, pitch, MIDI channel, received gesture strengths, CC11, pitch bend and recent articulations or breath events. The existing voice, score, part, MIDI CC and expression-depth controls remain available. Studio sends a bounded display-only UTF-8 label before the existing articulation and notes and restores it on seek. File playback retains the aligned lyric in the existing syllable schedule. The snapshot is fixed-size and the render thread never waits on the editor.
+
+Reviewed SDK 0.5.0 at 706fd8395183b200f1551cae15e13e27e636ff02, including the vocal-link inspection and Expression source sampling guide and fixture. The SDK operations concern authored package references or sampled lanes. They do not expose the internal phone being rendered by a live VST3. The change reuses Studio's audible note mapping and leaves the score and plug-in state formats intact.
+
+Windows x64 Release uses cmake --build ../sdk-native --config Release --target OSTFSynthSinger_VST3 ostf_singing_tests OSTFStudio. The Windows build, singing tests, render suite, transport, vocal piano and flagship browser checks passed. The monitor regression sends Japanese metadata, phone and MIDI CC to the native Singer and checks the rendered editor labels and idle state. The command ostf_singing_tests --capture-monitor <absolute PNG> captures the actual editor with received data. The documented screenshot uses test lyrics carried by the same internal input protocol. macOS, external DAWs and hardware listening are separate checks.
+
 ## Visual Noise Cancel Mic mode and Visual Rider — 2026-12-02
 
 Line remains the original two-second noise profile. Mic measures three seconds of room tone and reduces cuts in bins dominated by strong foreground sound. Two independent profiles persist in the VST3 state. A legacy single-profile state is loaded as Line. Visual Rider (Ovr2) applies a stereo-linked, gradually changing gain toward a target level, with independent boost and cut bounds, a response control and a minimum activity level. The graph shows input, output and target, with a gain history strip and a moving fader. The effect reports zero additional samples of latency.

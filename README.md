@@ -131,6 +131,8 @@ Formant Singer recognises the small ッ before a matching English final stop in 
 
 When a single lyric spans several pitches, Formant Singer sings the initial consonant once and releases the word on the last note. Its OSTF reader follows tempo changes inside a note when timing the consonants and vowels.
 
+The development Singer editor shows the current lyric and phone, received expression, and recent articulations during Studio or OSTF score playback. [Singer editor](docs/plugins/workstations.en.md#ostf-formant-singer)
+
 Hear two Japanese phrases before and after the pronunciation changes, then listen to an inhale placed between phrases in the same score. The comparison includes editable scores and a separate blind listening protocol. Listener parity with Synthesizer V is pending. [Japanese singing examples](tests/fixtures/singer-listening/README.md)
 
 On the development branch, listen for the Japanese **s** in そ or **sh** in し after a rest. Formant Singer can begin the consonant in the rest so the vowel lands on the beat. A score can also place that consonant on the beat and set the exact tick where the vowel begins. The two examples include both timings. [Compare the dry takes and open their scores](tests/fixtures/singer-listening/README.md#休符後のそとし)

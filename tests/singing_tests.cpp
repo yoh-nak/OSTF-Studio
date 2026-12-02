@@ -186,9 +186,64 @@ static bool testRecordedVoice() {
 
 }
 
+static bool testSingerMonitor(const juce::File& screenshot = {}) {
+    using namespace ostfstudio::singing;
+    const auto word = juce::String::fromUTF8("\xe5\xa4\x9c\xe6\x98\x8e\xe3\x81\x91");
+    auto packet = singerLyricMessage(1, 60, word);
+    const auto size = packet.getSysExDataSize();
+    if (!isSingerLyric(packet.getSysExData(), size)
+        || juce::String::fromUTF8(readSingerLyric(packet.getSysExData(), size).data()) != word
+        || isSingerLyric(packet.getSysExData(), size - 1))
+        return false;
+    std::unique_ptr<juce::AudioProcessor> singer(createPluginFilter());
+    singer->prepareToPlay(48000., 256);
+    std::unique_ptr<juce::AudioProcessorEditor> editor(singer->createEditorIfNeeded());
+    const auto* lyric = dynamic_cast<juce::Label*>(editor->findChildWithID("singer-monitor-lyric"));
+    const auto* phone = dynamic_cast<juce::Label*>(editor->findChildWithID("singer-monitor-phone"));
+    const auto* caption = dynamic_cast<juce::Label*>(editor->findChildWithID("singer-monitor-status"));
+    if (!lyric || !phone || !caption) return false;
+
+    juce::MidiBuffer messages;
+    juce::AudioBuffer<float> audio(2, 256);
+    const auto send = [&](int note, const juce::String& label, Phone reading) {
+        messages.addEvent(singerLyricMessage(1, note, label), 0);
+        addSingerPhone(messages, phoneMessage(1, note, reading, .48), 0);
+        messages.addEvent(juce::MidiMessage::noteOn(1, note, juce::uint8(92)), 0);
+        singer->processBlock(audio, messages);
+    };
+    const Phone last{0, vowelOnly, 0, vibrato, 90};
+    send(58, juce::String::fromUTF8("\xe5\xa4\x9c"), {4, y});
+    messages.addEvent(juce::MidiMessage::noteOff(1, 58), 0);
+    send(59, juce::String::fromUTF8("\xe9\xa2\xa8"), {0, velar});
+    messages.addEvent(juce::MidiMessage::noteOff(1, 59), 0);
+    messages.addEvent(juce::MidiMessage::controllerEvent(1, 11, 103), 0);
+    send(60, word, last);
+    auto* manager = juce::MessageManager::getInstance();
+    bool passed = false;
+    juce::Timer::callAfterDelay(110, [&] {
+        passed = lyric->getText() == word && phone->getText().endsWith("a")
+            && caption->getText().contains("C4") && caption->getText().contains("480 ms");
+        if (passed && screenshot != juce::File{}) {
+            juce::FileOutputStream out(screenshot);
+            passed = out.openedOk() && out.setPosition(0) && out.truncate().wasOk()
+                && juce::PNGImageFormat().writeImageToStream(editor->createComponentSnapshot(editor->getLocalBounds()), out);
+        }
+        messages.addEvent(juce::MidiMessage::allNotesOff(1), 0);
+        for (int block = 0; block < 20; ++block) singer->processBlock(audio, messages);
+        juce::Timer::callAfterDelay(90, [&] {
+            passed = passed && lyric->getText() == "Waiting for input";
+            manager->stopDispatchLoop();
+        });
+    });
+    manager->runDispatchLoop();
+    return passed;
+}
+
 int main(int argc, char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     using namespace ostfstudio::singing;
+    if (argc == 3 && juce::String(argv[1]) == "--capture-monitor")
+        return testSingerMonitor(juce::File(juce::String::fromUTF8(argv[2]))) ? 0 : 201;
     // Dry first-part render from saved plug-in state, driving the host with the score tempo.
     if ((argc == 4 || argc == 5) && juce::String(argv[1]) == "--render-score") {
         const auto source = juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[2])).loadFileAsString();
@@ -273,6 +328,7 @@ int main(int argc, char** argv) {
         return temp.overwriteTargetFileWithTemporary() ? 0 : 13;
     }
     if (argc < 2 || argc > 4) return 1;
+    if (argc == 2 && !testSingerMonitor()) { std::cerr << "Singer monitor mismatch\n"; return 201; }
     {
         std::unique_ptr<juce::AudioProcessor> instance(createPluginFilter());
         instance->setRateAndBufferSizeDetails(48000, 1024);
