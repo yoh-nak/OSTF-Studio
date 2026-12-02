@@ -1,18 +1,20 @@
-# Web版ChatGPTだけで作曲する — OSTFを作り、その演奏をMIDIにする
+# ChatGPTでOSTFを作り、MIDIや楽譜にする
 
-[English](chatgpt-files.en.md) · [作曲・編曲プロンプト30例](chatgpt-prompts.ja.md) · [Studio操作マニュアル](README.md)
+[English](chatgpt-files.en.md) · [作曲・編曲プロンプト30例](chatgpt-prompts.ja.md) · [Studio操作マニュアル](README.md) · [Español](chatgpt-files.es.md) · [简体中文](chatgpt-files.zh-CN.md)
 
 「夕暮れを歩くような4小節を」と言葉で頼むと、ChatGPTでコード進行と演奏を含むOSTFの楽譜を作れます。この対話による作曲がOSTFの原点です。
 
-**まず、ブラウザーで新しいチャットを開き、下のプロンプトを丸ごと貼り付けてください。** 回答から `.ostf` を保存すれば楽譜は完成です。同じチャットで「最後の小節だけ変えて」と頼んで推敲することもできます。[Web版ChatGPTを開く](https://chatgpt.com/)
+**まず、ブラウザーで新しいチャットを開き、下のプロンプトを丸ごと貼り付けてください。** 回答から `.ostf` を保存すれば楽譜は完成です。同じチャットで「最後の小節だけ変えて」と頼んで推敲することもできます。[ChatGPTを開く](https://chatgpt.com/)
 
 まず完成形を試すには、下のファイルをGitHubで開き、**Download raw file**で保存してください。どちらも同じ4小節、96 BPMの演奏です。OSTFには作者が指定したコードも入っています。[Evening WalkのOSTF](../../examples/chatgpt/evening-walk.ostf) · [同じ演奏のMIDI](../../examples/chatgpt/evening-walk.mid)
 
 以下の画像では、この作例をWindows開発版で開いています。自分のチャットで生成される旋律は、同じプロンプトでも変わります。
 
+[OSTFからリードシート・楽譜PDFを作る](#score-pdf)
+
 ## 1. プロンプトだけでOSTFを作る
 
-![操作例。Web版ChatGPTの入力欄にプロンプトを貼り、送信後に回答から楽曲ファイルを保存する](../images/chatgpt/web-chat-ja.svg)
+![操作例。ChatGPTの入力欄にプロンプトを貼り、送信後に回答から楽曲ファイルを保存する](../images/chatgpt/web-chat-ja.svg)
 
 次の枠を丸ごと新しいチャットへ貼り付けます。添付は不要です。最初の段落を書き換えれば、テンポや楽器、フレーズを変えられます。JSONはStudioが編集できるCore 5.2.0の最小の曲例です。
 
@@ -113,3 +115,33 @@ Melody 16音、Bass 4音、最後の音の終端を確認する。実行でき�
 ```
 
 次は、楽譜のどの部分をどう変えるかを指定できます。[モチーフ展開・共同制作・強弱・変換のプロンプト30例](chatgpt-prompts.ja.md)
+
+
+<a id="score-pdf"></a>
+
+## OSTFからリードシート・楽譜PDFを作る
+
+1. 採用した曲の `.ostf` を添付するか、JSON全文を貼ります。拡張子が認識されない場合は、内容を保ったままコピーを `.json` として添付します。入力の版、PPQ、対象の小節、トラック名、採用テイクを最初に確認します。 [ChatGPTのファイル添付](https://help.openai.com/en/articles/8555545-uploading-files-and-audio-to-chatgpt)
+2. 譜面の種類、表示パート、クレジット、用紙などを指定します。たとえば [4小節のEvening Walk](../../examples/chatgpt/evening-walk.ostf) からは、Melodyとコードでリードシート、MelodyとBassで2段の総譜を作れます。
+3. 編集できるMusicXMLと、利用できる譜面レンダラーがある場合は実際のPDFを受け取ります。PDFが作れない場合はMusicXMLをMuseScore Studioで開いて **ファイル → エクスポート → PDF** を選びます。ファイル添付も使えない場合は、返されたXML全文をUTF-8の `.musicxml` として保存します。 [MusicXMLの開き方](https://handbook.musescore.org/en_gb/file-management/working-with-musicxml-files) · [MuseScore StudioのPDF書き出し](https://handbook.musescore.org/it/file-management/file-export)
+
+| プロンプトで指定すること | 記入例 |
+| --- | --- |
+| タイトルとクレジット | 曲名はOSTFのタイトル、作曲・作詞・編曲は入力した名前を使用。未指定は省略 |
+| 歌詞 | 表示歌詞を使い、対応する歌のノートの下へ配置。指定した節だけ表示。読みや音素は用途に応じて指定 |
+| コード・スケール | コードは変化位置に表示。明示されたスケール名は注記にする。調号の指定は別に伝える |
+| 譜表・パート | Melodyはト音、Bassはヘ音、ピアノは大譜表。ドラムの表示、移調楽器の実音／記譜音も指定可能 |
+| 曲の範囲・印刷 | 1–4小節、譜面順のまま、A4縦。総譜と各パート譜を個別に出力、大きめの譜面など |
+
+```text
+添付した evening-walk.ostf の1〜4小節から、A4縦のリードシートを作ってください。
+曲名はOSTFのタイトル、作曲 [氏名]、作詞 [氏名]、編曲 [氏名]。未指定は省略。
+Melodyだけをト音記号・実音で、コードを変化する拍の上に表示してください。
+表示歌詞の割り当てがある場合は該当ノートの下へ。歌詞のない小節には追加しないでください。
+指定済みのスケールは文字で注記し、既存の調号・拍子・テンポは維持してください。
+異なる採用テイクや反復順が読み取れるときは範囲を確認してください。
+音高、ノート長、休符とタイを照合し、MusicXMLと、生成可能なら実際のPDFを添付してください。
+未対応で省略した項目、量子化・異名同音の変更があれば報告してください。
+```
+
+受け取ったPDFは、クレジット、コードの位置、歌詞の下付け、最初と最後の小節、ページ端の欠けを確認します。音符の照合や修正にはMusicXMLを使い、確認した内容でPDFを書き出し直します。 [総譜とパート譜の追加プロンプト](chatgpt-prompts.ja.md#score-pdf-prompts)

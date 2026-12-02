@@ -1,12 +1,12 @@
 # OSTF Studio 操作マニュアル
 
-[English](en.md) · [プラグイン図鑑](../plugins/README.md) · [リポジトリのトップ](../../README.ja.md)
+[English](en.md) · [プラグイン図鑑](../plugins/README.md) · [リポジトリのトップ](../../README.ja.md) · [Español](es.md) · [简体中文](zh-CN.md)
 
 [画面で見る開発版 · DAW / OSTF Tools / プラグイン](development-preview.ja.md)
 
 公開アルファ3のWindows x64版とApple Silicon版には、単体アプリと58本のVST3が含まれます。スクリーンショットはWindowsで撮影したStudioの実画面です。
 
-Web版ChatGPTでOSTFを作曲・推敲し、採用した演奏をMIDIに変換できます。[画像付き生成ガイド](chatgpt-files.ja.md) · [コピーして使える作曲・編曲例30選](chatgpt-prompts.ja.md) · [複数トラック入りMIDIの取り込み](chatgpt-files.ja.md#multitrack-midi)
+ChatGPTでOSTFを作り、採用した版をMIDIや印刷用の楽譜にできます。 [画像ガイド](chatgpt-files.ja.md) · [プロンプトガイド](chatgpt-prompts.ja.md) · [リードシート・楽譜PDF](chatgpt-files.ja.md#score-pdf) · [複数トラックMIDIの取り込み](chatgpt-files.ja.md#multitrack-midi)
 
 <a name="ostf-in-practice"></a>
 

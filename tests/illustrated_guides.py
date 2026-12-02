@@ -66,7 +66,7 @@ def verify():
         inventories.append((seen, preview))
     assert inventories[0] == inventories[1], "The two guides disagree on devices or preview status"
 
-    homepages = [ROOT / "README.md", ROOT / "README.ja.md", *sorted((ROOT / "docs/languages").glob("*.md"))]
+    homepages = [ROOT / "README.md", ROOT / "README.ja.md", ROOT / "docs/languages/es.md", ROOT / "docs/languages/zh-CN.md"]
     funding = (ROOT / ".github/FUNDING.yml").read_text(encoding="utf-8")
     account = re.search(r"^buy_me_a_coffee: ([\w-]+)$", funding, re.MULTILINE)
     assert account, "Missing Buy Me a Coffee account"
@@ -82,16 +82,7 @@ def verify():
             base = f"https://github.com/yoh-nak/OSTF-Studio/releases/download/v{version}/OSTF_Studio_{version}_"
             assert assets == {base + "Windows_x64_Setup.exe", base + "macOS_arm64.dmg"}, assets
         assert links == assets, (home, "download links")
-        if home.parent.name == "languages":
-            entries, previews = inventories[0]
-            release_count = str(len(release))
-            preview_count = str(len(previews) + any(p["code"] == "Skp1" for p in release))
-            inventory_line = next((line for line in body.splitlines()
-                                   if "VST3" in line and release_count in re.findall(r"\d+", line)), "")
-            assert preview_count in re.findall(r"\d+", inventory_line), (home, "development additions")
-            gallery_link = re.search(r"\[([^\]]+)\]\(\.\./plugins/en\.md\)", body)
-            assert gallery_link, (home, "translated gallery link")
-            assert str(len(entries)) in re.findall(r"\d+", gallery_link[1]), (home, "translated gallery count")
+        assert "Open-Song-Timeline-Format/tree/develop" in body, (home, "official OSTF specification")
         nav = next(line for line in body.splitlines() if line.startswith("🌐 "))
         flags = re.findall(r'<img src="([^"]+)" width="28" alt="([^"]+)"', nav)
         assert len({name for _, name in flags}) == len(homepages) == len(flags), (home, "language flags")
@@ -109,7 +100,7 @@ def verify():
             lang, "Review the ChatGPT track-placement guide for this release", version)
 
     pages = [*homepages, *GALLERY.glob("*.md"),
-             *(ROOT / "docs/manual").glob("*.md")]
+             *(ROOT / "docs/manual").glob("*.md"), *(ROOT / "docs").glob("development-notes.*.md")]
     for page in pages:
         text = page.read_text(encoding="utf-8")
         for link, img in re.findall(r'\]\(([^)\s]+)\)|<img\s+src="([^"]+)"', text):

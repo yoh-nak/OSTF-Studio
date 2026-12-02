@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## GitHub landing pages and ChatGPT score printing
+
+The root README pages describe the format and Studio, link to the official develop branch, and keep release and build detail in the development notes. The active overview languages are English, Japanese, Spanish and Simplified Chinese. The localized ChatGPT guides cover OSTF creation and score PDF export, with editable MusicXML as the intermediate format. The pre-existing illustrated Studio manuals remain available in English and Japanese. Older translation URLs still resolve.
+
 ## Windows development preview
 
 The regular bilingual catalogue uses the current PM Synth, AN Synth, WT Synth, Visual Reverb and Core effect names and screenshots. Historical section anchors still lead to their current entries. The editor snapshot test captured AN Synth and WT Synth from the current instrument factory.

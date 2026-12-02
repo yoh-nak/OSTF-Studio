@@ -1,4 +1,4 @@
-# 30 prompts for composing and arranging in ChatGPT on the web
+# ChatGPT prompt guide for creating OSTF
 
 [Create your first OSTF score — illustrated guide](chatgpt-files.en.md) · [日本語](chatgpt-prompts.ja.md)
 
@@ -18,6 +18,7 @@ For edit requests, you can append “Keep the performance, form and existing IDs
 - [Shape phrasing, dynamics and groove](#expression)
 - [Exchange parts and revise a passage](#collaborate)
 - [Convert the finished OSTF and check the performance](#midi)
+- [Create lead sheets, full scores and parts](#score-pdf-prompts)
 
 <a id="score"></a>
 
@@ -232,4 +233,32 @@ Compare the finished OSTF and its exported MIDI note by note in guitar bars 9, 1
 
 ```text
 I am attaching an existing MIDI file and a version-matched OSTF example. Transcribe the performance to converted.ostf and compare tempo, meter, patches, onsets and dynamics by part. List inferred chords and verse/interlude boundaries separately when the MIDI lacks labels. I will choose which suggestions to add to the score later.
+```
+
+
+<a id="score-pdf-prompts"></a>
+
+## Create lead sheets, full scores and parts
+
+Attach the final OSTF before using these prompts. Provide any credits and lyrics you want printed. [PDF workflow](chatgpt-files.en.md#score-pdf)
+
+**Vocal lead sheet for rehearsal**
+
+```text
+Make an A4 portrait lead sheet with the lead vocal from bars 1–8 in treble clef.
+Include the title and the credited songwriter and lyricist. Place chord symbols
+at their stored beats and written lyrics under the aligned notes. Carry a
+syllable through a tie. Keep scale annotations separate from the key signature.
+Deliver MusicXML and a PDF if notation rendering is available.
+```
+
+**Guitar and bass ensemble score and parts**
+
+```text
+Read bars 9–16 of motif-study-solo.ostf. Make a two-staff score and individual
+parts. Solo Guitar uses treble clef at concert pitch and goes above Bass,
+which uses bass clef at concert pitch. Show chords over guitar. Omit Melody.
+Keep the original bar numbers and the supplied arranger credit. Verify rests,
+pitches and the final beat. Return MusicXML and render the score and each part
+as PDFs if a notation renderer is available.
 ```

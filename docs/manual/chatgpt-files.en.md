@@ -1,14 +1,16 @@
-# Compose in ChatGPT on the web — create OSTF first, then convert its performance to MIDI
+# Create OSTF with ChatGPT and turn it into MIDI or a printed score
 
-[日本語](chatgpt-files.ja.md) · [30 composition and arrangement prompts](chatgpt-prompts.en.md) · [Studio user manual](en.md)
+[日本語](chatgpt-files.ja.md) · [30 composition and arrangement prompts](chatgpt-prompts.en.md) · [Studio user manual](en.md) · [Español](chatgpt-files.es.md) · [简体中文](chatgpt-files.zh-CN.md)
 
 Ask for “four bars that feel like an evening walk,” and ChatGPT can write an OSTF score with chords, a melody and a bass line. OSTF began with this way of composing in conversation.
 
-**Open a new chat in your browser and paste the complete prompt below.** Once you save the `.ostf` file from the reply, you have the score. To keep composing, try “change just the last bar” in the same conversation. [Open ChatGPT on the web](https://chatgpt.com/)
+**Open a new chat in your browser and paste the complete prompt below.** Once you save the `.ostf` file from the reply, you have the score. To keep composing, try “change just the last bar” in the same conversation. [Open ChatGPT](https://chatgpt.com/)
 
 To try the result first, open either example on GitHub and choose **Download raw file**. Both contain the same four bars at 96 BPM. The OSTF also carries the composer's chord symbols. [Evening Walk score](../../examples/chatgpt/evening-walk.ostf) · [Matching MIDI performance](../../examples/chatgpt/evening-walk.mid)
 
 The screenshots show these reference files opened in the Windows development build. Your conversation can produce a different melody from the same prompt.
+
+[Create a lead sheet or score PDF from OSTF](#score-pdf)
 
 ## 1. Make an OSTF score using only a prompt
 
@@ -116,3 +118,35 @@ counts and final tick per part. Attach the resulting file.
 ```
 
 Choose a passage to develop next. [30 prompts for motif development, collaboration, dynamics and conversion](chatgpt-prompts.en.md)
+
+
+<a id="score-pdf"></a>
+
+## Create a lead sheet or score PDF from OSTF
+
+1. Attach the approved `.ostf` or paste its full JSON. If the extension is unrecognized, attach a copy with the `.json` extension. Confirm the score version, PPQ, bar range, tracks and adopted takes before making the score. [ChatGPT file uploads](https://help.openai.com/en/articles/8555545-uploading-files-and-audio-to-chatgpt)
+2. Specify the score, parts, credits and paper size. Try [Evening Walk](../../examples/chatgpt/evening-walk.ostf) with Melody and chord symbols as a lead sheet, or Melody and Bass as a two-staff score.
+3. Ask for editable MusicXML and a PDF if a notation renderer is available. When the conversation cannot render a PDF, open MusicXML in MuseScore Studio and choose **File → Export → PDF**. If it can only return text, save the complete XML as a UTF-8 `.musicxml` file. [Open MusicXML](https://handbook.musescore.org/en_gb/file-management/working-with-musicxml-files) · [Export PDF in MuseScore Studio](https://handbook.musescore.org/it/file-management/file-export)
+
+| Choose in the prompt | Example |
+| --- | --- |
+| Title and credits | OSTF title, named composer, lyricist and arranger. Omit empty fields. |
+| Lyrics | Put aligned display lyrics under their notes. Select which verse to print and whether a pronunciation guide is needed. |
+| Chords and scales | Put chord symbols at their stored beats. Show an explicit scale as an annotation. Specify the key signature independently. |
+| Staves and parts | Melody in treble clef, Bass in bass clef, Piano on a grand staff. Specify which parts, staff order, and concert or written pitch. |
+| Order and print format | Bars 1–4 in score order, A4 portrait. Ask for a full score, selected parts or individual parts. |
+
+```text
+Make an A4 portrait lead sheet from bars 1–4 of evening-walk.ostf.
+Use the OSTF title and these credits: composer [name], lyricist [name],
+arranger [name]. Omit credits without a name.
+Show only Melody in treble clef at concert pitch, with original chord symbols
+at their stored beats. Place aligned written lyrics under the corresponding
+notes if present. Keep notated meter, tempo and key changes. Show any explicitly
+assigned scale as text, separately from the key signature.
+Confirm the take or repeat order if ambiguous. Check pitch, durations, rests,
+and ties against the source. Save editable MusicXML and attach a rendered PDF
+if a notation renderer is available. Report any quantization or omissions.
+```
+
+Check the credits, chord placement, lyric alignment, first and last bar, and page edges in the PDF. Correct the editable MusicXML and export the PDF again if needed. [More full-score and part prompts](chatgpt-prompts.en.md#score-pdf-prompts)
