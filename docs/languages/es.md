@@ -1,12 +1,14 @@
 # OSTF Studio
 
-🌐 [<img src="../images/flags/gb.svg" width="28" alt="English" title="English">](../../README.md) · [<img src="../images/flags/jp.svg" width="28" alt="日本語" title="日本語">](../../README.ja.md) · <img src="../images/flags/es.svg" width="28" alt="Español" title="Español"> **Español** · [<img src="../images/flags/cn.svg" width="28" alt="简体中文" title="简体中文">](zh-CN.md)
+[![English](../images/navigation/lang-en.svg)](../../README.md) [![日本語](../images/navigation/lang-ja.svg)](../../README.ja.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
+
+[![Buy Me a Coffee](../images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
 
 **OSTF (Open Song Timeline Format)** es un formato abierto para compartir la estructura y la interpretación de una canción. Reúne secciones, acordes, letras y partes en una misma línea de tiempo.
 
 **OSTF Studio** es un DAW para reproducir, editar y arreglar partituras OSTF. Funciona de forma autónoma y como instrumento VST3. Puedes crear un OSTF con ChatGPT y generar MIDI, una guía de melodía y acordes o una partitura imprimible.
 
-[![Especificación oficial de OSTF](../images/navigation/ostf-es.svg)](https://github.com/yoh-nak/Open-Song-Timeline-Format/tree/develop)
+[![Especificación oficial de OSTF](../images/navigation/ostf-es.svg)](https://github.com/yoh-nak/Open-Song-Timeline-Format/tree/develop) [![Descargar](../images/navigation/download-es.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3) [![Todas las versiones](../images/navigation/releases-es.svg)](https://github.com/yoh-nak/OSTF-Studio/releases)
 
 [Guía de ChatGPT](../manual/chatgpt-files.es.md) · [Primeros pasos con Studio](../manual/es.md) · [Catálogo de plug-ins (inglés)](../plugins/en.md)
 
@@ -22,6 +24,6 @@ Instaladores para Windows x64 y Mac con chip de Apple.
 
 [Vista del desarrollo (inglés)](../manual/development-preview.en.md) · [Notas de desarrollo (inglés)](../development-notes.en.md) · [Historial](../../CHANGELOG.md)
 
-[Comentarios](https://github.com/yoh-nak/OSTF-Studio/issues) · [Buy Me a Coffee](https://buymeacoffee.com/yohsukenak)
+[Comentarios](https://github.com/yoh-nak/OSTF-Studio/issues)
 
 La documentación está disponible inicialmente en inglés, japonés, español y chino simplificado. Se prevén más idiomas después del lanzamiento estable.

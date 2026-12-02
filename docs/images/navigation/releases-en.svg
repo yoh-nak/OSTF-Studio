@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="44" viewBox="0 0 150 44" role="img" aria-label="All releases">
+  <rect x=".5" y=".5" width="149" height="43" rx="8" fill="#25384a" stroke="#68879a"/>
+  <path d="M12 14h10l9 9-8 8-10-9z M17 19h.1" fill="none" stroke="#a6e3d5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="39" y="28" fill="#eff8ff" font-family="system-ui, sans-serif" font-size="15" font-weight="600">All releases</text>
+</svg>

@@ -40,6 +40,8 @@ def verify():
         p["name"] if p["code"] == "Osd1" else display_name(p)
         for p in release if p["code"] != "Skp1"
     }
+    # The public catalogue also documents the locally verified Visual Mic prototype.
+    devices.add("Visual Mic")
     screenshot_slugs = dict(renamed.values())
     # Both guides identify the devices introduced in this public alpha.
     inventories = []
@@ -57,6 +59,9 @@ def verify():
                 slug = name.lower().replace(" ", "-")
                 assert name not in seen, f"Duplicate device in {page}: {name}"
                 seen.add(name)
+                if name == "Visual Mic" and not any(p["code"] == "Ovm1" for p in release):
+                    prototype = "**Development prototype." if index == "en.md" else "**開発版の試作です。"
+                    assert body.lstrip().startswith(prototype), (page, "Visual Mic availability")
                 if body.lstrip().startswith(preview_label):
                     preview.add(name)
                 assert f"({page.name}#{slug})" in overview, (page, name)
@@ -70,28 +75,33 @@ def verify():
     funding = (ROOT / ".github/FUNDING.yml").read_text(encoding="utf-8")
     account = re.search(r"^buy_me_a_coffee: ([\w-]+)$", funding, re.MULTILINE)
     assert account, "Missing Buy Me a Coffee account"
-    assets = None
-    for home in homepages:
+    alpha = re.search(r"^set\(OSTF_STUDIO_ALPHA_NUMBER (\d+)\)", (ROOT / "CMakeLists.txt").read_text(), re.M)[1]
+    version = f"1.0.0-public-alpha.{alpha}"
+    releases = "https://github.com/yoh-nak/OSTF-Studio/releases"
+    release = f"{releases}/tag/v{version}"
+    base = f"{releases}/download/v{version}/OSTF_Studio_{version}_"
+    assets = {base + "Windows_x64_Setup.exe", base + "macOS_arm64.dmg"}
+    languages = ("en", "ja", "es", "zh")
+    expected_languages = dict(zip(languages, homepages))
+    for lang, home in expected_languages.items():
         body = home.read_text(encoding="utf-8")
-        assert f"](https://buymeacoffee.com/{account[1]})" in body, home
         links = {link for link in re.findall(r"\]\(([^)]+)\)", body) if "/releases/download/" in link}
-        if assets is None:
-            assets = links
-            alpha = re.search(r"^set\(OSTF_STUDIO_ALPHA_NUMBER (\d+)\)", (ROOT / "CMakeLists.txt").read_text(), re.M)[1]
-            version = f"1.0.0-public-alpha.{alpha}"
-            base = f"https://github.com/yoh-nak/OSTF-Studio/releases/download/v{version}/OSTF_Studio_{version}_"
-            assert assets == {base + "Windows_x64_Setup.exe", base + "macOS_arm64.dmg"}, assets
         assert links == assets, (home, "download links")
         assert "Open-Song-Timeline-Format/tree/develop" in body, (home, "official OSTF specification")
-        nav = next(line for line in body.splitlines() if line.startswith("🌐 "))
-        flags = re.findall(r'<img src="([^"]+)" width="28" alt="([^"]+)"', nav)
-        assert len({name for _, name in flags}) == len(homepages) == len(flags), (home, "language flags")
-        targets = {(home.parent / link).resolve() for link in re.findall(r"\]\(([^)]+)\)", nav)}
-        assert targets == set(homepages) - {home}, (home, "language navigation")
+        top = body.split("<a id=\"downloads\"></a>", 1)[0]
+        for asset, destination in (
+            (f"/navigation/download-{lang}.svg", release),
+            (f"/navigation/releases-{lang}.svg", releases),
+            ("/images/support-development.svg", f"https://buymeacoffee.com/{account[1]}"),
+        ):
+            assert f"{asset})]({destination})" in top, (home, asset, destination)
+        nav = next(line for line in top.splitlines() if "/navigation/lang-en.svg" in line)
+        buttons = re.findall(r"\[!\[[^\]]+\]\([^)]*/navigation/lang-(\w+)\.svg\)\]\(([^)]+)\)", nav)
+        destinations = {key: (home.parent / link).resolve() for key, link in buttons}
+        assert len(buttons) == len(expected_languages) and destinations == expected_languages, (home, "language navigation")
 
     # Placing generated music on existing tracks is release-specific. Both
     # editions must declare the candidate they describe before packaging.
-    release = f"https://github.com/yoh-nak/OSTF-Studio/releases/tag/v{version}"
     for lang in ("ja", "en"):
         guide = (ROOT / "docs/manual" / f"chatgpt-files.{lang}.md").read_text(encoding="utf-8")
         placement = re.search(r'<a id="apply-to-tracks"></a>\s*## [^\n]+\n(.*?)(?:\n## |\Z)',
@@ -116,7 +126,7 @@ def verify():
             header = stream.read(24)
         assert header[:8] == bytes.fromhex("89504e470d0a1a0a") and header[12:16] == b"IHDR", image
         assert all(struct.unpack(">II", header[16:24])), image
-    print(f"Verified {len(seen)} device entries per language ({len(devices)} in this build) "
+    print(f"Verified {len(seen)} device entries per language "
           f"and relative links in {len(pages)} guides.")
 
 

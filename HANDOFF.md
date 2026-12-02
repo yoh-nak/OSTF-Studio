@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## GitHub buttons and Visual Mic catalogue preview
+
+The four overview pages use the OSTF project's language artwork and the original Studio support button. Their download buttons open the currently published alpha release directly. The releases buttons open the full GitHub release history. The catalogue adds Visual Mic with the real Windows prototype capture from `308cd66` and identifies it as a development prototype. The released installers and their inventory retain the Alpha 3 version.
+
 ## GitHub landing pages and ChatGPT score printing
 
 The root README pages describe the format and Studio, link to the official develop branch, and keep release and build detail in the development notes. The active overview languages are English, Japanese, Spanish and Simplified Chinese. The localized ChatGPT guides cover OSTF creation and score PDF export, with editable MusicXML as the intermediate format. The pre-existing illustrated Studio manuals remain available in English and Japanese. Older translation URLs still resolve.
