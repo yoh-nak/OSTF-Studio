@@ -2,7 +2,7 @@
 
 [English](en.md) · [Studio操作マニュアル](../manual/README.md)
 
-開発版の60機種を用途別に紹介します。LeadとPadの音色はAsterismに統合しました。各項目には実際の操作画面と、最初に試す操作があります。
+開発版の61機種を用途別に紹介します。LeadとPadの音色はAsterismに統合しました。各項目には実際の操作画面と、最初に試す操作があります。
 
 他のDAWを使う場合、音源はインストゥルメントトラックに、リバーブやチューナーは音声を通すFXスロットに挿します。Studioの音符やテイクを編集するときは、DAWに **OSTF Studio (VST3)** を読み込み、その中でツールを開きます。 [他のDAWでの起動手順](../manual/README.md#studio-vst3)
 
@@ -16,11 +16,11 @@
 
 [OSTF Studio](workstations.md#ostf-studio) · [OSTF Scale Editor](workstations.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.md#ostf-note-split) · [OSTF Motif Expander](workstations.md#ostf-motif-expander) · [GM Sound Module](workstations.md#gm-sound-module) · [OSTF Formant Singer](workstations.md#ostf-formant-singer) · [FM Synth](workstations.md#fm-synth) · [AN Synth](workstations.md#an-synth) · [WT Synth](workstations.md#wt-synth) · [Drum Machine](workstations.md#drum-machine) · [Instrument Rack](workstations.md#instrument-rack) · [Asterism](workstations.md#asterism) · [PM Synth Piano](workstations.md#pm-synth-piano) · [OSTF Chord Trigger](workstations.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.md#ostf-practice-drummer) · [OSTF Transpose](workstations.md#ostf-transpose) · [OSTF Quantize](workstations.md#ostf-quantize) · [OSTF Arpeggiator](workstations.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.md#ostf-velocity-range) · [OSTF Legato](workstations.md#ostf-legato) · [PM Synth Organ](workstations.md#pm-synth-organ) · [PM Synth Guitar](workstations.md#pm-synth-guitar)
 
-## [EQ・フィルター・ダイナミクス (19)](eq-dynamics.md)
+## [EQ・フィルター・ダイナミクス (20)](eq-dynamics.md)
 
 [<img src="../images/plugins/graphic-eq.png" alt="Graphic EQ" width="360">](eq-dynamics.md)
 
-[EQ](eq-dynamics.md#eq) · [Parametric EQ](eq-dynamics.md#parametric-eq) · [8-Band EQ](eq-dynamics.md#8-band-eq) · [Graphic EQ](eq-dynamics.md#graphic-eq) · [Dynamic EQ](eq-dynamics.md#dynamic-eq) · [Filter](eq-dynamics.md#filter) · [High-Pass Filter](eq-dynamics.md#high-pass-filter) · [Low-Pass Filter](eq-dynamics.md#low-pass-filter) · [Compressor](eq-dynamics.md#compressor) · [Bus Compressor](eq-dynamics.md#bus-compressor) · [Multiband Compressor](eq-dynamics.md#multiband-compressor) · [Multiband Bus Compressor](eq-dynamics.md#multiband-bus-compressor) · [Limiter](eq-dynamics.md#limiter) · [Gate](eq-dynamics.md#gate) · [De-Esser](eq-dynamics.md#de-esser) · [Unmask](eq-dynamics.md#unmask) · [Visual Mic](eq-dynamics.md#visual-mic) · [Visual Pickup](eq-dynamics.md#visual-pickup) · [Visual Noise Gate](eq-dynamics.md#visual-noise-gate)
+[EQ](eq-dynamics.md#eq) · [Parametric EQ](eq-dynamics.md#parametric-eq) · [8-Band EQ](eq-dynamics.md#8-band-eq) · [Graphic EQ](eq-dynamics.md#graphic-eq) · [Dynamic EQ](eq-dynamics.md#dynamic-eq) · [Filter](eq-dynamics.md#filter) · [High-Pass Filter](eq-dynamics.md#high-pass-filter) · [Low-Pass Filter](eq-dynamics.md#low-pass-filter) · [Compressor](eq-dynamics.md#compressor) · [Bus Compressor](eq-dynamics.md#bus-compressor) · [Multiband Compressor](eq-dynamics.md#multiband-compressor) · [Multiband Bus Compressor](eq-dynamics.md#multiband-bus-compressor) · [Limiter](eq-dynamics.md#limiter) · [Gate](eq-dynamics.md#gate) · [De-Esser](eq-dynamics.md#de-esser) · [Unmask](eq-dynamics.md#unmask) · [Visual Mic](eq-dynamics.md#visual-mic) · [Visual Pickup](eq-dynamics.md#visual-pickup) · [Visual Noise Gate](eq-dynamics.md#visual-noise-gate) · [Visual Noise Cancel](eq-dynamics.md#visual-noise-cancel)
 
 ## [空間・モジュレーション・ギター・ラック (13)](space-and-tone.md)
 

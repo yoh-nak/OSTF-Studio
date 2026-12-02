@@ -191,6 +191,12 @@ The mono and stereo VST3 uses one detector for both channels. Learn bins the pea
 
 The ordinary VST3 state stores the applied threshold, reduction, hold, release and enable flag. The measurement itself is local to the effect. The OSTF SDK 0.5.0 pin at 706fd8395183b200f1551cae15e13e27e636ff02 provides a resource-bound Portable DSP serial render example. This dynamic live effect uses Studio's JUCE VST3 boundary and does not write score data.
 
+## Visual Noise Cancel
+
+This separate mono/stereo VST3 estimates the noise power per FFT bin from two seconds of unprocessed input. Applying a profile enables bounded power subtraction. Time and adjacent-bin smoothing soften discontinuities. One joint-level detector and gain mask preserve stereo balance. Square-root Hann windows with 75% overlap synthesize only the removed component, which is subtracted from an identically delayed dry signal. Input and Removed audition modes expose the dry input and the difference separately. Display calculations do not change the DSP.
+
+The host is told the processing delay of one analysis window. Window sizes of 2048, 4096 and 8192 samples keep the resolution roughly constant at standard sample rates. Standard VST3 state embeds the applied power spectrum and its reference sample rate. A saved profile is used only at its original rate. The published SDK 0.5.0 at 706fd8395183b200f1551cae15e13e27e636ff02 documents Portable DSP serial gain and delay for known package graphs. Adaptive spectral processing and the VST3 state here remain host-local.
+
 ## Asterism, Physical Modeling Synth and spatial effects
 
 A standalone running in its JUCE build tree looks up stock VST3s in that configuration’s StudioEffects directory. The browser chooses the built class over a matching installed class, including when a prior scan cached its former display name. Other installed instruments remain available.

@@ -143,3 +143,14 @@ The match depends on body style and pickup type. IR processing shapes the record
 The graph shows the input detector and open threshold, with output and gain reduction in the header. Once the gate opens, audio passes at unity gain. Four milliseconds of lookahead help preserve the first attack. The VST3 reports this delay to the host. Lower **Open threshold** if a soft note fails to open the gate. Increase **Hold** or **Release** to retain decays, and reduce **Reduction** for a gentler transition. Electrical noise that overlaps a note remains audible while the gate is open. For monitoring, allow for the four milliseconds of plug-in latency.
 
 ![Visual Noise Gate showing input history, learned threshold and gain reduction](../images/plugins/visual-noise-gate.png)
+
+
+## Visual Noise Cancel
+
+**Development prototype.** Use it on a recorded line-input track to reduce steady hum or hiss, including during playing. Leave the instrument connected at its playing volume, stop playing, and choose **Learn idle noise (2 s)**. Click **Apply profile**, then compare **Input** and **Cleaned**. **Removed** plays the difference. If you hear recognizable notes there, lower **Maximum reduction**.
+
+The display shows the input, measured profile and estimated cleaned spectrum. Frequency bands with a strong signal above the profile receive less attenuation. Noise overlapping a similarly quiet note can still affect that note. The analysis window adds about 43 ms at 48 kHz, so audition this during editing and mixing. The plug-in preserves the profile and control settings in its state. Relearn after a change in sample rate, gain or noise conditions.
+
+For quiet intervals where reducing the whole signal is appropriate, use [Visual Noise Gate](#visual-noise-gate). A noise profile is useful for steady noise and can introduce artifacts when noise varies substantially or competes with the desired sound. [Audacity Noise Reduction reference](https://manual.audacityteam.org/man/noise_reduction.html)
+
+![Visual Noise Cancel showing the input, noise profile and cleaned spectrum](../images/plugins/visual-noise-cancel.png)

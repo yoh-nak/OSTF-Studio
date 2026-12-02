@@ -22,7 +22,7 @@ Choose Setup for Windows x64 or the disk image for a Mac with Apple silicon. Bot
 
 ## Try Public Alpha 3
 
-The illustrated guides cover **60 devices**. The development build combines Lead and Pad in Asterism and includes Visual Mic for microphone response matching and Visual Pickup for guitar/bass DI shaping with optional acoustic body IR. Visual Noise Gate measures idle line noise to set an opening threshold. [Visual Mic](docs/plugins/eq-dynamics.en.md#visual-mic) · [Visual Pickup](docs/plugins/eq-dynamics.en.md#visual-pickup) · [Visual Noise Gate](docs/plugins/eq-dynamics.en.md#visual-noise-gate)
+The illustrated guides cover **61 devices**. The development build combines Lead and Pad in Asterism and includes Visual Mic for microphone response matching and Visual Pickup for guitar/bass DI shaping with optional acoustic body IR. Visual Noise Gate controls quiet intervals, and Visual Noise Cancel learns a spectral profile for noise that persists during playing. [Visual Mic](docs/plugins/eq-dynamics.en.md#visual-mic) · [Visual Pickup](docs/plugins/eq-dynamics.en.md#visual-pickup) · [Visual Noise Gate](docs/plugins/eq-dynamics.en.md#visual-noise-gate) · [Visual Noise Cancel](docs/plugins/eq-dynamics.en.md#visual-noise-cancel)
 
 Open **File → Demo songs** to try these workflows.
 

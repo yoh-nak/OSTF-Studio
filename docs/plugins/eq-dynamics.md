@@ -140,3 +140,14 @@
 グラフに入力の検出レベルとしきい値、右上に出力と減衰量を表示します。ゲートが開いた間は等倍で通し、約4 msの先読みで音の立ち上がりを保ちます。弱く弾くと音が途切れる場合は **Open threshold** を下げます。余韻を伸ばすには **Hold** や **Release** を長くし、切れ方を穏やかにするには **Reduction** を小さくします。演奏音と重なったノイズはゲートが開いている間も残ります。入力をモニターするとプラグインの先読み分だけ遅延が加わります。
 
 ![入力の履歴、しきい値、減衰量を表示するVisual Noise Gate](../images/plugins/visual-noise-gate.png)
+
+
+## Visual Noise Cancel
+
+**開発版の試作です。** ライン入力の録音に挿し、演奏中も残るハムやヒスを帯域ごとに抑えます。機材を演奏時の音量にしたまま音を止め、**Learn idle noise (2 s)** で測ります。**Apply profile** を押して、**Input** と **Cleaned** を比較します。**Removed** は削れた成分だけを再生します。演奏音が聞き取れる場合は **Maximum reduction** を下げます。
+
+入力、学習したノイズ、補正後の推定スペクトルを表示します。ノイズの見積もりより十分に強い帯域の減衰は小さくなります。弱い演奏音とノイズが同じ帯域に重なると、演奏音も減衰することがあります。48 kHzでは約43 msの処理遅延が加わるため、録音後の編集・ミックスに向いています。適用したプロファイルと設定は保存されます。入力ゲイン、ノイズの状態、サンプルレートが変わったら再学習します。
+
+休符で信号全体を下げる用途には [Visual Noise Gate](#visual-noise-gate) を使えます。周波数ベースの方式は定常ノイズに向いており、変動が大きいノイズや演奏に重なる強いノイズでは音への影響が増えます。 [AudacityのNoise Reduction解説](https://manual.audacityteam.org/man/noise_reduction.html)
+
+![Visual Noise Cancelの入力、ノイズプロファイル、補正後スペクトル](../images/plugins/visual-noise-cancel.png)

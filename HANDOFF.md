@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Visual Noise Cancel — 2026-12-02
+
+Visual Noise Cancel (Ovn1) learns a stationary noise spectrum from two seconds of idle line input. It uses conservative stereo-linked, frequency-dependent attenuation with an adjustable ceiling. Input, Cleaned and Removed let users check the dry signal, processed signal and difference. The applied profile and control values are saved in VST3 state. A sample-rate change requires relearning. Visual Noise Gate (Ovg1) remains a separate effect for quiet gaps.
+
+Reviewed the OSTF SDK 0.5.0 scope and developer-guide serial DSP example at 706fd8395183b200f1551cae15e13e27e636ff02. Live profile capture and spectral attenuation stay behind Studio's existing VST3 host boundary. No OSTF score or SDK change is needed.
+
+In the Windows x64 Release MSBuild tree, build with cmake --build ../sdk-native --config Release --target OSTFFxVisualNoiseCancel_VST3 ostf_visual_noise_cancel_tests OSTFStudio. Run ctest --test-dir ../sdk-native -C Release -R "^ostf_(visual_noise_(gate|cancel)_tests|studio_flagship_browser)$" --output-on-failure. The effect tests use 44.1, 48 and 96 kHz with deterministic hiss and 60/120 Hz hum. On the 48 kHz fixture, the 120 Hz component fell 9.0 dB during playing and the 60 Hz idle component fell 11.6 dB. The 440 and 1975 Hz test tones stay within 0.2 dB of the delayed input. The tests also check residue addition, zero-depth transparency, bypass and profile state restore. The effect test accepts an absolute PNG path for a synthetic-signal screenshot. The bilingual catalogue and installer-choice checks passed. Hardware listening, CPU benchmarking, macOS, external DAWs and platform installers remain unverified.
+
 ## Visual Noise Gate — 2026-12-02
 
 Visual Noise Gate (Ovg1) is a new mono/stereo VST3 for quiet intervals on line inputs. Learn measures two seconds of the ungated signal. Apply puts the open threshold 6 dB above the estimated floor and turns on the gate. The detector is stereo-linked. A 4 dB hysteresis band, adjustable reduction, hold and release and a four millisecond lookahead preserve attacks and tails above and around the threshold. A gated interval attenuates the whole signal, and the original input passes while open. The VST3 reports its latency and keeps the same buffer delay when bypassed. Meter drawing is independent of audio gain. The original Gate VST3 retains its parameters and state.
