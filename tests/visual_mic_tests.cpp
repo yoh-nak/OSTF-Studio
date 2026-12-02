@@ -70,6 +70,17 @@ int main(int argc, char** argv) {
         }
         if (responseDb(source, rate, 5000.) < 3. || responseDb(source, rate, 85.) > -2.) return 7;
     }
+    choose(*dsp, "source", 3);
+    choose(*dsp, "target", 3);
+    choose(*dsp, "monitor", 2);
+    choose(*dsp, "targetLowCut", 1);
+    const auto cut = measuredGain(*dsp, 63., 48000.);
+    if (cut > -1.) return 13;
+    choose(*dsp, "sourceLowCut", 1);
+    if (std::abs(measuredGain(*dsp, 63., 48000.)) > .001) return 14;
+    choose(*dsp, "targetProximity", 2);
+    if (measuredGain(*dsp, 100., 48000.) < 2.) return 15;
+    choose(*dsp, "sourceLowCut", 0);
     choose(*dsp, "source", 1);
     choose(*dsp, "target", 3);
     choose(*dsp, "monitor", 2);
@@ -77,7 +88,7 @@ int main(int argc, char** argv) {
     dsp->getStateInformation(saved);
     std::unique_ptr<AudioProcessor> reopened(createPluginFilter());
     reopened->setStateInformation(saved.getData(), int(saved.getSize()));
-    if (std::abs(measuredGain(*dsp, 5000., 48000.) - measuredGain(*reopened, 5000., 48000.)) > .01)
+    if (std::abs(measuredGain(*dsp, 100., 48000.) - measuredGain(*reopened, 100., 48000.)) > .01)
         return 8;
 
     std::unique_ptr<AudioProcessorEditor> editor(dsp->createEditorIfNeeded());

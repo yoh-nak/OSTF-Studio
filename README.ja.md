@@ -22,7 +22,9 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 ## 公開アルファ3の画面と操作
 
-図鑑には58機種を掲載しています。開発版にはマイクの周波数特性を比較し、補正するVisual Micもあります。 [Visual Micの操作](docs/plugins/eq-dynamics.md#visual-mic)**ファイル → デモ曲** で次の操作を試せます。
+図鑑には59機種を掲載しています。開発版のVisual Micはマイクの特性を補正・変換します。Visual Pickupはギター／ベースのDIを変換し、ボディIRでアコースティック風に調整できます。 [Visual Mic](docs/plugins/eq-dynamics.md#visual-mic) · [Visual Pickup](docs/plugins/eq-dynamics.md#visual-pickup)
+
+**ファイル → デモ曲** で次の操作を試せます。
 
 | デモ | 試せる操作 |
 | --- | --- |

@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Visual Mic controls and Visual Pickup — 2026-12-02
+
+Visual Mic models the U 87 Ai cardioid low cut and a relative proximity contour independently for input and target. Existing parameter IDs and choice indices are retained. The original manufacturer curves remain linked in the editor. The microphone charts and DSP use bounded EQ approximations. Visual Pickup is a new audio effect class (Ovp1) with separate generic guitar and bass libraries and original pickup illustrations. Acoustic body IR replaces the target voicing with WAV convolution, blend, optional body EQ and compression. The original WAV is carried in VST3 state. The plug-in rejects unsupported or empty IRs and falls back to the corrected DI when the slot is empty.
+
+Reviewed upstream OSTF SDK 0.5.0 at 706fd8395183b200f1551cae15e13e27e636ff02, including the documented serial DSP example and fixture. The SDK's portable render contract renders supported resource-bound graphs from an OSTFP archive. This change affects only live plug-in DSP and opaque VST3 state, so it reuses Studio's VST3 host and JUCE signal processing.
+
+To repeat the Windows checks in the existing VS tree, build with cmake --build ../sdk-native --config Release --target OSTFFxVisualMic_VST3 OSTFFxVisualPickup_VST3 ostf_visual_mic_tests ostf_visual_pickup_tests OSTFStudio. Run ctest --test-dir ../sdk-native -C Release -R "^ostf_(visual_mic_tests|visual_pickup_tests|studio_flagship_browser)$" --output-on-failure. Windows x64 Release built both VST3s and Studio in the persistent MSBuild tree. All three targeted CTests passed. The catalogue and installer-choice Python checks passed. Each Visual effect test also accepts a full PNG path for the guide capture. The captures used a synthetic multitone and were visually checked. Windows package generation, macOS builds, external DAWs and listening with physical microphones, guitars and basses require separate verification.
+
 ## Visual Mic prototype — 2026-12-02
 
 Visual Mic is a mono/stereo VST3 with Shure SM57, SM58, Neumann U 87 Ai cardioid with low cut off, and a unity reference. The source and target charts are original plots of rounded points from the cited manufacturer data. The chassis icons are original illustrations. The editor reports the source EQ, source, flat and converted spectra, and the selected audible stage.

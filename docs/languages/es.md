@@ -26,7 +26,7 @@ Crea una pista de instrumento en tu DAW y carga **OSTF Studio**. En la ventana d
 
 La alfa pública 3 incluye 58 VST3, 17 más que la alfa 2. En Copper Mile puedes escuchar dos tomas de guitarra con la banda y anotar cuál encaja mejor.
 
-[Manual ilustrado (inglés)](../manual/en.md) · [Guía de los 58 plug-ins (inglés)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
+[Manual ilustrado (inglés)](../manual/en.md) · [Guía de los 59 plug-ins (inglés)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
 
 ## Apoya el desarrollo
 

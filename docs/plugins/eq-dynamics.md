@@ -116,10 +116,18 @@
 
 ## Visual Mic
 
-開発版で、録音済みの声やマイクの入力トラックに **Visual Mic** を挿します。録音に使ったマイクと変換先を選びます。各列の上段には入力・変換先の参考特性とフラット補正のEQ、下段には実信号のスペクトルを表示します。3列の下段は同じdBFS目盛りで比較できます。
+**開発版の試作です。** 録音した声やマイク入力に挿し、録音に使ったマイクと目標のマイクを選びます。U 87 Aiのカーディオイドでは **Low cut** を入力と出力で個別に設定できます。**Proximity** は指向性マイクの近接効果を Reference／Near／Close の低域カーブで近似します。入力側の設定は補正EQに、出力側の設定は変換音に反映されます。上段のグラフは適用するEQを、下段は入力・補正後・変換後の実測スペクトルを表示します。
 
-**Audition input** で入力音、**Flatten** で補正後、**Convert** で変換後を聴きます。各段の補正はおおむね8 dBまでです。フラット化したあとも実信号には声や楽器のスペクトルが残ります。
+**Audition input**、**Flatten**、**Convert** で試聴位置を切り替えます。補正は各段およそ8 dBに制限されます。マイクのイラストは独自に描画し、メーカー資料へリンクしています。 [Shure SM57](https://www.shure.com/en-US/docs/guide/SM57) · [Shure SM58](https://www.shure.com/en-US/docs/guide/SM58) · [Neumann U 87 Ai](https://www.neumann.com/en/products/microphones/u-87-ai/)
 
-初期のプロファイルはフラット基準、SM57、SM58、U 87 Ai（カーディオイド・ローカット解除）です。メーカーの代表曲線を1 kHz基準で近似しています。距離・角度・部屋・マイクの個体差を含めた比較には実機測定が必要です。マイクの絵は独自の図で、各プロファイルからメーカーの原図を開けます。 [Shure SM57](https://www.shure.com/en-US/docs/guide/SM57) · [Shure SM58](https://www.shure.com/en-US/docs/guide/SM58) · [Neumann U 87 Ai](https://www.neumann.com/en/products/microphones/u-87-ai/)
+![Visual Micの入力・補正・変換グラフ](../images/plugins/visual-mic.png)
 
-![入力、フラット、変換後の3段を表示したVisual Mic](../images/plugins/visual-mic.png)
+## Visual Pickup
+
+**開発版の試作です。** クリーンなDI録音に挿し、**Electric guitar** または **Electric bass** を選びます。録音に近い入力ピックアップと試したい出力ピックアップを選び、**Audition input**、**Flatten**、**Convert** を比較します。上段は適用するEQ、下段は実測スペクトルです。イラストとカーブはピックアップの種類を表した独自のモデルです。
+
+![Visual Pickupのピックアップ形状と入力・補正・変換グラフ](../images/plugins/visual-pickup.png)
+
+アコースティック風の音にするには、**Acoustic body IR** を有効にし、**Load WAV IR** で利用権限のあるギターやベースのボディIRを読み込みます。0.5秒、1 MiB以内のモノラル／ステレオWAVに対応します。**Convert** を選び、補正後のDIとIR処理音の混合比を調整します。**Body EQ** と **Comp** はIR処理音に個別に適用でき、変化を下段のスペクトルで確認できます。上段は読み込んだIRの周波数応答です。WAVはプラグイン状態に保存され、IRが空の場合は補正後のDIが出力されます。
+
+楽器のボディやピックアップに合うIRを選ぶと比較しやすくなります。IRで加えられるのは主にボディの共鳴で、弦の反応や生楽器の鳴り方は入力の演奏に依存します。Fishmanのガイドでは楽器に合わせたイメージの選択、DIとのブレンド、EQ、コンプを解説しています。 [Aura Spectrumガイド](https://www.fishman.com/wp-content/uploads/2025/06/Aura-Spectrum-User-Guide.pdf)

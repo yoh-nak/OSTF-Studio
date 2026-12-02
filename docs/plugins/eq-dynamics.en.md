@@ -120,6 +120,17 @@ In the development build, place **Visual Mic** on a recorded voice or microphone
 
 Press **Audition input**, **Flatten**, or **Convert** to listen to the corresponding signal. Both processed spectra remain visible while you compare. The correction is bounded to approximately 8 dB per stage. The Flat spectrum retains the shape of the voice or instrument.
 
-The first library has a unity reference, SM57, SM58, and U 87 Ai cardioid with low cut off. The curves approximate published typical responses, normalized at 1 kHz. Room acoustics, placement, proximity effect and microphone variation require physical comparison. The interface draws its own microphone illustrations and links to the original manufacturer charts. [Shure SM57](https://www.shure.com/en-US/docs/guide/SM57) · [Shure SM58](https://www.shure.com/en-US/docs/guide/SM58) · [Neumann U 87 Ai](https://www.neumann.com/en/products/microphones/u-87-ai/)
+The library contains a unity reference, SM57, SM58 and U 87 Ai cardioid. For U 87 Ai, set each side's **Low cut** to match the recorded switch position or target sound. **Proximity** offers Reference, Near and Close bass contours for directional microphones. These are model settings without calibrated distances. The upper graphs show the actual bounded EQ. A source setting changes the correction, while a target setting changes the converted sound. The drawings are original and the chart links open the manufacturer references. [Shure SM57](https://www.shure.com/en-US/docs/guide/SM57) · [Shure SM58](https://www.shure.com/en-US/docs/guide/SM58) · [Neumann U 87 Ai](https://www.neumann.com/en/products/microphones/u-87-ai/)
 
 ![Visual Mic with three simultaneous spectra and a target microphone selected](../images/plugins/visual-mic.png)
+
+
+## Visual Pickup
+
+**Development prototype.** Insert the effect on a clean DI, choose **Electric guitar** or **Electric bass**, then select the pickup that best describes the recorded signal and the target pickup. Start with **Audition input**, then compare **Flatten** and **Convert**. The top graphs show the EQ used in each stage and the lower graphs show the live spectra. The outlines and response curves represent pickup types rather than measurements of commercial models.
+
+![Visual Pickup showing two pickup types and the three analysis stages](../images/plugins/visual-pickup.png)
+
+For acoustic-style shaping, enable **Acoustic body IR** and choose **Load WAV IR**. Use a mono or stereo instrument body WAV up to 0.5 seconds and 1 MiB, with permission to use it. Choose **Convert** and adjust the IR blend. **Body EQ** and **Comp** independently shape the wet signal, and the live converted spectrum follows the result. The top chart in this mode shows the loaded IR before those controls. The VST3 state carries the loaded WAV. With an empty IR slot, the converted tap follows the corrected DI.
+
+The match depends on body style and pickup type. IR processing shapes the recorded signal's resonances and cannot recapture the original instrument's radiation or playing response. Fishman's guide describes instrument-matched imaging, direct-signal blending, EQ and compression. [Aura Spectrum guide](https://www.fishman.com/wp-content/uploads/2025/06/Aura-Spectrum-User-Guide.pdf)

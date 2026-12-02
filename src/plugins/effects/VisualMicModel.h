@@ -30,9 +30,39 @@ inline constexpr std::array<Profile, 4> profiles{{
      Icon::instrument, {-15, -12, -8, -4, -1, -.5, -1, 0, .5, 2, 6, 4, 0, -14}},
     {"Shure SM58", "Dynamic / cardioid / typical", "https://www.shure.com/en-US/docs/guide/SM58",
      Icon::vocal, {-16, -11, -5, 0, 0, 0, -.5, 0, 1, 2, 4, 2, -2, -8}},
-    {"Neumann U 87 Ai", "Cardioid / low cut off / free field", "https://www.neumann.com/en/products/microphones/u-87-ai/",
+    {"Neumann U 87 Ai", "Cardioid / modelled response", "https://www.neumann.com/en/products/microphones/u-87-ai/",
      Icon::condenser, {-8, -2.5, -.5, 0, 0, 0, 0, 0, 0, .5, 0, 2, -2, -10}}
 }};
+
+inline constexpr std::array<Profile, 9> pickups{{
+    {"Flat DI", "Uncoloured reference", "", Icon::reference, {}},
+    {"Bridge single coil", "Guitar / bright bridge", "", Icon::instrument, {-4,-4,-2,-1,0,0,0,0,1,4,2,-6,-12,-18}},
+    {"Neck single coil", "Guitar / warm neck", "", Icon::instrument, {0,0,1,2,2,1,0,0,2,3,-3,-9,-15,-18}},
+    {"Series humbucker", "Guitar / dual coil", "", Icon::vocal, {-3,-2,-1,0,2,2,1,0,3,1,-6,-12,-18,-20}},
+    {"Under-saddle piezo", "Guitar / piezo", "", Icon::condenser, {-6,-4,-2,-1,0,-1,-1,0,3,5,4,1,-3,-6}},
+    {"Split coil", "Bass / split coil", "", Icon::vocal, {-3,2,3,2,1,1,0,0,3,-2,-8,-15,-18,-20}},
+    {"Neck single coil", "Bass / full low end", "", Icon::instrument, {-3,2,3,2,1,1,0,0,2,4,-5,-12,-17,-20}},
+    {"Bridge single coil", "Bass / defined attack", "", Icon::instrument, {-6,-1,0,0,0,0,1,0,4,3,-4,-10,-16,-20}},
+    {"Soapbar humbucker", "Bass / dual coil", "", Icon::vocal, {-3,3,3,2,1,1,1,0,4,0,-6,-12,-16,-20}}
+}};
+
+struct MicSettings {
+    bool lowCut = false;
+    int proximity = 0;
+    bool operator==(const MicSettings&) const = default;
+};
+
+inline Profile microphoneResponse(int index, MicSettings settings) {
+    auto profile = profiles[std::size_t(index)];
+    for (std::size_t i = 0; i < chartHz.size(); ++i) {
+        const auto hz = chartHz[i];
+        if (index == 3 && settings.lowCut)
+            profile.db[i] -= 10. * std::log10(1. + std::pow(100. / hz, 2));
+        if (index != 0)
+            profile.db[i] += 3. * settings.proximity / (1. + std::pow(hz / 200., 2));
+    }
+    return profile;
+}
 
 inline double profileDb(const Profile& profile, double hz) {
     const auto upper = std::upper_bound(chartHz.begin(), chartHz.end(), hz);

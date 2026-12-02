@@ -177,11 +177,13 @@ Single-track bounce renders the instrument, inserts and detector inputs before t
 
 The part score can share the workspace with the editable piano roll. Both use the same part and score edit history. The audio clip editor places timing above detected pitch and writes clip-local semitone changes independently of linked warp markers.
 
-## Visual Mic prototype
+## Visual Mic and Visual Pickup
 
-A mono or stereo insert runs an inverse source EQ followed by a target EQ. Broad biquads fit approximate, 1 kHz-normalized manufacturer curves at device initialization. The source and target filters are bounded to approximately 8 dB per stage. Profile changes crossfade between prepared signal paths. The audition control crossfades among input, flat and converted signals. A matching source and target pass the unchanged sample in Convert mode. Independent stereo channels share coefficients with separate histories.
+A mono or stereo insert runs an inverse source EQ followed by a target EQ. Broad biquads fit the selected profiles at device initialization. The microphone base profiles approximate manufacturer curves normalized at 1 kHz. The source and target filters are bounded to approximately 8 dB per stage. Profile changes crossfade between prepared signal paths. The audition control crossfades among input, flat and converted signals. Matching source and target profiles with equal effective settings pass the original sample in Convert mode. Independent stereo channels share coefficients with separate histories.
 
-Each stage uses the existing nonblocking spectrum window. The editor calculates FFTs, which only display signal data. The APVTS stores two profile IDs and the audition mode as ordinary VST3 state. The pin review used OSTF SDK 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02`; normal plug-in identity and opaque state are the relevant boundary. The measured curves and DSP are local to the plug-in.
+Each stage uses the existing nonblocking spectrum window. The editor calculates FFTs, which only display signal data. Visual Mic preserves its original three parameter IDs and choice indices. The U 87 Ai cardioid profile offers a low-cut approximation, and directional profiles have two optional bass-rise settings for modelling proximity. Each side selects an independently prepared filter. The upper plot shows the active filter; the lower plot shows the measured signal.
+
+Visual Pickup uses independent sets of generic guitar and bass transfer curves. In Acoustic body IR mode, the target uses the corrected DI as the input to JUCE convolution. The blend mixes that corrected DI with the wet body response. Optional family-specific body EQ and compression work on the wet path. The WAV is limited to 0.5 s and 1 MiB, decoded and prepared off the callback, and embedded in ordinary VST3 state. Failed file loads keep the previous IR. The callback uses bounded scratch blocks and only tries the swap lock. Without an IR the converted tap plays the corrected DI. Visual Pickup and Visual Mic use original category drawings. The pin review used OSTF SDK 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02`; normal plug-in identity and opaque state are the relevant boundary. The measured curves and DSP are local to the plug-in.
 
 ## Asterism, Physical Modeling Synth and spatial effects
 
