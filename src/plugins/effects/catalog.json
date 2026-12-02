@@ -32,5 +32,6 @@
   {"type":"SuperKnobberReverb","displayName":"Visual Reverb","name":"SUPER KNOBBER REVERB","code":"Skr1","category":"Reverb"},
   {"type":"VisualMic","name":"OSTF Visual Mic","code":"Ovm1","category":"EQ"},
   {"type":"VisualPickup","name":"OSTF Visual Pickup","code":"Ovp1","category":"EQ"},
+  {"type":"VisualNoiseGate","name":"OSTF Visual Noise Gate","code":"Ovg1","category":"Dynamics"},
   {"type":"UniversalTuner","name":"Universal Tuner","code":"Utn1","category":"Analyzer","installerGroup":"utilities"}
 ]

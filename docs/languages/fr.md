@@ -26,7 +26,7 @@ Créez une piste d’instrument et chargez **OSTF Studio**. Dans la fenêtre du 
 
 L’alpha publique 3 réunit 58 plug-ins VST3, soit 17 de plus que l’alpha 2. Dans Copper Mile, écoutez deux prises de guitare avec le groupe et annotez celle que vous préférez.
 
-[Manuel illustré (anglais)](../manual/en.md) · [Catalogue des 59 plug-ins (anglais)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
+[Manuel illustré (anglais)](../manual/en.md) · [Catalogue des 60 plug-ins (anglais)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
 
 ## Soutenir le développement
 

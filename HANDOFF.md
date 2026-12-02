@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Visual Noise Gate — 2026-12-02
+
+Visual Noise Gate (Ovg1) is a new mono/stereo VST3 for quiet intervals on line inputs. Learn measures two seconds of the ungated signal. Apply puts the open threshold 6 dB above the estimated floor and turns on the gate. The detector is stereo-linked. A 4 dB hysteresis band, adjustable reduction, hold and release and a four millisecond lookahead preserve attacks and tails above and around the threshold. A gated interval attenuates the whole signal, and the original input passes while open. The VST3 reports its latency and keeps the same buffer delay when bypassed. Meter drawing is independent of audio gain. The original Gate VST3 retains its parameters and state.
+
+Reviewed SDK 0.5.0 at 706fd8395183b200f1551cae15e13e27e636ff02. The documented serial gain/delay fixture demonstrates package-bound rendering. The live input detector and automatic threshold remain local to the effect and its opaque VST3 state.
+
+To reproduce on the existing Windows x64 Release tree, build with cmake --build ../sdk-native --config Release --target OSTFFxVisualNoiseGate_VST3 ostf_visual_noise_gate_tests OSTFStudio. Run ctest --test-dir ../sdk-native -C Release -R "^ostf_(visual_noise_gate_tests|studio_flagship_browser)$" --output-on-failure. The effect tests verify dry pass-through after delay, learned threshold, 28 dB idle reduction, left/right onset and hold, bypass, state restore and rejection of unstable measurement at 44.1/48/96 kHz. The exe accepts an absolute PNG path and renders the UI with a synthetic decaying note and electrical hum. Catalogue and installer-choice tests passed. Windows hardware monitoring, Studio latency compensation during recording, macOS, other DAWs and installer generation remain unverified.
+
 ## Visual Mic controls and Visual Pickup — 2026-12-02
 
 Visual Mic models the U 87 Ai cardioid low cut and a relative proximity contour independently for input and target. Existing parameter IDs and choice indices are retained. The original manufacturer curves remain linked in the editor. The microphone charts and DSP use bounded EQ approximations. Visual Pickup is a new audio effect class (Ovp1) with separate generic guitar and bass libraries and original pickup illustrations. Acoustic body IR replaces the target voicing with WAV convolution, blend, optional body EQ and compression. The original WAV is carried in VST3 state. The plug-in rejects unsupported or empty IRs and falls back to the corrected DI when the slot is empty.

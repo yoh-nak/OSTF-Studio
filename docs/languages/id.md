@@ -20,6 +20,6 @@ Buka File → Demo songs → Copper Mile. Klik ikon headphone pada salah satu ta
 
 Alfa publik 3 menyertakan aplikasi mandiri dan 58 plug-in VST3, bertambah 17 dari alfa 2.
 
-[Panduan bergambar (bahasa Inggris)](../manual/en.md) · [Panduan 59 plug-in (bahasa Inggris)](../plugins/en.md)
+[Panduan bergambar (bahasa Inggris)](../manual/en.md) · [Panduan 60 plug-in (bahasa Inggris)](../plugins/en.md)
 
 Studio dapat diunduh gratis. Sumbangan membantu membiayai pengembangan instrumen, pengujian, dan dokumentasi. [Buy Me a Coffee](https://buymeacoffee.com/yohsukenak)

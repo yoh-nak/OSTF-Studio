@@ -185,6 +185,12 @@ Each stage uses the existing nonblocking spectrum window. The editor calculates 
 
 Visual Pickup uses independent sets of generic guitar and bass transfer curves. In Acoustic body IR mode, the target uses the corrected DI as the input to JUCE convolution. The blend mixes that corrected DI with the wet body response. Optional family-specific body EQ and compression work on the wet path. The WAV is limited to 0.5 s and 1 MiB, decoded and prepared off the callback, and embedded in ordinary VST3 state. Failed file loads keep the previous IR. The callback uses bounded scratch blocks and only tries the swap lock. Without an IR the converted tap plays the corrected DI. Visual Pickup and Visual Mic use original category drawings. The pin review used OSTF SDK 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02`; normal plug-in identity and opaque state are the relevant boundary. The measured curves and DSP are local to the plug-in.
 
+## Visual Noise Gate
+
+The mono and stereo VST3 uses one detector for both channels. Learn bins the peak of the detector into 100 consecutive 20 ms windows. A bounded histogram estimates the idle floor and rejects quiet or substantially changing inputs. Apply sets the threshold to the 90th-percentile detector level plus 6 dB and enables the gate. The same detector is used for measurement and gating. A 4 dB gap between the opening and closing thresholds, adjustable hold and release, and a bounded range shape the transition. A four millisecond delay lets opening precede the audible onset. The processor reports the delay to the host and maintains it when bypassed. The meter reads detector and output levels from atomics, independent of processing.
+
+The ordinary VST3 state stores the applied threshold, reduction, hold, release and enable flag. The measurement itself is local to the effect. The OSTF SDK 0.5.0 pin at 706fd8395183b200f1551cae15e13e27e636ff02 provides a resource-bound Portable DSP serial render example. This dynamic live effect uses Studio's JUCE VST3 boundary and does not write score data.
+
 ## Asterism, Physical Modeling Synth and spatial effects
 
 A standalone running in its JUCE build tree looks up stock VST3s in that configuration’s StudioEffects directory. The browser chooses the built class over a matching installed class, including when a prior scan cached its former display name. Other installed instruments remain available.

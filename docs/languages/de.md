@@ -26,7 +26,7 @@ Lege in deiner DAW eine Instrumentenspur an und lade **OSTF Studio**. Öffne im 
 
 Public Alpha 3 enthält 58 VST3-Plug-ins, 17 mehr als Alpha 2. In Copper Mile kannst du zwei Gitarren-Takes im Bandkontext vergleichen und deine Höreindrücke festhalten.
 
-[Bebildertes Handbuch (Englisch)](../manual/en.md) · [Alle 59 Plug-ins (Englisch)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
+[Bebildertes Handbuch (Englisch)](../manual/en.md) · [Alle 60 Plug-ins (Englisch)](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
 
 ## Entwicklung unterstützen
 

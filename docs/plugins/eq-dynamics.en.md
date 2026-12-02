@@ -134,3 +134,12 @@ The library contains a unity reference, SM57, SM58 and U 87 Ai cardioid. For U 8
 For acoustic-style shaping, enable **Acoustic body IR** and choose **Load WAV IR**. Use a mono or stereo instrument body WAV up to 0.5 seconds and 1 MiB, with permission to use it. Choose **Convert** and adjust the IR blend. **Body EQ** and **Comp** independently shape the wet signal, and the live converted spectrum follows the result. The top chart in this mode shows the loaded IR before those controls. The VST3 state carries the loaded WAV. With an empty IR slot, the converted tap follows the corrected DI.
 
 The match depends on body style and pickup type. IR processing shapes the recorded signal's resonances and cannot recapture the original instrument's radiation or playing response. Fishman's guide describes instrument-matched imaging, direct-signal blending, EQ and compression. [Aura Spectrum guide](https://www.fishman.com/wp-content/uploads/2025/06/Aura-Spectrum-User-Guide.pdf)
+
+
+## Visual Noise Gate
+
+**Development prototype.** Insert it on the line-input track for a guitar, bass, keyboard or other device. Keep the instrument volume and interface gain at their playing levels. Stop playing and choose **Learn idle noise (2 s)**. Review the measured noise level, then choose **Apply learned threshold** to enable the gate. If the input changed during measurement or was too low to measure, check the signal and learn again.
+
+The graph shows the input detector and open threshold, with output and gain reduction in the header. Once the gate opens, audio passes at unity gain. Four milliseconds of lookahead help preserve the first attack. The VST3 reports this delay to the host. Lower **Open threshold** if a soft note fails to open the gate. Increase **Hold** or **Release** to retain decays, and reduce **Reduction** for a gentler transition. Electrical noise that overlaps a note remains audible while the gate is open. For monitoring, allow for the four milliseconds of plug-in latency.
+
+![Visual Noise Gate showing input history, learned threshold and gain reduction](../images/plugins/visual-noise-gate.png)
