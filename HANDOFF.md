@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## 2026-12-05 — SDK replacement follow-up
+
+On codex/visual-mic-prototype, compared the existing replacements at 6195801 and the SDK-facing paths at 6abc1b0 against the retained 0.5.0 pin. The updated audit records zero additional equivalent replacements in the inspected paths and seven deferred groups. The separate upstream develop snapshot was reviewed without updating the pin. See [the replacement audit](docs/SDK_REPLACEMENT_AUDIT.md).
+
 ## Track freeze and unfreeze — 2026-12-02
 
 Right-click an Arrangement or Mixer track header for track freeze or use Track → Freeze all tracks and Unfreeze all tracks. The existing cloned offline transport captures each track after its inserts and before channel mixing. The installed buffers replace live instruments and inserts during normal Arrangement playback. Shared instruments freeze as one group. External MIDI and sidechain participants are excluded. Writes to the original score and media are unnecessary because the bounded float cache lasts for the open session.

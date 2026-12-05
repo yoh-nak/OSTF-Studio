@@ -42,3 +42,9 @@ These are seven replacement candidates or explicitly requested comparisons with 
 | Verify a whole project after replacing a fallback WAV | `verify_draft_dsp_fallback_replacement` opens both packages as historic native drafts. The existing comparison accepts released OSTFP 1.4 and 2.0. It checks the bound WAV and the device/graph correspondence. |
 
 The checks cover existing Studio entry points at the revision above. A new SDK export alone is insufficient to reopen a deferred item. Compare its input edition, required evidence, output bytes and failure behavior with the corresponding row first.
+
+## Follow-up at Studio 6abc1b0
+
+The retained pin is SDK 0.5.0 (706fd8395183b200f1551cae15e13e27e636ff02). The prior replacement commit is 6195801. The subsequent changes do not modify the SDK writer, the native package overview, or OstfpPreview. The worker's remaining direct Manifest reads serve its numeric-precision compatibility fallback, Lite wrapper ID and three-way merge. The remaining SHA-256 call identifies a local endpoint/key namespace. The native package overview retains its verified archive for subsequent member reads.
+
+Compared the pinned SDK scope and developer guide against upstream develop at d5562c4a3fd4c31ba954b3d4163e1e45dd46b949. Its new Core MIDI, lyric and phoneme windows and standalone resource migration require an SDK update and separate input-compatibility checks. They do not apply to the pinned worker or the historical arrangement readers in this pass. Within the checked entry points, zero additional replacements meet the existing compatibility requirements. The seven deferred groups above remain.
