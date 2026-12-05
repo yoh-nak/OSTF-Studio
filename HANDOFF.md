@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## 2026-12-05 — Reuse SDK inspection in exchange recovery
+
+The project exchange worker passes the inspected request to inspect_efficient_blob_chunk and retains assemble_efficient_blob for exact coverage and identity. SDK 0.5.0 remains pinned to 706fd8395183b200f1551cae15e13e27e636ff02. Reproduce with the Windows Release ostf_studio_ostfp_tests target and ctest -C Release -R "^ostf_(studio_sdk_exchange|sdk_pin)$". See [the replacement audit](docs/SDK_REPLACEMENT_AUDIT.md#recovery-request-reuse).
+
 ## 2026-12-05 — SDK replacement follow-up
 
 On codex/visual-mic-prototype, compared the existing replacements at 6195801 and the SDK-facing paths at 6abc1b0 against the retained 0.5.0 pin. The updated audit records zero additional equivalent replacements in the inspected paths and seven deferred groups. The separate upstream develop snapshot was reviewed without updating the pin. See [the replacement audit](docs/SDK_REPLACEMENT_AUDIT.md).

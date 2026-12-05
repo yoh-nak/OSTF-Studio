@@ -922,9 +922,8 @@ def project_proposal(folder, original, limits, options):
 def project_exchange(folder, original, packaged, limits, options):
     from uuid import uuid4
     from ostf_sdk import (ArtifactIdentity, ByteSequence, assemble_efficient_blob, inspect_bound_inventory,
-                          inspect_efficient_blob_request, make_full_project_inventory, make_musical_snapshot_inventory,
-                          project_ostfp_musical_snapshot, read_blob_range,
-                          restore_efficient_blob_chunk)
+                          inspect_efficient_blob_chunk, inspect_efficient_blob_request, make_full_project_inventory,
+                          make_musical_snapshot_inventory, project_ostfp_musical_snapshot, read_blob_range)
 
     record_limit, chunk_limit, message_limit = 4 << 20, 1 << 20, 2 << 20
     project = None
@@ -990,7 +989,7 @@ def project_exchange(folder, original, packaged, limits, options):
                     request = inspect_efficient_blob_request(raw, message_limit, chunk_limit)
                     if request.blob != identity or request.message_id in requests:
                         raise ValueError("Mismatched member or duplicate request.")
-                    requests[request.message_id] = raw
+                    requests[request.message_id] = request
                 elif envelope["operation"] == "blobChunk" and isinstance(envelope.get("inReplyTo"), str):
                     key = envelope["inReplyTo"]
                     if key in replies:
@@ -1000,8 +999,8 @@ def project_exchange(folder, original, packaged, limits, options):
                     raise ValueError("Expected a request or a correlated blob reply.")
             if requests.keys() != replies.keys():
                 raise ValueError("Each request requires its matching reply.")
-            chunks = [restore_efficient_blob_chunk(raw, replies[key], message_limit, chunk_limit)
-                      for key, raw in requests.items()]
+            chunks = [inspect_efficient_blob_chunk(replies[key], message_limit, request)
+                      for key, request in requests.items()]
             output = assemble_efficient_blob(identity, chunks, limits.max_archive_bytes, 128)
         else:
             raise ValueError("This operation requires the source project or matching messages.")

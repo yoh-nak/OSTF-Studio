@@ -50,3 +50,11 @@ The retained pin is SDK 0.5.0 (706fd8395183b200f1551cae15e13e27e636ff02). The pr
 Compared the pinned SDK scope and developer guide against upstream develop at d5562c4a3fd4c31ba954b3d4163e1e45dd46b949. Its new Core MIDI, lyric and phoneme windows and standalone resource migration require an SDK update and separate input-compatibility checks. They do not apply to the pinned worker or the historical arrangement readers in this pass. Within the checked entry points, zero additional replacements meet the existing compatibility requirements. The seven deferred groups above remain.
 
 The existing Windows x64 Release build passed all eight selected regressions: SDK pin, OSTFP, overview, open project, Lite, history, proposals, and MIDI entry. Runtime source did not change. macOS was not exercised.
+
+## Recovery request reuse
+
+File → Open → Project exchange → Recover uses the already validated request from inspect_efficient_blob_request to check its matching reply with inspect_efficient_blob_chunk. The pinned SDK 0.5.0 reference documents both calls. At 706fd839, restore_efficient_blob_chunk is exactly the composition of those calls. Studio still requires a correlated reply ID, rejects duplicate messages, and passes the resulting chunks to assemble_efficient_blob. No transfer format, compatibility rule or SDK pin changes. The fixed-package exchange fixture covers shuffled requests and replies, wrong correlations, a damaged chunk, missing ranges and empty assets.
+
+Compared the separate upstream develop revisions d5562c4a and 3c60d6c4. The SDK changes between them are CLAP examples and Portable DSP documentation, with no newly applicable replacement for the seven deferred groups.
+
+Windows x64 Release built both OSTFStudio and ostf_studio_ostfp_tests. The SDK pin and native exchange regressions passed. There were no further equivalent replacements in the rechecked paths. macOS and manual dialog operation were not exercised.
