@@ -1778,3 +1778,7 @@ The pinned arrangement ruler locates on click and pans on horizontal drag. Shift
 ## 2026-12-07 — Multi-format browser and AU first pass
 
 Reviewed official SDK develop at 598dd045b018f08b7c3d799ea4569a4e0e40ca2c, including the independent Tools Instance List and the VST3, CLAP and AU reference design. The current Studio SDK pin remains in place. Studio's existing child-process browser scans VST3 and, in macOS builds, registered AUv2 components. AU restore uses the identifier from JUCE with the existing Production Session format field. The single-file scanner remains the VST3 path. AUv3, CLAP and format-independent Tools catalog/edit integration remain pending. See [the multi-format design](docs/MULTI_PLUGIN_HOST_DESIGN.ja.md).
+
+## 2026-12-07 — AUv3 browser discovery
+
+The macOS scanner subprocess keeps the message loop available while the installed-format scan runs on a worker. JUCE can include AU components that require asynchronous creation. Continue with macOS scanner and editor verification, then offline clone handling. Reviewed OSTF develop 51c94087cf56d08cefcb9330fd27eeca5add45bb. The new independent draft parameter-catalog parser is outside Studio's current 0.5.0 pin. See [the design and status](docs/MULTI_PLUGIN_HOST_DESIGN.ja.md#auv3-discovery-follow-up).

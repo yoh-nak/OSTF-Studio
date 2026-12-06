@@ -340,8 +340,30 @@ public:
             return;
         }
         if ((args.size() == 2 || args.size() == 3) && args[0] == "--scan-vst3") {
-            juce::MessageManager::callAsync([this, token = args[1], target = args[2]] {
-                setApplicationReturnValue(PluginBrowser::runScanWorker(token, target));
+            auto scan = [token = args[1], target = args[2]] {
+                return PluginBrowser::runScanWorker(token, target);
+            };
+#if JUCE_INTERNAL_HAS_AU
+            if (args[2].isEmpty()) {
+                // AUv3 creation completes on the message thread. Keep it dispatching
+                // while the scanner waits in the dedicated scan subprocess.
+                if (!juce::Thread::launch([scan = std::move(scan)] {
+                    const auto result = scan();
+                    juce::MessageManager::callAsync([result] {
+                        if (auto* app = juce::JUCEApplicationBase::getInstance()) {
+                            app->setApplicationReturnValue(result);
+                            app->quit();
+                        }
+                    });
+                })) {
+                    setApplicationReturnValue(1);
+                    quit();
+                }
+                return;
+            }
+#endif
+            juce::MessageManager::callAsync([this, scan = std::move(scan)] {
+                setApplicationReturnValue(scan());
                 quit();
             });
             return;

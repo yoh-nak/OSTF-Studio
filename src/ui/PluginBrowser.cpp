@@ -406,10 +406,10 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
     }
     const bool single = target.isNotEmpty();
     int skipped = 0;
-    auto scan = [&](juce::AudioPluginFormat& format, const juce::File& guard, bool useTarget) {
+    auto scan = [&](juce::AudioPluginFormat& format, const juce::File& guard, bool useTarget, bool allowAsync = false) {
         writeStatus(status, "Finding installed " + format.getName() + " plug-ins...", -1.0);
         juce::PluginDirectoryScanner scanner(library, format, format.getDefaultLocationsToSearch(), true,
-                                             guard);
+                                             guard, allowAsync);
         if (useTarget) scanner.setFilesOrIdentifiersToScan({target});
         int blocked = 0;
         bool more;
@@ -433,7 +433,7 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
 #if JUCE_INTERNAL_HAS_AU
     if (!single) {
         juce::AudioUnitPluginFormat au;
-        if (const auto result = scan(au, directory.getChildFile("au-scan-in-progress.txt"), false)) return result;
+        if (const auto result = scan(au, directory.getChildFile("au-scan-in-progress.txt"), false, !juce::MessageManager::getInstance()->isThisTheMessageThread())) return result;
     }
 #endif
     writeStatus(status, skipped > 0 ? "Scan complete; " + juce::String(skipped) + " skipped or not recognized" : "Plug-in scan complete", 1.0);

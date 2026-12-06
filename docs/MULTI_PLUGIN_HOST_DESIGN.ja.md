@@ -69,3 +69,11 @@ Studioの固定SDKは 0.5.0、リビジョンは 706fd8395183b200f1551cae15e13e2
 Studio registers JUCE Audio Units in Apple builds and scans installed AU components in the existing scanner child process. The single-file scan command remains the VST3 path. The current synchronous scanner covers AUv2 candidates. AUv3 asynchronous discovery and CLAP hosting remain open. AU instrument state is restored by matching its persisted component identifier against the scanned inventory. No OSTF schema or SDK pin was changed.
 
 Reviewed official develop 598dd045b018f08b7c3d799ea4569a4e0e40ca2c, including the format scope, instance-list contract and discovered-identity checks. OSTF Tools Core describes format-independent tool operations and the SDK VST3 ABI remains a legacy transport for existing proposals. The current Studio Tools path has not yet been switched over to the independent catalog and instance-list operations. AAX is outside the requested format set.
+
+## AUv3 discovery follow-up
+
+The macOS scan subprocess runs installed plug-in discovery on a worker thread while its main thread dispatches messages. This permits the JUCE scanner to include Audio Units that require asynchronous instantiation. Manual VST3 bundle scanning keeps its previous dispatch path. AUv3 load, GUI, project recall and offline rendering still require macOS verification. Offline paths which synchronously clone plug-ins need separate review.
+
+Reviewed official develop 51c94087cf56d08cefcb9330fd27eeca5add45bb. Its AUv3 reference exercises discrete parameters through the shared Tools host. The public draft parser parse_draft_tool_parameter_catalog is present there and absent from Studio's 0.5.0 pin. The reference-host result is distinct from Studio support. The Studio Tools transport and SDK pin are unchanged in this pass.
+
+Windows x64 Release built; ostf_sdk_pin, ostf_studio_gm_plugin and ostf_studio_flagship_browser passed. The Apple-only branch was not compiled or exercised.
