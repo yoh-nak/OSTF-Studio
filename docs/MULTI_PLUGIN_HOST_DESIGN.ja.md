@@ -77,3 +77,11 @@ The macOS scan subprocess runs installed plug-in discovery on a worker thread wh
 Reviewed official develop 51c94087cf56d08cefcb9330fd27eeca5add45bb. Its AUv3 reference exercises discrete parameters through the shared Tools host. The public draft parser parse_draft_tool_parameter_catalog is present there and absent from Studio's 0.5.0 pin. The reference-host result is distinct from Studio support. The Studio Tools transport and SDK pin are unchanged in this pass.
 
 Windows x64 Release built; ostf_sdk_pin, ostf_studio_gm_plugin and ostf_studio_flagship_browser passed. The Apple-only branch was not compiled or exercised.
+
+## Audio Unit offline render follow-up
+
+Mix export, bounce and freeze create Audio Unit clones asynchronously on JUCE's message thread. State is captured from the active instance before queuing the clone, and rendering begins once the complete graph is ready. Project switches and relevant edits invalidate pending preparation. The existing VST3 clone path remains synchronous. Live Session cell audition uses a separate clone path.
+
+Reviewed upstream develop 2fd854b9 for the shared Tools AUv3 discrete-parameter results. Those results exercise the SDK reference host. The independent parameter-catalog/edit API and CLAP hosting are still pending in Studio. SDK 0.5.0 remains pinned at 706fd8395183b200f1551cae15e13e27e636ff02. This change is at the JUCE host boundary and does not change OSTF or OSTFP.
+
+Windows x64 Release built and passed SDK pin, pitch/freeze demo, GM plug-in and flagship browser checks. AU load and rendering on macOS were not exercised.

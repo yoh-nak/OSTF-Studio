@@ -1782,3 +1782,7 @@ Reviewed official SDK develop at 598dd045b018f08b7c3d799ea4569a4e0e40ca2c, inclu
 ## 2026-12-07 — AUv3 browser discovery
 
 The macOS scanner subprocess keeps the message loop available while the installed-format scan runs on a worker. JUCE can include AU components that require asynchronous creation. Continue with macOS scanner and editor verification, then offline clone handling. Reviewed OSTF develop 51c94087cf56d08cefcb9330fd27eeca5add45bb. The new independent draft parameter-catalog parser is outside Studio's current 0.5.0 pin. See [the design and status](docs/MULTI_PLUGIN_HOST_DESIGN.ja.md#auv3-discovery-follow-up).
+
+## 2026-12-07 — Audio Unit offline clone preparation
+
+Studio now queues the Audio Unit clones for mix export, bounce and freeze through JUCE asynchronous instantiation, with generation and edit checks before starting the render. Existing VST3 rendering keeps its synchronous preparation. See [the multi-format design](docs/MULTI_PLUGIN_HOST_DESIGN.ja.md#audio-unit-offline-render-follow-up) for SDK review and remaining paths.

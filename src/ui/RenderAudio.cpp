@@ -319,27 +319,40 @@ void MainComponent::renderAudio(std::optional<size_t> track,
   auto report = [this](juce::String message) {
     statusLabel_.setText(message, juce::dontSendNotification);
   };
-  auto clone =
-      [&](juce::AudioPluginInstance &src) -> juce::AudioPluginInstance * {
-    juce::String reason;
-    auto copy = pluginFormats_.createPluginInstance(
-        src.getPluginDescription(), settings.rate, ae::blockSize, reason);
-    if (!copy) {
-      error = src.getName() + "  " + reason;
-      return nullptr;
-    }
+  struct PendingClone {
+    juce::PluginDescription description;
+    juce::MemoryBlock state;
+    std::function<void(juce::AudioPluginInstance*)> install;
+  };
+  auto pending = std::make_shared<std::vector<PendingClone>>();
+  auto renderRoutes = std::make_shared<std::vector<PreviewTransport::TrackSetup>>(trackControls_.size());
+  auto renderInserts = std::make_shared<PreviewTransport::Inserts>();
+  auto& routes = *renderRoutes;
+  auto& inserts = *renderInserts;
+  const auto activate = [](juce::AudioPluginInstance& copy, const juce::MemoryBlock& state) {
+    copy.setNonRealtime(true);
+    if (!state.isEmpty()) copy.setStateInformation(state.getData(), int(state.getSize()));
+  };
+  auto clone = [&](juce::AudioPluginInstance& src, std::function<void(juce::AudioPluginInstance*)> install) {
+    const auto description = src.getPluginDescription();
     juce::MemoryBlock state;
     {
       const juce::ScopedLock lock(src.getCallbackLock());
       src.getStateInformation(state);
     }
-    copy->setNonRealtime(true);
-    if (state.getSize())
-      copy->setStateInformation(state.getData(), int(state.getSize()));
-    return job->plugins.emplace_back(std::move(copy)).get();
+    if (description.pluginFormatName == "AudioUnit") {
+      pending->push_back({description, std::move(state), std::move(install)});
+      return;
+    }
+    juce::String reason;
+    auto copy = pluginFormats_.createPluginInstance(description, settings.rate, ae::blockSize, reason);
+    if (!copy) {
+      error = src.getName() + "  " + reason;
+      return;
+    }
+    activate(*copy, state);
+    install(job->plugins.emplace_back(std::move(copy)).get());
   };
-  std::vector<PreviewTransport::TrackSetup> routes(trackControls_.size());
-  PreviewTransport::Inserts inserts{};
   const auto dest = [&](size_t i) {
     return trackControls_[i]->outputTrack.value_or(i);
   };
@@ -369,11 +382,12 @@ void MainComponent::renderAudio(std::optional<size_t> track,
           error = TRANS("Plug-in unavailable") + "  " + fx.id;
         continue;
       }
-      auto *copy = clone(*fx.effect);
-      inserts[index][i] = copy;
       const int key = project_->trackIds.indexOf(fx.keyTrackId);
-      if (copy && key >= 0)
-        inserts.keyTracks[copy] = dest(size_t(key));
+      const auto detector = key >= 0 ? std::optional(dest(size_t(key))) : std::nullopt;
+      clone(*fx.effect, [renderInserts, index, i, detector](auto* copy) {
+        (*renderInserts)[index][i] = copy;
+        if (detector) renderInserts->keyTracks[copy] = *detector;
+      });
     }
   };
   if (!track && !freeze)
@@ -403,7 +417,7 @@ void MainComponent::renderAudio(std::optional<size_t> track,
     if (renderStrip && !ctl.outputTrack &&
         !ctl.instrumentPower.bypassed->load()) {
       if (ctl.instance && ctl.playableInstrument)
-        route.instrument = clone(*ctl.instance);
+        clone(*ctl.instance, [renderRoutes, i](auto* copy) { (*renderRoutes)[i].instrument = copy; });
       else if ((ctl.pluginPath != juce::File{} || ctl.inactiveInstrument) &&
                (track || mixer_.isAudible(i)))
         error =
@@ -430,134 +444,182 @@ void MainComponent::renderAudio(std::optional<size_t> track,
   job->transport.setOutputMix((track || freeze) ? ostfstudio::MixerRouting{}
                                     : mixer_.routing());
   job->transport.setOutputPairs(0, -1);
-  auto prepared = job->transport.preparePlayback(
-      *project_, routes, inserts, settings.rate, ae::blockSize,
-      (track || freeze) ? 0 : auditionShift_, (track || freeze) ? 1.0 : auditionRate_);
-  if (prepared.failed()) {
-    report(prepared.getErrorMessage());
+  auto start = [this, track, settings, tail, sources = std::move(sources),
+                clips = std::move(clips), freeze, owners = std::move(owners),
+                renderRoutes, renderInserts, report](std::unique_ptr<RenderJob> job) {
+    auto prepared = job->transport.preparePlayback(
+        *project_, *renderRoutes, *renderInserts, settings.rate, ae::blockSize,
+        (track || freeze) ? 0 : auditionShift_, (track || freeze) ? 1.0 : auditionRate_);
+    if (prepared.failed()) {
+      report(prepared.getErrorMessage());
+      return;
+    }
+    job->frames = job->transport.setRenderTail(tail);
+    if (freeze) {
+      constexpr Tick cacheLimit = 256 * 1024 * 1024;
+      Tick bytes = job->frames * 2 * sizeof(float) * owners.size();
+      for (const auto& [index, cache] : frozenTracks_)
+        bytes += Tick(cache->stereo.getNumSamples()) * 2 * sizeof(float);
+      if (bytes > cacheLimit) {
+        report(TRANS("The selected tracks exceed the freeze cache capacity. Freeze fewer tracks at a time."));
+        return;
+      }
+      PreviewTransport::FreezeCapture capture{};
+      for (auto owner : owners) {
+        auto cache = std::make_shared<PreviewTransport::FrozenAudio>();
+        cache->sampleRate = settings.rate;
+        cache->stereo.setSize(2, int(job->frames));
+        cache->stereo.clear();
+        capture[owner] = &cache->stereo;
+        job->frozen.emplace(owner, std::move(cache));
+      }
+      job->transport.setFreezeCapture(capture);
+    } else if (track) {
+      job->trackName =
+          juce::String::fromUTF8(project_->trackLanes[*track].label) +
+          " - Bounce";
+      // Split at score ticks so each embedded 24-bit WAV fits the existing OSTFP
+      // asset limit.
+      if (sources.size()>1) job->trackName = TRANS("Tracks") + " (" + juce::String(int(sources.size())) + ") - Bounce";
+      Tick end = project_->playbackEndTick(), start = 0;
+      if (!clips.empty()) {
+        start = std::min_element(clips.begin(), clips.end(), [](const auto& a,const auto& b){return a.start<b.start;})->start;
+        end = std::min(end,std::max_element(clips.begin(), clips.end(), [](const auto& a,const auto& b){return a.end<b.end;})->end);
+      }
+      const auto toFrame = [&](Tick t){ return Tick(std::llround(project_->clock.secondsAt(t)*settings.rate)); };
+      if (!clips.empty()) {
+        if (start<0 || end<=start || toFrame(end)<=toFrame(start)) { report(TRANS("Empty clip")); return; }
+        job->transport.seekToTick(start);
+        job->position = toFrame(start);
+        job->frames = toFrame(end);
+      }
+      constexpr Tick maxFrames = (16 * 1024 * 1024 - 8192) / 6;
+      Tick frame = job->position, tick = start;
+      while (frame < job->frames) {
+        const bool last = job->frames - frame <= maxFrames;
+        const auto next = last ? end
+                               : Tick(std::floor(project_->clock.tickAt(
+                                     double(frame + maxFrames) / settings.rate)));
+        const auto boundary =
+            last ? job->frames
+                 : Tick(std::llround(project_->clock.secondsAt(next) *
+                                     settings.rate));
+        if (next <= tick || boundary <= frame || boundary - frame > maxFrames) {
+          report(TRANS("Could not split the bounce at a score tick."));
+          return;
+        }
+        job->segments.push_back({tick, next, boundary});
+        tick = next;
+        frame = boundary;
+      }
+      std::set<juce::String> media;
+      Tick bytes = (job->frames - job->position) * 6 + 8192 * job->segments.size();
+      for (const auto &a : project_->audio)
+        if (media.insert(a.mediaKey()).second)
+          bytes += a.embedded.isEmpty() ? a.localFile.getSize()
+                                        : Tick(a.embedded.getSize());
+      if (bytes > 68 * 1024 * 1024 ||
+          project_->audio.size() + job->segments.size() >
+              project_->maxAudioRegions) {
+        report(TRANS("Bounce exceeds this project's audio capacity."));
+        return;
+      }
+    }
+    job->completed = [safe = juce::Component::SafePointer<MainComponent>(this),
+                      generation = projectGeneration_, revision = freezeRevision_, track, freeze,
+                      score = freeze ? project_->sourceScore : juce::MemoryBlock{},
+                      regions = freeze ? project_->audio : std::vector<ostfstudio::ProjectAudio>{}](RenderJob &done) {
+      if (!safe)
+        return;
+      safe->rendering_ = false;
+      // Release the offline buffers after ThreadWithProgressWindow returns
+      // from its completion callback on the message thread.
+      juce::MessageManager::callAsync([safe, finished = &done] {
+        if (safe && !safe->rendering_ && safe->renderJob_.get() == finished)
+          safe->renderJob_.reset();
+      });
+      if (done.result.failed()) {
+        safe->statusLabel_.setText(juce::translate(done.result.getErrorMessage()),
+                                   juce::dontSendNotification);
+        return;
+      }
+      if (freeze) {
+        if (generation != safe->projectGeneration_ || revision != safe->freezeRevision_ ||
+            score != safe->project_->sourceScore || regions != safe->project_->audio) return;
+        for (auto& [index, cache] : done.frozen) {
+          safe->hideFrozenEditors(index);
+          safe->frozenTracks_.emplace(index, std::move(cache));
+        }
+        safe->frozenScore_ = score;
+        safe->frozenRegions_ = regions;
+        safe->statusLabel_.setText(TRANS("Frozen instrument or audio strips") + ": " +
+                                  juce::String(int(done.frozen.size())), juce::dontSendNotification);
+        safe->repaint();
+      } else if (track) {
+        if (generation != safe->projectGeneration_ || !safe->canBounce(*track))
+          return;
+        Bounce bounce{done.trackName, std::move(done.clips)};
+        const auto count = safe->project_->sourceTrackCount();
+        safe->editTracks(ostfstudio::TrackKind::audio, {}, {},
+                         ostfstudio::MixerTrackGroup::pitched, nullptr, 0, {},
+                         &bounce);
+        if (safe->project_->sourceTrackCount() == count + 1) {
+          safe->markSessionEdited();
+          safe->statusLabel_.setText(
+              TRANS("Bounce created. Unmute the new track to hear it."),
+              juce::dontSendNotification);
+        }
+      } else
+        safe->statusLabel_.setText(TRANS("Exported audio") + "  " +
+                                       done.file.getFullPathName(),
+                                   juce::dontSendNotification);
+    };
+    rendering_ = true;
+    renderJob_ = std::move(job);
+    renderJob_->launchThread();
+  };
+  if (pending->empty()) {
+    start(std::move(job));
     return;
   }
-  job->frames = job->transport.setRenderTail(tail);
-  if (freeze) {
-    constexpr Tick cacheLimit = 256 * 1024 * 1024;
-    Tick bytes = job->frames * 2 * sizeof(float) * owners.size();
-    for (const auto& [index, cache] : frozenTracks_)
-      bytes += Tick(cache->stereo.getNumSamples()) * 2 * sizeof(float);
-    if (bytes > cacheLimit) {
-      report(TRANS("The selected tracks exceed the freeze cache capacity. Freeze fewer tracks at a time."));
-      return;
-    }
-    PreviewTransport::FreezeCapture capture{};
-    for (auto owner : owners) {
-      auto cache = std::make_shared<PreviewTransport::FrozenAudio>();
-      cache->sampleRate = settings.rate;
-      cache->stereo.setSize(2, int(job->frames));
-      cache->stereo.clear();
-      capture[owner] = &cache->stereo;
-      job->frozen.emplace(owner, std::move(cache));
-    }
-    job->transport.setFreezeCapture(capture);
-  } else if (track) {
-    job->trackName =
-        juce::String::fromUTF8(project_->trackLanes[*track].label) +
-        " - Bounce";
-    // Split at score ticks so each embedded 24-bit WAV fits the existing OSTFP
-    // asset limit.
-    if (sources.size()>1) job->trackName = TRANS("Tracks") + " (" + juce::String(int(sources.size())) + ") - Bounce";
-    Tick end = project_->playbackEndTick(), start = 0;
-    if (!clips.empty()) {
-      start = std::min_element(clips.begin(), clips.end(), [](const auto& a,const auto& b){return a.start<b.start;})->start;
-      end = std::min(end,std::max_element(clips.begin(), clips.end(), [](const auto& a,const auto& b){return a.end<b.end;})->end);
-    }
-    const auto toFrame = [&](Tick t){ return Tick(std::llround(project_->clock.secondsAt(t)*settings.rate)); };
-    if (!clips.empty()) {
-      if (start<0 || end<=start || toFrame(end)<=toFrame(start)) { report(TRANS("Empty clip")); return; }
-      job->transport.seekToTick(start);
-      job->position = toFrame(start);
-      job->frames = toFrame(end);
-    }
-    constexpr Tick maxFrames = (16 * 1024 * 1024 - 8192) / 6;
-    Tick frame = job->position, tick = start;
-    while (frame < job->frames) {
-      const bool last = job->frames - frame <= maxFrames;
-      const auto next = last ? end
-                             : Tick(std::floor(project_->clock.tickAt(
-                                   double(frame + maxFrames) / settings.rate)));
-      const auto boundary =
-          last ? job->frames
-               : Tick(std::llround(project_->clock.secondsAt(next) *
-                                   settings.rate));
-      if (next <= tick || boundary <= frame || boundary - frame > maxFrames) {
-        report(TRANS("Could not split the bounce at a score tick."));
-        return;
-      }
-      job->segments.push_back({tick, next, boundary});
-      tick = next;
-      frame = boundary;
-    }
-    std::set<juce::String> media;
-    Tick bytes = (job->frames - job->position) * 6 + 8192 * job->segments.size();
-    for (const auto &a : project_->audio)
-      if (media.insert(a.mediaKey()).second)
-        bytes += a.embedded.isEmpty() ? a.localFile.getSize()
-                                      : Tick(a.embedded.getSize());
-    if (bytes > 68 * 1024 * 1024 ||
-        project_->audio.size() + job->segments.size() >
-            project_->maxAudioRegions) {
-      report(TRANS("Bounce exceeds this project's audio capacity."));
-      return;
-    }
-  }
-  job->completed = [safe = juce::Component::SafePointer<MainComponent>(this),
-                    generation = projectGeneration_, revision = freezeRevision_, track, freeze,
-                    score = freeze ? project_->sourceScore : juce::MemoryBlock{},
-                    regions = freeze ? project_->audio : std::vector<ostfstudio::ProjectAudio>{}](RenderJob &done) {
-    if (!safe)
-      return;
-    safe->rendering_ = false;
-    // Release the offline buffers after ThreadWithProgressWindow returns
-    // from its completion callback on the message thread.
-    juce::MessageManager::callAsync([safe, finished = &done] {
-      if (safe && !safe->rendering_ && safe->renderJob_.get() == finished)
-        safe->renderJob_.reset();
-    });
-    if (done.result.failed()) {
-      safe->statusLabel_.setText(juce::translate(done.result.getErrorMessage()),
-                                 juce::dontSendNotification);
-      return;
-    }
-    if (freeze) {
-      if (generation != safe->projectGeneration_ || revision != safe->freezeRevision_ ||
-          score != safe->project_->sourceScore || regions != safe->project_->audio) return;
-      for (auto& [index, cache] : done.frozen) {
-        safe->hideFrozenEditors(index);
-        safe->frozenTracks_.emplace(index, std::move(cache));
-      }
-      safe->frozenScore_ = score;
-      safe->frozenRegions_ = regions;
-      safe->statusLabel_.setText(TRANS("Frozen instrument or audio strips") + ": " +
-                                juce::String(int(done.frozen.size())), juce::dontSendNotification);
-      safe->repaint();
-    } else if (track) {
-      if (generation != safe->projectGeneration_ || !safe->canBounce(*track))
-        return;
-      Bounce bounce{done.trackName, std::move(done.clips)};
-      const auto count = safe->project_->sourceTrackCount();
-      safe->editTracks(ostfstudio::TrackKind::audio, {}, {},
-                       ostfstudio::MixerTrackGroup::pitched, nullptr, 0, {},
-                       &bounce);
-      if (safe->project_->sourceTrackCount() == count + 1) {
-        safe->markSessionEdited();
-        safe->statusLabel_.setText(
-            TRANS("Bounce created. Unmute the new track to hear it."),
-            juce::dontSendNotification);
-      }
-    } else
-      safe->statusLabel_.setText(TRANS("Exported audio") + "  " +
-                                     done.file.getFullPathName(),
-                                 juce::dontSendNotification);
-  };
+
   rendering_ = true;
-  renderJob_ = std::move(job);
-  renderJob_->launchThread();
+  report(TRANS("Loading plug-ins for offline rendering..."));
+  // JUCE delivers Audio Unit creation callbacks on the message thread.
+  // Keep routing and state snapshots alive until the entire graph is ready.
+  auto queue = std::make_shared<std::function<void(size_t, std::unique_ptr<RenderJob>)>>();
+  const std::weak_ptr weakQueue = queue;
+  *queue = [safe = juce::Component::SafePointer<MainComponent>(this), pending, weakQueue,
+            generation = projectGeneration_, revision = freezeRevision_, freeze, activate,
+            start = std::move(start)](size_t index, std::unique_ptr<RenderJob> render) mutable {
+    if (!safe) return;
+    if (generation != safe->projectGeneration_ || revision != safe->freezeRevision_ ||
+        safe->recordTrack_ || (freeze && safe->transportActive_) || !safe->canEditTracks()) {
+      safe->rendering_ = false;
+      safe->statusLabel_.setText(TRANS("The session changed. Start the audio render again."), juce::dontSendNotification);
+      return;
+    }
+    if (index == pending->size()) {
+      safe->rendering_ = false;
+      start(std::move(render));
+      return;
+    }
+    auto next = weakQueue.lock();
+    auto holder = std::make_shared<std::unique_ptr<RenderJob>>(std::move(render));
+    const auto& request = (*pending)[index];
+    safe->pluginFormats_.createPluginInstanceAsync(request.description, (*holder)->settings.rate, ae::blockSize,
+        [safe, pending, next, holder, index, activate](auto instance, const juce::String& reason) mutable {
+          if (!safe) return;
+          auto& request = (*pending)[index];
+          if (!instance) {
+            safe->rendering_ = false;
+            safe->statusLabel_.setText(request.description.name + "  " + reason, juce::dontSendNotification);
+            return;
+          }
+          activate(*instance, request.state);
+          request.install((*holder)->plugins.emplace_back(std::move(instance)).get());
+          (*next)(index + 1, std::move(*holder));
+        });
+  };
+  (*queue)(0, std::move(job));
 }
