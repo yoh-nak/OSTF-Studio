@@ -373,7 +373,7 @@ void PluginBrowser::finishScan(const juce::String& message) {
     stopTimer();
     scanProcess_.reset();
     scanStatus_.deleteFile();
-    scanButton_.setButtonText(TRANS("Scan VST3"));
+    scanButton_.setButtonText(TRANS("Scan plug-ins"));
     scanOneButton_.setEnabled(true);
     scanTarget_.clear();
     progress_.setVisible(false);
@@ -394,40 +394,49 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
     const auto cache = directory.getChildFile("vst3-cache.xml");
     juce::KnownPluginList library;
     if (const auto xml = juce::XmlDocument::parse(cache)) library.recreateFromXml(*xml);
-    juce::VST3PluginFormat format;
-    writeStatus(status, "Finding installed VST3 plug-ins...", -1.0);
-    const auto guard = directory.getChildFile("vst3-scan-in-progress.txt");
+    juce::VST3PluginFormat vst3;
+    const auto vstGuard = directory.getChildFile("vst3-scan-in-progress.txt");
     if (target.isNotEmpty()) {
         const juce::File plugin(target);
         if (!plugin.exists() || !plugin.hasFileExtension("vst3")) return 3;
         library.removeFromBlacklist(target);
-        auto previous = juce::StringArray::fromLines(guard.loadFileAsString());
+        auto previous = juce::StringArray::fromLines(vstGuard.loadFileAsString());
         previous.removeString(target);
-        if (!guard.replaceWithText(previous.joinIntoString("\n"))) return 1;
+        if (!vstGuard.replaceWithText(previous.joinIntoString("\n"))) return 1;
     }
     const bool single = target.isNotEmpty();
-    juce::PluginDirectoryScanner scanner(library, format, format.getDefaultLocationsToSearch(), true,
-                                         guard);
-    if (single) scanner.setFilesOrIdentifiersToScan({target});
-    int blocked = 0;
-    bool more;
-    do {
-        const auto next = scanner.getNextPluginFileThatWillBeScanned();
-        if (library.getBlacklistedFiles().contains(next)) {
-            ++blocked;
-            more = scanner.skipNextFile();
-            continue;
-        }
-        if (next.isNotEmpty()) writeStatus(status, "Scanning: " + juce::File(next).getFileName(), scanner.getProgress());
-        juce::String scanned;
-        more = scanner.scanNextFile(!single, scanned);
-        if (const auto xml = library.createXml(); xml && !writeXml(cache, *xml)) return 1;
-    } while (more);
-    if (single && (library.getBlacklistedFiles().contains(target) || !scanner.getFailedFiles().isEmpty())) return 3;
-    const auto missing = blocked + scanner.getFailedFiles().size();
-    writeStatus(status, missing > 0 ? "Scan complete; " + juce::String(missing) + " skipped or not recognized"
-                                    : single ? "Scan complete: " + juce::File(target).getFileName()
-                                             : "VST3 scan complete", 1.0);
+    int skipped = 0;
+    auto scan = [&](juce::AudioPluginFormat& format, const juce::File& guard, bool useTarget) {
+        writeStatus(status, "Finding installed " + format.getName() + " plug-ins...", -1.0);
+        juce::PluginDirectoryScanner scanner(library, format, format.getDefaultLocationsToSearch(), true,
+                                             guard);
+        if (useTarget) scanner.setFilesOrIdentifiersToScan({target});
+        int blocked = 0;
+        bool more;
+        do {
+            const auto next = scanner.getNextPluginFileThatWillBeScanned();
+            if (library.getBlacklistedFiles().contains(next)) {
+                ++blocked;
+                more = scanner.skipNextFile();
+                continue;
+            }
+            if (next.isNotEmpty()) writeStatus(status, "Scanning: " + format.getNameOfPluginFromIdentifier(next), scanner.getProgress());
+            juce::String scanned;
+            more = scanner.scanNextFile(!useTarget, scanned);
+            if (const auto xml = library.createXml(); xml && !writeXml(cache, *xml)) return 1;
+        } while (more);
+        skipped += blocked + scanner.getFailedFiles().size();
+        if (useTarget && (library.getBlacklistedFiles().contains(target) || !scanner.getFailedFiles().isEmpty())) return 3;
+        return 0;
+    };
+    if (const auto result = scan(vst3, vstGuard, single)) return result;
+#if JUCE_INTERNAL_HAS_AU
+    if (!single) {
+        juce::AudioUnitPluginFormat au;
+        if (const auto result = scan(au, directory.getChildFile("au-scan-in-progress.txt"), false)) return result;
+    }
+#endif
+    writeStatus(status, skipped > 0 ? "Scan complete; " + juce::String(skipped) + " skipped or not recognized" : "Plug-in scan complete", 1.0);
     return 0;
 }
 
@@ -464,7 +473,7 @@ void PluginBrowser::refreshTree() {
             || std::any_of(words.begin(),words.end(),[&](const auto& word){return !text.containsIgnoreCase(word);}))
             types.remove(i);
     }
-    auto next = std::make_unique<Item>("VST3");
+    auto next = std::make_unique<Item>("Plug-ins");
     juce::StringArray manufacturers;
     for (const auto& plugin : types)
         manufacturers.addIfNotAlreadyThere(displayManufacturer(plugin));
@@ -476,7 +485,7 @@ void PluginBrowser::refreshTree() {
             if (displayManufacturer(plugin) == maker) matches.push_back(plugin);
         std::sort(matches.begin(), matches.end(), [](const auto& a, const auto& b) { return a.name.compareNatural(b.name) < 0; });
         for (const auto& plugin : matches) {
-            auto item = std::make_unique<Item>(plugin.name, plugin.createIdentifierString(), browserCategory(plugin));
+            auto item = std::make_unique<Item>(plugin.pluginFormatName == "AudioUnit" ? plugin.name + " [AU]" : plugin.name, plugin.createIdentifierString(), browserCategory(plugin));
             if (plugin.pluginFormatName == "VST3")
                 item->openMenu = [this, plugin] { if (onToolMenu) onToolMenu(plugin); };
             group->addSubItem(item.release());
@@ -486,6 +495,6 @@ void PluginBrowser::refreshTree() {
     tree_.setRootItem(next.get());
     root_ = std::move(next);
     if (!scanProcess_)
-        status_.setText(types.isEmpty() ? TRANS("No VST3 in this view") : juce::String(types.size()) + TRANS(" VST3 / drag to a track"),
+        status_.setText(types.isEmpty() ? TRANS("No plug-ins in this view") : juce::String(types.size()) + TRANS(" plug-ins / drag to a track"),
                         juce::dontSendNotification);
 }

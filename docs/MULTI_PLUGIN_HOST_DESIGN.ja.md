@@ -63,3 +63,9 @@ Studioの固定SDKは 0.5.0、リビジョンは 706fd8395183b200f1551cae15e13e2
 | 実機・配布 | Windows x64とmacOS arm64で、ビルド、テスト、実機再生、パッケージ、署名を個別記録。該当する形式でロードとGUIを実機確認 |
 
 今回は実装前レビューです。各形式の追加実装、ビルド、実機検証はこの調査では行っていません。
+
+## 2026-12-07 implementation status
+
+Studio registers JUCE Audio Units in Apple builds and scans installed AU components in the existing scanner child process. The single-file scan command remains the VST3 path. The current synchronous scanner covers AUv2 candidates. AUv3 asynchronous discovery and CLAP hosting remain open. AU instrument state is restored by matching its persisted component identifier against the scanned inventory. No OSTF schema or SDK pin was changed.
+
+Reviewed official develop 598dd045b018f08b7c3d799ea4569a4e0e40ca2c, including the format scope, instance-list contract and discovered-identity checks. OSTF Tools Core describes format-independent tool operations and the SDK VST3 ABI remains a legacy transport for existing proposals. The current Studio Tools path has not yet been switched over to the independent catalog and instance-list operations. AAX is outside the requested format set.

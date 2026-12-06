@@ -45,7 +45,7 @@ private:
     double progressUpdatedAt_ = 0.0;
     juce::String lastScanMessage_, lastSkipped_;
     int skipped_ = 0;
-    juce::TextButton scanButton_ {TRANS("Scan VST3")};
+    juce::TextButton scanButton_ {TRANS("Scan plug-ins")};
     juce::TextButton scanOneButton_ {TRANS("Scan one...")};
     std::array<juce::TextButton,4> typeButtons_;
     juce::ComboBox manufacturer_;

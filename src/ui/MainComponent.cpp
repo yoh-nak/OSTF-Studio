@@ -204,9 +204,15 @@ juce::String vocalDepthKind(const juce::String& lane) {
 
 juce::var instrumentReference(const juce::PluginDescription& description) {
     auto ref = std::make_unique<juce::DynamicObject>();
-    ref->setProperty("format", "vst3");
-    ref->setProperty("pluginId", juce::String::toHexString(description.uniqueId));
-    ref->setProperty("namespace", "org.juce.vst3.uid");
+    if (description.pluginFormatName == "AudioUnit") {
+        ref->setProperty("format", "au");
+        ref->setProperty("pluginId", description.fileOrIdentifier);
+        ref->setProperty("namespace", "org.juce.au.identifier");
+    } else {
+        ref->setProperty("format", "vst3");
+        ref->setProperty("pluginId", juce::String::toHexString(description.uniqueId));
+        ref->setProperty("namespace", "org.juce.vst3.uid");
+    }
     ref->setProperty("name", description.name);
     if (description.manufacturerName.isNotEmpty()) ref->setProperty("vendor", description.manufacturerName);
     return juce::var(ref.release());
@@ -1353,6 +1359,9 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     addChildComponent(verticalScroll_);
     setupOutputTracks();
     pluginFormats_.addFormat(std::make_unique<juce::VST3PluginFormat>());
+#if JUCE_INTERNAL_HAS_AU
+    pluginFormats_.addFormat(std::make_unique<juce::AudioUnitPluginFormat>());
+#endif
     trackPicker_.setTitle(TRANS("Arrangement track"));
     trackPicker_.setTextWhenNothingSelected(TRANS("Select track"));
     trackPicker_.onChange = [this] {
@@ -3032,6 +3041,10 @@ void MainComponent::restoreLocalInstrument(std::size_t index, const juce::Array<
         if (migratingPad)
             return description.name == "Asterism" && description.manufacturerName == "OSTF Studio"
                 && description.pluginFormatName == "VST3" && description.isInstrument;
+        if (track.instrumentAssignment["format"] == "au")
+            return description.isInstrument && description.pluginFormatName == "AudioUnit"
+                && track.instrumentAssignment["namespace"] == "org.juce.au.identifier"
+                && track.instrumentAssignment["pluginId"].toString() == description.fileOrIdentifier;
         return matchesVst3Instrument(track.instrumentAssignment, description);
     });
     if (!match) track.plugin.setButtonText(track.instrumentAssignment["name"].toString() + TRANS(" (missing)"));
@@ -6194,7 +6207,7 @@ void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescrip
         self->refreshTrackActions();
         if (!instance) {
             target.plugin.setButtonText(target.instance ? target.instance->getName() : TRANS("Instrument"));
-            self->statusLabel_.setText(TRANS("VST3 load failed: ") + error, juce::dontSendNotification);
+            self->statusLabel_.setText(TRANS("Plug-in load failed: ") + error, juce::dontSendNotification);
             return;
         }
         self->stopTransport();
@@ -6208,7 +6221,7 @@ void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescrip
         if (!state.isEmpty()) instance->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
         if (self->project_) self->connectScaleEditor(*instance);
         target.playableInstrument = PreviewTransport::supportsInstrument(*instance);
-        target.pluginPath = juce::File(description.fileOrIdentifier);
+        target.pluginPath = juce::File::isAbsolutePath(description.fileOrIdentifier) ? juce::File(description.fileOrIdentifier) : juce::File{};
         target.instance = std::move(instance);
         target.inactiveInstrument.reset();
         target.inactiveInstrumentState.reset();
@@ -6671,11 +6684,11 @@ void MainComponent::showEffects(bool output, std::size_t index) {
             juce::PopupMenu menu;
             juce::Array<juce::PluginDescription> effects;
             for (const auto& description : self->ensurePluginBrowser().types()) {
-                if (description.isInstrument || description.pluginFormatName != "VST3") continue;
+                if (description.isInstrument || advertisesTrackTool(description)) continue;
                 effects.add(description);
                 menu.addItem(effects.size(), description.manufacturerName + " / " + description.name);
             }
-            if (effects.isEmpty()) menu.addItem(1, TRANS("Scan VST3 effects in the Plug-in Browser"), false);
+            if (effects.isEmpty()) menu.addItem(1, TRANS("Scan effects in the Plug-in Browser"), false);
             menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&target),
                 [current, output, index, effects = std::move(effects)](int choice) {
                     if (auto* owner = current(); owner && choice > 0 && choice <= effects.size())
