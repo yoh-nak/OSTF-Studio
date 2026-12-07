@@ -14,7 +14,7 @@ Open a tool from the wrench for its scope.
 
 Select **New Project Generator** in the OSTF Tools browser, then drag it onto the arrangement or Global Tools. Enable the optional component in the installer to make it available.
 
-Choose from 80 offline forms across 16 genres. Pop includes short and long intros and a chorus-first form. Jazz, blues and house offer their own section patterns. Choose **Create template** to open the arrangement immediately after confirming replacement of any displayed project. Use **Preview form** to review and adjust the sections and tracks before opening. The generator stays open over the template. With Studio AI connected, choose **Generate chords only** or **Generate entire song**, review the result and apply it. Tracks carry General MIDI program changes and can be routed to any compatible instrument.
+Choose the destination when creating the template. You can finish after opening it, edit a chord progression by section and bar, or continue to full-song generation. Chords can be drafted locally and optionally proposed by connected Studio AI. Tracks carry numeric MIDI program changes without an instrument assignment.
 
 [![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 

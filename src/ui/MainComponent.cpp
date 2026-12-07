@@ -4814,18 +4814,12 @@ void MainComponent::revealRow(juce::Rectangle<int> row) {
     verticalScroll_.setCurrentRangeStart(verticalScroll_.getCurrentRangeStart() + delta, juce::sendNotificationSync);
 }
 
-static juce::String midiProgramLabel(int program, bool drums) {
-    const auto name = drums ? (program == 0 ? TRANS("Standard Kit") : juce::String{})
-                            : juce::String(juce::MidiMessage::getGMInstrumentName(program));
-    const auto number = juce::String(program).paddedLeft('0', 3);
-    return name.isEmpty() ? number : number + "  " + name;
-}
-
 void MainComponent::showPatch(std::size_t track, juce::int64 tick) {
     if (!project_ || recordTrack_ || track >= project_->sourceTrackCount()) return;
     tick = std::clamp<juce::int64>(tick, 0, project_->playbackEndTick() - 1);
     auto dialog = std::make_unique<juce::AlertWindow>(tick == 0 ? TRANS("Initial MIDI patch") : TRANS("MIDI patch at cursor"),
-                                                      juce::String::fromUTF8(project_->trackLanes[track].label),
+                                                      juce::String::fromUTF8(project_->trackLanes[track].label) + " / Ch " + juce::String(trackControls_[track]->midiChannel)
+                                                          + "\n" + TRANS("Enter 0-127. Leave a field blank to send no message."),
                                                       juce::MessageBoxIconType::NoIcon, this);
     const int channel = trackControls_[track]->midiChannel;
     const bool shared = trackControls_[track]->outputTrack.has_value() || hasSharedParts(track);
@@ -4837,24 +4831,33 @@ void MainComponent::showPatch(std::size_t track, juce::int64 tick) {
                   : k.type == "controlChange" && k.number == 32 ? 1 : -1;
         if (field >= 0) for (const auto& p : curve.points) if (p.tick == tick) current[field] = juce::roundToInt(p.value * 127);
     }
-    juce::StringArray choices{TRANS("No change")};
-    for (int i = 0; i < 128; ++i) choices.add(juce::String(i));
-    juce::StringArray programs{TRANS("No change")};
-    const bool drums = channel == 10 || project_->trackKinds[track] == ostfstudio::TrackKind::drum;
-    for (int i = 0; i < 128; ++i) programs.add(midiProgramLabel(i, drums));
-    const std::array<juce::String,3> names{"Bank MSB (CC 0)", "Bank LSB (CC 32)", juce::translate(juce::String::fromUTF8("MIDI program (0\xe2\x80\x93" "127)"))};
+    const std::array<juce::String,3> names{"Bank MSB (CC 0)", "Bank LSB (CC 32)", TRANS("Program number")};
     for (int i : {2, 0, 1}) {
-        dialog->addComboBox(names[i], i == 2 ? programs : choices, names[i]);
-        dialog->getComboBoxComponent(names[i])->setSelectedItemIndex(current[i] + 1);
+        dialog->addTextEditor(names[i], current[i] < 0 ? juce::String{} : juce::String(current[i]), names[i]);
+        auto* editor = dialog->getTextEditor(names[i]);
+        editor->setInputRestrictions(3, "0123456789");
+        editor->setTextToShowWhenEmpty(TRANS("No change"), juce::Colour(0xff94a9ad));
+        editor->setSelectAllWhenFocused(true);
     }
-    dialog->addButton(TRANS("Apply"), 1);
+    dialog->addButton(TRANS("Apply"), 1, juce::KeyPress(juce::KeyPress::returnKey));
+    auto* applyButton = dialog->getButton(TRANS("Apply"));
+    for (const auto& name : names)
+        dialog->getTextEditor(name)->onTextChange = [w = dialog.get(), names, applyButton] {
+            applyButton->setEnabled(std::none_of(names.begin(), names.end(), [w](const auto& key) {
+                return w->getTextEditorContents(key).getIntValue() > 127;
+            }));
+        };
     dialog->addButton(TRANS("Cancel"), 0);
     auto* w = dialog.release();
     w->enterModalState(true, juce::ModalCallbackFunction::create(
         [safe = juce::Component::SafePointer<MainComponent>(this), w, names, current, track, tick, channel, shared, generation = projectGeneration_](int choice) {
             if (!safe || choice != 1 || safe->recordTrack_ || safe->projectGeneration_ != generation) return;
             std::array<int,3> values;
-            for (int i = 0; i < 3; ++i) values[i] = w->getComboBoxComponent(names[i])->getSelectedItemIndex() - 1;
+            for (int i = 0; i < 3; ++i) {
+                const auto text = w->getTextEditorContents(names[i]);
+                values[i] = text.isEmpty() ? -1 : text.getIntValue();
+                if (values[i] > 127) return;
+            }
             if (values == current) return;
             const bool playing = safe->transportActive_;
             if (playing) safe->stopTransport();
@@ -4864,6 +4867,7 @@ void MainComponent::showPatch(std::size_t track, juce::int64 tick) {
             else safe->statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification);
             safe->finishNoteEdit(playing);
         }), true);
+    w->getTextEditor(names[2])->grabKeyboardFocus();
 }
 
 static constexpr juce::uint32 palette[]{0xff65b8ce,0xffbb86c1,0xff70ba9a,0xff9299d5,0xffd79a74,0xff78a9d5,0xffbdac69,0xffcd8799};
@@ -5825,15 +5829,6 @@ void MainComponent::showTrackPluginMenu(std::size_t index) {
         if (existing.getNumItems()) menu.addSubMenu(TRANS("Use an existing track") + " / Ch " + juce::String(nextChannel), existing, nextChannel != 0);
         menu.addSeparator();
     }
-    if (index < project_->sourceTrackCount() && project_->trackKinds[index] != ostfstudio::TrackKind::audio) {
-        auto caption = TRANS("Initial MIDI patch...");
-        const bool drums = control.midiChannel == 10 || project_->trackKinds[index] == ostfstudio::TrackKind::drum;
-        const bool shared = control.outputTrack.has_value() || hasSharedParts(index);
-        for (const auto& change : project_->programChanges[index])
-            if (change.tick == 0 && (shared || !change.channel || *change.channel == control.midiChannel))
-                caption = TRANS("Initial MIDI program") + "  /  " + midiProgramLabel(change.program, drums) + "...";
-        menu.addItem(9, caption, !recordTrack_);
-    }
     menu.addItem(12, TRANS("Review unused MIDI parts..."), canEditTracks() && !recordTrack_);
     juce::PopupMenu channels;
     for (int channel = 1; channel <= 16; ++channel)
@@ -5871,6 +5866,8 @@ void MainComponent::showTrackPluginMenu(std::size_t index) {
     if (index < project_->sourceTrackCount() && project_->trackKinds[index] != ostfstudio::TrackKind::audio)
         menu.addSubMenu(stored == midiOutputs_.end() ? juce::String("MIDI OUT") : "MIDI OUT / " + stored->second.name, hardware);
     menu.addSubMenu(TRANS("Instrument destination and channel"), outputs, !hasSharedParts(index) && !control.loading);
+    menu.addItem(9, TRANS("Initial MIDI patch..."), index < project_->sourceTrackCount()
+                 && project_->trackKinds[index] != ostfstudio::TrackKind::audio && !recordTrack_);
     menu.addSeparator();
     menu.addItem(8, TRANS("Link WAV on this track..."), !control.loading && index < project_->sourceTrackCount());
     menu.addItem(1, TRANS("Choose plug-in file..."), !control.loading);

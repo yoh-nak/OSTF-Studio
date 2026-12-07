@@ -652,15 +652,13 @@ In the development build, arm a MIDI track, play, then use **Capture MIDI** in t
 
 Install the optional **New Project Generator** component. Open **Plug-ins → OSTF Tools** and drag **New Project Generator** onto the arrangement or **Global Tools**, or double-click it to open a Global Tools slot.
 
-1. Choose a **Genre**, **Mood** and **Song form**. Each genre offers five forms. Click **Create template** to open the arrangement immediately. If Studio already displays a project, confirm the replacement. Studio warns when there are unsaved changes.
-2. To review a form first, click **Preview form**. Adjust the title, tempo, meter, key, sections and empty instrument tracks. Then click **Create template** to proceed.
-3. The template opens behind New Project Generator. Each named track starts with a General MIDI program change. To change it, open the track's instrument menu and select the initial MIDI program. Programs appear by number and name. Bank MSB and LSB remain available.
-4. With Studio AI connected, choose **Generate chords only** or **Generate entire song**. The first fills the chord lane. The second writes editable MIDI performances to the existing parts and uses any chords already in the arrangement. Enter an optional musical brief, review the result, then click **Apply music**. Assign an instrument or MIDI destination to hear the notes.
-
-Template generation runs locally. The AI step uses the connected Studio provider. Save the arrangement as OSTF or OSTFP.
+1. Set the form, key, tempo and tracks. Use **Preview form** to inspect the draft. Under **After creating the template**, choose **Template only**, **Continue to chord progression**, or **Continue to full-song generation**.
+2. Click **Create template**. Confirm replacement if Studio displays another project. Template only closes the Generator after loading the arrangement. The other choices open the selected workspace in the same window.
+3. In the chord workspace, review the local draft by section and bar. Select a section in the map or list, enter chord symbols separated by spaces, and choose **Update section**. **Try variation** changes the selected section. **Generate chords only** requests an alternative from connected Studio AI. **Apply music** writes the reviewed chords to the chord lane.
+4. Full-song generation uses connected Studio AI to create MIDI performances. Review and apply them. To change the template's numeric program and bank settings, open the instrument menu and select **Initial MIDI patch…**. Type 0–127 in the floating editor. A blank field sends no message.
 
 ![Template settings with song structure and empty tracks](../images/new-project-generator-start.png)
 
-![Music generation screen showing chords and MIDI parts after the template is created](../images/new-project-generator-music.png)
+![Chord progression workspace showing the section and bar map](../images/new-project-generator-music.png)
 
 In the mixer, **Track strips** lets you choose which sources to display. The view resets when you open a different project. Hidden sources continue to play and retain their routing. Bus, Return and Cue visibility has its own control. On the arrangement, clip memo buttons sit to the left of the fit indicators. Take lanes show their fit indicators at the top. The FX and Tools icons light up when their slots are populated.
