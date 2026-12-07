@@ -197,6 +197,8 @@ Arm a MIDI track with R, play, and use Capture MIDI on its mixer strip or input 
 
 The transport, project notes and current vocal lyrics use black inset displays. Source track headers group the fader, pan and input controls above a compact row of numbered sends. Each assigned return enables its corresponding send in the header and mixer.
 
+Project Notes offers a compact Markdown preview and a resizable editor with edit, split and preview modes, checkable tasks, search and replace, and local Markdown and text file import and export. [Project and take notes](docs/manual/en.md#take-notes)
+
 **Paper Lantern Replies** displays its English lyrics in English and uses note-aligned katakana for the singer. Japanese verse text retains its original spelling.
 
 In Scale Editor, choose the audition instrument in the header, search by name or manufacturer and play a test note. Use the reference tone to check the host audio path.
@@ -506,7 +508,7 @@ OSTF Studio's original application and bundled plug-in code is available under *
 
 ### Track freeze
 
-The development build freezes one track or all eligible tracks through the **Track** menu. Arrangement playback reuses the rendered instrument and insert audio while the track's mixer controls remain available. Unfreeze restores live processing. The cache lasts for the open session. [Freeze and unfreeze tracks](docs/manual/en.md#track-freeze)
+The development build includes a freeze toggle on each Arrangement track and separate toolbar buttons to freeze all eligible tracks and unfreeze all frozen tracks. Arrangement playback reuses rendered instrument and insert audio while the track's mixer controls remain available. Unfreeze restores live processing. [Freeze and unfreeze tracks](docs/manual/en.md#track-freeze)
 
 ### Track inputs and patch changes
 

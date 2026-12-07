@@ -12,6 +12,7 @@
 #include "plugins/studio/HostAudio.h"
 #include "ui/SongMidi.h"
 #include "ui/MediaImport.h"
+#include "ui/NoteTextFile.h"
 #include <BinaryData.h>
 #include <iostream>
 #include <cstring>
@@ -2348,19 +2349,22 @@ int checkLiveSession(const juce::File& fixture) {
         };
         const auto scoreBytes = main.project_->sourceScore;
         const auto regions = main.project_->audio;
-        if (!main.canFreeze(track)) return 58;
-        main.freezeTracks(track);
-        if (!waitForFreeze() || !main.trackFrozen(track) || main.frozenTracks_.size() != 1) return 59;
+        auto& freeze = main.trackControls_[track]->freeze;
+        if (!main.canFreeze(track) || !freeze.isEnabled()
+            || !main.freezeAllButton_.isEnabled() || main.unfreezeAllButton_.isEnabled()) return 58;
+        freeze.onClick();
+        if (!waitForFreeze() || !main.trackFrozen(track) || main.frozenTracks_.size() != 1
+            || !freeze.getToggleState() || !main.unfreezeAllButton_.isEnabled()) return 59;
         const auto frozen = main.frozenTracks_.at(track);
         if (frozen->stereo.getMagnitude(0, frozen->stereo.getNumSamples()) <= .001f) return 60;
         if (main.project_->sourceScore != scoreBytes || main.project_->audio != regions) return 61;
-        main.unfreezeTracks(track);
-        if (main.trackFrozen(track)) return 62;
+        freeze.onClick();
+        if (main.trackFrozen(track) || freeze.getToggleState()) return 62;
 
-        main.freezeTracks({});
+        main.freezeAllButton_.onClick();
         if (!waitForFreeze() || !main.trackFrozen(track)) return 63;
         if (!capture("OSTF_TRACK_FREEZE_PNG")) return 64;
-        main.unfreezeTracks({});
+        main.unfreezeAllButton_.onClick();
         if (!main.frozenTracks_.empty()) return 65;
 
         const auto bus = PreviewTransport::maxTracks + ostfstudio::busOutput(0);
@@ -2722,6 +2726,18 @@ private:
         switch (step_++) {
             case 0: {
                 if (!pane.isVisible() || descendant<juce::TextEditor>(pane)) return 1;
+                using namespace ostfstudio::note_file;
+                const juce::TemporaryFile markdown{".md"}, plain{".txt"};
+                juce::String fileText;
+                const auto japanese = juce::String::fromUTF8("\xe3\x83\xa1\xe3\x83\xa2");
+                if (!write(markdown.getFile(), "# " + japanese + "\n" + original_)
+                    || read(markdown.getFile(), fileText) != ReadResult::ok
+                    || fileText != "# " + japanese + "\n" + original_) return 15;
+                const unsigned char utf16[] = {0xff, 0xfe, 0xe1, 0x30, 0xe2, 0x30};
+                if (!plain.getFile().replaceWithData(utf16, sizeof utf16)
+                    || read(plain.getFile(), fileText) != ReadResult::ok || fileText != japanese) return 16;
+                if (!write(plain.getFile(), {}) || read(plain.getFile(), fileText) != ReadResult::ok
+                    || fileText.isNotEmpty()) return 17;
                 pane.setMarkdown(original_);
                 auto* task = firstTask(pane);
                 auto* open = dynamic_cast<juce::Button*>(pane.findChildWithID("open-project-notes"));
@@ -2757,6 +2773,20 @@ private:
             case 2: {
                 auto* source = dynamic_cast<juce::TextEditor*>(expandedContent_->findChildWithID(editorId));
                 if (source->getText() != original_ || pane.markdown() != original_) return 7;
+                auto findControl = [this](const char* id) { return expandedContent_->findChildWithID(id); };
+                auto* find = dynamic_cast<juce::Button*>(findControl("project-notes-find"));
+                auto* query = dynamic_cast<juce::TextEditor*>(findControl("project-notes-find-text"));
+                auto* replacement = dynamic_cast<juce::TextEditor*>(findControl("project-notes-replacement"));
+                auto* replaceAll = dynamic_cast<juce::Button*>(findControl("project-notes-replace-all"));
+                if (!find || !query || !replacement || !replaceAll) return 13;
+                find->setToggleState(true, juce::dontSendNotification);
+                find->onClick();
+                query->setText("vocal double", false);
+                replacement->setText("lead vocal", false);
+                replaceAll->onClick();
+                if (!source->getText().contains("Check the lead vocal")) return 14;
+                find->setToggleState(false, juce::dontSendNotification);
+                find->onClick();
                 source->setText(edited_, true);
                 return -1;
             }

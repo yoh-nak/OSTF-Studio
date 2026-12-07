@@ -163,6 +163,24 @@ bool MainComponent::canFreeze(size_t track) const {
   return true;
 }
 
+void MainComponent::refreshFreezeButtons() {
+  const bool ready = canChangeFreeze();
+  bool anyFreezable = false;
+  for (size_t i = 0; i < trackControls_.size(); ++i) {
+    auto& button = trackControls_[i]->freeze;
+    const bool frozen = trackFrozen(i);
+    const bool freezable = ready && !frozen && canFreeze(i);
+    anyFreezable |= freezable;
+    button.setEnabled(freezable || (ready && frozen));
+    button.setToggleState(frozen, juce::dontSendNotification);
+    const auto label = frozen ? TRANS("Unfreeze track") : TRANS("Freeze track");
+    button.setTitle(label);
+    button.setTooltip(label);
+  }
+  freezeAllButton_.setEnabled(anyFreezable);
+  unfreezeAllButton_.setEnabled(ready && !frozenTracks_.empty());
+}
+
 void MainComponent::invalidateFrozenTracks() {
   ++freezeRevision_;
   if (frozenTracks_.empty()) return;
@@ -173,6 +191,7 @@ void MainComponent::invalidateFrozenTracks() {
   frozenScore_.reset();
   frozenRegions_.clear();
   if (playingFrozen) stopTransport();
+  refreshFreezeButtons();
   repaint();
 }
 
@@ -191,6 +210,7 @@ void MainComponent::unfreezeTracks(std::optional<size_t> track) {
     if (frozenTracks_.empty()) return;
     invalidateFrozenTracks();
   }
+  refreshFreezeButtons();
   statusLabel_.setText(track ? TRANS("Track unfrozen") : TRANS("All tracks unfrozen"), juce::dontSendNotification);
   repaint();
 }
@@ -532,6 +552,7 @@ void MainComponent::renderAudio(std::optional<size_t> track,
       if (!safe)
         return;
       safe->rendering_ = false;
+      safe->refreshFreezeButtons();
       // Release the offline buffers after ThreadWithProgressWindow returns
       // from its completion callback on the message thread.
       juce::MessageManager::callAsync([safe, finished = &done] {
@@ -552,6 +573,7 @@ void MainComponent::renderAudio(std::optional<size_t> track,
         }
         safe->frozenScore_ = score;
         safe->frozenRegions_ = regions;
+        safe->refreshFreezeButtons();
         safe->statusLabel_.setText(TRANS("Frozen instrument or audio strips") + ": " +
                                   juce::String(int(done.frozen.size())), juce::dontSendNotification);
         safe->repaint();
@@ -575,6 +597,7 @@ void MainComponent::renderAudio(std::optional<size_t> track,
                                    juce::dontSendNotification);
     };
     rendering_ = true;
+    refreshFreezeButtons();
     renderJob_ = std::move(job);
     renderJob_->launchThread();
   };
@@ -584,6 +607,7 @@ void MainComponent::renderAudio(std::optional<size_t> track,
   }
 
   rendering_ = true;
+  refreshFreezeButtons();
   report(TRANS("Loading plug-ins for offline rendering..."));
   // JUCE delivers Audio Unit creation callbacks on the message thread.
   // Keep routing and state snapshots alive until the entire graph is ready.
@@ -596,6 +620,7 @@ void MainComponent::renderAudio(std::optional<size_t> track,
     if (generation != safe->projectGeneration_ || revision != safe->freezeRevision_ ||
         safe->recordTrack_ || (freeze && safe->transportActive_) || !safe->canEditTracks()) {
       safe->rendering_ = false;
+      safe->refreshFreezeButtons();
       safe->statusLabel_.setText(TRANS("The session changed. Start the audio render again."), juce::dontSendNotification);
       return;
     }
@@ -613,6 +638,7 @@ void MainComponent::renderAudio(std::optional<size_t> track,
           auto& request = (*pending)[index];
           if (!instance) {
             safe->rendering_ = false;
+            safe->refreshFreezeButtons();
             safe->statusLabel_.setText(request.description.name + "  " + reason, juce::dontSendNotification);
             return;
           }

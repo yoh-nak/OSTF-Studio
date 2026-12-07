@@ -1,7 +1,7 @@
 #pragma once
 #include "ui/ConsoleDisplay.h"
 
-class LaneMemoEditor final : public juce::TextEditor {
+class LaneMemoEditor : public juce::TextEditor {
 public:
     LaneMemoEditor(const juce::String& title, const juce::String& placeholder) {
         setTitle(title);

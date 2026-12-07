@@ -39,8 +39,8 @@ constexpr int menuHeight = 28;
 int toolbarButtonWidth(int width) { return std::clamp(width / 24, 24, 39); }
 
 int viewBarHeight(int width) {
-    const bool wrapIcons = width < 1160;
-    const int available = width - (wrapIcons ? 32 : 80) - (wrapIcons ? 9 : 28) * toolbarButtonWidth(width);
+    const bool wrapIcons = width < 1260;
+    const int available = width - (wrapIcons ? 32 : 80) - (wrapIcons ? 11 : 30) * toolbarButtonWidth(width);
     const int rows = (wrapIcons ? 2 : 1) + (available < 394 ? 1 : 0);
     return 32 * rows;
 }
@@ -582,6 +582,10 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     addView(lanesButton_, "Global Timeline Lanes", 0);
     addView(arrangementButton_, "Arrangement", showArrangement);
     addView(liveButton_,"Live session",openLiveSession);
+    addView(freezeAllButton_, "Freeze all tracks", freezeAllItem);
+    addView(unfreezeAllButton_, "Unfreeze all tracks", unfreezeAllItem);
+    freezeAllButton_.setComponentID("freeze-all-tracks");
+    unfreezeAllButton_.setComponentID("unfreeze-all-tracks");
     addChildComponent(live_);
     addChildComponent(liveTracks_);
     addChildComponent(liveMatrix_);
@@ -3271,6 +3275,7 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
     }
     if (monitorOnly) { monitorActive_ = true; startTimerHz(24); return; }
     transportActive_ = true;
+    refreshFreezeButtons();
     livePerformanceActive_ = !take.sections.empty();
     if(livePerformanceActive_) stagedCues_.clear();
     activeLoop_ = recording ? take.cycle : juce::Range<juce::int64>{};
@@ -3362,6 +3367,7 @@ void MainComponent::stopTransport() {
         const auto finishedTrack = *recordTrack_;
         recordTrack_.reset();
         transportActive_ = false;
+        refreshFreezeButtons();
         selectTrack(finishedTrack);
         if (added) { trackEditorOpen_ = mixerSelected_ = false; refreshEditor(); }
         statusLabel_.setText(added && audio ? TRANS("Audio clip recorded") : added ? juce::String(count) + TRANS(" MIDI notes captured") + " / " + juce::String(controls.size()) + " " + TRANS("expression events") + (transport_.controlBufferFull() ? " (" + TRANS("capture limit reached") + ")" : juce::String{})
@@ -3373,6 +3379,7 @@ void MainComponent::stopTransport() {
     recordTrack_.reset();
     capturingTake_.store(false);
     transportActive_ = false;
+    refreshFreezeButtons();
     deck_.play.setToggleState(false, juce::dontSendNotification);
     deck_.stop.setToggleState(true, juce::dontSendNotification);
     deck_.record.setToggleState(false, juce::dontSendNotification);
@@ -4695,6 +4702,7 @@ bool MainComponent::canEditTracks() const {
 }
 
 void MainComponent::refreshTrackActions() {
+    refreshFreezeButtons();
     const bool ready = canEditTracks();
     const bool room = ready && project_->sourceTrackCount() < ostfstudio::OstfpPreview::maxTracks;
     for (auto* button : {&melodyAdd_, &chorusAdd_, &pitchedAdd_, &drumsAdd_, &audioAdd_}) button->setEnabled(room);
@@ -5476,6 +5484,15 @@ void MainComponent::rebuildTrackControls() {
         controls->cue.setClickingTogglesState(true);
         controls->cue.onClick = [this, i, button = &controls->cue] { mixer_.setCue(i, button->getToggleState()); };
         rowOverlay_.addChildComponent(controls->cue);
+        if (i < project_->sourceTrackCount()) {
+            controls->freeze.setComponentID("track-freeze-" + project_->trackIds[int(i)]);
+            controls->freeze.setToggleable(true);
+            controls->freeze.onClick = [this, i] {
+                if (trackFrozen(i)) unfreezeTracks(i);
+                else freezeTracks(i);
+            };
+            rowOverlay_.addChildComponent(controls->freeze);
+        }
         controls->mute.setColour(juce::TextButton::textColourOnId, juce::Colour(0xff211f15));
         controls->mute.setTitle(name + " mute");
         controls->mute.setTooltip(TRANS("Mute ") + name);
@@ -9524,11 +9541,13 @@ void MainComponent::resized() {
     divider();
     place(undoButton_); place(redoButton_); place(historyButton_); divider();
     place(splitTool_); place(joinTool_);
-    if (getWidth() < 1160) row = viewBar.removeFromTop(32);
+    if (getWidth() < 1260) row = viewBar.removeFromTop(32);
     else divider();
     for (auto* button : {&melodyAdd_, &chorusAdd_, &pitchedAdd_, &drumsAdd_, &audioAdd_}) place(*button);
     divider();
     place(busAdd_); place(returnAdd_);
+    divider();
+    place(freezeAllButton_); place(unfreezeAllButton_);
     divider();
     place(uiSmaller_); place(uiLarger_);
     auto aiRow = viewBar.isEmpty() ? row : viewBar.removeFromTop(32);
@@ -9739,6 +9758,7 @@ void MainComponent::resized() {
             const bool canArm = i < project_->sourceTrackCount();
             const bool midi = canArm && project_->trackKinds[i] != ostfstudio::TrackKind::audio;
             strip.cue.setVisible(visible);
+            strip.freeze.setVisible(visible && i < project_->sourceTrackCount());
             strip.arm.setVisible(visible && canArm);
             strip.tools.setVisible(visible);
             const bool audio = canArm && !midi;
@@ -9776,6 +9796,7 @@ void MainComponent::resized() {
             auto header = rowOverlay_.getLocalArea(this, trackRows_[i]).withWidth(trackHeaderWidth - columnGripWidth);
             if (strip.size.compact()) {
                 strip.mix.setBounds(header.removeFromRight(28).reduced(1,0));
+                if (strip.freeze.isVisible()) strip.freeze.setBounds(header.removeFromRight(26).reduced(1,0));
                 header.removeFromLeft(trackNameWidth);
                 strip.mute.setBounds(header.removeFromLeft(29).reduced(2, 0));
                 strip.solo.setBounds(header.removeFromLeft(29).reduced(2, 0));
@@ -9802,6 +9823,7 @@ void MainComponent::resized() {
             strip.tools.setBounds(top.removeFromRight(31).reduced(1,0));
             strip.mix.setBounds(top.removeFromRight(26).reduced(1,0));
             strip.overlay.setBounds(top.removeFromRight(26).reduced(1,0));
+            if (strip.freeze.isVisible()) strip.freeze.setBounds(top.removeFromRight(26).reduced(1,0));
             if (audio) {
                 if (!recordingView)
                     strip.recordingMeter.setBounds(top.removeFromRight(top.getWidth()*2/5).reduced(1,3));

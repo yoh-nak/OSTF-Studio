@@ -302,6 +302,8 @@ Open the mixer button on the top row of a track and use **IN** to select the rec
 
 ![Compact Project Notes preview with checkable tasks](../images/project-notes.png)
 
+In the expanded window, use **Open** to read a Markdown or plain-text file into the current project's notes. **Save** writes to that file, and **Save As** creates a separate `.md` or `.txt` file in UTF-8. Use **Edit**, **Split** or **Preview** to change the layout. The preview supports checklists, headings, tables, links, and images stored alongside the opened file. Use **Find** to search and replace text, including with a regular expression. The **Lines**, **Wrap** and **A−/A+** controls adjust the editor display.
+
 ![Expanded Markdown editor and live preview](../images/project-notes-editor.png)
 
 In **Copper Mile**, use the headphones on **Original riff** and **Octave accents** to compare the opening guitar takes. Write what you hear in the field beside the corresponding take. The note follows that performance when you adopt another take. Hiding the lanes also hides their notes.
@@ -542,7 +544,7 @@ Open **Score** and click **Piano Roll** in the top toolbar. Picking a part in th
 
 1. Stop playback. Right-click a track header in Arrangement or Mixer and choose **Freeze track**.
 2. When rendering finishes, the Arrangement track name starts with **[Frozen]**. Choose **Unfreeze track** from the same menu to resume processing the original instrument and inserts.
-3. For a batch operation, choose **Track → Freeze all tracks** or **Track → Unfreeze all tracks**.
+3. In the Arrangement header, use the snowflake on an individual track to freeze or unfreeze it. The main toolbar has separate **Freeze all tracks** and **Unfreeze all tracks** icons. Both commands are also available in the **Track** menu.
 
 During normal Arrangement playback, Studio reuses temporary audio from the instrument and track inserts. Volume, pan, mute, solo, sends and output routing remain adjustable. Tracks sharing an instrument freeze together. Batch freeze skips external MIDI, tracks involved in sidechaining, and MIDI tracks without a playable instrument.
 

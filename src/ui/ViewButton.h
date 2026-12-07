@@ -4,7 +4,7 @@
 
 class ViewButton final : public juce::Button {
 public:
-    enum class Icon { arrangement, piano, mixer, plugins, outputs, lanes, leadSheet, score, information, melody, chorus, pitched, drums, audio, bus, send, zoomIn, zoomOut, theory, songMusic, headphones, samples, scissors, join, chordFit, scaleFit, undo, redo, history, printLead, printScore, liveSession };
+    enum class Icon { arrangement, piano, mixer, plugins, outputs, lanes, leadSheet, score, information, melody, chorus, pitched, drums, audio, bus, send, zoomIn, zoomOut, theory, songMusic, headphones, samples, scissors, join, chordFit, scaleFit, undo, redo, history, printLead, printScore, liveSession, freeze, thaw };
     explicit ViewButton(Icon icon) : Button({}), icon_(icon) {}
 
     void paintButton(juce::Graphics& g, bool hover, bool down) override {
@@ -38,6 +38,18 @@ public:
     static void drawIcon(juce::Graphics& g, Icon icon, float x, float y) {
         const auto line = [&](int x1, int y1, int x2, int y2) { g.drawLine(x+x1, y+y1, x+x2, y+y2, 1.6f); };
         switch (icon) {
+            case Icon::freeze:
+            case Icon::thaw: {
+                const int centre = icon == Icon::thaw ? 8 : 10;
+                line(centre, 1, centre, 17); line(centre-7, 5, centre+7, 13);
+                line(centre-7, 13, centre+7, 5);
+                line(centre-3, 2, centre, 5); line(centre+3, 2, centre, 5);
+                line(centre-3, 16, centre, 13); line(centre+3, 16, centre, 13);
+                if (icon == Icon::thaw) {
+                    line(14, 9, 20, 9); line(17, 6, 20, 9); line(17, 12, 20, 9);
+                }
+                break;
+            }
             case Icon::undo:
             case Icon::redo: {
                 const bool back = icon == Icon::undo;

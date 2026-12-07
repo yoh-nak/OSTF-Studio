@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Project Notes files and Arrangement freeze buttons
+
+Worktree `build-tools/sdk-musical-context`, branch `codex/visual-mic-prototype`, starting from `b61d937`. Project Notes uses one editable source for its compact preview and expanded window. The expanded window opens Markdown and text files and saves UTF-8 copies, while the project continues to store its own notes through the existing OSTFP Production field. The expanded views offer Edit, Split and Preview, linked scrolling in Split, search and replace, multiple editable selections, line numbering, wrapping and zoom. The native preview handles tables, checklists, headings with folding, and local images relative to an opened note file. Arbitrary HTML and remote embedded images are outside the native renderer. The supplied Max for Live editor was used to review the feature set.
+
+The Arrangement track header now has one freeze toggle per source track. The main toolbar has separate Freeze All and Unfreeze All buttons. Both call the existing offline renderer and use the existing shared instrument group and eligibility rules. Structural score edits can still invalidate the session freeze cache.
+
+Reviewed official SDK develop `3e6bd762bf2f61bcffd7b3292c92dd53bd351c67`, including the Developer Guide and Portable DSP examples. Lookahead preflight and the PCM chain operate on standalone audio buffers and have no contract for freezing Studio's live plug-in graph. Project Notes still uses the Production notes string. No new SDK boundary applies. The Studio pin remains `706fd8395183b200f1551cae15e13e27e636ff02`.
+
+Build Windows Release `OSTFStudio` in `build-tools/sdk-native`. Run `OSTF Studio.exe --project-notes-smoke <compact-png> <expanded-png>` and CTest `ostf_studio_pitch_demo` for Arrangement freeze button coverage. Run CTest `ostf_sdk_pin` and `python tests/illustrated_guides.py` for the SDK pin and guide links.
+
+Windows x64 Release passed the notes smoke test for Japanese Markdown in UTF-8, UTF-16 text input, empty-file saves, search and replace, task edits in both previews, OSTFP reload and read-only state. The freeze test passed through the track button and both toolbar actions and confirmed the cache contains audio without changing the source score or audio regions. The SDK pin passed (38 inputs, three generated files). The Windows local app is at `build-tools/notes-freeze-preview/OSTF Studio.exe`. macOS, the hosted Studio VST3 and installer packaging were not exercised.
+
 ## Project Notes Markdown editor
 
 The left global panel shows a scrollable preview and an icon that opens a resizable window with Markdown source and live preview. Both previews can toggle task markers. The main view has no text entry. The expanded editor can undo a checkbox edit as a one-character source change. Changing projects closes the old editor. Projects with read-only Production companions continue to display their notes and disable editing.

@@ -268,6 +268,7 @@ private:
     void freezeTracks(std::optional<std::size_t> track);
     void unfreezeTracks(std::optional<std::size_t> track);
     void invalidateFrozenTracks();
+    void refreshFreezeButtons();
     void verifyFrozenSources();
     void hideFrozenEditors(std::size_t track);
     bool rejectFrozenPluginEdit(std::size_t track);
@@ -501,7 +502,7 @@ private:
     ToolChain& toolChain(size_t i) {return i==globalToolOwner?globalTools_:*trackControls_.at(i);}
     struct TrackControls : ToolChain {
         LevelMeter meter, recordingMeter;
-        ViewButton cue{ViewButton::Icon::headphones};
+        ViewButton cue{ViewButton::Icon::headphones}, freeze{ViewButton::Icon::freeze};
         juce::Slider inputGain;
         MidiVelocityMeter velocity;
         juce::TextButton arm{"R"};
@@ -537,6 +538,7 @@ private:
                pitchedAdd_ {ViewButton::Icon::pitched}, drumsAdd_ {ViewButton::Icon::drums},
                audioAdd_ {ViewButton::Icon::audio}, busAdd_ {ViewButton::Icon::bus}, returnAdd_ {ViewButton::Icon::send},
                uiSmaller_ {ViewButton::Icon::zoomOut}, uiLarger_ {ViewButton::Icon::zoomIn};
+    ViewButton freezeAllButton_{ViewButton::Icon::freeze}, unfreezeAllButton_{ViewButton::Icon::thaw};
     int interfaceScale_ = 100;
     std::vector<juce::Rectangle<int>> toolbarDividers_;
     ViewButton chordFitButton_{ViewButton::Icon::chordFit}, scaleFitButton_{ViewButton::Icon::scaleFit};
