@@ -14,7 +14,7 @@
 
 在安装程序中启用可选组件，然后从 OSTF Tools 浏览器中将 **New Project Generator** 拖到编曲区或全局工具区。
 
-可从 16 种曲风的 80 种曲式中选择，并在本地生成模板。流行乐提供短前奏、长前奏和副歌开头，爵士、蓝调和浩室也有各自的典型段落结构。点击 **Create template** 即可打开编曲。如果已有项目显示在 Studio 中，需要确认是否替换。也可以先点击 **Preview form**，调整段落和空轨道后再打开。打开模板后即可添加和弦与演奏。
+可从 16 种曲风的 80 种曲式中选择，并在本地生成模板。流行乐提供短前奏、长前奏和副歌开头，爵士、蓝调和浩室也有各自的典型段落结构。点击 **Create template** 即可打开编曲。如果已有项目显示在 Studio 中，需要确认是否替换。也可以先点击 **Preview form**，调整段落和空轨道后再打开。模板在后台打开，生成器继续显示。连接 Studio AI 后可生成和弦或整首歌曲，预览后再应用。每条轨道包含 General MIDI 程序变更。
 
 [![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 

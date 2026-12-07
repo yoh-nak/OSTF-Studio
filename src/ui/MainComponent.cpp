@@ -4814,6 +4814,13 @@ void MainComponent::revealRow(juce::Rectangle<int> row) {
     verticalScroll_.setCurrentRangeStart(verticalScroll_.getCurrentRangeStart() + delta, juce::sendNotificationSync);
 }
 
+static juce::String midiProgramLabel(int program, bool drums) {
+    const auto name = drums ? (program == 0 ? TRANS("Standard Kit") : juce::String{})
+                            : juce::String(juce::MidiMessage::getGMInstrumentName(program));
+    const auto number = juce::String(program).paddedLeft('0', 3);
+    return name.isEmpty() ? number : number + "  " + name;
+}
+
 void MainComponent::showPatch(std::size_t track, juce::int64 tick) {
     if (!project_ || recordTrack_ || track >= project_->sourceTrackCount()) return;
     tick = std::clamp<juce::int64>(tick, 0, project_->playbackEndTick() - 1);
@@ -4832,9 +4839,12 @@ void MainComponent::showPatch(std::size_t track, juce::int64 tick) {
     }
     juce::StringArray choices{TRANS("No change")};
     for (int i = 0; i < 128; ++i) choices.add(juce::String(i));
-    const std::array<juce::String,3> names{"Bank MSB (CC 0)", "Bank LSB (CC 32)", "Program (0-127)"};
-    for (int i = 0; i < 3; ++i) {
-        dialog->addComboBox(names[i], choices, names[i]);
+    juce::StringArray programs{TRANS("No change")};
+    const bool drums = channel == 10 || project_->trackKinds[track] == ostfstudio::TrackKind::drum;
+    for (int i = 0; i < 128; ++i) programs.add(midiProgramLabel(i, drums));
+    const std::array<juce::String,3> names{"Bank MSB (CC 0)", "Bank LSB (CC 32)", juce::translate(juce::String::fromUTF8("MIDI program (0\xe2\x80\x93" "127)"))};
+    for (int i : {2, 0, 1}) {
+        dialog->addComboBox(names[i], i == 2 ? programs : choices, names[i]);
         dialog->getComboBoxComponent(names[i])->setSelectedItemIndex(current[i] + 1);
     }
     dialog->addButton(TRANS("Apply"), 1);
@@ -5815,6 +5825,15 @@ void MainComponent::showTrackPluginMenu(std::size_t index) {
         if (existing.getNumItems()) menu.addSubMenu(TRANS("Use an existing track") + " / Ch " + juce::String(nextChannel), existing, nextChannel != 0);
         menu.addSeparator();
     }
+    if (index < project_->sourceTrackCount() && project_->trackKinds[index] != ostfstudio::TrackKind::audio) {
+        auto caption = TRANS("Initial MIDI patch...");
+        const bool drums = control.midiChannel == 10 || project_->trackKinds[index] == ostfstudio::TrackKind::drum;
+        const bool shared = control.outputTrack.has_value() || hasSharedParts(index);
+        for (const auto& change : project_->programChanges[index])
+            if (change.tick == 0 && (shared || !change.channel || *change.channel == control.midiChannel))
+                caption = TRANS("Initial MIDI program") + "  /  " + midiProgramLabel(change.program, drums) + "...";
+        menu.addItem(9, caption, !recordTrack_);
+    }
     menu.addItem(12, TRANS("Review unused MIDI parts..."), canEditTracks() && !recordTrack_);
     juce::PopupMenu channels;
     for (int channel = 1; channel <= 16; ++channel)
@@ -5852,7 +5871,6 @@ void MainComponent::showTrackPluginMenu(std::size_t index) {
     if (index < project_->sourceTrackCount() && project_->trackKinds[index] != ostfstudio::TrackKind::audio)
         menu.addSubMenu(stored == midiOutputs_.end() ? juce::String("MIDI OUT") : "MIDI OUT / " + stored->second.name, hardware);
     menu.addSubMenu(TRANS("Instrument destination and channel"), outputs, !hasSharedParts(index) && !control.loading);
-    menu.addItem(9, TRANS("Initial MIDI patch..."), index < project_->sourceTrackCount());
     menu.addSeparator();
     menu.addItem(8, TRANS("Link WAV on this track..."), !control.loading && index < project_->sourceTrackCount());
     menu.addItem(1, TRANS("Choose plug-in file..."), !control.loading);

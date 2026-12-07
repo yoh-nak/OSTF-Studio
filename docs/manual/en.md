@@ -653,11 +653,14 @@ In the development build, arm a MIDI track, play, then use **Capture MIDI** in t
 Install the optional **New Project Generator** component. Open **Plug-ins → OSTF Tools** and drag **New Project Generator** onto the arrangement or **Global Tools**, or double-click it to open a Global Tools slot.
 
 1. Choose a **Genre**, **Mood** and **Song form**. Each genre offers five forms. Click **Create template** to open the arrangement immediately. If Studio already displays a project, confirm the replacement. Studio warns when there are unsaved changes.
-2. To review a form first, click **Preview form**. Adjust the title, tempo, meter, key, sections and empty instrument tracks. Then click **Open template**.
-3. The template opens with sections and named tracks. Add chords in the **Chord** lane and notes in the piano roll or with OSTF Tools. Save as OSTF or OSTFP.
+2. To review a form first, click **Preview form**. Adjust the title, tempo, meter, key, sections and empty instrument tracks. Then click **Create template** to proceed.
+3. The template opens behind New Project Generator. Each named track starts with a General MIDI program change. To change it, open the track's instrument menu and select the initial MIDI program. Programs appear by number and name. Bank MSB and LSB remain available.
+4. With Studio AI connected, choose **Generate chords only** or **Generate entire song**. The first fills the chord lane. The second writes editable MIDI performances to the existing parts and uses any chords already in the arrangement. Enter an optional musical brief, review the result, then click **Apply music**. Assign an instrument or MIDI destination to hear the notes.
 
-Template generation runs locally and needs no connection.
+Template generation runs locally. The AI step uses the connected Studio provider. Save the arrangement as OSTF or OSTFP.
 
-![Song structure, bar ranges and empty tracks in New Project Generator](../images/new-project-generator-start.png)
+![Template settings with song structure and empty tracks](../images/new-project-generator-start.png)
+
+![Music generation screen showing chords and MIDI parts after the template is created](../images/new-project-generator-music.png)
 
 In the mixer, **Track strips** lets you choose which sources to display. The view resets when you open a different project. Hidden sources continue to play and retain their routing. Bus, Return and Cue visibility has its own control. On the arrangement, clip memo buttons sit to the left of the fit indicators. Take lanes show their fit indicators at the top. The FX and Tools icons light up when their slots are populated.

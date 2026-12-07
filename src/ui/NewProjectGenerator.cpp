@@ -46,10 +46,17 @@ Result writeTemplate(const String& title, int genre, int mood, int bpm, int mete
     song.setProperty("key", toolObject({{"state","tonal"},{"mode",mode},{"label",tonic + " " + mode},
         {"tonic",toolObject({{"step",tonic.substring(0,1)},{"alter",tonic.endsWith("#") ? 1 : tonic.endsWith("b") ? -1 : 0}})}}));
 
+    constexpr std::array programs{80, 0, 27, 33, 0, 89, 0, 48, 61, 81};
+    constexpr std::array channels{1, 2, 3, 4, 10, 6, 10, 8, 9, 11};
     for (const auto index : trackPlan) {
         const auto& part = parts[size_t(index)];
+        const auto patch = toolObject({{"id",String(part.id) + "-program"}, {"type","programChange"},
+                                       {"start",0}, {"program",programs[size_t(index)]}});
+        const auto setup = toolObject({{"id",String(part.id) + "-setup"}, {"start",0}, {"duration",barTicks},
+                                      {"notes",Array<var>{}}, {"midiEvents",Array<var>{patch}}});
+        const auto midi = toolObject({{"mode","singleChannel"},{"channel",channels[size_t(index)]}});
         tracks.add(toolObject({{"id",part.id},{"name",TRANS(part.name)},{"trackType",part.type},
-                               {"role",part.role},{"clips",Array<var>{}}}));
+                               {"role",part.role},{"midi",midi},{"clips",Array<var>{setup}}}));
         if (index == 0) song.setProperty("primaryMelodyTrackId", part.id);
     }
     score.getDynamicObject()->setProperty("tracks", tracks);
@@ -59,6 +66,140 @@ Result writeTemplate(const String& title, int genre, int mood, int bpm, int mete
     const auto status = ostfstudio::readOstfPreview(stream, checked);
     if (status.wasOk()) bytes = checked->sourceScore;
     return status;
+}
+
+constexpr auto compositionSchema = R"({"type":"object","additionalProperties":false,"required":["sections"],"properties":{
+"sections":{"type":"array","items":{
+"type":"object","additionalProperties":false,"required":["id","chords","parts"],"properties":{
+"id":{"type":"string"},"chords":{"type":"array","items":{"type":"string"}},"parts":{"type":"array","items":{
+"type":"object","additionalProperties":false,"required":["id","bars","notes"],"properties":{
+"id":{"type":"string"},"bars":{"type":"integer"},"notes":{"type":"array","items":{
+"type":"object","additionalProperties":false,"required":["step","length","pitch","velocity"],"properties":{
+"step":{"type":"integer"},"length":{"type":"integer"},"pitch":{"type":"integer"},"velocity":{"type":"integer"}}}}}}}}}}}})";
+
+int stepsInBar(const var& score) {
+    const auto meter = score["timeline"]["meterChanges"];
+    if (meter.size() != 1 || int(meter[0]["at"]) != 0) return 0;
+    const auto beats = int(meter[0]["numerator"]);
+    const auto unit = int(meter[0]["denominator"]);
+    return (unit == 4 || unit == 8) && beats >= 1 && beats <= 12 ? beats * 16 / unit : 0;
+}
+
+String compositionPrompt(const var& score, const String& brief, bool wholeSong) {
+    Array<var> tracks;
+    if (wholeSong)
+        for (const auto& track : *score["tracks"].getArray())
+            tracks.add(toolObject({{"id",track["id"]},{"role",track["role"]},{"name",track["name"]},
+                                   {"type",track["trackType"]}}));
+    const auto chords = score["harmony"]["chords"];
+    const auto context = toolObject({{"title",score["song"]["title"]},{"key",score["song"]["key"]["label"]},
+        {"genres",score["song"]["genres"]},{"moods",score["song"]["moods"]},{"stepsPerBar",stepsInBar(score)},
+        {"tickPerStep",int(score["ppq"])/4},{"timeline",score["timeline"]},{"tracks",tracks},
+        {"existingChords",wholeSong ? chords : var{Array<var>{}}}});
+    const String instructions = wholeSong
+        ? "Compose a complete MIDI arrangement for this fixed template. Include contrasting section energy and a recognizable lead motif. "
+          "Use parts with exact track IDs, omit resting parts, and make each track play somewhere. Each part is a repeating phrase of 1 to 4 bars. "
+          "Use up to 32 notes per phrase. A note has a zero-based sixteenth-note step, positive length in sixteenths, MIDI pitch and velocity. "
+          "Stay inside the phrase. Use General MIDI drum pitches for drum parts. Fit pitched parts to the chords. "
+          "If existingChords is non-empty, honor it and return empty chords arrays."
+        : "Compose only a chord progression for this fixed template. Return empty parts arrays.";
+    return instructions + "\nReturn every section in the supplied order and use its exact ID. "
+        "When supplying chords, return one standard chord symbol per bar of a repeating pattern of one to four bars, "
+        "never longer than the section. Use forms such as C, Am7 or F#dim. Make phrase endings intentional. "
+        "Only propose music. The host owns titles, timing, structure and track settings.\nTemplate:\n"
+        + JSON::toString(context, true) + "\nMusical brief:\n" + brief;
+}
+
+Result writeComposition(const MemoryBlock& before, const var& response, bool wholeSong, MemoryBlock& output) {
+    auto score = JSON::parse(before.toString());
+    const auto sections = score["timeline"]["sections"];
+    const auto planned = response["sections"];
+    auto tracks = score["tracks"];
+    const auto stepTicks = int(score["ppq"]) / 4;
+    const auto barTicks = stepsInBar(score) * stepTicks;
+    const auto invalid = [] { return Result::fail(TRANS("The AI proposal did not match the template.")); };
+    if (!sections.isArray() || sections.size() == 0 || !tracks.isArray() || tracks.size() == 0
+        || !planned.isArray() || planned.size() != sections.size() || barTicks <= 0) return invalid();
+
+    const bool keepChords = wholeSong && score["harmony"]["chords"].size() > 0;
+    Array<var> chords;
+    StringArray writtenTracks;
+    if (wholeSong) {
+        for (auto& track : *tracks.getArray()) {
+            auto clips = track["clips"];
+            if (!clips.isArray()) return invalid();
+            for (int j = clips.size(); --j >= 0;)
+                if (clips[j]["id"].toString().startsWith("generator-music-")) clips.getArray()->remove(j);
+        }
+    }
+    for (int index = 0; index < sections.size(); ++index) {
+        const auto section = sections[index];
+        const auto proposal = planned[index];
+        const auto cycle = proposal["chords"];
+        const auto performances = proposal["parts"];
+        const int start = int(section["start"]), duration = int(section["duration"]);
+        const int bars = duration / barTicks;
+        const auto suffix = String(index + 1);
+        if (proposal["id"] != section["id"] || !cycle.isArray() || !performances.isArray()
+            || bars < 1 || bars > maxSections || duration % barTicks != 0
+            || (!keepChords && (cycle.size() < 1 || cycle.size() > std::min(4, bars)))
+            || (!wholeSong && performances.size() > 0) || performances.size() > tracks.size()) return invalid();
+        if (!keepChords) {
+            for (int bar = 0; bar < bars; ++bar) {
+                const auto label = cycle[bar % cycle.size()].toString().trim();
+                if (label.isEmpty() || label.length() > 24 || !String("ABCDEFG").containsChar(label[0])
+                    || !label.containsOnly("ABCDEFGabcdefg#bmMajJinudsUSoO0123456789+/-()")) return invalid();
+                chords.add(toolObject({{"id","generator-chord-" + suffix + "-" + String(bar + 1)},{"label",label},
+                                       {"start", start + bar * barTicks},{"duration",barTicks}}));
+            }
+        }
+        StringArray sectionTracks;
+        for (const auto& performance : *performances.getArray()) {
+            const auto id = performance["id"].toString();
+            auto dest = std::find_if(tracks.getArray()->begin(), tracks.getArray()->end(),
+                                     [&](const auto& track) { return track["id"] == id; });
+            const auto list = performance["notes"];
+            if (dest == tracks.getArray()->end() || sectionTracks.contains(id)
+                || !integerIn(performance["bars"], 1, std::min(4, bars))
+                || !list.isArray() || list.size() < 1 || list.size() > 32) return invalid();
+            const int phraseSteps = int(performance["bars"]) * stepsInBar(score);
+            for (const auto& note : *list.getArray()) {
+                if (!integerIn(note["step"],0,phraseSteps - 1)
+                    || !integerIn(note["length"],1,phraseSteps - int(note["step"]))
+                    || !integerIn(note["pitch"],0,127) || !integerIn(note["velocity"],1,127)) return invalid();
+            }
+            const auto clipId = "generator-music-" + id + "-" + suffix;
+            Array<var> notes;
+            for (int base = 0; base < duration; base += phraseSteps * stepTicks) {
+                for (const auto& note : *list.getArray()) {
+                    const int at = base + int(note["step"]) * stepTicks;
+                    if (at >= duration) continue;
+                    notes.add(toolObject({{"id",clipId + "-note-" + String(notes.size() + 1)},{"start",at},
+                        {"duration",std::min(duration - at, int(note["length"]) * stepTicks)},
+                        {"pitch",note["pitch"]},{"velocity",note["velocity"]}}));
+                }
+            }
+            auto clips = (*dest)["clips"];
+            clips.getArray()->add(toolObject({{"id",clipId},{"start",start},{"duration",duration},{"notes",notes}}));
+            sectionTracks.add(id);
+            writtenTracks.addIfNotAlreadyThere(id);
+        }
+    }
+    if (wholeSong && writtenTracks.size() != tracks.size()) return invalid();
+    if (!keepChords) score["harmony"].getDynamicObject()->setProperty("chords", chords);
+    auto document = score["document"];
+    if (auto* metadata = document.getDynamicObject()) {
+        metadata->setProperty("parents", Array<var>{toolObject({{"documentId",document["id"]},
+            {"revisionId",document["revisionId"]},{"sha256",SHA256(before).toHexString()}})});
+        metadata->setProperty("revisionId", "studio-" + Uuid().toString());
+        metadata->setProperty("modifiedBy", toolObject({{"name","OSTF Studio"}}));
+    }
+    const auto json = JSON::toString(score, true);
+    MemoryInputStream stream(json.toRawUTF8(), json.getNumBytesAsUTF8(), false);
+    std::unique_ptr<OstfpPreview> checked;
+    const auto result = ostfstudio::readOstfPreview(stream, checked);
+    if (result.wasOk()) output = checked->sourceScore;
+    return result;
 }
 
 class GeneratorModule {
@@ -149,17 +290,49 @@ struct SectionRow final : Component {
     TextButton actions{String::charToString(0x2026)};
 };
 
+struct CompositionProposal {
+    MemoryBlock before, after;
+    String error;
+};
+
+String describeComposition(const MemoryBlock& bytes) {
+    const auto score = JSON::parse(bytes.toString());
+    const auto chords = score["harmony"]["chords"];
+    StringArray rows;
+    for (const auto& section : *score["timeline"]["sections"].getArray()) {
+        StringArray labels;
+        const auto first = int(section["start"]);
+        for (const auto& chord : *chords.getArray())
+            if (int(chord["start"]) >= first && int(chord["start"]) < first + int(section["duration"]))
+                labels.add(chord["label"].toString());
+        rows.add(section["name"].toString() + "    " + labels.joinIntoString("  /  "));
+    }
+    StringArray parts;
+    for (const auto& track : *score["tracks"].getArray()) {
+        int count = 0;
+        for (const auto& clip : *track["clips"].getArray()) count += clip["notes"].size();
+        if (count > 0)
+            parts.add(track["name"].toString() + "    " + String(count) + " " + TRANS("notes"));
+    }
+    if (parts.size() > 0) rows.add("\n" + TRANS("Track performances") + "\n" + parts.joinIntoString("\n"));
+    return rows.joinIntoString("\n");
+}
+
 class GeneratorPanel final : public Component {
 public:
     using BuildTemplate = std::function<std::optional<MemoryBlock>()>;
     using OpenTemplate = std::function<void(Component&, BuildTemplate)>;
 
+    using GenerateMusic = std::function<void(String, bool, std::function<void(CompositionProposal)>)>;
+    using ApplyMusic = std::function<Result(const CompositionProposal&)>;
+
     GeneratorPanel(std::shared_ptr<GeneratorModule> generator, OpenTemplate create,
-                   const ostfstudio::console::Finish& finish = ostfstudio::console::finishes[0])
+                   const ostfstudio::console::Finish& finish = ostfstudio::console::finishes[0],
+                   GenerateMusic compose = {}, ApplyMusic apply = {})
         : module(std::move(generator)), style(finish), background(finish.background), surface(finish.panel), accent(finish.accent) {
         setLookAndFeel(&style);
-        for (auto* child : std::array<Component*,15>{&title,&genre,&mood,&form,&tempo,&meter,&key,&mode,
-                &previewForm,&generate,&open,&status,&summary,&viewport,&addSection}) addAndMakeVisible(child);
+        for (auto* child : std::array<Component*,14>{&title,&genre,&mood,&form,&tempo,&meter,&key,&mode,
+                &previewForm,&generate,&status,&summary,&viewport,&addSection}) addAndMakeVisible(child);
         title.setTitle(TRANS("Song title"));
         title.setInputRestrictions(96);
         title.setText(TRANS("New song"), false);
@@ -195,8 +368,7 @@ public:
             addAndMakeVisible(button);
         }
         generate.setComponentID("template-generate");
-        open.setComponentID("template-open");
-        open.setColour(TextButton::buttonColourId, surface.interpolatedWith(accent, .32f));
+        generate.setColour(TextButton::buttonColourId, surface.interpolatedWith(accent, .32f));
         previewForm.setComponentID("template-preview");
         previewForm.onClick = [this] { regenerate(); };
         generate.onClick = [this, create] {
@@ -205,6 +377,7 @@ public:
                 return safe->buildTemplate();
             });
         };
+        addSection.setComponentID("template-add-section");
         addSection.onClick = [this] {
             PopupMenu menu;
             for (size_t i = 0; i < sectionKinds.size(); ++i)
@@ -225,17 +398,67 @@ public:
                 if (!templateCurrent())
                     status.setText(TRANS("Preview the selected form or create and open its template."), dontSendNotification);
             };
-        open.onClick = [this, create] {
-            if (!templateCurrent()) return;
-            create(*this, [safe = SafePointer<GeneratorPanel>(this)]() -> std::optional<MemoryBlock> {
-                return safe ? safe->buildTemplate() : std::nullopt;
+        for (auto* child : compositionControls()) addChildComponent(child);
+        brief.setTitle(TRANS("Musical brief"));
+        brief.setMultiLine(true);
+        brief.setReturnKeyStartsNewLine(true);
+        brief.setInputRestrictions(2000);
+        brief.setTextToShowWhenEmpty(TRANS("Describe the sound or leave blank to use the template settings."), accent.withAlpha(.8f));
+        review.setTitle(TRANS("Generated music preview"));
+        review.setMultiLine(true);
+        review.setReadOnly(true);
+        review.setScrollbarsShown(true);
+        review.setTextToShowWhenEmpty(TRANS("Generated chords and track performances appear here before you apply them."), accent.withAlpha(.8f));
+        const auto run = [this, compose](bool wholeSong) {
+            if (!compose || composing) return;
+            composing = true;
+            composition = {};
+            review.clear();
+            syncCompositionControls();
+            status.setText(TRANS("Generating music with Studio AI…"), dontSendNotification);
+            compose(brief.getText().trim(), wholeSong, [safe = SafePointer<GeneratorPanel>(this)](CompositionProposal next) {
+                if (!safe) return;
+                safe->composing = false;
+                if (next.error.isEmpty() && next.after.getSize() > 0) {
+                    safe->review.setText(describeComposition(next.after), false);
+                    safe->status.setText(TRANS("Review the proposal, then apply it to the arrangement."), dontSendNotification);
+                } else {
+                    safe->status.setText(next.error, dontSendNotification);
+                }
+                safe->composition = std::move(next);
+                safe->syncCompositionControls();
             });
+        };
+        chordsOnly.setComponentID("compose-chords");
+        wholeSong.setComponentID("compose-song");
+        applyMusic.setComponentID("compose-apply");
+        chordsOnly.onClick = [run] { run(false); };
+        wholeSong.onClick = [run] { run(true); };
+        applyMusic.onClick = [this, apply] {
+            if (!apply || composition.after.getSize() == 0) return;
+            const auto result = apply(composition);
+            status.setText(result.wasOk() ? TRANS("Generated music applied to the arrangement.") : result.getErrorMessage(),
+                           dontSendNotification);
+            composition = {};
+            syncCompositionControls();
+        };
+        tuneTemplate.setComponentID("compose-new-template");
+        tuneTemplate.onClick = [this] {
+            composition = {};
+            review.clear();
+            showStage(false);
+            status.setText(TRANS("Create a template to continue to music generation."), dontSendNotification);
         };
         setSize(902, 594);
         regenerate();
     }
 
     ~GeneratorPanel() override { viewport.setViewedComponent(nullptr, false); setLookAndFeel(nullptr); }
+
+    void showComposition() {
+        showStage(true);
+        status.setText(TRANS("Template opened in Studio. Choose what to generate with AI."), dontSendNotification);
+    }
 
     void paint(Graphics& g) override {
         g.fillAll(background.darker(.13f));
@@ -246,7 +469,9 @@ public:
         g.setColour(accent.withAlpha(.45f));
         g.drawHorizontalLine(65, 0.f, float(getWidth()));
         label(g, TRANS(generatorTitle), {22, 8, 410, 31}, 24, true);
-        label(g, TRANS("Build the song structure and choose parts before writing music."), {22, 39, 635, 20}, 13);
+        label(g, musicStage ? TRANS("Choose what to generate for the open template.")
+                            : TRANS("Build the song structure and choose parts before writing music."), {22, 39, 635, 20}, 13);
+        if (musicStage) return;
         drawPanel(g, settings);
         drawPanel(g, preview);
         label(g, TRANS("Choose a starting point"), settings.reduced(14).removeFromTop(22), 17, true);
@@ -263,7 +488,18 @@ public:
         auto area = getLocalBounds().reduced(16);
         area.removeFromTop(63);
         auto bottom = area.removeFromBottom(40);
-        open.setBounds(bottom.removeFromRight(190).reduced(0,4));
+        if (musicStage) {
+            applyMusic.setBounds(bottom.removeFromRight(186).reduced(0,4));
+            tuneTemplate.setBounds(bottom.removeFromLeft(150).reduced(0,4));
+            status.setBounds(bottom.reduced(10,0));
+            auto controls = area.removeFromTop(42);
+            chordsOnly.setBounds(controls.removeFromLeft(180).reduced(0,4));
+            wholeSong.setBounds(controls.removeFromLeft(190).reduced(6,4));
+            brief.setBounds(area.removeFromTop(90).withTrimmedTop(6));
+            review.setBounds(area.withTrimmedTop(12).withTrimmedBottom(8));
+            return;
+        }
+        generate.setBounds(bottom.removeFromRight(190).reduced(0,4));
         status.setBounds(bottom.withTrimmedRight(8));
         area.removeFromBottom(8);
         settings = area.removeFromLeft(jlimit(258,330,area.getWidth() * 37 / 100));
@@ -276,9 +512,7 @@ public:
         single(genre);
         single(mood);
         single(form);
-        auto actions = left.removeFromTop(32);
-        previewForm.setBounds(actions.removeFromLeft(actions.getWidth() / 2).withTrimmedRight(4));
-        generate.setBounds(actions.withTrimmedLeft(4));
+        previewForm.setBounds(left.removeFromTop(32));
         left.removeFromTop(24);
         const auto pair = [&](Component& a, Component& b) {
             auto row = left.removeFromTop(27);
@@ -308,6 +542,25 @@ public:
     }
 
 private:
+    std::array<Component*,6> compositionControls() {
+        return {&brief,&review,&chordsOnly,&wholeSong,&applyMusic,&tuneTemplate};
+    }
+
+    void syncCompositionControls() {
+        for (auto* button : {&chordsOnly,&wholeSong,&tuneTemplate}) button->setEnabled(!composing);
+        applyMusic.setEnabled(!composing && composition.after.getSize() > 0);
+    }
+
+    void showStage(bool music) {
+        musicStage = music;
+        for (auto* child : getChildren()) child->setVisible(!music);
+        for (auto* child : compositionControls()) child->setVisible(music);
+        status.setVisible(true);
+        syncCompositionControls();
+        resized();
+        repaint();
+    }
+
     template<size_t N>
     static void populate(ComboBox& box, const std::array<const char*,N>& names, const String& caption, const char* id) {
         box.setTitle(caption);
@@ -438,8 +691,7 @@ private:
         const bool current = templateCurrent();
         for (auto* row : sectionRows) row->actions.setEnabled(current);
         addSection.setEnabled(current && sectionRows.size() < maxSections);
-        open.setEnabled(current && count > 0);
-        generate.setColour(TextButton::buttonColourId, current ? surface : surface.interpolatedWith(accent, .38f));
+        generate.setEnabled(!current || count > 0);
     }
 
     std::shared_ptr<GeneratorModule> module;
@@ -448,8 +700,13 @@ private:
     TextEditor title;
     ComboBox genre,mood,form,meter,key,mode;
     Slider tempo;
-    TextButton previewForm{TRANS("Preview form")}, generate{TRANS("Create template")}, open{TRANS("Open template")}, addSection{TRANS("Add section")};
+    TextButton previewForm{TRANS("Preview form")}, generate{TRANS("Create template")}, addSection{TRANS("Add section")};
     Label status, summary;
+    TextEditor brief, review;
+    TextButton chordsOnly{TRANS("Generate chords only")}, wholeSong{TRANS("Generate entire song")};
+    TextButton applyMusic{TRANS("Apply music")}, tuneTemplate{TRANS("New template")};
+    bool musicStage = false, composing = false;
+    CompositionProposal composition;
     std::array<ToggleButton, parts.size()> partChecks;
     Component sectionGrid;
     Viewport viewport;
@@ -465,37 +722,88 @@ std::unique_ptr<ostfstudio::tools::NativeTool> MainComponent::createProjectGener
     if (!module->open()) return {};
     return std::make_unique<GeneratorProcessor>([this,module]() -> std::unique_ptr<Component> {
         const auto safe = Component::SafePointer<MainComponent>(this);
-        const auto generation = projectGeneration_;
-        auto open = [safe, generation](juce::Component& panel, GeneratorPanel::BuildTemplate build) {
-            auto owner = juce::Component::SafePointer<juce::Component>(&panel);
-            if (!safe || safe->recordTrack_ || safe->projectGeneration_ != generation) {
-                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, TRANS(generatorTitle),
-                    TRANS("The open project changed. Reopen the generator to continue."), TRANS("OK"), &panel);
-                return;
-            }
-            auto apply = [safe, generation, build = std::move(build), owner](int accepted) {
-                if (!accepted || !safe || !owner || safe->recordTrack_ || safe->projectGeneration_ != generation) return;
+        auto generation = std::make_shared<decltype(projectGeneration_)>(projectGeneration_);
+        const auto current = [safe, generation] { return safe && safe->projectGeneration_ == *generation; };
+        const auto canCompose = [safe, current] {
+            return current() && safe->project_ && !safe->recordTrack_ && safe->project_->addedClips.empty();
+        };
+        auto open = [safe, generation, current](Component& panel, GeneratorPanel::BuildTemplate build) {
+            auto owner = Component::SafePointer<GeneratorPanel>(dynamic_cast<GeneratorPanel*>(&panel));
+            if (!current() || safe->recordTrack_) return;
+            auto apply = [safe, generation, current, build = std::move(build), owner](int accepted) {
+                if (!accepted || !current() || !owner || safe->recordTrack_) return;
                 const auto bytes = build();
                 if (!bytes) return;
-                juce::MemoryInputStream stream(*bytes, false);
-                if (safe->openPreview(stream, {}, true)) {
-                    safe->setWorkspaceMode(WorkspaceMode::arrangement);
-                    safe->markSessionEdited();
-                    safe->statusLabel_.setText(TRANS("Template opened. Add chords in the timeline or edit the tracks with OSTF Tools."),
-                                               juce::dontSendNotification);
-                }
+                auto* window = owner->findParentComponentOfClass<DocumentWindow>();
+                auto& slots = safe->globalTools_.toolSlots;
+                const auto slot = std::find_if(slots.begin(), slots.end(),
+                    [window](const auto& entry) { return window && entry->editor.get() == window; });
+                if (slot == slots.end()) return;
+                // Keep the current tool and editor alive across adoption of the new score.
+                auto generator = std::move(*slot);
+                slots.erase(slot);
+                MemoryInputStream stream(*bytes, false);
+                const bool opened = safe->openPreview(stream, {}, true);
+                slots.push_back(std::move(generator));
+                safe->globalTools_.tools.setButtonText(TRANS("Global Tools") + " " + String(int(slots.size())));
+                if (!opened) return;
+                *generation = safe->projectGeneration_;
+                safe->setWorkspaceMode(WorkspaceMode::arrangement);
+                safe->markSessionEdited();
+                owner->showComposition();
+                window->toFront(true);
             };
             if (safe->project_) {
                 const bool unsaved = safe->sessionEdited_ || safe->savedScore_ != safe->project_->sourceScore;
                 const auto message = unsaved
                     ? TRANS("Replace the current project with the template and discard unsaved changes?")
                     : TRANS("Replace the current project with the template?");
-                juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS(generatorTitle),
+                AlertWindow::showOkCancelBox(MessageBoxIconType::QuestionIcon, TRANS(generatorTitle),
                     message, TRANS("Open template"), TRANS("Cancel"), &panel,
-                    juce::ModalCallbackFunction::create(std::move(apply)));
-            } else juce::MessageManager::callAsync([apply = std::move(apply)] { apply(1); });
+                    ModalCallbackFunction::create(std::move(apply)));
+            } else MessageManager::callAsync([apply = std::move(apply)] { apply(1); });
         };
-        return std::make_unique<GeneratorPanel>(module, std::move(open), finish());
+        auto compose = [safe, canCompose](String brief, bool wholeSong, std::function<void(CompositionProposal)> reply) {
+            if (!canCompose()) {
+                reply({{}, {}, TRANS("Finish recording or consolidate added clips before generating music.")});
+                return;
+            }
+            const auto provider = safe->activeAi_;
+            if (!provider) {
+                reply({{}, {}, TRANS("Connect Studio AI before generating.")});
+                return;
+            }
+            auto before = safe->project_->sourceScore;
+            const auto score = JSON::parse(before.toString());
+            if (stepsInBar(score) == 0 || score["timeline"]["sections"].size() == 0 || score["tracks"].size() == 0) {
+                reply({{}, {}, TRANS("The generator needs an open template with sections, tracks and a single meter.")});
+                return;
+            }
+            const auto prompt = compositionPrompt(score, brief, wholeSong);
+            safe->aiConnectionWorker_.addJob([provider, prompt, wholeSong, before = std::move(before), reply = std::move(reply)] {
+                var response;
+                CompositionProposal proposal{before, {}, {}};
+                const auto result = provider->request(prompt, compositionSchema, {}, response);
+                const auto checked = result.wasOk() ? writeComposition(before, response, wholeSong, proposal.after) : result;
+                if (checked.failed()) proposal.error = checked.getErrorMessage();
+                MessageManager::callAsync([reply, proposal = std::move(proposal)]() mutable { reply(std::move(proposal)); });
+            });
+        };
+        auto applyMusic = [safe, canCompose](const CompositionProposal& proposal) {
+            if (!canCompose() || safe->project_->sourceScore != proposal.before)
+                return Result::fail(TRANS("The score changed during generation. Generate a new proposal."));
+            const bool playing = safe->transportActive_;
+            if (playing) safe->stopTransport();
+            const auto result = safe->project_->restoreNoteScore(proposal.after);
+            if (result.wasOk()) {
+                safe->rememberScoreEdit(proposal.before, "Apply generated music");
+                safe->theory_.reset();
+                safe->refreshTheory();
+            }
+            safe->finishNoteEdit(playing);
+            return result;
+        };
+        return std::make_unique<GeneratorPanel>(module, std::move(open), finish(), std::move(compose), std::move(applyMusic));
     });
 }
 
@@ -561,26 +869,28 @@ int checkProjectGenerator(bool expectInstalled) {
     });
     auto* genre = dynamic_cast<ComboBox*>(panel.findChildWithID("template-genre"));
     auto* generate = dynamic_cast<Button*>(panel.findChildWithID("template-generate"));
-    auto* open = dynamic_cast<Button*>(panel.findChildWithID("template-open"));
     auto* preview = dynamic_cast<Button*>(panel.findChildWithID("template-preview"));
     auto* form = dynamic_cast<ComboBox*>(panel.findChildWithID("template-form"));
-    if (!genre || !form || !generate || !open || !preview || !open->isEnabled()) return 2;
+    if (!genre || !form || !generate || !preview || !generate->isEnabled()
+        || panel.findChildWithID("compose-chords")->isVisible() || panel.findChildWithID("compose-song")->isVisible()) return 2;
+    auto* addSection = dynamic_cast<Button*>(panel.findChildWithID("template-add-section"));
+    if (!addSection) return 36;
     form->setSelectedId(4, sendNotificationSync);
-    if (open->isEnabled()) return 36;
+    if (addSection->isEnabled()) return 36;
     approve = false;
     generate->onClick();
-    if (applied.isObject() || open->isEnabled()) return 36;
+    if (applied.isObject() || addSection->isEnabled()) return 36;
     approve = true;
     generate->onClick();
     if (int(applied["timeline"]["sections"][0]["duration"]) != 16 * 4 * 960) return 37;
     form->onChange(); // Deliver a queued notification after applying the current selection.
-    if (!open->isEnabled()) return 30;
-    open->onClick();
+    if (!addSection->isEnabled()) return 30;
+    generate->onClick();
     if (int(applied["timeline"]["sections"][0]["duration"]) != 16 * 4 * 960) return 31;
     form->setSelectedId(5, sendNotificationSync);
-    if (open->isEnabled()) return 32;
+    if (addSection->isEnabled()) return 32;
     generate->onClick();
-    open->onClick();
+    generate->onClick();
     if (applied["timeline"]["sections"][0]["role"] != "chorus") return 33;
     form->setSelectedId(1, sendNotificationSync);
     for (int id = 1; id <= int(genres.size()); ++id) {
@@ -589,7 +899,7 @@ int checkProjectGenerator(bool expectInstalled) {
             form->setSelectedId(pattern, sendNotificationSync);
             applied = var{};
             generate->onClick();
-            if (!open->isEnabled()) return 3;
+            if (!addSection->isEnabled()) return 3;
             if (!applied.isObject() || applied["harmony"]["chords"].size() != 0
                 || applied["tracks"].size() == 0) return 4;
             const auto draft = module->run(id - 1,0,pattern - 1);
@@ -599,23 +909,29 @@ int checkProjectGenerator(bool expectInstalled) {
                 || int(applied["timeline"]["meterChanges"][0]["denominator"]) != timing.denominator
                 || int(applied["timeline"]["sections"][0]["duration"]) != draft->sections[0].bars * 4 * 960
                     * timing.numerator / timing.denominator) return 35;
-            for (const auto& track : *applied["tracks"].getArray())
-                if (track["clips"].size() != 0) return 5;
+            for (const auto& track : *applied["tracks"].getArray()) {
+                const auto clip = track["clips"][0];
+                const auto program = clip["midiEvents"][0];
+                if (track["clips"].size() != 1 || clip["notes"].size() != 0
+                    || clip["midiEvents"].size() != 1 || program["type"] != "programChange"
+                    || int(program["start"]) != 0 || !integerIn(program["program"],0,127)
+                    || (track["trackType"] == "drum" && int(track["midi"]["channel"]) != 10)) return 5;
+            }
         }
     }
     genre->setSelectedId(4, sendNotificationSync);
-    if (open->isEnabled()) return 6;
+    if (addSection->isEnabled()) return 6;
     applied = var{};
     preview->onClick();
-    if (applied.isObject() || !open->isEnabled()) return 38;
-    const auto snapshot = [&](const char* variable) {
+    if (applied.isObject() || !addSection->isEnabled()) return 38;
+    const auto snapshot = [&](const char* variable, Component& target) {
         const auto path = SystemStats::getEnvironmentVariable(variable, {});
         if (path.isEmpty()) return true;
         FileOutputStream image{File(path)};
         return image.openedOk() && image.setPosition(0) && image.truncate().wasOk()
-            && PNGImageFormat().writeImageToStream(panel.createComponentSnapshot(panel.getLocalBounds()), image);
+            && PNGImageFormat().writeImageToStream(target.createComponentSnapshot(target.getLocalBounds()), image);
     };
-    if (!snapshot("OSTF_GENERATOR_START_PNG")) return 7;
+    if (!snapshot("OSTF_GENERATOR_START_PNG", panel)) return 7;
     auto* tempo = dynamic_cast<Slider*>(panel.findChildWithID("template-tempo"));
     auto* drums = dynamic_cast<ToggleButton*>(panel.findChildWithID("template-part-drums"));
     auto* viewport = dynamic_cast<Viewport*>(panel.findChildWithID("template-sections"));
@@ -624,16 +940,86 @@ int checkProjectGenerator(bool expectInstalled) {
     first->length.setValue(6, sendNotificationSync);
     tempo->setValue(90, dontSendNotification);
     drums->setToggleState(false, dontSendNotification);
-    open->onClick();
+    generate->onClick();
     if (int(applied["timeline"]["tempoChanges"][0]["bpm"]) != 90
         || int(applied["timeline"]["meterChanges"][0]["numerator"]) != 3
         || int(applied["timeline"]["sections"][0]["duration"]) != 6 * 3 * 960
         || int(applied["timeline"]["sections"][1]["start"]) != 6 * 3 * 960
         || applied["tracks"].size() != 4 || applied["song"]["primaryMelodyTrackId"] != "lead") return 9;
-    if (!snapshot("OSTF_GENERATOR_PNG")) return 10;
+    if (!snapshot("OSTF_GENERATOR_PNG", panel)) return 10;
     const auto json = JSON::toString(applied, true);
     MemoryInputStream stream(json.toRawUTF8(), json.getNumBytesAsUTF8(), false);
     if (!studio.openPreview(stream, {}, true)) return 19;
+    const auto before = studio.project_->sourceScore;
+    if (studio.project_->programChanges[0].size() != 1 || studio.project_->programChanges[0][0].program != 80
+        || studio.trackControls_[0]->instrumentAssignment.isObject()) return 39;
+
+    Array<var> chordSections, songSections;
+    for (const auto& section : *applied["timeline"]["sections"].getArray()) {
+        const auto cycle = Array<var>{"F", "Bb"};
+        chordSections.add(toolObject({{"id",section["id"]},{"chords",cycle},{"parts",Array<var>{}}}));
+        Array<var> performances;
+        for (const auto& track : *applied["tracks"].getArray()) {
+            const auto note = toolObject({{"step",0},{"length",4},{"pitch",60},{"velocity",90}});
+            performances.add(toolObject({{"id",track["id"]},{"bars",1},{"notes",Array<var>{note}}}));
+        }
+        songSections.add(toolObject({{"id",section["id"]},{"chords",Array<var>{}},{"parts",performances}}));
+    }
+    const auto chordsProposal = toolObject({{"sections",chordSections}});
+    MemoryBlock chordsBytes, fullBytes, regenerated;
+    if (writeComposition(before, chordsProposal, false, chordsBytes).failed()) return 40;
+    const auto chordsDocument = JSON::parse(chordsBytes.toString());
+    const auto matches = [](const var& a, const var& b) { return JSON::toString(a, true) == JSON::toString(b, true); };
+    if (!matches(chordsDocument["tracks"], applied["tracks"]) || !matches(chordsDocument["timeline"], applied["timeline"])
+        || chordsDocument["harmony"]["chords"][0]["label"] != "F") return 41;
+    const auto songProposal = toolObject({{"sections",songSections}});
+    if (writeComposition(chordsBytes, songProposal, true, fullBytes).failed()) return 42;
+    const auto fullDocument = JSON::parse(fullBytes.toString());
+    if (!matches(fullDocument["harmony"], chordsDocument["harmony"])
+        || fullDocument["tracks"][0]["clips"][1]["notes"].size() != 6
+        || !matches(fullDocument["tracks"][0]["clips"][0], chordsDocument["tracks"][0]["clips"][0])
+        || studio.project_->restoreNoteScore(fullBytes).failed()) return 43;
+    if (writeComposition(fullBytes, songProposal, true, regenerated).failed()
+        || JSON::parse(regenerated.toString())["tracks"][0]["clips"].size() != fullDocument["tracks"][0]["clips"].size()
+        || studio.project_->restoreNoteScore(before).failed()) return 44;
+    if (writeComposition(before, songProposal, false, regenerated).wasOk()) return 45;
+    auto directSong = JSON::parse(JSON::toString(songProposal, true));
+    for (int i = 0; i < directSong["sections"].size(); ++i)
+        directSong["sections"][i].getDynamicObject()->setProperty("chords", chordSections[i]["chords"]);
+    if (writeComposition(before, directSong, true, regenerated).failed()) return 46;
+    const auto directDocument = JSON::parse(regenerated.toString());
+    if (!matches(directDocument["harmony"], chordsDocument["harmony"])
+        || directDocument["tracks"][0]["clips"][1]["notes"].size() != 6) return 47;
+
+    bool didApply = false;
+    std::optional<bool> requested;
+    GeneratorPanel musicPanel(module, {}, ostfstudio::console::finishes[0],
+        [&](String, bool whole, std::function<void(CompositionProposal)> reply) {
+            requested = whole;
+            reply({before, whole ? regenerated : chordsBytes, {}});
+        },
+        [&](const CompositionProposal& proposal) {
+            didApply = proposal.after == regenerated;
+            return Result::ok();
+        });
+    musicPanel.showComposition();
+    auto* generateChords = dynamic_cast<Button*>(musicPanel.findChildWithID("compose-chords"));
+    auto* generateSong = dynamic_cast<Button*>(musicPanel.findChildWithID("compose-song"));
+    auto* applyMusic = dynamic_cast<Button*>(musicPanel.findChildWithID("compose-apply"));
+    if (!generateChords || !generateSong || !applyMusic || applyMusic->isEnabled()) return 48;
+    generateChords->onClick();
+    if (requested != false || didApply || !applyMusic->isEnabled()) return 49;
+    generateSong->onClick();
+    if (requested != true || didApply || !applyMusic->isEnabled()
+        || !snapshot("OSTF_GENERATOR_MUSIC_PNG", musicPanel)) return 50;
+    applyMusic->onClick();
+    if (!didApply || applyMusic->isEnabled()) return 51;
+    auto* newTemplate = dynamic_cast<Button*>(musicPanel.findChildWithID("compose-new-template"));
+    if (!newTemplate || !generateChords->isVisible() || !generateSong->isVisible()) return 52;
+    newTemplate->onClick();
+    if (generateChords->isVisible() || generateSong->isVisible()
+        || !musicPanel.findChildWithID("template-generate")->isVisible()) return 53;
+
     auto& editor = studio.globalEditor_;
     const auto lane = ostfstudio::TimelineLane::chord;
     editor.commit = [&](Array<var> oldEvents, Array<var> newEvents) {
@@ -652,6 +1038,6 @@ int checkProjectGenerator(bool expectInstalled) {
     apply->onClick();
     const auto edited = JSON::parse(studio.project_->sourceScore.toString());
     if (edited["harmony"]["chords"].size() != 1 || edited["harmony"]["chords"][0]["label"] != "Fmaj7"
-        || edited["tracks"][0]["clips"].size() != 0) return 22;
+        || edited["tracks"][0]["clips"][0]["notes"].size() != 0) return 22;
     return 0;
 }

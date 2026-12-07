@@ -14,7 +14,7 @@ Abre cada herramienta desde la llave correspondiente a su ámbito.
 
 Activa el componente opcional en el instalador y arrastra **New Project Generator** desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
 
-Elige entre 80 formas locales de 16 géneros. El pop incluye introducciones cortas y largas y una forma que empieza con el estribillo. El jazz, el blues y el house tienen estructuras propias. Pulsa **Create template** para abrir el arreglo tras confirmar el reemplazo del proyecto visible. Para revisar y ajustar las secciones y las pistas vacías antes de abrir la plantilla, pulsa **Preview form**. Después puedes añadir acordes e interpretaciones en Studio.
+Elige entre 80 formas locales de 16 géneros. El pop incluye introducciones cortas y largas y una forma que empieza con el estribillo. El jazz, el blues y el house tienen estructuras propias. Pulsa **Create template** para abrir el arreglo tras confirmar el reemplazo del proyecto visible. Para revisar y ajustar las secciones y las pistas vacías antes de abrir la plantilla, pulsa **Preview form**. El generador permanece abierto sobre el arreglo. Con Studio AI conectado, elige generar solo acordes o toda la canción, revisa la propuesta y aplícala. Las pistas llevan cambios de programa General MIDI.
 
 [![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 
