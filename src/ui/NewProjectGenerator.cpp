@@ -2,6 +2,7 @@
 #include "BinaryData.h"
 #include "plugins/tools/SectionPlan.h"
 #include "ui/OptionalToolModule.h"
+#include "plugins/tools/project-generator/Catalogue.h"
 #define OSTF_NATIVE_TOOL 1
 #include "plugins/tools/SelectionToolProcessor.h"
 
@@ -17,10 +18,11 @@ struct AuthoredSection {
     String name;
 };
 
-Result writeTemplate(const String& title, int genre, int mood, int bpm, int beats, int key, bool minor,
+Result writeTemplate(const String& title, int genre, int mood, int bpm, int meterIndex, int key, bool minor,
                      const std::vector<AuthoredSection>& plan, const std::vector<int>& trackPlan, MemoryBlock& bytes) {
     auto score = JSON::parse(String::fromUTF8(BinaryData::NewProject_ostf, BinaryData::NewProject_ostfSize));
-    const auto barTicks = int(score["ppq"]) * beats;
+    const auto timing = meters[size_t(meterIndex)];
+    const auto barTicks = int(score["ppq"]) * 4 * timing.numerator / timing.denominator;
     Array<var> sections, tracks;
     int start = 0;
     for (const auto& section : plan) {
@@ -32,14 +34,14 @@ Result writeTemplate(const String& title, int genre, int mood, int bpm, int beat
     auto& timeline = *score["timeline"].getDynamicObject();
     timeline.setProperty("duration", start);
     timeline.setProperty("sections", sections);
-    timeline.setProperty("meterChanges", Array<var>{toolObject({{"at",0},{"numerator",beats},{"denominator",4}})});
+    timeline.setProperty("meterChanges", Array<var>{toolObject({{"at",0},{"numerator",timing.numerator},{"denominator",timing.denominator}})});
     timeline.setProperty("tempoChanges", Array<var>{toolObject({{"at",0},{"bpm",bpm}})});
 
     const String tonic(roots[size_t(key)]);
     const auto mode = minor ? "minor" : "major";
     auto& song = *score["song"].getDynamicObject();
     song.setProperty("title", title);
-    song.setProperty("genres", Array<var>{toolObject({{"id","template-genre"},{"name",genres[size_t(genre)]}})});
+    song.setProperty("genres", Array<var>{toolObject({{"id","template-genre"},{"name",genres[size_t(genre)].name}})});
     song.setProperty("moods", Array<var>{toolObject({{"id","template-mood"},{"name",moods[size_t(mood)]}})});
     song.setProperty("key", toolObject({{"state","tonal"},{"mode",mode},{"label",tonic + " " + mode},
         {"tonic",toolObject({{"step",tonic.substring(0,1)},{"alter",tonic.endsWith("#") ? 1 : tonic.endsWith("b") ? -1 : 0}})}}));
@@ -87,12 +89,15 @@ public:
         : AudioProcessorEditor(processor), panel(std::move(content)) {
         addAndMakeVisible(*panel);
         setResizable(true, false);
-        setResizeLimits(750, 570, 1300, 860);
+        limits.setMinimumSize(750, 570);
+        setConstrainer(&limits);
         setSize(panel->getWidth(), panel->getHeight());
     }
+    ~GeneratorEditor() override { setConstrainer(nullptr); }
     void resized() override { panel->setBounds(getLocalBounds()); }
 private:
     std::unique_ptr<Component> panel;
+    ComponentBoundsConstrainer limits;
 };
 
 class GeneratorProcessor final : public ostfstudio::tools::SelectionToolProcessor<ostfstudio::tools::globalScope> {
@@ -155,12 +160,18 @@ public:
         title.setTitle(TRANS("Song title"));
         title.setInputRestrictions(96);
         title.setText(TRANS("New song"), false);
-        populate(genre, genres, TRANS("Genre"), "template-genre");
+        std::array<const char*, genres.size()> genreNames{};
+        for (size_t i = 0; i < genres.size(); ++i) genreNames[i] = genres[i].name;
+        populate(genre, genreNames, TRANS("Genre"), "template-genre");
         populate(mood, moods, TRANS("Mood"), "template-mood");
-        populate(form, forms, TRANS("Song form"), "template-form");
+        form.setTitle(TRANS("Song form"));
+        form.setComponentID("template-form");
+        refreshForms();
         populate(key, roots, TRANS("Key"), "template-key");
         populate(mode, std::array{"Major","Minor"}, TRANS("Mode"), "template-mode");
-        populate(meter, std::array{"3/4","4/4"}, TRANS("Time signature"), "template-meter");
+        std::array<const char*, meters.size()> meterNames{};
+        for (size_t i = 0; i < meters.size(); ++i) meterNames[i] = meters[i].label;
+        populate(meter, meterNames, TRANS("Time signature"), "template-meter");
         tempo.setTitle(TRANS("Tempo (BPM)"));
         tempo.setComponentID("template-tempo");
         tempo.setSliderStyle(Slider::IncDecButtons);
@@ -171,6 +182,7 @@ public:
         viewport.setScrollBarsShown(true, false);
         status.setMinimumHorizontalScale(.85f);
         summary.setJustificationType(Justification::centredLeft);
+        summary.setMinimumHorizontalScale(.72f);
         summary.setColour(Label::textColourId, accent);
         for (size_t i = 0; i < partChecks.size(); ++i) {
             auto& button = partChecks[i];
@@ -189,7 +201,7 @@ public:
                 menu.addItem(int(i + 1), TRANS(sectionKinds[i].name));
             menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&addSection),
                 [safe = SafePointer<GeneratorPanel>(this)](int item) {
-                    if (!safe || !item || !safe->templateCurrent || safe->sectionRows.size() >= int(sectionKinds.size())) return;
+                    if (!safe || !item || !safe->templateCurrent() || safe->sectionRows.size() >= maxSections) return;
                     safe->appendSection({item - 1, 4});
                     safe->layoutSections();
                     safe->viewport.setViewPosition(0, safe->sectionGrid.getHeight());
@@ -198,19 +210,20 @@ public:
         };
         for (auto* field : {&genre,&mood,&form})
             field->onChange = [this] {
-                templateCurrent = false;
+                refreshForms();
                 updatePreview();
-                status.setText(TRANS("Create the template to apply the selected genre, mood and form."), dontSendNotification);
+                if (!templateCurrent())
+                    status.setText(TRANS("Create the template to apply the selected genre, mood and form."), dontSendNotification);
             };
         open.onClick = [this, create] {
-            if (!templateCurrent) return;
+            if (!templateCurrent()) return;
             std::vector<AuthoredSection> plan;
             for (auto* section : sectionRows) plan.push_back(section->section());
             auto songTitle = title.getText().trim();
             if (songTitle.isEmpty()) songTitle = TRANS("New song");
             MemoryBlock bytes;
             const auto result = writeTemplate(songTitle, genre.getSelectedId() - 1, mood.getSelectedId() - 1,
-                roundToInt(tempo.getValue()), meter.getSelectedId() + 2, key.getSelectedId() - 1,
+                roundToInt(tempo.getValue()), meter.getSelectedId() - 1, key.getSelectedId() - 1,
                 mode.getSelectedId() == 2, plan, selectedParts(), bytes);
             if (result.wasOk()) create(std::move(bytes), *this);
             else status.setText(result.getErrorMessage(), dontSendNotification);
@@ -276,12 +289,12 @@ public:
         summary.setBounds(right.removeFromTop(25));
         columns = right.removeFromTop(18);
         columns.removeFromRight(viewport.getScrollBarThickness());
-        auto tracks = right.removeFromBottom(116);
+        auto tracks = right.removeFromBottom(24 + int((partChecks.size() + 1) / 2) * 26);
         partHeading = tracks.removeFromTop(24);
         for (size_t i = 0; i < partChecks.size(); i += 2) {
             auto row = tracks.removeFromTop(26);
             partChecks[i].setBounds(row.removeFromLeft(row.getWidth()/2));
-            partChecks[i+1].setBounds(row);
+            if (i + 1 < partChecks.size()) partChecks[i+1].setBounds(row);
         }
         auto add = right.removeFromBottom(30);
         addSection.setBounds(add.removeFromLeft(132).reduced(0, 2));
@@ -311,16 +324,34 @@ private:
         g.drawRoundedRectangle(box.toFloat().reduced(.5f),8.f,1.f);
     }
 
+    std::array<int, 3> selection() const {
+        return {genre.getSelectedId() - 1, mood.getSelectedId() - 1, form.getSelectedId() - 1};
+    }
+
+    bool templateCurrent() const { return appliedSelection && *appliedSelection == selection(); }
+
+    void refreshForms() {
+        const auto index = genre.getSelectedId() - 1;
+        if (listedGenre == index || index < 0) return;
+        listedGenre = index;
+        form.clear(dontSendNotification);
+        for (const auto& pattern : genres[size_t(index)].forms)
+            form.addItem(TRANS(pattern.name), form.getNumItems() + 1);
+        form.setSelectedId(1, dontSendNotification);
+    }
+
     void regenerate() {
-        const auto draft = module->run(genre.getSelectedId()-1, mood.getSelectedId()-1, form.getSelectedId()-1);
+        refreshForms();
+        const auto choice = selection();
+        const auto draft = module->run(choice[0], choice[1], choice[2]);
         if (!draft) {
-            templateCurrent = false;
+            appliedSelection.reset();
             updatePreview();
             status.setText(TRANS("The structure template could not be created."), dontSendNotification);
             return;
         }
         tempo.setValue(draft->bpm, dontSendNotification);
-        meter.setSelectedId(draft->beats-2, dontSendNotification);
+        meter.setSelectedId(draft->meter+1, dontSendNotification);
         key.setSelectedId(draft->key+1, dontSendNotification);
         mode.setSelectedId(draft->minor ? 2 : 1, dontSendNotification);
         for (size_t i = 0; i < partChecks.size(); ++i)
@@ -328,11 +359,11 @@ private:
                                          dontSendNotification);
         sectionRows.clear();
         for (const auto& section : draft->sections) appendSection(section);
-        templateCurrent = true;
+        appliedSelection = choice;
         layoutSections();
         viewport.setViewPosition(0,0);
         updatePreview();
-        status.setText(TRANS("Adjust the sections and tracks, then open the template to add music."), dontSendNotification);
+        status.setText(TRANS("Template applied") + " · " + genre.getText() + " / " + form.getText(), dontSendNotification);
     }
 
     void appendSection(Section section) {
@@ -346,7 +377,7 @@ private:
             menu.addItem(3, TRANS("Remove section"), sectionRows.size() > 1);
             menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&row->actions),
                 [safe = SafePointer<GeneratorPanel>(this), anchor = SafePointer<SectionRow>(row)](int item) {
-                    if (!safe || !anchor || !item || !safe->templateCurrent) return;
+                    if (!safe || !anchor || !item || !safe->templateCurrent()) return;
                     const int at = safe->sectionRows.indexOf(anchor.getComponent());
                     if (item == 1 && at > 0) safe->sectionRows.move(at,at - 1);
                     if (item == 2 && at < safe->sectionRows.size() - 1) safe->sectionRows.move(at,at + 1);
@@ -378,11 +409,16 @@ private:
             bar = next;
         }
         const auto count = int(selectedParts().size());
-        summary.setText(String(bar - 1) + " " + TRANS("bars") + "   /   " + String(count) + " "
+        const auto presetName = appliedSelection
+            ? TRANS(genres[size_t((*appliedSelection)[0])].forms[size_t((*appliedSelection)[2])].name) + "   /   "
+            : String{};
+        summary.setText(presetName + String(bar - 1) + " " + TRANS("bars") + "   /   " + String(count) + " "
             + TRANS("empty tracks"), dontSendNotification);
-        for (auto* row : sectionRows) row->actions.setEnabled(templateCurrent);
-        addSection.setEnabled(templateCurrent && sectionRows.size() < int(sectionKinds.size()));
-        open.setEnabled(templateCurrent && count > 0);
+        const bool current = templateCurrent();
+        for (auto* row : sectionRows) row->actions.setEnabled(current);
+        addSection.setEnabled(current && sectionRows.size() < maxSections);
+        open.setEnabled(current && count > 0);
+        generate.setColour(TextButton::buttonColourId, current ? surface : surface.interpolatedWith(accent, .38f));
     }
 
     std::shared_ptr<GeneratorModule> module;
@@ -398,7 +434,8 @@ private:
     Viewport viewport;
     OwnedArray<SectionRow> sectionRows;
     Rectangle<int> settings,preview,columns,partHeading;
-    bool templateCurrent = false;
+    int listedGenre = -1;
+    std::optional<std::array<int, 3>> appliedSelection;
 };
 }
 
@@ -460,34 +497,74 @@ int checkProjectGenerator(bool expectInstalled) {
     if (studio.globalTools_.toolSlots.size() != 1) return 16;
     const auto& slot = *studio.globalTools_.toolSlots.front();
     if (!slot.native || slot.plugin || !slot.editor || slot.key != "ostf-tool:new-project-generator") return 17;
+    auto* toolEditor = dynamic_cast<AudioProcessorEditor*>(slot.editor->getContentComponent());
+    const auto* constrainer = toolEditor ? toolEditor->getConstrainer() : nullptr;
+    if (!constrainer || constrainer->getMaximumWidth() < 10000 || constrainer->getMaximumHeight() < 10000) return 27;
     studio.itemDropped(drop);
     if (studio.globalTools_.toolSlots.size() != 1) return 18;
     auto module = std::make_shared<GeneratorModule>();
     if (!module->open()) return generatorModuleFile().existsAsFile() ? 12 : 11;
-    const auto regular = module->run(0,0,0);
-    const auto loop = module->run(2,3,1);
-    const auto jazz = module->run(3,1,2);
+    const auto shortPop = module->run(0,0,0);
+    const auto longPop = module->run(0,0,3);
+    const auto chorusPop = module->run(0,0,4);
+    const auto jazz = module->run(3,1,0);
     const auto acoustic = module->run(4,4,0);
-    if (!regular || !loop || !jazz || !acoustic || module->run(-1,0,0)
-        || regular->sections.size() != 8 || loop->sections.size() != 1 || loop->sections[0].bars != 16
-        || jazz->beats != 3 || jazz->bpm != 88 || jazz->sections[1].kind != 8
+    if (!shortPop || !longPop || !chorusPop || !jazz || !acoustic || module->run(-1,0,0) || module->run(0,0,5)
+        || shortPop->sections.front().bars != 4 || longPop->sections.front().bars != 16
+        || chorusPop->sections.front().kind != chorus || jazz->meter != 0 || jazz->bpm != 88
         || acoustic->tracks.size() != 3 || !acoustic->minor) return 1;
+    for (int i = 0; i < int(genres.size()); ++i) {
+        StringArray signatures;
+        for (int j = 0; j < int(genres[size_t(i)].forms.size()); ++j) {
+            const auto draft = module->run(i,0,j);
+            if (!draft) return 28;
+            String signature = String(draft->meter) + ":";
+            for (const auto& section : draft->sections)
+                signature += String(section.kind) + "/" + String(section.bars) + ";";
+            if (signatures.contains(signature)) return 29;
+            signatures.add(signature);
+        }
+    }
 
     var applied;
     GeneratorPanel panel(module, [&](MemoryBlock bytes, Component&) { applied = JSON::parse(bytes.toString()); });
     auto* genre = dynamic_cast<ComboBox*>(panel.findChildWithID("template-genre"));
     auto* generate = dynamic_cast<Button*>(panel.findChildWithID("template-generate"));
     auto* open = dynamic_cast<Button*>(panel.findChildWithID("template-open"));
-    if (!genre || !generate || !open || !open->isEnabled()) return 2;
-    for (const auto id : {1,2,3,4,5}) {
+    auto* form = dynamic_cast<ComboBox*>(panel.findChildWithID("template-form"));
+    if (!genre || !form || !generate || !open || !open->isEnabled()) return 2;
+    form->setSelectedId(4, dontSendNotification);
+    generate->onClick();
+    form->onChange(); // Deliver a queued notification after applying the current selection.
+    if (!open->isEnabled()) return 30;
+    open->onClick();
+    if (int(applied["timeline"]["sections"][0]["duration"]) != 16 * 4 * 960) return 31;
+    form->setSelectedId(5, sendNotificationSync);
+    if (open->isEnabled()) return 32;
+    generate->onClick();
+    open->onClick();
+    if (applied["timeline"]["sections"][0]["role"] != "chorus") return 33;
+    form->setSelectedId(1, sendNotificationSync);
+    for (int id = 1; id <= int(genres.size()); ++id) {
         genre->setSelectedId(id, sendNotificationSync);
-        generate->onClick();
-        if (!open->isEnabled()) return 3;
-        open->onClick();
-        if (!applied.isObject() || applied["harmony"]["chords"].size() != 0
-            || applied["tracks"].size() == 0) return 4;
-        for (const auto& track : *applied["tracks"].getArray())
-            if (track["clips"].size() != 0) return 5;
+        for (int pattern = 1; pattern <= form->getNumItems(); ++pattern) {
+            form->setSelectedId(pattern, sendNotificationSync);
+            generate->onClick();
+            if (!open->isEnabled()) return 3;
+            applied = var{};
+            open->onClick();
+            if (!applied.isObject() || applied["harmony"]["chords"].size() != 0
+                || applied["tracks"].size() == 0) return 4;
+            const auto draft = module->run(id - 1,0,pattern - 1);
+            if (!draft) return 34;
+            const auto timing = meters[size_t(draft->meter)];
+            if (int(applied["timeline"]["meterChanges"][0]["numerator"]) != timing.numerator
+                || int(applied["timeline"]["meterChanges"][0]["denominator"]) != timing.denominator
+                || int(applied["timeline"]["sections"][0]["duration"]) != draft->sections[0].bars * 4 * 960
+                    * timing.numerator / timing.denominator) return 35;
+            for (const auto& track : *applied["tracks"].getArray())
+                if (track["clips"].size() != 0) return 5;
+        }
     }
     genre->setSelectedId(4, sendNotificationSync);
     if (open->isEnabled()) return 6;
@@ -513,7 +590,7 @@ int checkProjectGenerator(bool expectInstalled) {
         || int(applied["timeline"]["meterChanges"][0]["numerator"]) != 3
         || int(applied["timeline"]["sections"][0]["duration"]) != 6 * 3 * 960
         || int(applied["timeline"]["sections"][1]["start"]) != 6 * 3 * 960
-        || applied["tracks"].size() != 3 || applied["song"]["primaryMelodyTrackId"] != "lead") return 9;
+        || applied["tracks"].size() != 4 || applied["song"]["primaryMelodyTrackId"] != "lead") return 9;
     if (!snapshot("OSTF_GENERATOR_PNG")) return 10;
     const auto json = JSON::toString(applied, true);
     MemoryInputStream stream(json.toRawUTF8(), json.getNumBytesAsUTF8(), false);

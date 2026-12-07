@@ -14,7 +14,7 @@ Abre cada herramienta desde la llave correspondiente a su ámbito.
 
 Activa el componente opcional en el instalador y arrastra **New Project Generator** desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
 
-Elige un género, un ambiente y una forma para crear una plantilla local. Ajusta la longitud y el orden de las secciones, la tonalidad, el compás y las pistas vacías. Abre la plantilla y añade acordes e interpretaciones en Studio.
+Elige entre 80 formas locales de 16 géneros. El pop incluye introducciones cortas y largas y una forma que empieza con el estribillo. El jazz, el blues y el house tienen estructuras propias. Ajusta la longitud y el orden de las secciones, la tonalidad, el compás y las pistas vacías. Abre la plantilla y añade acordes e interpretaciones en Studio.
 
 [![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 

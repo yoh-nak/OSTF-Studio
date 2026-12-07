@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Genre-specific form catalogue and generator resize
+
+Continued from `faa442e`. The Generator previously created a default Pop plan on open, so clicking Create again with the same settings could look inert. Its select callbacks also invalidated the preview without checking whether a queued change had already been applied. The editor now keeps the active genre, mood and form separately, refreshes the form list for the selected genre and checks for unapplied changes by comparing the current selection. Applying a template names the selected form in both the preview summary and the status. The resizable editor retains a minimum operational size and uses the native default maximum instead of fixed application limits.
+
+The shared catalogue contains 16 genres and 80 concrete structures, with instrument-role defaults and 3/4, 4/4, 6/8, 12/8, 5/4 and 7/8 meters. The optional native module uses version 3 of its private structured-template interface and install path. The slot key stays stable for project restoration. Harmony, clips and notes stay empty when a template is opened.
+
+Reviewed SDK 0.12.0 at `3c4a1cd9a973aa1b2eecec45c55f1f2418516e14` and upstream develop `b9a1dedc498859a2c07a7162b3cb41a119d16d9d`. The developer guide, scope and Python generation reference still expose packaging of an authored score and four-bar harmony generation for a supplied compatible score. The newest SDK work compares archived and rendered audition audio. None supplies editable Core 5.2 structure templates or takes the structured local catalogue as input. Studio keeps its existing pinned validation path and SDK revision `706fd8395183b200f1551cae15e13e27e636ff02`.
+
+Windows x64 Release built with the persistent `sdk-native` tree and `OSTFStudioGeneratorPreview` target. The version 3 module returned 80 valid patterns across six meters and 400 genre/form/mood combinations in a standalone export check. Studio then generated and reopened valid scores for all 80 forms, including the Pop intro and chorus-first changes, and verified that a late selection notification preserves the applied template. The actual tool editor's bounds constrainer was checked for the removal of the former 1300 by 860 cap. The optional module omission and the portable stock and native tool browser tests passed. Five CTests, seven installer-choice tests and the 66-guide link check passed.
+
+The Windows verification executable is `build-tools/generator-catalogue-preview/OSTF Studio.exe`. It contains the v3 optional module and reuses the 48 previously verified stock VST3s through NTFS hard links from `stock-verified-preview`. Keep the executable, Tools and OSTF Studio Effects in the same directory. The catalogue screenshots came from the Windows smoke. macOS and new installer generation have not been verified.
+
 ## Template-first New Project Generator
 
 Continued from `dc411f7`. Inspected the supplied Max for Live devices and the embedded web code. Producer’s `generatePlanPreview` calls `generateBlueprintDoc` and `buildLocalTemplateArrangement` to produce a validated plan with empty role-based tracks. Its next step sends the form and roles as context. Composer’s `template()` applies a selected section structure and then fills each bar using a separate harmony pattern. Studio uses the same boundary between project structure and musical content, with its own UI and planning profiles.

@@ -375,4 +375,4 @@ OSTF Studio 本体と同梱プラグインの独自コードは GPL-3.0-only で
 
 開発版は、リードとコーラスをSVP・VSQX・USTXへ書き出せます。内蔵のOSTF Tools 13種はStudioから直接開けます。外部ツールのパッケージはインストール記述子から検出できます。 [歌唱書き出し](docs/manual/README.md#歌唱プロジェクトを書き出す) · [OSTF Toolsの検出](docs/manual/README.md#インストール済みのostf-toolsを探す)
 
-オプションのOSTFツール **New Project Generator** は、ジャンル・雰囲気・曲構成から、編集できる曲の土台をオフラインで作ります。構成、テンポ、キーと空トラックを調整してから開き、Studioでコードや演奏を加えます。 [新規プロジェクトを生成する](docs/manual/README.md#新規プロジェクトを生成する)
+オプションのOSTFツール **New Project Generator** は、16ジャンル・80種類の構成から、編集できる曲の土台をオフラインで作ります。構成、テンポ、キーと空トラックを調整してから開き、Studioでコードや演奏を加えます。 [新規プロジェクトを生成する](docs/manual/README.md#新規プロジェクトを生成する)
