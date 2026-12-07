@@ -394,6 +394,114 @@ void PluginBrowser::finishScan(const juce::String& message) {
     resized();
 }
 
+namespace {
+struct ScanFolders {
+    bool defaults = true;
+    juce::StringArray custom;
+    static ScanFolders read(const juce::File& folder) {
+        ScanFolders result;
+        if (auto config = juce::XmlDocument::parse(folder.getChildFile("scan-folders.xml"));
+            config && config->hasTagName("scan-folders")) {
+            result.defaults = config->getBoolAttribute("defaults", true);
+            for (auto* child : config->getChildIterator()) {
+                const auto path = child->getStringAttribute("path");
+                if (juce::File::isAbsolutePath(path)) result.custom.addIfNotAlreadyThere(path);
+            }
+        }
+        return result;
+    }
+    bool save() const {
+        const auto folder = pluginDataDirectory();
+        if (folder.createDirectory().failed()) return false;
+        juce::XmlElement config("scan-folders");
+        config.setAttribute("defaults", defaults);
+        for (const auto& path : custom) config.createNewChildElement("folder")->setAttribute("path", path);
+        return writeXml(folder.getChildFile("scan-folders.xml"), config);
+    }
+};
+
+class ScanFoldersPanel final : public juce::Component {
+public:
+    explicit ScanFoldersPanel(PluginBrowser& browser) : browser_(&browser), paths_(ScanFolders::read(pluginDataDirectory())) {
+        for (auto* child : std::array<juce::Component*, 7>{&defaults_, &folders_, &add_, &remove_, &save_, &scan_, &status_})
+            addAndMakeVisible(*child);
+        defaults_.setToggleState(paths_.defaults, juce::dontSendNotification);
+        folders_.setTitle(TRANS("Additional VST3 and CLAP folders"));
+        folders_.setTextWhenNothingSelected(folders_.getTitle());
+        folders_.onChange = [this] { remove_.setEnabled(folders_.getSelectedId() > 0); };
+        add_.onClick = [this] {
+            if (chooser_) return;
+            chooser_ = std::make_unique<juce::FileChooser>(TRANS("Add plug-in folder..."),
+                juce::File::getSpecialLocation(juce::File::userHomeDirectory));
+            chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                [safe = SafePointer<ScanFoldersPanel>(this)](const auto& dialog) {
+                    const auto result = dialog.getResult();
+                    juce::MessageManager::callAsync([safe, result] {
+                        if (!safe) return;
+                        safe->chooser_.reset();
+                        if (!result.isDirectory()) return;
+                        const auto path = result.getFullPathName();
+                        safe->paths_.custom.addIfNotAlreadyThere(path, JUCE_WINDOWS != 0);
+                        safe->refresh(safe->paths_.custom.indexOf(path, JUCE_WINDOWS != 0));
+                    });
+                });
+        };
+        remove_.onClick = [this] {
+            const int selected = folders_.getSelectedId() - 1;
+            if (juce::isPositiveAndBelow(selected, paths_.custom.size())) paths_.custom.remove(selected);
+            refresh(-1);
+        };
+        save_.onClick = [this] { save(false); };
+        scan_.onClick = [this] { save(true); };
+        refresh(-1);
+        setSize(570, 165);
+    }
+    void resized() override {
+        auto area = getLocalBounds().reduced(12);
+        defaults_.setBounds(area.removeFromTop(26));
+        auto row = area.removeFromTop(34);
+        remove_.setBounds(row.removeFromRight(95).reduced(2));
+        add_.setBounds(row.removeFromRight(95).reduced(2));
+        folders_.setBounds(row.reduced(2));
+        auto actions = area.removeFromTop(34);
+        scan_.setBounds(actions.removeFromRight(158).reduced(2));
+        save_.setBounds(actions.removeFromRight(105).reduced(2));
+        status_.setBounds(area);
+    }
+private:
+    void refresh(int selected) {
+        folders_.clear(juce::dontSendNotification);
+        folders_.addItemList(paths_.custom, 1);
+        folders_.setSelectedId(selected + 1, juce::dontSendNotification);
+        remove_.setEnabled(selected >= 0);
+    }
+    void save(bool scan) {
+        paths_.defaults = defaults_.getToggleState();
+        const bool saved = paths_.save();
+        status_.setText(saved ? TRANS("Scan folders saved") : TRANS("Could not save scan folders."), juce::dontSendNotification);
+        if (saved && scan && browser_) browser_->scan();
+    }
+    juce::Component::SafePointer<PluginBrowser> browser_;
+    ScanFolders paths_;
+    juce::ToggleButton defaults_{TRANS("Include standard plug-in locations")};
+    juce::ComboBox folders_;
+    juce::TextButton add_{TRANS("Add folder...")}, remove_{TRANS("Remove")}, save_{TRANS("Save")}, scan_{TRANS("Save and scan")};
+    juce::Label status_;
+    std::unique_ptr<juce::FileChooser> chooser_;
+};
+}
+
+void PluginBrowser::showScanFolders(juce::Component* owner) {
+    juce::DialogWindow::LaunchOptions dialog;
+    dialog.dialogTitle = TRANS("Plug-in scan folders");
+    dialog.dialogBackgroundColour = juce::Colour(0xff202b32);
+    dialog.componentToCentreAround = owner;
+    dialog.content.setOwned(new ScanFoldersPanel(*this));
+    dialog.useNativeTitleBar = true;
+    dialog.escapeKeyTriggersCloseButton = true;
+    dialog.launchAsync();
+}
+
 int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& target, const juce::File& isolatedDirectory) {
     if (token.length() != 32 || !token.containsOnly("abcdefABCDEF0123456789")) return 1;
     const auto directory = isolatedDirectory == juce::File{} ? pluginDataDirectory() : isolatedDirectory;
@@ -410,10 +518,16 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
     juce::AudioUnitPluginFormat au;
 #endif
     const bool single = target.isNotEmpty();
+    const auto folders = ScanFolders::read(directory);
     const juce::File targetFile = single ? juce::File(target) : juce::File{};
     if (single && !targetFile.exists()) return 3;
     int skipped = 0;
     auto scan = [&](juce::AudioPluginFormat& format, const juce::String& key, bool allowAsync = false) {
+        auto paths = folders.defaults ? format.getDefaultLocationsToSearch() : juce::FileSearchPath{};
+        if (key != "au") {
+            for (const auto& root : folders.custom)
+                if (juce::File(root).isDirectory()) paths.add(juce::File(root));
+        }
         const auto guard = directory.getChildFile(key + "-scan-in-progress.txt");
         if (single) {
             library.removeFromBlacklist(target);
@@ -422,7 +536,7 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
             if (!guard.replaceWithText(previous.joinIntoString("\n"))) return 1;
         }
         writeStatus(status, "Finding installed " + format.getName() + " plug-ins...", -1.0);
-        juce::PluginDirectoryScanner scanner(library, format, format.getDefaultLocationsToSearch(), true,
+        juce::PluginDirectoryScanner scanner(library, format, paths, true,
                                              guard, allowAsync);
         if (single) scanner.setFilesOrIdentifiersToScan({target});
         int blocked = 0;
@@ -451,7 +565,7 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
     if (!single || targetFile.hasFileExtension("clap"))
         if (const auto result = scan(clap, "clap")) return result;
 #if JUCE_INTERNAL_HAS_AU
-    if (!single || targetFile.hasFileExtension("component;appex"))
+    if ((!single && folders.defaults) || (single && targetFile.hasFileExtension("component;appex")))
         if (const auto result = scan(au, "au", true)) return result;
 #endif
     writeStatus(status, skipped > 0 ? "Scan complete; " + juce::String(skipped) + " skipped or not recognized" : "Plug-in scan complete", 1.0);

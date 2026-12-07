@@ -429,7 +429,9 @@ The host scopes its console LookAndFeel to the main component. Workspace prefere
 
 ## MIDI control surfaces
 
-Mackie Control reserves a user-selected OS MIDI port. Channel-strip and transport messages enter a bounded queue and the UI thread applies them to the current eight-track bank. Musical MIDI routes ignore the reserved port. An optional output sends changed fader positions, pan ring values and button states. Both port identifiers live in local preferences.
+Mackie Control and one XT reserve separate user-selected OS MIDI inputs. Each queued action carries its surface index. The UI thread maps the strips to a shared bank of eight tracks for one unit or sixteen for two. Musical capture ignores both reserved ports. Separate optional outputs send changed fader, pan ring and button states. The port identifiers live in local preferences.
+
+The plug-in scanner reads local folder settings in its separate process. Custom roots apply to VST3 and CLAP, and macOS discovers registered Audio Units during the standard scan. The mixer stores bus, return and Cue strip visibility as a local view preference. The routing and Master strip are independent of that preference.
 
 Record arm reuses the transport's live MIDI filter, destination and render chain. Stopped monitoring processes the armed destination while the score cursor stays parked. Hardware destinations dispatch timestamped MIDI, bypass track audio processing, and release held voices on stop. The VEL readout measures MIDI note-on velocity. The post-fader audio meter measures the resulting signal level.
 

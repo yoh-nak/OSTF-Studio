@@ -2313,6 +2313,11 @@ int checkSamplePlacement(const juce::File& file) {
 }
 
 int checkLiveSession(const juce::File& fixture) {
+    static_assert(ostfstudio::surfaceBankWidth(true, true) == 16);
+    static_assert(ostfstudio::surfaceBankWidth(false, true) == 8);
+    static_assert(ostfstudio::surfaceChannel(16, 0, 7, true) == 23);
+    static_assert(ostfstudio::surfaceChannel(16, 1, 0, true) == 24);
+    static_assert(ostfstudio::surfaceChannel(0, 1, 0, false) == 0);
     MainComponent main;
     main.setSize(1536,970);
     main.setVisible(true);
@@ -2321,6 +2326,22 @@ int checkLiveSession(const juce::File& fixture) {
     const bool guitarDemo = fixture.getFileNameWithoutExtension() == "copper-mile";
     const bool openingDemo = guitarDemo || fixture.getFileNameWithoutExtension() == "paper-lantern-replies";
     const int demoTrack = guitarDemo ? 0 : 1;
+    if (openingDemo) {
+        main.showTakeLanes_ = true;
+        main.resized();
+        std::map<juce::String, int> expected;
+        std::map<juce::String, int> nextNumber;
+        for (const auto& choice : main.project_->compChoices)
+            if (choice.comp.isNotEmpty()) expected.emplace(choice.comp, ++nextNumber[choice.group]);
+        int checked = 0;
+        for (const auto& track : main.takeLanes_)
+            for (const auto& lane : track.choices) {
+                const auto number = expected.find(lane.choice.comp);
+                if (number == expected.end() || number->second != lane.number) return 69;
+                ++checked;
+            }
+        if (checked == 0) return 69;
+    }
     auto capture = [&](const char* variable, juce::Component* subject=nullptr) {
         const auto path = juce::SystemStats::getEnvironmentVariable(variable,{});
         if (path.isEmpty()) return true;
@@ -2329,6 +2350,14 @@ int checkLiveSession(const juce::File& fixture) {
             && juce::PNGImageFormat().writeImageToStream((subject?*subject:main).createComponentSnapshot(subject?subject->getLocalBounds():main.getLocalBounds()),out);
     };
     if (fixture.getFileNameWithoutExtension() == "four-notes-pitch-study") {
+        auto* strips = main.mixer_.findChildWithID("mixer-output-strips");
+        auto* master = main.mixer_.findChildWithID("mixer-master-strip");
+        if (!strips || !master) return 66;
+        const auto masterDb = main.mixer_.outputVolume(0);
+        main.mixer_.setOutputVisibility(0);
+        if (strips->isVisible() || !master->isVisible() || main.mixer_.outputVolume(0) != masterDb) return 67;
+        main.mixer_.setOutputVisibility(7);
+        if (!strips->isVisible()) return 68;
         if (!main.selectedTrack_ || !main.audioEditor_.isVisible()) return 21;
         const auto* clip=main.clipOn(*main.selectedTrack_);
         if (!clip || clip->regionId!="r-output" || clip->muted || clip->startTick!=1920) return 22;
@@ -2781,12 +2810,55 @@ private:
                     || !expandedContent_->findChildWithID("project-notes-outline")) return 18;
                 auto* task = preview ? firstTask(*preview) : nullptr;
                 if (!task || !task->getToggleState() || !capture(expanded_, *expandedContent_)) return 6;
-                click(*task);
                 return -1;
             }
             case 2: {
+                auto* preview = expandedContent_->findChildWithID("project-notes-expanded-preview");
+                auto* scroll = descendant<juce::Viewport>(*preview);
+                auto* page = scroll ? scroll->getViewedComponent() : nullptr;
+                if (!page) return 19;
+                juce::Button* jump = nullptr;
+                std::set<juce::String> linkNames;
+                for (auto* component : page->getChildren()) {
+                    if (component->getComponentID() != "project-note-link") continue;
+                    linkNames.insert(component->getTitle());
+                    if (component->getTitle() == "Jump to ending") jump = dynamic_cast<juce::Button*>(component);
+                }
+                if (!jump || !linkNames.contains("Project website") || !linkNames.contains("Reference")
+                    || !linkNames.contains("https://example.com/automatic")) return 20;
+                jump->onClick();
+                if (scroll->getViewPositionY() <= 0) {
+                    std::cerr << "Anchor jump: viewport " << scroll->getHeight() << ", page " << page->getHeight()
+                              << ", " << jump->getTooltip() << '\n';
+                    for (auto* component : page->getChildren())
+                        if (component->getTitle().contains("Ending"))
+                            std::cerr << component->getTitle() << " at " << component->getY() << '\n';
+                    return 25;
+                }
+                return -1;
+            }
+            case 3: {
+                auto* preview = expandedContent_->findChildWithID("project-notes-expanded-preview");
+                auto* source = expandedContent_->findChildWithID(editorId);
+                auto* task = firstTask(*preview);
+                auto* window = dynamic_cast<juce::DocumentWindow*>(expandedContent_->getTopLevelComponent());
+                if (!window || window->getConstrainer()->getMaximumWidth() <= 1800) return 21;
+                auto* previewViewport = descendant<juce::Viewport>(*preview);
+                if (previewViewport->getViewPositionY() <= 0) return 22;
+                auto* sourceViewport = descendant<juce::Viewport>(*source);
+                sourceViewport->setViewPosition(0, 120);
+                sourcePosition_ = sourceViewport->getViewPosition();
+                previewPosition_ = previewViewport->getViewPosition();
+                if (!task || sourcePosition_.y <= 0) return 24;
+                click(*task);
+                return -1;
+            }
+            case 4: {
                 auto* source = dynamic_cast<juce::TextEditor*>(expandedContent_->findChildWithID(editorId));
                 if (source->getText() != original_ || pane.markdown() != original_) return 7;
+                auto* preview = expandedContent_->findChildWithID("project-notes-expanded-preview");
+                if (descendant<juce::Viewport>(*preview)->getViewPosition() != previewPosition_
+                    || descendant<juce::Viewport>(*source)->getViewPosition() != sourcePosition_) return 23;
                 auto findControl = [this](const char* id) { return expandedContent_->findChildWithID(id); };
                 auto* find = dynamic_cast<juce::Button*>(findControl("project-notes-find"));
                 auto* query = dynamic_cast<juce::TextEditor*>(findControl("project-notes-find-text"));
@@ -2804,7 +2876,7 @@ private:
                 source->setText(edited_, true);
                 return -1;
             }
-            case 3: {
+            case 5: {
                 if (pane.markdown() != edited_ || studio_.sessionMix().memos.song != edited_) {
                     // TextEditor reports source edits on the message queue.
                     if (++editorWait_ < 20) { --step_; return -1; }
@@ -2840,6 +2912,10 @@ private:
 > Let the piano carry the pickup.
 - Keep the **bass** open in bar 12.
 - Try `Dm9` at the turnaround.
+- [Project website](https://example.com "Website") / [Reference][ref] / [Jump to ending](#ending)
+- https://example.com/automatic
+
+[ref]: https://example.com/reference "Reference title"
 
 | Track | Next edit |
 | --- | --- |
@@ -2848,7 +2924,7 @@ private:
 
 ```
 - [ ] Example task in a code block
-```)NOTE";
+```)NOTE" + juce::String::repeatedString("\n- Listen through the transition.", 45) + "\n\n## Ending\n- Last chorus";
     const juce::String checked_ = original_.replaceSection(original_.indexOf("[ ]") + 1, 1, "x");
     const juce::String edited_ = original_ + R"NOTE(
 
@@ -2858,6 +2934,7 @@ private:
     ostfstudio::HostAudio audio_;
     MainComponent studio_;
     juce::Component::SafePointer<juce::Component> expandedContent_;
+    juce::Point<int> previewPosition_, sourcePosition_;
     int step_ = 0;
     int editorWait_ = 0;
 };
@@ -2882,6 +2959,22 @@ int checkClapBrowserScan(const juce::File& fixture) {
     if (types.size() != 1 || types[0].pluginFormatName != "CLAP"
         || types[0].fileOrIdentifier != fixture.getFullPathName()
         || types[0].name.isEmpty() || types[0].isInstrument) return 5;
+    const auto custom = directory.getChildFile("Custom plug-ins");
+    if (custom.createDirectory().failed()) return 6;
+    const auto copy = custom.getChildFile(fixture.getFileName());
+    if (!(fixture.isDirectory() ? fixture.copyDirectoryTo(copy) : fixture.copyFileTo(copy))) return 6;
+    const auto customCache = directory.getChildFile("custom-scan");
+    if (customCache.createDirectory().failed()) return 7;
+    juce::XmlElement folders("scan-folders");
+    folders.setAttribute("defaults", false);
+    folders.createNewChildElement("folder")->setAttribute("path", custom.getFullPathName());
+    if (!folders.writeTo(customCache.getChildFile("scan-folders.xml"))) return 7;
+    if (const int result = PluginBrowser::runScanWorker(token, {}, customCache)) return 10 + result;
+    const auto customSaved = juce::XmlDocument::parse(customCache.getChildFile("vst3-cache.xml"));
+    if (!customSaved) return 8;
+    juce::KnownPluginList customList;
+    customList.recreateFromXml(*customSaved);
+    if (customList.getTypes().size() != 1 || customList.getTypes()[0].fileOrIdentifier != copy.getFullPathName()) return 9;
     return 0;
 }
 

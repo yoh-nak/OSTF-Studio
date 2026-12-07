@@ -270,7 +270,7 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
     captured_.setSize(0, 0);
     captureLanes_.clear();
     mapInput_ = false;
-    controlPort_.clear();
+    controlPorts_ = {};
     midiInput_ = {};
     elapsed_ = countRemaining_ = 0;
     beatSamples_.clear();
@@ -1484,7 +1484,7 @@ void PreviewTransport::handleIncomingMidiMessage(juce::MidiInput* input, const j
 
 void PreviewTransport::inputFromDevice(const juce::MidiMessage& message, const juce::String& port) {
     if (!midiInput_.accepts(port, message.getChannel())) return;
-    if (controlPort_.isNotEmpty() && port == controlPort_) return;
+    if (port.isNotEmpty() && std::ranges::find(controlPorts_, port) != controlPorts_.end()) return;
     auto mapped = message;
     if (mapInput_ && (message.isNoteOn() || message.isNoteOff())) mapped.setNoteNumber(inputMap_[message.getNoteNumber()]);
     inputNote(mapped);
@@ -1564,7 +1564,7 @@ juce::Result PreviewTransport::prepareTake(const TakeOptions& options) {
     recordMode_ = options.recordMode;
     if (recording_ && (monitorTrack_ || !options.inputChannels) && recordMode_ != RecordMode::notesOnly) recordedControls_.reserve(60000);
     takeStart_ = sample_.load();
-    controlPort_ = options.controlPort;
+    controlPorts_ = options.controlPorts;
     midiInput_ = options.midiInput;
     if (options.drumMapping) { inputMap_ = *options.drumMapping; mapInput_ = true; }
     if (options.inputChannels) {

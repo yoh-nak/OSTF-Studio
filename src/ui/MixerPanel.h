@@ -91,6 +91,8 @@ public:
     std::function<void()> routingChanged;
     std::function<void(bool)> cueMonitorChanged;
     std::function<void(bool isReturn)> requestAddOutput;
+    void setOutputVisibility(int mask);
+    std::function<void(int)> outputVisibilityChanged;
     std::function<void(bool, std::size_t)> rowMenu;
 
 private:
@@ -161,6 +163,8 @@ private:
     juce::Label caption_ {"", ""};
     juce::TextButton addBusButton_ {TRANS("+ Bus")};
     juce::TextButton addReturnButton_ {TRANS("+ Return")};
+    juce::TextButton outputVisibility_ {TRANS("Output strips")};
+    int visibleOutputs_ = 7;
     juce::Component rack_;
     juce::Viewport viewport_, masterViewport_;
     juce::Component outputRack_;

@@ -22,7 +22,7 @@ public:
         const auto selection = getHighlightedRegion();
         newTransaction();
         setHighlightedRegion({index, index + 1});
-        insertTextAtCaret(value);
+        juce::TextEditor::insertTextAtCaret(value);
         setHighlightedRegion(selection);
         newTransaction();
     }

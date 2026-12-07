@@ -11,6 +11,7 @@ public:
     void resized() override;
     bool hasScanCache() const { return cache_.existsAsFile(); }
     void scan();
+    void showScanFolders(juce::Component* owner);
     void showSamples(bool);
     std::function<void(bool)> onTabChanged;
     std::function<void(const juce::PluginDescription&)> onToolMenu;

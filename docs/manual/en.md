@@ -294,6 +294,8 @@ To reuse a WAV from the package, select its entry under **Embedded audio**, then
 
 ## Take lanes and notes
 
+The piano roll's **Take** menu opens above its button when space permits. Opening **Takes** from a track's context menu keeps the menu near that track. Lane headings use Take 1, Take 2 and so on. Authored names from a score remain visible on the take clip and in the adoption menu.
+
 Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. In the development build, **Project notes** at the top left shows a scrollable Markdown preview. Select the notebook icon to open a resizable window with the editor on the left and live preview on the right. Use `- [ ]` for an open task and `- [x]` for a completed task. Click a checkbox in either preview to update the source text. Type listening notes in the dark field beside a take. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
 
 Open the mixer button on the top row of a track and use **IN** to select the recording source. On MIDI tracks, **VEL** shows the note-on velocity (1–127). On audio tracks, adjust the recording gain in the top row. Mixing view places input level next to gain and track output below. Recording view gives the full lower meter to the input.
@@ -305,6 +307,8 @@ Open the mixer button on the top row of a track and use **IN** to select the rec
 In the expanded window, use **Open** to read a Markdown or plain-text file into the current project's notes. **Save** writes to that file, and **Save As** creates a separate `.md` or `.txt` file in UTF-8. Use **Edit**, **Split** or **Preview** to change the layout. The preview supports checklists, headings, tables, links, and images stored alongside the opened file. Use **Find** to search and replace text, including with a regular expression. The **Lines**, **Wrap** and zoom icons adjust the editor display.
 
 The **File**, **Edit** and **View** menus provide file commands, clipboard and undo operations, and display settings. The icon toolbar opens and saves files, searches, jumps to a heading, and adjusts zoom. Drag the split divider to change the pane widths or double-click it to centre the split. Double-click a table cell in the expanded preview to edit its Markdown. The bottom status bar shows the active file, an asterisk for changes to that file, the cursor position, text counts, and zoom.
+
+Click a web link in the preview to open it in your browser. Inline links, references and bare HTTPS addresses are supported. Links to a heading jump within the preview. Checking a task preserves the preview and editor scroll positions.
 
 ![Expanded Markdown editor and live preview](../images/project-notes-editor.png)
 
@@ -549,6 +553,8 @@ Open **Score** and click **Piano Roll** in the top toolbar. Picking a part in th
 3. In the Arrangement header, use the snowflake on an individual track to freeze or unfreeze it. The main toolbar has separate **Freeze all tracks** and **Unfreeze all tracks** icons. Both commands are also available in the **Track** menu.
 
 The toolbar reports preparation, completion, and why a command is unavailable. If Studio reports that the cache limit has been reached, freeze a smaller selection or unfreeze tracks to free capacity.
+
+In the mixer toolbar, **Output strips** controls the visibility of Buses, Returns and Cue separately. The Master remains visible and hidden strips continue to process audio. Use **Settings → Plug-ins → Plug-in scan folders** to enable the standard locations or add VST3 and CLAP folders. **Save and scan** applies the new list and scans it.
 
 During normal Arrangement playback, Studio reuses temporary audio from the instrument and track inserts. Volume, pan, mute, solo, sends and output routing remain adjustable. Tracks sharing an instrument freeze together. Batch freeze skips external MIDI, tracks involved in sidechaining, and MIDI tracks without a playable instrument.
 

@@ -402,6 +402,22 @@ MixerPanel::MixerPanel() {
     addAndMakeVisible(meterMode_);
     addAndMakeVisible(addBusButton_);
     addAndMakeVisible(addReturnButton_);
+    addAndMakeVisible(outputVisibility_);
+    outputViewport_.setComponentID("mixer-output-strips");
+    masterViewport_.setComponentID("mixer-master-strip");
+    outputVisibility_.setComponentID("mixer-output-visibility");
+    outputVisibility_.onClick = [this] {
+        juce::PopupMenu menu;
+        menu.addItem(1, TRANS("Buses"), true, (visibleOutputs_ & 1) != 0);
+        menu.addItem(2, TRANS("Returns"), true, (visibleOutputs_ & 2) != 0);
+        menu.addItem(3, TRANS("Cue"), true, (visibleOutputs_ & 4) != 0);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&outputVisibility_),
+            [safe = SafePointer<MixerPanel>(this)](int choice) {
+                if (!safe || choice < 1 || choice > 3) return;
+                safe->setOutputVisibility(safe->visibleOutputs_ ^ (1 << (choice - 1)));
+                if (safe->outputVisibilityChanged) safe->outputVisibilityChanged(safe->visibleOutputs_);
+            });
+    };
     addAndMakeVisible(masterViewport_);
     masterViewport_.setScrollBarsShown(true, true);
     addAndMakeVisible(viewport_);
@@ -935,11 +951,17 @@ void MixerPanel::restore(const ostfstudio::SessionMix& mix) {
     if (routingChanged) routingChanged();
 }
 
+void MixerPanel::setOutputVisibility(int mask) {
+    visibleOutputs_ = mask & 7;
+    resized();
+}
+
 void MixerPanel::resized() {
     auto area = getLocalBounds().reduced(6, 0);
     auto toolbar = area.removeFromTop(24);
     addReturnButton_.setBounds(toolbar.removeFromRight(94).reduced(1));
     addBusButton_.setBounds(toolbar.removeFromRight(94).reduced(1));
+    outputVisibility_.setBounds(toolbar.removeFromRight(124).reduced(1));
     meterMode_.setBounds(toolbar.removeFromLeft(std::min(222,toolbar.getWidth())).reduced(1));
     caption_.setBounds(toolbar);
     setChannelAnalyzer(meterMode_.selected());
@@ -951,10 +973,12 @@ void MixerPanel::resized() {
         master_->setSize(std::max(340, masterViewport_.getWidth() - scroll), masterHeight);
     }
     area.removeFromRight(6);
-    const auto outputCount = static_cast<int>(buses_.size() + returns_.size()) + 1;
+    const auto outputCount = ((visibleOutputs_ & 1) ? int(buses_.size()) : 0)
+        + ((visibleOutputs_ & 2) ? int(returns_.size()) : 0) + (((visibleOutputs_ & 4) && cue_) ? 1 : 0);
     const auto groupWidth = std::min(outputWidth * outputCount, area.getWidth() * 2 / 5);
     outputViewport_.setBounds(area.removeFromRight(groupWidth));
-    area.removeFromRight(6);
+    outputViewport_.setVisible(outputCount > 0);
+    if (outputCount > 0) area.removeFromRight(6);
     viewport_.setBounds(area);
     rack_.setSize(stripWidth * static_cast<int>(strips_.size()), height);
     outputRack_.setSize(outputWidth * outputCount, height);
@@ -962,10 +986,14 @@ void MixerPanel::resized() {
     for (const auto index : trackOrder_)
         strips_[index]->setBounds(tracks.removeFromLeft(stripWidth).reduced(2, 1));
     auto outputs = outputRack_.getLocalBounds();
-    const auto place = [&](Strip& strip) { strip.setBounds(outputs.removeFromLeft(outputWidth).reduced(2, 1)); };
-    for (auto& bus : buses_) place(*bus);
-    for (auto& strip : returns_) place(*strip);
-    if (cue_) place(*cue_);
+    const auto place = [&](Strip& strip, int group) {
+        const bool visible = (visibleOutputs_ & group) != 0;
+        strip.setVisible(visible);
+        if (visible) strip.setBounds(outputs.removeFromLeft(outputWidth).reduced(2, 1));
+    };
+    for (auto& bus : buses_) place(*bus, 1);
+    for (auto& strip : returns_) place(*strip, 2);
+    if (cue_) place(*cue_, 4);
 }
 
 void MixerPanel::refreshAudibility() {

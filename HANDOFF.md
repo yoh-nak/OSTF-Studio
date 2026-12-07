@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Mackie XT, scan locations, track views and Markdown links
+
+Continued on `codex/visual-mic-prototype` from `7e9027a`. The standalone controller settings assign separate input and feedback output ports to a main Mackie Control and one XT. The XT occupies the right half when both are active. Each unit has separate feedback state. The transport excludes both reserved inputs from MIDI note capture. The existing main-unit settings keys are retained. [Mackie reference](https://mackie.com/img/file_resources/MCU_Pro-XT_Pro_OM.pdf#page=8)
+
+Settings → Plug-ins opens the existing scanner or edits standard and custom scan locations. VST3 and CLAP use the custom folder list and macOS AU discovery follows the registered system list. The worker reads `scan-folders.xml` in the local plug-in cache directory. The mixer stores bus, return and Cue visibility as a user preference. Routing, sends, monitoring and the Master are independent of this preference. Take menus use the initiating control or the original track context position. Lane headings use take numbers, and authored names remain visible in clips and menus.
+
+Both notes previews link HTTP(S) destinations, Markdown references and heading fragments. Toggling a task preserves both scroll positions in the expanded editor, including horizontal source position. The notes window supports maximization without the previous fixed size ceiling.
+
+Reviewed the official SDK scope, developer guide and develop revision `ede873c5fa8eb2c0fb8527131f9e9df5b20b6ba7`. The newer examples add WAV comparison summaries, reuse the voice-pool session for phrase comparisons and compose four prepared bars into an existing archive. These are example workflows. Studio has no equivalent fixed four-bar offline composition or WAV comparison in the updated operation paths. The port routing, scan preferences, take numbering and Markdown are UI or host behavior. The released SDK pin remains `706fd8395183b200f1551cae15e13e27e636ff02`.
+
+Windows x64 Release built in `build-tools/sdk-native`. Run `OSTF Studio.exe --project-notes-smoke <compact-png> <expanded-png>` for accessible link targets, heading navigation, split-scroll preservation during TODO edits and the existing note save/reload tests. Run `--clap-browser-smoke <SDK gain fixture.clap>` to compare the single-file scan with a custom-only folder scan. The Windows fixture was `artifacts/tools-clap-value-rescan/portable_dsp_gain_clap.clap` from the SDK worktree. CTest `ostf_studio_pitch_demo` exercises the mixer visibility change without affecting freeze and mix behavior. `ostf_studio_guitar_takes` checks take numbering against comp order. `ostf_sdk_pin` and the illustrated guide check passed. The Windows app is at `build-tools/control-workspace-preview/OSTF Studio.exe`. Hardware MIDI surfaces, macOS AU discovery, hosted Studio VST3, installer generation and launch of a real external browser from a link remain outside the verified environments.
+
 ## Project Notes chrome and batch freeze feedback
 
 Continued on `codex/visual-mic-prototype` from `2bf8eb1`. The expanded notes window has File, Edit and View menus, an icon toolbar, a draggable split, a heading outline and a status bar. Double-clicking a table cell in the expanded preview changes the corresponding Markdown cell in one Undo step. Escaped pipes remain inside their cell. The supplied M4L reference also contains an outline, text statistics and editable tables. Studio's preview still uses its native Markdown renderer with local image support.

@@ -3,6 +3,8 @@
 #include "ui/NoteTextFile.h"
 #include "ui/ViewButton.h"
 #include <array>
+#include <limits>
+#include <map>
 #include <set>
 
 namespace {
@@ -24,7 +26,7 @@ struct Block {
     bool rule = false;
     bool tableHeader = false;
     int source = 0;
-    juce::String link, image;
+    juce::String image;
     juce::StringArray cells;
 };
 
@@ -118,16 +120,11 @@ std::vector<Block> readBlocks(const String& markdown) {
             const auto plain = value.removeCharacters(" \t");
             if (plain.length() >= 3 && (plain.containsOnly("-") || plain.containsOnly("*") || plain.containsOnly("_")))
                 block.rule = true;
-            const bool image = value.startsWith("![");
-            if (image || value.startsWithChar('[')) {
+            if (value.startsWith("![")) {
                 const int labelEnd = value.indexOf("](");
                 if (labelEnd > 0 && value.endsWithChar(')')) {
-                    const auto target = value.substring(labelEnd + 2, value.length() - 1).trim();
-                    if (image) block.image = target;
-                    else if (target.startsWithIgnoreCase("https://") || target.startsWithIgnoreCase("http://"))
-                        block.link = target;
-                    if (block.image.isNotEmpty() || block.link.isNotEmpty())
-                        block.text = value.substring(image ? 2 : 1, labelEnd);
+                    block.image = value.substring(labelEnd + 2, value.length() - 1).trim();
+                    block.text = value.substring(2, labelEnd);
                 }
             }
         }
@@ -162,7 +159,65 @@ std::vector<Block> readBlocks(const String& markdown) {
     return blocks;
 }
 
-AttributedString formatBlock(const Block& block, float fontSize) {
+struct NoteLink {
+    String target, title;
+};
+
+struct LinkSpan {
+    juce::Range<int> range;
+    String label;
+    NoteLink link;
+};
+
+using LinkReferences = std::map<String, NoteLink>;
+
+bool isWebLink(const String& target) {
+    return target.startsWithIgnoreCase("https://") || target.startsWithIgnoreCase("http://");
+}
+
+NoteLink readDestination(String body) {
+    body = body.trim();
+    int split = 0;
+    String target;
+    if (body.startsWithChar('<')) {
+        const auto end = body.indexOfChar('>');
+        if (end < 0) return {};
+        target = body.substring(1, end);
+        split = end + 1;
+    } else {
+        while (body[split] && !CharacterFunctions::isWhitespace(body[split])) ++split;
+        target = body.substring(0, split);
+    }
+    if (!isWebLink(target) && !target.startsWithChar('#')) return {};
+    if (isWebLink(target) && URL(target).getDomain().isEmpty()) return {};
+    auto title = body.substring(split).trim();
+    if (title.startsWithChar('"') && title.endsWithChar('"')) title = title.substring(1, title.length() - 1);
+    else if (title.startsWithChar(39) && title.endsWithChar(39)) title = title.substring(1, title.length() - 1);
+    else title.clear();
+    return {target, title};
+}
+
+bool readReference(const String& line, LinkReferences& refs) {
+    const auto text = line.trim();
+    const int end = text.indexOf("]:");
+    if (!text.startsWithChar('[') || end < 2) return false;
+    const auto destination = readDestination(text.substring(end + 2));
+    if (destination.target.isEmpty()) return false;
+    refs.emplace(text.substring(1, end).trim().toLowerCase(), destination);
+    return true;
+}
+
+String headingSlug(const String& title) {
+    String slug;
+    for (auto c : title.toLowerCase()) {
+        if (CharacterFunctions::isLetterOrDigit(c) || c == '-' || c == '_') slug += String::charToString(c);
+        else if (CharacterFunctions::isWhitespace(c)) slug += '-';
+    }
+    return slug;
+}
+
+AttributedString formatBlock(const Block& block, float fontSize, const LinkReferences& references,
+                             std::vector<LinkSpan>& spans) {
     AttributedString result;
     result.setWordWrap(AttributedString::WordWrap::byWord);
     const float size = block.heading ? fontSize + float(jmax(2, 7 - block.heading)) : fontSize;
@@ -184,15 +239,60 @@ AttributedString formatBlock(const Block& block, float fontSize) {
             plain = i;
             continue;
         }
+        NoteLink link;
+        String label;
+        int after = i;
         if (c == '[') {
-            const int endLabel = text.indexOf(i + 1, "](");
-            const int close = endLabel >= 0 ? text.indexOfChar(endLabel + 2, ')') : -1;
-            if (close >= 0) {
-                result.append(text.substring(plain, i), base, colour);
-                result.append(text.substring(i + 1, endLabel), base.withStyle(Font::underlined), accent);
-                plain = i = close + 1;
-                continue;
+            const int endLabel = text.indexOfChar(i + 1, ']');
+            if (endLabel > i + 1) {
+                label = text.substring(i + 1, endLabel);
+                if (text[endLabel + 1] == '(') {
+                    int depth = 1;
+                    auto close = endLabel + 2;
+                    bool quoted = false;
+                    for (; text[close] && depth; ++close) {
+                        if (text[close] == '"') quoted = !quoted;
+                        if (quoted) continue;
+                        if (text[close] == '(') ++depth;
+                        if (text[close] == ')') --depth;
+                    }
+                    if (depth == 0) {
+                        link = readDestination(text.substring(endLabel + 2, close - 1));
+                        after = close;
+                    }
+                } else {
+                    const int endRef = text[endLabel + 1] == '[' ? text.indexOfChar(endLabel + 2, ']') : -1;
+                    const auto id = endRef >= 0 ? text.substring(endLabel + 2, endRef) : label;
+                    if (auto ref = references.find((id.isEmpty() ? label : id).trim().toLowerCase()); ref != references.end()) {
+                        link = ref->second;
+                        after = endRef >= 0 ? endRef + 1 : endLabel + 1;
+                    }
+                }
             }
+        } else if (c == '<' && isWebLink(text.substring(i + 1, i + 9))) {
+            const int close = text.indexOfChar(i + 1, '>');
+            if (close > i + 1) {
+                label = text.substring(i + 1, close);
+                link = readDestination(label);
+                after = close + 1;
+            }
+        } else if ((c == 'h' || c == 'H') && (i == 0 || !CharacterFunctions::isLetterOrDigit(text[i - 1]))
+                   && isWebLink(text.substring(i, i + 8))) {
+            after = i;
+            while (text[after] && text[after] != '<' && text[after] != '>' &&
+                   !CharacterFunctions::isWhitespace(text[after])) ++after;
+            while (after > i && String(".,;:!?)]").containsChar(text[after - 1])) --after;
+            label = text.substring(i, after);
+            link = readDestination(label);
+        }
+        if (link.target.isNotEmpty() && after > i) {
+            result.append(text.substring(plain, i), base, colour);
+            const int start = result.getText().length();
+            result.append(label, base.withStyle(Font::underlined), juce::Colour(
+                juce::uint8(accent.getRed() + (spans.size() & 1)), accent.getGreen(), accent.getBlue()));
+            spans.push_back({{start, start + label.length()}, label, std::move(link)});
+            plain = i = after;
+            continue;
         }
         if (c == '~' && text[i + 1] == '~') {
             const int close = text.indexOf(i + 2, "~~");
@@ -241,6 +341,7 @@ public:
 
     std::function<void(int, bool)> onToggle;
     std::function<void(int, int)> onEditTableCell;
+    std::function<void(juce::Point<int>)> onNavigate;
     juce::ScrollBar& verticalScroll() { return scroll_.getVerticalScrollBar(); }
     void revealHeading(int source) {
         const auto row = std::find_if(rows_.begin(), rows_.end(), [this, source](const auto& item) {
@@ -250,6 +351,9 @@ public:
     }
     void setImageBase(const juce::File& folder) { imageBase_ = folder; }
     juce::File imageBase() const { return imageBase_; }
+
+    juce::Point<int> position() const { return scroll_.getViewPosition(); }
+    void restorePosition(juce::Point<int> position) { scroll_.setViewPosition(position); }
 
     void zoom(float size) {
         fontSize_ = size;
@@ -262,7 +366,10 @@ public:
             text_ = text;
         }
         editable_ = editable;
+        const auto previousPosition = position();
         rows_.clear();
+        references_.clear();
+        headings_.clear();
         if (text.trim().isEmpty()) {
             Block hint;
             hint.text = TRANS("Write arrangement or recording notes here...");
@@ -270,8 +377,21 @@ public:
             placeholder_ = true;
         } else {
             placeholder_ = false;
+            auto blocks = readBlocks(text);
+            std::set<int> definitions;
+            std::map<String, int> headingCounts;
+            for (const auto& block : blocks) {
+                if (!block.code && !block.heading && readReference(block.text, references_))
+                    definitions.insert(block.source);
+                if (block.heading) {
+                    const auto slug = headingSlug(block.text);
+                    const int index = headingCounts[slug]++;
+                    headings_.emplace(index == 0 ? slug : slug + "-" + juce::String(index), block.source);
+                }
+            }
             int hidingLevel = 0;
-            for (auto& block : readBlocks(text)) {
+            for (auto& block : blocks) {
+                if (definitions.contains(block.source)) continue;
                 if (hidingLevel) {
                     if (block.heading && block.heading <= hidingLevel) hidingLevel = 0;
                     else continue;
@@ -297,12 +417,6 @@ public:
                         && imageFile.hasFileExtension("png;jpg;jpeg;gif") && imageFile.getSize() <= 4 * 1024 * 1024)
                         row.image = juce::ImageCache::getFromFile(imageFile);
                 }
-                if (row.block.link.isNotEmpty()) {
-                    auto link = std::make_unique<juce::HyperlinkButton>(row.block.text, juce::URL(row.block.link));
-                    link->setTooltip(row.block.link);
-                    page_.addAndMakeVisible(*link);
-                    row.decoration = std::move(link);
-                }
                 if (row.block.task >= 0) {
                     auto button = std::make_unique<juce::ToggleButton>();
                     button->setTitle(row.block.text.isEmpty() ? TRANS("Task") : row.block.text);
@@ -320,7 +434,7 @@ public:
             }
         }
         layoutPage();
-        if (reset) scroll_.setViewPosition(0, 0);
+        restorePosition(reset ? juce::Point<int>{} : previousPosition);
     }
 
     void resized() override {
@@ -329,12 +443,29 @@ public:
     }
 
 private:
+    class LinkButton final : public juce::Button {
+    public:
+        explicit LinkButton(const LinkSpan& span) : Button(span.label) {
+            setTitle(span.label);
+            setTooltip(span.link.title.isEmpty() ? span.link.target : span.link.title + " / " + span.link.target);
+            setMouseCursor(juce::MouseCursor::PointingHandCursor);
+            setMouseClickGrabsKeyboardFocus(false);
+        }
+        void paintButton(juce::Graphics& g, bool hover, bool) override {
+            if (hover || hasKeyboardFocus(false)) {
+                g.setColour(accent.withAlpha(.28f));
+                g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(.5f), 2.f, 1.f);
+            }
+        }
+    };
+
     struct Row {
         Block block;
         std::unique_ptr<juce::ToggleButton> button;
         juce::TextLayout layout;
         std::vector<juce::TextLayout> table;
         std::unique_ptr<juce::Component> decoration;
+        std::vector<std::unique_ptr<LinkButton>> links;
         juce::Image image;
         juce::Rectangle<int> bounds;
     };
@@ -365,7 +496,6 @@ private:
                                       juce::RectanglePlacement::onlyReduceInSize | juce::RectanglePlacement::xLeft);
                     continue;
                 }
-                if (row.block.link.isNotEmpty()) continue;
                 if (!row.table.empty()) {
                     const auto width = row.bounds.getWidth() / int(row.table.size());
                     g.setColour(row.block.tableHeader ? juce::Colour(0xff304951) : juce::Colour(0xff1d2b30));
@@ -398,7 +528,64 @@ private:
     bool placeholder_ = false, editable_ = false;
     juce::File imageBase_;
     juce::String text_;
+    LinkReferences references_;
+    std::map<String, int> headings_;
     std::set<int> folded_;
+
+    void followLink(const NoteLink& link) {
+        if (isWebLink(link.target)) {
+            juce::URL(link.target).launchInDefaultBrowser();
+            return;
+        }
+        const auto key = juce::URL::removeEscapeChars(link.target.substring(1)).toLowerCase();
+        const auto navigate = [this](juce::Point<int> point) {
+            if (onNavigate) onNavigate(point);
+            else restorePosition(point);
+        };
+        if (key.isEmpty()) { navigate({}); return; }
+        const auto heading = headings_.find(key);
+        if (heading == headings_.end()) return;
+        const int source = heading->second;
+        const auto visible = std::find_if(rows_.begin(), rows_.end(), [source](const auto& row) {
+            return row.block.source == source && row.block.heading != 0;
+        });
+        if (visible != rows_.end()) {
+            navigate({0, visible->bounds.getY()});
+        } else if (!folded_.empty()) {
+            MessageManager::callAsync([safe = SafePointer<Preview>(this), link] {
+                if (!safe) return;
+                safe->folded_.clear();
+                safe->display(safe->text_, safe->editable_);
+                safe->followLink(link);
+            });
+        }
+    }
+
+    void addLinkButtons(Row& row, const juce::TextLayout& layout, juce::Rectangle<int> area,
+                        const std::vector<LinkSpan>& links) {
+        for (int i = 0; !links.empty() && i < layout.getNumLines(); ++i) {
+            const auto& line = layout.getLine(i);
+            for (const auto* run : line.runs) {
+                const auto span = std::find_if(links.begin(), links.end(), [&](const auto& item) {
+                    return item.range.intersects(run->stringRange);
+                });
+                if (span == links.end() || run->glyphs.isEmpty()) continue;
+                const auto x = run->getRunBoundsX() + line.lineOrigin.x + float(area.getX());
+                const auto y = line.getLineBoundsY() + float(area.getY());
+                const auto bounds = juce::Rectangle<float>{x.getStart(), y.getStart(), x.getLength(), y.getLength()}
+                    .getSmallestIntegerContainer().getIntersection(area);
+                if (bounds.isEmpty()) continue;
+                auto button = std::make_unique<LinkButton>(*span);
+                button->setComponentID("project-note-link");
+                button->setBounds(bounds);
+                button->onClick = [safe = SafePointer<Preview>(this), link = span->link] {
+                    if (safe) safe->followLink(link);
+                };
+                page_.addAndMakeVisible(*button);
+                row.links.push_back(std::move(button));
+            }
+        }
+    }
 
     void layoutPage() {
         const int width = getWidth() - scroll_.getScrollBarThickness();
@@ -407,16 +594,20 @@ private:
         for (auto& row : rows_) {
             const int x = 8 + row.block.indent + (row.button ? 22 : row.block.heading ? 18 : row.block.quote ? 10 : 0);
             const int available = juce::jmax(10, width - x - 8);
-            row.layout.createLayout(formatBlock(row.block, fontSize_), float(available));
+            row.links.clear();
+            std::vector<LinkSpan> textLinks;
+            row.layout.createLayout(formatBlock(row.block, fontSize_, references_, textLinks), float(available));
             int height = juce::jmax(int(fontSize_ + 3), int(std::ceil(row.layout.getHeight())));
             row.table.clear();
+            std::vector<std::vector<LinkSpan>> cellLinks;
             if (!row.block.cells.isEmpty()) {
                 const int column = available / row.block.cells.size();
                 for (const auto& value : row.block.cells) {
                     Block cell;
                     cell.text = value;
                     juce::TextLayout layout;
-                    layout.createLayout(formatBlock(cell, fontSize_), float(juce::jmax(6, column - 8)));
+                    auto& links = cellLinks.emplace_back();
+                    layout.createLayout(formatBlock(cell, fontSize_, references_, links), float(juce::jmax(6, column - 8)));
                     height = juce::jmax(height, int(std::ceil(layout.getHeight())) + 4);
                     row.table.push_back(std::move(layout));
                 }
@@ -426,6 +617,14 @@ private:
                     juce::roundToInt(double(available) * row.image.getHeight() / row.image.getWidth()))));
             if (row.button) row.button->setBounds(x - 22, y - 2, 22, 22);
             row.bounds = {x, y, available, height};
+            if (row.table.empty()) {
+                if (!row.image.isValid()) addLinkButtons(row, row.layout, row.bounds, textLinks);
+            } else {
+                const int widthPerCell = available / int(row.table.size());
+                for (size_t i = 0; i < row.table.size(); ++i)
+                    addLinkButtons(row, row.table[i], juce::Rectangle<int>{x + int(i) * widthPerCell, y, widthPerCell, height}
+                        .reduced(4, 1), cellLinks[i]);
+            }
             if (row.decoration) row.decoration->setBounds(row.block.heading
                 ? juce::Rectangle<int>{x - 17, y + 2, 14, 15} : row.bounds);
             y += height + (row.block.heading ? 5 : 2);
@@ -624,11 +823,22 @@ public:
             previewTitle.setText(TRANS("Preview"), juce::dontSendNotification);
             for (auto* child : editor.getChildren())
                 if (auto* view = dynamic_cast<juce::Viewport*>(child)) {
+                    sourceViewport_ = view;
                     sourceScroll_ = &view->getVerticalScrollBar();
                     sourceScroll_->addListener(this);
                     break;
                 }
             preview.verticalScroll().addListener(this);
+            preview.onNavigate = [this](juce::Point<int> point) {
+                const auto revision = ++scrollRestore_;
+                restoringTaskScroll_ = true;
+                preview.restorePosition(point);
+                MessageManager::callAsync([safe = SafePointer<Content>(this), revision, point] {
+                    if (!safe || revision != safe->scrollRestore_) return;
+                    safe->preview.restorePosition(point);
+                    safe->releaseScrollSync(revision);
+                });
+            };
             updateTypography();
             setMode(1);
             updateStatus();
@@ -723,6 +933,22 @@ public:
             updateStatus();
         }
 
+        void retainScrollForTask(const std::function<void()>& change) {
+            const auto source = sourceViewport_ ? sourceViewport_->getViewPosition() : juce::Point<int>{};
+            const auto destination = preview.position();
+            const auto revision = ++scrollRestore_;
+            restoringTaskScroll_ = true;
+            change();
+            if (sourceViewport_) sourceViewport_->setViewPosition(source);
+            preview.restorePosition(destination);
+            MessageManager::callAsync([safe = SafePointer<Content>(this), source, destination, revision] {
+                if (!safe || safe->scrollRestore_ != revision) return;
+                if (safe->sourceViewport_) safe->sourceViewport_->setViewPosition(source);
+                safe->preview.restorePosition(destination);
+                safe->releaseScrollSync(revision);
+            });
+        }
+
         void editTableCell(int source, int column) {
             if (editor.isReadOnly()) return;
             const auto snapshot = editor.getText();
@@ -745,6 +971,12 @@ public:
         }
 
     private:
+        void releaseScrollSync(unsigned revision) {
+            MessageManager::callAsync([safe = SafePointer<Content>(this), revision] {
+                if (safe && safe->scrollRestore_ == revision) safe->restoringTaskScroll_ = false;
+            });
+        }
+
         enum Command {
             openFile = 1, saveCurrent, saveCopy, undoEdit, redoEdit, cutEdit, copyEdit, pasteEdit, selectText,
             findTextCommand, replaceTextCommand, editOnly, splitView, previewOnly, headingOutline, toggleLines,
@@ -928,7 +1160,7 @@ public:
         }
 
         void scrollBarMoved(juce::ScrollBar* bar, double start) override {
-            if (syncing_ || mode_ != 1 || !sourceScroll_) return;
+            if (syncing_ || restoringTaskScroll_ || mode_ != 1 || !sourceScroll_) return;
             editor.repaint();
             auto& other = bar == sourceScroll_ ? preview.verticalScroll() : *sourceScroll_;
             const auto distance = [](const auto& scroll) {
@@ -1024,17 +1256,21 @@ public:
         int words_ = 0;
         int mode_ = 1;
         bool syncing_ = false;
+        bool restoringTaskScroll_ = false;
+        unsigned scrollRestore_ = 0;
+        juce::Viewport* sourceViewport_ = nullptr;
         juce::ScrollBar* sourceScroll_ = nullptr;
         juce::File file_;
         juce::Time fileTime_;
         std::unique_ptr<juce::FileChooser> chooser_;
     };
 
-    Window() : DocumentWindow(TRANS("Project notes"), Colour(0xff202b32), closeButton, false) {
+    Window() : DocumentWindow(TRANS("Project notes"), Colour(0xff202b32), closeButton | maximiseButton, false) {
         setUsingNativeTitleBar(true);
         setContentNonOwned(&content, false);
         setResizable(true, false);
-        setResizeLimits(820, 330, 1800, 1350);
+        constexpr int unbounded = std::numeric_limits<int>::max() / 2;
+        setResizeLimits(720, 330, unbounded, unbounded);
         centreWithSize(880, 560);
     }
     ~Window() override { clearContentComponent(); }
@@ -1124,7 +1360,11 @@ void ProjectNotesPane::toggleTask(int marker, bool checked) {
         }
         const int editorMarker = text == markdown_ ? marker : editorText(markdown_.substring(0, marker)).length();
         // Replace a single character in the editor so checkbox edits participate in its Undo.
-        editor.replaceCharacterUndoably(editorMarker, value);
+        window_->content.retainScrollForTask([&] {
+            editor.replaceCharacterUndoably(editorMarker, value);
+            applyMarkdown(updated, false);
+        });
+        return;
     }
     applyMarkdown(updated, false);
 }

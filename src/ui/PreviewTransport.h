@@ -115,7 +115,7 @@ public:
         double inputGainDb = 0;
         int countInBars = 0;
         const std::array<int, 128>* drumMapping = nullptr;
-        juce::String controlPort;
+        std::array<juce::String, 2> controlPorts;
         ostfstudio::MidiInputRoute midiInput;
     };
     void setInputGain(double db) { captureGain_.store(juce::Decibels::decibelsToGain(float(db))); }
@@ -285,7 +285,7 @@ private:
     juce::int64 takeStart_ = 0, countLength_ = 0, countBeat_ = 1, countBar_ = 1;
     std::array<int, 128> inputMap_{};
     bool mapInput_ = false;
-    juce::String controlPort_;
+    std::array<juce::String, 2> controlPorts_;
     ostfstudio::MidiInputRoute midiInput_;
     juce::AudioBuffer<float> captured_;
     struct CaptureLane { size_t track; int first, width, offset; float gain; bool read=false; };

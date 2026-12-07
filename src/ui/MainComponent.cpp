@@ -129,7 +129,7 @@ bool stackTimelineNavigation(int innerWidth, int workspaceHeight) {
 enum MenuCommand { openFile = 1, createProject, showPiano, showMixer, showDevices, showAbout, showPlugins,
                    saveScore, saveProject, showOutputs, addPitched, addDrums, addAudio, removeTrack,
                    exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, studioArrangement, studioLyric, studioVocal, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
-                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, freezeTrackItem, unfreezeTrackItem, freezeAllItem, unfreezeAllItem };
+                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, freezeTrackItem, unfreezeTrackItem, freezeAllItem, unfreezeAllItem, scanPluginsSetting, scanFoldersSetting };
 constexpr const char* studioModes[] {"AI Arrangement Studio", "AI Lyric Studio", "AI Vocal Studio"};
 static_assert(std::size(studioModes) == studioVocal - studioArrangement + 1);
 constexpr int historyLimits[]{16, 32, 64, 128}, historyMemoryOptions[]{8, 16, 32, 64}, meterRates[]{6, 12, 24};
@@ -944,6 +944,10 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     midiDrag_.writeMidi = [this](juce::OutputStream& stream) { return selectedTrack_ && writeTrackMidi(*selectedTrack_, stream); };
     midiDrag_.reportError = [this](const juce::String& error) { statusLabel_.setText(error, juce::dontSendNotification); };
     addChildComponent(mixer_);
+    mixer_.setOutputVisibility(viewPreferences_.getUserSettings()->getIntValue("mixerOutputVisibility", 7));
+    mixer_.outputVisibilityChanged = [this](int mask) {
+        viewPreferences_.getUserSettings()->setValue("mixerOutputVisibility", mask);
+    };
     pianoGrid_.selectionChanged = [this] { pianoInspector_.updateActions(pianoGrid_.grid > 1, pianoGrid_.selection.size()); repaint(); };
     addChildComponent(pianoGrid_);
     addChildComponent(vocalLane_);
@@ -1643,7 +1647,11 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             menu.addItem(showDevices, TRANS("Audio / MIDI Devices..."));
             menu.addItem(chooseSdkPython, TRANS("SDK writer Python..."));
             menu.addItem(aiConnections, TRANS("AI connections..."));
-            menu.addItem(controllerSettings, "Mackie Control...", !hostAudio_);
+            menu.addItem(controllerSettings, "Mackie Control / XT...", !hostAudio_);
+            juce::PopupMenu plugins;
+            plugins.addItem(scanPluginsSetting, TRANS("Scan plug-ins"));
+            plugins.addItem(scanFoldersSetting, TRANS("Plug-in scan folders") + "...");
+            menu.addSubMenu(TRANS("Plug-ins"), plugins);
             juce::PopupMenu performance, entries, memory, refresh;
             for (int i = 0; i < int(std::size(historyLimits)); ++i) {
                 entries.addItem(historyCountMenu + i, juce::String(historyLimits[i]), true, historyLimits[i] == historyLimit_);
@@ -1877,6 +1885,16 @@ void MainComponent::menuItemSelected(int item, int) {
         case showLeadSheet: setWorkspaceMode(WorkspaceMode::leadSheet); break;
         case showPartScore: setWorkspaceMode(WorkspaceMode::score); break;
         case controllerSettings: openController(true); break;
+        case scanPluginsSetting:
+        case scanFoldersSetting: {
+            auto& browser = ensurePluginBrowser();
+            browser.setVisible(true);
+            browser.showSamples(false);
+            resized();
+            if (item == scanPluginsSetting) browser.scan();
+            else browser.showScanFolders(this);
+            break;
+        }
         case chooseSdkPython: {
             selectSdkPython(chooser_, [safe = juce::Component::SafePointer<MainComponent>(this)](juce::File python) {
                 if (safe) safe->viewPreferences_.getUserSettings()->setValue("sdkWriterPython", python.getFullPathName());
@@ -2614,33 +2632,40 @@ void MainComponent::updateTransportMix() {
 
 void MainComponent::openController(bool show) {
     if (!surfaceWindow_) {
-        surfaceWindow_ = std::make_unique<PluginWindow>("Mackie Control");
+        surfaceWindow_ = std::make_unique<PluginWindow>("Mackie Control / XT");
         surfacePanel_ = new ControllerSurface();
         surfaceWindow_->setContentOwned(surfacePanel_, true);
-        surfaceWindow_->centreWithSize(450, 154);
-        surfacePanel_->selected = [this](juce::MidiDeviceInfo port) {
-            connectController(port);
-            if (mackiePort_ == port.identifier)
-                viewPreferences_.getUserSettings()->setValue("mackieInput", port.identifier);
+        surfaceWindow_->centreWithSize(490, 267);
+        static constexpr const char* inputKeys[]{"mackieInput", "mackieXtInput"};
+        static constexpr const char* outputKeys[]{"mackieOutput", "mackieXtOutput"};
+        surfacePanel_->selected = [this](size_t unit, juce::MidiDeviceInfo port) {
+            connectController(unit, port);
+            if (mackiePorts_[unit] == port.identifier)
+                viewPreferences_.getUserSettings()->setValue(inputKeys[unit], port.identifier);
         };
-        surfacePanel_->selectOutput = [this](const juce::String& id) {
-            connectMackieOutput(id);
-            if (id.isEmpty() || (mackieOutput_ && mackieOutput_->getIdentifier() == id))
-                viewPreferences_.getUserSettings()->setValue("mackieOutput", id);
+        surfacePanel_->selectOutput = [this](size_t unit, const juce::String& id) {
+            connectMackieOutput(unit, id);
+            if ((mackieOutputs_[unit] ? mackieOutputs_[unit]->getIdentifier() : juce::String{}) == id)
+                viewPreferences_.getUserSettings()->setValue(outputKeys[unit], id);
         };
         surfacePanel_->feedback = [this] { updateMackieFeedback(); };
+        surfacePanel_->bankChanged = [this](int direction) {
+            applySurfaceAction({direction < 0 ? ostfstudio::SurfaceAction::bankLeft : ostfstudio::SurfaceAction::bankRight});
+            updateMackieFeedback();
+        };
         auto restore = [this] {
-            const auto outputId = viewPreferences_.getUserSettings()->getValue("mackieOutput");
-            juce::String availableOutput;
-            for (const auto& port : juce::MidiOutput::getAvailableDevices())
-                if (port.identifier == outputId) availableOutput = outputId;
-            connectMackieOutput(availableOutput);
-            const auto saved = viewPreferences_.getUserSettings()->getValue("mackieInput");
-            juce::MidiDeviceInfo match;
-            for (const auto& port : juce::MidiInput::getAvailableDevices())
-                if (port.identifier == saved) match = port;
-            if (match.identifier != mackiePort_) connectController(match);
-            surfacePanel_->refreshPorts(mackiePort_);
+            const auto outputs = juce::MidiOutput::getAvailableDevices();
+            const auto inputs = juce::MidiInput::getAvailableDevices();
+            for (size_t unit = 0; unit < mackiePorts_.size(); ++unit) {
+                const auto output = viewPreferences_.getUserSettings()->getValue(outputKeys[unit]);
+                juce::String available;
+                for (const auto& port : outputs) if (port.identifier == output) available = output;
+                connectMackieOutput(unit, available);
+                const auto input = viewPreferences_.getUserSettings()->getValue(inputKeys[unit]);
+                juce::MidiDeviceInfo match;
+                for (const auto& port : inputs) if (port.identifier == input) match = port;
+                if (match.identifier != mackiePorts_[unit]) connectController(unit, match);
+            }
         };
         restore();
         surfaceDevices_ = juce::MidiDeviceListConnection::make(restore);
@@ -2648,74 +2673,91 @@ void MainComponent::openController(bool show) {
     if (show) showStudioWindow(*surfaceWindow_, *this);
 }
 
-void MainComponent::connectController(juce::MidiDeviceInfo port) {
-    if (recordTrack_) { surfacePanel_->refreshPorts(mackiePort_); return; }
+void MainComponent::connectController(size_t unit, juce::MidiDeviceInfo port) {
+    const auto refresh = [this] {
+        surfacePanel_->refreshPorts(mackiePorts_,
+            {mackieOutputs_[0] ? mackieOutputs_[0]->getIdentifier() : juce::String{},
+             mackieOutputs_[1] ? mackieOutputs_[1]->getIdentifier() : juce::String{}});
+    };
+    if (recordTrack_ || (port.identifier.isNotEmpty() && port.identifier == mackiePorts_[1 - unit])) { refresh(); return; }
     auto& devices = ensureDeviceSettings().midiDevices();
-    const bool opened = port.identifier == mackiePort_ ? openedSurfacePort_
+    const auto previous = mackiePorts_[unit];
+    const bool opened = port.identifier == previous ? openedSurfacePorts_[unit]
         : port.identifier.isNotEmpty() && !devices.isMidiInputDeviceEnabled(port.identifier);
     if (port.identifier.isNotEmpty()) {
         devices.setMidiInputDeviceEnabled(port.identifier, true);
         if (!devices.isMidiInputDeviceEnabled(port.identifier)) {
-            surfacePanel_->refreshPorts(mackiePort_);
+            refresh();
             surfacePanel_->status.setText(TRANS("Could not open MIDI input."), juce::dontSendNotification);
             return;
         }
     }
-    if (openedSurfacePort_ && port.identifier != mackiePort_ &&
-        std::none_of(midiRoutes_.begin(), midiRoutes_.end(), [this](const auto& entry) {
-            return entry.second.enabled && entry.second.port == mackiePort_;
-        })) devices.setMidiInputDeviceEnabled(mackiePort_, false);
-    openedSurfacePort_ = opened;
+    if (openedSurfacePorts_[unit] && port.identifier != previous &&
+        std::none_of(midiRoutes_.begin(), midiRoutes_.end(), [&](const auto& entry) {
+            return entry.second.enabled && entry.second.port == previous;
+        })) devices.setMidiInputDeviceEnabled(previous, false);
+    openedSurfacePorts_[unit] = opened;
     {
         const juce::SpinLock::ScopedLockType lock(surfaceLock_);
-        mackiePort_ = port.identifier;
+        mackiePorts_[unit] = port.identifier;
         surfaceCount_ = 0;
     }
     mackieBank_ = 0;
+    for (auto& feedback : mackieFeedback_) feedback.fill(-1);
     surfacePanel_->status.setText(port.name, juce::dontSendNotification);
-    surfacePanel_->refreshPorts(mackiePort_);
-    attachPadInput(project_ != nullptr || mackiePort_.isNotEmpty());
+    refresh();
+    attachPadInput(project_ != nullptr || mackiePorts_[0].isNotEmpty() || mackiePorts_[1].isNotEmpty());
     if (armedId_.isNotEmpty()) restartInputMonitor();
 }
 
-void MainComponent::connectMackieOutput(const juce::String& id) {
-    if (!mackieOutput_ || mackieOutput_->getIdentifier() != id) {
+void MainComponent::connectMackieOutput(size_t unit, const juce::String& id) {
+    auto& device = mackieOutputs_[unit];
+    const auto& other = mackieOutputs_[1 - unit];
+    if ((!other || other->getIdentifier() != id) && (device ? device->getIdentifier() : juce::String{}) != id) {
         auto output = id.isEmpty() ? nullptr : juce::MidiOutput::openDevice(id);
         if (id.isEmpty() || output) {
-            mackieOutput_ = std::move(output);
-            mackieFeedback_.fill(-1);
+            device = std::move(output);
+            for (auto& feedback : mackieFeedback_) feedback.fill(-1);
         } else surfacePanel_->status.setText(TRANS("Could not open MIDI output."), juce::dontSendNotification);
     }
-    surfacePanel_->refreshOutputs(mackieOutput_ ? mackieOutput_->getIdentifier() : juce::String{});
+    surfacePanel_->refreshPorts(mackiePorts_, {mackieOutputs_[0] ? mackieOutputs_[0]->getIdentifier() : juce::String{},
+        mackieOutputs_[1] ? mackieOutputs_[1]->getIdentifier() : juce::String{}});
 }
 
 void MainComponent::updateMackieFeedback() {
-    if (!mackieOutput_) return;
-    size_t entry = 0;
-    auto send = [&](int value, const juce::MidiMessage& message) {
-        auto& previous = mackieFeedback_[entry++];
-        if (previous != value) {
-            previous = value;
-            mackieOutput_->sendMessageNow(message);
-        }
-    };
-    auto led = [&](int note, bool on) { send(on, juce::MidiMessage::noteOn(1, note, juce::uint8(on ? 127 : 0))); };
+    const bool primary = mackiePorts_[0].isNotEmpty() || mackieOutputs_[0] != nullptr;
+    const bool extender = mackiePorts_[1].isNotEmpty() || mackieOutputs_[1] != nullptr;
     mackieBank_ = std::clamp(mackieBank_, 0, std::max(0, int(trackControls_.size()) - 1));
-    for (int i = 0; i < 8; ++i) {
-        const auto track = size_t(mackieBank_ + i);
-        auto* strip = track < trackControls_.size() ? trackControls_[track].get() : nullptr;
-        const int level = strip ? juce::roundToInt(16383 * strip->volume.valueToProportionOfLength(strip->volume.getValue())) : 0;
-        send(level, juce::MidiMessage::pitchWheel(i + 1, level));
-        const int pan = strip ? 1 + juce::roundToInt(10 * strip->pan.valueToProportionOfLength(strip->pan.getValue())) : 0;
-        send(pan, juce::MidiMessage::controllerEvent(1, 0x30 + i, pan));
-        led(i, strip && strip->arm.getToggleState());
-        led(8 + i, strip && strip->solo.getToggleState());
-        led(16 + i, strip && strip->mute.getToggleState());
-        led(24 + i, strip && selectedTrack_ == track);
+    surfacePanel_->showBank(mackieBank_, ostfstudio::surfaceBankWidth(primary, extender), int(trackControls_.size()));
+    for (size_t unit = 0; unit < mackieOutputs_.size(); ++unit) {
+        if (!mackieOutputs_[unit]) continue;
+        size_t entry = 0;
+        auto send = [&](int value, const juce::MidiMessage& message) {
+            auto& previous = mackieFeedback_[unit][entry++];
+            if (previous != value) {
+                previous = value;
+                mackieOutputs_[unit]->sendMessageNow(message);
+            }
+        };
+        auto led = [&](int note, bool on) { send(on, juce::MidiMessage::noteOn(1, note, juce::uint8(on ? 127 : 0))); };
+        for (int i = 0; i < 8; ++i) {
+            const auto track = size_t(ostfstudio::surfaceChannel(mackieBank_, unit, i, primary));
+            auto* strip = track < trackControls_.size() ? trackControls_[track].get() : nullptr;
+            const int level = strip ? juce::roundToInt(16383 * strip->volume.valueToProportionOfLength(strip->volume.getValue())) : 0;
+            send(level, juce::MidiMessage::pitchWheel(i + 1, level));
+            const int pan = strip ? 1 + juce::roundToInt(10 * strip->pan.valueToProportionOfLength(strip->pan.getValue())) : 0;
+            send(pan, juce::MidiMessage::controllerEvent(1, 0x30 + i, pan));
+            led(i, strip && strip->arm.getToggleState());
+            led(8 + i, strip && strip->solo.getToggleState());
+            led(16 + i, strip && strip->mute.getToggleState());
+            led(24 + i, strip && selectedTrack_ == track);
+        }
+        if (unit == 0) {
+            led(0x5d, !transportActive_);
+            led(0x5e, transportActive_);
+            led(0x5f, recordTrack_.has_value());
+        }
     }
-    led(0x5d, !transportActive_);
-    led(0x5e, transportActive_);
-    led(0x5f, recordTrack_.has_value());
 }
 
 void MainComponent::applySurfaceAction(ostfstudio::SurfaceAction a) {
@@ -2723,19 +2765,23 @@ void MainComponent::applySurfaceAction(ostfstudio::SurfaceAction a) {
     if (!project_) return;
     const int last = std::max(0, int(trackControls_.size()) - 1);
     mackieBank_ = std::min(mackieBank_, last);
+    const bool primary = mackiePorts_[0].isNotEmpty() || mackieOutputs_[0] != nullptr;
+    const bool extender = mackiePorts_[1].isNotEmpty() || mackieOutputs_[1] != nullptr;
+    const int bankWidth = ostfstudio::surfaceBankWidth(primary, extender);
+    if (a.surface == 1 && a.kind >= A::bankLeft) return;
     switch (a.kind) {
         case A::rewind: deck_.rewind.triggerClick(); return;
         case A::forward: deck_.forward.triggerClick(); return;
         case A::stop: stopTransport(); return;
         case A::play: startTransport(false); return;
         case A::record: startTransport(true); return;
-        case A::bankLeft: mackieBank_ = std::max(0, mackieBank_ - 8); return;
-        case A::bankRight: if (mackieBank_ + 8 <= last) mackieBank_ += 8; return;
+        case A::bankLeft: mackieBank_ = std::max(0, mackieBank_ - bankWidth); return;
+        case A::bankRight: if (mackieBank_ + bankWidth <= last) mackieBank_ += bankWidth; return;
         case A::channelLeft: mackieBank_ = std::max(0, mackieBank_ - 1); return;
         case A::channelRight: mackieBank_ = std::min(last, mackieBank_ + 1); return;
         default: break;
     }
-    const auto track = size_t(mackieBank_ + a.index);
+    const auto track = size_t(ostfstudio::surfaceChannel(mackieBank_, a.surface, a.index, primary));
     if (track >= trackControls_.size()) return;
     auto& strip = *trackControls_[track];
     switch (a.kind) {
@@ -2772,8 +2818,10 @@ void MainComponent::handleIncomingMidiMessage(juce::MidiInput* port, const juce:
     if (port) {
         const juce::SpinLock::ScopedLockType lock(surfaceLock_);
         const auto& portId = port->getIdentifier();
-        if (mackiePort_.isNotEmpty() && portId == mackiePort_) {
-            const auto action = ostfstudio::mackieAction(message);
+        const auto surface = std::ranges::find(mackiePorts_, portId);
+        if (portId.isNotEmpty() && surface != mackiePorts_.end()) {
+            auto action = ostfstudio::mackieAction(message);
+            action.surface = size_t(surface - mackiePorts_.begin());
             if (action.kind != ostfstudio::SurfaceAction::none && surfaceCount_ < surfaceEvents_.size()) {
                 surfaceEvents_[surfaceCount_++] = action;
                 padUpdate_.triggerAsyncUpdate();
@@ -3225,7 +3273,7 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
     if (project_->sourceVersion == "3.5.0") take.recordMode = PreviewTransport::RecordMode::notesOnly;
     take.cycle = drumSteps_.looping() ? drumSteps_.loopRange() : (cycleButton_.getToggleState() && !drumSteps_.isVisible()
         ? editorCycle_ : juce::Range<juce::int64>{});
-    take.controlPort = mackiePort_;
+    take.controlPorts = mackiePorts_;
     if (monitorOnly || workspaceMode_==WorkspaceMode::live) take.cycle = {};
     if (!recording && !monitorOnly && workspaceMode_==WorkspaceMode::live) {
         take.sections=live_.sections;
@@ -4832,7 +4880,7 @@ void MainComponent::showRowMenu(bool output, std::size_t index) {
         menu.addItem(removeTrack, TRANS("Delete track..."), !output || mixer_.routing().canRemoveOutput(index));
     }
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withMousePosition(),
-        [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, output, send, index](int choice) {
+        [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, output, send, index, position = juce::Desktop::getMousePosition()](int choice) {
             if (!safe || safe->projectGeneration_ != generation) return;
             if (!output && juce::isPositiveAndBelow(choice-12000,int(std::size(palette)))) {
                 safe->applyTrackColour(index,choice);
@@ -4845,7 +4893,7 @@ void MainComponent::showRowMenu(bool output, std::size_t index) {
                     safe->trackEditorOpen_=true; safe->mixerSelected_=false;
                 } else if(safe->workspaceMode_==WorkspaceMode::live) safe->liveShowsMixer_=false;
                 safe->refreshEditor();
-                safe->showTakes(index,safe->takeRange(),&safe->takeButton_);
+                safe->showTakes(index, safe->takeRange(), nullptr, position);
             }
             if (choice == cursorPatchItem && !output) safe->showPatch(index, safe->cursorTick_);
             if (choice == initialPatchItem && !output) safe->showPatch(index, 0);
@@ -7559,7 +7607,16 @@ void MainComponent::changeScoreTake(size_t track, juce::Range<juce::int64> range
     if (result.failed()) statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification);
 }
 
-void MainComponent::showTakes(size_t track,juce::Range<juce::int64> range,juce::Component* anchor) {
+namespace {
+juce::String takeName(int number, const juce::String& authored = {}) {
+    const auto label = TRANS("Take") + " " + juce::String(number);
+    const auto defaultName = "Take " + juce::String(number);
+    return authored.isEmpty() || authored == defaultName || authored == label ? label : label + " / " + authored;
+}
+}
+
+void MainComponent::showTakes(size_t track, juce::Range<juce::int64> range, juce::Component* anchor,
+                             std::optional<juce::Point<int>> position) {
     if(!project_ || track>=project_->sourceTrackCount() || project_->trackKinds[track]==ostfstudio::TrackKind::audio
        || range.isEmpty() || recordTrack_ || !pendingReview_.empty()) return;
     const bool live=workspaceMode_==WorkspaceMode::live;
@@ -7569,11 +7626,14 @@ void MainComponent::showTakes(size_t track,juce::Range<juce::int64> range,juce::
     juce::PopupMenu menu,edit,adopt,listen;
     menu.addSectionHeader(juce::String::fromUTF8(project_->trackLanes[track].label)+"   /   "+
         TRANS("BARS")+" "+juce::String(1+range.getStart()/project_->ticksPerBar)+"-"+juce::String(1+(range.getEnd()-1)/project_->ticksPerBar));
+    if (project_->supportsScoreTakes()) menu.addItem(4, TRANS("Add section take"));
     std::vector<ostfstudio::ScoreCompChoice> comps;
+    std::map<juce::String, int> groupOrdinals;
     for (const auto& choice : project_->compChoices)
         if (choice.track==project_->trackIds[int(track)] && choice.ticks.intersects(range)) {
             comps.push_back(choice);
-            const auto label = choice.comp.isEmpty() ? TRANS("Silence") : choice.label;
+            const auto label = choice.comp.isEmpty() ? TRANS("Silence")
+                : takeName(++groupOrdinals[choice.group], choice.label == choice.comp ? juce::String{} : choice.label);
             adopt.addItem(4000+int(comps.size()),label,true,choice.active);
             if (live) {
                 const auto pick=auditionComps_.find(choice.group);
@@ -7584,11 +7644,10 @@ void MainComponent::showTakes(size_t track,juce::Range<juce::int64> range,juce::
         if (live) menu.addSubMenu(TRANS("Audition take"),listen);
         menu.addSubMenu(TRANS("Adopt take"),adopt);
     }
-    if (project_->supportsScoreTakes()) menu.addItem(4,TRANS("Add section take"));
     if (comps.empty() && (!project_->supportsScoreTakes() || state.count>1)) {
     menu.addItem(1,TRANS("Add empty take"));
     for(int i=1;i<=state.count;++i) {
-        const auto label="T"+juce::String(i);
+        const auto label = takeName(i);
         edit.addItem(1000+i,label,true,i==number);
         adopt.addItem(2000+i,label,true,i==state.adoptedAt(range.getStart()));
         listen.addItem(3000+i,label);
@@ -7601,7 +7660,17 @@ void MainComponent::showTakes(size_t track,juce::Range<juce::int64> range,juce::
         menu.addItem(3,TRANS("Adopt sounding combination"),transportActive_ && range.contains(transport_.positionTick()) && !transport_.playingCueTakes().empty());
     }
     }
-    menu.showMenuAsync(anchor?juce::PopupMenu::Options().withTargetComponent(anchor):juce::PopupMenu::Options(),
+    const bool anchored = anchor && anchor->isShowing();
+    auto options = juce::PopupMenu::Options().withTargetComponent(anchored ? anchor : this);
+    if (anchored) {
+        options = options.withTargetScreenArea(anchor->getScreenBounds())
+            .withPreferredPopupDirection(anchor == &takeButton_ ? juce::PopupMenu::Options::PopupDirection::upwards
+                                                               : juce::PopupMenu::Options::PopupDirection::downwards);
+    } else {
+        const auto point = position.value_or(juce::Desktop::getMousePosition());
+        options = options.withTargetScreenArea({point.x, point.y, 1, 1});
+    }
+    menu.showMenuAsync(options,
         [safe=juce::Component::SafePointer<MainComponent>(this),gen=projectGeneration_,track,range,live,comps](int id){
         if(!safe || !id || safe->projectGeneration_!=gen || safe->recordTrack_) return;
         auto& m=*safe.getComponent();
@@ -8980,15 +9049,18 @@ void MainComponent::layoutTakeMemos(int width) {
             const auto parent = rowOverlay_.getLocalArea(this, trackRows_[track]);
             auto bounds = parent.withWidth(width).translated(0, (row + 1) * takeLaneHeight(track)).reduced(4, 2);
             if (!bounds.intersects(rowOverlay_.getLocalBounds())) continue;
-            std::vector<const ostfstudio::ScoreCompChoice*> choices;
+            std::vector<const TakeLane*> choices;
             for (const auto& entry : lanes.choices)
-                if (entry.row == row) choices.push_back(&entry.choice);
-            std::stable_sort(choices.begin(), choices.end(), [](auto* a, auto* b) { return a->ticks.getStart() < b->ticks.getStart(); });
+                if (entry.row == row) choices.push_back(&entry);
+            std::stable_sort(choices.begin(), choices.end(), [](auto* a, auto* b) {
+                return a->choice.ticks.getStart() < b->choice.ticks.getStart();
+            });
             if (choices.empty()) continue;
             const auto owner = std::make_pair(project_->trackIds[int(track)], row);
-            const auto selected = std::find_if(choices.begin(), choices.end(), [&](auto* c) { return c->group == memoGroups_[owner]; });
+            const auto selected = std::find_if(choices.begin(), choices.end(), [&](auto* c) { return c->choice.group == memoGroups_[owner]; });
             const auto index = selected == choices.end() ? 0 : int(selected - choices.begin());
-            const auto& choice = *choices[size_t(index)];
+            const auto& selectedLane = *choices[size_t(index)];
+            const auto& choice = selectedLane.choice;
             const MemoKey key{choice.track, choice.group, choice.comp};
             visible.insert(key);
             auto& pane = takeMemoPanes_[key];
@@ -9013,10 +9085,10 @@ void MainComponent::layoutTakeMemos(int width) {
             }
             juce::StringArray groups, labels;
             for (const auto* c : choices) {
-                groups.add(c->group);
-                const auto name = c->label.isEmpty() ? TRANS("Take") + " " + juce::String(row + 1) : c->label;
+                groups.add(c->choice.group);
+                const auto name = takeName(c->number);
                 labels.add(choices.size() == 1 ? name : TRANS("Bar") + " " +
-                    juce::String(1 + int(c->ticks.getStart() / project_->ticksPerBar)) + " / " + name);
+                    juce::String(1 + int(c->choice.ticks.getStart() / project_->ticksPerBar)) + " / " + name);
             }
             auto& heading = pane->heading;
             if (heading.getNumItems() > labels.size()) heading.clear(juce::dontSendNotification);
@@ -9024,8 +9096,8 @@ void MainComponent::layoutTakeMemos(int width) {
                 if (i == heading.getNumItems()) heading.addItem(labels[i], i + 1);
                 else if (heading.getItemText(i) != labels[i]) heading.changeItemText(i + 1, labels[i]);
             }
-            heading.setTitle(TRANS("Take") + " " + juce::String(row + 1));
-            heading.setTooltip(heading.getTitle() + " / " + labels[index]);
+            heading.setTitle(takeName(selectedLane.number));
+            heading.setTooltip(takeName(selectedLane.number, choice.label == choice.comp ? juce::String{} : choice.label));
             heading.setSelectedId(index + 1, juce::dontSendNotification);
             heading.onChange = [this, owner, groups, box = &heading] {
                 const int selectedIndex = box->getSelectedItemIndex();
@@ -9375,7 +9447,7 @@ void MainComponent::refreshEditor() {
         drumPads_.bind(project_->slotsByTrack[*selectedTrack_], steps, padTrack_ != kitId, !recordTrack_);
     if (kitId != padTrack_) cancelPadLearn();
     padTrack_ = kitId;
-    attachPadInput(project_ != nullptr || mackiePort_.isNotEmpty());
+    attachPadInput(project_ != nullptr || mackiePorts_[0].isNotEmpty() || mackiePorts_[1].isNotEmpty());
     updateDrumLoop();
     pianoGrid_.setVisible(piano && selectedTrack_.has_value() && !steps);
     const bool vocalTrack = pianoGrid_.isVisible() && selectedTrack_ && *selectedTrack_ < project_->sourceTrackCount()
@@ -9650,11 +9722,12 @@ void MainComponent::resized() {
                     automationLanes_[i].push_back(j);
         }
         takeLanes_.assign(trackControls_.size(), {});
-        std::map<std::pair<int,juce::String>,std::vector<ostfstudio::ScoreCompChoice>> groups;
+        std::map<std::pair<int,juce::String>,std::vector<TakeLane>> groups;
         if (showTakeLanes_) for (const auto& comp:project_->compChoices) {
             const int track=project_->trackIds.indexOf(comp.track);
             if (comp.comp.isEmpty() || !juce::isPositiveAndBelow(track,int(takeLanes_.size()))) continue;
-            groups[{track,comp.group}].push_back(comp);
+            auto& group = groups[{track, comp.group}];
+            group.push_back({comp, 0, int(group.size()) + 1});
         }
         for (auto& [key, choices] : groups) {
             const auto priority = juce::StringArray::fromLines(viewPreferences_.getUserSettings()->getValue(takeOrderKey(key.second)));
@@ -9663,9 +9736,13 @@ void MainComponent::resized() {
                 const int n = priority.indexOf(c.comp);
                 return n >= 0 ? n : priority.size();
             };
-            std::stable_sort(choices.begin(), choices.end(), [&](const auto& a, const auto& b) { return rank(a) < rank(b); });
+            std::stable_sort(choices.begin(), choices.end(), [&](const auto& a, const auto& b) { return rank(a.choice) < rank(b.choice); });
             auto& lanes = takeLanes_[size_t(key.first)];
-            for (int row = 0; row < int(choices.size()); ++row) lanes.choices.push_back({choices[size_t(row)], row});
+            for (int row = 0; row < int(choices.size()); ++row) {
+                auto& lane = choices[size_t(row)];
+                lane.row = row;
+                lanes.choices.push_back(std::move(lane));
+            }
             lanes.rows = std::max(lanes.rows, int(choices.size()));
         }
         for (size_t i=0; i<takeLanes_.size(); ++i) {
@@ -10376,7 +10453,9 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                         }
                     }
                     g.setColour(juce::Colours::white); g.setFont(juce::FontOptions(13.f));
-                    g.drawText(lane.choice.label+(lane.choice.active?"  "+TRANS("Adopted"):juce::String{}),caption,juce::Justification::centredLeft);
+                    auto takeLabel = takeName(lane.number, lane.choice.label == lane.choice.comp ? juce::String{} : lane.choice.label);
+                    if (lane.choice.active) takeLabel += "  " + TRANS("Adopted");
+                    g.drawText(takeLabel, caption, juce::Justification::centredLeft);
                 }
             }
             if (!trackRows_[i].intersects(g.getClipBounds())) {
