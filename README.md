@@ -197,7 +197,7 @@ Arm a MIDI track with R, play, and use Capture MIDI on its mixer strip or input 
 
 The transport, project notes and current vocal lyrics use black inset displays. Source track headers group the fader, pan and input controls above a compact row of numbered sends. Each assigned return enables its corresponding send in the header and mixer.
 
-Project Notes offers a compact Markdown preview and a resizable editor with its own menu, icon toolbar and status bar. Open and save Markdown or text files, navigate headings, check tasks and edit table cells from the expanded preview. [Project and take notes](docs/manual/en.md#take-notes)
+Project and take notes offer aligned Markdown previews and a resizable editor. Sections, chords, explicit scales and clips expose notes through notebook badges in the arrangement. Save the session as OSTFP to keep the notes with those objects. [Project and take notes](docs/manual/en.md#take-notes)
 
 **Paper Lantern Replies** displays its English lyrics in English and uses note-aligned katakana for the singer. Japanese verse text retains its original spelling.
 

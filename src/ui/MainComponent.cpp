@@ -4291,6 +4291,9 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     project_ = std::move(next);
     laneMemos_ = project_->savedMix ? project_->savedMix->memos : ostfstudio::LaneMemos{};
     projectNotes_.loadDocument(laneMemos_.song, canEditLaneMemos());
+    objectMemoEditor_.reset();
+    activeObjectMemo_.reset();
+    objectMemoHits_.clear();
     reorderSource_.reset();
     reorderTarget_.reset();
     arrangementOrder_ = project_ && project_->savedMix ? project_->savedMix->trackOrder : juce::StringArray{};
@@ -4465,11 +4468,6 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
 ostfstudio::SessionMix MainComponent::sessionMix() {
     auto mix = mixer_.snapshot();
     mix.memos = laneMemos_;
-    for (const auto& [key, pane] : takeMemoPanes_) {
-        const auto text = pane->editor.getText();
-        if (text.isEmpty()) mix.memos.takes.erase(key);
-        else mix.memos.takes[key] = text;
-    }
     mix.trackOrder = arrangementOrder_;
     for (const auto& track : trackControls_) {
         mix.midiRoutes.push_back({track->midiChannel, track->outputTrack});
@@ -6840,6 +6838,7 @@ void MainComponent::midiClipMenu(size_t track, double bar) {
     juce::int64 period = 0;
     if (hit) {
         menu.addSeparator();
+        menu.addItem(20, TRANS("Clip notes..."));
         const auto count=selectedCount;
         menu.addItem(5, count==1 ? TRANS("Bounce this clip to a new audio track") :
                      TRANS("Bounce selected clips") + " (" + juce::String(int(count))+")", canBounce(track));
@@ -6859,6 +6858,11 @@ void MainComponent::midiClipMenu(size_t track, double bar) {
     menu.showMenuAsync({}, [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_,
                             track, hit, here, cursor, period](int choice) {
         if (!safe || safe->projectGeneration_ != generation || !choice) return;
+        if (choice == 20 && hit) {
+            safe->openObjectMemo({hit->audio ? "audio" : "clip", safe->project_->trackIds[int(track)], hit->id},
+                                 TRANS("Clip notes"));
+            return;
+        }
         using Edit = ostfstudio::OstfpPreview::MidiClipEdit;
         if (choice == 5 && hit) safe->renderAudio(track,{},0,{}, {},safe->bounceClipSelection(*hit));
         else if (choice == 1 || choice == 2) safe->clipCommand(ClipOp::split, hit, track, choice == 1 ? here : cursor);
@@ -8089,6 +8093,15 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
     pendingMidiDrag_.reset();
     const bool wasLaneEditor = selectedGlobal_ && (selectedGlobal_ == TimelineLane::tempo || GlobalLaneEditor::supports(*selectedGlobal_));
     if (!rowOverlay_.isVisible() || !rowOverlay_.getBounds().contains(event.getPosition())) return;
+    if (!event.mods.isPopupMenu() && event.mods.isLeftButtonDown()) {
+        const auto memo = std::find_if(objectMemoHits_.rbegin(), objectMemoHits_.rend(), [&](const auto& hit) {
+            return hit.bounds.contains(event.getPosition());
+        });
+        if (memo != objectMemoHits_.rend()) {
+            openObjectMemo(memo->key, memo->title);
+            return;
+        }
+    }
     if (event.y >= rowOverlay_.getY()+timelineRowHeight() && event.x >= rowOverlay_.getX()+trackHeaderWidth) {
         for (size_t i=0;i<takeLanes_.size() && i<trackRows_.size();++i) {
             if (trackRows_[i].isEmpty()) continue;
@@ -8160,7 +8173,12 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
         if (event.mods.isPopupMenu()) {
             juce::PopupMenu menu;
             auto score = juce::JSON::parse(project_->sourceScore.toString());
-            bool hasEvent = !ostfstudio::globalEventAt(score, *lane, selectedGlobalTick_).isVoid();
+            const auto event = ostfstudio::globalEventAt(score, *lane, selectedGlobalTick_);
+            bool hasEvent = !event.isVoid();
+            const char* memoKind = *lane == TimelineLane::section ? "section" : *lane == TimelineLane::chord ? "chord"
+                : *lane == TimelineLane::scale ? "scale" : nullptr;
+            const ObjectMemoKey memoKey{memoKind ? memoKind : "", {}, event["id"].toString()};
+            if (memoKind && memoKey[2].isNotEmpty()) menu.addItem(11, TRANS("Notes..."));
             menu.addItem(1, TRANS("Edit value..."),
                          hasEvent || *lane == TimelineLane::key || *lane == TimelineLane::scale);
             if (*lane == TimelineLane::scale) {
@@ -8177,10 +8195,11 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
             menu.addItem(4, TRANS("Paste"), copiedLane_ == lane);
             const auto generation = projectGeneration_;
             menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(this),
-                               [safe = juce::Component::SafePointer<MainComponent>(this), generation](int choice) {
+                               [safe = juce::Component::SafePointer<MainComponent>(this), generation, memoKey](int choice) {
                                    if (safe && safe->projectGeneration_ == generation && choice)
                                    {
-                                       if (choice>100) safe->insertTimelineBars(safe->selectedGlobalTick_,choice-100);
+                                       if (choice == 11) safe->openObjectMemo(memoKey, TRANS("Notes"));
+                                       else if (choice>100) safe->insertTimelineBars(safe->selectedGlobalTick_,choice-100);
                                        else if (choice == 5 || choice == 6) safe->editGlobalBoundary(choice == 5);
                                        else safe->globalCommand(choice);
                                    }
@@ -9040,14 +9059,14 @@ bool MainComponent::canEditLaneMemos() const {
         (!project_->importedProduction->productionBytes.isEmpty() && project_->sourceManifest["documents"].size() == 1));
 }
 
-void MainComponent::layoutTakeMemos(int width) {
+void MainComponent::layoutTakeMemos(int width, int memoWidth) {
     std::set<MemoKey> visible;
     for (size_t track = 0; track < takeLanes_.size(); ++track) {
         const auto& lanes = takeLanes_[track];
         if (trackRows_[track].isEmpty()) continue;
         for (int row = 0; row < lanes.rows; ++row) {
             const auto parent = rowOverlay_.getLocalArea(this, trackRows_[track]);
-            auto bounds = parent.withWidth(width).translated(0, (row + 1) * takeLaneHeight(track)).reduced(4, 2);
+            auto bounds = parent.withWidth(width).translated(0, (row + 1) * takeLaneHeight(track)).reduced(0, 2);
             if (!bounds.intersects(rowOverlay_.getLocalBounds())) continue;
             std::vector<const TakeLane*> choices;
             for (const auto& entry : lanes.choices)
@@ -9067,12 +9086,9 @@ void MainComponent::layoutTakeMemos(int width) {
             if (!pane) {
                 pane = std::make_unique<TakeMemoPane>();
                 auto& editor = pane->editor;
-                if (auto it = laneMemos_.takes.find(key); it != laneMemos_.takes.end()) editor.setText(it->second, false);
-                editor.setTitle(TRANS("Take notes") + " / " + choice.label);
-                editor.setReadOnly(!canEditLaneMemos());
-                editor.setTooltip(canEditLaneMemos() ? juce::String{} : TRANS("The production documents in this package are read-only."));
-                editor.onTextChange = [this, key, field = &editor] {
-                    const auto text = field->getText();
+                const auto memo = laneMemos_.takes.find(key);
+                editor.loadDocument(memo == laneMemos_.takes.end() ? juce::String{} : memo->second, canEditLaneMemos());
+                editor.onChange = [this, key](const juce::String& text) {
                     if (text.isEmpty()) laneMemos_.takes.erase(key);
                     else laneMemos_.takes[key] = text;
                     markSessionEdited();
@@ -9106,13 +9122,16 @@ void MainComponent::layoutTakeMemos(int width) {
                     resized();
                 }
             };
-            auto label = bounds.removeFromRight(std::clamp(width / 4, 65, 150));
+            auto memo = bounds.removeFromLeft(std::min(memoWidth, width));
+            auto label = bounds;
+            pane->editor.setMemoHeading(TRANS("Take notes") + " / " + takeName(selectedLane.number));
+
             const auto titleArea = label.removeFromTop(std::min(24, label.getHeight())).reduced(2, 0);
             heading.setBounds(titleArea);
             pane->singleHeading.setText(labels[index], juce::dontSendNotification);
             pane->singleHeading.setTooltip(heading.getTooltip());
             pane->singleHeading.setBounds(titleArea);
-            pane->editor.setBounds(bounds);
+            pane->editor.setBounds(memo);
         }
     }
     for (auto& [key, pane] : takeMemoPanes_) {
@@ -9812,7 +9831,7 @@ void MainComponent::resized() {
             trackRows_[i] = {arrangement.getX(), y, arrangement.getWidth(), height - TrackRowSize::grip};
             y += height + takeLanes_[i].rows*takeLaneHeight(i);
         });
-        layoutTakeMemos(trackHeaderWidth - columnGripWidth);
+        layoutTakeMemos(trackHeaderWidth - columnGripWidth, guideWidth);
         ruler_.toFront(false);
         projectNotes_.toFront(false);
         auto placeGrip = [this](TrackRowSize& size, juce::Rectangle<int> bounds) {
@@ -10049,8 +10068,36 @@ void MainComponent::paint(juce::Graphics& g) {
     }
 }
 
+void MainComponent::openObjectMemo(const ObjectMemoKey& key, const juce::String& title) {
+    if (!project_) return;
+    if (!objectMemoEditor_ || activeObjectMemo_ != key) {
+        objectMemoEditor_ = std::make_unique<ProjectNotesPane>(title);
+        addChildComponent(*objectMemoEditor_);
+        activeObjectMemo_ = key;
+        const auto memo = laneMemos_.objects.find(key);
+        objectMemoEditor_->loadDocument(memo == laneMemos_.objects.end() ? juce::String{} : memo->second, canEditLaneMemos());
+        objectMemoEditor_->onChange = [this, key](const juce::String& markdown) {
+            if (markdown.isEmpty()) laneMemos_.objects.erase(key);
+            else laneMemos_.objects[key] = markdown;
+            markSessionEdited();
+            repaint();
+        };
+    }
+    objectMemoEditor_->openEditor();
+}
+
+void MainComponent::drawObjectMemo(juce::Graphics& g, juce::Rectangle<int> bounds,
+                                   ObjectMemoKey key, juce::String target) {
+    bounds = bounds.getIntersection(rowOverlay_.getBounds());
+    if (bounds.getWidth() < 16 || bounds.getHeight() < 14 || key[2].isEmpty()) return;
+    const auto note = laneMemos_.objects.find(key);
+    ProjectNotesPane::drawMemoIcon(g, bounds.toFloat(), note != laneMemos_.objects.end() && note->second.trim().isNotEmpty());
+    objectMemoHits_.push_back({bounds, std::move(key), TRANS("Notes") + " / " + target});
+}
+
 void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area,
                                     const ostfstudio::ArrangementView& view) {
+    objectMemoHits_.clear();
     g.setGradientFill(juce::ColourGradient(juce::Colour(finish().panel), 0.0f, static_cast<float>(area.getY()),
                                           juce::Colour(finish().background).brighter(.12f), 0.0f, static_cast<float>(area.getBottom()), false));
     g.fillRoundedRectangle(area.toFloat(), 10.0f);
@@ -10219,6 +10266,18 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             }
             const auto* id = region.clipId ? region.clipId : region.fitId;
             if (track) caption=drawClipFits(*track,id,displaySpan,row,bounds,caption);
+            if (project_ && bounds.getWidth() >= 32) {
+                const char* kind = track && region.clipId ? "clip"
+                    : lane.kind == TimelineLane::section ? "section"
+                    : lane.kind == TimelineLane::chord ? "chord" : lane.kind == TimelineLane::scale ? "scale" : nullptr;
+                const auto* memoId = track ? region.clipId : region.objectId;
+                if (kind && memoId) {
+                    auto icon = bounds.withTrimmedLeft(bounds.getWidth() - 18).removeFromTop(std::min(18, bounds.getHeight()));
+                    drawObjectMemo(g, icon, {kind, track ? project_->trackIds[int(*track)] : juce::String{}, juce::String::fromUTF8(memoId)},
+                                   juce::String::fromUTF8(region.label));
+                    caption.setRight(std::min(caption.getRight(), icon.getX()));
+                }
+            }
             if (rowHeight >= 70 - TrackRowSize::grip) caption = caption.removeFromTop(18);
             g.setFont(juce::FontOptions(13.f));
             g.setColour(juce::Colours::white);
@@ -10458,7 +10517,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     g.drawText(takeLabel, caption, juce::Justification::centredLeft);
                 }
             }
-            if (!trackRows_[i].intersects(g.getClipBounds())) {
+            if (!trackRows_[i].intersects(rowOverlay_.getBounds())) {
                 y += trackControls_[i]->size.height()+takeHeight;
                 return;
             }
@@ -10522,6 +10581,12 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                         g.fillRect(clip.getRight() - 3, clip.getY() + 1, 3, std::max(1, clip.getHeight() - 2));
                     }
                     g.setColour(juce::Colours::white);
+                    if (clip.getWidth() >= 32 && audio->regionId.isNotEmpty()) {
+                        auto icon = clip.withTrimmedLeft(clip.getWidth() - 19).withTrimmedRight(3)
+                            .removeFromTop(std::min(18, clip.getHeight()));
+                        drawObjectMemo(g, icon, {"audio", project_->trackIds[int(i)], audio->regionId}, label);
+                        labelArea.setRight(std::min(labelArea.getRight(), icon.getX()));
+                    }
                     if (clip.getWidth() >= 25)
                         g.drawText((audio->timing.loop ? juce::String::charToString(0x21bb) + " " : juce::String()) + label, labelArea.reduced(3, 0), juce::Justification::centredLeft);
                 }

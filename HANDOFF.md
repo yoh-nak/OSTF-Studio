@@ -1,5 +1,19 @@
 # OSTF Studio development handoff
 
+## Notes on timeline objects and scan scopes
+
+Continued on `codex/visual-mic-prototype` from `e7f0f42`. Take lanes use the same notebook button, Markdown editor and checklist preview as Project Notes. Their preview widths share the global notes width. Arrangement sections, chords, authored scale events, MIDI clips and audio regions have note badges keyed by their existing IDs. A filled badge indicates content. The transport presents Section, Chord and Scale in that order.
+
+The Production Session schema provides a song-level `notes` string and an extensible `hostExtensions` field. Object memos use Studio's existing Production extension alongside legacy `takeMemos`. MIDI and audio clip keys include their owning track ID. This leaves standalone OSTF Core bytes and existing OSTFP read-only package rules intact.
+
+The plug-in settings show OS-specific default paths and distinguish a configured scan, a single selected folder and fixed local drives. The macOS configured scan includes system-registered AU components. The OSTF Tools default directory suggestions come from the local SDK installation-discovery draft. Discovery counts matching descriptor paths as candidates. It does not load an independent third-party tool from an unfinalized discovery contract.
+
+Reviewed the official SDK scope, the Production Session schema, registries and the developer guide, and upstream develop `8044741e211f029990c58094b6402c16e7219fc1`. The new examples choose eligible prepared clips for offline composition. They do not supply an equivalent memo or OS scanner API. The pinned Studio SDK remains `706fd8395183b200f1551cae15e13e27e636ff02`.
+
+Windows x64 standalone Release built in the existing `build-tools/sdk-native` tree. CTest `ostf_sdk_pin`, `ostf_studio_pitch_demo`, `ostf_studio_guitar_takes` and `ostf_studio_live_session` passed. The two take demos check transport order, preview width and Markdown round trips for take, chord and clip notes. `--project-notes-smoke` and `--clap-browser-smoke <portable_dsp_gain_clap.clap>` passed, including the isolated selected-folder scan. The Copper Mile manual screenshot was captured with `OSTF_OPENING_TAKES_PNG`. The illustrated guide checker verified 62 catalogue entries per language and links in 32 guides.
+
+The local validation executable is `build-tools/timeline-notes-preview/OSTF Studio.exe`. Whole-drive traversal, macOS AU loading, hosted Studio VST3 and distribution packaging remain unverified.
+
 ## Mackie XT, scan locations, track views and Markdown links
 
 Continued on `codex/visual-mic-prototype` from `7e9027a`. The standalone controller settings assign separate input and feedback output ports to a main Mackie Control and one XT. The XT occupies the right half when both are active. Each unit has separate feedback state. The transport excludes both reserved inputs from MIDI note capture. The existing main-unit settings keys are retained. [Mackie reference](https://mackie.com/img/file_resources/MCU_Pro-XT_Pro_OM.pdf#page=8)

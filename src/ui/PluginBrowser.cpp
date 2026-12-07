@@ -279,6 +279,13 @@ void PluginBrowser::scan() {
     startTimer(120);
 }
 
+void PluginBrowser::scanLocation(const juce::String& scope) {
+    if (scanProcess_) return;
+    scanTarget_ = scope;
+    scan();
+    if (!scanProcess_) scanTarget_.clear();
+}
+
 void PluginBrowser::choosePlugin() {
     if (scanProcess_) return;
     const auto locations = juce::VST3PluginFormat{}.getDefaultLocationsToSearch();
@@ -361,7 +368,7 @@ void PluginBrowser::timerCallback() {
     }
 
     const auto exit = scanProcess_->getExitCode();
-    if (scanTarget_.isEmpty() && exit != 2 && (running || exit != 0) && loadingPlugin && skipped_ < 12
+    if ((scanTarget_.isEmpty() || scanTarget_.startsWith("--")) && exit != 2 && (running || exit != 0) && loadingPlugin && skipped_ < 12
         && lastSkipped_ != activeCandidate_) {
         lastSkipped_ = activeCandidate_;
         lastSkippedName_ = lastScanMessage_.substring(10);
@@ -373,6 +380,7 @@ void PluginBrowser::timerCallback() {
         return;
     }
     finishScan(exit == 2 ? TRANS("Another plug-in scan is running")
+               : exit == 3 && scanTarget_.startsWith("--folder=") ? TRANS("The scan folder is unavailable.")
                : exit == 3 ? TRANS("No plug-in found in ") + juce::File(scanTarget_).getFileName()
                : running || exit != 0 ? TRANS("Scan stopped: ") + lastScanMessage_
                : lastScanMessage_.startsWith("Scan complete") ? lastScanMessage_
@@ -395,6 +403,87 @@ void PluginBrowser::finishScan(const juce::String& message) {
 }
 
 namespace {
+juce::FileSearchPath toolLocations() {
+    using F = juce::File;
+    juce::FileSearchPath result;
+#if JUCE_WINDOWS
+    const auto local = juce::SystemStats::getEnvironmentVariable("LOCALAPPDATA", {});
+    if (F::isAbsolutePath(local)) result.add(F(local).getChildFile("OSTF/Tools"));
+    result.add(F::getSpecialLocation(F::commonApplicationDataDirectory).getChildFile("OSTF/Tools"));
+#elif JUCE_MAC
+    result.add(F::getSpecialLocation(F::userHomeDirectory).getChildFile("Library/Application Support/OSTF/Tools"));
+    result.add(F("/Library/Application Support/OSTF/Tools"));
+#endif
+    return result;
+}
+
+juce::String defaultLocationList() {
+    juce::StringArray result;
+    const auto add = [&](const juce::String& format, const juce::FileSearchPath& paths) {
+        for (int i = 0; i < paths.getNumPaths(); ++i) result.add(format + "   " + paths[i].getFullPathName());
+    };
+    add("VST3", juce::VST3PluginFormat{}.getDefaultLocationsToSearch());
+    add("CLAP", ostfstudio::ClapDiscoveryFormat{}.getDefaultLocationsToSearch());
+#if JUCE_INTERNAL_HAS_AU
+    result.add("AU   " + juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+        .getChildFile("Library/Audio/Plug-Ins/Components").getFullPathName());
+    result.add("AU   /Library/Audio/Plug-Ins/Components");
+    result.add("AU   " + TRANS("Registered Audio Units"));
+#endif
+    add("OSTF Tools", toolLocations());
+    return result.joinIntoString("\n");
+}
+
+bool isToolDescriptor(const juce::File& file) {
+    if (file.getFileName() != "ostf-tool.json" || !file.existsAsFile() || file.isSymbolicLink()
+        || file.getSize() <= 0 || file.getSize() > 65536) return false;
+    const auto value = juce::JSON::parse(file);
+    const auto version = file.getParentDirectory();
+    return value.isObject() && value["toolId"].isString() && value["version"].isString()
+        && value["toolId"].toString() == version.getParentDirectory().getFileName()
+        && value["version"].toString() == version.getFileName();
+}
+
+void findInstalledToolDescriptors(const juce::File& root, juce::StringArray& tools) {
+    for (const auto& tool : juce::RangedDirectoryIterator(root, false, "*", juce::File::findDirectories)) {
+        if (tool.getFile().isSymbolicLink()) continue;
+        for (const auto& version : juce::RangedDirectoryIterator(tool.getFile(), false, "*", juce::File::findDirectories)) {
+            if (version.getFile().isSymbolicLink()) continue;
+            const auto descriptor = version.getFile().getChildFile("ostf-tool.json");
+            if (isToolDescriptor(descriptor)) tools.addIfNotAlreadyThere(descriptor.getFullPathName());
+        }
+    }
+}
+
+struct LocatedPlugins {
+    juce::StringArray vst3, clap, au, tools;
+};
+
+void locatePlugins(const juce::File& root, LocatedPlugins& found) {
+    using F = juce::File;
+    std::vector<F> pending{root};
+    while (!pending.empty()) {
+        auto directory = std::move(pending.back());
+        pending.pop_back();
+        for (const auto& item : juce::RangedDirectoryIterator(directory, false, "*", F::findFilesAndDirectories)) {
+            const auto& file = item.getFile();
+            if (file.isSymbolicLink()) continue;
+            if (file.hasFileExtension("vst3")) found.vst3.addIfNotAlreadyThere(file.getFullPathName());
+            else if (file.hasFileExtension("clap")) found.clap.addIfNotAlreadyThere(file.getFullPathName());
+#if JUCE_INTERNAL_HAS_AU
+            else if (file.hasFileExtension("component;appex")) found.au.addIfNotAlreadyThere(file.getFullPathName());
+#endif
+            else if (file.isDirectory()) {
+#if JUCE_MAC
+                if (file.getFullPathName() == "/Volumes" || file.getFullPathName() == "/dev"
+                    || file.getFullPathName() == "/System/Volumes") continue;
+#endif
+                pending.push_back(file);
+            } else if (isToolDescriptor(file)) found.tools.addIfNotAlreadyThere(file.getFullPathName());
+        }
+    }
+}
+
 struct ScanFolders {
     bool defaults = true;
     juce::StringArray custom;
@@ -423,12 +512,17 @@ struct ScanFolders {
 class ScanFoldersPanel final : public juce::Component {
 public:
     explicit ScanFoldersPanel(PluginBrowser& browser) : browser_(&browser), paths_(ScanFolders::read(pluginDataDirectory())) {
-        for (auto* child : std::array<juce::Component*, 7>{&defaults_, &folders_, &add_, &remove_, &save_, &scan_, &status_})
+        for (auto* child : std::array<juce::Component*, 10>{&defaults_, &defaultRoots_, &folders_, &add_, &remove_,
+                 &save_, &scan_, &scanFolder_, &scanAll_, &status_})
             addAndMakeVisible(*child);
+        defaultRoots_.setMultiLine(true);
+        defaultRoots_.setReadOnly(true);
+        defaultRoots_.setTitle(TRANS("Standard scan folders"));
+        defaultRoots_.setText(defaultLocationList(), false);
         defaults_.setToggleState(paths_.defaults, juce::dontSendNotification);
-        folders_.setTitle(TRANS("Additional VST3 and CLAP folders"));
+        folders_.setTitle(TRANS("Additional plug-in folders"));
         folders_.setTextWhenNothingSelected(folders_.getTitle());
-        folders_.onChange = [this] { remove_.setEnabled(folders_.getSelectedId() > 0); };
+        folders_.onChange = [this] { updateSelection(); };
         add_.onClick = [this] {
             if (chooser_) return;
             chooser_ = std::make_unique<juce::FileChooser>(TRANS("Add plug-in folder..."),
@@ -451,21 +545,32 @@ public:
             if (juce::isPositiveAndBelow(selected, paths_.custom.size())) paths_.custom.remove(selected);
             refresh(-1);
         };
-        save_.onClick = [this] { save(false); };
-        scan_.onClick = [this] { save(true); };
+        save_.onClick = [this] { save(); };
+        scan_.onClick = [this] { if (save() && browser_) browser_->scan(); };
+        scanFolder_.onClick = [this] {
+            const auto index = folders_.getSelectedId() - 1;
+            if (juce::isPositiveAndBelow(index, paths_.custom.size()) && save() && browser_)
+                browser_->scanLocation("--folder=" + paths_.custom[index]);
+        };
+        scanAll_.onClick = [this] {
+            if (save() && browser_) browser_->scanLocation("--all-local");
+        };
         refresh(-1);
-        setSize(570, 165);
+        setSize(770, 286);
     }
     void resized() override {
         auto area = getLocalBounds().reduced(12);
         defaults_.setBounds(area.removeFromTop(26));
+        defaultRoots_.setBounds(area.removeFromTop(140).reduced(2, 3));
         auto row = area.removeFromTop(34);
         remove_.setBounds(row.removeFromRight(95).reduced(2));
         add_.setBounds(row.removeFromRight(95).reduced(2));
         folders_.setBounds(row.reduced(2));
         auto actions = area.removeFromTop(34);
-        scan_.setBounds(actions.removeFromRight(158).reduced(2));
-        save_.setBounds(actions.removeFromRight(105).reduced(2));
+        scanAll_.setBounds(actions.removeFromRight(190).reduced(2));
+        scanFolder_.setBounds(actions.removeFromRight(180).reduced(2));
+        scan_.setBounds(actions.removeFromRight(155).reduced(2));
+        save_.setBounds(actions.removeFromRight(100).reduced(2));
         status_.setBounds(area);
     }
 private:
@@ -473,19 +578,25 @@ private:
         folders_.clear(juce::dontSendNotification);
         folders_.addItemList(paths_.custom, 1);
         folders_.setSelectedId(selected + 1, juce::dontSendNotification);
-        remove_.setEnabled(selected >= 0);
+        updateSelection();
     }
-    void save(bool scan) {
+    void updateSelection() {
+        remove_.setEnabled(folders_.getSelectedId() > 0);
+        scanFolder_.setEnabled(folders_.getSelectedId() > 0);
+    }
+    bool save() {
         paths_.defaults = defaults_.getToggleState();
         const bool saved = paths_.save();
         status_.setText(saved ? TRANS("Scan folders saved") : TRANS("Could not save scan folders."), juce::dontSendNotification);
-        if (saved && scan && browser_) browser_->scan();
+        return saved;
     }
     juce::Component::SafePointer<PluginBrowser> browser_;
     ScanFolders paths_;
     juce::ToggleButton defaults_{TRANS("Include standard plug-in locations")};
+    juce::TextEditor defaultRoots_;
     juce::ComboBox folders_;
     juce::TextButton add_{TRANS("Add folder...")}, remove_{TRANS("Remove")}, save_{TRANS("Save")}, scan_{TRANS("Save and scan")};
+    juce::TextButton scanFolder_{TRANS("Scan selected folder")}, scanAll_{TRANS("Scan local drives")};
     juce::Label status_;
     std::unique_ptr<juce::FileChooser> chooser_;
 };
@@ -517,14 +628,39 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
 #if JUCE_INTERNAL_HAS_AU
     juce::AudioUnitPluginFormat au;
 #endif
-    const bool single = target.isNotEmpty();
+    const bool wholeComputer = target == "--all-local";
+    const bool oneFolder = target.startsWith("--folder=");
+    const bool scoped = wholeComputer || oneFolder;
+    const bool single = target.isNotEmpty() && !scoped;
     const auto folders = ScanFolders::read(directory);
     const juce::File targetFile = single ? juce::File(target) : juce::File{};
     if (single && !targetFile.exists()) return 3;
+    LocatedPlugins located;
+    if (oneFolder) {
+        const auto path = target.substring(9);
+        if (!juce::File::isAbsolutePath(path) || !juce::File(path).isDirectory()) return 3;
+        writeStatus(status, "Finding plug-ins in " + path, -1.0);
+        locatePlugins(juce::File(path), located);
+    } else if (wholeComputer) {
+        juce::Array<juce::File> roots;
+        juce::File::findFileSystemRoots(roots);
+        for (const auto& root : roots) if (root.isOnHardDisk()) {
+            writeStatus(status, "Finding plug-ins on " + root.getFullPathName(), -1.0);
+            locatePlugins(root, located);
+        }
+    }
+    if (!single && !oneFolder) {
+        if (folders.defaults || wholeComputer) {
+            const auto toolRoots = toolLocations();
+            for (int i = 0; i < toolRoots.getNumPaths(); ++i) findInstalledToolDescriptors(toolRoots[i], located.tools);
+        }
+        for (const auto& folder : folders.custom) findInstalledToolDescriptors(juce::File(folder), located.tools);
+    }
     int skipped = 0;
-    auto scan = [&](juce::AudioPluginFormat& format, const juce::String& key, bool allowAsync = false) {
-        auto paths = folders.defaults ? format.getDefaultLocationsToSearch() : juce::FileSearchPath{};
-        if (key != "au") {
+    auto scan = [&](juce::AudioPluginFormat& format, const juce::String& key,
+                    const juce::StringArray& detected, bool allowAsync = false) {
+        auto paths = !oneFolder && (folders.defaults || wholeComputer) ? format.getDefaultLocationsToSearch() : juce::FileSearchPath{};
+        if (!oneFolder && key != "au") {
             for (const auto& root : folders.custom)
                 if (juce::File(root).isDirectory()) paths.add(juce::File(root));
         }
@@ -539,6 +675,11 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
         juce::PluginDirectoryScanner scanner(library, format, paths, true,
                                              guard, allowAsync);
         if (single) scanner.setFilesOrIdentifiersToScan({target});
+        else if (scoped) {
+            auto candidates = oneFolder ? juce::StringArray{} : format.searchPathsForPlugins(paths, true, allowAsync);
+            for (const auto& candidate : detected) candidates.addIfNotAlreadyThere(candidate);
+            scanner.setFilesOrIdentifiersToScan(candidates);
+        }
         int blocked = 0;
         bool more;
         do {
@@ -561,14 +702,15 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
     if (single && !targetFile.hasFileExtension(JUCE_INTERNAL_HAS_AU ? "vst3;clap;component;appex" : "vst3;clap"))
         return 3;
     if (!single || targetFile.hasFileExtension("vst3"))
-        if (const auto result = scan(vst3, "vst3")) return result;
+        if (const auto result = scan(vst3, "vst3", located.vst3)) return result;
     if (!single || targetFile.hasFileExtension("clap"))
-        if (const auto result = scan(clap, "clap")) return result;
+        if (const auto result = scan(clap, "clap", located.clap)) return result;
 #if JUCE_INTERNAL_HAS_AU
-    if ((!single && folders.defaults) || (single && targetFile.hasFileExtension("component;appex")))
-        if (const auto result = scan(au, "au", true)) return result;
+    if ((!single && (folders.defaults || scoped)) || (single && targetFile.hasFileExtension("component;appex")))
+        if (const auto result = scan(au, "au", located.au, true)) return result;
 #endif
-    writeStatus(status, skipped > 0 ? "Scan complete; " + juce::String(skipped) + " skipped or not recognized" : "Plug-in scan complete", 1.0);
+    writeStatus(status, "Scan complete; " + juce::String(skipped) + " skipped; "
+                        + juce::String(located.tools.size()) + " OSTF Tool descriptors", 1.0);
     return 0;
 }
 

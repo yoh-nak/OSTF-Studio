@@ -307,6 +307,8 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
             result.push_back({{firstBar, endBar}, out->keepLabel(label.isNotEmpty() ? label : event["id"].toString()),
                               notes.isArray() ? array(notes).size() : 0, position});
             if(colourType) result.back().colour=eventColour(colourType,event["id"]);
+            if (!countNotes && event["id"].isString() && event["id"].toString().isNotEmpty())
+                result.back().objectId = out->keepLabel(event["id"].toString());
             if (countNotes) {
                 const auto id = event["id"].toString();
                 result.back().clipId = out->keepLabel(id);
@@ -404,6 +406,8 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
             if (label.isEmpty()) label = entry["id"].toString();
             auto item = region(start, start + length, label);
             item.colour=eventColour("scale",entry["id"]);
+            if (entry["id"].isString() && entry["id"].toString().isNotEmpty())
+                item.objectId = out->keepLabel(entry["id"].toString());
             item.isScoped = entry.hasProperty("targets");
             scales.push_back(item);
             inheritedScale.removeRange({start, start + length});
@@ -940,15 +944,19 @@ juce::var mixChannel(const juce::String& id, const char* kind, double gain) {
                    {"mute", false}, {"solo", false}, {"soloSafe", false}, {"deviceIds", juce::Array<juce::var>{}}});
 }
 
-void writeTakeMemos(juce::var data, const LaneMemos& memos) {
-    if (memos.takes.empty()) {
-        data.getDynamicObject()->removeProperty("takeMemos");
-        return;
-    }
-    juce::Array<juce::var> entries;
-    for (const auto& [key, text] : memos.takes)
-        entries.add(object({{"trackId", key[0]}, {"groupId", key[1]}, {"compId", key[2]}, {"text", text}}));
-    data.getDynamicObject()->setProperty("takeMemos", entries);
+void writeLaneMemos(juce::var data, const LaneMemos& memos) {
+    const auto write = [&](const auto& items, const char* property, const std::array<const char*, 3>& fields) {
+        if (items.empty()) {
+            data.getDynamicObject()->removeProperty(property);
+            return;
+        }
+        juce::Array<juce::var> entries;
+        for (const auto& [key, text] : items)
+            entries.add(object({{fields[0], key[0]}, {fields[1], key[1]}, {fields[2], key[2]}, {"text", text}}));
+        data.getDynamicObject()->setProperty(property, entries);
+    };
+    write(memos.takes, "takeMemos", {"trackId", "groupId", "compId"});
+    write(memos.objects, "objectMemos", {"kind", "trackId", "objectId"});
 }
 
 juce::var productionMix(const juce::var& score, const SessionMix& mix, const PanAutomation& envelopes) {
@@ -1095,7 +1103,7 @@ juce::var productionMix(const juce::var& score, const SessionMix& mix, const Pan
     for (const auto& id : mix.trackOrder) order.add(id);
     hostData.add(object({{"namespace", mixNamespace}, {"version", "1.0"},
                         {"data", object({{"tracks", routes}, {"trackOrder", order}, {"cueDb", mix.routing.cueDb}, {"inserts", inserts}, {"outputEffects", outputEffects}, {"stockEffectStates", states}, {"chordVoicingMix", voicingMix}, {"chordVoicingRoute", voicingRoute}})}}));
-    writeTakeMemos(hostData[0]["data"], mix.memos);
+    writeLaneMemos(hostData[0]["data"], mix.memos);
     if (mix.globalTools.isArray() && mix.globalTools.size()>0)
         hostData[0]["data"].getDynamicObject()->setProperty("globalTools",mix.globalTools);
     if (externalKeys.getDynamicObject()->getProperties().size() > 0)
@@ -1152,6 +1160,15 @@ SessionMix readMix(const juce::var& score, const juce::var& production, PanAutom
             const LaneMemos::TakeKey key{entry["trackId"].toString(), entry["groupId"].toString(), entry["compId"].toString()};
             if (key[0].isNotEmpty() && key[1].isNotEmpty() && key[2].isNotEmpty() && entry["text"].isString())
                 mix.memos.takes[key] = entry["text"].toString();
+        }
+    const auto objects = local["objectMemos"];
+    if (const auto* entries = objects.getArray())
+        for (const auto& entry : *entries) {
+            const LaneMemos::ObjectKey key{entry["kind"].toString(), entry["trackId"].toString(), entry["objectId"].toString()};
+            const bool supported = key[0] == "clip" || key[0] == "audio" ? key[1].isNotEmpty()
+                : (key[0] == "chord" || key[0] == "section" || key[0] == "scale") && key[1].isEmpty();
+            if (supported && key[2].isNotEmpty() && entry["text"].isString() && entry["text"].toString().isNotEmpty())
+                mix.memos.objects[key] = entry["text"].toString();
         }
     auto readSwitch = [](const juce::var& device) -> SessionMix::DeviceState {
         return {bool(device["enabled"]), bool(device["bypass"])};
@@ -3912,7 +3929,8 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
             const auto hostData=hosts && !hosts->isEmpty() ? hosts->getReference(0)["data"] : juce::var{};
             if (!imported && (production.hasProperty("audioModel") || production.hasProperty("audioTakeGroups")
                               || (is52 && (!hosts || hosts->isEmpty() ||
-                                  ((hostData.hasProperty("clipTiming") || hostData.hasProperty("takeMemos")) && !hostData.hasProperty("tracks"))))))
+                                  ((hostData.hasProperty("clipTiming") || hostData.hasProperty("takeMemos")
+                                    || hostData.hasProperty("objectMemos")) && !hostData.hasProperty("tracks"))))))
                 imported = std::make_shared<ImportedProduction>();
             if (imported) {
                 imported->manifestBytes = manifestBytes; imported->productionBytes = bytes;
@@ -4134,11 +4152,11 @@ static void writeImportedProduction(const OstfpPreview& project, const SessionMi
                 session.getDynamicObject()->setProperty("notes", mix.memos.song);
                 production = editedScoreBytes(production, session, {"notes"});
             }
-            if (mix.memos.takes != source.originalMemos.takes) {
+            if (mix.memos.takes != source.originalMemos.takes || mix.memos.objects != source.originalMemos.objects) {
                 auto host = session.getProperty("hostExtensions", juce::Array<juce::var>{});
                 if (!host.size()) host.getArray()->add(object({{"namespace",mixNamespace},{"version","1.0"},{"data",object({})}}));
                 require(host.size()==1 && host[0]["namespace"]==mixNamespace && host[0]["data"].isObject(), "Unsupported production extension");
-                writeTakeMemos(host[0]["data"], mix.memos);
+                writeLaneMemos(host[0]["data"], mix.memos);
                 session.getDynamicObject()->setProperty("hostExtensions", host);
                 production = editedScoreBytes(production, session, {"hostExtensions"});
             }

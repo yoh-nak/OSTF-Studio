@@ -53,6 +53,7 @@ std::vector<Block> readBlocks(const String& markdown) {
     juce_wchar fence = 0;
     int fenceLength = 0;
     int position = 0;
+    bool comment = false;
     auto cursor = markdown.getCharPointer();
     while (!cursor.isEmpty()) {
         const auto lineStart = cursor;
@@ -63,6 +64,10 @@ std::vector<Block> readBlocks(const String& markdown) {
         if (!cursor.isEmpty()) { ++cursor; ++position; }
 
         const auto trimmed = line.trimStart();
+        if (!fence && (comment || trimmed.startsWith("<!--"))) {
+            comment = !trimmed.contains("-->");
+            continue;
+        }
         const int leading = line.length() - trimmed.length();
         int marks = 0;
         const auto first = trimmed[0];
@@ -331,7 +336,7 @@ AttributedString formatBlock(const Block& block, float fontSize, const LinkRefer
 
 class ProjectNotesPane::Preview final : public juce::Component {
 public:
-    explicit Preview(float size) : fontSize_(size) {
+    explicit Preview(float size, juce::String placeholder = TRANS("Write arrangement or recording notes here...")) : fontSize_(size), emptyHint_(std::move(placeholder)) {
         setTitle(TRANS("Markdown preview"));
         addAndMakeVisible(scroll_);
         scroll_.setViewedComponent(&page_, false);
@@ -372,7 +377,7 @@ public:
         headings_.clear();
         if (text.trim().isEmpty()) {
             Block hint;
-            hint.text = TRANS("Write arrangement or recording notes here...");
+            hint.text = emptyHint_;
             rows_.push_back({std::move(hint)});
             placeholder_ = true;
         } else {
@@ -525,6 +530,7 @@ private:
     juce::Viewport scroll_;
     std::vector<Row> rows_;
     float fontSize_;
+    juce::String emptyHint_;
     bool placeholder_ = false, editable_ = false;
     juce::File imageBase_;
     juce::String text_;
@@ -648,13 +654,21 @@ private:
         g.fillRoundedRectangle(frame, 4.f);
         g.setColour(Colour(0xff627776));
         g.drawRoundedRectangle(frame, 4.f, 1.f);
-        const auto icon = frame.withSizeKeepingCentre(13.f, 13.f);
-        g.setColour(accent);
-        g.drawRoundedRectangle(icon.reduced(1.5f, 0.f), 1.5f, 1.1f);
-        for (const float dy : {4.f, 7.f, 10.f})
-            g.drawHorizontalLine(int(icon.getY() + dy), icon.getX() + 4.f, icon.getRight() - (dy == 10.f ? 6.f : 4.f));
+        ProjectNotesPane::drawMemoIcon(g, frame, getToggleState());
     }
 };
+
+void ProjectNotesPane::drawMemoIcon(Graphics& g, juce::Rectangle<float> frame, bool filled) {
+    const auto icon = frame.withSizeKeepingCentre(13.f, 13.f);
+    if (filled) {
+        g.setColour(Colour(0xff1d7770));
+        g.fillRoundedRectangle(frame, 3.f);
+    }
+    g.setColour(filled ? Colours::white : accent);
+    g.drawRoundedRectangle(icon.reduced(1.5f, 0.f), 1.5f, 1.1f);
+    for (const float dy : {4.f, 7.f, 10.f})
+        g.drawHorizontalLine(int(icon.getY() + dy), icon.getX() + 4.f, icon.getRight() - (dy == 10.f ? 6.f : 4.f));
+}
 
 namespace {
 class NotesIconButton final : public juce::Button {
@@ -723,6 +737,7 @@ class ProjectNotesPane::Window final : public juce::DocumentWindow {
 public:
     struct Content final : juce::Component, private juce::ScrollBar::Listener,
                            private juce::MenuBarModel, private juce::Timer {
+        juce::String documentTitle = TRANS("Project notes");
         NoteSourceEditor editor;
         Preview preview{15.f};
         juce::Label sourceTitle, previewTitle, notice, findCount, documentLabel, statistics;
@@ -1083,7 +1098,7 @@ public:
                 + juce::String(words_) + " " + TRANS("words") + "   |   "
                 + juce::String(juce::roundToInt(fontSize_ * 100.f / 15.f)) + "%";
             statistics.setText(stats, juce::dontSendNotification);
-            auto document = file_ == juce::File{} ? TRANS("Project notes") : file_.getFileName();
+            auto document = file_ == juce::File{} ? documentTitle : file_.getFileName();
             if (file_ != juce::File{} && lastText_ != savedText_) document += " *";
             if (!writable) document += "   |   " + TRANS("Read only");
             documentLabel.setText(document, juce::dontSendNotification);
@@ -1265,7 +1280,7 @@ public:
         std::unique_ptr<juce::FileChooser> chooser_;
     };
 
-    Window() : DocumentWindow(TRANS("Project notes"), Colour(0xff202b32), closeButton | maximiseButton, false) {
+    explicit Window(const juce::String& title) : DocumentWindow(title, Colour(0xff202b32), closeButton | maximiseButton, false) {
         setUsingNativeTitleBar(true);
         setContentNonOwned(&content, false);
         setResizable(true, false);
@@ -1278,8 +1293,9 @@ public:
     Content content;
 };
 
-ProjectNotesPane::ProjectNotesPane() : open_(std::make_unique<OpenButton>()), preview_(std::make_unique<Preview>(14.f)) {
-    setTitle(TRANS("Project notes"));
+ProjectNotesPane::ProjectNotesPane(juce::String title, juce::String placeholder) : open_(std::make_unique<OpenButton>()),
+    preview_(std::make_unique<Preview>(14.f, placeholder.isEmpty() ? TRANS("Write arrangement or recording notes here...") : placeholder)) {
+    setMemoHeading(title.isEmpty() ? TRANS("Project notes") : title);
     heading_.setText(getTitle(), juce::dontSendNotification);
     heading_.setFont(juce::FontOptions(14.f, juce::Font::bold));
     heading_.setColour(juce::Label::textColourId, accent);
@@ -1301,9 +1317,22 @@ void ProjectNotesPane::setToolButton(juce::Button& button) {
     resized();
 }
 
+void ProjectNotesPane::setMemoHeading(const juce::String& title) {
+    if (title == getTitle()) return;
+    setTitle(title);
+    heading_.setText(title, juce::dontSendNotification);
+    open_->setTitle(TRANS("Open notes editor") + " / " + title);
+    open_->setTooltip(open_->getTitle());
+    if (window_) {
+        window_->setName(title);
+        window_->content.documentTitle = title;
+    }
+}
+
 void ProjectNotesPane::loadDocument(const juce::String& text, bool editable) {
     window_.reset();
     markdown_ = text;
+    open_->setToggleState(text.trim().isNotEmpty(), juce::dontSendNotification);
     editable_ = editable;
     preview_->setImageBase({});
     preview_->display(markdown_, editable_, true);
@@ -1316,6 +1345,7 @@ void ProjectNotesPane::setMarkdown(const juce::String& text) {
 void ProjectNotesPane::applyMarkdown(const juce::String& text, bool refreshNow) {
     if (!editable_ || text == markdown_) return;
     markdown_ = text;
+    open_->setToggleState(text.trim().isNotEmpty(), juce::dontSendNotification);
     if (refreshNow) updateViews();
     else {
         // A checkbox may still be dispatching its click notification.
@@ -1371,8 +1401,9 @@ void ProjectNotesPane::toggleTask(int marker, bool checked) {
 
 void ProjectNotesPane::openEditor() {
     if (!window_) {
-        window_ = std::make_unique<Window>();
+        window_ = std::make_unique<Window>(getTitle());
         auto& content = window_->content;
+        content.documentTitle = getTitle();
         content.editor.setReadOnly(!editable_);
         content.open.setEnabled(editable_);
         content.preview.setImageBase(preview_->imageBase());

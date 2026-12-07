@@ -2323,6 +2323,11 @@ int checkLiveSession(const juce::File& fixture) {
     main.setVisible(true);
     main.setWorkspaceMode(MainComponent::WorkspaceMode::arrangement);
     if (!main.openDocument(fixture)) return 1;
+    const auto* transportSection = main.deck_.findChildWithID("section");
+    const auto* transportChord = main.deck_.findChildWithID("chord");
+    const auto* transportScale = main.deck_.findChildWithID("scale");
+    if (!transportSection || !transportChord || !transportScale
+        || transportSection->getX() >= transportChord->getX() || transportChord->getX() >= transportScale->getX()) return 73;
     const bool guitarDemo = fixture.getFileNameWithoutExtension() == "copper-mile";
     const bool openingDemo = guitarDemo || fixture.getFileNameWithoutExtension() == "paper-lantern-replies";
     const int demoTrack = guitarDemo ? 0 : 1;
@@ -2625,13 +2630,33 @@ int checkLiveSession(const juce::File& fixture) {
         if (bottom > main.rowOverlay_.getBottom() || bottom - 2 * main.takeLaneHeight(size_t(demoTrack)) < main.rowOverlay_.getY()) return 13;
         if (main.takeLaneHeight(size_t(demoTrack)) != main.trackRows_[size_t(demoTrack)].getHeight()+TrackRowSize::grip
             || !main.trackControls_[size_t(demoTrack)]->overlay.isVisible()) return 34;
-        if (!capture("OSTF_OPENING_TAKES_PNG")) return 10;
         const auto alternative = main.project_->compChoices.at(1);
         const MainComponent::MemoKey memoKey{alternative.track, alternative.group, alternative.comp};
         const auto memo = main.takeMemoPanes_.find(memoKey);
         if (memo == main.takeMemoPanes_.end() || !memo->second->editor.isVisible()) return 67;
-        memo->second->editor.setText("Keep this voicing", false);
+        if (memo->second->editor.getWidth() != main.projectNotes_.getWidth()) return 67;
+        memo->second->editor.setMarkdown("**Keep** this voicing");
         main.projectNotes_.setMarkdown("Chorus arrangement");
+        const auto shot = main.createComponentSnapshot(main.getLocalBounds());
+        const auto clip = std::find_if(main.objectMemoHits_.begin(), main.objectMemoHits_.end(),
+            [](const auto& hit) { return hit.key[0] == "clip"; });
+        if (!shot.isValid() || clip == main.objectMemoHits_.end()) return 72;
+        const auto clipKey = clip->key;
+        main.openObjectMemo(clipKey, clip->title);
+        main.objectMemoEditor_->setMarkdown("Check the timing.");
+        if (!capture("OSTF_OPENING_TAKES_PNG")) return 10;
+        const auto previousScroll = main.verticalScroll_.getCurrentRangeStart();
+        main.verticalScroll_.setCurrentRangeStart(0, juce::dontSendNotification);
+        main.resized();
+        const auto global = main.createComponentSnapshot(main.getLocalBounds());
+        const auto object = std::find_if(main.objectMemoHits_.begin(), main.objectMemoHits_.end(),
+            [](const auto& hit) { return hit.key[0] == "chord"; });
+        if (!global.isValid() || object == main.objectMemoHits_.end()) return 74;
+        const auto objectKey = object->key;
+        main.openObjectMemo(objectKey, object->title);
+        main.objectMemoEditor_->setMarkdown("**Try** a different voicing.");
+        main.verticalScroll_.setCurrentRangeStart(previousScroll, juce::dontSendNotification);
+        main.resized();
         main.showTakeLanes_ = false;
         main.resized();
         if (main.takeLanes_[size_t(demoTrack)].rows || memo->second->editor.isVisible()) return 68;
@@ -2644,7 +2669,9 @@ int checkLiveSession(const juce::File& fixture) {
         if (read.failed()) { std::cerr << "Read take memo project: " << read.getErrorMessage() << '\n'; return 70; }
         if (!reopened->savedMix || reopened->savedMix->memos != originalMix.memos ||
             reopened->savedMix->memos.song != "Chorus arrangement" ||
-            reopened->savedMix->memos.takes[memoKey] != "Keep this voicing") {
+            reopened->savedMix->memos.takes[memoKey] != "**Keep** this voicing" ||
+            reopened->savedMix->memos.objects[objectKey] != "**Try** a different voicing." ||
+            reopened->savedMix->memos.objects[clipKey] != "Check the timing.") {
             std::cerr << "Memo round trip, saved song: " << originalMix.memos.song
                       << ", take count: " << originalMix.memos.takes.size() << '\n';
             return 70;
@@ -2652,7 +2679,7 @@ int checkLiveSession(const juce::File& fixture) {
         main.showTakeLanes_ = true;
         main.resized();
         main.changeScoreTake(size_t(demoTrack), alternative.ticks, &alternative);
-        if (main.sessionMix().memos.takes.at(memoKey) != "Keep this voicing") return 71;
+        if (main.sessionMix().memos.takes.at(memoKey) != "**Keep** this voicing") return 71;
         const auto& lanes = main.takeLanes_.at(size_t(demoTrack));
         if (!main.project_->compChoices.at(1).active || lanes.rows != 2 || !lanes.choices.front().choice.active
             || lanes.choices.front().choice.comp != alternative.comp) return 19;
@@ -2975,6 +3002,14 @@ int checkClapBrowserScan(const juce::File& fixture) {
     juce::KnownPluginList customList;
     customList.recreateFromXml(*customSaved);
     if (customList.getTypes().size() != 1 || customList.getTypes()[0].fileOrIdentifier != copy.getFullPathName()) return 9;
+    const auto scopedCache = directory.getChildFile("selected-folder-scan");
+    if (const int result = PluginBrowser::runScanWorker(token, "--folder=" + custom.getFullPathName(), scopedCache))
+        return 20 + result;
+    const auto scopedSaved = juce::XmlDocument::parse(scopedCache.getChildFile("vst3-cache.xml"));
+    if (!scopedSaved) return 24;
+    juce::KnownPluginList scopedList;
+    scopedList.recreateFromXml(*scopedSaved);
+    if (scopedList.getTypes().size() != 1 || scopedList.getTypes()[0].fileOrIdentifier != copy.getFullPathName()) return 25;
     return 0;
 }
 

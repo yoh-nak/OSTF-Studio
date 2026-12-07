@@ -294,9 +294,11 @@ To reuse a WAV from the package, select its entry under **Embedded audio**, then
 
 ## Take lanes and notes
 
-The piano roll's **Take** menu opens above its button when space permits. Opening **Takes** from a track's context menu keeps the menu near that track. Lane headings use Take 1, Take 2 and so on. Authored names from a score remain visible on the take clip and in the adoption menu.
+The piano roll's **Take** menu opens above its button when space permits. Opening **Takes** from a track's context menu keeps the menu near that track. Lane headings use Take 1, Take 2 and so on. Authored names from a score remain visible on the take clip and in the adoption menu. Use the notebook icon on a take lane to edit its Markdown. The lane displays a preview aligned with the project notes above.
 
-Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. In the development build, **Project notes** at the top left shows a scrollable Markdown preview. Select the notebook icon to open a resizable window with the editor on the left and live preview on the right. Use `- [ ]` for an open task and `- [x]` for a completed task. Click a checkbox in either preview to update the source text. Type listening notes in the dark field beside a take. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
+Sections, chords, explicit scale events and audio or MIDI clips show a notebook icon when there is room on the timeline. A filled icon indicates that the object has notes. Narrow clips also offer **Clip notes** in the context menu. Save as OSTFP to keep these notes with the project. The song memo uses Production Session notes, and the attached memos use Studio's Production host extension.
+
+Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. In the development build, **Project notes** at the top left shows a scrollable Markdown preview. Select the notebook icon to open a resizable window with the editor on the left and live preview on the right. Use `- [ ]` for an open task and `- [x]` for a completed task. Click a checkbox in either preview to update the source text. The dark field beside a take shows its listening notes. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
 
 Open the mixer button on the top row of a track and use **IN** to select the recording source. On MIDI tracks, **VEL** shows the note-on velocity (1–127). On audio tracks, adjust the recording gain in the top row. Mixing view places input level next to gain and track output below. Recording view gives the full lower meter to the input.
 
@@ -554,7 +556,7 @@ Open **Score** and click **Piano Roll** in the top toolbar. Picking a part in th
 
 The toolbar reports preparation, completion, and why a command is unavailable. If Studio reports that the cache limit has been reached, freeze a smaller selection or unfreeze tracks to free capacity.
 
-In the mixer toolbar, **Output strips** controls the visibility of Buses, Returns and Cue separately. The Master remains visible and hidden strips continue to process audio. Use **Settings → Plug-ins → Plug-in scan folders** to enable the standard locations or add VST3 and CLAP folders. **Save and scan** applies the new list and scans it.
+In the mixer toolbar, **Output strips** controls the visibility of Buses, Returns and Cue separately. The Master remains visible and hidden strips continue to process audio. **Settings → Plug-ins → Plug-in scan folders** shows the platform's standard locations. Use **Save and scan** for the configured roots, **Scan selected folder** for one added root, or **Scan local drives** to search fixed local storage. Registered Audio Units are included in the standard macOS scan. The OSTF Tools draft roots are searched for descriptor files as discovery candidates.
 
 During normal Arrangement playback, Studio reuses temporary audio from the instrument and track inserts. Volume, pan, mute, solo, sends and output routing remain adjustable. Tracks sharing an instrument freeze together. Batch freeze skips external MIDI, tracks involved in sidechaining, and MIDI tracks without a playable instrument.
 

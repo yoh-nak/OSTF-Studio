@@ -3,7 +3,7 @@
 
 class ProjectNotesPane final : public juce::Component {
 public:
-    ProjectNotesPane();
+    explicit ProjectNotesPane(juce::String title = {}, juce::String placeholder = {});
     ~ProjectNotesPane() override;
 
     void loadDocument(const juce::String& markdown, bool editable);
@@ -11,6 +11,8 @@ public:
     const juce::String& markdown() const { return markdown_; }
     void setToolButton(juce::Button&);
     void openEditor();
+    void setMemoHeading(const juce::String&);
+    static void drawMemoIcon(juce::Graphics&, juce::Rectangle<float>, bool filled);
     void paint(juce::Graphics& g) override;
     void resized() override;
 

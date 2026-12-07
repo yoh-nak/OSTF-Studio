@@ -90,8 +90,10 @@ struct PanEnvelope {
 using PanAutomation = std::map<juce::String, PanEnvelope>;
 struct LaneMemos {
     using TakeKey = std::array<juce::String, 3>; // Track, group and comp IDs.
+    using ObjectKey = std::array<juce::String, 3>; // Kind, owner track ID when applicable, and object ID.
     juce::String song;
     std::map<TakeKey, juce::String> takes;
+    std::map<ObjectKey, juce::String> objects;
     bool operator==(const LaneMemos&) const = default;
 };
 struct SessionMix {

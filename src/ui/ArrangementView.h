@@ -17,6 +17,7 @@ struct ArrangementRegion {
     std::int64_t loopTicks = 0;
     const char* fitId = nullptr; // Harmony event ID for a derived voicing region.
     std::uint32_t colour = 0;
+    const char* objectId = nullptr; // Authored timeline event ID.
 };
 
 struct ArrangementLane {

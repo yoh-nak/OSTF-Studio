@@ -747,13 +747,20 @@ private:
     ostfstudio::LaneMemos laneMemos_;
     using MemoKey = ostfstudio::LaneMemos::TakeKey;
     struct TakeMemoPane {
-        LaneMemoEditor editor{TRANS("Take notes"), TRANS("Write a listening note for this take...")};
+        ProjectNotesPane editor{TRANS("Take notes"), TRANS("Write a listening note for this take...")};
         juce::ComboBox heading;
         juce::Label singleHeading;
     };
     std::map<MemoKey, std::unique_ptr<TakeMemoPane>> takeMemoPanes_;
     std::map<std::pair<juce::String, int>, juce::String> memoGroups_;
-    void layoutTakeMemos(int width);
+    void layoutTakeMemos(int width, int memoWidth);
+    using ObjectMemoKey = ostfstudio::LaneMemos::ObjectKey;
+    struct ObjectMemoHit { juce::Rectangle<int> bounds; ObjectMemoKey key; juce::String title; };
+    std::vector<ObjectMemoHit> objectMemoHits_;
+    std::optional<ObjectMemoKey> activeObjectMemo_;
+    std::unique_ptr<ProjectNotesPane> objectMemoEditor_;
+    void drawObjectMemo(juce::Graphics&, juce::Rectangle<int>, ObjectMemoKey, juce::String);
+    void openObjectMemo(const ObjectMemoKey&, const juce::String&);
     bool canEditLaneMemos() const;
     int takeLaneHeight(size_t track) const { return trackControls_[track]->size.height(); }
     std::optional<ostfstudio::ScoreCompChoice> listeningTake_;
