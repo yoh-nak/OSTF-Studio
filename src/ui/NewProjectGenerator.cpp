@@ -151,12 +151,15 @@ struct SectionRow final : Component {
 
 class GeneratorPanel final : public Component {
 public:
-    GeneratorPanel(std::shared_ptr<GeneratorModule> generator, std::function<void(MemoryBlock, Component&)> create,
+    using BuildTemplate = std::function<std::optional<MemoryBlock>()>;
+    using OpenTemplate = std::function<void(Component&, BuildTemplate)>;
+
+    GeneratorPanel(std::shared_ptr<GeneratorModule> generator, OpenTemplate create,
                    const ostfstudio::console::Finish& finish = ostfstudio::console::finishes[0])
         : module(std::move(generator)), style(finish), background(finish.background), surface(finish.panel), accent(finish.accent) {
         setLookAndFeel(&style);
-        for (auto* child : std::array<Component*,14>{&title,&genre,&mood,&form,&tempo,&meter,&key,&mode,
-                &generate,&open,&status,&summary,&viewport,&addSection}) addAndMakeVisible(child);
+        for (auto* child : std::array<Component*,15>{&title,&genre,&mood,&form,&tempo,&meter,&key,&mode,
+                &previewForm,&generate,&open,&status,&summary,&viewport,&addSection}) addAndMakeVisible(child);
         title.setTitle(TRANS("Song title"));
         title.setInputRestrictions(96);
         title.setText(TRANS("New song"), false);
@@ -194,7 +197,14 @@ public:
         generate.setComponentID("template-generate");
         open.setComponentID("template-open");
         open.setColour(TextButton::buttonColourId, surface.interpolatedWith(accent, .32f));
-        generate.onClick = [this] { regenerate(); };
+        previewForm.setComponentID("template-preview");
+        previewForm.onClick = [this] { regenerate(); };
+        generate.onClick = [this, create] {
+            create(*this, [safe = SafePointer<GeneratorPanel>(this)]() -> std::optional<MemoryBlock> {
+                if (!safe || (!safe->templateCurrent() && !safe->regenerate())) return {};
+                return safe->buildTemplate();
+            });
+        };
         addSection.onClick = [this] {
             PopupMenu menu;
             for (size_t i = 0; i < sectionKinds.size(); ++i)
@@ -213,20 +223,13 @@ public:
                 refreshForms();
                 updatePreview();
                 if (!templateCurrent())
-                    status.setText(TRANS("Create the template to apply the selected genre, mood and form."), dontSendNotification);
+                    status.setText(TRANS("Preview the selected form or create and open its template."), dontSendNotification);
             };
         open.onClick = [this, create] {
             if (!templateCurrent()) return;
-            std::vector<AuthoredSection> plan;
-            for (auto* section : sectionRows) plan.push_back(section->section());
-            auto songTitle = title.getText().trim();
-            if (songTitle.isEmpty()) songTitle = TRANS("New song");
-            MemoryBlock bytes;
-            const auto result = writeTemplate(songTitle, genre.getSelectedId() - 1, mood.getSelectedId() - 1,
-                roundToInt(tempo.getValue()), meter.getSelectedId() - 1, key.getSelectedId() - 1,
-                mode.getSelectedId() == 2, plan, selectedParts(), bytes);
-            if (result.wasOk()) create(std::move(bytes), *this);
-            else status.setText(result.getErrorMessage(), dontSendNotification);
+            create(*this, [safe = SafePointer<GeneratorPanel>(this)]() -> std::optional<MemoryBlock> {
+                return safe ? safe->buildTemplate() : std::nullopt;
+            });
         };
         setSize(902, 594);
         regenerate();
@@ -273,7 +276,9 @@ public:
         single(genre);
         single(mood);
         single(form);
-        generate.setBounds(left.removeFromTop(32));
+        auto actions = left.removeFromTop(32);
+        previewForm.setBounds(actions.removeFromLeft(actions.getWidth() / 2).withTrimmedRight(4));
+        generate.setBounds(actions.withTrimmedLeft(4));
         left.removeFromTop(24);
         const auto pair = [&](Component& a, Component& b) {
             auto row = left.removeFromTop(27);
@@ -340,7 +345,22 @@ private:
         form.setSelectedId(1, dontSendNotification);
     }
 
-    void regenerate() {
+    std::optional<MemoryBlock> buildTemplate() {
+        if (!templateCurrent()) return {};
+        std::vector<AuthoredSection> plan;
+        for (auto* section : sectionRows) plan.push_back(section->section());
+        auto songTitle = title.getText().trim();
+        if (songTitle.isEmpty()) songTitle = TRANS("New song");
+        MemoryBlock bytes;
+        const auto result = writeTemplate(songTitle, genre.getSelectedId() - 1, mood.getSelectedId() - 1,
+            roundToInt(tempo.getValue()), meter.getSelectedId() - 1, key.getSelectedId() - 1,
+            mode.getSelectedId() == 2, plan, selectedParts(), bytes);
+        if (result.wasOk()) return bytes;
+        status.setText(result.getErrorMessage(), dontSendNotification);
+        return {};
+    }
+
+    bool regenerate() {
         refreshForms();
         const auto choice = selection();
         const auto draft = module->run(choice[0], choice[1], choice[2]);
@@ -348,7 +368,7 @@ private:
             appliedSelection.reset();
             updatePreview();
             status.setText(TRANS("The structure template could not be created."), dontSendNotification);
-            return;
+            return false;
         }
         tempo.setValue(draft->bpm, dontSendNotification);
         meter.setSelectedId(draft->meter+1, dontSendNotification);
@@ -363,7 +383,8 @@ private:
         layoutSections();
         viewport.setViewPosition(0,0);
         updatePreview();
-        status.setText(TRANS("Template applied") + " · " + genre.getText() + " / " + form.getText(), dontSendNotification);
+        status.setText(TRANS("Form preview updated") + " · " + genre.getText() + " / " + form.getText(), dontSendNotification);
+        return true;
     }
 
     void appendSection(Section section) {
@@ -427,7 +448,7 @@ private:
     TextEditor title;
     ComboBox genre,mood,form,meter,key,mode;
     Slider tempo;
-    TextButton generate{TRANS("Create template")}, open{TRANS("Open template")}, addSection{TRANS("Add section")};
+    TextButton previewForm{TRANS("Preview form")}, generate{TRANS("Create template")}, open{TRANS("Open template")}, addSection{TRANS("Add section")};
     Label status, summary;
     std::array<ToggleButton, parts.size()> partChecks;
     Component sectionGrid;
@@ -445,16 +466,18 @@ std::unique_ptr<ostfstudio::tools::NativeTool> MainComponent::createProjectGener
     return std::make_unique<GeneratorProcessor>([this,module]() -> std::unique_ptr<Component> {
         const auto safe = Component::SafePointer<MainComponent>(this);
         const auto generation = projectGeneration_;
-        auto open = [safe, generation](juce::MemoryBlock bytes, juce::Component& panel) {
+        auto open = [safe, generation](juce::Component& panel, GeneratorPanel::BuildTemplate build) {
             auto owner = juce::Component::SafePointer<juce::Component>(&panel);
             if (!safe || safe->recordTrack_ || safe->projectGeneration_ != generation) {
                 juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, TRANS(generatorTitle),
                     TRANS("The open project changed. Reopen the generator to continue."), TRANS("OK"), &panel);
                 return;
             }
-            auto apply = [safe, generation, bytes = std::move(bytes), owner](int accepted) {
+            auto apply = [safe, generation, build = std::move(build), owner](int accepted) {
                 if (!accepted || !safe || !owner || safe->recordTrack_ || safe->projectGeneration_ != generation) return;
-                juce::MemoryInputStream stream(bytes, false);
+                const auto bytes = build();
+                if (!bytes) return;
+                juce::MemoryInputStream stream(*bytes, false);
                 if (safe->openPreview(stream, {}, true)) {
                     safe->setWorkspaceMode(WorkspaceMode::arrangement);
                     safe->markSessionEdited();
@@ -462,11 +485,15 @@ std::unique_ptr<ostfstudio::tools::NativeTool> MainComponent::createProjectGener
                                                juce::dontSendNotification);
                 }
             };
-            if (safe->project_ && (safe->sessionEdited_ || safe->savedScore_ != safe->project_->sourceScore))
+            if (safe->project_) {
+                const bool unsaved = safe->sessionEdited_ || safe->savedScore_ != safe->project_->sourceScore;
+                const auto message = unsaved
+                    ? TRANS("Replace the current project with the template and discard unsaved changes?")
+                    : TRANS("Replace the current project with the template?");
                 juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS(generatorTitle),
-                    TRANS("Open the generated project and discard unsaved changes?"), TRANS("Open project"), TRANS("Cancel"),
-                    &panel, juce::ModalCallbackFunction::create(std::move(apply)));
-            else juce::MessageManager::callAsync([apply = std::move(apply)] { apply(1); });
+                    message, TRANS("Open template"), TRANS("Cancel"), &panel,
+                    juce::ModalCallbackFunction::create(std::move(apply)));
+            } else juce::MessageManager::callAsync([apply = std::move(apply)] { apply(1); });
         };
         return std::make_unique<GeneratorPanel>(module, std::move(open), finish());
     });
@@ -527,14 +554,25 @@ int checkProjectGenerator(bool expectInstalled) {
     }
 
     var applied;
-    GeneratorPanel panel(module, [&](MemoryBlock bytes, Component&) { applied = JSON::parse(bytes.toString()); });
+    bool approve = true;
+    GeneratorPanel panel(module, [&](Component&, GeneratorPanel::BuildTemplate build) {
+        if (approve)
+            if (const auto bytes = build()) applied = JSON::parse(bytes->toString());
+    });
     auto* genre = dynamic_cast<ComboBox*>(panel.findChildWithID("template-genre"));
     auto* generate = dynamic_cast<Button*>(panel.findChildWithID("template-generate"));
     auto* open = dynamic_cast<Button*>(panel.findChildWithID("template-open"));
+    auto* preview = dynamic_cast<Button*>(panel.findChildWithID("template-preview"));
     auto* form = dynamic_cast<ComboBox*>(panel.findChildWithID("template-form"));
-    if (!genre || !form || !generate || !open || !open->isEnabled()) return 2;
-    form->setSelectedId(4, dontSendNotification);
+    if (!genre || !form || !generate || !open || !preview || !open->isEnabled()) return 2;
+    form->setSelectedId(4, sendNotificationSync);
+    if (open->isEnabled()) return 36;
+    approve = false;
     generate->onClick();
+    if (applied.isObject() || open->isEnabled()) return 36;
+    approve = true;
+    generate->onClick();
+    if (int(applied["timeline"]["sections"][0]["duration"]) != 16 * 4 * 960) return 37;
     form->onChange(); // Deliver a queued notification after applying the current selection.
     if (!open->isEnabled()) return 30;
     open->onClick();
@@ -549,10 +587,9 @@ int checkProjectGenerator(bool expectInstalled) {
         genre->setSelectedId(id, sendNotificationSync);
         for (int pattern = 1; pattern <= form->getNumItems(); ++pattern) {
             form->setSelectedId(pattern, sendNotificationSync);
+            applied = var{};
             generate->onClick();
             if (!open->isEnabled()) return 3;
-            applied = var{};
-            open->onClick();
             if (!applied.isObject() || applied["harmony"]["chords"].size() != 0
                 || applied["tracks"].size() == 0) return 4;
             const auto draft = module->run(id - 1,0,pattern - 1);
@@ -568,7 +605,9 @@ int checkProjectGenerator(bool expectInstalled) {
     }
     genre->setSelectedId(4, sendNotificationSync);
     if (open->isEnabled()) return 6;
-    generate->onClick();
+    applied = var{};
+    preview->onClick();
+    if (applied.isObject() || !open->isEnabled()) return 38;
     const auto snapshot = [&](const char* variable) {
         const auto path = SystemStats::getEnvironmentVariable(variable, {});
         if (path.isEmpty()) return true;

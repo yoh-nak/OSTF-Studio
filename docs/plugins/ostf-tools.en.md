@@ -14,7 +14,7 @@ Open a tool from the wrench for its scope.
 
 Select **New Project Generator** in the OSTF Tools browser, then drag it onto the arrangement or Global Tools. Enable the optional component in the installer to make it available.
 
-Choose from 80 offline forms across 16 genres. Pop includes short and long intros and a chorus-first form. Jazz, blues and house offer their own section patterns. Review or change the section lengths and order, key, meter and empty tracks. Open the template and add chords and performances in Studio.
+Choose from 80 offline forms across 16 genres. Pop includes short and long intros and a chorus-first form. Jazz, blues and house offer their own section patterns. Choose **Create template** to open the arrangement immediately after confirming replacement of any displayed project. Use **Preview form** to review and adjust the sections and tracks before opening. Add chords and performances in Studio after the template opens.
 
 [![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 

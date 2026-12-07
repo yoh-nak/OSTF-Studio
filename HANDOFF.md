@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Confirm and immediately open a generated template
+
+Continued from `f0a4bef` on `codex/visual-mic-prototype`. Create template asks before replacing any displayed score, including a clean project, and warns when unsaved changes would be discarded. Cancel leaves the preview and the main project untouched. On approval the host opens the validated Core 5.2 template directly in the arrangement with empty chord and clip collections. Preview form retains the offline planning and editing workflow, and Open template applies the edited draft through the same replacement check. The project-generation guard rejects an obsolete confirmation if the user has already changed projects.
+
+Reviewed SDK 0.12.0 at `3c4a1cd9a973aa1b2eecec45c55f1f2418516e14` and develop at `fff058fdeeccc319a99586498da3d128f3650309`. The SDK can wrap existing score bytes and generate harmony candidates for compatible Core 6.0 input. The current development changes concern planar audio buffers and sidechain detection. The replacement dialog and adoption of a newly authored Core 5.2 score use Studio's existing validated reader and project lifecycle. The SDK dependency stays pinned at `706fd8395183b200f1551cae15e13e27e636ff02`.
+
+Built Windows x64 Release with `OSTFStudioGeneratorPreview` in the persistent `sdk-native` tree. The Generator smoke verifies that a rejected request neither builds nor applies the selected form, an approved Create request sends the selected form to the host, and all 80 forms produce empty harmony and clips. It also checks that Preview form does not apply the project, opens the resulting Core 5.2 document in Studio, and edits its first chord. Five CTests and the portable stock and native tool browser smokes passed. The guide link check covered 66 guides, and both screenshots came from this build. Native confirmation clicks, macOS and installer generation were not tested.
+
+The local Windows verification executable is `build-tools/generator-create-preview/OSTF Studio.exe`. Keep it with the adjacent version 3 module and the 48 stock VST3 bundles staged in `Tools` and `OSTF Studio Effects`.
+
 ## Genre-specific form catalogue and generator resize
 
 Continued from `faa442e`. The Generator previously created a default Pop plan on open, so clicking Create again with the same settings could look inert. Its select callbacks also invalidated the preview without checking whether a queued change had already been applied. The editor now keeps the active genre, mood and form separately, refreshes the form list for the selected genre and checks for unapplied changes by comparing the current selection. Applying a template names the selected form in both the preview summary and the status. The resizable editor retains a minimum operational size and uses the native default maximum instead of fixed application limits.

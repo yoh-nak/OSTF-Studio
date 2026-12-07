@@ -652,9 +652,9 @@ In the development build, arm a MIDI track, play, then use **Capture MIDI** in t
 
 Install the optional **New Project Generator** component. Open **Plug-ins → OSTF Tools** and drag **New Project Generator** onto the arrangement or **Global Tools**, or double-click it to open a Global Tools slot.
 
-1. Choose a **Genre**, **Mood** and **Song form**. Each genre offers five forms. Pop offers a short intro, a long intro with a pre-chorus, and a chorus-first form. Jazz offers a head-and-solos waltz, AABA and trading fours. House and electronic forms include extended club mixes and build-and-drop sections. Click **Create template** to apply the selection. The selected form and actual bar count appear above the section list, and the footer confirms the application.
-2. Adjust the title, tempo, meter and key. Edit section names and lengths, add sections, or use the section menu to reorder them. Select which empty instrument tracks to include.
-3. Choose **Open template**. The project contains sections and named tracks with empty chord and clip collections. Add harmony in the **Chord** lane, write notes in the piano roll or open an OSTF Tool for the part you want to edit. Save the result normally as OSTF or OSTFP.
+1. Choose a **Genre**, **Mood** and **Song form**. Each genre offers five forms. Click **Create template** to open the arrangement immediately. If Studio already displays a project, confirm the replacement. Studio warns when there are unsaved changes.
+2. To review a form first, click **Preview form**. Adjust the title, tempo, meter, key, sections and empty instrument tracks. Then click **Open template**.
+3. The template opens with sections and named tracks. Add chords in the **Chord** lane and notes in the piano roll or with OSTF Tools. Save as OSTF or OSTFP.
 
 Template generation runs locally and needs no connection.
 
