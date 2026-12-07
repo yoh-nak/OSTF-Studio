@@ -518,4 +518,4 @@ The Track menu offers initial and cursor-position MIDI patches. Select Program C
 
 The development build exports lead and backing vocals to SVP, VSQX and USTX. The 13 bundled OSTF Tools open natively in Studio, and independent tool packages can be discovered through their installation descriptors. [Vocal export](docs/manual/en.md#vocal-project-export) · [OSTF Tools discovery](docs/manual/en.md#installed-ostf-tools)
 
-The **New Project Generator** turns a short brief into an editable song outline and chord accompaniment offline or through Studio’s connected AI. The mixer’s **Track strips** control filters the visible channels. [New Project Generator](docs/manual/en.md#generate-a-new-project)
+The optional **New Project Generator** OSTF Tool turns a short brief into an editable song outline and chord accompaniment offline or through Studio’s connected AI. The mixer’s **Track strips** control filters the visible channels. [New Project Generator](docs/manual/en.md#generate-a-new-project)

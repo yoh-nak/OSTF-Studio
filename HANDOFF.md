@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Optional New Project Generator and browser layout
+
+Continued from `cf447a0`. The File command has been removed. New Project Generator is now a regular native OSTF Tool entry with stable ID `new-project-generator`. Dropping it onto the arrangement or Global Tools adds one persistent global slot and opens the tool. Double-click opens the same slot. Studio reports a missing module when restoring a slot without the optional component.
+
+The offline generator is compiled as the separate `OSTFNewProjectGenerator` module. Its private v1 C entry point takes bounded UTF-8 input and writes a draft into a caller-owned buffer. Studio owns project validation, the AI provider connection and the save/replace confirmation. Windows Setup has an individual component which is off in the app-only preset. The macOS distribution has an independent package entry and ties it to the application dependency. `OSTFStudioGeneratorPreview` stages a developer copy; packaging consumes the separate payload. The VST3 inventory is unchanged.
+
+Browser navigation separates the media view from the plug-in search. Search is first within the plug-in view, type and maker filters are grouped, and one Scan menu contains normal, individual and folder actions. Scan status and progress appear below the results. New Project Generator appears inside the OSTF Studio group when installed.
+
+Reviewed OSTF SDK develop `986a33fa24d5461fd93f5b2301f8d23193f50c65`, the published 0.5.0 scope and the SDK installation draft. The latest changes are per-note pitch support in DSP examples. The discovery and independent process handshake are draft proposals and provide no released loader for this project-generation module. The pinned SDK remains `706fd8395183b200f1551cae15e13e27e636ff02`.
+
+Windows x64 Release passed `--project-generator-smoke` with an installed module, including drag registration, editor creation, duplicate-slot prevention and valid/invalid draft checks. The same executable in a directory without the module passed `--project-generator-missing-smoke`, including restoration of the unavailable slot. The two browser inventories and built-in native tools smoke passed. SDK pin, pitch demo, project generator and live session CTests passed. Seven installer-configuration checks passed. No full Windows installer was built, and the macOS package and live AI service remain untested. The Windows preview is `build-tools/optional-project-tool-preview/OSTF Studio.exe`; the module-omitted comparison is `build-tools/optional-project-tool-app-only/OSTF Studio.exe`.
+
 ## New Project Generator, browser appearance and arrangement controls
 
 Continued from `b479344` on `codex/visual-mic-prototype`. The attached Producer and Composer Max for Live references informed the project creation and harmony-draft workflow. The implementation in Studio is native. New Project Generator is a project action in File and the OSTF Tools browser. Both modes produce a bounded arrangement draft and return a validated editable Core 5.2 score with sections, chord events and chord backing notes. The AI request goes through the active Studio provider and receives the user's brief. Opening a draft checks for changes of project and asks before discarding unsaved edits.

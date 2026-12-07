@@ -211,7 +211,7 @@ private:
     ostfstudio::SdkClipDestination sdkClipDestination();
     void inspectOSTF(bool dawprojectOnly = false);
     void newProject();
-    void showProjectGenerator();
+    std::unique_ptr<ostfstudio::tools::NativeTool> createProjectGeneratorTool();
     bool loadGeneratedBackingInstrument();
     void adoptProject(std::unique_ptr<ostfstudio::OstfpPreview>, const juce::String&, bool, const juce::File&,
                       const juce::ValueTree& hostState = {});
@@ -353,6 +353,7 @@ private:
     void routeMidiPart(std::size_t track, std::optional<std::size_t> owner, int channel);
     friend int checkSamplePlacement(const juce::File&);
     friend int checkNativeTools();
+    friend int checkProjectGenerator(bool);
     friend int checkLiveSession(const juce::File&);
     friend class PluginFocusProbe;
     friend class VocalTrackProbe;

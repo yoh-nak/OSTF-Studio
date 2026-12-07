@@ -646,7 +646,7 @@ For a configured scan, Studio enumerates the user installation root, custom root
 
 ## Generate a new project
 
-Open **File → New Project Generator**, or double-click **New Project Generator** on the browser’s **OSTF Tools** tab. Enter a short musical brief, such as `A quiet 8-bar A minor ballad at 76 BPM in 3/4`. The offline engine recognises tempo, bar count, key, major or minor, and common style cues. It creates a starting progression with chord accompaniment. The connected AI can propose its own progression from the brief. Review the draft, then choose **Open generated project**. Save the new song normally as OSTF or OSTFP.
+Select **New Project Generator (OSTF Tool)** in the installer to make the module available. In Studio, open **Plug-ins → OSTF Tools**. Drag **New Project Generator** onto the arrangement or **Global Tools**. Double-clicking it installs the same Global Tools slot and opens the editor. Reopen it from the Global Tools slot. Enter a short musical brief, such as `A quiet 8-bar A minor ballad at 76 BPM in 3/4`. The offline engine recognises tempo, bar count, key, major or minor, and common style cues. It creates a starting progression with chord accompaniment. The connected AI can propose its own progression from the brief. Review the draft, then choose **Open generated project**. Save the new song normally as OSTF or OSTFP.
 
 If a bundled GM Sound Module or FM Synth is available, Studio assigns it to the accompaniment track.
 

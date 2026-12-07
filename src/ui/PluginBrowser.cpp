@@ -1,3 +1,4 @@
+#include "ui/OptionalToolModule.h"
 #include "ui/PluginBrowser.h"
 #include "ui/ClapDiscovery.h"
 #include "ui/PluginLibrary.h"
@@ -87,12 +88,12 @@ private:
     void surface(juce::Graphics& g, juce::Rectangle<float> frame, bool active, bool hover, bool down,
                  bool focus, bool enabled) const {
         const auto body = frame.reduced(1.f);
-        const auto tint = panel.interpolatedWith(accent, active ? .25f : hover ? .12f : .04f);
+        const auto tint = background.interpolatedWith(active ? accent : panel, active ? .28f : hover ? .65f : .42f);
         if (!enabled) g.beginTransparencyLayer(.45f);
         g.setColour(juce::Colours::black.withAlpha(.55f));
         g.fillRoundedRectangle(body.translated(0.f, 1.f), 5.f);
-        g.setGradientFill({tint.brighter(down ? .04f : .30f), 0.f, body.getY(),
-                           tint.darker(down ? .07f : .33f), 0.f, body.getBottom(), false});
+        g.setGradientFill({tint.brighter(down ? .02f : .11f), 0.f, body.getY(),
+                           tint.darker(down ? .09f : .12f), 0.f, body.getBottom(), false});
         g.fillRoundedRectangle(body, 5.f);
         g.setColour(focus || active ? accent.withAlpha(.85f) : tint.brighter(.44f));
         g.drawRoundedRectangle(body.reduced(.4f), 5.f, .9f);
@@ -199,7 +200,6 @@ PluginBrowser::PluginBrowser() : browserStyle_(std::make_unique<BrowserStyle>())
             });
     };
     addAndMakeVisible(scanButton_);
-    addAndMakeVisible(scanOneButton_);
     constexpr std::array ids{"plugin-type-all","plugin-type-instruments","plugin-type-effects","plugin-type-tools"};
     for (size_t i=0;i<typeButtons_.size();++i) {
         auto& button=typeButtons_[i];
@@ -226,22 +226,39 @@ PluginBrowser::PluginBrowser() : browserStyle_(std::make_unique<BrowserStyle>())
     search_.setTextToShowWhenEmpty(TRANS("Search by name or manufacturer"),juce::Colours::lightgrey);
     search_.onTextChange = [this] { refreshTree(); };
     search_.onEscapeKey = [this] { search_.clear(); };
-    scanOneButton_.onClick = [this] { choosePlugin(); };
     addAndMakeVisible(status_);
     addChildComponent(progress_);
     addAndMakeVisible(tree_);
     tree_.setRootItemVisible(false);
     tree_.setDefaultOpenness(true);
+    scanButton_.setComponentID("plugin-scan-menu");
     scanButton_.onClick = [this] {
-        if (!scanProcess_) scan();
-        else if (scanProcess_->kill()) finishScan(TRANS("Scan canceled; saved results retained"));
-        else status_.setText(TRANS("Could not stop the scanner"), juce::dontSendNotification);
+        if (scanProcess_) {
+            if (scanProcess_->kill()) finishScan(TRANS("Scan canceled; saved results retained"));
+            else status_.setText(TRANS("Could not stop the scanner"), juce::dontSendNotification);
+            return;
+        }
+        juce::PopupMenu menu;
+        menu.addItem(1, TRANS("Scan plug-ins"));
+        menu.addItem(2, TRANS("Scan one..."));
+        menu.addSeparator();
+        menu.addItem(3, TRANS("Scan folders..."));
+        menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&scanButton_),
+            [safe = SafePointer<PluginBrowser>(this)](int choice) {
+                if (!safe) return;
+                if (choice == 1) safe->scan();
+                if (choice == 2) safe->choosePlugin();
+                if (choice == 3) safe->showScanFolders(&safe->scanButton_);
+            });
     };
     refreshTree();
 }
 
 void PluginBrowser::setFinish(const ostfstudio::console::Finish& finish) {
     static_cast<BrowserStyle&>(*browserStyle_).setFinish(finish);
+    browserBackground_ = juce::Colour(finish.background);
+    browserDivider_ = juce::Colour(finish.panel).brighter(.12f);
+    tree_.setColour(juce::TreeView::backgroundColourId, browserBackground_);
     repaint();
 }
 
@@ -277,35 +294,51 @@ void PluginBrowser::selectionChanged() {
             ? "ostf-media:" + file.getFullPathName() : juce::String{});
 }
 
+void PluginBrowser::paint(juce::Graphics& g) {
+    g.fillAll(browserBackground_);
+    if (!showingSamples_) {
+        g.setColour(browserDivider_);
+        g.drawHorizontalLine(tree_.getY() - 5, 12.f, float(getWidth() - 12));
+        g.drawHorizontalLine(status_.getY() - 3, 12.f, float(getWidth() - 12));
+    }
+}
+
 void PluginBrowser::resized() {
-    auto area = getLocalBounds().reduced(6);
-    auto tabs = area.removeFromTop(28);
-    pluginTab_.setBounds(tabs.removeFromLeft(tabs.getWidth()/2).reduced(1,2));
-    sampleTab_.setBounds(tabs.reduced(1,2));
-    for (auto& button:typeButtons_) button.setVisible(!showingSamples_);
-    for (juce::Component* control : std::array<juce::Component*,6>{&scanButton_, &scanOneButton_, &manufacturer_, &search_, &status_, &tree_})
+    auto area = getLocalBounds().reduced(10, 8);
+    auto tabs = area.removeFromTop(32);
+    pluginTab_.setBounds(tabs.removeFromLeft(tabs.getWidth() / 2).withTrimmedRight(2));
+    sampleTab_.setBounds(tabs.withTrimmedLeft(2));
+    area.removeFromTop(12);
+    for (auto& button : typeButtons_) button.setVisible(!showingSamples_);
+    for (juce::Component* control : std::array<juce::Component*,5>{&scanButton_, &manufacturer_, &search_, &status_, &tree_})
         control->setVisible(!showingSamples_);
     progress_.setVisible(!showingSamples_ && scanProcess_ != nullptr);
     folder_.setVisible(showingSamples_);
     if (samples_) samples_->setVisible(showingSamples_);
     if (showingSamples_) {
-        folder_.setBounds(area.removeFromTop(28).reduced(1,2));
-        samples_->setBounds(area);
+        folder_.setBounds(area.removeFromTop(30));
+        area.removeFromTop(6);
+        if (samples_) samples_->setBounds(area);
         return;
     }
-    auto buttons = area.removeFromTop(24);
-    scanOneButton_.setBounds(buttons.removeFromRight(buttons.getWidth() / 2).reduced(2, 0));
-    scanButton_.setBounds(buttons.reduced(2, 0));
-    auto types=area.removeFromTop(28).reduced(2,2);
-    const bool compact=types.getWidth()<200;
+    search_.setBounds(area.removeFromTop(32));
+    area.removeFromTop(7);
+    auto types = area.removeFromTop(28);
+    const bool compact = types.getWidth() < 310;
+    typeButtons_[1].setButtonText(TRANS(compact ? "Inst" : "Instruments"));
     typeButtons_[3].setButtonText(compact ? TRANS("Tools") : kindLabel(Kind::tool));
-    const int unit=types.getWidth()/(compact ? 4 : 5);
-    for (size_t i=0;i<typeButtons_.size();++i)
-        typeButtons_[i].setBounds(types.removeFromLeft(i==3 ? types.getWidth() : unit).reduced(1,0));
-    manufacturer_.setBounds(area.removeFromTop(28).reduced(2, 2));
-    search_.setBounds(area.removeFromTop(27).reduced(2,1));
-    status_.setBounds(area.removeFromTop(28));
-    if (progress_.isVisible()) progress_.setBounds(area.removeFromTop(14).reduced(0, 2));
+    const int unit = types.getWidth() / (compact ? 4 : 5);
+    for (size_t i = 0; i < typeButtons_.size(); ++i)
+        typeButtons_[i].setBounds(types.removeFromLeft(i == 3 ? types.getWidth() : unit).reduced(1, 0));
+    area.removeFromTop(7);
+    auto filters = area.removeFromTop(27);
+    scanButton_.setBounds(filters.removeFromRight(juce::jmin(118, filters.getWidth() * 2 / 5)));
+    filters.removeFromRight(6);
+    manufacturer_.setBounds(filters);
+    area.removeFromTop(13);
+    status_.setBounds(area.removeFromBottom(26));
+    if (progress_.isVisible()) progress_.setBounds(area.removeFromBottom(14).reduced(0, 2));
+    area.removeFromBottom(6);
     tree_.setBounds(area);
 }
 
@@ -347,7 +380,6 @@ void PluginBrowser::scan() {
     lastSkipped_.clear();
     if (!startScanner()) return;
     scanButton_.setButtonText(TRANS("Cancel scan"));
-    scanOneButton_.setEnabled(false);
     progress_.setVisible(true);
     resized();
     startTimer(120);
@@ -465,8 +497,7 @@ void PluginBrowser::finishScan(const juce::String& message) {
     stopTimer();
     scanProcess_.reset();
     scanStatus_.deleteFile();
-    scanButton_.setButtonText(TRANS("Scan plug-ins"));
-    scanOneButton_.setEnabled(true);
+    scanButton_.setButtonText(TRANS("Scan..."));
     scanTarget_.clear();
     progress_.setVisible(false);
     if (const auto xml = juce::XmlDocument::parse(cache_)) plugins_.recreateFromXml(*xml);
@@ -910,6 +941,11 @@ void PluginBrowser::registerBundledPlugins() {
         catalog_.add(type);
         discovered_.add(std::move(type));
     }
+    if (ostfstudio::projectgenerator::generatorModuleFile().existsAsFile()) {
+        const auto tool = ostfstudio::projectgenerator::generatorDescription();
+        catalog_.add(tool);
+        discovered_.add(tool);
+    }
 }
 
 void PluginBrowser::refreshTree() {
@@ -956,21 +992,16 @@ void PluginBrowser::refreshTree() {
             const bool native = format == ostfstudio::tools::nativeToolFormat;
             const auto label = native ? plugin.name : category == Kind::tool ? plugin.name + " [" + TRANS("Legacy VST3") + "]"
                                                        : plugin.name + " [" + format + "]";
-            auto item = std::make_unique<Item>(label, plugin.createIdentifierString(), category, format != "CLAP", native);
-            if (category == Kind::tool && (!native || plugin.fileOrIdentifier == "scale-editor" || plugin.fileOrIdentifier == "note-split" || plugin.fileOrIdentifier.startsWith("velocity-")))
+            const bool projectTool = ostfstudio::projectgenerator::isProjectGenerator(plugin);
+            auto item = std::make_unique<Item>(label, plugin.createIdentifierString(), category, format != "CLAP", native,
+                projectTool ? TRANS("Drop this tool onto the arrangement or Global Tools.") : juce::String{});
+            if (projectTool)
+                item->activate = item->openMenu = [this, plugin] { if (onProjectTool) onProjectTool(plugin); };
+            else if (category == Kind::tool && (!native || plugin.fileOrIdentifier == "scale-editor" || plugin.fileOrIdentifier == "note-split" || plugin.fileOrIdentifier.startsWith("velocity-")))
                 item->openMenu = [this, plugin] { if (onToolMenu) onToolMenu(plugin); };
             group->addSubItem(item.release());
         }
         next->addSubItem(group.release());
-    }
-    const auto generatorLabel = TRANS("New Project Generator");
-    const bool showGenerator = showingTools && (index < 0 || selected == "OSTF Studio")
-        && std::all_of(words.begin(), words.end(), [&](const auto& word) { return generatorLabel.containsIgnoreCase(word); });
-    if (showGenerator) {
-        auto generator = std::make_unique<Item>(generatorLabel, "new-project-generator", Kind::tool, false,
-            false, TRANS("Double-click to open"));
-        generator->activate = generator->openMenu = [this] { if (onNewProjectGenerator) onNewProjectGenerator(); };
-        next->addSubItem(generator.release());
     }
     int manifestCount = 0;
     if (showingTools && index < 0) {
@@ -995,7 +1026,7 @@ void PluginBrowser::refreshTree() {
     tree_.setRootItem(next.get());
     root_ = std::move(next);
     if (!scanProcess_) {
-        const auto count = juce::String(types.size() + manifestCount + int(showGenerator));
+        const auto count = juce::String(types.size() + manifestCount);
         const auto message = typeButtons_[3].getToggleState() ? count + TRANS(" OSTF Tools")
             : types.isEmpty() ? TRANS("No plug-ins in this view") : count + TRANS(" plug-ins");
         status_.setText(message, juce::dontSendNotification);

@@ -2118,7 +2118,7 @@ countries: jp
 "No matching entry point" = "この環境に対応する起動先なし"
 "External tool execution is unavailable in this build." = "このビルドでは外部ツールの検出まで対応しています。"
 
-"New Project Generator" = "新規プロジェクト生成"
+"New Project Generator" = "New Project Generator"
 "Project prompt" = "制作プロンプト"
 "Project preview" = "制作案のプレビュー"
 "Example: A quiet 8-bar A minor ballad at 76 BPM." = "例：Aマイナー、76 BPM、8小節の静かなバラード。"
@@ -2140,3 +2140,8 @@ countries: jp
 
 "Track strips" = "表示トラック"
 "Show all tracks" = "全トラックを表示"
+
+"Scan..." = "スキャン…"
+"Tool is not installed" = "ツールがインストールされていません"
+"Drop this tool onto the arrangement or Global Tools." = "アレンジ画面か全体ツールにドロップしてください。"
+"The generator returned an invalid project draft." = "生成ツールから有効な制作案が返りませんでした。"

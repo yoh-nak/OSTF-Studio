@@ -33,6 +33,8 @@ Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
 
 [CustomMessages]
 #include GroupLabels
+en.GeneratorTool=New Project Generator (OSTF Tool)
+ja.GeneratorTool=New Project Generator（OSTFツール）
 en.DawDemo=Studio VST3 for another DAW (with Paper Lantern Replies instruments and effects)
 ja.DawDemo=他のDAWで使う Studio VST3（デモ曲の音源・エフェクト付き）
 en.AllPlugins=Studio and all plug-ins
@@ -61,7 +63,8 @@ Name: "apponly"; Description: "{cm:AppOnly}"
 Name: "custom"; Description: "{cm:ChoosePlugins}"; Flags: iscustom
 
 [Components]
-Name: "studio"; Description: "{cm:Application}"; Types: full apponly custom
+Name: "studio"; Description: "{cm:Application}"; Types: full apponly custom; Flags: checkablealone
+Name: "studio\newprojectgenerator"; Description: "{cm:GeneratorTool}"; Types: full custom; Flags: disablenouninstallwarning
 #include PluginComponents
 
 [Tasks]
@@ -71,9 +74,14 @@ Name: "sharedvst3"; Description: "{cm:SharedTask}"
 Source: "{#PluginSetup}"; Flags: dontcopy nocompression
 Source: "{#Licenses}\*"; DestDir: "{app}\Licenses"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: studio
 Source: "{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion; Components: studio
+Source: "{#GeneratorModule}"; DestDir: "{app}\Tools\org.ostf.new-project-generator\1.0.0"; Flags: ignoreversion; Components: studio\newprojectgenerator
+
 Source: "..\..\assets\OstfScore.ico"; DestDir: "{app}"; Flags: ignoreversion; Components: studio
 Source: "..\..\assets\OstfpPackage.ico"; DestDir: "{app}"; Flags: ignoreversion; Components: studio
 Source: "{#GmLicense}"; DestDir: "{app}"; DestName: "TinySoundFont-License.txt"; Flags: ignoreversion; Components: studio
+
+[InstallDelete]
+Type: files; Name: "{app}\Tools\org.ostf.new-project-generator\1.0.0\New Project Generator.dll"; Components: studio and not studio\newprojectgenerator
 
 [Icons]
 Name: "{autoprograms}\OSTF Studio"; Filename: "{app}\OSTF Studio.exe"; Components: studio

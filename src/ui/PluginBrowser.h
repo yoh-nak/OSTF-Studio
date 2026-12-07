@@ -10,8 +10,9 @@ public:
     PluginBrowser();
     ~PluginBrowser() override;
     void resized() override;
+    void paint(juce::Graphics&) override;
     void setFinish(const ostfstudio::console::Finish&);
-    std::function<void()> onNewProjectGenerator;
+    std::function<void(const juce::PluginDescription&)> onProjectTool;
     bool hasScanCache() const { return cache_.existsAsFile(); }
     void scan();
     void scanLocation(const juce::String&);
@@ -52,8 +53,8 @@ private:
     double progressUpdatedAt_ = 0.0;
     juce::String lastScanMessage_, lastSkipped_, lastSkippedName_, activeCandidate_;
     int skipped_ = 0;
-    juce::TextButton scanButton_ {TRANS("Scan plug-ins")};
-    juce::TextButton scanOneButton_ {TRANS("Scan one...")};
+    juce::TextButton scanButton_ {TRANS("Scan...")};
+    juce::Colour browserBackground_, browserDivider_;
     std::array<juce::TextButton,4> typeButtons_;
     juce::ComboBox manufacturer_;
     juce::TextEditor search_;

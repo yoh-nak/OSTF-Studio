@@ -289,7 +289,28 @@ if (OSTF_STUDIO_BUILD_GUI)
         target_sources(${studio_target} PRIVATE ${ostf_native_tool_sources})
         target_link_libraries(${studio_target} PRIVATE PracticeGroovesData)
     endforeach()
-    add_custom_target(OSTFStudioWithTools DEPENDS OSTFStudio OSTFSynthScaleEditor_VST3 ${ostf_tool_vst3_targets})
+    set(generator_package "Tools/org.ostf.new-project-generator/1.0.0")
+    add_library(OSTFNewProjectGenerator MODULE src/plugins/tools/project-generator/Module.cpp)
+    set_target_properties(OSTFNewProjectGenerator PROPERTIES
+        PREFIX "" OUTPUT_NAME "New Project Generator"
+        CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/StudioTools/$<CONFIG>/${generator_package}"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/StudioTools/$<CONFIG>/${generator_package}")
+    target_compile_definitions(OSTFNewProjectGenerator PRIVATE JUCE_USE_CURL=0)
+    target_link_libraries(OSTFNewProjectGenerator PRIVATE juce::juce_core juce::juce_recommended_config_flags)
+    if(MSVC)
+        target_compile_options(OSTFNewProjectGenerator PRIVATE /utf-8)
+    endif()
+    if(APPLE)
+        set(generator_preview "${CMAKE_BINARY_DIR}/OSTFStudio_artefacts/$<CONFIG>/${generator_package}")
+    else()
+        set(generator_preview "$<TARGET_FILE_DIR:OSTFStudio>/${generator_package}")
+    endif()
+    add_custom_target(OSTFStudioGeneratorPreview ALL
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${generator_preview}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:OSTFNewProjectGenerator>" "${generator_preview}"
+        DEPENDS OSTFStudio OSTFNewProjectGenerator VERBATIM)
+    add_custom_target(OSTFStudioWithTools DEPENDS OSTFStudioGeneratorPreview OSTFSynthScaleEditor_VST3 ${ostf_tool_vst3_targets})
     add_dependencies(ostf_scale_instrument_tests OSTFSynthFM_VST3)
     configure_file(src/plugins/effects/StockEffects.h.in generated/StockEffects.h @ONLY)
 

@@ -2,7 +2,10 @@
 #include "BinaryData.h"
 #include "plugins/tools/SectionPlan.h"
 #include <array>
-#include <regex>
+#include "plugins/tools/project-generator/Draft.h"
+#include "ui/OptionalToolModule.h"
+#define OSTF_NATIVE_TOOL 1
+#include "plugins/tools/SelectionToolProcessor.h"
 
 namespace {
 using namespace juce;
@@ -12,70 +15,12 @@ using ostfstudio::tools::toolObject;
 constexpr std::array<const char*, 12> roots{"C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"};
 constexpr auto generatorTitle = "New Project Generator";
 
-struct Draft {
-    String title;
-    int bpm = 108, bars = 8, beats = 4, key = 0;
-    bool minor = false;
-    std::vector<int> progression;
-};
-
-Draft offlineDraft(const String& prompt) {
-    const auto text = prompt.toLowerCase();
-    const auto utf8 = text.toStdString();
-    const auto contains = [&](std::initializer_list<const char*> words) {
-        return std::any_of(words.begin(), words.end(), [&](const auto* word) { return text.contains(String::fromUTF8(word)); });
-    };
-    const auto number = [&](const std::regex& pattern, int fallback, int lower, int upper) {
-        std::smatch match;
-        return std::regex_search(utf8, match, pattern) ? std::clamp(String(match[1].str()).getIntValue(), lower, upper) : fallback;
-    };
-    const bool quiet = contains({"slow", "ballad", "calm", "ゆっくり", "静か", "バラード"});
-    const bool fast = contains({"fast", "energetic", "速い", "アップテンポ"});
-    Draft draft;
-    draft.title = prompt.upToFirstOccurrenceOf("\n", false, false).trim().substring(0, 96);
-    draft.minor = contains({"minor", "マイナー", "短調", "dark", "切ない"});
-    static const std::regex tempoPattern(R"(\b(\d{2,3})\s*bpm\b)");
-    static const std::regex lengthPattern(R"(\b(\d{1,3})\s*(?:bars?\b|小節))");
-    static const std::regex keyPattern(R"((?:\bkey(?: of)?[ :]+|\bin\s+)([a-g])([#b]?)(?![a-z])|(?:^|\s)([a-g])([#b]?)\s*(?:major|minor|メジャー|マイナー|長調|短調))");
-    draft.bpm = number(tempoPattern, quiet ? 74 : fast ? 138 : 108, 40, 220);
-    draft.bars = number(lengthPattern, 8, 1, 64);
-    draft.beats = contains({"3/4", "waltz", "ワルツ", "三拍子"}) ? 3 : 4;
-    std::smatch key;
-    if (std::regex_search(utf8, key, keyPattern)) {
-        const std::string letter = key[1].matched ? key[1].str() : key[3].str();
-        const std::string accidental = key[1].matched ? key[2].str() : key[4].str();
-        static constexpr std::array letterPitches{9, 11, 0, 2, 4, 5, 7};
-        draft.key = (12 + letterPitches[size_t(letter[0] - 'a')] + (accidental == "#" ? 1 : accidental == "b" ? -1 : 0)) % 12;
-    } else if (draft.minor) draft.key = 9;
-    if (contains({"jazz", "ジャズ"})) draft.progression = {2,5,1,6};
-    else if (contains({"rock", "ロック"})) draft.progression = {1,4,6,5};
-    else if (draft.minor) draft.progression = {1,6,3,7};
-    else if (quiet) draft.progression = {1,6,4,5};
-    else draft.progression = {1,5,6,4};
-    return draft;
-}
+using namespace ostfstudio::projectgenerator;
 
 constexpr auto draftSchema = R"({"type":"object","additionalProperties":false,"required":["title","bpm","bars","beats","key","minor","degrees"],"properties":{
   "title":{"type":"string"},"bpm":{"type":"integer"},"bars":{"type":"integer"},"beats":{"type":"integer"},
   "key":{"type":"integer"},"minor":{"type":"boolean"},"degrees":{"type":"array","items":{"type":"integer"}}
 }})";
-
-std::optional<Draft> readAiDraft(const var& value) {
-    const auto integer = [&](const char* name, int low, int high) {
-        return value[name].isInt() && int(value[name]) >= low && int(value[name]) <= high;
-    };
-    const auto title = value["title"].toString().trim();
-    const auto* degrees = value["degrees"].getArray();
-    if (!value["title"].isString() || title.isEmpty() || title.length() > 96 || !integer("bpm",40,220)
-        || !integer("bars",1,64) || !integer("beats",3,4) || !integer("key",0,11) || !value["minor"].isBool()
-        || !degrees || degrees->isEmpty() || degrees->size() > int(value["bars"])) return {};
-    Draft draft{title, int(value["bpm"]), int(value["bars"]), int(value["beats"]), int(value["key"]), bool(value["minor"]), {}};
-    for (const auto& degree : *degrees) {
-        if (!degree.isInt() || int(degree) < 1 || int(degree) > 7) return {};
-        draft.progression.push_back(int(degree));
-    }
-    return draft;
-}
 
 struct Proposal {
     MemoryBlock bytes;
@@ -134,6 +79,50 @@ Proposal makeProposal(const Draft& draft) {
         + "  |  " + String(draft.bpm) + " BPM  |  " + String(draft.beats) + "/4  |  " + String(draft.bars) + " " + TRANS("bars")
         + "\n\n" + labels.joinIntoString("  /  "), {}};
 }
+
+class GeneratorModule {
+public:
+    bool open() {
+        const auto file = ostfstudio::projectgenerator::generatorModuleFile();
+        if (!file.existsAsFile() || !library.open(file.getFullPathName())) return false;
+        generate = reinterpret_cast<GenerateDraft>(library.getFunction(entryPoint));
+        return generate != nullptr;
+    }
+    Proposal run(const String& input, bool online) {
+        std::array<char, 8192> output{};
+        const auto count = generate(int(online), input.toRawUTF8(), int(input.getNumBytesAsUTF8()), output.data(), int(output.size()));
+        if (count > 0 && count <= int(output.size())) {
+            if (const auto draft = readAiDraft(JSON::parse(String::fromUTF8(output.data(), count)))) return makeProposal(*draft);
+        }
+        return {{}, {}, TRANS("The generator returned an invalid project draft.")};
+    }
+private:
+    juce::DynamicLibrary library;
+    GenerateDraft generate = nullptr;
+};
+
+class GeneratorEditor final : public juce::AudioProcessorEditor {
+public:
+    GeneratorEditor(juce::AudioProcessor& processor, std::unique_ptr<juce::Component> content)
+        : AudioProcessorEditor(processor), panel(std::move(content)) {
+        addAndMakeVisible(*panel);
+        setSize(panel->getWidth(), panel->getHeight());
+        setResizable(true, false);
+        setResizeLimits(460, 320, 1600, 1000);
+    }
+    void resized() override { panel->setBounds(getLocalBounds()); }
+private:
+    std::unique_ptr<juce::Component> panel;
+};
+
+class GeneratorProcessor final : public ostfstudio::tools::SelectionToolProcessor<ostfstudio::tools::globalScope> {
+public:
+    using MakePanel = std::function<std::unique_ptr<juce::Component>()>;
+    explicit GeneratorProcessor(MakePanel make) : SelectionToolProcessor("New Project Generator"), makePanel(std::move(make)) {}
+    juce::AudioProcessorEditor* createEditor() override { return new GeneratorEditor(*this, makePanel()); }
+private:
+    MakePanel makePanel;
+};
 
 class GeneratorPanel final : public Component {
 public:
@@ -215,66 +204,87 @@ private:
 };
 }
 
-void MainComponent::showProjectGenerator() {
-    if (recordTrack_) return;
-    const auto safe = juce::Component::SafePointer<MainComponent>(this);
-    auto generate = [safe](juce::String prompt, bool online, std::function<void(Proposal)> reply) {
-        if (!safe) return;
-        if (!online) { reply(makeProposal(offlineDraft(prompt))); return; }
-        const auto connection = safe->activeAi_;
-        if (!connection) { reply({{}, {}, TRANS("Connect Studio AI before generating.")}); return; }
-        safe->aiConnectionWorker_.addJob([connection, prompt, reply] {
-            juce::var data;
-            const auto response = connection->request(
-                "Compose a playable song outline. Return a title, BPM 40-220, 1-64 bars, beats per bar 3 or 4, tonic pitch class C=0 through B=11, "
-                "minor true or false, and an array of diatonic chord degrees 1-7. Use one degree per bar or a short sequence to repeat. "
-                "The user brief is:\n" + prompt, draftSchema, {}, data);
-            Proposal proposal;
-            if (response.failed()) proposal.error = response.getErrorMessage();
-            else if (const auto draft = readAiDraft(data)) proposal = makeProposal(*draft);
-            else proposal.error = TRANS("AI returned an invalid project draft. Try another prompt.");
-            juce::MessageManager::callAsync([reply, proposal = std::move(proposal)]() mutable { reply(std::move(proposal)); });
-        });
-    };
-    const auto generation = projectGeneration_;
-    auto open = [safe, generation](juce::MemoryBlock bytes, juce::Component& panel) {
-        auto owner = juce::Component::SafePointer<juce::Component>(&panel);
-        if (!safe || safe->recordTrack_ || safe->projectGeneration_ != generation) {
-            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, TRANS(generatorTitle),
-                TRANS("The open project changed. Reopen the generator to continue."), TRANS("OK"), &panel);
-            return;
-        }
-        auto apply = [safe, generation, bytes = std::move(bytes), owner](int accepted) {
-            if (!accepted || !safe || !owner || safe->recordTrack_ || safe->projectGeneration_ != generation) return;
-            juce::MemoryInputStream stream(bytes, false);
-            if (safe->openPreview(stream, {}, true)) {
-                safe->setWorkspaceMode(WorkspaceMode::arrangement);
-                safe->markSessionEdited();
-                if (!safe->loadGeneratedBackingInstrument())
-                    safe->statusLabel_.setText(TRANS("Generated project opened. Choose an instrument for the chord backing."),
-                                               juce::dontSendNotification);
-                if (auto* window = owner->findParentComponentOfClass<juce::DialogWindow>()) window->exitModalState(1);
-            }
+std::unique_ptr<ostfstudio::tools::NativeTool> MainComponent::createProjectGeneratorTool() {
+    auto module = std::make_shared<GeneratorModule>();
+    if (!module->open()) return {};
+    return std::make_unique<GeneratorProcessor>([this, module]() -> std::unique_ptr<juce::Component> {
+        const auto safe = juce::Component::SafePointer<MainComponent>(this);
+        auto generate = [safe, module](juce::String prompt, bool online, std::function<void(Proposal)> reply) {
+            if (!safe) return;
+            if (!online) { reply(module->run(prompt, false)); return; }
+            const auto connection = safe->activeAi_;
+            if (!connection) { reply({{}, {}, TRANS("Connect Studio AI before generating.")}); return; }
+            safe->aiConnectionWorker_.addJob([connection, prompt, reply, module] {
+                juce::var data;
+                const auto response = connection->request(
+                    "Compose a playable song outline. Return a title, BPM 40-220, 1-64 bars, beats per bar 3 or 4, tonic pitch class C=0 through B=11, "
+                    "minor true or false, and an array of diatonic chord degrees 1-7. Use one degree per bar or a short sequence to repeat. "
+                    "The user brief is:\n" + prompt, draftSchema, {}, data);
+                Proposal proposal;
+                if (response.failed()) proposal.error = response.getErrorMessage();
+                else proposal = module->run(juce::JSON::toString(data, true), true);
+                juce::MessageManager::callAsync([reply, proposal = std::move(proposal)]() mutable { reply(std::move(proposal)); });
+            });
         };
-        if (safe->project_ && (safe->sessionEdited_ || safe->savedScore_ != safe->project_->sourceScore))
-            juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS(generatorTitle),
-                TRANS("Open the generated project and discard unsaved changes?"), TRANS("Open project"), TRANS("Cancel"),
-                &panel, juce::ModalCallbackFunction::create(std::move(apply)));
-        else apply(1);
-    };
-    juce::DialogWindow::LaunchOptions options;
-    options.content.setOwned(new GeneratorPanel(std::move(generate), std::move(open), activeAi_ != nullptr, finish()));
-    options.dialogTitle = TRANS(generatorTitle);
-    options.dialogBackgroundColour = juce::Colour(finish().background);
-    options.useNativeTitleBar = true;
-    options.resizable = true;
-    options.escapeKeyTriggersCloseButton = true;
-    options.componentToCentreAround = this;
-    options.launchAsync();
+        const auto generation = projectGeneration_;
+        auto open = [safe, generation](juce::MemoryBlock bytes, juce::Component& panel) {
+            auto owner = juce::Component::SafePointer<juce::Component>(&panel);
+            if (!safe || safe->recordTrack_ || safe->projectGeneration_ != generation) {
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, TRANS(generatorTitle),
+                    TRANS("The open project changed. Reopen the generator to continue."), TRANS("OK"), &panel);
+                return;
+            }
+            auto apply = [safe, generation, bytes = std::move(bytes), owner](int accepted) {
+                if (!accepted || !safe || !owner || safe->recordTrack_ || safe->projectGeneration_ != generation) return;
+                juce::MemoryInputStream stream(bytes, false);
+                if (safe->openPreview(stream, {}, true)) {
+                    safe->setWorkspaceMode(WorkspaceMode::arrangement);
+                    safe->markSessionEdited();
+                    if (!safe->loadGeneratedBackingInstrument())
+                        safe->statusLabel_.setText(TRANS("Generated project opened. Choose an instrument for the chord backing."),
+                                                   juce::dontSendNotification);
+                }
+            };
+            if (safe->project_ && (safe->sessionEdited_ || safe->savedScore_ != safe->project_->sourceScore))
+                juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS(generatorTitle),
+                    TRANS("Open the generated project and discard unsaved changes?"), TRANS("Open project"), TRANS("Cancel"),
+                    &panel, juce::ModalCallbackFunction::create(std::move(apply)));
+            else juce::MessageManager::callAsync([apply = std::move(apply)] { apply(1); });
+        };
+        return std::make_unique<GeneratorPanel>(std::move(generate), std::move(open), activeAi_ != nullptr, finish());
+    });
 }
 
-int checkProjectGenerator() {
-    auto proposal = makeProposal(offlineDraft(String::fromUTF8("A minor 8小節 76 BPM 3/4")));
+int checkProjectGenerator(bool expectInstalled) {
+    MainComponent studio;
+    studio.setSize(1300, 830);
+    studio.setVisible(true);
+    studio.newProject();
+    studio.setWorkspaceMode(MainComponent::WorkspaceMode::arrangement);
+    auto& browser = studio.ensurePluginBrowser();
+    const auto description = generatorDescription();
+    const auto advertised = browser.find(description.createIdentifierString());
+    if (advertised.has_value() != expectInstalled) return 13;
+    if (!expectInstalled) {
+        studio.restoreTools(MainComponent::globalToolOwner, juce::JSON::parse(
+            R"([{"class":"ostf-tool:new-project-generator","name":"New Project Generator","enabled":true}])"));
+        auto& slot = *studio.globalTools_.toolSlots.back();
+        studio.openTool(MainComponent::globalToolOwner, slot);
+        return slot.processor() || slot.editor || slot.key != "ostf-tool:new-project-generator" ? 14 : 0;
+    }
+    const auto id = "ostf-tool:" + description.createIdentifierString();
+    const juce::DragAndDropTarget::SourceDetails drop(id, &browser, studio.rowOverlay_.getBounds().getCentre());
+    studio.itemDragMove(drop);
+    if (!studio.globalToolDropHighlight_) return 15;
+    studio.itemDropped(drop);
+    if (studio.globalTools_.toolSlots.size() != 1) return 16;
+    const auto& slot = *studio.globalTools_.toolSlots.front();
+    if (!slot.native || slot.plugin || !slot.editor || slot.key != "ostf-tool:new-project-generator") return 17;
+    studio.itemDropped(drop);
+    if (studio.globalTools_.toolSlots.size() != 1) return 18;
+    auto module = std::make_shared<GeneratorModule>();
+    if (!module->open()) return ostfstudio::projectgenerator::generatorModuleFile().existsAsFile() ? 12 : 11;
+    auto proposal = module->run(String::fromUTF8("A minor 8小節 76 BPM 3/4"), false);
     if (!proposal.error.isEmpty() || proposal.bytes.isEmpty()) return 1;
     const auto score = JSON::parse(proposal.bytes.toString());
     if (score["harmony"]["chords"].size() != 8 || score["harmony"]["chords"][0]["label"] != "Am"
@@ -282,11 +292,11 @@ int checkProjectGenerator() {
         || score["song"]["key"]["label"] != "A minor" || score["timeline"]["sections"].size() != 2 || score["tracks"][0]["clips"][0]["notes"].size() != 24) return 2;
     const auto valid = JSON::parse(R"({"title":"Quartet","bpm":111,"bars":4,"beats":4,"key":5,"minor":false,"degrees":[2,5,1]})");
     const auto ai = readAiDraft(valid);
-    if (!ai || makeProposal(*ai).bytes.isEmpty() || readAiDraft(JSON::parse(R"({"bpm":40})"))) return 3;
+    if (!ai || module->run(JSON::toString(valid), true).bytes.isEmpty() || !module->run(R"({"bpm":40})", true).bytes.isEmpty()) return 3;
     bool applied = false;
-    GeneratorPanel panel([](String prompt, bool online, auto done) {
+    GeneratorPanel panel([module](String prompt, bool online, auto done) {
         if (online) done({{}, {}, "Test provider unavailable"});
-        else done(makeProposal(offlineDraft(prompt)));
+        else done(module->run(prompt, false));
     }, [&](MemoryBlock bytes, Component&) { applied = !bytes.isEmpty(); }, true);
     auto* input = dynamic_cast<TextEditor*>(panel.findChildWithID("generator-prompt"));
     auto* offline = dynamic_cast<Button*>(panel.findChildWithID("generator-offline"));

@@ -11,7 +11,7 @@ int checkFlagshipBrowser();
 int checkClapBrowserScan(const juce::File&);
 int checkBundledToolsBrowser();
 int checkNativeTools();
-int checkProjectGenerator();
+int checkProjectGenerator(bool expectInstalled);
 int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance>, std::unique_ptr<juce::AudioPluginInstance>);
 
 namespace {
@@ -364,8 +364,8 @@ public:
             });
             return;
         }
-        if (args[0] == "--project-generator-smoke") {
-            setApplicationReturnValue(checkProjectGenerator());
+        if (args[0] == "--project-generator-smoke" || args[0] == "--project-generator-missing-smoke") {
+            setApplicationReturnValue(checkProjectGenerator(args[0] == "--project-generator-smoke"));
             quit();
             return;
         }

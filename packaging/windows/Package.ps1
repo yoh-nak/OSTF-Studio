@@ -19,6 +19,7 @@ $GmBundle = (Get-Item -LiteralPath $GmBundle -ErrorAction Stop).FullName
 $EffectsDir = (Get-Item -LiteralPath $EffectsDir -ErrorAction Stop).FullName
 $GmLicense = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '../../third_party/tinysoundfont/LICENSE.txt')).FullName
 $Licenses = (Get-Item -LiteralPath (Join-Path (Split-Path -Parent $AppExe) 'Licenses') -ErrorAction Stop).FullName
+$GeneratorModule = (Get-Item -LiteralPath (Join-Path (Split-Path -Parent $AppExe) 'Tools/org.ostf.new-project-generator/1.0.0/New Project Generator.dll') -ErrorAction Stop).FullName
 if (!(Test-Path -LiteralPath (Join-Path $GmBundle 'Contents/x86_64-win/OSTF GM Sound Module.vst3') -PathType Leaf)) {
     throw "Missing Windows x64 GM Sound Module binary in $GmBundle"
 }
@@ -58,7 +59,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "VST3 installer build failed: $LASTEXITCODE" }
     $nameArgs = @()
     if ($ForDAW) { $nameArgs += '/DDawFilename' }
-    & $InnoCompiler @nameArgs "/DAppVersion=$AppVersion" "/DBinaryVersion=$BinaryVersion" "/DAppExe=$AppExe" "/DOutputDir=$OutputDir" "/DPluginSetup=$pluginSetup" "/DMigrationList=$migrationList" "/DGmLicense=$GmLicense" "/DLicenses=$Licenses" "/DPluginComponents=$stage/components.iss" "/DStudioDependency=$stage/studio-dependency.iss" "/DPluginSelection=$stage/selection.iss" "/DGroupLabels=$stage/groups.iss" $installer
+    & $InnoCompiler @nameArgs "/DAppVersion=$AppVersion" "/DBinaryVersion=$BinaryVersion" "/DAppExe=$AppExe" "/DGeneratorModule=$GeneratorModule" "/DOutputDir=$OutputDir" "/DPluginSetup=$pluginSetup" "/DMigrationList=$migrationList" "/DGmLicense=$GmLicense" "/DLicenses=$Licenses" "/DPluginComponents=$stage/components.iss" "/DStudioDependency=$stage/studio-dependency.iss" "/DPluginSelection=$stage/selection.iss" "/DGroupLabels=$stage/groups.iss" $installer
     if ($LASTEXITCODE -ne 0) { throw "Application installer build failed: $LASTEXITCODE" }
 } finally {
     foreach ($temporary in @($migrationList, $pluginSetup) + @(Get-ChildItem -LiteralPath $stage -Filter '*.lst' -File | Select-Object -ExpandProperty FullName) + @('components.iss','helper.iss','files.iss','selection.iss','studio-dependency.iss','groups.iss','plugins.json','maintenance.iss','receipts.iss','receipt-cleanup.iss' | ForEach-Object { Join-Path $stage $_ })) {

@@ -1,3 +1,4 @@
+#include "ui/OptionalToolModule.h"
 #include "ui/MainComponent.h"
 #include "ui/PluginRoles.h"
 #include "ui/MotifSession.h"
@@ -307,7 +308,7 @@ void MainComponent::openTool(std::size_t track,ToolSlot& slot) {
         addTool(track,type,&slot);
         return;
     }
-    statusLabel_.setText(TRANS("Missing VST3") + " / " + slot.name,juce::dontSendNotification);
+    statusLabel_.setText(TRANS("Tool is not installed") + " / " + slot.name,juce::dontSendNotification);
 }
 void MainComponent::addTool(std::size_t track,const juce::PluginDescription& type,ToolSlot* existing) {
     if (!project_ || (track!=globalToolOwner && track>=trackControls_.size()) || recordTrack_) return;
@@ -317,6 +318,19 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     using namespace ostfstudio::tools;
     const auto* entry = type.pluginFormatName == nativeToolFormat ? findNativeTool(type.fileOrIdentifier) : nullptr;
     auto native = entry ? entry->create() : nullptr;
+    if (ostfstudio::projectgenerator::isProjectGenerator(type)) {
+        if (!global) return;
+        const auto key = classKey(type);
+        if (!existing) for (auto& slot : globalTools_.toolSlots) if (slot->key == key) {
+            openTool(globalToolOwner, *slot);
+            return;
+        }
+        native = createProjectGeneratorTool();
+        if (!native) {
+            statusLabel_.setText(TRANS("Tool is not installed") + " / " + type.name, juce::dontSendNotification);
+            return;
+        }
+    }
     juce::String error;
     auto plugin = native ? nullptr : pluginFormats_.createPluginInstance(type,44100,512,error);
     auto* client=plugin ? plugin->getVST3Client() : nullptr;

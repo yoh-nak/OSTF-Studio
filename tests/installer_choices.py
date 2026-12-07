@@ -14,6 +14,14 @@ from plugin_choices import GROUPS, catalog, daw_demo_plugins, windows_files
 
 
 class InstallerChoices(unittest.TestCase):
+    def test_windows_generator_can_be_omitted(self):
+        setup = (Path(__file__).resolve().parents[1] / "packaging/windows/OSTFStudio.iss").read_text(encoding="utf-8")
+        component = next(line for line in setup.splitlines() if line.startswith(r'Name: "studio\newprojectgenerator"'))
+        self.assertIn("Types: full", component)
+        self.assertNotIn("apponly", component)
+        self.assertIn(r"Components: studio\newprojectgenerator", setup)
+        self.assertIn(r"Components: studio and not studio\newprojectgenerator", setup)
+
     def test_dmg_verification_retries_only_busy_images(self):
         busy = subprocess.CompletedProcess([], 1, stderr="Resource temporarily unavailable")
         corrupt = subprocess.CompletedProcess([], 1, stderr="checksum mismatch")
@@ -42,12 +50,17 @@ class InstallerChoices(unittest.TestCase):
         app = mac.find("choice[@id='application']")
         self.assertEqual(app.get("start_selected"), "true")
         required = [p for p in plugins if p.get("requiresStudio")]
-        expression = " || ".join(f"choices['{p['code']}'].selected" for p in required)
-        self.assertEqual(app.get("enabled"), f"!({expression})" if required else None)
-        self.assertEqual(app.get("selected"), f"my.choice.selected || {expression}" if required else None)
+        codes = ["newprojectgenerator"] + [p["code"] for p in required]
+        expression = " || ".join(f"choices['{code}'].selected" for code in codes)
+        self.assertEqual(app.get("enabled"), f"!({expression})")
+        self.assertEqual(app.get("selected"), f"my.choice.selected || {expression}")
+        tool = mac.find("choice[@id='newprojectgenerator']")
+        self.assertEqual({ref.get("id") for ref in tool.findall("pkg-ref")},
+                         {"org.ostf.studio.application", "org.ostf.studio.newprojectgenerator"})
+        self.assertEqual(mac.findtext("pkg-ref[@id='org.ostf.studio.newprojectgenerator']"), "newprojectgenerator.pkg")
         groups = {p["group"] for p in plugins}
         self.assertEqual({line.get("choice") for line in mac.findall("choices-outline/line")},
-                         {"application"} | groups)
+                         {"application", "newprojectgenerator"} | groups)
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder)
             windows_files(directory, plugins)

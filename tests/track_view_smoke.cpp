@@ -1,3 +1,4 @@
+#include "ui/OptionalToolModule.h"
 #include "ui/PluginLibrary.h"
 #include "plugins/tools/TrackTool.h"
 #include "plugins/tools/SectionPlan.h"
@@ -3146,11 +3147,23 @@ int checkBundledToolsBrowser() {
             return 3;
         }
     }
-    bool generatorShown = false;
-    auto* toolsRoot = tree->getRootItem();
-    for (int i = 0; i < toolsRoot->getNumSubItems(); ++i)
-        generatorShown |= toolsRoot->getSubItem(i)->getUniqueName() == "new-project-generator";
-    if (!generatorShown) return 4;
+    const auto generator = ostfstudio::projectgenerator::generatorDescription();
+    const auto installed = ostfstudio::projectgenerator::generatorModuleFile().existsAsFile();
+    const auto shown = names.contains(generator.name);
+    if (installed != shown) return 4;
+    if (installed) {
+        auto* root = tree->getRootItem();
+        bool draggable = false;
+        for (int i = 0; i < root->getNumSubItems(); ++i) {
+            auto* group = root->getSubItem(i);
+            for (int j = 0; j < group->getNumSubItems(); ++j) {
+                auto* item = group->getSubItem(j);
+                if (item->getUniqueName() == generator.createIdentifierString())
+                    draggable = item->getDragSourceDescription().toString() == "ostf-tool:" + generator.createIdentifierString();
+            }
+        }
+        if (!draggable) return 6;
+    }
     if (const auto path = juce::SystemStats::getEnvironmentVariable("OSTF_BROWSER_PNG", {}); path.isNotEmpty()) {
         juce::FileOutputStream image{juce::File(path)};
         if (!image.openedOk() || !image.setPosition(0) || image.truncate().failed()

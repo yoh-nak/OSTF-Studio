@@ -1,3 +1,4 @@
+#include "ui/OptionalToolModule.h"
 #include "app/StudioVersion.h"
 #include "plugins/studio/HostAudio.h"
 #include "ui/Notation.h"
@@ -126,7 +127,7 @@ bool stackTimelineNavigation(int innerWidth, int workspaceHeight) {
     return innerWidth < (workspaceHeight < 320 ? 500 : 765);
 }
 
-enum MenuCommand { openFile = 1, createProject, generateProject, showPiano, showMixer, showDevices, showAbout, showPlugins,
+enum MenuCommand { openFile = 1, createProject, showPiano, showMixer, showDevices, showAbout, showPlugins,
                    saveScore, saveProject, showOutputs, addPitched, addDrums, addAudio, removeTrack,
                    exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, studioArrangement, studioLyric, studioVocal, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
                    printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportVsqxLead, exportVsqxChorus, exportVsqxAll, exportUstxLead, exportUstxChorus, exportUstxAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, freezeTrackItem, unfreezeTrackItem, freezeAllItem, unfreezeAllItem, scanPluginsSetting, scanFoldersSetting };
@@ -1580,7 +1581,6 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
     switch (index) {
         case 0: {
             menu.addItem(createProject, TRANS("New project"));
-            menu.addItem(generateProject, TRANS("New Project Generator"), !recordTrack_);
             menu.addItem(openFile, TRANS("Open project..."));
             menu.addItem(generationProviders, TRANS("Generation providers..."));
             menu.addItem(importDawProject, TRANS("Import DAWproject..."), !recordTrack_);
@@ -1870,7 +1870,6 @@ void MainComponent::menuItemSelected(int item, int) {
         case importDawProject: inspectOSTF(true); break;
         case exportDawProject: saveDocument(SaveFormat::dawproject); break;
         case pasteScaleReturn: pasteScaleChanges(juce::SystemClipboard::getTextFromClipboard()); break;
-        case generateProject: showProjectGenerator(); break;
         case createProject:
             juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS("New project"),
                 TRANS("Start a new project? Unsaved changes in the open project will be lost."),
@@ -2118,7 +2117,7 @@ PluginBrowser& MainComponent::ensurePluginBrowser() {
     if (!pluginBrowser_) {
         pluginBrowser_ = std::make_unique<PluginBrowser>();
         pluginBrowser_->setFinish(finish());
-        pluginBrowser_->onNewProjectGenerator = [this] { showProjectGenerator(); };
+        pluginBrowser_->onProjectTool = [this](const auto& type) { addTool(globalToolOwner, type); };
         pluginBrowser_->onToolMenu = [this](const auto& type) { showSdkToolMenu(type); };
         pluginBrowser_->onTabChanged = [this](bool samples) {
             pluginBrowserButton_.setToggleState(!samples, juce::dontSendNotification);
@@ -2463,9 +2462,12 @@ void MainComponent::itemDragMove(const SourceDetails& details) {
     const bool tool = plugin && advertisesTrackTool(*plugin);
     const bool global = tool && !inMixer && globalToolDropAt(details.localPosition)
         && juce::StringArray::fromTokens(plugin->category,"|",{}).contains("OstfGlobal");
-    if (globalToolDropHighlight_ != global) { globalToolDropHighlight_ = global; repaint(); }
+    const bool projectTool = plugin && ostfstudio::projectgenerator::isProjectGenerator(*plugin);
+    const bool projectTarget = projectTool && !inMixer && rowOverlay_.getBounds().contains(details.localPosition);
+    if (globalToolDropHighlight_ != (global || projectTarget)) { globalToolDropHighlight_ = global || projectTarget; repaint(); }
     const auto output = plugin && !plugin->isInstrument && !tool ? (inMixer ? mixer_.dropTargetAt(p,true) : outputDropTrack(details.localPosition)) : std::nullopt;
     auto track = inMixer ? mixer_.dropTargetAt(p,false) : pluginDropTrack(details.localPosition);
+    if (projectTool && !projectTarget) track.reset();
     if (plugin && track && (trackControls_[*track]->loading ||
         (tool && *track>=project_->sourceTrackCount() && project_->chordVoicingTrack!=track) ||
         (project_->trackKinds[*track]==ostfstudio::TrackKind::audio && (tool ?
@@ -2543,6 +2545,15 @@ void MainComponent::itemDropped(const SourceDetails& details) {
         }
         placeResult(*row, track, tick, false);
         return;
+    }
+    if (id.startsWith("ostf-tool:") && pluginBrowser_) {
+        const auto tool = pluginBrowser_->find(id.substring(10));
+        if (tool && ostfstudio::projectgenerator::isProjectGenerator(*tool)) {
+            if (rowOverlay_.getBounds().contains(details.localPosition) || globalToolDropAt(details.localPosition))
+                addTool(globalToolOwner, *tool);
+            else statusLabel_.setText(TRANS("Drop this tool onto the arrangement or Global Tools."), juce::dontSendNotification);
+            return;
+        }
     }
     if ((id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) && globalToolDropAt(details.localPosition)) {
         if (const auto plugin=pluginBrowser_->find(id.substring(10)); plugin && advertisesTrackTool(*plugin))
@@ -6619,6 +6630,7 @@ void MainComponent::showToolMenu(std::size_t track) {
     for (const auto& type : ensurePluginBrowser().types()) {
         if (!advertisesTrackTool(type) || ostfstudio::tools::isReplacedTool(type)) continue;
         const auto categories=juce::StringArray::fromTokens(type.category,"|",{});
+        if (track != globalToolOwner && categories.contains("OstfProject")) continue;
         if (project_->chordVoicingTrack==track && !categories.contains("OstfVoicing")) continue;
         if (categories.contains("OstfPitched") && (track==globalToolOwner || project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) continue;
         if (track==globalToolOwner && !categories.contains("OstfGlobal")) continue;

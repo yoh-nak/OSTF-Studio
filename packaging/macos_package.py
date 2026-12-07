@@ -28,10 +28,12 @@ def distribution(plugins, version, display_version=None, arch="arm64"):
         return choice
 
     app = leaf(outline, "application", "OSTF Studio application")
-    required = " || ".join(f"choices['{p['code']}'].selected" for p in plugins if p.get("requiresStudio"))
-    if required:
-        app.set("enabled", f"!({required})")
-        app.set("selected", f"my.choice.selected || {required}")
+    tool = leaf(outline, "newprojectgenerator", "New Project Generator (OSTF Tool)")
+    ET.SubElement(tool, "pkg-ref", id=app.find("pkg-ref").get("id"))
+    dependent_codes = ["newprojectgenerator"] + [p["code"] for p in plugins if p.get("requiresStudio")]
+    required = " || ".join(f"choices['{code}'].selected" for code in dependent_codes)
+    app.set("enabled", f"!({required})")
+    app.set("selected", f"my.choice.selected || {required}")
     for group, (title, _) in GROUPS.items():
         children = [p for p in plugins if p["group"] == group]
         if children:
@@ -98,6 +100,11 @@ def build(build_dir, output, version, display_version=None, arch="arm64"):
         dmgroot.mkdir()
         run("ditto", ROOT / "third_party/tinysoundfont/LICENSE.txt", dmgroot / "TinySoundFont-License.txt")
         build_component(app, "/Applications", "application", version, work)
+        tool = build_dir / "StudioTools/Release/Tools/org.ostf.new-project-generator/1.0.0"
+        run("lipo", tool / "New Project Generator.so", "-verify_arch", arch)
+        run("pkgbuild", "--root", tool, "--install-location",
+            "/Library/Application Support/OSTF/Tools/org.ostf.new-project-generator/1.0.0",
+            "--identifier", "org.ostf.studio.newprojectgenerator", "--version", version, work / "newprojectgenerator.pkg")
         for p in plugins:
             folder = "OSTFGMSoundModule_artefacts/Release/VST3" if p["code"] == "Ogm1" else "StudioEffects/Release"
             bundle = build_dir / folder / (p["name"] + ".vst3")
@@ -114,6 +121,7 @@ def build(build_dir, output, version, display_version=None, arch="arm64"):
             strings = [f'"{labels[0]}" = "{labels[index]}";' for labels in GROUPS.values()]
             if lang == "ja":
                 strings.append('"OSTF Studio application" = "OSTF Studio 本体";')
+                strings.append('"New Project Generator (OSTF Tool)" = "New Project Generator（OSTFツール）";')
             (folder / "Localizable.strings").write_text("\n".join(strings), encoding="utf-16")
         run("productbuild", "--distribution", xml, "--package-path", work, "--resources", resources,
             dmgroot / "Install OSTF Studio and VST3.pkg")
