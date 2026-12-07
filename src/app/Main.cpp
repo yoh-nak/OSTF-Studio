@@ -8,6 +8,8 @@
 #include <iostream>
 
 int checkFlagshipBrowser();
+int checkClapBrowserScan(const juce::File&);
+int checkBundledToolsBrowser();
 int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance>, std::unique_ptr<juce::AudioPluginInstance>);
 
 namespace {
@@ -339,12 +341,26 @@ public:
             });
             return;
         }
-        if ((args.size() == 2 || args.size() == 3) && args[0] == "--scan-vst3") {
+        if (args.size() == 2 && args[0] == "--clap-browser-smoke") {
+            juce::MessageManager::callAsync([this, args] {
+                setApplicationReturnValue(checkClapBrowserScan(juce::File(args[1])));
+                quit();
+            });
+            return;
+        }
+        if (args[0] == "--bundled-tools-browser-smoke") {
+            juce::MessageManager::callAsync([this] {
+                setApplicationReturnValue(checkBundledToolsBrowser());
+                quit();
+            });
+            return;
+        }
+        if ((args.size() == 2 || args.size() == 3) && (args[0] == "--scan-plugins" || args[0] == "--scan-vst3")) {
             auto scan = [token = args[1], target = args[2]] {
                 return PluginBrowser::runScanWorker(token, target);
             };
 #if JUCE_INTERNAL_HAS_AU
-            if (args[2].isEmpty()) {
+            if (args[2].isEmpty() || juce::File(args[2]).hasFileExtension("component;appex")) {
                 // AUv3 creation completes on the message thread. Keep it dispatching
                 // while the scanner waits in the dedicated scan subprocess.
                 if (!juce::Thread::launch([scan = std::move(scan)] {

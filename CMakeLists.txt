@@ -264,6 +264,7 @@ if (OSTF_STUDIO_BUILD_GUI)
     add_subdirectory(src/plugins/scale)
     add_subdirectory(src/plugins/rack)
     add_subdirectory(src/plugins/effects)
+    add_custom_target(OSTFStudioWithTools DEPENDS OSTFStudio OSTFSynthScaleEditor_VST3 ${ostf_tool_vst3_targets})
     add_dependencies(ostf_scale_instrument_tests OSTFSynthFM_VST3)
     configure_file(src/plugins/effects/StockEffects.h.in generated/StockEffects.h @ONLY)
 

@@ -17,7 +17,8 @@ public:
     static bool supportsSample(const juce::File& file) { return file.hasFileExtension("wav;aif;aiff;flac;mp3;mid;midi;ostf;ostfp"); }
     std::optional<juce::PluginDescription> find(const juce::String& identifier) const;
     const juce::Array<juce::PluginDescription>& types() const { return catalog_; }
-    static int runScanWorker(const juce::String& token, const juce::String& target = {});
+    static int runScanWorker(const juce::String& token, const juce::String& target = {},
+                             const juce::File& isolatedDirectory = {});
 
 private:
     friend int checkTrackView(const juce::File&);
@@ -39,11 +40,11 @@ private:
 
     juce::File cache_, scanStatus_;
     juce::KnownPluginList plugins_;
-    juce::Array<juce::PluginDescription> catalog_;
+    juce::Array<juce::PluginDescription> catalog_, discovered_;
     std::unique_ptr<juce::ChildProcess> scanProcess_;
     juce::Time lastStatusWrite_;
     double progressUpdatedAt_ = 0.0;
-    juce::String lastScanMessage_, lastSkipped_;
+    juce::String lastScanMessage_, lastSkipped_, lastSkippedName_, activeCandidate_;
     int skipped_ = 0;
     juce::TextButton scanButton_ {TRANS("Scan plug-ins")};
     juce::TextButton scanOneButton_ {TRANS("Scan one...")};

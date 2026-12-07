@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Plug-in browser formats and complete tool builds
+
+Worktree `build-tools/sdk-musical-context`, branch `codex/visual-mic-prototype`, started at `99e00d7`. Build `OSTFStudioWithTools` to stage all 13 compatibility tools alongside the development app. A build of `OSTFStudio` alone can leave the development tool directory incomplete. The scanner now routes single files by format. Full discovery covers VST3 and CLAP on Windows, plus registered Audio Units on macOS. CLAP scan results are discoverable in the browser while the playback adapter is pending.
+
+Reviewed upstream `53acbc148c00605aa545dcb569d0072869670349`, including the developer guide, Editing Profile, Parameter Catalog and Windows CLAP gain fixture. The compatibility Tools pane continues to load the existing modules. The shared SDK's independent parameter catalog concerns authorized live instances and requires a separate host control interface. Newer Portable DSP planar APIs apply to explicit resource-bound PCM. The live Studio graph and installed-plug-in scanner have no equivalent replacement in those APIs. Studio's SDK pin is still `706fd8395183b200f1551cae15e13e27e636ff02`; the pin check verified 38 inputs and three generated artifacts.
+
+Use `--bundled-tools-browser-smoke` to check actual browser rows and `--clap-browser-smoke <absolute-path-to-the-SDK-gain-fixture.clap>` to check individual CLAP discovery in an isolated cache. macOS AU and CLAP discovery, real-device checks and distribution packages require separate verification. [Host design](docs/MULTI_PLUGIN_HOST_DESIGN.ja.md)
+
+Windows x64 Release was linked under an alternate target name because the existing Studio executable was running. CMake generated `OSTFStudioWithTools` with all 13 tool targets. The browser and CLAP smoke commands passed from `build-tools/plugin-browser-preview/OSTF Studio.exe`, using the SDK gain fixture and a compatibility set of 13 existing VST3 tool binaries. The broader `--plugin-focus-smoke <Velocity Shaper.vst3>` opens Scale Editor and Velocity Shaper with FM Synth, then exits 304 at the independent velocity proposal assertion. The unchanged `99e00d7` executable exits 304 with the same test fixtures. A fresh build of all 13 modules and macOS execution remain separate checks.
+
 ## 2026-12-05 — Reuse SDK inspection in exchange recovery
 
 The project exchange worker passes the inspected request to inspect_efficient_blob_chunk and retains assemble_efficient_blob for exact coverage and identity. SDK 0.5.0 remains pinned to 706fd8395183b200f1551cae15e13e27e636ff02. Reproduce with the Windows Release ostf_studio_ostfp_tests target and ctest -C Release -R "^ostf_(studio_sdk_exchange|sdk_pin)$". See [the replacement audit](docs/SDK_REPLACEMENT_AUDIT.md#recovery-request-reuse).

@@ -2689,6 +2689,57 @@ int checkLiveSession(const juce::File& fixture) {
     return 0;
 }
 
+int checkClapBrowserScan(const juce::File& fixture) {
+    const auto token = juce::Uuid().toString();
+    const juce::TemporaryFile temporary;
+    const auto directory = temporary.getFile();
+    const juce::ScopeGuard cleanup{[&] { directory.deleteRecursively(); }};
+    if (const auto result = PluginBrowser::runScanWorker(token, fixture.getFullPathName(), directory))
+        return result;
+    juce::KnownPluginList list;
+    const auto saved = juce::XmlDocument::parse(directory.getChildFile("vst3-cache.xml"));
+    if (!saved) return 4;
+    list.recreateFromXml(*saved);
+    const auto types = list.getTypes();
+    if (types.size() != 1 || types[0].pluginFormatName != "CLAP"
+        || types[0].fileOrIdentifier != fixture.getFullPathName()
+        || types[0].name.isEmpty() || types[0].isInstrument) return 5;
+    return 0;
+}
+
+int checkBundledToolsBrowser() {
+    PluginBrowser browser;
+    browser.setBounds(0, 0, 410, 900);
+    auto* tree = descendant<juce::TreeView>(browser);
+    auto* tools = dynamic_cast<juce::Button*>(browser.findChildWithID("plugin-type-tools"));
+    if (!tree || !tools) return 1;
+    auto displayedTools = [&] {
+        juce::StringArray names;
+        auto* root = tree->getRootItem();
+        for (int i = 0; i < root->getNumSubItems(); ++i) {
+            auto* manufacturer = root->getSubItem(i);
+            for (int j = 0; j < manufacturer->getNumSubItems(); ++j)
+                if (const auto type = browser.find(manufacturer->getSubItem(j)->getUniqueName());
+                    type && type->manufacturerName == "OSTF Studio" && advertisesTrackTool(*type))
+                    names.add(type->name);
+        }
+        return names;
+    };
+    if (!displayedTools().isEmpty()) return 2;
+    tools->setToggleState(true, juce::dontSendNotification);
+    tools->onClick();
+    const auto names = displayedTools();
+    for (const auto* name : {"Arpeggiator", "Chord Trigger", "Guitar Voicer", "Legato", "Motif Expander", "Note Split",
+                             "Practice Drummer", "Quantize", "Rhythm Generator", "Scale Editor", "Transpose",
+                             "Velocity Range", "Velocity Shaper"}) {
+        if (std::count(names.begin(), names.end(), juce::String("OSTF ") + name) != 1) {
+            std::cerr << "Missing or duplicate bundled tool: " << name << '\n';
+            return 3;
+        }
+    }
+    return 0;
+}
+
 int checkFlagshipBrowser() {
     auto legacy = retiredPadDescription();
     legacy.name = "Legacy Pad";

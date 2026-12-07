@@ -85,3 +85,13 @@ Mix export, bounce and freeze create Audio Unit clones asynchronously on JUCE's 
 Reviewed upstream develop 2fd854b9 for the shared Tools AUv3 discrete-parameter results. Those results exercise the SDK reference host. The independent parameter-catalog/edit API and CLAP hosting are still pending in Studio. SDK 0.5.0 remains pinned at 706fd8395183b200f1551cae15e13e27e636ff02. This change is at the JUCE host boundary and does not change OSTF or OSTFP.
 
 Windows x64 Release built and passed SDK pin, pitch/freeze demo, GM plug-in and flagship browser checks. AU load and rendering on macOS were not exercised.
+
+## プラグインの検出と OSTF Tools の一覧
+
+開発版の一括スキャンは VST3 と CLAP を対象にし、macOS では登録済み AU を加えます。個別スキャンは選択した形式へ処理を振り分けます。CLAP は標準のインストール先と `CLAP_PATH` を検索し、別プロセスでファクトリーの記述子を読みます。CLAP の行は検索・表示用で、トラックへのドロップと再生はアダプターの実装後に有効になります。過去の VST3 スキャンキャッシュとプロジェクトの識別子は維持します。
+
+OSTF Tools の一覧は互換 VST3 ツールを音源や FX と分けて表示します。開発ビルドで Studio 本体だけをビルドした場合、ツール一覧にはビルド済み・インストール済みのツールだけが表示されます。同梱ツール13本には Scale Editor と、Chord Trigger、Arpeggiator、Guitar Voicer、Legato、Motif Expander、Note Split、Practice Drummer、Quantize、Rhythm Generator、Transpose、Velocity Range、Velocity Shaper が含まれます。
+
+開発環境で一覧を確認する場合は `python tools/build.py --target OSTFStudioWithTools` で本体とツールをまとめてビルドします。ビルドした Studio を `--bundled-tools-browser-smoke` 付きで起動すると、13本が OSTF Tools の一覧に1件ずつ現れることを検査します。
+
+上流 `53acbc148c00605aa545dcb569d0072869670349` を確認しました。Editing Profile は楽譜編集の共通契約、Parameter Catalog は読み込んだ音源・FX に対する権限付きの実行時契約です。SDK の比較例ではネイティブ ID、プロジェクトとインスタンスのスコープ、値域、変更後の読み戻し、Undo を同じ操作経路で検査しています。今回のスキャナーは CLAP のファクトリーを調べる段階で、Catalog が対象とするライブインスタンスや編集セッションは提供しません。既存の VST3 ツールを読み込む互換経路は引き続き利用できます。Studio の固定 SDK 0.5.0 および OSTF/OSTFP の保存契約はそのままです。
