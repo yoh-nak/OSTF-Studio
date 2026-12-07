@@ -1,6 +1,7 @@
 #include "ui/ProjectNotes.h"
 #include "ui/NoteSourceEditor.h"
 #include "ui/NoteTextFile.h"
+#include "ui/ViewButton.h"
 #include <array>
 #include <set>
 
@@ -26,6 +27,24 @@ struct Block {
     juce::String link, image;
     juce::StringArray cells;
 };
+
+std::vector<juce::Range<int>> tableCellRanges(const String& line) {
+    std::vector<juce::Range<int>> ranges;
+    bool escaped = false;
+    int start = 0;
+    for (int i = 0; i < line.length(); ++i) {
+        if (!escaped && line[i] == '|') {
+            ranges.emplace_back(start, i);
+            start = i + 1;
+        }
+        escaped = !escaped && line[i] == '\\';
+    }
+    ranges.emplace_back(start, line.length());
+    const auto empty = [&](auto range) { return line.substring(range.getStart(), range.getEnd()).trim().isEmpty(); };
+    if (ranges.size() > 1 && empty(ranges.front())) ranges.erase(ranges.begin());
+    if (ranges.size() > 1 && empty(ranges.back())) ranges.pop_back();
+    return ranges;
+}
 
 std::vector<Block> readBlocks(const String& markdown) {
     std::vector<Block> blocks;
@@ -114,12 +133,10 @@ std::vector<Block> readBlocks(const String& markdown) {
         }
         blocks.push_back(std::move(block));
     }
-    const auto cells = [](juce::String line) {
-        line = line.trim();
-        if (line.startsWithChar('|')) line = line.substring(1);
-        if (line.endsWithChar('|')) line = line.dropLastCharacters(1);
-        auto result = juce::StringArray::fromTokens(line, "|", {});
-        result.trim();
+    const auto cells = [](const String& line) {
+        juce::StringArray result;
+        for (auto range : tableCellRanges(line))
+            result.add(line.substring(range.getStart(), range.getEnd()).trim());
         return result;
     };
     for (size_t i = 1; i < blocks.size(); ++i) {
@@ -161,7 +178,7 @@ AttributedString formatBlock(const Block& block, float fontSize) {
     int plain = 0;
     for (int i = 0; i < text.length();) {
         const auto c = text[i];
-        if (c == '\\' && i + 1 < text.length() && String("*_`[]\\").containsChar(text[i + 1])) {
+        if (c == '\\' && i + 1 < text.length() && String("*_`[]|\\").containsChar(text[i + 1])) {
             result.append(text.substring(plain, i) + text.substring(i + 1, i + 2), base, colour);
             i += 2;
             plain = i;
@@ -223,7 +240,14 @@ public:
     }
 
     std::function<void(int, bool)> onToggle;
+    std::function<void(int, int)> onEditTableCell;
     juce::ScrollBar& verticalScroll() { return scroll_.getVerticalScrollBar(); }
+    void revealHeading(int source) {
+        const auto row = std::find_if(rows_.begin(), rows_.end(), [this, source](const auto& item) {
+            return item.block.heading && editorText(text_.substring(0, item.block.source)).length() == source;
+        });
+        if (row != rows_.end()) scroll_.setViewPosition(0, row->bounds.getY());
+    }
     void setImageBase(const juce::File& folder) { imageBase_ = folder; }
     juce::File imageBase() const { return imageBase_; }
 
@@ -317,6 +341,16 @@ private:
 
     struct Page final : juce::Component {
         explicit Page(Preview& owner) : owner_(owner) {}
+        void mouseDoubleClick(const juce::MouseEvent& event) override {
+            if (!owner_.editable_ || !owner_.onEditTableCell) return;
+            for (const auto& row : owner_.rows_) {
+                if (row.table.empty() || !row.bounds.contains(event.getPosition())) continue;
+                const auto width = std::max(1, row.bounds.getWidth() / int(row.table.size()));
+                const int column = std::min(int(row.table.size()) - 1, (event.x - row.bounds.getX()) / width);
+                owner_.onEditTableCell(row.block.source, column);
+                break;
+            }
+        }
         void paint(juce::Graphics& g) override {
             const auto clip = g.getClipBounds();
             for (const auto& row : owner_.rows_) {
@@ -423,24 +457,91 @@ private:
     }
 };
 
+namespace {
+class NotesIconButton final : public juce::Button {
+public:
+    enum Icon { open, save, saveAs, find, outline, zoomOut, zoomIn };
+    NotesIconButton(Icon icon, const juce::String& title) : Button(title), icon_(icon) { setTitle(title); setTooltip(title); }
+    void paintButton(juce::Graphics& g, bool hover, bool down) override {
+        const auto panel = getLocalBounds().toFloat().reduced(2.f);
+        const bool active = getToggleState();
+        g.setColour(juce::Colour(active ? 0xff31565b : down ? 0xff2b555c : hover ? 0xff35454d : 0xff27343d));
+        g.fillRoundedRectangle(panel, 4.f);
+        g.setColour(juce::Colour(0xff50626b));
+        g.drawRoundedRectangle(panel, 4.f, 1.f);
+        if (hasKeyboardFocus(false)) { g.setColour(accent); g.drawRoundedRectangle(panel.reduced(1.f), 4.f, 1.f); }
+        g.setColour((active ? accent : ink).withMultipliedAlpha(isEnabled() ? 1.f : .4f));
+        g.addTransform(juce::AffineTransform::translation(panel.getCentreX() - 9.f, panel.getCentreY() - 9.f));
+        const auto line = [&](float x1, float y1, float x2, float y2) { g.drawLine(x1, y1, x2, y2, 1.4f); };
+        switch (icon_) {
+            case open: {
+                juce::Path folder;
+                folder.startNewSubPath(1.f, 15.f); folder.lineTo(1.f, 4.f); folder.lineTo(7.f, 4.f);
+                folder.lineTo(9.f, 6.f); folder.lineTo(16.f, 6.f); folder.lineTo(16.f, 8.f);
+                folder.startNewSubPath(1.f, 15.f); folder.lineTo(4.f, 8.f); folder.lineTo(18.f, 8.f);
+                folder.lineTo(15.f, 15.f); folder.closeSubPath();
+                g.strokePath(folder, juce::PathStrokeType(1.4f));
+                break;
+            }
+            case save: case saveAs:
+                g.drawRoundedRectangle(2.f, 2.f, 14.f, 14.f, 2.f, 1.4f);
+                g.drawRect(6.f, 2.f, 6.f, 4.f, 1.2f);
+                g.drawRect(5.f, 10.f, 8.f, 6.f, 1.2f);
+                if (icon_ == saveAs) { line(13, 4, 18, 4); line(16, 1, 16, 7); }
+                break;
+            case outline:
+                for (int y : {4, 9, 14}) { g.fillEllipse(2.f, float(y - 1), 2.f, 2.f); line(6, float(y), 16, float(y)); }
+                break;
+            case find: case zoomOut: case zoomIn:
+                g.drawEllipse(2.f, 2.f, 10.f, 10.f, 1.4f); line(11, 11, 16, 16);
+                if (icon_ != find) line(4, 7, 10, 7);
+                if (icon_ == zoomIn) line(7, 4, 7, 10);
+                break;
+        }
+    }
+private:
+    Icon icon_;
+};
+
+class NotesDivider final : public juce::Component {
+public:
+    NotesDivider() { setMouseCursor(juce::MouseCursor::LeftRightResizeCursor); }
+    std::function<void(int)> moved;
+    std::function<void()> reset;
+    void mouseDrag(const juce::MouseEvent& event) override { if (moved) moved(getX() + event.x); }
+    void mouseDoubleClick(const juce::MouseEvent&) override { if (reset) reset(); }
+    void paint(juce::Graphics& g) override {
+        g.setColour(isMouseOverOrDragging() ? accent : muted);
+        const int x = getWidth() / 2;
+        for (int y : {-5, 0, 5}) g.fillEllipse(float(x - 1), float(getHeight() / 2 + y), 3.f, 3.f);
+    }
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
+};
+}
+
 class ProjectNotesPane::Window final : public juce::DocumentWindow {
 public:
-    struct Content final : juce::Component, private juce::ScrollBar::Listener {
+    struct Content final : juce::Component, private juce::ScrollBar::Listener,
+                           private juce::MenuBarModel, private juce::Timer {
         NoteSourceEditor editor;
         Preview preview{15.f};
-        juce::Label sourceTitle, previewTitle, notice, findCount;
+        juce::Label sourceTitle, previewTitle, notice, findCount, documentLabel, statistics;
         juce::TextEditor findText, replacement;
         std::function<void(const juce::File&)> onImageBase;
-        juce::TextButton open{TRANS("Open")}, save{TRANS("Save")}, saveAs{TRANS("Save As...")},
-            editMode{TRANS("Edit")}, splitMode{TRANS("Split")}, previewMode{TRANS("Preview")},
-            findButton{TRANS("Find")}, lines{TRANS("Lines")}, wrap{TRANS("Wrap")}, smaller{"A-"}, larger{"A+"},
+        juce::TextButton editMode{TRANS("Edit")}, splitMode{TRANS("Split")}, previewMode{TRANS("Preview")},
+            lines{TRANS("Lines")}, wrap{TRANS("Wrap")},
             matchCase{"Aa"}, regex{".*"}, previous{TRANS("Previous")}, next{TRANS("Next")},
             replace{TRANS("Replace")}, replaceAll{TRANS("Replace all")};
+        NotesIconButton open{NotesIconButton::open, TRANS("Open")}, save{NotesIconButton::save, TRANS("Save")},
+            saveAs{NotesIconButton::saveAs, TRANS("Save As...")}, findButton{NotesIconButton::find, TRANS("Find")},
+            outline{NotesIconButton::outline, TRANS("Heading outline")}, smaller{NotesIconButton::zoomOut, TRANS("Zoom out")},
+            larger{NotesIconButton::zoomIn, TRANS("Zoom in")};
 
         Content() {
-            for (auto* item : std::array<juce::Component*, 17>{&editor, &preview, &sourceTitle, &previewTitle, &notice,
+            for (auto* item : std::array<juce::Component*, 24>{&editor, &preview, &sourceTitle, &previewTitle, &notice,
                     &open, &save, &saveAs, &editMode, &splitMode, &previewMode, &findButton, &lines, &wrap, &smaller, &larger,
-                    &findCount})
+                    &menu_, &undo_, &redo_, &outline, &documentLabel, &statistics, &divider_, &findCount})
                 addAndMakeVisible(*item);
             for (auto* item : std::array<juce::Component*, 8>{&findText, &replacement, &matchCase, &regex,
                     &previous, &next, &replace, &replaceAll}) addChildComponent(*item);
@@ -456,7 +557,24 @@ public:
             findButton.setComponentID("project-notes-find");
             next.setComponentID("project-notes-find-next");
             replaceAll.setComponentID("project-notes-replace-all");
-            for (auto* button : {&findButton, &lines, &wrap, &matchCase, &regex}) button->setClickingTogglesState(true);
+            for (auto* button : std::array<juce::Button*, 5>{&findButton, &lines, &wrap, &matchCase, &regex})
+                button->setClickingTogglesState(true);
+            menu_.setComponentID("project-notes-menu");
+            statistics.setComponentID("project-notes-statistics");
+            outline.setComponentID("project-notes-outline");
+            for (auto* button : std::array<juce::Button*, 15>{&open, &save, &saveAs, &undo_, &redo_, &outline,
+                    &editMode, &splitMode, &previewMode, &findButton, &lines, &wrap, &smaller, &larger, &replaceAll})
+                button->setMouseClickGrabsKeyboardFocus(false);
+            undo_.setTooltip(TRANS("Undo")); undo_.setTitle(TRANS("Undo"));
+            redo_.setTooltip(TRANS("Redo")); redo_.setTitle(TRANS("Redo"));
+            undo_.onClick = [this] { applyCommand(undoEdit); };
+            redo_.onClick = [this] { applyCommand(redoEdit); };
+            outline.onClick = [this] { showOutline(); };
+            divider_.moved = [this](int x) {
+                split_ = juce::jlimit(.25, .75, double(x - 12) / juce::jmax(1, getWidth() - 24));
+                resized();
+            };
+            divider_.reset = [this] { split_ = .5; resized(); };
             lines.setToggleState(true, juce::dontSendNotification);
             wrap.setToggleState(true, juce::dontSendNotification);
             matchCase.setTooltip(TRANS("Match case"));
@@ -493,11 +611,15 @@ public:
                 if (c == 's') { saveFile(key.getModifiers().isShiftDown()); return true; }
                 return false;
             };
-            for (auto* label : {&sourceTitle, &previewTitle, &notice, &findCount}) {
+            for (auto* label : {&sourceTitle, &previewTitle, &notice, &findCount, &documentLabel, &statistics}) {
                 label->setFont(juce::FontOptions(14.f, juce::Font::bold));
                 label->setColour(juce::Label::textColourId, accent);
                 label->setInterceptsMouseClicks(false, false);
             }
+            statistics.setJustificationType(juce::Justification::centredRight);
+            notice.setVisible(false);
+            documentLabel.setColour(juce::Label::textColourId, ink);
+            statistics.setColour(juce::Label::textColourId, ink);
             sourceTitle.setText(TRANS("Markdown"), juce::dontSendNotification);
             previewTitle.setText(TRANS("Preview"), juce::dontSendNotification);
             for (auto* child : editor.getChildren())
@@ -509,8 +631,12 @@ public:
             preview.verticalScroll().addListener(this);
             updateTypography();
             setMode(1);
+            updateStatus();
+            startTimerHz(7);
         }
         ~Content() override {
+            stopTimer();
+            menu_.setModel(nullptr);
             if (sourceScroll_) sourceScroll_->removeListener(this);
             preview.verticalScroll().removeListener(this);
         }
@@ -530,20 +656,33 @@ public:
         void paint(Graphics& g) override {
             g.fillAll(Colour(0xff202b32));
             if (preview.isVisible()) ostfstudio::console::drawLcd(g, preview.getBounds());
+            g.setColour(Colour(0xff152029));
+            g.fillRect(getLocalBounds().removeFromBottom(29));
+            g.setColour(Colour(0xff475960));
+            g.drawHorizontalLine(getHeight() - 29, 0.f, float(getWidth()));
         }
 
         void resized() override {
             auto area = getLocalBounds().reduced(12);
-            auto bar = area.removeFromTop(29);
+            menu_.setBounds(area.removeFromTop(25));
+            auto bar = area.removeFromTop(35);
             const auto place = [](juce::Rectangle<int>& row, juce::Component& item, int width) {
                 item.setBounds(row.removeFromLeft(width).reduced(2, 2));
             };
-            for (auto* button : {&open, &save}) place(bar, *button, 75);
-            place(bar, saveAs, 132);
-            bar.removeFromLeft(10);
-            for (auto* button : {&editMode, &splitMode, &previewMode, &findButton, &lines, &wrap}) place(bar, *button, 66);
-            place(bar, smaller, 45); place(bar, larger, 45);
-            notice.setBounds(area.removeFromBottom(22));
+            for (auto* button : {&open, &save, &saveAs}) place(bar, *button, 34);
+            bar.removeFromLeft(6);
+            place(bar, undo_, 34); place(bar, redo_, 34);
+            bar.removeFromLeft(6);
+            place(bar, findButton, 34); place(bar, outline, 34);
+            bar.removeFromLeft(6);
+            for (auto* button : {&editMode, &splitMode, &previewMode, &lines, &wrap}) place(bar, *button, 69);
+            place(bar, smaller, 34); place(bar, larger, 34);
+            auto status = getLocalBounds().removeFromBottom(28).reduced(12, 0);
+            statistics.setBounds(status.removeFromRight(std::min(465, status.getWidth() * 3 / 5)));
+            documentLabel.setBounds(status);
+            if (notice.isVisible()) notice.setBounds(area.removeFromBottom(23));
+            else notice.setBounds({});
+            area.removeFromBottom(25);
             if (findButton.getToggleState()) {
                 auto row = area.removeFromTop(29);
                 auto operation = row.removeFromRight(310);
@@ -557,19 +696,171 @@ public:
                 replacement.setBounds(replacementRow.reduced(2));
             }
             auto left = area;
-            auto right = mode_ == 1 ? left.removeFromRight(area.getWidth() / 2) : area;
-            if (mode_ == 1) { left.removeFromRight(6); right.removeFromLeft(6); }
+            auto right = mode_ == 1 ? left.removeFromRight(int(area.getWidth() * (1. - split_))) : area;
+            if (mode_ == 1) {
+                auto divider = left.removeFromRight(5);
+                divider_.setBounds(divider.getUnion(right.removeFromLeft(5)));
+            }
             sourceTitle.setBounds(left.removeFromTop(24));
             previewTitle.setBounds(right.removeFromTop(24));
             editor.setBounds(left);
             preview.setBounds(right);
         }
 
+        void noteSourceChanged() {
+            lastText_ = editor.getText();
+            lineStarts_ = {0};
+            words_ = 0;
+            bool inWord = false;
+            int index = 0;
+            for (auto c : lastText_) {
+                if (c == '\n') lineStarts_.push_back(index + 1);
+                const bool word = !juce::CharacterFunctions::isWhitespace(c);
+                if (word && !inWord) ++words_;
+                inWord = word;
+                ++index;
+            }
+            updateStatus();
+        }
+
+        void editTableCell(int source, int column) {
+            if (editor.isReadOnly()) return;
+            const auto snapshot = editor.getText();
+            const int end = snapshot.indexOfChar(source, '\n');
+            const auto line = end < 0 ? snapshot.substring(source) : snapshot.substring(source, end);
+            const auto cells = tableCellRanges(line);
+            if (column < 0 || size_t(column) >= cells.size()) return;
+            const auto cell = cells[size_t(column)];
+            const auto range = juce::Range<int>(source + cell.getStart(), source + cell.getEnd());
+            auto* dialog = new juce::AlertWindow(TRANS("Edit table cell"), {}, juce::MessageBoxIconType::NoIcon, this);
+            dialog->addTextEditor("cell", line.substring(cell.getStart(), cell.getEnd()).trim().replace("\\|", "|"));
+            dialog->addButton(TRANS("Apply"), 1, juce::KeyPress(juce::KeyPress::returnKey));
+            dialog->addButton(TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+            dialog->enterModalState(true, juce::ModalCallbackFunction::create(
+                [safe = SafePointer<Content>(this), dialog, snapshot, range](int result) {
+                    if (!safe || result != 1 || safe->editor.getText() != snapshot) return;
+                    const auto cellValue = dialog->getTextEditorContents("cell").replace("|", "\\|");
+                    safe->editor.replaceMatches({{range, " " + cellValue + " "}});
+                }), true);
+        }
+
     private:
+        enum Command {
+            openFile = 1, saveCurrent, saveCopy, undoEdit, redoEdit, cutEdit, copyEdit, pasteEdit, selectText,
+            findTextCommand, replaceTextCommand, editOnly, splitView, previewOnly, headingOutline, toggleLines,
+            toggleWrap, increaseZoom, decreaseZoom, resetZoom
+        };
+        juce::StringArray getMenuBarNames() override { return {TRANS("File"), TRANS("Edit"), TRANS("View")}; }
+        juce::PopupMenu getMenuForIndex(int index, const juce::String&) override {
+            juce::PopupMenu menu;
+            const bool writable = !editor.isReadOnly();
+            const bool selected = !editor.getHighlightedRegion().isEmpty();
+            if (index == 0) {
+                menu.addItem(openFile, TRANS("Open") + "...", writable);
+                menu.addItem(saveCurrent, TRANS("Save"));
+                menu.addItem(saveCopy, TRANS("Save As..."));
+            } else if (index == 1) {
+                menu.addItem(undoEdit, TRANS("Undo"), writable);
+                menu.addItem(redoEdit, TRANS("Redo"), writable);
+                menu.addSeparator();
+                menu.addItem(cutEdit, TRANS("Cut"), writable && selected);
+                menu.addItem(copyEdit, TRANS("Copy"), selected);
+                menu.addItem(pasteEdit, TRANS("Paste"), writable);
+                menu.addItem(selectText, TRANS("Select all"));
+                menu.addSeparator();
+                menu.addItem(findTextCommand, TRANS("Find"));
+                menu.addItem(replaceTextCommand, TRANS("Replace"), writable);
+            } else {
+                menu.addItem(editOnly, TRANS("Edit"), true, mode_ == 0);
+                menu.addItem(splitView, TRANS("Split"), true, mode_ == 1);
+                menu.addItem(previewOnly, TRANS("Preview"), true, mode_ == 2);
+                menu.addSeparator();
+                menu.addItem(headingOutline, TRANS("Heading outline"));
+                menu.addItem(toggleLines, TRANS("Lines"), true, lines.getToggleState());
+                menu.addItem(toggleWrap, TRANS("Wrap"), true, wrap.getToggleState());
+                menu.addSeparator();
+                menu.addItem(increaseZoom, TRANS("Zoom in"));
+                menu.addItem(decreaseZoom, TRANS("Zoom out"));
+                menu.addItem(resetZoom, TRANS("Reset zoom"));
+            }
+            return menu;
+        }
+        void menuItemSelected(int id, int) override { applyCommand(id); }
+        void applyCommand(int id) {
+            if (id >= undoEdit && id <= selectText && mode_ == 2) setMode(1);
+            switch (id) {
+                case openFile: chooseFile(false); break;
+                case saveCurrent: saveFile(false); break;
+                case saveCopy: saveFile(true); break;
+                case undoEdit: editor.undo(); break;
+                case redoEdit: editor.redo(); break;
+                case cutEdit: editor.cut(); break;
+                case copyEdit: editor.copy(); break;
+                case pasteEdit: editor.paste(); break;
+                case selectText: editor.selectAll(); break;
+                case findTextCommand: showFind(true); break;
+                case replaceTextCommand: showFind(true); replacement.grabKeyboardFocus(); break;
+                case editOnly: setMode(0); break;
+                case splitView: setMode(1); break;
+                case previewOnly: setMode(2); break;
+                case headingOutline: showOutline(); break;
+                case toggleLines: lines.setToggleState(!lines.getToggleState(), juce::dontSendNotification); updateTypography(); break;
+                case toggleWrap: wrap.setToggleState(!wrap.getToggleState(), juce::dontSendNotification); updateTypography(); break;
+                case increaseZoom: larger.onClick(); break;
+                case decreaseZoom: smaller.onClick(); break;
+                case resetZoom: fontSize_ = 15.f; updateTypography(); break;
+                default: break;
+            }
+            if (id >= undoEdit && id <= selectText) editor.grabKeyboardFocus();
+            updateStatus();
+        }
+        void showOutline() {
+            juce::PopupMenu menu;
+            std::vector<int> offsets;
+            for (const auto& block : readBlocks(editor.getText())) {
+                if (block.heading == 0) continue;
+                offsets.push_back(block.source);
+                menu.addItem(int(offsets.size()), juce::String::repeatedString("   ", block.heading - 1) + block.text);
+            }
+            if (offsets.empty()) menu.addItem(1, TRANS("No headings"), false);
+            menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&outline),
+                [safe = SafePointer<Content>(this), offsets = std::move(offsets)](int item) {
+                    if (!safe || item < 1 || size_t(item) > offsets.size()) return;
+                    const auto position = offsets[size_t(item - 1)];
+                    if (safe->mode_ != 2) {
+                        safe->editor.setCaretPosition(position);
+                        safe->editor.scrollEditorToPositionCaret(24, safe->editor.getHeight() / 5);
+                        safe->editor.grabKeyboardFocus();
+                    }
+                    if (safe->mode_ != 0) safe->preview.revealHeading(position);
+                    safe->updateStatus();
+                });
+        }
+        void timerCallback() override { if (isShowing()) updateStatus(); }
+        void updateStatus() {
+            const bool writable = !editor.isReadOnly();
+            undo_.setEnabled(writable);
+            redo_.setEnabled(writable);
+            const auto caret = editor.getCaretPosition();
+            const auto row = std::upper_bound(lineStarts_.begin(), lineStarts_.end(), caret);
+            const auto column = caret - (row == lineStarts_.begin() ? 0 : *std::prev(row)) + 1;
+            const auto stats = TRANS("Ln") + " " + juce::String(row - lineStarts_.begin()) + "  "
+                + TRANS("Col") + " " + juce::String(column) + "   |   "
+                + juce::String(lineStarts_.size()) + " " + TRANS("lines") + "  "
+                + juce::String(lastText_.length()) + " " + TRANS("characters") + "  "
+                + juce::String(words_) + " " + TRANS("words") + "   |   "
+                + juce::String(juce::roundToInt(fontSize_ * 100.f / 15.f)) + "%";
+            statistics.setText(stats, juce::dontSendNotification);
+            auto document = file_ == juce::File{} ? TRANS("Project notes") : file_.getFileName();
+            if (file_ != juce::File{} && lastText_ != savedText_) document += " *";
+            if (!writable) document += "   |   " + TRANS("Read only");
+            documentLabel.setText(document, juce::dontSendNotification);
+        }
         void setMode(int mode) {
             mode_ = mode;
             for (auto* control : std::array<juce::Component*, 2>{&editor, &sourceTitle}) control->setVisible(mode != 2);
             for (auto* control : std::array<juce::Component*, 2>{&preview, &previewTitle}) control->setVisible(mode != 0);
+            divider_.setVisible(mode == 1);
             int index = 0;
             for (auto* button : {&editMode, &splitMode, &previewMode}) button->setToggleState(mode == index++, juce::dontSendNotification);
             resized();
@@ -650,7 +941,12 @@ public:
                 juce::jlimit(0.0, 1.0, (start - bar->getMinimumRangeLimit()) / available), juce::sendNotificationSync);
         }
 
-        void report(const juce::String& text) { notice.setText(text, juce::dontSendNotification); }
+        void report(const juce::String& text) {
+            notice.setText(text, juce::dontSendNotification);
+            notice.setVisible(text.isNotEmpty());
+            resized();
+            updateStatus();
+        }
 
         void chooseFile(bool writing) {
             if (chooser_ || (!writing && editor.isReadOnly())) return;
@@ -700,7 +996,8 @@ public:
             preview.setImageBase(folder);
             if (onImageBase) onImageBase(folder);
             fileTime_ = file_.getLastModificationTime();
-            editor.replaceMatches({{{0, editor.getTotalNumChars()}, editorText(text)}});
+            savedText_ = editorText(text);
+            editor.replaceMatches({{{0, editor.getTotalNumChars()}, savedText_}});
             editor.setCaretPosition(0);
             report(TRANS("Opened") + " " + file_.getFileName());
         }
@@ -713,10 +1010,18 @@ public:
             }
             file_ = file;
             fileTime_ = file_.getLastModificationTime();
+            savedText_ = text;
             report(TRANS("Saved") + " " + file_.getFileName());
         }
 
         float fontSize_ = 15.f;
+        double split_ = .5;
+        juce::MenuBarComponent menu_{this};
+        ViewButton undo_{ViewButton::Icon::undo}, redo_{ViewButton::Icon::redo};
+        NotesDivider divider_;
+        juce::String lastText_, savedText_;
+        std::vector<int> lineStarts_{0};
+        int words_ = 0;
         int mode_ = 1;
         bool syncing_ = false;
         juce::ScrollBar* sourceScroll_ = nullptr;
@@ -799,6 +1104,7 @@ void ProjectNotesPane::updateViews() {
     auto& content = window_->content;
     const auto source = editorText(markdown_);
     if (content.editor.getText() != source) content.editor.setText(source, false);
+    content.noteSourceChanged();
     content.preview.display(markdown_, editable_);
     content.refreshFind();
 }
@@ -839,8 +1145,12 @@ void ProjectNotesPane::openEditor() {
             if (!window_) return;
             const auto source = window_->content.editor.getText();
             if (source != editorText(markdown_)) setMarkdown(source);
+            else window_->content.noteSourceChanged();
         };
         content.preview.onToggle = [this](int marker, bool checked) { toggleTask(marker, checked); };
+        content.preview.onEditTableCell = [this](int marker, int column) {
+            if (window_) window_->content.editTableCell(editorText(markdown_.substring(0, marker)).length(), column);
+        };
         updateViews();
         window_->setAssociatedComponent(this);
         window_->addToDesktop();

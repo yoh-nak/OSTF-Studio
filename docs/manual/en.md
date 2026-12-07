@@ -302,7 +302,9 @@ Open the mixer button on the top row of a track and use **IN** to select the rec
 
 ![Compact Project Notes preview with checkable tasks](../images/project-notes.png)
 
-In the expanded window, use **Open** to read a Markdown or plain-text file into the current project's notes. **Save** writes to that file, and **Save As** creates a separate `.md` or `.txt` file in UTF-8. Use **Edit**, **Split** or **Preview** to change the layout. The preview supports checklists, headings, tables, links, and images stored alongside the opened file. Use **Find** to search and replace text, including with a regular expression. The **Lines**, **Wrap** and **A−/A+** controls adjust the editor display.
+In the expanded window, use **Open** to read a Markdown or plain-text file into the current project's notes. **Save** writes to that file, and **Save As** creates a separate `.md` or `.txt` file in UTF-8. Use **Edit**, **Split** or **Preview** to change the layout. The preview supports checklists, headings, tables, links, and images stored alongside the opened file. Use **Find** to search and replace text, including with a regular expression. The **Lines**, **Wrap** and zoom icons adjust the editor display.
+
+The **File**, **Edit** and **View** menus provide file commands, clipboard and undo operations, and display settings. The icon toolbar opens and saves files, searches, jumps to a heading, and adjusts zoom. Drag the split divider to change the pane widths or double-click it to centre the split. Double-click a table cell in the expanded preview to edit its Markdown. The bottom status bar shows the active file, an asterisk for changes to that file, the cursor position, text counts, and zoom.
 
 ![Expanded Markdown editor and live preview](../images/project-notes-editor.png)
 
@@ -545,6 +547,8 @@ Open **Score** and click **Piano Roll** in the top toolbar. Picking a part in th
 1. Stop playback. Right-click a track header in Arrangement or Mixer and choose **Freeze track**.
 2. When rendering finishes, the Arrangement track name starts with **[Frozen]**. Choose **Unfreeze track** from the same menu to resume processing the original instrument and inserts.
 3. In the Arrangement header, use the snowflake on an individual track to freeze or unfreeze it. The main toolbar has separate **Freeze all tracks** and **Unfreeze all tracks** icons. Both commands are also available in the **Track** menu.
+
+The toolbar reports preparation, completion, and why a command is unavailable. If Studio reports that the cache limit has been reached, freeze a smaller selection or unfreeze tracks to free capacity.
 
 During normal Arrangement playback, Studio reuses temporary audio from the instrument and track inserts. Volume, pan, mute, solo, sends and output routing remain adjustable. Tracks sharing an instrument freeze together. Batch freeze skips external MIDI, tracks involved in sidechaining, and MIDI tracks without a playable instrument.
 

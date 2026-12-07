@@ -2351,7 +2351,14 @@ int checkLiveSession(const juce::File& fixture) {
         const auto regions = main.project_->audio;
         auto& freeze = main.trackControls_[track]->freeze;
         if (!main.canFreeze(track) || !freeze.isEnabled()
-            || !main.freezeAllButton_.isEnabled() || main.unfreezeAllButton_.isEnabled()) return 58;
+            || !main.freezeAllButton_.isEnabled() || !main.unfreezeAllButton_.isEnabled()) return 58;
+        main.transportActive_ = true;
+        main.freezeAllButton_.onClick();
+        main.transportActive_ = false;
+        if (main.rendering_ || main.statusLabel_.getText() !=
+            TRANS("Stop playback, recording or the Live session before changing track freeze.")) return 58;
+        main.unfreezeAllButton_.onClick();
+        if (main.statusLabel_.getText() != TRANS("There are no frozen tracks.")) return 58;
         freeze.onClick();
         if (!waitForFreeze() || !main.trackFrozen(track) || main.frozenTracks_.size() != 1
             || !freeze.getToggleState() || !main.unfreezeAllButton_.isEnabled()) return 59;
@@ -2362,8 +2369,11 @@ int checkLiveSession(const juce::File& fixture) {
         if (main.trackFrozen(track) || freeze.getToggleState()) return 62;
 
         main.freezeAllButton_.onClick();
+        if (!main.rendering_ || !main.statusLabel_.getText().startsWith(TRANS("Preparing track freeze"))) return 63;
         if (!waitForFreeze() || !main.trackFrozen(track)) return 63;
         if (!capture("OSTF_TRACK_FREEZE_PNG")) return 64;
+        main.freezeAllButton_.onClick();
+        if (main.statusLabel_.getText() != TRANS("There are no additional tracks to freeze.")) return 64;
         main.unfreezeAllButton_.onClick();
         if (!main.frozenTracks_.empty()) return 65;
 
@@ -2765,6 +2775,10 @@ private:
                     ? dynamic_cast<juce::TextEditor*>(expandedContent_->findChildWithID(editorId)) : nullptr;
                 if (!source || source->isReadOnly() || source->getText() != checked_) return 5;
                 auto* preview = expandedContent_->findChildWithID("project-notes-expanded-preview");
+                const auto* stats = dynamic_cast<juce::Label*>(expandedContent_->findChildWithID("project-notes-statistics"));
+                if (!stats || !stats->getText().contains(juce::String(source->getText().length()) + " " + TRANS("characters"))
+                    || !expandedContent_->findChildWithID("project-notes-menu")
+                    || !expandedContent_->findChildWithID("project-notes-outline")) return 18;
                 auto* task = preview ? firstTask(*preview) : nullptr;
                 if (!task || !task->getToggleState() || !capture(expanded_, *expandedContent_)) return 6;
                 click(*task);
@@ -2826,6 +2840,11 @@ private:
 > Let the piano carry the pickup.
 - Keep the **bass** open in bar 12.
 - Try `Dm9` at the turnaround.
+
+| Track | Next edit |
+| --- | --- |
+| Lead \| Double | Balance the chorus |
+| Drums | Print the edit |
 
 ```
 - [ ] Example task in a code block

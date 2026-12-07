@@ -6,6 +6,26 @@ using Tick = juce::int64;
 struct Segment {
   Tick tick, endTick, endFrame;
 };
+void freezeMessage(juce::Component& parent, juce::Component& anchor, juce::Label& status,
+                   const juce::String& text, int duration = 4600) {
+  status.setText(text, juce::dontSendNotification);
+  if (!anchor.isShowing()) return;
+  const auto bubbleId = "track-freeze-feedback";
+  delete parent.findChildWithID(bubbleId);
+  auto* bubble = new juce::BubbleMessageComponent;
+  bubble->setComponentID(bubbleId);
+  bubble->setInterceptsMouseClicks(false, false);
+  parent.addChildComponent(bubble);
+  juce::AttributedString message;
+  message.append(text, juce::FontOptions(14.f), juce::Colour(0xffe1eeee));
+  bubble->showAt(&anchor, message, duration, true, true);
+}
+
+juce::String freezeBusyMessage(bool rendering, bool playing) {
+  if (rendering) return TRANS("Wait for the current audio render to finish.");
+  if (playing) return TRANS("Stop playback, recording or the Live session before changing track freeze.");
+  return TRANS("Wait for the project and its plug-ins to finish loading.");
+}
 class RenderJob final : public juce::ThreadWithProgressWindow {
 public:
   explicit RenderJob(juce::Component *parent)
@@ -177,8 +197,12 @@ void MainComponent::refreshFreezeButtons() {
     button.setTitle(label);
     button.setTooltip(label);
   }
-  freezeAllButton_.setEnabled(anyFreezable);
-  unfreezeAllButton_.setEnabled(ready && !frozenTracks_.empty());
+  freezeAllButton_.setEnabled(project_ != nullptr);
+  unfreezeAllButton_.setEnabled(project_ != nullptr);
+  freezeAllButton_.setTooltip(anyFreezable ? TRANS("Freeze all tracks")
+      : ready ? TRANS("Freeze all tracks (no eligible tracks)") : TRANS("Freeze all tracks"));
+  unfreezeAllButton_.setTooltip(ready && frozenTracks_.empty() ? TRANS("Unfreeze all tracks (no frozen tracks)")
+      : TRANS("Unfreeze all tracks"));
 }
 
 void MainComponent::invalidateFrozenTracks() {
@@ -201,22 +225,36 @@ void MainComponent::verifyFrozenSources() {
 }
 
 void MainComponent::unfreezeTracks(std::optional<size_t> track) {
-  if (!canChangeFreeze()) return;
+  if (!canChangeFreeze()) {
+    if (!track) freezeMessage(*this, unfreezeAllButton_, statusLabel_,
+        freezeBusyMessage(rendering_, transportActive_ || recordTrack_.has_value() || !cellPlayers_.empty()));
+    return;
+  }
   if (track) {
     if (!trackFrozen(*track)) return;
     if (frozenTracks_.size() == 1) invalidateFrozenTracks();
     else frozenTracks_.erase(freezeOwner(*track));
   } else {
-    if (frozenTracks_.empty()) return;
+    if (frozenTracks_.empty()) {
+      freezeMessage(*this, unfreezeAllButton_, statusLabel_, TRANS("There are no frozen tracks."));
+      return;
+    }
+    const auto count = static_cast<int>(frozenTracks_.size());
     invalidateFrozenTracks();
+    freezeMessage(*this, unfreezeAllButton_, statusLabel_,
+                  TRANS("All tracks unfrozen") + "  (" + juce::String(count) + ")", 2600);
   }
   refreshFreezeButtons();
-  statusLabel_.setText(track ? TRANS("Track unfrozen") : TRANS("All tracks unfrozen"), juce::dontSendNotification);
+  if (track) statusLabel_.setText(TRANS("Track unfrozen"), juce::dontSendNotification);
   repaint();
 }
 
 void MainComponent::freezeTracks(std::optional<size_t> track) {
-  if (!canChangeFreeze()) return;
+  if (!canChangeFreeze()) {
+    if (!track) freezeMessage(*this, freezeAllButton_, statusLabel_,
+        freezeBusyMessage(rendering_, transportActive_ || recordTrack_.has_value() || !cellPlayers_.empty()));
+    return;
+  }
   verifyFrozenSources();
   std::set<size_t> owners;
   if (track) {
@@ -225,12 +263,38 @@ void MainComponent::freezeTracks(std::optional<size_t> track) {
     for (size_t i = 0; i < trackControls_.size(); ++i)
       if (canFreeze(i)) owners.insert(freezeOwner(i));
   }
-  if (owners.empty()) return;
+  if (owners.empty()) {
+    if (!track) freezeMessage(*this, freezeAllButton_, statusLabel_,
+        frozenTracks_.empty()
+          ? TRANS("No tracks can be frozen. Freeze requires audio clips or a loaded local instrument.")
+          : TRANS("There are no additional tracks to freeze."));
+    return;
+  }
   ae::Settings settings;
   if (deviceSettings_)
     if (auto* device = deviceSettings_->devices().getCurrentAudioDevice())
       settings.rate = juce::roundToInt(device->getCurrentSampleRate());
-  renderAudio({}, settings, 0, {}, std::move(owners), {}, true);
+  if (track) {
+    renderAudio({}, settings, 0, {}, std::move(owners), {}, true);
+    return;
+  }
+  const auto count = static_cast<int>(owners.size());
+  rendering_ = true;
+  freezeMessage(*this, freezeAllButton_, statusLabel_,
+                TRANS("Preparing track freeze") + "  (" + juce::String(count) + ")", 1600);
+  // Let the toolbar feedback paint before plug-in clones run on the message thread.
+  juce::Timer::callAfterDelay(60, [safe = juce::Component::SafePointer<MainComponent>(this),
+      generation = projectGeneration_, revision = freezeRevision_, settings, owners = std::move(owners)]() mutable {
+    if (!safe) return;
+    safe->rendering_ = false;
+    if (generation != safe->projectGeneration_ || revision != safe->freezeRevision_ || !safe->canChangeFreeze()) {
+      safe->refreshFreezeButtons();
+      freezeMessage(*safe, safe->freezeAllButton_, safe->statusLabel_,
+                   TRANS("The session changed. Start the audio render again."));
+      return;
+    }
+    safe->renderAudio({}, settings, 0, {}, std::move(owners), {}, true);
+  });
 }
 
 void MainComponent::chooseAudioExport() {
@@ -336,8 +400,9 @@ void MainComponent::renderAudio(std::optional<size_t> track,
   job->settings = settings;
   job->file = target;
   juce::String error;
-  auto report = [this](juce::String message) {
-    statusLabel_.setText(message, juce::dontSendNotification);
+  auto report = [this, freeze](juce::String message) {
+    if (freeze) freezeMessage(*this, freezeAllButton_, statusLabel_, message);
+    else statusLabel_.setText(message, juce::dontSendNotification);
   };
   struct PendingClone {
     juce::PluginDescription description;
@@ -560,13 +625,18 @@ void MainComponent::renderAudio(std::optional<size_t> track,
           safe->renderJob_.reset();
       });
       if (done.result.failed()) {
-        safe->statusLabel_.setText(juce::translate(done.result.getErrorMessage()),
-                                   juce::dontSendNotification);
+        const auto message = juce::translate(done.result.getErrorMessage());
+        if (freeze) freezeMessage(*safe, safe->freezeAllButton_, safe->statusLabel_, message);
+        else safe->statusLabel_.setText(message, juce::dontSendNotification);
         return;
       }
       if (freeze) {
         if (generation != safe->projectGeneration_ || revision != safe->freezeRevision_ ||
-            score != safe->project_->sourceScore || regions != safe->project_->audio) return;
+            score != safe->project_->sourceScore || regions != safe->project_->audio) {
+          freezeMessage(*safe, safe->freezeAllButton_, safe->statusLabel_,
+                       TRANS("The session changed. Start the audio render again."));
+          return;
+        }
         for (auto& [index, cache] : done.frozen) {
           safe->hideFrozenEditors(index);
           safe->frozenTracks_.emplace(index, std::move(cache));
@@ -574,8 +644,8 @@ void MainComponent::renderAudio(std::optional<size_t> track,
         safe->frozenScore_ = score;
         safe->frozenRegions_ = regions;
         safe->refreshFreezeButtons();
-        safe->statusLabel_.setText(TRANS("Frozen instrument or audio strips") + ": " +
-                                  juce::String(int(done.frozen.size())), juce::dontSendNotification);
+        freezeMessage(*safe, safe->freezeAllButton_, safe->statusLabel_,
+            TRANS("Frozen instrument or audio strips") + "  (" + juce::String(int(done.frozen.size())) + ")", 2600);
         safe->repaint();
       } else if (track) {
         if (generation != safe->projectGeneration_ || !safe->canBounce(*track))
@@ -621,7 +691,9 @@ void MainComponent::renderAudio(std::optional<size_t> track,
         safe->recordTrack_ || (freeze && safe->transportActive_) || !safe->canEditTracks()) {
       safe->rendering_ = false;
       safe->refreshFreezeButtons();
-      safe->statusLabel_.setText(TRANS("The session changed. Start the audio render again."), juce::dontSendNotification);
+      const auto message = TRANS("The session changed. Start the audio render again.");
+      if (freeze) freezeMessage(*safe, safe->freezeAllButton_, safe->statusLabel_, message);
+      else safe->statusLabel_.setText(message, juce::dontSendNotification);
       return;
     }
     if (index == pending->size()) {
@@ -633,13 +705,15 @@ void MainComponent::renderAudio(std::optional<size_t> track,
     auto holder = std::make_shared<std::unique_ptr<RenderJob>>(std::move(render));
     const auto& request = (*pending)[index];
     safe->pluginFormats_.createPluginInstanceAsync(request.description, (*holder)->settings.rate, ae::blockSize,
-        [safe, pending, next, holder, index, activate](auto instance, const juce::String& reason) mutable {
+        [safe, pending, next, holder, index, activate, freeze](auto instance, const juce::String& reason) mutable {
           if (!safe) return;
           auto& request = (*pending)[index];
           if (!instance) {
             safe->rendering_ = false;
             safe->refreshFreezeButtons();
-            safe->statusLabel_.setText(request.description.name + "  " + reason, juce::dontSendNotification);
+            const auto message = request.description.name + "  " + reason;
+            if (freeze) freezeMessage(*safe, safe->freezeAllButton_, safe->statusLabel_, message);
+            else safe->statusLabel_.setText(message, juce::dontSendNotification);
             return;
           }
           activate(*instance, request.state);

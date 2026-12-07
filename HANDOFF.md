@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Project Notes chrome and batch freeze feedback
+
+Continued on `codex/visual-mic-prototype` from `2bf8eb1`. The expanded notes window has File, Edit and View menus, an icon toolbar, a draggable split, a heading outline and a status bar. Double-clicking a table cell in the expanded preview changes the corresponding Markdown cell in one Undo step. Escaped pipes remain inside their cell. The supplied M4L reference also contains an outline, text statistics and editable tables. Studio's preview still uses its native Markdown renderer with local image support.
+
+Both batch freeze icons report a reason when the action cannot run, including during transport and when there are no frozen tracks. Batch freeze posts a preparation notice before cloning the requested plug-ins and reports completion or render failure near the toolbar. The renderer continues to enforce its existing 256 MiB session cache budget, and structural edits can invalidate the cache.
+
+Reviewed the official Developer Guide and Portable DSP examples, then verified the GitHub SDK develop revision `9b9f9819efe57e1abc67502d82a66a8a3764581e`. The new standalone CLI batches long PCM WAV comparisons and detects input file changes across batches. It works on explicitly selected WAVs. The Studio freeze path requires a clone of the live plug-in graph and an in-memory track cache. The Markdown is still stored in the existing OSTFP Production notes string. No additional SDK migration applies to these paths; the released Studio pin remains `706fd8395183b200f1551cae15e13e27e636ff02`.
+
+Rebuild Windows Release `OSTFStudio` in `build-tools/sdk-native`. Run `OSTF Studio.exe --project-notes-smoke <compact-png> <expanded-png>`, CTest `ostf_studio_pitch_demo` and `ostf_sdk_pin`, and `python tests/illustrated_guides.py`.
+
+Windows x64 Release built and passed Project Notes smoke, including menu, outline and initial text statistics, search, file encodings and the OSTFP round trip. The updated screenshot shows the escaped-pipe table and the status bar. The pitch demo passed individual and batch freeze/thaw, the playback guard, no frozen tracks, and no additional eligible tracks. The pin and illustrated guide checks passed. The verification executable is `build-tools/notes-toolbar-preview/OSTF Studio.exe`. The table edit dialog, macOS, hosted VST3 and installer packaging were not exercised by the regressions.
+
 ## Project Notes files and Arrangement freeze buttons
 
 Worktree `build-tools/sdk-musical-context`, branch `codex/visual-mic-prototype`, starting from `b61d937`. Project Notes uses one editable source for its compact preview and expanded window. The expanded window opens Markdown and text files and saves UTF-8 copies, while the project continues to store its own notes through the existing OSTFP Production field. The expanded views offer Edit, Split and Preview, linked scrolling in Split, search and replace, multiple editable selections, line numbering, wrapping and zoom. The native preview handles tables, checklists, headings with folding, and local images relative to an opened note file. Arbitrary HTML and remote embedded images are outside the native renderer. The supplied Max for Live editor was used to review the feature set.
