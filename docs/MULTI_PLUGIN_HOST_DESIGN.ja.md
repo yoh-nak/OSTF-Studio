@@ -90,8 +90,18 @@ Windows x64 Release built and passed SDK pin, pitch/freeze demo, GM plug-in and 
 
 開発版の一括スキャンは VST3 と CLAP を対象にし、macOS では登録済み AU を加えます。個別スキャンは選択した形式へ処理を振り分けます。CLAP は標準のインストール先と `CLAP_PATH` を検索し、別プロセスでファクトリーの記述子を読みます。CLAP の行は検索・表示用で、トラックへのドロップと再生はアダプターの実装後に有効になります。過去の VST3 スキャンキャッシュとプロジェクトの識別子は維持します。
 
-OSTF Tools の一覧は互換 VST3 ツールを音源や FX と分けて表示します。開発ビルドで Studio 本体だけをビルドした場合、ツール一覧にはビルド済み・インストール済みのツールだけが表示されます。同梱ツール13本には Scale Editor と、Chord Trigger、Arpeggiator、Guitar Voicer、Legato、Motif Expander、Note Split、Practice Drummer、Quantize、Rhythm Generator、Transpose、Velocity Range、Velocity Shaper が含まれます。
+OSTF Tools の一覧には、Studio が直接登録する12本と、検出された互換 VST3 ツールが表示されます。Scale Editor は引き続き互換 VST3 です。一括スキャンの完了後に一覧を再構築します。内蔵12本は起動時にも登録されるため、スキャン操作は不要です。
 
 開発環境で一覧を確認する場合は `python tools/build.py --target OSTFStudioWithTools` で本体とツールをまとめてビルドします。ビルドした Studio を `--bundled-tools-browser-smoke` 付きで起動すると、13本が OSTF Tools の一覧に1件ずつ現れることを検査します。
 
 上流 `53acbc148c00605aa545dcb569d0072869670349` を確認しました。Editing Profile は楽譜編集の共通契約、Parameter Catalog は読み込んだ音源・FX に対する権限付きの実行時契約です。SDK の比較例ではネイティブ ID、プロジェクトとインスタンスのスコープ、値域、変更後の読み戻し、Undo を同じ操作経路で検査しています。今回のスキャナーは CLAP のファクトリーを調べる段階で、Catalog が対象とするライブインスタンスや編集セッションは提供しません。既存の VST3 ツールを読み込む互換経路は引き続き利用できます。Studio の固定 SDK 0.5.0 および OSTF/OSTFP の保存契約はそのままです。
+
+## 外部 OSTF Tools の発見とインストール先
+
+確認した上流 `eb5fe20cd39c6d764fc43a4b0944de47840b2e5c` では、Editing Profile が、ホストとツールの接続後に行う操作の合意、編集案の交換、検証、確定と Undo を定めています。配布形式と発見手順は接続方式ごとの扱いです。Parameter Catalog の参考実装にある `list-instances` は、接続先のホストが許可した稼働中のインスタンスを列挙する操作です。ディスクにインストールされた外部 OSTF Tools は列挙しません。現在の Studio にも、VST3 を使わない外部ツールの検出・接続機能はありません。
+
+サードパーティーの DAW とツールが相互に発見できるようにするには、両者が実装できる任意の発見プロファイルが必要です。候補となる設計では、**プラグインをスキャン**する操作から音声プラグインのスキャナーと OSTF Tools の検出処理を別々に呼び出し、同じブラウザーに結果を表示します。ツール検出は、実行前に読める記述子から ID、バージョン、対応する操作・対象・必要なホスト機能、対応環境、接続方式を取得します。接続時に SDK の共通契約で、実際に使える機能を再確認します。公開する際は、別々に実装した DAW とツールで検出から提案の確定・Undo までを検証します。
+
+OS ごとの推奨インストール先があれば、ユーザーが各 DAW に同じフォルダを設定する手間を減らせます。共通化する場合は、ディレクトリと追加検索先の扱いを発見プロファイルで定め、ユーザーによる変更も認めます。Windows のユーザー別アプリデータや macOS のユーザー別 Application Support は候補です。OSTF スコアや OSTFP に保存する必要がある場合は、環境をまたいで解決できるツール ID と互換条件を使い、インストール先の絶対パスはホストのローカル設定に置く設計が適しています。
+
+[OSTF Tools Editing Profile](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/eb5fe20cd39c6d764fc43a4b0944de47840b2e5c/spec/6.0/OSTF_TOOLS_EDITING_PROFILE.md) · [Parameter Catalog](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/eb5fe20cd39c6d764fc43a4b0944de47840b2e5c/spec/6.0/OSTF_TOOLS_PARAMETER_CATALOG.md)

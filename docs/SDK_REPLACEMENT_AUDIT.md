@@ -58,3 +58,7 @@ File → Open → Project exchange → Recover uses the already validated reques
 Compared the separate upstream develop revisions d5562c4a and 3c60d6c4. The SDK changes between them are CLAP examples and Portable DSP documentation, with no newly applicable replacement for the seven deferred groups.
 
 Windows x64 Release built both OSTFStudio and ostf_studio_ostfp_tests. The SDK pin and native exchange regressions passed. There were no further equivalent replacements in the rechecked paths. macOS and manual dialog operation were not exercised.
+
+## Follow-up at Studio 21ddae6
+
+Reviewed SDK develop `eb5fe20cd39c6d764fc43a4b0944de47840b2e5c`, its Editing Profile, Parameter Catalog, developer guide and examples, then compared the changes since `e09e096a`. The new standalone C++ filter/limiter chain composes existing Portable DSP calls. The Python MCP examples compare rendered PCM files in bounded windows and can report whole-file sample peaks and RMS. Studio's live meters consume audio blocks continuously and its export path renders the existing track and plug-in graph. Neither existing path has the file inputs and output contract of those examples. The discovery profiles also provide no installed-tool scanner to substitute into Studio. The reviewed paths have zero additional equivalent replacements and the seven earlier deferred groups remain. The released SDK pin is unchanged.
