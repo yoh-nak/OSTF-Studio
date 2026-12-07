@@ -55,10 +55,8 @@ public:
     }
     juce::String masterDestination() const { return masterDestination_.isEmpty() ? TRANS("Out 1-2") : masterDestination_; }
     std::function<void(bool, juce::Component*)> chooseHardwareOutput;
-    void setInputState(size_t track, const juce::String& label, bool enabled, bool captureAvailable);
-    void setCaptureAvailable(size_t i, bool enabled) {
-        if (i < strips_.size()) strips_[i]->capture.setEnabled(enabled);
-    }
+    void setInputState(size_t track, const juce::String& label, bool enabled);
+    void setCaptureAvailable(std::optional<size_t> track, bool enabled);
     void setHardwareOutputLabels(juce::String master, juce::String cue, bool cueActive);
     bool showingAnalysis() const;
     void setSpectrum(const std::array<float,31>& bands);
@@ -123,7 +121,7 @@ private:
         ViewButton cue {ViewButton::Icon::headphones};
         std::unique_ptr<juce::TextButton> listenOnMain;
         juce::Slider inputGain;
-        juce::TextButton input, capture{TRANS("Capture MIDI")}, hardware;
+        juce::TextButton input, hardware;
         bool highlighted = false;
         void paintOverChildren(juce::Graphics& g) override {
             if (highlighted) { g.setColour(juce::Colour(0xff84d7ca)); g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(1.f), 4.f, 2.f); }
@@ -168,6 +166,8 @@ private:
     juce::TextButton addBusButton_ {TRANS("+ Bus")};
     juce::TextButton addReturnButton_ {TRANS("+ Return")};
     juce::TextButton trackVisibility_ {TRANS("Track strips")};
+    juce::TextButton capture_{TRANS("Capture MIDI")};
+    std::optional<size_t> captureTrack_;
     juce::StringArray trackIds_;
     std::set<juce::String> hiddenTrackIds_;
     juce::TextButton outputVisibility_ {TRANS("Output strips")};

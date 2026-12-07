@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Mixer capture and project starter drafts
+
+Continued from `740a513`. Cue places the output selector immediately below its meters. The mixer has one Capture MIDI action in its toolbar for the currently armed MIDI input. The track input menu still enters the same take-aware capture handler. Source strips use a full-width VEL indicator. The plug-in browser no longer provides hover tooltips on device rows or its type buttons.
+
+The opened Generator offers three online-independent starter drafts and a separate custom brief. An example passes through the existing offline module and the validated Core 5.2 proposal flow. Project fields and chord controls appear after generation, and selecting a starter does not apply its score to the current project. The Japanese labels use the Studio translation resource.
+
+Reviewed SDK release 0.12.0 at `3c4a1cd9a973aa1b2eecec45c55f1f2418516e14` and develop `ba9164c50084e672523142505aa80382bf850335` using the developer guide, scope, Core music generation implementation and examples. The latest Portable DSP changes compare CLAP and C ABI reference output. The documented harmony generator requires a supplied Core 6.0 score. The Studio mixer action consumes a host-local retrospective MIDI input buffer and existing take-aware writer. No equivalent public SDK API covers these inputs and the editable Core 5.2 output. The pinned runtime SDK remains `706fd8395183b200f1551cae15e13e27e636ff02`.
+
+Windows x64 Release built using the existing `sdk-native` MSBuild tree and `OSTFStudioGeneratorPreview` target. The portable executable is `build-tools/mixer-capture-starters-preview/OSTF Studio.exe` in the repository's main checkout. `--project-generator-smoke` exercised all three starter buttons and validated tempo, bar count and meter, then changed a chord and inspected the resulting backing notes. The same smoke writes the before/after Generator screenshots when `OSTF_GENERATOR_START_PNG` and `OSTF_GENERATOR_PNG` are set. The pitch-demo regression checked Cue's selector position and captured a routed MIDI performance from the single mixer button. SDK pin, project generator, pitch demo, live session and Scale Editor resize CTests passed. The broader Track View regression reproduced the known check 239 failure from the prior build. The illustrated guide check passed with 63 entries per language and 66 checked guides.
+
+A live AI provider, Windows installer and macOS runtime were not tested. The next unrelated regression investigation remains the narrow chord-review layout at Track View check 239.
+
 ## New Project Generator draft editor and catalogue ordering
 
 Continued from `4f71c67`. The optional project module and project-open protection remain in use. The editor now separates the brief, structured project controls and the chord grid. Generated settings can be revised before opening. Per-bar chord edits regenerate both the score harmony and the backing notes. Grid coloring identifies the section and the preview scrolls for long drafts. Assigned OSTF Tools and FX show a small teal or blue indicator while retaining their count. The four published catalogue languages start with OSTF Tools and list New Project Generator first, with the instrument and tool detail pages remaining separate.

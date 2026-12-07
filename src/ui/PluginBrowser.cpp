@@ -106,8 +106,8 @@ private:
 
 class Item final : public juce::TreeViewItem {
 public:
-    Item(juce::String label, juce::String id = {}, Kind category = Kind::all, bool loadable = true, bool native = false, juce::String information = {})
-        : label_(std::move(label)), id_(std::move(id)), category_(category), loadable_(loadable), native_(native), information_(std::move(information)) {}
+    Item(juce::String label, juce::String id = {}, Kind category = Kind::all, bool loadable = true, bool native = false)
+        : label_(std::move(label)), id_(std::move(id)), category_(category), loadable_(loadable), native_(native) {}
     bool mightContainSubItems() override { return id_.isEmpty(); }
     std::function<void()> openMenu, activate;
     void itemDoubleClicked(const juce::MouseEvent& event) override {
@@ -119,13 +119,6 @@ public:
         else juce::TreeViewItem::itemClicked(e);
     }
     juce::String getUniqueName() const override { return id_.isEmpty() ? label_ : id_; }
-    juce::String getTooltip() override {
-        if (id_.isEmpty()) return label_;
-        const auto description = label_ + " · " + kindLabel(category_);
-        if (information_.isNotEmpty()) return description + "\n" + information_;
-        if (!loadable_) return description + "\n" + TRANS("CLAP playback is unavailable in this build.");
-        return openMenu ? description + "\n" + TRANS("Right-click for OSTF SDK proposals.") : description;
-    }
     juce::var getDragSourceDescription() override {
         return id_.isEmpty() || !loadable_ ? juce::var{} : juce::var((native_ ? "ostf-tool:" : "ostf-vst3:") + id_);
     }
@@ -172,7 +165,6 @@ private:
     juce::String label_, id_;
     Kind category_;
     bool loadable_, native_;
-    juce::String information_;
 };
 }
 
@@ -205,7 +197,6 @@ PluginBrowser::PluginBrowser() : browserStyle_(std::make_unique<BrowserStyle>())
         auto& button=typeButtons_[i];
         const auto label=kindLabel(static_cast<Kind>(i));
         button.setTitle(label);
-        button.setTooltip(label);
         button.setComponentID(ids[i]);
         button.setClickingTogglesState(true);
         button.setRadioGroupId(3272);
@@ -993,8 +984,7 @@ void PluginBrowser::refreshTree() {
             const auto label = native ? plugin.name : category == Kind::tool ? plugin.name + " [" + TRANS("Legacy VST3") + "]"
                                                        : plugin.name + " [" + format + "]";
             const bool projectTool = ostfstudio::projectgenerator::isProjectGenerator(plugin);
-            auto item = std::make_unique<Item>(label, plugin.createIdentifierString(), category, format != "CLAP", native,
-                projectTool ? TRANS("Drop this tool onto the arrangement or Global Tools.") : juce::String{});
+            auto item = std::make_unique<Item>(label, plugin.createIdentifierString(), category, format != "CLAP", native);
             if (projectTool)
                 item->activate = item->openMenu = [this, plugin] { if (onProjectTool) onProjectTool(plugin); };
             else if (category == Kind::tool && (!native || plugin.fileOrIdentifier == "scale-editor" || plugin.fileOrIdentifier == "note-split" || plugin.fileOrIdentifier.startsWith("velocity-")))
@@ -1017,8 +1007,7 @@ void PluginBrowser::refreshTree() {
                 const auto search = name + " " + tool->id;
                 if (std::any_of(words.begin(), words.end(), [&](const auto& word) { return !search.containsIgnoreCase(word); })) continue;
                 const auto status = tool->matchingEntry ? TRANS("Discovered package") : TRANS("No matching entry point");
-                installed->addSubItem(new Item(name + " [" + status + "]", path, Kind::tool, false, false,
-                    tool->id + "\n" + path + "\n" + TRANS("External tool execution is unavailable in this build.")));
+                installed->addSubItem(new Item(name + " [" + status + "]", path, Kind::tool, false, false));
                 ++manifestCount;
             }
         if (manifestCount > 0) next->addSubItem(installed.release());

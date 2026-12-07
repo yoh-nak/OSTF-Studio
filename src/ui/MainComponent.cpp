@@ -2884,7 +2884,7 @@ void MainComponent::rememberMidiInput(const juce::String& portId, const juce::Mi
 void MainComponent::showPadInput() {
     bool haveNotes;
     { const juce::SpinLock::ScopedLockType lock(surfaceLock_); haveNotes = midiPerformance_.hasNotes(); }
-    if (captureMonitor_) mixer_.setCaptureAvailable(*captureMonitor_,!recordTrack_ && haveNotes);
+    mixer_.setCaptureAvailable(captureMonitor_, !recordTrack_ && haveNotes);
     if (!padListening_) return;
     std::array<ostfstudio::SurfaceAction, 128> events;
     size_t count;
@@ -5348,7 +5348,7 @@ void MainComponent::refreshMidiRoutes() {
             mixer_.displayInputGain(i,in.gainDb);
         }
         const bool armed = isArmed(id);
-        mixer_.setInputState(i,routeLabel,!recordTrack_,armed && route.enabled);
+        mixer_.setInputState(i,routeLabel,!recordTrack_);
         mixer_.setRecordState(i, armed, !recordTrack_);
         strip.arm.setToggleState(armed, juce::dontSendNotification);
         strip.arm.setTooltip(armed ? TRANS("Record armed. Press Record to start.") : TRANS("Arm this track for recording"));
@@ -5373,7 +5373,7 @@ void MainComponent::refreshMidiRoutes() {
         }
         capturePitchMap_[key]=pitch;
     }
-    if (target) mixer_.setCaptureAvailable(*target,!recordTrack_ && midiPerformance_.hasNotes());
+    mixer_.setCaptureAvailable(target, !recordTrack_ && midiPerformance_.hasNotes());
 }
 
 void MainComponent::captureArmedMidi(size_t i) {

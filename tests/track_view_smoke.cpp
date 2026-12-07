@@ -589,6 +589,12 @@ private:
             studio.mixerButton_.onClick();
             studio.setRecordArm(lead,true);
             if (!studio.mixer_.isVisible()) return 45;
+            auto* capture = dynamic_cast<juce::TextButton*>(studio.mixer_.findChildWithID("mixer-capture-midi"));
+            auto* cueOutput = findControl<juce::TextButton>(studio.mixer_, "Cue hardware output");
+            auto* busEffects = findControl<juce::TextButton>(studio.mixer_, MixerPanel::busName(0) + " effects");
+            if (!capture || !capture->isVisible() || capture->isEnabled() || capture->getWidth() < 60) return 41;
+            if (!cueOutput || cueOutput->getY() > 104
+                || (busEffects && cueOutput->getY() > busEffects->getY() + 2)) return 46;
             const auto now = juce::Time::getMillisecondCounterHiRes()*.001;
             {
                 const juce::SpinLock::ScopedLockType lock(studio.surfaceLock_);
@@ -600,8 +606,7 @@ private:
                 studio.rememberMidiInput("test-midi",juce::MidiMessage::noteOff(2,69),now-.25);
             }
             studio.showPadInput();
-            auto* capture = findControl<juce::TextButton>(studio,studio.trackControls_[lead]->arm.getTitle().upToLastOccurrenceOf(" record arm",false,false)+" capture MIDI");
-            if (!capture || !capture->isEnabled()) return 41;
+            if (!capture->isEnabled()) return 41;
             const auto count = project.pitchedNotes[lead].size();
             capture->onClick();
             if (capture->isEnabled() || project.pitchedNotes[lead].size()!=count+1) return 42;

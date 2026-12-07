@@ -644,11 +644,17 @@ In **Settings → Plug-ins → Scan folders**, the default OSTF Tools roots are 
 
 For a configured scan, Studio enumerates the user installation root, custom roots in registration order, then system roots. External packages are discoverable. Execution and automatic version selection are pending.
 
+## Capture recently played MIDI
+
+In the development build, arm a MIDI track, play, then use **Capture MIDI** in the mixer toolbar or the track’s input menu. The toolbar button becomes active once the armed MIDI input has notes. With transport stopped, the clip starts at the edit cursor. During playback, the captured notes retain their performed arrangement positions. Each MIDI strip has its own **VEL** input meter.
+
 ## Generate a new project
 
-Select **New Project Generator (OSTF Tool)** in the installer to make the module available. In Studio, open **Plug-ins → OSTF Tools**. Drag **New Project Generator** onto the arrangement or **Global Tools**. Double-clicking it installs the same Global Tools slot and opens the editor. Reopen it from the Global Tools slot. Enter a short musical brief, such as `A quiet 8-bar A minor ballad at 76 BPM in 3/4`. The offline engine recognises tempo, bar count, key, major or minor, and common style cues. It creates a starting progression with chord accompaniment. The connected AI can propose its own progression from the brief. Review the Verse and Chorus ranges above the chord grid. Use **Project settings** to edit the title, tempo, bar count, meter, key and mode. Choose a bar in the chord grid to replace its chord. The backing notes follow the selected chord. Choose **Open generated project** to start editing the score. Save the new song normally as OSTF or OSTFP.
+Select **New Project Generator (OSTF Tool)** in the installer to make the module available. In Studio, open **Plug-ins → OSTF Tools**. Drag **New Project Generator** onto the arrangement or **Global Tools**. Double-clicking it installs the same Global Tools slot and opens the editor. Reopen it from the Global Tools slot. Choose **Quiet ballad**, **Guitar rock** or **Jazz waltz** for a one-click offline draft. To start from your own idea, enter a short musical brief, such as `A quiet 8-bar A minor ballad at 76 BPM in 3/4`. The offline engine recognises tempo, bar count, key, major or minor, and common style cues. It creates a starting progression with chord accompaniment. The connected AI can propose its own progression from the brief. Review the Verse and Chorus ranges above the chord grid. Use **Project settings** to edit the title, tempo, bar count, meter, key and mode. Choose a bar in the chord grid to replace its chord. The backing notes follow the selected chord. Choose **Open generated project** to start editing the score. Save the new song normally as OSTF or OSTFP.
 
 If a bundled GM Sound Module or FM Synth is available, Studio assigns it to the accompaniment track.
+
+![Choose an offline starter or write a custom brief](../images/new-project-generator-start.png)
 
 ![New Project Generator previewing an eight-bar A minor progression](../images/new-project-generator.png)
 

@@ -193,7 +193,7 @@ Drag the Scale Editor window border to resize its workspace. The left pane shows
 
 Choose **OSTF Instrument Rack** as the track sound, then **+ Instrument layer** for each VST3 that should play the incoming notes. Choose **OSTF Effect Rack** in an FX insert to process the incoming sound in parallel. In either rack, select a layer to set its level or add serial effects with **+ Insert effect**. **Open plug-in** edits the selected device. Saving the project stores the layers and nested plug-in settings.
 
-Arm a MIDI track with R, play, and use Capture MIDI on its mixer strip or input menu. Stopped performances start at the edit cursor. During playback notes use the arrangement position. The IN selector is shared by the mixer and track header. Drop an instrument or effect from the browser onto the channel strip. The output selectors on Master and Cue offer physical channels and device settings.
+In the development build, arm a MIDI track with **R**, play, then choose **Capture MIDI** in the mixer toolbar or the armed track’s input menu. The toolbar button becomes available when that track has captured notes. Stopped performances start at the edit cursor. During playback notes use the arrangement position. The IN selector is shared by the mixer and track header. Drop an instrument or effect from the browser onto the channel strip. The output selectors on Master and Cue offer physical channels and device settings.
 
 The transport, project notes and current vocal lyrics use black inset displays. Source track headers group the fader, pan and input controls above a compact row of numbered sends. Each assigned return enables its corresponding send in the header and mixer.
 
@@ -518,4 +518,4 @@ The Track menu offers initial and cursor-position MIDI patches. Select Program C
 
 The development build exports lead and backing vocals to SVP, VSQX and USTX. The 13 bundled OSTF Tools open natively in Studio, and independent tool packages can be discovered through their installation descriptors. [Vocal export](docs/manual/en.md#vocal-project-export) · [OSTF Tools discovery](docs/manual/en.md#installed-ostf-tools)
 
-The optional **New Project Generator** OSTF Tool turns a short brief into an editable song outline and chord accompaniment offline or through Studio’s connected AI. Its chord grid and project settings let you revise the draft before opening it. The mixer’s **Track strips** control filters the visible channels. [New Project Generator](docs/manual/en.md#generate-a-new-project)
+The optional **New Project Generator** OSTF Tool turns a short brief into an editable song outline and chord accompaniment offline or through Studio’s connected AI. A starting example generates an editable draft in one click. Its chord grid and project settings let you revise the draft before opening it. The mixer’s **Track strips** control filters the visible channels. [New Project Generator](docs/manual/en.md#generate-a-new-project)
