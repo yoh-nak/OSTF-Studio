@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/ConsoleLookAndFeel.h"
 #include <array>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -9,6 +10,8 @@ public:
     PluginBrowser();
     ~PluginBrowser() override;
     void resized() override;
+    void setFinish(const ostfstudio::console::Finish&);
+    std::function<void()> onNewProjectGenerator;
     bool hasScanCache() const { return cache_.existsAsFile(); }
     void scan();
     void scanLocation(const juce::String&);
@@ -40,6 +43,7 @@ private:
     bool startScanner();
     void finishScan(const juce::String& message = {});
 
+    std::unique_ptr<juce::LookAndFeel_V4> browserStyle_;
     juce::File cache_, scanStatus_;
     juce::KnownPluginList plugins_;
     juce::Array<juce::PluginDescription> catalog_, discovered_;

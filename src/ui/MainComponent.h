@@ -211,6 +211,8 @@ private:
     ostfstudio::SdkClipDestination sdkClipDestination();
     void inspectOSTF(bool dawprojectOnly = false);
     void newProject();
+    void showProjectGenerator();
+    bool loadGeneratedBackingInstrument();
     void adoptProject(std::unique_ptr<ostfstudio::OstfpPreview>, const juce::String&, bool, const juce::File&,
                       const juce::ValueTree& hostState = {});
     bool openPreview(juce::InputStream& input, const juce::String& filename, bool plainScore = false, const juce::File& sourceFolder = {});

@@ -9,6 +9,7 @@
 #include "ui/MidiVelocityMeter.h"
 #include "ui/ViewButton.h"
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <set>
 #include <vector>
 
 class MixerPanel final : public juce::Component {
@@ -23,6 +24,9 @@ public:
     static juce::String busName(std::size_t index);
     void setTracks(const ostfstudio::OstfpPreview& project);
     void renameTrack(std::size_t index, const juce::String& name);
+    bool trackStripVisible(size_t index) const;
+    void setTrackStripVisible(size_t index, bool visible);
+    void resetTrackVisibility();
     void resized() override;
     void updateMeters(const ostfstudio::MeterFrame& frame, double now);
     void clearMeters();
@@ -163,6 +167,9 @@ private:
     juce::Label caption_ {"", ""};
     juce::TextButton addBusButton_ {TRANS("+ Bus")};
     juce::TextButton addReturnButton_ {TRANS("+ Return")};
+    juce::TextButton trackVisibility_ {TRANS("Track strips")};
+    juce::StringArray trackIds_;
+    std::set<juce::String> hiddenTrackIds_;
     juce::TextButton outputVisibility_ {TRANS("Output strips")};
     int visibleOutputs_ = 7;
     juce::Component rack_;

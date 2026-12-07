@@ -11,6 +11,7 @@ int checkFlagshipBrowser();
 int checkClapBrowserScan(const juce::File&);
 int checkBundledToolsBrowser();
 int checkNativeTools();
+int checkProjectGenerator();
 int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance>, std::unique_ptr<juce::AudioPluginInstance>);
 
 namespace {
@@ -361,6 +362,11 @@ public:
                 setApplicationReturnValue(checkBundledToolsBrowser());
                 quit();
             });
+            return;
+        }
+        if (args[0] == "--project-generator-smoke") {
+            setApplicationReturnValue(checkProjectGenerator());
+            quit();
             return;
         }
         if (args[0] == "--native-tools-smoke") {

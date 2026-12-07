@@ -643,3 +643,13 @@ In **Settings → Plug-ins → Scan folders**, the default OSTF Tools roots are 
 | Linux | `$XDG_DATA_HOME/ostf/tools` or `~/.local/share/ostf/tools` | `ostf/tools` under each absolute XDG data directory |
 
 For a configured scan, Studio enumerates the user installation root, custom roots in registration order, then system roots. External packages are discoverable. Execution and automatic version selection are pending.
+
+## Generate a new project
+
+Open **File → New Project Generator**, or double-click **New Project Generator** on the browser’s **OSTF Tools** tab. Enter a short musical brief, such as `A quiet 8-bar A minor ballad at 76 BPM in 3/4`. The offline engine recognises tempo, bar count, key, major or minor, and common style cues. It creates a starting progression with chord accompaniment. The connected AI can propose its own progression from the brief. Review the draft, then choose **Open generated project**. Save the new song normally as OSTF or OSTFP.
+
+If a bundled GM Sound Module or FM Synth is available, Studio assigns it to the accompaniment track.
+
+![New Project Generator previewing an eight-bar A minor progression](../images/new-project-generator.png)
+
+In the mixer, **Track strips** lets you choose which sources to display. The view resets when you open a different project. Hidden sources continue to play and retain their routing. Bus, Return and Cue visibility has its own control. On the arrangement, clip memo buttons sit to the left of the fit indicators. Take lanes show their fit indicators at the top. The FX and Tools icons light up when their slots are populated.

@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## New Project Generator, browser appearance and arrangement controls
+
+Continued from `b479344` on `codex/visual-mic-prototype`. The attached Producer and Composer Max for Live references informed the project creation and harmony-draft workflow. The implementation in Studio is native. New Project Generator is a project action in File and the OSTF Tools browser. Both modes produce a bounded arrangement draft and return a validated editable Core 5.2 score with sections, chord events and chord backing notes. The AI request goes through the active Studio provider and receives the user's brief. Opening a draft checks for changes of project and asks before discarding unsaved edits.
+
+The thirteen existing OSTF Tools have short display names. The native slot IDs and saved compatibility VST3 names remain supported. Studio resolves internal SDK copy tools by stable ID. The browser shares the Studio theme's panel and accent colours. Fit badges on normal clips and in take lanes use the upper row, and clip memo icons sit to the left of the final visible fit group when it fits. FX and Tools icons light up when assigned. The mixer selector holds per-track visibility for the current project and never alters audio routing.
+
+Reviewed the released SDK 0.5.0 scope, developer guide and develop `17bc89d87ab415b546ea1038e3395dbd8ffe8bed`. The later SDK examples export chord audition WAV and compare portable DSP, while the existing composition examples work on prepared material. `package_score` wraps a supplied supported score and cannot author the blank editable 5.2 draft. Studio's existing template and Core 5.2 validator remain the generation boundary. The released SDK pin stays `706fd8395183b200f1551cae15e13e27e636ff02`.
+
+The Windows x64 Release build passed generator UI and validation smoke, native-tool registration and restoration, browser naming and action discovery, and the Copper Mile take and memo test. The SDK pin, pitch demo (mixer visibility and preserved gain), Paper Lantern live session, and legacy Scale Editor host-resize checks also passed. Both documentation screenshots came from the final binary. The executable is `build-tools/new-project-workspace-preview/OSTF Studio.exe`. The online path was tested with local structured responses and provider-error handling. An authenticated AI request, audible playback of the newly assigned instrument from this dialog, hosted Studio VST3, macOS and packaging remain unverified.
+
 ## Memo badges, vocal interchange and independent OSTF Tools
 
 Continued on `codex/visual-mic-prototype` from `ddf262d`. The empty memo badge has an outlined page and one line. A populated memo uses a yellow badge with a solid page and three lines. Full-height MIDI and audio clips place it at bottom right. Short lanes preserve the fit badges and offer the memo through the context menu when a separate button would cover them.

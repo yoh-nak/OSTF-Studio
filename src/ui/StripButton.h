@@ -15,9 +15,17 @@ private:
             TextButton::paintButton(g,over,down);
             return;
         }
-        getLookAndFeel().drawButtonBackground(g,*this,findColour(buttonColourId),over,down);
-        g.setColour(findColour(textColourOffId).withMultipliedAlpha(isEnabled()?1.f:0.5f));
         const int count=(kind==tools || kind==effects)?getButtonText().getTrailingIntValue():0;
+        const auto light = juce::Colour(0xffffce70);
+        getLookAndFeel().drawButtonBackground(g,*this,findColour(buttonColourId),over,down);
+        if (count > 0) {
+            const auto face = getLocalBounds().toFloat().reduced(1.f);
+            g.setColour(light.withAlpha(isEnabled() ? .25f : .12f));
+            g.fillRoundedRectangle(face, 4.f);
+            g.setColour(light.withAlpha(isEnabled() ? .85f : .4f));
+            g.drawRoundedRectangle(face.reduced(.5f), 4.f, 1.f);
+        }
+        g.setColour((count > 0 ? light.brighter(.18f) : findColour(textColourOffId)).withMultipliedAlpha(isEnabled()?1.f:0.5f));
         juce::Graphics::ScopedSaveState restore(g);
         const float s=juce::jmin(1.f,float(getHeight()-4)/18.f,float(getWidth()-(count?12:2))/18.f);
         g.addTransform(juce::AffineTransform::scale(s).translated((getWidth()-18*s-(count?10:0))/2.f,(getHeight()-18*s)/2.f));

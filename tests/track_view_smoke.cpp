@@ -2369,6 +2369,20 @@ int checkLiveSession(const juce::File& fixture) {
         main.mixer_.setOutputVisibility(7);
         if (!strips->isVisible()) return 68;
         if (!main.selectedTrack_ || !main.audioEditor_.isVisible()) return 21;
+        const auto selected = *main.selectedTrack_;
+        const auto channelDb = main.mixer_.channel(selected).volumeDb;
+        main.mixer_.setTrackStripVisible(selected, false);
+        if (main.mixer_.trackStripVisible(selected) || main.mixer_.channel(selected).volumeDb != channelDb
+            || !master->isVisible()) return 75;
+        main.mixerSelected_ = true;
+        main.refreshEditor();
+        const auto* trackVisibility = main.mixer_.findChildWithID("mixer-track-visibility");
+        if (!main.mixer_.isVisible() || main.trackPicker_.isVisible()
+            || !trackVisibility || !trackVisibility->isVisible()) return 76;
+        main.mixerSelected_ = false;
+        main.mixer_.resetTrackVisibility();
+        main.refreshEditor();
+        if (!main.mixer_.trackStripVisible(selected) || !main.audioEditor_.isVisible()) return 77;
         const auto* clip=main.clipOn(*main.selectedTrack_);
         if (!clip || clip->regionId!="r-output" || clip->muted || clip->startTick!=1920) return 22;
         const auto deadline=juce::Time::getMillisecondCounterHiRes()+30000;
@@ -2647,6 +2661,8 @@ int checkLiveSession(const juce::File& fixture) {
             [](const auto& hit) { return hit.key[0] == "clip"; });
         if (!shot.isValid() || clip == main.objectMemoHits_.end()) return 72;
         const auto clipKey = clip->key;
+        const int clipTrack = main.project_->trackIds.indexOf(clipKey[1]);
+        if (clipTrack < 0 || clip->bounds.getY() > main.trackRows_[size_t(clipTrack)].getY() + 20) return 78;
         main.openObjectMemo(clipKey, clip->title);
         main.objectMemoEditor_->setMarkdown("Check the timing.");
         if (!capture("OSTF_OPENING_TAKES_PNG")) return 10;
@@ -3125,10 +3141,20 @@ int checkBundledToolsBrowser() {
     for (const auto* name : {"Arpeggiator", "Chord Trigger", "Guitar Voicer", "Legato", "Motif Expander", "Note Split",
                              "Practice Drummer", "Quantize", "Rhythm Generator", "Scale Editor", "Transpose",
                              "Velocity Range", "Velocity Shaper"}) {
-        if (std::count(names.begin(), names.end(), juce::String("OSTF ") + name) != 1) {
+        if (std::count(names.begin(), names.end(), juce::String(name)) != 1) {
             std::cerr << "Missing or duplicate bundled tool: " << name << '\n';
             return 3;
         }
+    }
+    bool generatorShown = false;
+    auto* toolsRoot = tree->getRootItem();
+    for (int i = 0; i < toolsRoot->getNumSubItems(); ++i)
+        generatorShown |= toolsRoot->getSubItem(i)->getUniqueName() == "new-project-generator";
+    if (!generatorShown) return 4;
+    if (const auto path = juce::SystemStats::getEnvironmentVariable("OSTF_BROWSER_PNG", {}); path.isNotEmpty()) {
+        juce::FileOutputStream image{juce::File(path)};
+        if (!image.openedOk() || !image.setPosition(0) || image.truncate().failed()
+            || !juce::PNGImageFormat().writeImageToStream(browser.createComponentSnapshot(browser.getLocalBounds()), image)) return 5;
     }
     return 0;
 }
@@ -3180,7 +3206,7 @@ int checkFlagshipBrowser() {
         const bool tools = juce::String(filter) == "plugin-type-tools";
         const bool instruments = !tools && juce::String(filter) != "plugin-type-effects";
         const bool effects = !tools && juce::String(filter) != "plugin-type-instruments";
-        if (tools && !seen.contains("OSTF Note Split")) return 12;
+        if (tools && !seen.contains("Note Split")) return 12;
         for (const auto* name : {"AN Synth", "WT Synth", "Asterism", "PM Synth Piano", "PM Synth Organ",
                                  "PM Synth Guitar", "Visual Reverb", "Visual Mic", "Visual Pickup", "Visual Noise Gate", "Visual Noise Cancel", "Visual Rider"}) {
             const bool effect = juce::String(name).startsWith("Visual ");

@@ -402,6 +402,24 @@ MixerPanel::MixerPanel() {
     addAndMakeVisible(meterMode_);
     addAndMakeVisible(addBusButton_);
     addAndMakeVisible(addReturnButton_);
+    addAndMakeVisible(trackVisibility_);
+    trackVisibility_.setComponentID("mixer-track-visibility");
+    trackVisibility_.onClick = [this] {
+        juce::PopupMenu menu;
+        menu.addItem(1, TRANS("Show all tracks"), !hiddenTrackIds_.empty());
+        menu.addSeparator();
+        for (size_t index : trackOrder_)
+            menu.addItem(int(index + 2), strips_[index]->name.getText(), true, trackStripVisible(index));
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&trackVisibility_),
+            [safe = SafePointer<MixerPanel>(this), ids = trackIds_](int choice) {
+                if (!safe || choice == 0 || safe->trackIds_ != ids) return;
+                if (choice == 1) safe->resetTrackVisibility();
+                else {
+                    const auto index = size_t(choice - 2);
+                    safe->setTrackStripVisible(index, !safe->trackStripVisible(index));
+                }
+            });
+    };
     addAndMakeVisible(outputVisibility_);
     outputViewport_.setComponentID("mixer-output-strips");
     masterViewport_.setComponentID("mixer-master-strip");
@@ -456,6 +474,9 @@ ViewButton::Icon MixerPanel::trackIcon(const ostfstudio::OstfpPreview& project,s
     return Icon::pitched;
 }
 void MixerPanel::setTracks(const ostfstudio::OstfpPreview& project) {
+    trackIds_ = project.trackIds;
+    if (project.chordVoicingTrack) trackIds_.add({});
+    std::erase_if(hiddenTrackIds_, [&](const auto& id) { return !trackIds_.contains(id); });
     strips_.clear();
     buses_.clear();
     returns_.clear();
@@ -956,12 +977,32 @@ void MixerPanel::setOutputVisibility(int mask) {
     resized();
 }
 
+bool MixerPanel::trackStripVisible(size_t index) const {
+    return index < size_t(trackIds_.size()) && !hiddenTrackIds_.contains(trackIds_[int(index)]);
+}
+
+void MixerPanel::setTrackStripVisible(size_t index, bool visible) {
+    if (index >= size_t(trackIds_.size())) return;
+    const auto& id = trackIds_[int(index)];
+    if (visible) hiddenTrackIds_.erase(id);
+    else hiddenTrackIds_.insert(id);
+    resized();
+}
+
+void MixerPanel::resetTrackVisibility() {
+    if (hiddenTrackIds_.empty()) return;
+    hiddenTrackIds_.clear();
+    resized();
+}
+
 void MixerPanel::resized() {
     auto area = getLocalBounds().reduced(6, 0);
     auto toolbar = area.removeFromTop(24);
     addReturnButton_.setBounds(toolbar.removeFromRight(94).reduced(1));
     addBusButton_.setBounds(toolbar.removeFromRight(94).reduced(1));
     outputVisibility_.setBounds(toolbar.removeFromRight(124).reduced(1));
+    trackVisibility_.setBounds(toolbar.removeFromLeft(std::min(118, toolbar.getWidth())).reduced(1));
+    trackVisibility_.setEnabled(!strips_.empty());
     meterMode_.setBounds(toolbar.removeFromLeft(std::min(222,toolbar.getWidth())).reduced(1));
     caption_.setBounds(toolbar);
     setChannelAnalyzer(meterMode_.selected());
@@ -980,11 +1021,14 @@ void MixerPanel::resized() {
     outputViewport_.setVisible(outputCount > 0);
     if (outputCount > 0) area.removeFromRight(6);
     viewport_.setBounds(area);
-    rack_.setSize(stripWidth * static_cast<int>(strips_.size()), height);
+    rack_.setSize(stripWidth * (static_cast<int>(strips_.size()) - static_cast<int>(hiddenTrackIds_.size())), height);
     outputRack_.setSize(outputWidth * outputCount, height);
     auto tracks = rack_.getLocalBounds();
-    for (const auto index : trackOrder_)
-        strips_[index]->setBounds(tracks.removeFromLeft(stripWidth).reduced(2, 1));
+    for (const auto index : trackOrder_) {
+        const bool visible = trackStripVisible(index);
+        strips_[index]->setVisible(visible);
+        if (visible) strips_[index]->setBounds(tracks.removeFromLeft(stripWidth).reduced(2, 1));
+    }
     auto outputs = outputRack_.getLocalBounds();
     const auto place = [&](Strip& strip, int group) {
         const bool visible = (visibleOutputs_ & group) != 0;

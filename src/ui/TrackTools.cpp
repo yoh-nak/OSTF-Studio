@@ -210,7 +210,7 @@ void MainComponent::reviewScaleProposal(juce::Range<juce::int64> range, const ju
     }
     const auto* entry = findNativeTool("scale-editor");
     for (const auto& slot : globalTools_.toolSlots) {
-        if (slot->name != entry->name) continue;
+        if (slot->key != "ostf-tool:scale-editor" && slot->name != "OSTF Scale Editor") continue;
         if (!slot->enabled) {
             statusLabel_.setText(TRANS("Enable this tool to request a proposal."), juce::dontSendNotification);
             return;
@@ -287,6 +287,9 @@ void MainComponent::restoreTools(std::size_t track,const juce::var& data) {
     if (const auto* entries=data.getArray()) for (const auto& entry:*entries) {
         auto slot=std::make_unique<ToolSlot>();
         slot->key=entry["class"].toString(); slot->name=entry["name"].toString(); slot->state=entry["state"].toString();
+        if (slot->key.startsWith("ostf-tool:"))
+            if (const auto* builtin = ostfstudio::tools::findNativeTool(slot->key.substring(10)))
+                slot->name = builtin->name;
         slot->enabled=bool(entry.getProperty("enabled",true));
         strip.toolSlots.push_back(std::move(slot));
     }

@@ -135,7 +135,7 @@ if (OSTF_STUDIO_BUILD_GUI)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/DocumentTypes.plist")
     file(READ "${CMAKE_CURRENT_SOURCE_DIR}/assets/DocumentTypes.plist" ostf_document_types)
     if(MSVC)
-        set_property(SOURCE src/plugins/scale/ScaleEditor.cpp tests/track_view_smoke.cpp tests/notation_smoke.cpp tests/ostfp_preview_tests.cpp
+        set_property(SOURCE src/ui/NewProjectGenerator.cpp src/plugins/scale/ScaleEditor.cpp tests/track_view_smoke.cpp tests/notation_smoke.cpp tests/ostfp_preview_tests.cpp
                      APPEND PROPERTY COMPILE_OPTIONS /utf-8)
     endif()
     if(WIN32 AND NOT JUCE_WEBVIEW2_PACKAGE_LOCATION)
@@ -226,7 +226,7 @@ if (OSTF_STUDIO_BUILD_GUI)
         target_include_directories(${studio_target} PRIVATE "${ostf_vst_sdk}")
         target_link_libraries(${studio_target} PRIVATE ostf_scale_document OSTFScaleAdviser juce::juce_javascript)
         juce_generate_juce_header(${studio_target})
-        target_sources(${studio_target} PRIVATE src/ui/MainComponent.cpp src/ui/ProjectNotes.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SectionToolEdits.cpp src/ui/SystemUsageMeter.cpp src/ui/AudioNoteEditing.cpp src/ui/ArrangementClipEdits.cpp src/ui/ChordReview.cpp src/ui/OstfpPreview.cpp
+        target_sources(${studio_target} PRIVATE src/ui/MainComponent.cpp src/ui/NewProjectGenerator.cpp src/ui/ProjectNotes.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SectionToolEdits.cpp src/ui/SystemUsageMeter.cpp src/ui/AudioNoteEditing.cpp src/ui/ArrangementClipEdits.cpp src/ui/ChordReview.cpp src/ui/OstfpPreview.cpp
             src/ui/DeviceSettingsWindow.cpp src/ui/MasterAnalyzer.cpp src/ui/MixerPanel.cpp src/ui/PluginBrowser.cpp src/ui/PreviewTransport.cpp
             src/ui/SongMidi.cpp src/ui/StudioLanguage.cpp src/ui/Notation.cpp src/ui/ScoreView.cpp src/ui/ScorePdfPages.cpp src/ui/MediaImport.cpp src/ui/ScoreImportData.cpp src/ui/DawProject.cpp src/ui/StemTranscription.cpp src/ui/MusicXmlImport.cpp
             src/ui/TheoryGuide.cpp src/ui/SynthVExport.cpp src/ui/AudioExport.cpp src/ui/RenderAudio.cpp)
@@ -417,6 +417,7 @@ if (OSTF_STUDIO_BUILD_GUI)
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/blue-hour-waltz-shared-gm.ostfp")
         add_test(NAME ostf_studio_pitch_demo COMMAND OSTFStudio --live-session-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/four-notes-pitch-study.ostfp")
+        add_test(NAME ostf_studio_project_generator COMMAND OSTFStudio --project-generator-smoke)
         add_test(NAME ostf_studio_guitar_takes COMMAND OSTFStudio --live-session-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/copper-mile.ostf")
         add_test(NAME ostf_studio_live_session COMMAND OSTFStudio --live-session-smoke

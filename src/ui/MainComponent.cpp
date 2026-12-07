@@ -126,7 +126,7 @@ bool stackTimelineNavigation(int innerWidth, int workspaceHeight) {
     return innerWidth < (workspaceHeight < 320 ? 500 : 765);
 }
 
-enum MenuCommand { openFile = 1, createProject, showPiano, showMixer, showDevices, showAbout, showPlugins,
+enum MenuCommand { openFile = 1, createProject, generateProject, showPiano, showMixer, showDevices, showAbout, showPlugins,
                    saveScore, saveProject, showOutputs, addPitched, addDrums, addAudio, removeTrack,
                    exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, studioArrangement, studioLyric, studioVocal, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
                    printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportVsqxLead, exportVsqxChorus, exportVsqxAll, exportUstxLead, exportUstxChorus, exportUstxAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, freezeTrackItem, unfreezeTrackItem, freezeAllItem, unfreezeAllItem, scanPluginsSetting, scanFoldersSetting };
@@ -1580,6 +1580,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
     switch (index) {
         case 0: {
             menu.addItem(createProject, TRANS("New project"));
+            menu.addItem(generateProject, TRANS("New Project Generator"), !recordTrack_);
             menu.addItem(openFile, TRANS("Open project..."));
             menu.addItem(generationProviders, TRANS("Generation providers..."));
             menu.addItem(importDawProject, TRANS("Import DAWproject..."), !recordTrack_);
@@ -1784,6 +1785,7 @@ void MainComponent::menuItemSelected(int item, int) {
     if (item >= firstThemeId && item < firstThemeId + themeCount) {
         pianoInspector_.theme = static_cast<pianoHarmony::Theme>(item - firstThemeId);
         consoleStyle_.setFinish(finish());
+        if (pluginBrowser_) pluginBrowser_->setFinish(finish());
         sendLookAndFeelChange();
         if (auto* config = viewPreferences_.getUserSettings()) {
             config->setValue("workspaceTheme", finish().key);
@@ -1868,6 +1870,7 @@ void MainComponent::menuItemSelected(int item, int) {
         case importDawProject: inspectOSTF(true); break;
         case exportDawProject: saveDocument(SaveFormat::dawproject); break;
         case pasteScaleReturn: pasteScaleChanges(juce::SystemClipboard::getTextFromClipboard()); break;
+        case generateProject: showProjectGenerator(); break;
         case createProject:
             juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::QuestionIcon, TRANS("New project"),
                 TRANS("Start a new project? Unsaved changes in the open project will be lost."),
@@ -2114,6 +2117,8 @@ void MainComponent::chooseHardwareOutput(bool cue, juce::Component* anchor) {
 PluginBrowser& MainComponent::ensurePluginBrowser() {
     if (!pluginBrowser_) {
         pluginBrowser_ = std::make_unique<PluginBrowser>();
+        pluginBrowser_->setFinish(finish());
+        pluginBrowser_->onNewProjectGenerator = [this] { showProjectGenerator(); };
         pluginBrowser_->onToolMenu = [this](const auto& type) { showSdkToolMenu(type); };
         pluginBrowser_->onTabChanged = [this](bool samples) {
             pluginBrowserButton_.setToggleState(!samples, juce::dontSendNotification);
@@ -3727,6 +3732,23 @@ void MainComponent::timerCallback() {
     }
 }
 
+bool MainComponent::loadGeneratedBackingInstrument() {
+    const auto backing = project_->trackIds.indexOf("backing");
+    if (backing < 0) return false;
+    const auto& types = ensurePluginBrowser().types();
+    for (const auto* name : {"GM Sound Module", "OSTF GM Sound Module", "FM Synth", "OSTF FM Synth"}) {
+        const auto* type = findInstrument(types, [&](const auto& candidate) {
+            return candidate.isInstrument && candidate.manufacturerName == "OSTF Studio" && candidate.name == name;
+        });
+        if (!type) continue;
+        const auto index = size_t(backing);
+        trackControls_[index]->instrumentAssignment = instrumentReference(*type);
+        loadTrackPlugin(index, *type, true);
+        return true;
+    }
+    return false;
+}
+
 void MainComponent::newProject() {
     juce::MemoryInputStream stream(BinaryData::NewProject_ostf, BinaryData::NewProject_ostfSize, false);
     if (openPreview(stream, {}, true)) {
@@ -3840,13 +3862,12 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 const auto sourceFile = folder.getChildFile(filename);
                 auto dialog = ostfstudio::makeSdkOverviewWindow(title, *inspected, *safe.getComponent(), edits,
                     [safe, inspected](ostfstudio::SdkCopyProposal& edit, juce::String& preview) {
-                        const auto name = edit.kind == ostfstudio::SdkCopyProposal::split ? "OSTF Note Split" : "OSTF Scale Editor";
-                        if (safe) for (const auto& type : safe->ensurePluginBrowser().types()) {
-                            if ((type.pluginFormatName == "VST3" || type.pluginFormatName == ostfstudio::tools::nativeToolFormat)
-                                && !ostfstudio::tools::isReplacedTool(type) && type.name == name && type.manufacturerName == "OSTF Studio")
-                                return ostfstudio::readSdkCopyTool(safe->pluginFormats_, type, *inspected, edit, preview);
-                        }
-                        return juce::Result::fail(TRANS("Scan this tool in the plug-in browser") + ": " + name);
+                        const auto id = edit.kind == ostfstudio::SdkCopyProposal::split ? "note-split" : "scale-editor";
+                        const auto* entry = ostfstudio::tools::findNativeTool(id);
+                        if (safe && entry)
+                            return ostfstudio::readSdkCopyTool(safe->pluginFormats_,
+                                ostfstudio::tools::nativeToolDescription(*entry), *inspected, edit, preview);
+                        return juce::Result::fail(TRANS("Unsupported OSTF tool contract."));
                     }, [safe, inspected, sourceFile](size_t track, size_t clip, juce::AlertWindow& owner) {
                         if (!safe) return;
                         auto copy = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension() + "-clip.ostf").getNonexistentSibling();
@@ -4364,6 +4385,7 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     for (std::size_t i = 0; i < project_->trackLanes.size(); ++i)
         trackPicker_.addItem(juce::String::fromUTF8(project_->trackLanes[i].label), static_cast<int>(i + 1));
     trackPicker_.setEnabled(!project_->trackLanes.empty());
+    mixer_.resetTrackVisibility();
     mixer_.setTracks(*project_);
     rebuildTrackControls();
     if (const auto& saved = project_->savedMix) {
@@ -9537,7 +9559,7 @@ void MainComponent::refreshEditor() {
     theoryButton_.setEnabled(arranging && project_ != nullptr);
     theoryButton_.setToggleState(theoryVisible_ && arranging, juce::dontSendNotification);
     lanesButton_.setEnabled(arranging);
-    trackPicker_.setVisible(arranging && project_ && lowerPaneOpen() && !tempo && !musical);
+    trackPicker_.setVisible(arranging && project_ && lowerPaneOpen() && !showMixer && !tempo && !musical);
     trackPicker_.setEnabled(!recordTrack_ && project_ && !project_->trackLanes.empty());
     performanceLane_.setVisible(piano && selectedTrack_ && !steps);
     const auto previous = performanceLaneNames_[performanceLane_.getSelectedId() - 1];
@@ -10022,6 +10044,7 @@ void MainComponent::layoutPianoPanel(juce::Rectangle<int> editor, int inlineRevi
     pianoVelocity_.setVisible(pianoGrid_.isVisible() && pianoGrid_.editable && performanceLane_.getSelectedId() == 1
                               && pianoLayout.lane.getHeight() >= 20);
     editor.reduce(6, 4);
+    const auto mixerArea = editor;
     auto toolbar = editor.removeFromTop(26);
     if(takeButton_.isVisible()) takeButton_.setBounds(toolbar.removeFromLeft(100).reduced(1));
     if (editorRecord_.isVisible()) editorRecord_.setBounds(toolbar.removeFromRight(88).reduced(1));
@@ -10034,7 +10057,7 @@ void MainComponent::layoutPianoPanel(juce::Rectangle<int> editor, int inlineRevi
     performanceLane_.setBounds(toolbar.removeFromLeft(std::min(250, toolbar.getWidth() * 2 / 3)).withTrimmedRight(4));
     if (enterPerformance_.isVisible()) enterPerformance_.setBounds(toolbar.removeFromLeft(88).reduced(1));
     pitchZoom_.setBounds(toolbar.removeFromLeft(155));
-    mixer_.setBounds(editor);
+    mixer_.setBounds(mixerArea);
     auto inspector = pianoLayout.inspector;
     // Keep the grip inside the label column so the first tick remains editable.
     const int gripTop = drumSteps_.isVisible() ? drumSteps_.getY() + DrumSteps::headerHeight
@@ -10211,8 +10234,14 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
         }
     }
 
+    const auto memoPlacement = [](juce::Rectangle<int> free) {
+        return free.getWidth() >= 18 && free.getHeight() >= 14
+            ? free.removeFromRight(18).withHeight(std::min(18, free.getHeight())) : juce::Rectangle<int>{};
+    };
     const auto drawClipFits = [&](size_t track,const char* id,ostfstudio::TimelineExtent displaySpan,
-                                  juce::Rectangle<int> row,juce::Rectangle<int> bounds,juce::Rectangle<int> caption) {
+                                  juce::Rectangle<int> row,juce::Rectangle<int> bounds,juce::Rectangle<int> caption,
+                                  juce::Rectangle<int>* memo = nullptr) {
+        if (memo) *memo = memoPlacement(bounds);
         if (!id || !theory_ || track>=clipFits_.size() || !(chordFitVisible_ || scaleFitVisible_)
             || project_->trackKinds[track]==ostfstudio::TrackKind::drum) return caption;
         const auto& cells = theory_->cells;
@@ -10226,7 +10255,14 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             const int left = positionX(1. + std::max(start, double(cells[i].start)) / barTicks, row);
             const int right = positionX(1. + std::min(end, double(cells[ctx.chordEnd - 1].end)) / barTicks, row);
             const auto part = bounds.getIntersection({left, bounds.getY(), right - left, bounds.getHeight()});
-            const auto free = drawFitBadges(g, part, clipFit(track, id, ctx.chordBegin));
+            const bool last = cells[ctx.chordEnd - 1].end >= end || ctx.chordEnd >= fits.size();
+            auto badgeArea = part;
+            if (memo && last && part.getWidth() >= 38) badgeArea = part.withTrimmedLeft(18);
+            auto free = drawFitBadges(g, badgeArea, clipFit(track, id, ctx.chordBegin));
+            if (memo && last) {
+                *memo = memoPlacement(part.withRight(free.getRight()));
+                if (!memo->isEmpty()) free.setRight(memo->getX());
+            }
             if (i == first) caption.setRight(std::max(caption.getX(), free.getRight()));
         }
         return caption;
@@ -10296,30 +10332,20 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                 caption = drawFitBadges(g, caption, fit, lane.kind);
             }
             const auto* id = region.clipId ? region.clipId : region.fitId;
-            if (track) caption=drawClipFits(*track,id,displaySpan,row,bounds,caption);
+            juce::Rectangle<int> memo;
+            if (track) caption = drawClipFits(*track, id, displaySpan, row, bounds, caption, &memo);
             if (project_ && bounds.getWidth() >= 32) {
                 const char* kind = track && region.clipId ? "clip"
                     : lane.kind == TimelineLane::section ? "section"
                     : lane.kind == TimelineLane::chord ? "chord" : lane.kind == TimelineLane::scale ? "scale" : nullptr;
                 const auto* memoId = track ? region.clipId : region.objectId;
                 if (kind && memoId) {
-                    auto icon = bounds.withTrimmedLeft(bounds.getWidth() - 18);
-                    const bool ownRow = bounds.getHeight() >= 38;
-                    if (ownRow) icon = icon.removeFromBottom(18);
-                    else {
-                        const auto gap = caption.getRight() - 18;
-                        if (gap <= caption.getX() + 20) {
-                            g.setFont(juce::FontOptions(13.f));
-                            g.setColour(juce::Colours::white);
-                            g.drawText(label, caption, juce::Justification::centredLeft);
-                            continue;
-                        }
-                        icon.setRight(caption.getRight());
-                        icon.setLeft(gap);
-                        caption.setRight(gap);
+                    if (!track) memo = memoPlacement(caption);
+                    if (!memo.isEmpty()) {
+                        drawObjectMemo(g, memo, {kind, track ? project_->trackIds[int(*track)] : juce::String{}, juce::String::fromUTF8(memoId)},
+                                       juce::String::fromUTF8(region.label));
+                        if (memo.getX() < caption.getRight()) caption.setRight(std::max(caption.getX(), memo.getX()));
                     }
-                    drawObjectMemo(g, icon, {kind, track ? project_->trackIds[int(*track)] : juce::String{}, juce::String::fromUTF8(memoId)},
-                                   juce::String::fromUTF8(region.label));
                 }
             }
             if (rowHeight >= 70 - TrackRowSize::grip) caption = caption.removeFromTop(18);
@@ -10531,10 +10557,10 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     g.fillRoundedRectangle(listen.toFloat(), 3);
                     g.setColour(juce::Colours::white);
                     if (listen.getWidth() >= 20) ViewButton::drawIcon(g,ViewButton::Icon::headphones,float(listen.getX()+3),float(listen.getY()+1));
-                    const auto caption=clip.withTrimmedLeft(27).withHeight(18);
+                    auto caption=clip.withTrimmedLeft(27).withHeight(18);
                     const bool badges=theory_ && (chordFitVisible_ || scaleFitVisible_) && clip.getHeight()>=58
                         && project_->trackKinds[i]==ostfstudio::TrackKind::pitched;
-                    const auto body=badges ? clip.withTrimmedBottom(19) : clip;
+                    const auto body=clip.withTrimmedTop(std::min(19, clip.getHeight() / 2));
                     for (const auto& id : lane.choice.outputClipIds) {
                         const auto found = project_->compOutputNotes.find(id);
                         if (found != project_->compOutputNotes.end()) {
@@ -10549,9 +10575,13 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                             const auto part=clip.getIntersection(region);
                             drawOverlay(part.getIntersection(body),found->second,curves==project_->compOutputCurves.end()?empty:curves->second,false);
                             if (badges) {
-                                const auto band=part.withTop(body.getBottom());
-                                drawClipFits(i,id.toRawUTF8(),{1.+double(span.getStart())/project_->ticksPerBar,
+                                const auto headerLeft = caption.getX() + std::min(80, clip.getWidth() / 4);
+                                const auto band = part.withHeight(std::min(19, part.getHeight()))
+                                    .withLeft(std::clamp(headerLeft, part.getX(), part.getRight()));
+                                const auto free=drawClipFits(i,id.toRawUTF8(),{1.+double(span.getStart())/project_->ticksPerBar,
                                     1.+double(span.getEnd())/project_->ticksPerBar},strip,band,band);
+                                if (free.getX() < caption.getRight())
+                                    caption.setRight(std::max(caption.getX(), std::min(caption.getRight(), free.getRight())));
                             }
                         }
                     }
@@ -10599,9 +10629,10 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     g.fillRoundedRectangle(clip.toFloat(), 3);
                     auto body = clip.reduced(0, 2);
                     auto labelArea = missing ? body : body.removeFromTop(std::min(14, body.getHeight() / 3));
+                    auto memo = memoPlacement(clip);
                     if (!missing) {
                         if (i<clipFits_.size() && clipFits_[i].contains(audio->regionId))
-                            labelArea=drawClipFits(i,audio->regionId.toRawUTF8(),{start,endBar},area.withY(y).withHeight(rowHeight),clip,labelArea);
+                            labelArea=drawClipFits(i,audio->regionId.toRawUTF8(),{start,endBar},area.withY(y).withHeight(rowHeight),clip,labelArea,&memo);
                         std::optional<ostfstudio::ClipTiming> preview;
                         if (adjusting && !audio->timing.loop && !resizingAudioStart_ && audio->durationTicks > 0
                                 && previewAudioLength_ > audio->durationTicks) {
@@ -10625,9 +10656,9 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                         g.fillRect(clip.getRight() - 3, clip.getY() + 1, 3, std::max(1, clip.getHeight() - 2));
                     }
                     g.setColour(juce::Colours::white);
-                    if (clip.getWidth() >= 32 && clip.getHeight() >= 38 && audio->regionId.isNotEmpty()) {
-                        auto icon = clip.withTrimmedLeft(clip.getWidth() - 19).withTrimmedRight(3).removeFromBottom(18);
-                        drawObjectMemo(g, icon, {"audio", project_->trackIds[int(i)], audio->regionId}, label);
+                    if (clip.getWidth() >= 32 && !memo.isEmpty() && audio->regionId.isNotEmpty()) {
+                        drawObjectMemo(g, memo, {"audio", project_->trackIds[int(i)], audio->regionId}, label);
+                        if (memo.getX() < labelArea.getRight()) labelArea.setRight(std::max(labelArea.getX(), memo.getX()));
                     }
                     if (clip.getWidth() >= 25)
                         g.drawText((audio->timing.loop ? juce::String::charToString(0x21bb) + " " : juce::String()) + label, labelArea.reduced(3, 0), juce::Justification::centredLeft);

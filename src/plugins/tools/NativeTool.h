@@ -40,19 +40,19 @@ struct NativeToolEntry {
     const char* extraCategories = "";
 };
 inline constexpr NativeToolEntry nativeTools[] {
-    {"OSTF Note Split", "note-split", false, makeNoteSplit},
-    {"OSTF Guitar Voicer", "guitar-voicer", true, makeGuitarVoicer},
-    {"OSTF Motif Expander", "motif-expander", true, makeMotifExpander},
-    {"OSTF Practice Drummer", "practice-drummer", false, makePracticeDrummer},
-    {"OSTF Transpose", "transpose", true, makeTranspose},
-    {"OSTF Chord Trigger", "chord-trigger", true, makeChordTrigger},
-    {"OSTF Rhythm Generator", "rhythm-generator", false, makeRhythmGenerator},
-    {"OSTF Quantize", "quantize", false, makeQuantize},
-    {"OSTF Arpeggiator", "arpeggiator", true, makeArpeggiator},
-    {"OSTF Legato", "legato", true, makeLegato},
-    {"OSTF Velocity Range", "velocity-range", false, makeVelocityRange},
-    {"OSTF Velocity Shaper", "velocity-shaper", false, makeVelocityShaper},
-    {"OSTF Scale Editor", "scale-editor", false, makeScaleEditor, "|OstfGlobal|OstfAudio|OstfVoicing"},
+    {"Note Split", "note-split", false, makeNoteSplit},
+    {"Guitar Voicer", "guitar-voicer", true, makeGuitarVoicer},
+    {"Motif Expander", "motif-expander", true, makeMotifExpander},
+    {"Practice Drummer", "practice-drummer", false, makePracticeDrummer},
+    {"Transpose", "transpose", true, makeTranspose},
+    {"Chord Trigger", "chord-trigger", true, makeChordTrigger},
+    {"Rhythm Generator", "rhythm-generator", false, makeRhythmGenerator},
+    {"Quantize", "quantize", false, makeQuantize},
+    {"Arpeggiator", "arpeggiator", true, makeArpeggiator},
+    {"Legato", "legato", true, makeLegato},
+    {"Velocity Range", "velocity-range", false, makeVelocityRange},
+    {"Velocity Shaper", "velocity-shaper", false, makeVelocityShaper},
+    {"Scale Editor", "scale-editor", false, makeScaleEditor, "|OstfGlobal|OstfAudio|OstfVoicing"},
 };
 inline const NativeToolEntry* findNativeTool(const juce::String& id) {
     for (const auto& entry : nativeTools)
@@ -61,7 +61,7 @@ inline const NativeToolEntry* findNativeTool(const juce::String& id) {
 }
 inline bool isReplacedTool(const juce::PluginDescription& type) {
     return type.pluginFormatName == "VST3" && type.manufacturerName == "OSTF Studio"
-        && std::any_of(std::begin(nativeTools), std::end(nativeTools), [&](const auto& entry) { return type.name == entry.name; });
+        && std::any_of(std::begin(nativeTools), std::end(nativeTools), [&](const auto& entry) { return type.name == juce::String("OSTF ") + entry.name || type.name == entry.name; });
 }
 inline juce::PluginDescription nativeToolDescription(const NativeToolEntry& entry) {
     juce::PluginDescription type;

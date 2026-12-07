@@ -517,3 +517,5 @@ Track headers show mute in yellow, solo in blue and record arm in red. The headp
 The Track menu offers initial and cursor-position MIDI patches. Select Program Change, CC 0 or CC 32 below the piano roll to edit changes over time. ChatGPT import analysis has Arrangement, Lyric and Vocal focus modes and a model-list refresh in the connected account menu.
 
 The development build exports lead and backing vocals to SVP, VSQX and USTX. The 13 bundled OSTF Tools open natively in Studio, and independent tool packages can be discovered through their installation descriptors. [Vocal export](docs/manual/en.md#vocal-project-export) · [OSTF Tools discovery](docs/manual/en.md#installed-ostf-tools)
+
+The **New Project Generator** turns a short brief into an editable song outline and chord accompaniment offline or through Studio’s connected AI. The mixer’s **Track strips** control filters the visible channels. [New Project Generator](docs/manual/en.md#generate-a-new-project)
