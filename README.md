@@ -195,7 +195,7 @@ Choose **OSTF Instrument Rack** as the track sound, then **+ Instrument layer** 
 
 Arm a MIDI track with R, play, and use Capture MIDI on its mixer strip or input menu. Stopped performances start at the edit cursor. During playback notes use the arrangement position. The IN selector is shared by the mixer and track header. Drop an instrument or effect from the browser onto the channel strip. The output selectors on Master and Cue offer physical channels and device settings.
 
-The transport, prompt guide and current vocal lyrics use black inset displays. Source track headers group the fader, pan and input controls above a compact row of numbered sends. Each assigned return enables its corresponding send in the header and mixer.
+The transport, project notes and current vocal lyrics use black inset displays. Source track headers group the fader, pan and input controls above a compact row of numbered sends. Each assigned return enables its corresponding send in the header and mixer.
 
 **Paper Lantern Replies** displays its English lyrics in English and uses note-aligned katakana for the singer. Japanese verse text retains its original spelling.
 
@@ -253,7 +253,7 @@ Insert **Stem Separator** on an audio track. Drop a file into the editor or use 
 
 In the upcoming release, mixer strips have metal-capped level faders and separate pan and send knobs with editable values. **Settings → Colour theme** offers seven finishes, including Forest Console, Midnight Indigo and Copper Console. The bundled GM Sound Module and nine stock effects use hardware-style controls. Each effect has its own rack panel and retains its existing automation parameters.
 
-Choose AI Arrangement Studio, AI Lyric Studio or AI Vocal Studio from the **Mode** menu. Open **Prompt guide** beside the project notes. The guide cycles through three example requests for the selected mode every 15 seconds. The previous and next buttons reset the reading time. The ChatGPT connection button sits at the right of the top toolbar, alongside the model selector and refresh button when signed in. Open **Settings → Mackie Control** to connect a control surface. Drag an analysed part onto a compatible track or into the arrangement to create one. Its notes extend the song as needed. Melody track bodies open at 100 px.
+Choose AI Arrangement Studio, AI Lyric Studio or AI Vocal Studio from the **Mode** menu. The development build displays a Markdown preview in **Project notes**. Use its notebook icon to open the editor and live preview. The [ChatGPT prompt examples](https://github.com/yoh-nak/OSTF-Studio/blob/main/docs/manual/chatgpt-prompts.en.md) are available on GitHub. The ChatGPT connection button sits at the right of the top toolbar, alongside the model selector and refresh button when signed in. Open **Settings → Mackie Control** to connect a control surface. Drag an analysed part onto a compatible track or into the arrangement to create one. Its notes extend the song as needed. Melody track bodies open at 100 px.
 
 In Public Alpha 2, open Splice and Melodyne through the VST3 browser. To follow transport in another DAW, load the Studio VST3 and turn on **Follow DAW transport**. Match the starting downbeat, tempo and meter maps to align bar numbers.
 

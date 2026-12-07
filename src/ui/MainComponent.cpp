@@ -130,17 +130,7 @@ enum MenuCommand { openFile = 1, createProject, showPiano, showMixer, showDevice
                    saveScore, saveProject, showOutputs, addPitched, addDrums, addAudio, removeTrack,
                    exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, studioArrangement, studioLyric, studioVocal, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
                    printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, freezeTrackItem, unfreezeTrackItem, freezeAllItem, unfreezeAllItem };
-constexpr struct { const char* name; const char* first; const char* second; const char* third; } studioModes[] {
-    {"AI Arrangement Studio", "Keep just piano and bass in the verse. Suggest an eight-bar build into the chorus.",
-                              "Suggest two bass lines with different rhythms over these chords.",
-                              "Suggest a two-bar drum fill leading into the last chorus."},
-    {"AI Lyric Studio", "Write four lines for a chorus about a train station at dawn.",
-                        "Keep the meaning of this verse and give each line eight syllables.",
-                        "Give me three closing lines that echo the opening image."},
-    {"AI Vocal Studio", "Suggest places to breathe in this melody.",
-                        "Add a harmony voice just for the last two bars of the chorus.",
-                        "Mark the words to emphasize in the first vocal phrase."}
-};
+constexpr const char* studioModes[] {"AI Arrangement Studio", "AI Lyric Studio", "AI Vocal Studio"};
 static_assert(std::size(studioModes) == studioVocal - studioArrangement + 1);
 constexpr int historyLimits[]{16, 32, 64, 128}, historyMemoryOptions[]{8, 16, 32, 64}, meterRates[]{6, 12, 24};
 constexpr int historyCountMenu = 600, historyMemoryMenu = 610, meterRateMenu = 620;
@@ -1276,20 +1266,19 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     clipLane_.select = [this](std::optional<double> bar) { selectEditorClip(bar, true); };
     addChildComponent(pianoRuler_);
     rowOverlay_.addAndMakeVisible(ruler_);
-    rowOverlay_.addAndMakeVisible(promptGuide_);
-    promptGuide_.memo.onTextChange = [this] {
-        if (canEditLaneMemos() && laneMemos_.song != promptGuide_.memo.getText()) {
-            laneMemos_.song = promptGuide_.memo.getText();
+    rowOverlay_.addAndMakeVisible(projectNotes_);
+    projectNotes_.onChange = [this](const juce::String& markdown) {
+        if (canEditLaneMemos() && laneMemos_.song != markdown) {
+            laneMemos_.song = markdown;
             markSessionEdited();
         }
     };
     globalTools_.tools.setButtonText(TRANS("Global Tools"));
     globalTools_.tools.setComponentID("global-tools");
     globalTools_.tools.onClick=[this]{showToolMenu(globalToolOwner);};
-    promptGuide_.setToolButton(globalTools_.tools);
+    projectNotes_.setToolButton(globalTools_.tools);
     globalTools_.tools.setTooltip(TRANS("Global Tools"));
     studioModeIndex_ = std::clamp(viewPreferences_.getUserSettings()->getIntValue("aiStudioMode", 1), 1, int(std::size(studioModes))) - 1;
-    updatePromptGuide();
     addAndMakeVisible(aiButton_);
     aiButton_.setComponentID("chatgpt-connection");
     addChildComponent(modelPicker_);
@@ -1644,7 +1633,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             break;
         case 4:
             for (int i = 0; i < int(std::size(studioModes)); ++i)
-                menu.addItem(studioArrangement + i, studioModes[i].name, true, i == studioModeIndex_);
+                menu.addItem(studioArrangement + i, studioModes[i], true, i == studioModeIndex_);
             break;
         case 5: {
             menu.addItem(showDevices, TRANS("Audio / MIDI Devices..."));
@@ -1756,7 +1745,6 @@ void MainComponent::menuItemSelected(int item, int) {
     if (item >= studioArrangement && item <= studioVocal) {
         studioModeIndex_ = item - studioArrangement;
         viewPreferences_.getUserSettings()->setValue("aiStudioMode", studioModeIndex_ + 1);
-        updatePromptGuide();
         applyAiSelection();
         menuItemsChanged();
         return;
@@ -4247,10 +4235,7 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     memoGroups_.clear();
     project_ = std::move(next);
     laneMemos_ = project_->savedMix ? project_->savedMix->memos : ostfstudio::LaneMemos{};
-    promptGuide_.memo.clear();
-    promptGuide_.memo.setText(laneMemos_.song, false);
-    promptGuide_.memo.setReadOnly(!canEditLaneMemos());
-    promptGuide_.memo.setTooltip(canEditLaneMemos() ? juce::String{} : TRANS("The production documents in this package are read-only."));
+    projectNotes_.loadDocument(laneMemos_.song, canEditLaneMemos());
     reorderSource_.reset();
     reorderTarget_.reset();
     arrangementOrder_ = project_ && project_->savedMix ? project_->savedMix->trackOrder : juce::StringArray{};
@@ -4425,7 +4410,6 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
 ostfstudio::SessionMix MainComponent::sessionMix() {
     auto mix = mixer_.snapshot();
     mix.memos = laneMemos_;
-    mix.memos.song = promptGuide_.memo.getText();
     for (const auto& [key, pane] : takeMemoPanes_) {
         const auto text = pane->editor.getText();
         if (text.isEmpty()) mix.memos.takes.erase(key);
@@ -6925,11 +6909,6 @@ void MainComponent::updateAiConnection(AccountAction action) {
     });
 }
 
-void MainComponent::updatePromptGuide() {
-    const auto& mode = studioModes[studioModeIndex_];
-    promptGuide_.setExamples(mode.name, juce::translate(mode.first), juce::translate(mode.second), juce::translate(mode.third));
-}
-
 void MainComponent::applyAiSelection() {
     if (!activeAi_) return;
     activeAi_ = ostfstudio::chatGptProvider({}, {}, aiModel_, aiMode());
@@ -7191,12 +7170,12 @@ bool MainComponent::globalToolDropAt(juce::Point<int> p) const {
     if (mixer_.isVisible() && mixer_.getBounds().contains(p)) return false;
     return globalLaneAt(p).has_value()
         || (theoryVisible_ && functionRow_.contains(p))
-        || (promptGuide_.isShowing() && promptGuide_.getLocalBounds().contains(promptGuide_.getLocalPoint(this,p)));
+        || (projectNotes_.isShowing() && projectNotes_.getLocalBounds().contains(projectNotes_.getLocalPoint(this,p)));
 }
 
 std::optional<TimelineLane> MainComponent::globalLaneAt(juce::Point<int> p) const {
     if (!project_ || !rowOverlay_.isVisible() ||
-        (promptGuide_.isVisible() && promptGuide_.getLocalBounds().contains(promptGuide_.getLocalPoint(this, p))) ||
+        (projectNotes_.isVisible() && projectNotes_.getLocalBounds().contains(projectNotes_.getLocalPoint(this, p))) ||
         !rowOverlay_.getBounds().withTrimmedTop(timelineRowHeight()).contains(p))
         return {};
     int y = rowOverlay_.getY() + timelineRowHeight() - juce::roundToInt(verticalScroll_.getCurrentRangeStart());
@@ -9002,7 +8981,7 @@ void MainComponent::layoutTakeMemos(int width) {
                 if (auto it = laneMemos_.takes.find(key); it != laneMemos_.takes.end()) editor.setText(it->second, false);
                 editor.setTitle(TRANS("Take notes") + " / " + choice.label);
                 editor.setReadOnly(!canEditLaneMemos());
-                editor.setTooltip(promptGuide_.memo.getTooltip());
+                editor.setTooltip(canEditLaneMemos() ? juce::String{} : TRANS("The production documents in this package are read-only."));
                 editor.onTextChange = [this, key, field = &editor] {
                     const auto text = field->getText();
                     if (text.isEmpty()) laneMemos_.takes.erase(key);
@@ -9713,9 +9692,9 @@ void MainComponent::resized() {
         const int guideWidth = std::max(0, trackHeaderWidth - labelsWidth - 12);
         const int remaining = globalHeight - juce::roundToInt(verticalScroll_.getCurrentRangeStart());
         const int guideHeight = std::clamp(remaining, 0, rowOverlay_.getHeight());
-        promptGuide_.setBounds(0, 0, guideWidth, guideHeight);
-        promptGuide_.setVisible(guideWidth > 0 && guideHeight >= 44);
-        promptGuide_.toFront(false);
+        projectNotes_.setBounds(0, 0, guideWidth, guideHeight);
+        projectNotes_.setVisible(guideWidth > 0 && guideHeight >= 44);
+        projectNotes_.toFront(false);
         globalTools_.tools.setVisible(guideWidth>=70 && guideHeight>=44);
 
         const bool besideTransport = topBasicsHeight() == 0;
@@ -9739,7 +9718,7 @@ void MainComponent::resized() {
         });
         layoutTakeMemos(trackHeaderWidth - columnGripWidth);
         ruler_.toFront(false);
-        promptGuide_.toFront(false);
+        projectNotes_.toFront(false);
         auto placeGrip = [this](TrackRowSize& size, juce::Rectangle<int> bounds) {
             bounds = rowOverlay_.getLocalArea(this, bounds);
             size.setBounds(bounds.withY(bounds.getBottom()).withHeight(TrackRowSize::grip));

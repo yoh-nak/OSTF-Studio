@@ -236,6 +236,7 @@ void checkSdkProvider(juce::Component& studio, const juce::File& root, std::func
 int checkSdkCopyTools(const juce::StringArray&);
 int checkLiveSession(const juce::File&);
 std::unique_ptr<juce::Timer> startPluginFocusCheck(const juce::File&, std::function<void(int)>);
+std::unique_ptr<juce::Timer> startProjectNotesCheck(const juce::File&, const juce::File&, std::function<void(int)>);
 std::unique_ptr<juce::Timer> startVocalTrackCheck(const juce::File&, const juce::File&, bool, std::function<void(int)>);
 int checkPianoEdits(const juce::File&);
 int checkNativeComps(const juce::File&);
@@ -269,6 +270,12 @@ public:
                 quit();
             };
             windowCheck_ = startPluginFocusCheck(juce::File(args[1]), finished);
+            return;
+        }
+        if (args[0] == "--project-notes-smoke") {
+            const auto capture = [&](int index) { return args[index].isEmpty() ? juce::File{} : juce::File(args[index]); };
+            windowCheck_ = startProjectNotesCheck(capture(1), capture(2),
+                [this](int result) { setApplicationReturnValue(result); quit(); });
             return;
         }
 #if JUCE_WINDOWS && defined(_MSC_VER)

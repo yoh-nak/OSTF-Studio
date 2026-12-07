@@ -641,8 +641,8 @@ private:
         if (guideImage.isNotEmpty()) {
             juce::FileOutputStream out{juce::File(guideImage)};
             if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
-                || !juce::PNGImageFormat().writeImageToStream(studio.promptGuide_.createComponentSnapshot(
-                    studio.promptGuide_.getLocalBounds()), out)) return 30;
+                || !juce::PNGImageFormat().writeImageToStream(studio.projectNotes_.createComponentSnapshot(
+                    studio.projectNotes_.getLocalBounds()), out)) return 30;
         }
         const auto headerImage = juce::SystemStats::getEnvironmentVariable("OSTF_LYRIC_HEADER_PNG",{});
         if (headerImage.isNotEmpty()) {
@@ -2588,7 +2588,7 @@ int checkLiveSession(const juce::File& fixture) {
         const auto memo = main.takeMemoPanes_.find(memoKey);
         if (memo == main.takeMemoPanes_.end() || !memo->second->editor.isVisible()) return 67;
         memo->second->editor.setText("Keep this voicing", false);
-        main.promptGuide_.memo.setText("Chorus arrangement", false);
+        main.projectNotes_.setMarkdown("Chorus arrangement");
         main.showTakeLanes_ = false;
         main.resized();
         if (main.takeLanes_[size_t(demoTrack)].rows || memo->second->editor.isVisible()) return 68;
@@ -2687,6 +2687,135 @@ int checkLiveSession(const juce::File& fixture) {
     if (!matrix.isVisible() || main.liveGuide_.getHeight()<20) return 7;
     if (!capture("OSTF_LIVE_MATRIX_PNG")) return 8;
     return 0;
+}
+
+class ProjectNotesProbe final : public juce::Timer {
+public:
+    ProjectNotesProbe(const juce::File& compact, const juce::File& expanded, std::function<void(int)> complete)
+        : compact_(compact), expanded_(expanded), complete_(std::move(complete)), studio_(&audio_) {
+        studio_.setBounds(-10000, -10000, 1440, 900);
+        studio_.newProject();
+        studio_.resized();
+        startTimer(45);
+    }
+
+private:
+    static bool capture(const juce::File& path, juce::Component& component) {
+        if (path == juce::File{}) return true;
+        juce::MemoryOutputStream bytes;
+        return juce::PNGImageFormat().writeImageToStream(component.createComponentSnapshot(component.getLocalBounds()), bytes)
+            && path.replaceWithData(bytes.getData(), bytes.getDataSize());
+    }
+
+    static void click(juce::ToggleButton& button) {
+        button.setToggleState(!button.getToggleState(), juce::dontSendNotification);
+        button.onClick();
+    }
+
+    juce::ToggleButton* firstTask(juce::Component& component) const {
+        return descendant<juce::ToggleButton>(component);
+    }
+
+    int next() {
+        auto& pane = studio_.projectNotes_;
+        const auto editorId = "project-notes-source";
+        switch (step_++) {
+            case 0: {
+                if (!pane.isVisible() || descendant<juce::TextEditor>(pane)) return 1;
+                pane.setMarkdown(original_);
+                auto* task = firstTask(pane);
+                auto* open = dynamic_cast<juce::Button*>(pane.findChildWithID("open-project-notes"));
+                if (!task || !open || !task->isEnabled() || task->getToggleState()) return 2;
+                if (!capture(compact_, pane)) return 3;
+                click(*task);
+                return -1;
+            }
+            case 1: {
+                if (pane.markdown() != checked_ || studio_.sessionMix().memos.song != checked_) {
+                    std::cerr << "Compact task source: " << pane.markdown() << "\nSaved memo: "
+                              << studio_.sessionMix().memos.song << '\n';
+                    return 4;
+                }
+                auto* open = dynamic_cast<juce::Button*>(pane.findChildWithID("open-project-notes"));
+                open->onClick();
+                auto& desktop = juce::Desktop::getInstance();
+                for (int i = 0; i < desktop.getNumComponents(); ++i) {
+                    auto* window = dynamic_cast<juce::DocumentWindow*>(desktop.getComponent(i));
+                    if (!window || window->getName() != TRANS("Project notes")) continue;
+                    expandedContent_ = window->getContentComponent();
+                    break;
+                }
+                auto* source = expandedContent_
+                    ? dynamic_cast<juce::TextEditor*>(expandedContent_->findChildWithID(editorId)) : nullptr;
+                if (!source || source->isReadOnly() || source->getText() != checked_) return 5;
+                auto* preview = expandedContent_->findChildWithID("project-notes-expanded-preview");
+                auto* task = preview ? firstTask(*preview) : nullptr;
+                if (!task || !task->getToggleState() || !capture(expanded_, *expandedContent_)) return 6;
+                click(*task);
+                return -1;
+            }
+            case 2: {
+                auto* source = dynamic_cast<juce::TextEditor*>(expandedContent_->findChildWithID(editorId));
+                if (source->getText() != original_ || pane.markdown() != original_) return 7;
+                source->setText(edited_, true);
+                return -1;
+            }
+            case 3: {
+                if (pane.markdown() != edited_ || studio_.sessionMix().memos.song != edited_) {
+                    // TextEditor reports source edits on the message queue.
+                    if (++editorWait_ < 20) { --step_; return -1; }
+                    std::cerr << "Edited memo source: " << pane.markdown() << '\n';
+                    return 8;
+                }
+                juce::MemoryOutputStream bytes;
+                if (ostfstudio::writeOstfpPreview(*studio_.project_, studio_.sessionMix(), bytes).failed()) return 9;
+                juce::MemoryInputStream input(bytes.getData(), bytes.getDataSize(), false);
+                std::unique_ptr<ostfstudio::OstfpPreview> reopened;
+                if (ostfstudio::readOstfpPreview(input, reopened).failed() || !reopened->savedMix
+                    || reopened->savedMix->memos.song != edited_) return 10;
+                pane.loadDocument(original_, false);
+                auto* task = firstTask(pane);
+                return task && !task->isEnabled() && !expandedContent_ ? 0 : 11;
+            }
+        }
+        return 12;
+    }
+
+    void timerCallback() override {
+        const auto result = next();
+        if (result < 0) return;
+        stopTimer();
+        complete_(result);
+    }
+
+    const juce::String original_ = R"NOTE(# Chorus TODO
+- [ ] Check the vocal double
+- [x] Print the drum edit
+
+## Arrangement notes
+> Let the piano carry the pickup.
+- Keep the **bass** open in bar 12.
+- Try `Dm9` at the turnaround.
+
+```
+- [ ] Example task in a code block
+```)NOTE";
+    const juce::String checked_ = original_.replaceSection(original_.indexOf("[ ]") + 1, 1, "x");
+    const juce::String edited_ = original_ + R"NOTE(
+
+1. [ ] Compare the final take)NOTE";
+    const juce::File compact_, expanded_;
+    std::function<void(int)> complete_;
+    ostfstudio::HostAudio audio_;
+    MainComponent studio_;
+    juce::Component::SafePointer<juce::Component> expandedContent_;
+    int step_ = 0;
+    int editorWait_ = 0;
+};
+
+std::unique_ptr<juce::Timer> startProjectNotesCheck(const juce::File& compact, const juce::File& expanded,
+                                                  std::function<void(int)> complete) {
+    return std::make_unique<ProjectNotesProbe>(compact, expanded, std::move(complete));
 }
 
 int checkClapBrowserScan(const juce::File& fixture) {
@@ -3126,13 +3255,14 @@ int checkTrackView(const juce::File& fixture) {
     juce::StringArray actions;
     for (juce::PopupMenu::MenuItemIterator it(external); it.next();) actions.add(it.getItem().text);
     if (!actions.contains(TRANS("About OSTF Studio"))) return 121;
-    auto* examples = findControl<juce::TextEditor>(main, TRANS("Example prompts"));
+    const auto* projectNotes = findControl<ProjectNotesPane>(main, TRANS("Project notes"));
     auto* connection = main.findChildWithID("chatgpt-connection");
-    if (!examples || !examples->isReadOnly() || !connection || !connection->isVisible()) return 122;
+    if (!projectNotes || !connection || !connection->isVisible()
+        || findControl<juce::TextEditor>(main, TRANS("Example prompts"))) return 122;
+    const auto beforeModeChange = projectNotes->markdown();
     const juce::StringArray modeNames{"AI Arrangement Studio", "AI Lyric Studio", "AI Vocal Studio"};
     const auto modes = model.getMenuForIndex(4, {});
     if (modes.getNumItems() != modeNames.size()) return 122;
-    juce::StringArray displayedExamples;
     int previousMode = 0;
     for (juce::PopupMenu::MenuItemIterator it(modes); it.next();) {
         const auto& mode = it.getItem();
@@ -3142,16 +3272,7 @@ int checkTrackView(const juce::File& fixture) {
         const auto selectedMenu = model.getMenuForIndex(4, {});
         for (juce::PopupMenu::MenuItemIterator selected(selectedMenu); selected.next();)
             if (selected.getItem().isTicked != (selected.getItem().itemID == mode.itemID)) return 122;
-        const auto example = examples->getText();
-        if (example.isEmpty() || displayedExamples.contains(example)) return 122;
-        displayedExamples.add(example);
-        auto* next = findControl<juce::TextButton>(main, TRANS("Next example"));
-        auto* previous = findControl<juce::TextButton>(main, TRANS("Previous example"));
-        if (!next || !previous) return 162;
-        next->onClick();
-        if (examples->getText().isEmpty() || examples->getText() == example) return 162;
-        previous->onClick();
-        if (examples->getText() != example) return 162;
+        if (projectNotes->markdown() != beforeModeChange) return 162;
     }
     if (!previousMode) return 122;
     model.menuItemSelected(previousMode, 3);
@@ -3655,7 +3776,7 @@ int checkTrackView(const juce::File& fixture) {
         main.mouseDown(gesture(&main, header, header));
     }
     if (!tempo->isVisible() || tracks->isVisible() || audioEditor->isVisible()) return 76;
-    auto* promptPane = findControl<PromptGuide>(main, TRANS("Prompt guide"));
+    auto* promptPane = findControl<ProjectNotesPane>(main, TRANS("Project notes"));
     auto* picker = findControl<juce::ComboBox>(main, TRANS("Analysis model"));
     auto* refresh = findControl<juce::TextButton>(main, TRANS("Refresh models"));
     auto* deck = dynamic_cast<TransportPanel*>(main.findChildWithID("transport"));

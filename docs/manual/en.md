@@ -26,9 +26,9 @@ Consider an eight-bar guitar solo. In **Scale Editor**, select the guitar and th
 
 ### Ask AI for two bars or start with an image for the whole song
 
-**For a partial arrangement**, try “Give the bass a busier rhythm in the last two bars of the verse. Keep the chords and vocal pitches.” Naming the passage, part and elements to keep makes it easier to compare the proposal with the original. In Studio, select source notes and use an AI-connected tool to propose a motif variation or a change in dynamics. Audition the result before adopting it. The screenshot shows the arrangement prompt guide.
+**For a partial arrangement**, try “Give the bass a busier rhythm in the last two bars of the verse. Keep the chords and vocal pitches.” Naming the passage, part and elements to keep makes it easier to compare the proposal with the original. In Studio, select source notes and use an AI-connected tool to propose a motif variation or a change in dynamics. Audition the result before adopting it.
 
-![AI Arrangement Studio's prompt guide with controls for browsing musical requests](../images/ai-prompt-guide.png)
+[Composition and arrangement prompts](https://github.com/yoh-nak/OSTF-Studio/blob/main/docs/manual/chatgpt-prompts.en.md)
 
 **For a whole-song sketch**, start with “A station at dawn. Open with a quiet waltz and let the last chorus open out.” Ask an external AI that can write OSTF for the form and chords, then for the parts aligned to that score. Open a supported version in Studio to revise one chorus or replace the bass with a player's take. In this workflow the external AI supplies the composition. One-click whole-song composition inside Studio remains a future feature.
 
@@ -294,13 +294,15 @@ To reuse a WAV from the package, select its entry under **Embedded audio**, then
 
 ## Take lanes and notes
 
-Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. Type arrangement reminders in **Project notes** at the top left. The **Prompt guide** button opens the examples. Type listening notes in the dark field beside a take. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
+Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. In the development build, **Project notes** at the top left shows a scrollable Markdown preview. Select the notebook icon to open a resizable window with the editor on the left and live preview on the right. Use `- [ ]` for an open task and `- [x]` for a completed task. Click a checkbox in either preview to update the source text. Type listening notes in the dark field beside a take. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
 
 Open the mixer button on the top row of a track and use **IN** to select the recording source. On MIDI tracks, **VEL** shows the note-on velocity (1–127). On audio tracks, adjust the recording gain in the top row. Mixing view places input level next to gain and track output below. Recording view gives the full lower meter to the input.
 
 ![Recording gain and input level above the track output meter](../images/recording-input-strip.png)
 
-![Project notes beside the button that opens the prompt guide](../images/project-notes.png)
+![Compact Project Notes preview with checkable tasks](../images/project-notes.png)
+
+![Expanded Markdown editor and live preview](../images/project-notes-editor.png)
 
 In **Copper Mile**, use the headphones on **Original riff** and **Octave accents** to compare the opening guitar takes. Write what you hear in the field beside the corresponding take. The note follows that performance when you adopt another take. Hiding the lanes also hides their notes.
 
@@ -390,7 +392,7 @@ Use **Remove boundary / join clips** beside the scissors, right-click a boundary
 
 In Public Alpha 2, load **OSTF Scale Editor** on an instrument track **inside OSTF Studio**. In another DAW, load **OSTF Studio (VST3)** first and open the project there. Choose a chord in the left pane, audition candidates, then choose **Set scale**. The check mark and scale name show the assignment for the selected target. **Harmony** updates Studio’s global scale lane. A pitched track receives its own scale direction. Save the project in Studio or in the DAW containing it.
 
-In the Public Alpha 3, open **wrench → OSTF Scale Editor** on a MIDI track to audition through its assigned instrument. For shared harmony you can also open it from the wrench beside the prompt guide arrows.
+In the Public Alpha 3, open **wrench → OSTF Scale Editor** on a MIDI track to audition through its assigned instrument. For shared harmony you can also open it from the wrench in the top-left project panel.
 
 For a quick suggestion, right-click the **Scale** lane at the bar you want and choose **Suggest scales for this bar…**. Review the tonic, intervals and tick range for each placement, then choose **Apply**. A chord crossing the bar line contributes only the portion inside the bar. Existing scales are kept. Use **Undo** to remove all additions from that review in one step. If Studio cannot find the device, scan the installed Scale Editor VST3 in the plug-in browser.
 
@@ -426,7 +428,7 @@ Open **FX** on a track to see its signal path from top to bottom. Drag a slot by
 
 ### Try a phrase in a different take (Public Alpha 3)
 
-In a track header, the keyboard opens the instrument slot, the wrench opens OSTF Tools, **FX** opens the effect chain and the faders open mix settings. Drop Scale Editor on the scale or chord lane, then open it from the wrench beside the prompt guide arrows. The voicing and audio track wrenches list tools compatible with those tracks.
+In a track header, the keyboard opens the instrument slot, the wrench opens OSTF Tools, **FX** opens the effect chain and the faders open mix settings. Drop Scale Editor on the scale or chord lane, then open it from the wrench in the top-left project panel. The voicing and audio track wrenches list tools compatible with those tracks.
 
 The wrench opens a rack for that track, or for the project when opened from the global timeline. **Add OSTF tool** lists compatible devices. Use **Edit** to open a tool, **Bypass** to suspend it, or drag the left handle to reorder. The saved project restores the slot order.
 
@@ -574,9 +576,9 @@ Open **Details** beside the song information strip to edit the song and its cred
 
 ![Song information and credit settings](../images/song-settings.png)
 
-Use the **Mode** menu to choose arrangement, lyric or vocal work. The prompt guide beside the timeline changes with the mode. Use its arrows to read another example. The toolbar shows the ChatGPT connection status. When working with an external AI, choose the OSTF material to share and review the result before importing it.
+Use the **Mode** menu to choose arrangement, lyric or vocal work. The toolbar shows the ChatGPT connection status. When working with an external AI, choose the OSTF material to share and review the result before importing it.
 
-![AI Arrangement Studio prompt example and navigation arrows](../images/ai-prompt-guide.png)
+[ChatGPT prompt examples](https://github.com/yoh-nak/OSTF-Studio/blob/main/docs/manual/chatgpt-prompts.en.md)
 
 ## DAWproject exchange
 

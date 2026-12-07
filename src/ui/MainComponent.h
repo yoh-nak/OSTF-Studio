@@ -26,7 +26,8 @@ namespace Steinberg::Vst { class IComponent; }
 #include "ui/GlobalLaneEditor.h"
 #include "ui/PianoInspector.h"
 #include "ui/VocalLane.h"
-#include "ui/PromptGuide.h"
+#include "ui/ProjectNotes.h"
+#include "ui/LaneMemo.h"
 #include "ui/SongLoadingOverlay.h"
 #include "ui/PerformanceEditor.h"
 #include "ui/DrumSteps.h"
@@ -350,6 +351,7 @@ private:
     friend int checkLiveSession(const juce::File&);
     friend class PluginFocusProbe;
     friend class VocalTrackProbe;
+    friend class ProjectNotesProbe;
     friend int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance>, std::unique_ptr<juce::AudioPluginInstance>);
     void scanTrackPlugin(std::size_t index);
     void discoverTrackPlugin(std::size_t index);
@@ -643,8 +645,7 @@ private:
     void aiConnectionMenu(juce::Component* anchor=nullptr);
     void displayAiState(const juce::String&, juce::uint32);
     juce::String aiModel_;
-    PromptGuide promptGuide_;
-    void updatePromptGuide();
+    ProjectNotesPane projectNotes_;
     int studioModeIndex_ = 0;
     juce::ComboBox modelPicker_;
     juce::TextButton fetchModels_{TRANS("Refresh models")};

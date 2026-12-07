@@ -17,4 +17,13 @@ public:
         ostfstudio::console::drawLcd(g, getLocalBounds());
         juce::TextEditor::paint(g);
     }
+
+    void replaceCharacterUndoably(int index, const juce::String& value) {
+        const auto selection = getHighlightedRegion();
+        newTransaction();
+        setHighlightedRegion({index, index + 1});
+        insertTextAtCaret(value);
+        setHighlightedRegion(selection);
+        newTransaction();
+    }
 };

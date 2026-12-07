@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Project Notes Markdown editor
+
+The left global panel shows a scrollable preview and an icon that opens a resizable window with Markdown source and live preview. Both previews can toggle task markers. The main view has no text entry. The expanded editor can undo a checkbox edit as a one-character source change. Changing projects closes the old editor. Projects with read-only Production companions continue to display their notes and disable editing.
+
+Reviewed the official SDK 0.5.0 pin `706fd8395183b200f1551cae15e13e27e636ff02` and the existing Production notes mapping. The editor uses the existing OSTFP Production `notes` string, with Markdown interpretation confined to Studio. No new schema, extension or SDK boundary. The supplied Max for Live editor and checkbox interaction were reviewed as references. The Studio editor and preview use native JUCE components.
+
+Reproduce with the Windows Release `OSTFStudio` target and `OSTF Studio.exe --project-notes-smoke <compact-png> <expanded-png>`. Either screenshot path can be omitted when running the regression alone.
+
+Windows x64 Release built and passed the notes smoke test. It checks both views' task controls, source edits, the OSTFP round trip and read-only state. The two manual screenshots were captured from the Studio UI. The documentation check passed for 32 guides and the SDK pin check verified 38 source inputs and three generated files. The local executable is `build-tools/project-notes-preview/OSTF Studio.exe`. macOS, the hosted Studio VST3 and distribution packaging were not exercised.
+
 ## Built-in OSTF Tools
 
 Started from `cb9db13` in `build-tools/sdk-musical-context`. Twelve of the thirteen bundled editors are now registered, instantiated and attached directly in Studio. They use a Studio session key starting with `ostf-tool:` and the existing tool-slot settings. Previously saved VST3 slots retain their original key and restore through the legacy loader. New insertions prefer the built-in entry. Scale Editor retains its compatible VST3 module and the separate WebView and audition connection.
