@@ -10,6 +10,8 @@ Reviewed SDK 0.12.0 at `3c4a1cd9a973aa1b2eecec45c55f1f2418516e14` and upstream d
 
 Windows x64 Release application built in the persistent `sdk-native` tree. The SDK pin, pitch demo, project generator, live session, GM plug-in and flagship browser CTests passed. The direct song-settings smoke and both Generator screenshots were verified. The earlier portable GM binary and installed GM binary share SHA-256 prefix `BB1570A3A8F7`, while the rebuilt GM uses `559C59623E00`. The staging script rejects incomplete stock directories and leaves the installed program untouched.
 
+The complete Windows preview is `build-tools/stock-verified-preview/OSTF Studio.exe`. From this feature checkout, `python tools/stage_portable.py ../sdk-native ../stock-verified-preview` verified and staged 48 Windows x64 stock bundles. The packaged executable passed `--portable-stock-browser-smoke`, `--flagship-browser-smoke`, `--project-generator-smoke` and `--bundled-tools-browser-smoke` with the older Windows installation still present. Browser validation matched every staged bundle path and checked current names for Asterism, all three PM Synths, AN Synth, WT Synth, GM Sound Module, Core Delay, Core Reverb and the Visual series. The earlier Windows installer was left installed. macOS, a new installer and a live AI provider have not been verified.
+
 ## Mixer capture and project starter drafts
 
 Continued from `740a513`. Cue places the output selector immediately below its meters. The mixer has one Capture MIDI action in its toolbar for the currently armed MIDI input. The track input menu still enters the same take-aware capture handler. Source strips use a full-width VEL indicator. The plug-in browser no longer provides hover tooltips on device rows or its type buttons.
