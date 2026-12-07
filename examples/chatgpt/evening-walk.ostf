@@ -1,0 +1,283 @@
+{
+  "format": "OSTF",
+  "version": "5.2.0",
+  "ppq": 480,
+  "song": {
+    "title": "Evening Walk"
+  },
+  "timeline": {
+    "duration": 7680,
+    "sections": [
+      {
+        "id": "evening",
+        "name": "Evening Walk",
+        "start": 0,
+        "duration": 7680
+      }
+    ],
+    "meterChanges": [
+      {
+        "at": 0,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ],
+    "tempoChanges": [
+      {
+        "at": 0,
+        "bpm": 96
+      }
+    ]
+  },
+  "harmony": {
+    "chords": [
+      {
+        "id": "chord-1",
+        "start": 0,
+        "duration": 1920,
+        "label": "C",
+        "root": {
+          "step": "C",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-2",
+        "start": 1920,
+        "duration": 1920,
+        "label": "Am",
+        "root": {
+          "step": "A",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          3,
+          7
+        ]
+      },
+      {
+        "id": "chord-3",
+        "start": 3840,
+        "duration": 1920,
+        "label": "F",
+        "root": {
+          "step": "F",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      },
+      {
+        "id": "chord-4",
+        "start": 5760,
+        "duration": 1920,
+        "label": "G",
+        "root": {
+          "step": "G",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          4,
+          7
+        ]
+      }
+    ],
+    "scales": []
+  },
+  "tracks": [
+    {
+      "id": "melody",
+      "name": "Melody",
+      "trackType": "melodic",
+      "midi": {
+        "mode": "singleChannel",
+        "channel": 1
+      },
+      "clips": [
+        {
+          "id": "melody-clip",
+          "start": 0,
+          "duration": 7680,
+          "notes": [
+            {
+              "id": "melody-1",
+              "start": 0,
+              "duration": 480,
+              "velocity": 84,
+              "pitch": 64
+            },
+            {
+              "id": "melody-2",
+              "start": 480,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 67
+            },
+            {
+              "id": "melody-3",
+              "start": 960,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 72
+            },
+            {
+              "id": "melody-4",
+              "start": 1440,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 71
+            },
+            {
+              "id": "melody-5",
+              "start": 1920,
+              "duration": 480,
+              "velocity": 84,
+              "pitch": 69
+            },
+            {
+              "id": "melody-6",
+              "start": 2400,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 67
+            },
+            {
+              "id": "melody-7",
+              "start": 2880,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 64
+            },
+            {
+              "id": "melody-8",
+              "start": 3360,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 60
+            },
+            {
+              "id": "melody-9",
+              "start": 3840,
+              "duration": 480,
+              "velocity": 84,
+              "pitch": 65
+            },
+            {
+              "id": "melody-10",
+              "start": 4320,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 69
+            },
+            {
+              "id": "melody-11",
+              "start": 4800,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 72
+            },
+            {
+              "id": "melody-12",
+              "start": 5280,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 69
+            },
+            {
+              "id": "melody-13",
+              "start": 5760,
+              "duration": 480,
+              "velocity": 84,
+              "pitch": 67
+            },
+            {
+              "id": "melody-14",
+              "start": 6240,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 71
+            },
+            {
+              "id": "melody-15",
+              "start": 6720,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 69
+            },
+            {
+              "id": "melody-16",
+              "start": 7200,
+              "duration": 480,
+              "velocity": 74,
+              "pitch": 67
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bass",
+      "name": "Bass",
+      "trackType": "melodic",
+      "midi": {
+        "mode": "singleChannel",
+        "channel": 2
+      },
+      "clips": [
+        {
+          "id": "bass-clip",
+          "start": 0,
+          "duration": 7680,
+          "notes": [
+            {
+              "id": "bass-1",
+              "start": 0,
+              "duration": 1920,
+              "velocity": 68,
+              "pitch": 48
+            },
+            {
+              "id": "bass-2",
+              "start": 1920,
+              "duration": 1920,
+              "velocity": 68,
+              "pitch": 45
+            },
+            {
+              "id": "bass-3",
+              "start": 3840,
+              "duration": 1920,
+              "velocity": 68,
+              "pitch": 41
+            },
+            {
+              "id": "bass-4",
+              "start": 5760,
+              "duration": 1920,
+              "velocity": 68,
+              "pitch": 43
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "soundSlots": [],
+  "lyrics": {
+    "documents": [],
+    "phrases": [],
+    "units": [],
+    "alignments": []
+  },
+  "resources": []
+}
