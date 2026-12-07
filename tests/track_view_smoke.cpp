@@ -821,6 +821,11 @@ private:
         const auto read = scaleproposal::read(independent, score, range, revision, wire, rows);
         if (independent.unexpectedQuery) return false;
         if (read.failed()) { std::cerr << read.getErrorMessage() << '\n'; return false; }
+        const auto native = ostfstudio::tools::makeScaleEditor();
+        std::string nativeWire;
+        juce::Array<juce::var> nativeRows;
+        if (scaleproposal::read(*native, score, range, revision, nativeWire, nativeRows).failed()
+            || nativeWire != wire || nativeRows.size() != rows.size()) return false;
         PublicToolProbe legacy(*component);
         legacy.legacyOnly = true;
         std::string legacyWire;
@@ -2990,6 +2995,22 @@ int checkClapBrowserScan(const juce::File& fixture) {
     if (custom.createDirectory().failed()) return 6;
     const auto copy = custom.getChildFile(fixture.getFileName());
     if (!(fixture.isDirectory() ? fixture.copyDirectoryTo(copy) : fixture.copyFileTo(copy))) return 6;
+    const auto package = custom.getChildFile("org.example.scan-test/1.2.0");
+    const auto descriptor = package.getChildFile("ostf-tool.json");
+    if (package.createDirectory().failed() || !package.getChildFile("tool.exe").replaceWithText("not a runnable program")
+        || !descriptor.replaceWithText(R"({
+            "manifestVersion":1,"toolId":"org.example.scan-test","version":"1.2.0","displayName":"Scanner test",
+            "capabilities":{"revisions":[1],"operations":[{"operation":"edit-scale","target":"harmony-range","requiredHostFeatures":[]}]},
+            "settingsSchemas":[],"entryPoints":[{"os":"windows","arch":"x86_64","transport":"framed-json-stdio-v1","executable":"tool.exe"}]
+        })")) return 26;
+    const auto invalidPackage = custom.getChildFile("org.example.scan-test/2.0.0");
+    if (invalidPackage.createDirectory().failed()
+        || !descriptor.copyFileTo(invalidPackage.getChildFile(descriptor.getFileName()))) return 27;
+    const auto duplicate = custom.getChildFile("org.example.scan-test/3.0.0");
+    const auto repeatedName = descriptor.loadFileAsString().replace("1.2.0", "3.0.0")
+        .replace("\"displayName\":", "\"displayName\":\"Duplicate\",\"displayName\":");
+    if (duplicate.createDirectory().failed()
+        || !duplicate.getChildFile(descriptor.getFileName()).replaceWithText(repeatedName)) return 29;
     const auto customCache = directory.getChildFile("custom-scan");
     if (customCache.createDirectory().failed()) return 7;
     juce::XmlElement folders("scan-folders");
@@ -3010,6 +3031,11 @@ int checkClapBrowserScan(const juce::File& fixture) {
     juce::KnownPluginList scopedList;
     scopedList.recreateFromXml(*scopedSaved);
     if (scopedList.getTypes().size() != 1 || scopedList.getTypes()[0].fileOrIdentifier != copy.getFullPathName()) return 25;
+    for (const auto& cache : {customCache, scopedCache}) {
+        const auto inventory = juce::XmlDocument::parse(cache.getChildFile("ostf-tools-discovery.xml"));
+        if (!inventory || inventory->getNumChildElements() != 1
+            || inventory->getFirstChildElement()->getStringAttribute("path") != descriptor.getFullPathName()) return 28;
+    }
     return 0;
 }
 

@@ -625,3 +625,9 @@ The factory vowel and consonant recordings are synthesized from HTS Voice Mei of
 The two opening performances in Copper Mile and Paper Lantern Replies use the OSTF 5.1 MIDI take group. The arrangement uses comp names for its lanes. Live Session reads the same group to show the selected comp ordinal and the number of performances. Hover reveals its name. Audition overlays are transient, while adoption selects the materialized comp output. Source and output clips carry their own note and program-change IDs.
 
 SUPER KNOBBER GUITAR shares the LEAD MIDI, MPE, oversampling, preset browser and CC-learn implementation. Its native engine renders three independent voices through the guitar amp/cabinet and the stereo post-effects. The 367 factory values per sound come from the supplied v1.0 device. Guitar tuning, master switches and pedal routing belong to plug-in state. Studio hosts the instrument through its ordinary VST3 interface.
+
+### Vocal export and independent tool discovery
+
+The vocal exporters use the same voice ownership, active-comp selection, lyric alignment, and monophonic voice splitting. SVP uses its original timing units. VSQX and USTX independently quantize note endpoints to 480 ticks per quarter, preserving adjacent endpoints and returning an error for collapsed notes. VSQX applies a one-measure pre-roll and writes placeholder phonemes for regeneration by the destination editor.
+
+Scale Editor shares its document and WebView editor between the native Studio tool and the compatibility VST3. The native host passes the project and a generation/hash-checked commit callback directly. Scale proposals use the SDK request envelope and the existing host validation before editing. The scanner maintains a separate local descriptor inventory for external packages. Current Studio execution support covers its built-in tools. External initialization, permission and version selection are tracked separately from static discovery.

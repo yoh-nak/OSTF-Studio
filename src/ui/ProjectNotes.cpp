@@ -660,14 +660,22 @@ private:
 
 void ProjectNotesPane::drawMemoIcon(Graphics& g, juce::Rectangle<float> frame, bool filled) {
     const auto icon = frame.withSizeKeepingCentre(13.f, 13.f);
+    const auto page = icon.reduced(1.5f, 0.f);
     if (filled) {
-        g.setColour(Colour(0xff1d7770));
-        g.fillRoundedRectangle(frame, 3.f);
+        g.setColour(Colour(0xffffce70));
+        g.fillRoundedRectangle(frame.reduced(0.5f), 3.f);
+        g.setColour(Colour(0xff24201a));
+        g.fillRoundedRectangle(page, 1.5f);
+        g.setColour(Colour(0xffffce70));
+        for (const float dy : {4.f, 7.f, 10.f})
+            g.drawHorizontalLine(int(icon.getY() + dy), icon.getX() + 4.f, icon.getRight() - (dy == 10.f ? 6.f : 4.f));
+    } else {
+        g.setColour(Colour(0xff19242b));
+        g.fillRoundedRectangle(frame.reduced(0.5f), 3.f);
+        g.setColour(Colour(0xffa7b8c2));
+        g.drawRoundedRectangle(page, 1.5f, 1.1f);
+        g.drawHorizontalLine(int(icon.getCentreY()), icon.getX() + 4.f, icon.getRight() - 4.f);
     }
-    g.setColour(filled ? Colours::white : accent);
-    g.drawRoundedRectangle(icon.reduced(1.5f, 0.f), 1.5f, 1.1f);
-    for (const float dy : {4.f, 7.f, 10.f})
-        g.drawHorizontalLine(int(icon.getY() + dy), icon.getX() + 4.f, icon.getRight() - (dy == 10.f ? 6.f : 4.f));
 }
 
 namespace {

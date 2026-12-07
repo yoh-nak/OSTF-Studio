@@ -101,7 +101,7 @@ In Public Alpha 3, **File → Open** also opens an overview for OSTF 5.4.0 and t
 
 To adjust dynamics in a 5.4 or candidate 6.0 copy, choose a section or chord in the timeline’s velocity menu and apply a signed offset. You can raise a whole chorus and then soften one chord within it. The note count follows the selected track, clip and take.
 
-To fill gaps in an editable song’s harmony, right-click a bar on the global scale lane and choose **Suggest scales for this bar…**. Studio asks the Scale Editor VST3 for chord-based suggestions through the official SDK. Review the placements and apply them together. One Undo restores the previous scales.
+To fill gaps in an editable song’s harmony, right-click a bar on the global scale lane and choose **Suggest scales for this bar…**. Studio asks the built-in Scale Editor for chord-based suggestions using the official SDK editing contract. Review the placements and apply them together. One Undo restores the previous scales.
 
 In Public Alpha 3, Note Split can apply its previewed strokes to the current take through the official SDK proposal validator. A single Undo restores the original passage. [Note Split guide](docs/plugins/workstations.en.md#ostf-note-split)
 
@@ -515,3 +515,5 @@ The development build includes a freeze toggle on each Arrangement track and sep
 Track headers show mute in yellow, solo in blue and record arm in red. The headphone switch sends pre-fader audio to the Cue strip. On an audio track, IN selects an enabled mono input or adjacent stereo pair. Its input meter follows the recording gain even with playback stopped.
 
 The Track menu offers initial and cursor-position MIDI patches. Select Program Change, CC 0 or CC 32 below the piano roll to edit changes over time. ChatGPT import analysis has Arrangement, Lyric and Vocal focus modes and a model-list refresh in the connected account menu.
+
+The development build exports lead and backing vocals to SVP, VSQX and USTX. The 13 bundled OSTF Tools open natively in Studio, and independent tool packages can be discovered through their installation descriptors. [Vocal export](docs/manual/en.md#vocal-project-export) · [OSTF Tools discovery](docs/manual/en.md#installed-ostf-tools)

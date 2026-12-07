@@ -623,3 +623,23 @@ A new recording opens in waveform view. Use it for intact audio, drum loops and 
 For a sustained kick or tom, use the pitch piano roll on its isolated track to tune the tail to the bass. Keep a drum loop in waveform view to adjust its timing.
 
 If the instruments are on separate tracks, select the stem you want to edit. To isolate part of a mix, drop the file into **Stem Separator**, then drag its estimated vocal or bass WAV back to a new track. The pitch editor handles one detected pitch at a time. Overlapping pitch observations in a mixed recording are read-only. Independent note regions play the source sample for each voice. [Stem Separator guide](../plugins/analysis.en.md#stem-separator)
+
+## Vocal project export
+
+Use **File → Export Synthesizer V (.svp)**, **Export VOCALOID (.vsqx)** or **Export OpenUtau (.ustx)**, then choose the lead, chorus, or both. The current comp supplies enabled vocal notes and aligned lyric text. The output includes tempo and meter changes. Overlapping notes are placed on separate vocal tracks.
+
+In VOCALOID, import the VSQX and select an installed voice. Regenerate or check pronunciation from the imported lyrics. In OpenUtau, open the USTX and choose a singer and phonemizer for each track. These exports carry score data. Voice libraries and detailed OSTF vocal expression remain in their original environments.
+
+[Official VOCALOID import compatibility](https://www.vocaloid.com/en/support/faq/603) · [OpenUtau USTX reference](https://github.com/openutau/OpenUtau/wiki/USTX-file-format)
+
+## Installed OSTF Tools
+
+In **Settings → Plug-ins → Scan folders**, the default OSTF Tools roots are listed independently of plug-in folders. Put a package descriptor at `<toolId>/<version>/ostf-tool.json`, then use **Scan plug-ins**. The **OSTF Tools** tab lists these packages separately and shows whether an entry point matches the OS and CPU. The scanner reads descriptors without starting their programs. The 13 bundled tools, including Scale Editor, open inside Studio. Existing VST3 assignments still use their saved device identity.
+
+| OS | User installation root | System installation root |
+| --- | --- | --- |
+| Windows | `%LOCALAPPDATA%/OSTF/Tools` | `%ProgramData%/OSTF/Tools` |
+| macOS | `~/Library/Application Support/OSTF/Tools` | `/Library/Application Support/OSTF/Tools` |
+| Linux | `$XDG_DATA_HOME/ostf/tools` or `~/.local/share/ostf/tools` | `ostf/tools` under each absolute XDG data directory |
+
+For a configured scan, Studio enumerates the user installation root, custom roots in registration order, then system roots. External packages are discoverable. Execution and automatic version selection are pending.

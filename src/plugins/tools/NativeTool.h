@@ -10,11 +10,14 @@ public:
     virtual unsigned capabilities() const = 0;
     virtual void attachTool(const Host*) = 0;
     virtual void attachTool(const SectionHost*) = 0;
+    using ScaleCommit = std::function<bool(const char*, const char*, int)>;
+    virtual void syncScale(const juce::String&, ScaleCommit) {}
     virtual std::string descriptor() const { return {}; }
     virtual juce::Result propose(const std::string&, std::string&) {
         return juce::Result::fail(TRANS("Unsupported OSTF tool contract."));
     }
 };
+std::unique_ptr<NativeTool> makeScaleEditor();
 std::unique_ptr<NativeTool> makeNoteSplit();
 std::unique_ptr<NativeTool> makeGuitarVoicer();
 std::unique_ptr<NativeTool> makeMotifExpander();
@@ -34,6 +37,7 @@ struct NativeToolEntry {
     const char* id;
     bool pitched;
     std::unique_ptr<NativeTool> (*create)();
+    const char* extraCategories = "";
 };
 inline constexpr NativeToolEntry nativeTools[] {
     {"OSTF Note Split", "note-split", false, makeNoteSplit},
@@ -48,6 +52,7 @@ inline constexpr NativeToolEntry nativeTools[] {
     {"OSTF Legato", "legato", true, makeLegato},
     {"OSTF Velocity Range", "velocity-range", false, makeVelocityRange},
     {"OSTF Velocity Shaper", "velocity-shaper", false, makeVelocityShaper},
+    {"OSTF Scale Editor", "scale-editor", false, makeScaleEditor, "|OstfGlobal|OstfAudio|OstfVoicing"},
 };
 inline const NativeToolEntry* findNativeTool(const juce::String& id) {
     for (const auto& entry : nativeTools)
@@ -65,7 +70,7 @@ inline juce::PluginDescription nativeToolDescription(const NativeToolEntry& entr
     type.pluginFormatName = nativeToolFormat;
     type.manufacturerName = "OSTF Studio";
     type.uniqueId = type.fileOrIdentifier.hashCode();
-    type.category = entry.pitched ? "OstfTool|OstfPitched" : "OstfTool";
+    type.category = juce::String(entry.pitched ? "OstfTool|OstfPitched" : "OstfTool") + entry.extraCategories;
     return type;
 }
 }

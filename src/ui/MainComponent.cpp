@@ -129,7 +129,7 @@ bool stackTimelineNavigation(int innerWidth, int workspaceHeight) {
 enum MenuCommand { openFile = 1, createProject, showPiano, showMixer, showDevices, showAbout, showPlugins,
                    saveScore, saveProject, showOutputs, addPitched, addDrums, addAudio, removeTrack,
                    exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, studioArrangement, studioLyric, studioVocal, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
-                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, freezeTrackItem, unfreezeTrackItem, freezeAllItem, unfreezeAllItem, scanPluginsSetting, scanFoldersSetting };
+                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportVsqxLead, exportVsqxChorus, exportVsqxAll, exportUstxLead, exportUstxChorus, exportUstxAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, freezeTrackItem, unfreezeTrackItem, freezeAllItem, unfreezeAllItem, scanPluginsSetting, scanFoldersSetting };
 constexpr const char* studioModes[] {"AI Arrangement Studio", "AI Lyric Studio", "AI Vocal Studio"};
 static_assert(std::size(studioModes) == studioVocal - studioArrangement + 1);
 constexpr int historyLimits[]{16, 32, 64, 128}, historyMemoryOptions[]{8, 16, 32, 64}, meterRates[]{6, 12, 24};
@@ -1605,11 +1605,16 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             menu.addSubMenu(TRANS("Print"),printing,project_!=nullptr);
             menu.addItem(exportMusicXml, TRANS("Export MusicXML..."), project_ != nullptr);
             menu.addItem(exportChordPro, TRANS("Export ChordPro..."), project_ != nullptr);
-            juce::PopupMenu svp;
-            svp.addItem(exportSvpLead, TRANS("Lead melody only"));
-            svp.addItem(exportSvpChorus, TRANS("Chorus only"));
-            svp.addItem(exportSvpAll, TRANS("Lead melody and chorus"));
-            menu.addSubMenu(TRANS("Export Synthesizer V (.svp)"), svp, project_ != nullptr);
+            const auto addVocalMenu = [&](const juce::String& label, int lead, int chorus, int all) {
+                juce::PopupMenu parts;
+                parts.addItem(lead, TRANS("Lead melody only"));
+                parts.addItem(chorus, TRANS("Chorus only"));
+                parts.addItem(all, TRANS("Lead melody and chorus"));
+                menu.addSubMenu(label, parts, project_ != nullptr);
+            };
+            addVocalMenu(TRANS("Export Synthesizer V (.svp)"), exportSvpLead, exportSvpChorus, exportSvpAll);
+            addVocalMenu(TRANS("Export VOCALOID (.vsqx)"), exportVsqxLead, exportVsqxChorus, exportVsqxAll);
+            addVocalMenu(TRANS("Export OpenUtau (.ustx)"), exportUstxLead, exportUstxChorus, exportUstxAll);
             menu.addSeparator();
             menu.addItem(importMedia, TRANS("Import and transcription"));
             break;
@@ -1917,6 +1922,12 @@ void MainComponent::menuItemSelected(int item, int) {
         case exportSvpLead: saveDocument(SaveFormat::svpLead); break;
         case exportSvpChorus: saveDocument(SaveFormat::svpChorus); break;
         case exportSvpAll: saveDocument(SaveFormat::svpAll); break;
+        case exportVsqxLead: saveDocument(SaveFormat::vsqxLead); break;
+        case exportVsqxChorus: saveDocument(SaveFormat::vsqxChorus); break;
+        case exportVsqxAll: saveDocument(SaveFormat::vsqxAll); break;
+        case exportUstxLead: saveDocument(SaveFormat::ustxLead); break;
+        case exportUstxChorus: saveDocument(SaveFormat::ustxChorus); break;
+        case exportUstxAll: saveDocument(SaveFormat::ustxAll); break;
         case exportChordPro: saveDocument(SaveFormat::chordPro); break;
         case exportMidi0: saveDocument(SaveFormat::midi0); break;
         case exportMixAudio: chooseAudioExport(); break;
@@ -3199,15 +3210,15 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         const size_t owner=selectedTrack_ && *selectedTrack_<trackControls_.size()?*selectedTrack_:0;
         const size_t dest=trackControls_[owner]->outputTrack.value_or(owner);
         for (const auto& slot:globalTools_.toolSlots)
-            if (slot->preview && slot->plugin && slot->editor && slot->editor->isVisible())
-                previews[dest].emplace_back(slot->plugin.get(),trackControls_[owner]->midiChannel);
+            if (slot->preview && slot->processor() && slot->editor && slot->editor->isVisible())
+                previews[dest].emplace_back(slot->processor(),trackControls_[owner]->midiChannel);
     }
     for (size_t i=0;i<trackControls_.size();++i) {
         const auto& source=*trackControls_[i];
         const auto dest=midiOutputs_.contains(project_->trackIds[int(i)]) ? i : source.outputTrack.value_or(i);
         for (const auto& slot:source.toolSlots)
-            if (slot->preview && slot->plugin && slot->editor && slot->editor->isVisible())
-                previews[dest].emplace_back(slot->plugin.get(),source.midiChannel);
+            if (slot->preview && slot->processor() && slot->editor && slot->editor->isVisible())
+                previews[dest].emplace_back(slot->processor(),source.midiChannel);
     }
     for (std::size_t i = 0; i < trackControls_.size(); ++i) {
         const auto& track = *trackControls_[i];
@@ -4609,22 +4620,28 @@ void MainComponent::saveDocument(SaveFormat format) {
     const bool xml = format == SaveFormat::musicXml;
     const bool chords = format == SaveFormat::chordPro;
     const bool svp = format == SaveFormat::svpLead || format == SaveFormat::svpChorus || format == SaveFormat::svpAll;
+    const bool vsqx = format >= SaveFormat::vsqxLead && format <= SaveFormat::vsqxAll;
+    const bool ustx = format >= SaveFormat::ustxLead && format <= SaveFormat::ustxAll;
+    const bool vocal = svp || vsqx || ustx;
+    const bool lead = format == SaveFormat::svpLead || format == SaveFormat::vsqxLead || format == SaveFormat::ustxLead;
+    const bool chorus = format == SaveFormat::svpChorus || format == SaveFormat::vsqxChorus || format == SaveFormat::ustxChorus;
+    const auto parts = lead ? ostfstudio::SynthVParts::lead : chorus ? ostfstudio::SynthVParts::chorus : ostfstudio::SynthVParts::all;
     const bool exchange = format == SaveFormat::dawproject;
-    const bool exporting = exchange || xml || chords || midi || svp;
-    const juce::String extension = exchange ? "dawproject" : svp ? "svp" : xml ? "musicxml" : chords ? "chordpro" : midi ? "mid" : package ? "ostfp" : "ostf";
+    const bool exporting = exchange || xml || chords || midi || vocal;
+    const juce::String extension = exchange ? "dawproject" : svp ? "svp" : vsqx ? "vsqx" : ustx ? "ustx" : xml ? "musicxml" : chords ? "chordpro" : midi ? "mid" : package ? "ostfp" : "ostf";
     auto title = juce::File::createLegalFileName(project_->title).trim();
     if (title.isEmpty()) title = "Untitled";
-    if (svp) title += format == SaveFormat::svpLead ? "-lead" : format == SaveFormat::svpChorus ? "-chorus" : "-vocals";
+    if (vocal) title += lead ? "-lead" : chorus ? "-chorus" : "-vocals";
     const bool upgrading = !exporting && legacySourceFile_ != juce::File{};
     const auto start = upgrading
         ? legacySourceFile_.getSiblingFile(legacySourceFile_.getFileNameWithoutExtension() + "-5.0.0." + extension)
         : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(title + "." + extension);
-    const auto dialogTitle = juce::translate(exchange ? "Export DAWproject..." : svp ? "Export Synthesizer V (.svp)" : xml ? "Export MusicXML..." : chords ? "Export ChordPro..." : midi ? "Save as MIDI (SMF)" : package ? "Save as OSTFP" : "Save as OSTF")
+    const auto dialogTitle = juce::translate(exchange ? "Export DAWproject..." : svp ? "Export Synthesizer V (.svp)" : vsqx ? "Export VOCALOID (.vsqx)" : ustx ? "Export OpenUtau (.ustx)" : xml ? "Export MusicXML..." : chords ? "Export ChordPro..." : midi ? "Save as MIDI (SMF)" : package ? "Save as OSTFP" : "Save as OSTF")
         + (upgrading ? " (OSTF " + project_->sourceVersion + " " + juce::String::charToString(0x2192) + " 5.0.0)" : juce::String{});
     chooser_ = std::make_unique<juce::FileChooser>(dialogTitle, start, chords ? "*.chordpro;*.cho" : "*." + extension);
     chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                               | juce::FileBrowserComponent::warnAboutOverwriting,
-        [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, package, midi, xml, chords, svp, exchange, exporting, format,
+        [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, package, midi, xml, chords, svp, vsqx, vocal, parts, exchange, exporting, format,
          extension](const juce::FileChooser& chooser) {
             if (!safe || safe->projectGeneration_ != generation) return;
             const auto file = chooser.getResult();
@@ -4641,10 +4658,11 @@ void MainComponent::saveDocument(SaveFormat format) {
                 juce::FileOutputStream output(temporary.getFile());
                 if (output.openedOk() && exchange) {
                     result = ostfstudio::writeDawProject(*safe->project_,safe->sessionMix(),output,report);
-                } else if (output.openedOk() && svp) {
-                    using ostfstudio::SynthVParts;
-                    const auto parts = format == SaveFormat::svpLead ? SynthVParts::lead : format == SaveFormat::svpChorus ? SynthVParts::chorus : SynthVParts::all;
-                    result = ostfstudio::writeSynthV(*safe->project_, parts, output);
+                } else if (output.openedOk() && vocal) {
+                    using ostfstudio::VocalProjectFormat;
+                    result = svp ? ostfstudio::writeSynthV(*safe->project_, parts, output)
+                                 : ostfstudio::writeVocalProject(*safe->project_, parts,
+                                       vsqx ? VocalProjectFormat::vsqx : VocalProjectFormat::ustx, output);
                 } else if (output.openedOk() && (xml || chords)) {
                     const auto score = ostfstudio::notationScore(*safe->project_);
                     result = xml ? ostfstudio::writeSongXml(output, score) : ostfstudio::writeChordPro(output, score);
@@ -4675,7 +4693,8 @@ void MainComponent::saveDocument(SaveFormat format) {
             }
             if (result.wasOk() && !report.isEmpty()) juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
                 TRANS("DAWproject conversion"), report.joinIntoString("\n"));
-            const auto detail = svp ? TRANS(" / Set the voice and vocal expression in Synthesizer V.") : juce::String{};
+            const auto detail = svp ? TRANS(" / Set the voice and vocal expression in Synthesizer V.")
+                : vocal ? TRANS(" / Select a voice and review pronunciation in the destination editor.") : juce::String{};
             safe->statusLabel_.setText(result.wasOk() ? TRANS("Saved ") + file.getFileName() + detail : juce::translate(result.getErrorMessage()),
                                        juce::dontSendNotification);
         });
@@ -7085,6 +7104,18 @@ bool MainComponent::applyScaleEdit(std::size_t generation,const char* base,const
     }
     return true;
 }
+void MainComponent::connectScaleTool(ToolSlot& slot) {
+    if (!project_) return;
+    if (slot.native) {
+        auto& tool = static_cast<ostfstudio::tools::NativeTool&>(*slot.native);
+        tool.syncScale(project_->sourceScore.toString(),
+            [self = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_]
+            (const char* base, const char* edited, int size) {
+                return self && self->applyScaleEdit(generation, base, edited, size);
+            });
+    } else if (slot.plugin) connectScaleEditor(*slot.plugin);
+}
+
 void MainComponent::connectScaleEditor(juce::AudioPluginInstance& instance) {
     if (!project_) return;
     auto* vst = instance.getVST3Client();
@@ -7136,14 +7167,14 @@ bool MainComponent::scaleEditorMonitoring() const {
 }
 void MainComponent::refreshScaleEditors() {
     if (!project_) return;
-    for (const auto& slot:globalTools_.toolSlots) if (slot->preview && slot->plugin) connectScaleEditor(*slot->plugin);
+    for (const auto& slot:globalTools_.toolSlots) if (slot->preview) connectScaleTool(*slot);
     const auto update = [this](const EffectChain& chain) {
         for (const auto& slot : chain.slots)
             if (slot.effect) connectScaleEditor(*slot.effect);
     };
     for (const auto& track : trackControls_) {
         if (track->instance) connectScaleEditor(*track->instance);
-        for (const auto& slot:track->toolSlots) if (slot->preview && slot->plugin) connectScaleEditor(*slot->plugin);
+        for (const auto& slot:track->toolSlots) if (slot->preview) connectScaleTool(*slot);
         update(track->effects);
     }
     for (const auto& output : outputControls_) update(output.effects);
@@ -10272,10 +10303,23 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     : lane.kind == TimelineLane::chord ? "chord" : lane.kind == TimelineLane::scale ? "scale" : nullptr;
                 const auto* memoId = track ? region.clipId : region.objectId;
                 if (kind && memoId) {
-                    auto icon = bounds.withTrimmedLeft(bounds.getWidth() - 18).removeFromTop(std::min(18, bounds.getHeight()));
+                    auto icon = bounds.withTrimmedLeft(bounds.getWidth() - 18);
+                    const bool ownRow = bounds.getHeight() >= 38;
+                    if (ownRow) icon = icon.removeFromBottom(18);
+                    else {
+                        const auto gap = caption.getRight() - 18;
+                        if (gap <= caption.getX() + 20) {
+                            g.setFont(juce::FontOptions(13.f));
+                            g.setColour(juce::Colours::white);
+                            g.drawText(label, caption, juce::Justification::centredLeft);
+                            continue;
+                        }
+                        icon.setRight(caption.getRight());
+                        icon.setLeft(gap);
+                        caption.setRight(gap);
+                    }
                     drawObjectMemo(g, icon, {kind, track ? project_->trackIds[int(*track)] : juce::String{}, juce::String::fromUTF8(memoId)},
                                    juce::String::fromUTF8(region.label));
-                    caption.setRight(std::min(caption.getRight(), icon.getX()));
                 }
             }
             if (rowHeight >= 70 - TrackRowSize::grip) caption = caption.removeFromTop(18);
@@ -10581,11 +10625,9 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                         g.fillRect(clip.getRight() - 3, clip.getY() + 1, 3, std::max(1, clip.getHeight() - 2));
                     }
                     g.setColour(juce::Colours::white);
-                    if (clip.getWidth() >= 32 && audio->regionId.isNotEmpty()) {
-                        auto icon = clip.withTrimmedLeft(clip.getWidth() - 19).withTrimmedRight(3)
-                            .removeFromTop(std::min(18, clip.getHeight()));
+                    if (clip.getWidth() >= 32 && clip.getHeight() >= 38 && audio->regionId.isNotEmpty()) {
+                        auto icon = clip.withTrimmedLeft(clip.getWidth() - 19).withTrimmedRight(3).removeFromBottom(18);
                         drawObjectMemo(g, icon, {"audio", project_->trackIds[int(i)], audio->regionId}, label);
-                        labelArea.setRight(std::min(labelArea.getRight(), icon.getX()));
                     }
                     if (clip.getWidth() >= 25)
                         g.drawText((audio->timing.loop ? juce::String::charToString(0x21bb) + " " : juce::String()) + label, labelArea.reduced(3, 0), juce::Justification::centredLeft);

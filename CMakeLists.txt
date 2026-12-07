@@ -135,13 +135,22 @@ if (OSTF_STUDIO_BUILD_GUI)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/DocumentTypes.plist")
     file(READ "${CMAKE_CURRENT_SOURCE_DIR}/assets/DocumentTypes.plist" ostf_document_types)
     if(MSVC)
-        set_property(SOURCE tests/track_view_smoke.cpp tests/notation_smoke.cpp tests/ostfp_preview_tests.cpp
+        set_property(SOURCE src/plugins/scale/ScaleEditor.cpp tests/track_view_smoke.cpp tests/notation_smoke.cpp tests/ostfp_preview_tests.cpp
                      APPEND PROPERTY COMPILE_OPTIONS /utf-8)
+    endif()
+    if(WIN32 AND NOT JUCE_WEBVIEW2_PACKAGE_LOCATION)
+        FetchContent_Declare(ostf_webview2
+            URL https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3485.44/microsoft.web.webview2.1.0.3485.44.nupkg
+            URL_HASH SHA256=bc09150b179246ac90189649b13be8e6b11b3ac200e817e18df106e1f3cf489e
+            SOURCE_DIR "${CMAKE_BINARY_DIR}/_deps/Microsoft.Web.WebView2-1.0.3485.44")
+        FetchContent_MakeAvailable(ostf_webview2)
+        get_filename_component(JUCE_WEBVIEW2_PACKAGE_LOCATION "${ostf_webview2_SOURCE_DIR}" DIRECTORY)
     endif()
     juce_add_gui_app(OSTFStudio
         PRODUCT_NAME "OSTF Studio"
         COMPANY_NAME "OSTF"
         BUNDLE_ID "org.ostf.studio"
+        NEEDS_WEBVIEW2 TRUE NEEDS_WEB_BROWSER TRUE
         MICROPHONE_PERMISSION_ENABLED TRUE
         MICROPHONE_PERMISSION_TEXT "OSTF Studio uses the selected audio input to record audio clips and display input levels."
         ICON_BIG "assets/AppIcon.png"
@@ -162,12 +171,14 @@ if (OSTF_STUDIO_BUILD_GUI)
         examples/demo-songs/offset-bridges.ostfp examples/demo-songs/copper-mile.ostfp examples/demo-songs/first-light-vector.ostfp)
     juce_add_plugin(OSTFStudioPlugin COMPANY_NAME "OSTF Studio" BUNDLE_ID org.ostf.studio.plugin
         PLUGIN_MANUFACTURER_CODE Ostf PLUGIN_CODE Osd1 PRODUCT_NAME "OSTF Studio"
-        IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE FORMATS VST3 VST3_CATEGORIES Instrument
+        IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE NEEDS_WEBVIEW2 TRUE NEEDS_WEB_BROWSER TRUE FORMATS VST3 VST3_CATEGORIES Instrument
         VST3_COPY_DIR "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>" COPY_PLUGIN_AFTER_BUILD FALSE)
     target_sources(OSTFStudioPlugin PRIVATE src/plugins/studio/StudioProcessor.cpp)
     target_compile_definitions(OSTFStudioPlugin PRIVATE OSTF_STUDIO_HOSTED=1)
     target_sources(OSTFStudio PRIVATE src/app/Main.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp tests/sdk_timeline_smoke.cpp
         tests/notation_smoke.cpp tests/transport_smoke.cpp tests/piano_edit_smoke.cpp tests/theory_guide_smoke.cpp)
+    set_property(SOURCE src/ui/PluginBrowser.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+        "$<TARGET_PROPERTY:jsoncons,INTERFACE_INCLUDE_DIRECTORIES>")
     set_property(SOURCE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SectionToolEdits.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${ostf_vst_sdk}")
     if (WIN32)
         target_compile_definitions(OSTFStudio PRIVATE JUCE_ASIO=$<BOOL:${OSTF_STUDIO_ENABLE_ASIO}>)
@@ -211,6 +222,9 @@ if (OSTF_STUDIO_BUILD_GUI)
     set_target_properties(ostf_studio_version PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
     target_include_directories(ostf_studio_version PRIVATE src)
     foreach(studio_target IN ITEMS OSTFStudio OSTFStudioPlugin)
+        target_sources(${studio_target} PRIVATE src/plugins/scale/ScaleEditor.cpp)
+        target_include_directories(${studio_target} PRIVATE "${ostf_vst_sdk}")
+        target_link_libraries(${studio_target} PRIVATE ostf_scale_document OSTFScaleAdviser juce::juce_javascript)
         juce_generate_juce_header(${studio_target})
         target_sources(${studio_target} PRIVATE src/ui/MainComponent.cpp src/ui/ProjectNotes.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SectionToolEdits.cpp src/ui/SystemUsageMeter.cpp src/ui/AudioNoteEditing.cpp src/ui/ArrangementClipEdits.cpp src/ui/ChordReview.cpp src/ui/OstfpPreview.cpp
             src/ui/DeviceSettingsWindow.cpp src/ui/MasterAnalyzer.cpp src/ui/MixerPanel.cpp src/ui/PluginBrowser.cpp src/ui/PreviewTransport.cpp
@@ -218,7 +232,9 @@ if (OSTF_STUDIO_BUILD_GUI)
             src/ui/TheoryGuide.cpp src/ui/SynthVExport.cpp src/ui/AudioExport.cpp src/ui/RenderAudio.cpp)
         target_include_directories(${studio_target} PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}/generated")
         target_link_libraries(${studio_target} PRIVATE ostf_studio_version ostf_analysis_provider ostf_sdk_reader)
-        target_compile_definitions(${studio_target} PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=$<BOOL:${APPLE}> JUCE_VST3_CAN_REPLACE_VST2=0)
+        target_compile_definitions(${studio_target} PRIVATE OSTF_STUDIO_NATIVE_SCALE=1 JUCE_WEB_BROWSER=1
+            $<$<PLATFORM_ID:Windows>:JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1>
+            JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=$<BOOL:${APPLE}> JUCE_VST3_CAN_REPLACE_VST2=0)
         target_link_libraries(${studio_target} PRIVATE
             OSTFEnglishLexicon
             ostf_studio_core

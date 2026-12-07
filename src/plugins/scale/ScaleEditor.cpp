@@ -4,6 +4,7 @@
 #include "ScoreExchange.h"
 #include "../../../third_party/ostf-tools-sdk/tools_vst3_draft.hpp"
 #include "../tools/TrackTool.h"
+#include "../tools/NativeTool.h"
 #include "../tools/SharedToolProposal.h"
 #include "InstrumentRack.h"
 #include "InstrumentPicker.h"
@@ -18,6 +19,15 @@
 namespace {
 using namespace ostfstudio::scale;
 namespace draft = ostf::tools::vst3_draft;
+
+juce::var evaluateHarmony(const juce::var& input, juce::Result& status) {
+    juce::JavascriptEngine js;
+    status = js.execute(juce::String::fromUTF8(ScaleAssets::Adviser_js, ScaleAssets::Adviser_jsSize));
+    if (status.failed()) return {};
+    status = js.execute(juce::String::fromUTF8(ScaleAssets::AdviserBridge_js, ScaleAssets::AdviserBridge_jsSize));
+    if (status.failed()) return {};
+    return js.callFunction("proposeHarmonyScales", {juce::var{}, &input, 1}, &status);
+}
 
 // Owned by the VST3 caller; neither interface borrows the processor or its window.
 class ScaleProposal final : public draft::IToolDiscovery, public draft::IScaleProposal, public draft::IToolProposal {
@@ -58,13 +68,9 @@ public:
             const std::lock_guard lock(cacheMutex);
             const std::string_view request(data, length);
             if (request != cachedRequest) {
-                juce::JavascriptEngine js;
-                if (js.execute(juce::String::fromUTF8(ScaleAssets::Adviser_js, ScaleAssets::Adviser_jsSize)).failed() ||
-                    js.execute(juce::String::fromUTF8(ScaleAssets::AdviserBridge_js, ScaleAssets::AdviserBridge_jsSize)).failed())
-                    return Steinberg::kInternalError;
                 const juce::var input(juce::String::fromUTF8(data, int(length)));
                 auto result = juce::Result::ok();
-                auto proposal = js.callFunction("proposeHarmonyScales", {juce::var{}, &input, 1}, &result);
+                auto proposal = evaluateHarmony(input, result);
                 if (result.failed() || !proposal.isString()) return Steinberg::kInvalidArgument;
                 auto bytes = proposal.toString().toStdString();
                 if (bytes == "[]") return Steinberg::kResultFalse;
@@ -87,10 +93,10 @@ public:
             || url.startsWith(getResourceProviderRoot() + "#");
     }
 };
-class Processor final : public juce::AudioProcessor, public juce::VST3ClientExtensions,
+class Processor final : public ostfstudio::tools::NativeTool, public juce::VST3ClientExtensions,
                         public juce::ChangeBroadcaster {
 public:
-    explicit Processor(juce::File preferences) : AudioProcessor(BusesProperties().withOutput("Output",juce::AudioChannelSet::stereo(),true)), languageFile(std::move(preferences)), rack(*this) {}
+    explicit Processor(juce::File preferences) : NativeTool(BusesProperties().withOutput("Output",juce::AudioChannelSet::stereo(),true)), languageFile(std::move(preferences)), rack(*this) {}
     const juce::File languageFile;
     const juce::String getName() const override { return "OSTF Scale Editor"; }
     bool acceptsMidi() const override { return true; }
@@ -155,22 +161,46 @@ public:
         }
         Steinberg::tresult PLUGIN_API syncProject(ProjectWriter* writer, const char* bytes, Steinberg::int32 size) override {
             if (!writer || !bytes || size <= 0 || size > maxBytes) return Steinberg::kInvalidArgument;
-            const juce::ScopedLock lock(owner.stateLock);
-            const auto source = juce::String::fromUTF8(bytes,size);
-            if (source != owner.document.text) {
-                Document next;
-                if (next.load(source).failed()) return Steinberg::kResultFalse;
-                owner.document = std::move(next);
-                if (!owner.submitting) ++owner.restoredStateVersion;
-                owner.sendChangeMessage();
-            }
-            owner.writer = writer;
-            owner.connected.store(true);
-            return Steinberg::kResultOk;
+            auto retained = Steinberg::IPtr<ProjectWriter>(writer);
+            return owner.setProject(juce::String::fromUTF8(bytes,size), [retained](const char* base, const char* score, int length) {
+                return retained->applyScales(base,score,length) == Steinberg::kResultOk;
+            }) ? Steinberg::kResultOk : Steinberg::kResultFalse;
         }
     };
+    bool setProject(const juce::String& score, ScaleCommit commit) {
+        const juce::ScopedLock lock(stateLock);
+        if (score != document.text) {
+            Document next;
+            if (next.load(score).failed()) return false;
+            document = std::move(next);
+            if (!submitting) ++restoredStateVersion;
+            sendChangeMessage();
+        }
+        writer = std::move(commit);
+        connected.store(true);
+        return true;
+    }
+    void syncScale(const juce::String& score, ScaleCommit commit) override { setProject(score, std::move(commit)); }
+    unsigned capabilities() const override {
+        using namespace ostfstudio::tools;
+        return scaleAudition | globalScope | audioScope | voicingScope;
+    }
+    std::string descriptor() const override {
+        return R"({"revisions":[1],"operations":[{"operation":"edit-scale","target":"harmony-range","requiredHostFeatures":["edit-transaction"]}]})";
+    }
+    juce::Result propose(const std::string& envelope, std::string& reply) override {
+        const auto request = ostfstudio::sdktool::decodeRequest(envelope);
+        if (!request.isArray() || request[0] != juce::var(1) || request[1] != "edit-scale" || request[2] != "harmony-range")
+            return juce::Result::fail(TRANS("Unsupported OSTF tool contract."));
+        auto result = juce::Result::ok();
+        const auto proposal = evaluateHarmony(request[3], result);
+        if (result.failed() || !proposal.isString()) return juce::Result::fail(TRANS("The scale tool could not read this harmony range."));
+        reply = proposal.toString().toStdString();
+        return reply == "[]" ? juce::Result::fail(TRANS("No unassigned chord range in this selection.")) : juce::Result::ok();
+    }
+    void attachTool(const ostfstudio::tools::SectionHost*) override {}
     bool toolMode = false;
-    void attachTool(const ostfstudio::tools::Host* host) {
+    void attachTool(const ostfstudio::tools::Host* host) override {
         toolMode = host != nullptr;
         rack.trackAudition.store(toolMode);
         if (toolMode) { rack.setPreviewMidiOut(true); rack.setMidiThru(false); }
@@ -246,9 +276,9 @@ public:
         if (!writer || base != document.baseHash || score.getNumBytesAsUTF8() > maxBytes) return false;
         auto keepAlive=writer;
         juce::ScopedValueSetter<bool> guard(submitting,true);
-        return keepAlive->applyScales(base.toRawUTF8(),score.toRawUTF8(),int(score.getNumBytesAsUTF8())) == Steinberg::kResultOk;
+        return keepAlive(base.toRawUTF8(),score.toRawUTF8(),int(score.getNumBytesAsUTF8()));
     }
-    Steinberg::IPtr<ProjectWriter> writer;
+    ScaleCommit writer;
     std::atomic<bool> connected{false};
     bool submitting=false;
     juce::CriticalSection stateLock;
@@ -1100,6 +1130,16 @@ private:
 };
 juce::AudioProcessorEditor* Processor::createEditor(){return new Editor(*this);}
 }
+#if defined(OSTF_STUDIO_NATIVE_SCALE)
+std::unique_ptr<ostfstudio::tools::NativeTool> ostfstudio::tools::makeScaleEditor() {
+    juce::PropertiesFile::Options location;
+    location.applicationName = "Scale Editor Language";
+    location.folderName = "OSTF Studio";
+    location.filenameSuffix = ".txt";
+    location.osxLibrarySubFolder = "Application Support";
+    return std::make_unique<Processor>(location.getDefaultFile());
+}
+#else
 juce::AudioProcessor* createScaleEditorWithPreferences(const juce::File& file){return new Processor(file);}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){
     juce::PropertiesFile::Options location;
@@ -1109,3 +1149,5 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){
     location.osxLibrarySubFolder="Application Support";
     return createScaleEditorWithPreferences(location.getDefaultFile());
 }
+
+#endif

@@ -41,6 +41,12 @@ function(ostf_attach_notices target)
     endif()
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${ostf_licenses}" "${destination}" VERBATIM)
+    if(WIN32 AND (target STREQUAL "OSTFStudio" OR target STREQUAL "OSTFStudioPlugin_VST3"))
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${destination}/WebView2"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${WebView2_root_dir}/LICENSE.txt"
+                "${destination}/WebView2/LICENSE.txt" VERBATIM)
+    endif()
     if(APPLE)
         add_custom_command(TARGET ${target} POST_BUILD
             COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:${target}>" VERBATIM)

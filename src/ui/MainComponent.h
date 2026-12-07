@@ -158,7 +158,9 @@ private:
     juce::int64 arrangementTickAt(int x, bool endBoundary = false) const;
     void globalCommand(int command);
     void reviewScaleProposal(juce::Range<juce::int64>, const juce::PluginDescription* = nullptr);
-    void showScaleProposal(Steinberg::Vst::IComponent&, juce::Range<juce::int64>);
+    using ReadScaleProposal = std::function<juce::Result(const juce::var&, juce::Range<juce::int64>, juce::int64,
+        std::string&, juce::Array<juce::var>&)>;
+    void showScaleProposal(juce::Range<juce::int64>, const ReadScaleProposal&);
     void showSdkToolMenu(const juce::PluginDescription&);
     void withSdkTool(std::size_t, const juce::PluginDescription*, const std::function<void(Steinberg::Vst::IComponent&)>&);
     void withNativeSdkTool(std::size_t, const juce::PluginDescription&, const std::function<void(ostfstudio::tools::NativeTool&)>&);
@@ -214,7 +216,7 @@ private:
     bool openPreview(juce::InputStream& input, const juce::String& filename, bool plainScore = false, const juce::File& sourceFolder = {});
     void editSongInformation();
     void updateDocumentLabel();
-    enum class SaveFormat { dawproject, score, package, midi0, midi1, musicXml, chordPro, svpLead, svpChorus, svpAll };
+    enum class SaveFormat { dawproject, score, package, midi0, midi1, musicXml, chordPro, svpLead, svpChorus, svpAll, vsqxLead, vsqxChorus, vsqxAll, ustxLead, ustxChorus, ustxAll };
     void saveDocument(SaveFormat);
     void sendVisitSetup(const juce::MidiBuffer&, juce::AlertWindow&);
     void chooseExtraction(const juce::File&, const juce::String& title, const juce::String& successMessage,
@@ -394,6 +396,7 @@ private:
     void updateEffectButton(EffectChain& chain);
     void refreshScaleEditors();
     bool applyScaleEdit(std::size_t generation,const char* base,const char* edited,int size);
+    void connectScaleTool(ToolSlot&);
     void connectScaleEditor(juce::AudioPluginInstance&);
     bool scaleEditorMonitoring() const;
     void queueMixerPluginRefresh();

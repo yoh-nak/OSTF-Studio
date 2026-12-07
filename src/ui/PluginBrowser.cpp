@@ -4,6 +4,13 @@
 #include "ui/PluginRoles.h"
 #include "StockEffects.h"
 #include <algorithm>
+#include <cstring>
+#include <regex>
+#include <set>
+#include <jsoncons/json_cursor.hpp>
+#if JUCE_WINDOWS
+#include <shlobj.h>
+#endif
 
 namespace {
 enum class Kind { all, instrument, effect, tool };
@@ -45,8 +52,8 @@ void writeStatus(const juce::File& file, const juce::String& message, double pro
 
 class Item final : public juce::TreeViewItem {
 public:
-    Item(juce::String label, juce::String id = {}, Kind category = Kind::all, bool loadable = true, bool native = false)
-        : label_(std::move(label)), id_(std::move(id)), category_(category), loadable_(loadable), native_(native) {}
+    Item(juce::String label, juce::String id = {}, Kind category = Kind::all, bool loadable = true, bool native = false, juce::String information = {})
+        : label_(std::move(label)), id_(std::move(id)), category_(category), loadable_(loadable), native_(native), information_(std::move(information)) {}
     bool mightContainSubItems() override { return id_.isEmpty(); }
     std::function<void()> openMenu;
     void itemClicked(const juce::MouseEvent& e) override {
@@ -57,6 +64,7 @@ public:
     juce::String getTooltip() override {
         if (id_.isEmpty()) return label_;
         const auto description = label_ + " · " + kindLabel(category_);
+        if (information_.isNotEmpty()) return description + "\n" + information_;
         if (!loadable_) return description + "\n" + TRANS("CLAP playback is unavailable in this build.");
         return openMenu ? description + "\n" + TRANS("Right-click for OSTF SDK proposals.") : description;
     }
@@ -106,6 +114,7 @@ private:
     juce::String label_, id_;
     Kind category_;
     bool loadable_, native_;
+    juce::String information_;
 };
 }
 
@@ -403,16 +412,26 @@ void PluginBrowser::finishScan(const juce::String& message) {
 }
 
 namespace {
-juce::FileSearchPath toolLocations() {
+juce::FileSearchPath toolLocations(bool user) {
     using F = juce::File;
     juce::FileSearchPath result;
 #if JUCE_WINDOWS
-    const auto local = juce::SystemStats::getEnvironmentVariable("LOCALAPPDATA", {});
-    if (F::isAbsolutePath(local)) result.add(F(local).getChildFile("OSTF/Tools"));
-    result.add(F::getSpecialLocation(F::commonApplicationDataDirectory).getChildFile("OSTF/Tools"));
+    PWSTR path = nullptr;
+    const auto status = SHGetKnownFolderPath(user ? FOLDERID_LocalAppData : FOLDERID_ProgramData, 0, nullptr, &path);
+    if (SUCCEEDED(status) && path) result.add(F(juce::String(path)).getChildFile("OSTF/Tools"));
+    CoTaskMemFree(path);
 #elif JUCE_MAC
-    result.add(F::getSpecialLocation(F::userHomeDirectory).getChildFile("Library/Application Support/OSTF/Tools"));
-    result.add(F("/Library/Application Support/OSTF/Tools"));
+    result.add(user ? F::getSpecialLocation(F::userHomeDirectory).getChildFile("Library/Application Support/OSTF/Tools")
+                    : F("/Library/Application Support/OSTF/Tools"));
+#elif JUCE_LINUX
+    const auto locations = juce::SystemStats::getEnvironmentVariable(user ? "XDG_DATA_HOME" : "XDG_DATA_DIRS", {});
+    if (user) {
+        const auto dir = F::isAbsolutePath(locations) ? F(locations) : F::getSpecialLocation(F::userHomeDirectory).getChildFile(".local/share");
+        result.add(dir.getChildFile("ostf/tools"));
+    } else {
+        for (const auto& dir : juce::StringArray::fromTokens(locations.isEmpty() ? "/usr/local/share:/usr/share" : locations, ":", {}))
+            if (F::isAbsolutePath(dir)) result.add(F(dir).getChildFile("ostf/tools"));
+    }
 #endif
     return result;
 }
@@ -430,18 +449,95 @@ juce::String defaultLocationList() {
     result.add("AU   /Library/Audio/Plug-Ins/Components");
     result.add("AU   " + TRANS("Registered Audio Units"));
 #endif
-    add("OSTF Tools", toolLocations());
+    add("OSTF Tools", toolLocations(true));
+    add("OSTF Tools", toolLocations(false));
     return result.joinIntoString("\n");
 }
 
-bool isToolDescriptor(const juce::File& file) {
+struct InstalledTool {
+    juce::String id, version, name;
+    bool matchingEntry = false;
+};
+
+bool parseToolManifest(const juce::File& file, juce::var& descriptor) {
+    juce::MemoryBlock bytes;
+    if (!file.loadFileAsData(bytes) || bytes.getSize() > 65536 || bytes.isEmpty()) return false;
+    const auto* data = static_cast<const char*>(bytes.getData());
+    if (std::memchr(data, 0, bytes.getSize()) || !juce::CharPointer_UTF8::isValidString(data, int(bytes.getSize()))) return false;
+    const std::string_view encoded(data, bytes.getSize());
+    using Event = jsoncons::staj_event_type;
+    std::error_code error;
+    jsoncons::json_string_cursor json(encoded, jsoncons::json_options{}.max_nesting_depth(16), error);
+    std::vector<std::set<std::string>> fields;
+    for (; !error && !json.done(); json.next(error)) {
+        const auto& event = json.current();
+        if (event.event_type() == Event::begin_object) fields.emplace_back();
+        else if (event.event_type() == Event::end_object) fields.pop_back();
+        else if (event.event_type() == Event::key && !fields.back().insert(event.get<std::string>()).second) return false;
+    }
+    return !error && juce::JSON::parse(juce::String::fromUTF8(data, int(bytes.getSize())), descriptor).wasOk();
+}
+
+std::optional<InstalledTool> readToolDescriptor(const juce::File& file) {
     if (file.getFileName() != "ostf-tool.json" || !file.existsAsFile() || file.isSymbolicLink()
-        || file.getSize() <= 0 || file.getSize() > 65536) return false;
-    const auto value = juce::JSON::parse(file);
-    const auto version = file.getParentDirectory();
-    return value.isObject() && value["toolId"].isString() && value["version"].isString()
-        && value["toolId"].toString() == version.getParentDirectory().getFileName()
-        && value["version"].toString() == version.getFileName();
+        || file.getSize() <= 0 || file.getSize() > 65536) return {};
+    juce::var value;
+    if (!parseToolManifest(file, value)) return {};
+    const auto package = file.getParentDirectory();
+    const auto id = value["toolId"].toString();
+    const auto version = value["version"].toString();
+    const auto name = value["displayName"].toString().trim();
+    static const std::regex reverseDns(R"([a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+)");
+    static const std::regex semver(R"((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?)");
+    if (!value.isObject() || !value["manifestVersion"].isInt() || int(value["manifestVersion"]) != 1
+        || !value["toolId"].isString() || id != package.getParentDirectory().getFileName()
+        || !value["version"].isString() || version != package.getFileName()
+        || !value["displayName"].isString() || name.isEmpty() || name.length() > 200
+        || id.length() > 200 || version.length() > 100
+        || !std::regex_match(id.toStdString(), reverseDns) || !std::regex_match(version.toStdString(), semver)) return {};
+    const auto& capabilities = value["capabilities"];
+    const auto* revisions = capabilities["revisions"].getArray();
+    const auto* operations = capabilities["operations"].getArray();
+    const auto* settings = value["settingsSchemas"].getArray();
+    const auto* entries = value["entryPoints"].getArray();
+    if (!revisions || revisions->isEmpty() || !operations || operations->isEmpty() || !settings || !entries || entries->isEmpty()) return {};
+    for (const auto& revision : *revisions) if (!revision.isInt() || int(revision) < 1) return {};
+    for (const auto& setting : *settings) if (!setting.isString() || setting.toString().isEmpty()) return {};
+    for (const auto& operation : *operations) {
+        const auto* features = operation["requiredHostFeatures"].getArray();
+        if (!operation["operation"].isString() || operation["operation"].toString().isEmpty()
+            || !operation["target"].isString() || operation["target"].toString().isEmpty() || !features) return {};
+        for (const auto& feature : *features) if (!feature.isString() || feature.toString().isEmpty()) return {};
+    }
+#if JUCE_WINDOWS
+    constexpr auto os = "windows";
+#elif JUCE_MAC
+    constexpr auto os = "macos";
+#else
+    constexpr auto os = "linux";
+#endif
+#if defined(_M_ARM64) || defined(__aarch64__)
+    constexpr auto arch = "arm64";
+#else
+    constexpr auto arch = "x86_64";
+#endif
+    InstalledTool result{id, version, name};
+    for (const auto& entry : *entries) {
+        const auto path = entry["executable"].toString();
+        if (!entry["os"].isString() || !entry["arch"].isString() || !entry["transport"].isString()
+            || !entry["executable"].isString() || path.isEmpty() || path.containsAnyOf(":\\")
+            || juce::File::isAbsolutePath(path)) return {};
+        auto executable = package;
+        bool linked = false;
+        for (const auto& part : juce::StringArray::fromTokens(path, "/", {})) {
+            if (part.isEmpty() || part == "." || part == "..") return {};
+            executable = executable.getChildFile(part);
+            linked = linked || executable.isSymbolicLink();
+        }
+        if (!linked && executable.existsAsFile() && entry["os"] == os && entry["arch"] == arch
+            && entry["transport"] == "framed-json-stdio-v1" && revisions->contains(juce::var(1))) result.matchingEntry = true;
+    }
+    return result;
 }
 
 void findInstalledToolDescriptors(const juce::File& root, juce::StringArray& tools) {
@@ -450,7 +546,7 @@ void findInstalledToolDescriptors(const juce::File& root, juce::StringArray& too
         for (const auto& version : juce::RangedDirectoryIterator(tool.getFile(), false, "*", juce::File::findDirectories)) {
             if (version.getFile().isSymbolicLink()) continue;
             const auto descriptor = version.getFile().getChildFile("ostf-tool.json");
-            if (isToolDescriptor(descriptor)) tools.addIfNotAlreadyThere(descriptor.getFullPathName());
+            if (readToolDescriptor(descriptor)) tools.addIfNotAlreadyThere(descriptor.getFullPathName());
         }
     }
 }
@@ -479,7 +575,7 @@ void locatePlugins(const juce::File& root, LocatedPlugins& found) {
                     || file.getFullPathName() == "/System/Volumes") continue;
 #endif
                 pending.push_back(file);
-            } else if (isToolDescriptor(file)) found.tools.addIfNotAlreadyThere(file.getFullPathName());
+            }
         }
     }
 }
@@ -640,7 +736,9 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
         const auto path = target.substring(9);
         if (!juce::File::isAbsolutePath(path) || !juce::File(path).isDirectory()) return 3;
         writeStatus(status, "Finding plug-ins in " + path, -1.0);
-        locatePlugins(juce::File(path), located);
+        const juce::File root(path);
+        locatePlugins(root, located);
+        findInstalledToolDescriptors(root, located.tools);
     } else if (wholeComputer) {
         juce::Array<juce::File> roots;
         juce::File::findFileSystemRoots(roots);
@@ -650,11 +748,13 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
         }
     }
     if (!single && !oneFolder) {
-        if (folders.defaults || wholeComputer) {
-            const auto toolRoots = toolLocations();
-            for (int i = 0; i < toolRoots.getNumPaths(); ++i) findInstalledToolDescriptors(toolRoots[i], located.tools);
-        }
+        const auto findStandardTools = [&](bool user) {
+            const auto roots = toolLocations(user);
+            for (int i = 0; i < roots.getNumPaths(); ++i) findInstalledToolDescriptors(roots[i], located.tools);
+        };
+        if (folders.defaults || wholeComputer) findStandardTools(true);
         for (const auto& folder : folders.custom) findInstalledToolDescriptors(juce::File(folder), located.tools);
+        if (folders.defaults || wholeComputer) findStandardTools(false);
     }
     int skipped = 0;
     auto scan = [&](juce::AudioPluginFormat& format, const juce::String& key,
@@ -709,6 +809,21 @@ int PluginBrowser::runScanWorker(const juce::String& token, const juce::String& 
     if ((!single && (folders.defaults || scoped)) || (single && targetFile.hasFileExtension("component;appex")))
         if (const auto result = scan(au, "au", located.au, true)) return result;
 #endif
+    if (!single) {
+        const auto inventory = directory.getChildFile("ostf-tools-discovery.xml");
+        if (oneFolder) {
+            const auto root = juce::File(target.substring(9));
+            if (const auto prior = juce::XmlDocument::parse(inventory))
+                for (const auto* item : prior->getChildIterator()) {
+                    const auto path = item->getStringAttribute("path");
+                    if (juce::File::isAbsolutePath(path) && !juce::File(path).isAChildOf(root))
+                        located.tools.addIfNotAlreadyThere(path);
+                }
+        }
+        juce::XmlElement tools("OSTF_TOOLS_DISCOVERY");
+        for (const auto& path : located.tools) tools.createNewChildElement("manifest")->setAttribute("path", path);
+        if (!writeXml(inventory, tools)) return 1;
+    }
     writeStatus(status, "Scan complete; " + juce::String(skipped) + " skipped; "
                         + juce::String(located.tools.size()) + " OSTF Tool descriptors", 1.0);
     return 0;
@@ -777,16 +892,36 @@ void PluginBrowser::refreshTree() {
             const auto label = native ? plugin.name : category == Kind::tool ? plugin.name + " [" + TRANS("Legacy VST3") + "]"
                                                        : plugin.name + " [" + format + "]";
             auto item = std::make_unique<Item>(label, plugin.createIdentifierString(), category, format != "CLAP", native);
-            if (category == Kind::tool && (!native || plugin.fileOrIdentifier == "note-split" || plugin.fileOrIdentifier.startsWith("velocity-")))
+            if (category == Kind::tool && (!native || plugin.fileOrIdentifier == "scale-editor" || plugin.fileOrIdentifier == "note-split" || plugin.fileOrIdentifier.startsWith("velocity-")))
                 item->openMenu = [this, plugin] { if (onToolMenu) onToolMenu(plugin); };
             group->addSubItem(item.release());
         }
         next->addSubItem(group.release());
     }
+    int manifestCount = 0;
+    if (showingTools && index < 0) {
+        auto installed = std::make_unique<Item>(TRANS("Installed tool packages"));
+        const auto inventory = juce::XmlDocument::parse(cache_.getSiblingFile("ostf-tools-discovery.xml"));
+        if (inventory && inventory->hasTagName("OSTF_TOOLS_DISCOVERY"))
+            for (const auto* item : inventory->getChildIterator()) {
+                const auto path = item->getStringAttribute("path");
+                if (!juce::File::isAbsolutePath(path)) continue;
+                const auto tool = readToolDescriptor(juce::File(path));
+                if (!tool) continue;
+                const auto name = tool->name + " " + tool->version;
+                const auto search = name + " " + tool->id;
+                if (std::any_of(words.begin(), words.end(), [&](const auto& word) { return !search.containsIgnoreCase(word); })) continue;
+                const auto status = tool->matchingEntry ? TRANS("Discovered package") : TRANS("No matching entry point");
+                installed->addSubItem(new Item(name + " [" + status + "]", path, Kind::tool, false, false,
+                    tool->id + "\n" + path + "\n" + TRANS("External tool execution is unavailable in this build.")));
+                ++manifestCount;
+            }
+        if (manifestCount > 0) next->addSubItem(installed.release());
+    }
     tree_.setRootItem(next.get());
     root_ = std::move(next);
     if (!scanProcess_) {
-        const auto count = juce::String(types.size());
+        const auto count = juce::String(types.size() + manifestCount);
         const auto message = typeButtons_[3].getToggleState() ? count + TRANS(" OSTF Tools")
             : types.isEmpty() ? TRANS("No plug-ins in this view") : count + TRANS(" plug-ins");
         status_.setText(message, juce::dontSendNotification);

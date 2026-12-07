@@ -33,7 +33,7 @@ juce::Result ostfstudio::readSdkCopyTool(juce::AudioPluginFormatManager& formats
     auto plugin = native ? nullptr : formats.createPluginInstance(type, 44100, 512, error);
     auto* client = plugin ? plugin->getVST3Client() : nullptr;
     auto* component = client ? client->getIComponentPtr() : nullptr;
-    if (!component && (!native || edit.kind != SdkCopyProposal::split))
+    if (!component && !native)
         return juce::Result::fail(error.isEmpty() ? TRANS("Unsupported OSTF tool contract.") : error);
     if (edit.kind == SdkCopyProposal::split) {
         const auto note = tools::toolObject({{"id", edit.note}, {"start", edit.start}, {"end", edit.end}});
@@ -49,7 +49,10 @@ juce::Result ostfstudio::readSdkCopyTool(juce::AudioPluginFormatManager& formats
     } else {
         std::string wire;
         juce::Array<juce::var> rows;
-        if (auto r = scaleproposal::read(*component, inspection.harmonyContext, {edit.start, edit.end}, 0, wire, rows); r.failed()) return r;
+        const auto range = scaleproposal::TickRange{edit.start, edit.end};
+        const auto result = native ? scaleproposal::read(*native, inspection.harmonyContext, range, 0, wire, rows)
+                                   : scaleproposal::read(*component, inspection.harmonyContext, range, 0, wire, rows);
+        if (result.failed()) return result;
         edit.wire = juce::String::fromUTF8(wire.data(), int(wire.size()));
         juce::StringArray lines;
         for (const auto& row : rows) {
@@ -74,7 +77,7 @@ void MainComponent::showSdkToolMenu(const juce::PluginDescription& type) {
     juce::PopupMenu menu;
     menu.addSectionHeader(type.name);
     const bool native = type.pluginFormatName == ostfstudio::tools::nativeToolFormat;
-    if (!native) menu.addItem(1, TRANS("Suggest scales for this bar..."), !bar.isEmpty());
+    if (!native || type.fileOrIdentifier == "scale-editor") menu.addItem(1, TRANS("Suggest scales for this bar..."), !bar.isEmpty());
     const bool hasNotes = owner.isNotEmpty() && toolVelocity(owner, revision, {}) > 0;
     if (!native || type.fileOrIdentifier.startsWith("velocity-"))
         menu.addItem(2, TRANS("Suggest velocities for selected notes..."), hasNotes);
@@ -195,17 +198,39 @@ void MainComponent::withSdkTool(std::size_t track, const juce::PluginDescription
 }
 
 void MainComponent::reviewScaleProposal(juce::Range<juce::int64> range, const juce::PluginDescription* requested) {
-    if (!range.isEmpty()) withSdkTool(globalToolOwner, requested, [this, range](auto& component) { showScaleProposal(component, range); });
+    using namespace ostfstudio::tools;
+    if (range.isEmpty() || !canEditTracks() || recordTrack_) return;
+    if (requested && requested->pluginFormatName != nativeToolFormat) {
+        withSdkTool(globalToolOwner, requested, [this, range](auto& component) {
+            showScaleProposal(range, [&](const auto& score, auto target, auto revision, auto& wire, auto& rows) {
+                return ostfstudio::scaleproposal::read(component, score, target, revision, wire, rows);
+            });
+        });
+        return;
+    }
+    const auto* entry = findNativeTool("scale-editor");
+    for (const auto& slot : globalTools_.toolSlots) {
+        if (slot->name != entry->name) continue;
+        if (!slot->enabled) {
+            statusLabel_.setText(TRANS("Enable this tool to request a proposal."), juce::dontSendNotification);
+            return;
+        }
+        break;
+    }
+    const auto tool = entry->create();
+    showScaleProposal(range, [&](const auto& score, auto target, auto revision, auto& wire, auto& rows) {
+        return ostfstudio::scaleproposal::read(*tool, score, target, revision, wire, rows);
+    });
 }
 
-void MainComponent::showScaleProposal(Steinberg::Vst::IComponent& component, juce::Range<juce::int64> range) {
+void MainComponent::showScaleProposal(juce::Range<juce::int64> range, const ReadScaleProposal& read) {
     auto source = project_->sourceScore;
     const auto generation = projectGeneration_;
     const auto revision = static_cast<juce::int64>(historyRevision_);
     const auto score = juce::JSON::parse(source.toString());
     juce::Array<juce::var> additions;
     std::string wire;
-    const auto result = ostfstudio::scaleproposal::read(component, score, range, revision, wire, additions);
+    const auto result = read(score, range, revision, wire, additions);
     if (result.failed()) { statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification); return; }
     juce::StringArray summary;
     for (const auto& row : additions) {
@@ -395,10 +420,10 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     auto& processor = native ? static_cast<juce::AudioProcessor&>(*native) : *plugin;
     if (slot.state.isNotEmpty() && bytes.fromBase64Encoding(slot.state))
         processor.setStateInformation(bytes.getData(),int(bytes.getSize()));
-    if (slot.preview && plugin) connectScaleEditor(*plugin);
     stockEffectChanges_.observe(processor);
     slot.native=std::move(native);
     slot.plugin=std::move(plugin);
+    if (slot.preview) connectScaleTool(slot);
     if (fresh) {row.toolSlots.push_back(std::move(fresh)); markSessionEdited();}
     row.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
     openToolWindow(track,slot);

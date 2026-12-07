@@ -2108,3 +2108,12 @@ countries: jp
 "Frozen instrument or audio strips" = "フリーズした音源・オーディオチャンネル"
 "The selected tracks exceed the freeze cache capacity. Freeze fewer tracks at a time." = "フリーズ用の容量上限を超えました。対象トラックを減らしてください。"
 "Stop playback and unfreeze the track to edit this plug-in." = "プラグインを編集するには、再生を停止してトラックのフリーズを解除してください。"
+
+"Export VOCALOID (.vsqx)" = "VOCALOID (.vsqx) に書き出す"
+"Export OpenUtau (.ustx)" = "OpenUtau (.ustx) に書き出す"
+" / Select a voice and review pronunciation in the destination editor." = " / 読み込み先で歌声を選び、発音を確認してください。"
+
+"Installed tool packages" = "インストール済みツールパッケージ"
+"Discovered package" = "検出済み"
+"No matching entry point" = "この環境に対応する起動先なし"
+"External tool execution is unavailable in this build." = "このビルドでは外部ツールの検出まで対応しています。"

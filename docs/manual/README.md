@@ -633,3 +633,23 @@ MIDIトラックの音源は受け取り側のDAWで割り当てます。プラ�
 キックやタムでも、余韻の高さをベースに合わせたい場合は、その音だけのトラックで音程ピアノロールを使えます。タイミングだけを直すドラムループは波形のまま扱います。
 
 楽器ごとのステムがあれば、直したいステムを選択します。ミックス音源から歌だけを直す場合は **Stem Separator** にファイルをドロップし、推定したボーカルのWAVを新しいトラックへドラッグします。現在の音程編集は単音向けで、ミックス録音で複数の音程が重なった検出区間は読み取り専用です。単音から作った独立クリップは同時に再生できます。[Stem Separator の使い方](../plugins/analysis.md#stem-separator)
+
+## 歌唱プロジェクトを書き出す
+
+**ファイル**から **Synthesizer V (.svp)**、**VOCALOID (.vsqx)**、**OpenUtau (.ustx)** の書き出しを選び、リード、コーラス、または両方を指定します。採用中のテイクの発音対象ノートと割り当て済み歌詞、テンポ・拍子を渡します。同じ声部で重なった音符は別トラックに分かれます。
+
+VOCALOIDではVSQXをインポートし、インストール済みの歌声を選んで歌詞から発音を設定し直します。OpenUtauではUSTXを開き、トラックごとに歌声と音素変換器を選びます。声のライブラリーと、OSTFの細かな歌唱表現は元の環境に残ります。
+
+[VOCALOID公式の読み込み対応](https://www.vocaloid.com/en/support/faq/603) · [OpenUtauのUSTX仕様](https://github.com/openutau/OpenUtau/wiki/USTX-file-format)
+
+## インストール済みのOSTF Toolsを探す
+
+**設定 → プラグイン → スキャンフォルダー**にOSTF Tools用の標準パスが表示されます。`<toolId>/<version>/ostf-tool.json` の配置でスキャンすると、**OSTFツール**タブに外部パッケージが別グループで並び、実行先のOS・CPUとの一致を確認できます。スキャン中にパッケージのプログラムが起動することはありません。Scale Editorを含む13の内蔵ツールはStudioから直接開けます。以前のプロジェクトのVST3割り当ては保存済みの識別子で扱います。
+
+| OS | ユーザー単位 | システム共通 |
+| --- | --- | --- |
+| Windows | `%LOCALAPPDATA%/OSTF/Tools` | `%ProgramData%/OSTF/Tools` |
+| macOS | `~/Library/Application Support/OSTF/Tools` | `/Library/Application Support/OSTF/Tools` |
+| Linux | `$XDG_DATA_HOME/ostf/tools` または `~/.local/share/ostf/tools` | XDGデータディレクトリそれぞれの `ostf/tools` |
+
+通常のスキャンはユーザー領域、登録順の追加フォルダー、システム領域の順に調べます。外部パッケージは検出まで対応しています。実行とバージョンの自動選択は今後の対応です。

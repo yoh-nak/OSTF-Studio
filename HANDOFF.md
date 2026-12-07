@@ -1,5 +1,19 @@
 # OSTF Studio development handoff
 
+## Memo badges, vocal interchange and independent OSTF Tools
+
+Continued on `codex/visual-mic-prototype` from `ddf262d`. The empty memo badge has an outlined page and one line. A populated memo uses a yellow badge with a solid page and three lines. Full-height MIDI and audio clips place it at bottom right. Short lanes preserve the fit badges and offer the memo through the context menu when a separate button would cover them.
+
+Studio links the existing Scale Editor UI directly as a native tool. The scale editor synchronizes the project through a native callback and retains the existing generation/hash check and Undo path. The legacy VST3 wrapper and saved VST3 identifiers remain available for older projects. Both paths use the same harmony proposal function and validate results through the existing SDK-backed Editing Profile.
+
+Reviewed published SDK 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02` and confirmed the upstream develop head `ff350ad39e1c9db26f300fda907b1f1269d91127`. Upstream changes add standalone composition target selection and phrase audition WAV verification. No equivalent released vocal interchange or local discovery API applies. The installation reference was the SDK worktree draft `docs/OSTF_TOOLS_DISCOVERY_INSTALLATION_DRAFT.ja.md`, SHA-256 `eb7190748799506a2d49c0e66fcd09ca431f67e50a6d68bcbb50a19a2b6e2105`. Studio applies the proposed OS roots, descriptor path, 64 KiB cap, and platform matching for static discovery. Installed packages are shown under OSTF Tools without process launch. Runtime trust, connection negotiation and the portable external reference are still follow-up work. The upstream pin and canonical formats stay unchanged.
+
+The vocal export paths share the existing SVP selection of active vocal notes and lyric alignment. The new exports are VSQX 4 and OpenUtau USTX 0.6. Destination software supplies the voice and phonemizer. VSQX uses unlocked placeholder phonemes and a one-bar pre-roll. Detailed vocal expression mapping is outside this change. [VOCALOID compatibility](https://www.vocaloid.com/en/support/faq/603) · [OpenUtau format](https://github.com/openutau/OpenUtau/wiki/USTX-file-format)
+
+Windows x64 standalone Release built in `build-tools/sdk-native`. The `--native-tools-smoke` passed without a neighboring Scale Editor VST3, and `--bundled-tools-browser-smoke` found all 13 tools without duplicate listings. `--clap-browser-smoke` with the SDK gain fixture passed the custom and selected-folder discovery checks, including a mismatched descriptor directory and duplicate JSON key. CTest `ostf_sdk_pin`, `ostf_studio_synthv_export`, `ostf_studio_guitar_takes` and `ostf_studio_live_session` passed. The vocal export test inspects SVP, VSQX and USTX output and writes its samples to `build-tools/sdk-native/svp-test-output`. The notes smoke and illustrated guide checks passed. The compatibility `OSTFSynthScaleEditor_VST3` built from the same source and passed `ostf_scale_host_resize`, including parity of its scale proposal with the native tool.
+
+The broader `ostf_studio_track_view` returns 239 for the compact chord-review layout with both the new build and the previous `ddf262d` Windows executable. Windows validation app and sample exports are under `build-tools/scale-native-vocal-preview`. Target-app import in VOCALOID/OpenUtau, macOS/Linux discovery, hosted Studio VST3 and installer packaging remain unverified.
+
 ## Notes on timeline objects and scan scopes
 
 Continued on `codex/visual-mic-prototype` from `e7f0f42`. Take lanes use the same notebook button, Markdown editor and checklist preview as Project Notes. Their preview widths share the global notes width. Arrangement sections, chords, authored scale events, MIDI clips and audio regions have note badges keyed by their existing IDs. A filled badge indicates content. The transport presents Section, Chord and Scale in that order.

@@ -1,12 +1,4 @@
 # This instrument hosts another VST3 and therefore needs its own JUCE host modules.
-if(WIN32 AND NOT JUCE_WEBVIEW2_PACKAGE_LOCATION)
-    FetchContent_Declare(ostf_webview2
-        URL https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3485.44/microsoft.web.webview2.1.0.3485.44.nupkg
-        URL_HASH SHA256=bc09150b179246ac90189649b13be8e6b11b3ac200e817e18df106e1f3cf489e
-        SOURCE_DIR "${CMAKE_BINARY_DIR}/_deps/Microsoft.Web.WebView2-1.0.3485.44")
-    FetchContent_MakeAvailable(ostf_webview2)
-    get_filename_component(JUCE_WEBVIEW2_PACKAGE_LOCATION "${ostf_webview2_SOURCE_DIR}" DIRECTORY)
-endif()
 juce_add_binary_data(OSTFScaleAdviser NAMESPACE ScaleAssets HEADER_NAME ScaleAssets.h SOURCES Adviser.js AdviserBridge.js ScaleWorkspace.html)
 juce_add_plugin(OSTFSynthScaleEditor COMPANY_NAME "OSTF Studio" BUNDLE_ID "org.ostf.instrument.Ose1"
     PLUGIN_MANUFACTURER_CODE Ostf PLUGIN_CODE Ose1 PRODUCT_NAME "OSTF Scale Editor"
@@ -17,7 +9,7 @@ target_link_libraries(OSTFSynthScaleEditor PRIVATE ostf_sdk_reader)
 if(MSVC)
     set_property(SOURCE ScaleEditor.cpp APPEND PROPERTY COMPILE_OPTIONS /utf-8)
 endif()
-target_include_directories(OSTFSynthScaleEditor PRIVATE "${ostf_vst_sdk}" "${CMAKE_SOURCE_DIR}/src")
+target_include_directories(OSTFSynthScaleEditor PRIVATE "${ostf_vst_sdk}" "${CMAKE_SOURCE_DIR}/src" "${CMAKE_BINARY_DIR}/generated")
 target_compile_definitions(OSTFSynthScaleEditor PUBLIC JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0
     $<$<PLATFORM_ID:Windows>:JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1>)
 target_link_libraries(OSTFSynthScaleEditor PRIVATE ostf_scale_document OSTFScaleAdviser juce::juce_audio_processors
