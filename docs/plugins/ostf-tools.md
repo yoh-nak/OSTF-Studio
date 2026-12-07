@@ -4,9 +4,19 @@
 
 [図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
 
-Studioで対応するトラックのレンチからツールを開きます。
+各ツールの対象に合ったレンチから開きます。
 
-[OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+[New Project Generator](#new-project-generator) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+
+## New Project Generator
+
+**開発版**
+
+インストーラーでオプションを有効にし、OSTF Toolsブラウザの **New Project Generator** をアレンジ画面またはグローバルツールへドラッグします。
+
+見本を選ぶとワンクリックで制作案ができます。自分の曲のイメージから始める場合は、制作ブリーフを入力し、オフラインまたはStudioに接続したAIで制作案を生成します。曲名、テンポ、小節数、拍子、キーを調整でき、コードのグリッドでは小節を選んで和音を差し替えられます。変更はコード伴奏にも反映されます。確認後、**生成したプロジェクトを開く** を選ぶと、Studioでスコアを編集できます。
+
+[![New Project Generator](../images/new-project-generator.png)](../images/new-project-generator.png)
 
 ## OSTF Scale Editor
 

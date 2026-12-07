@@ -27,7 +27,7 @@ Abre la guía de cada grupo o el enlace directo al plug-in.
 
 ## [OSTF Tools](ostf-tools.es.md)
 
-- <a name="ostf-scale-editor"></a>[OSTF Scale Editor](ostf-tools.es.md#ostf-scale-editor)
+- <a name="new-project-generator"></a>[New Project Generator](ostf-tools.es.md#new-project-generator) · <a name="ostf-scale-editor"></a>[OSTF Scale Editor](ostf-tools.es.md#ostf-scale-editor)
 - <a name="ostf-velocity-shaper"></a>[OSTF Velocity Shaper](ostf-tools.es.md#ostf-velocity-shaper)
 - <a name="ostf-guitar-voicer"></a>[OSTF Guitar Voicer](ostf-tools.es.md#ostf-guitar-voicer)
 - <a name="ostf-motif-expander"></a>[OSTF Motif Expander](ostf-tools.es.md#ostf-motif-expander)

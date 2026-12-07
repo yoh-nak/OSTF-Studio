@@ -27,7 +27,7 @@
 
 ## [OSTF Tools](ostf-tools.md)
 
-- <a name="ostf-scale-editor"></a>[OSTF Scale Editor](ostf-tools.md#ostf-scale-editor)
+- <a name="new-project-generator"></a>[New Project Generator](ostf-tools.md#new-project-generator) · <a name="ostf-scale-editor"></a>[OSTF Scale Editor](ostf-tools.md#ostf-scale-editor)
 - <a name="ostf-velocity-shaper"></a>[OSTF Velocity Shaper](ostf-tools.md#ostf-velocity-shaper)
 - <a name="ostf-guitar-voicer"></a>[OSTF Guitar Voicer](ostf-tools.md#ostf-guitar-voicer)
 - <a name="ostf-motif-expander"></a>[OSTF Motif Expander](ostf-tools.md#ostf-motif-expander)

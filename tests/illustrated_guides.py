@@ -45,11 +45,13 @@ def verify():
     prototypes = {"Visual Mic": "Ovm1", "Visual Pickup": "Ovp1", "Visual Noise Gate": "Ovg1",
                   "Visual Noise Cancel": "Ovn1", "Visual Rider": "Ovr2"}
     devices.update(prototypes)
+    generator = "New Project Generator"
+    devices.add(generator)
     released_codes = {p["code"] for p in release}
     workstation_categories = {
         "instruments": {renamed.get(p["code"], (display_name(p),))[0] for p in release
                                   if p["group"] == "instruments" and p["code"] != "Skp1"} | {"OSTF Studio"},
-        "ostf-tools": {p["name"] for p in release if p.get("requiresStudio")},
+        "ostf-tools": {p["name"] for p in release if p.get("requiresStudio")} | {generator},
     }
     screenshot_slugs = dict(renamed.values())
     screenshot_slugs["GM Sound Module"] = "gm-sound-module-mixer"
@@ -76,6 +78,8 @@ def verify():
     inventories = []
     for _, suffix, index, preview_label, prototype in plugin_languages:
         overview = (GALLERY / index).read_text(encoding="utf-8")
+        assert next(line for line in overview.splitlines() if line.startswith("## ")).endswith(
+            f"](ostf-tools{suffix})"), index
         seen = set()
         preview = set()
         for group in GROUPS:
@@ -84,6 +88,8 @@ def verify():
             sections = re.split(r"^## ([^\n]+)\n", detail, flags=re.MULTILINE)
             count = re.search(rf"^## \[.*?\((\d+)\)\]\({re.escape(page.name)}\)$", overview, re.MULTILINE)
             assert count and int(count[1]) == len(sections[1::2]), (index, group, "device count")
+            if group == "ostf-tools":
+                assert sections[1] == generator, page
             if group in workstation_categories:
                 assert set(sections[1::2]) == workstation_categories[group], (page, "classification")
                 legacy = (GALLERY / ("workstations" + suffix)).read_text(encoding="utf-8")
@@ -101,7 +107,8 @@ def verify():
                     preview.add(name)
                 assert f"({page.name}#{slug})" in overview, (page, name)
                 image_slug = screenshot_slugs.get(name, slug)
-                assert f"](../images/plugins/{image_slug}.png)" in body, (page, name)
+                image_path = "../images/new-project-generator.png" if name == generator else f"../images/plugins/{image_slug}.png"
+                assert f"]({image_path})" in body, (page, name)
         assert seen == devices, (index, seen ^ devices)
         inventories.append((seen, preview))
     assert all(inventory == inventories[0] for inventory in inventories), "Plug-in guides disagree on devices or preview status"

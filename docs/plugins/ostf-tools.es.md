@@ -4,9 +4,19 @@
 
 [Índice de plug-ins](es.md) · [Manual de Studio](../manual/es.md)
 
-Abre estas herramientas desde la llave inglesa de una pista compatible en Studio.
+Abre cada herramienta desde la llave correspondiente a su ámbito.
 
-[OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+[New Project Generator](#new-project-generator) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+
+## New Project Generator
+
+**Versión de desarrollo**
+
+Activa el componente opcional en el instalador y arrastra **New Project Generator** desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
+
+Elige un ejemplo para generar un borrador sin conexión con un clic. Para empezar con tu propia idea, escríbela y genera un borrador sin conexión o mediante la IA conectada a Studio. Edita el título, el tempo, la cantidad de compases, el compás y la tonalidad. Elige un compás en la cuadrícula para cambiar su acorde. El acompañamiento sigue los cambios. Abre el proyecto generado para editar la partitura en Studio.
+
+[![New Project Generator](../images/new-project-generator.png)](../images/new-project-generator.png)
 
 ## OSTF Scale Editor
 

@@ -4,9 +4,19 @@
 
 [All plug-ins](en.md) · [Studio user manual](../manual/en.md)
 
-Open these tools from a compatible track’s wrench inside Studio.
+Open a tool from the wrench for its scope.
 
-[OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+[New Project Generator](#new-project-generator) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+
+## New Project Generator
+
+**Current development build**
+
+Select **New Project Generator** in the OSTF Tools browser, then drag it onto the arrangement or Global Tools. Enable the optional component in the installer to make it available.
+
+Choose a starting example for a one-click offline draft. To use your own idea, enter a brief, then generate a draft offline or through Studio’s connected AI. Edit its title, tempo, bar count, meter and key. Choose a bar in the chord grid to change its harmony. The chord backing follows these changes. Select **Open generated project** when you are ready to edit the score in Studio.
+
+[![New Project Generator](../images/new-project-generator.png)](../images/new-project-generator.png)
 
 ## OSTF Scale Editor
 

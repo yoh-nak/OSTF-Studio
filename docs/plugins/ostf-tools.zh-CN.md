@@ -4,9 +4,19 @@
 
 [插件目录](zh-CN.md) · [Studio 操作手册](../manual/zh-CN.md)
 
-在 Studio 中，用兼容轨道的扳手菜单打开这些工具。
+通过与工具作用范围对应的扳手按钮打开工具。
 
-[OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+[New Project Generator](#new-project-generator) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+
+## New Project Generator
+
+**当前开发版**
+
+在安装程序中启用可选组件，然后从 OSTF Tools 浏览器中将 **New Project Generator** 拖到编曲区或全局工具区。
+
+选择一个示例即可离线生成草案。若要从自己的想法开始，请输入创作要求，然后离线生成草案，或使用 Studio 已连接的 AI。你可以修改曲名、速度、小节数、拍号和调性，也可以在和弦网格中选择小节来更换和弦。和弦伴奏会随之更新。确认后，打开生成的项目即可在 Studio 中编辑乐谱。
+
+[![New Project Generator](../images/new-project-generator.png)](../images/new-project-generator.png)
 
 ## OSTF Scale Editor
 
