@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Complete Windows stock preview and direct song settings
+
+Continued from `020340d`. The earlier portable directory contained only the FM and GM VST3 bundles. Studio therefore resolved most named stock devices from the installed VST3 folders, where the older binaries still advertise names such as SUPER KNOBBER LEAD. Their current source remains in Studio, and the development Asterism module advertises the new class name under the legacy bundle filename. The new staging script verifies stock Windows binaries and advertised names before creating a fresh directory. The host refreshes adjacent Studio-managed bundles from disk rather than trusting stale entries whose package directory timestamp may have survived a replacement. The general scanner and plugin identifiers are unchanged.
+
+The public catalogue update was prepared against public `main`, verified in all four languages and pushed as `c3f2009f3c37de3128f7dfeb39e3111b57587b54`. The new Generator startup screenshots and steps followed in `3a33e1df6d5cfd0f5fc16e9af815f52c29e87807`. The source changes in this feature worktree are separate. The Generator now offers a start directly from editable song settings and its generated chords, alongside the three existing examples and brief input.
+
+Reviewed SDK 0.12.0 at `3c4a1cd9a973aa1b2eecec45c55f1f2418516e14` and upstream develop `d1f6d8ab6f11fbe0d99cc906f58bd99c81972e9b`, including SDK scope, developer guide, the Core 6 harmony example, and the Portable DSP comparison changes. The new CLAP reference chart records audition note frames in a sample host. Neither that reference nor the Core 6 candidate generator replaces this host's VST3 discovery or the editable Core 5.2 new-song path. SDK runtime pin remains `706fd8395183b200f1551cae15e13e27e636ff02`.
+
+Windows x64 Release application built in the persistent `sdk-native` tree. The SDK pin, pitch demo, project generator, live session, GM plug-in and flagship browser CTests passed. The direct song-settings smoke and both Generator screenshots were verified. The earlier portable GM binary and installed GM binary share SHA-256 prefix `BB1570A3A8F7`, while the rebuilt GM uses `559C59623E00`. The staging script rejects incomplete stock directories and leaves the installed program untouched.
+
 ## Mixer capture and project starter drafts
 
 Continued from `740a513`. Cue places the output selector immediately below its meters. The mixer has one Capture MIDI action in its toolbar for the currently armed MIDI input. The track input menu still enters the same take-aware capture handler. Source strips use a full-width VEL indicator. The plug-in browser no longer provides hover tooltips on device rows or its type buttons.

@@ -53,3 +53,7 @@ The table shows wall time for the GUI workflow’s **Build** step. Configure, te
 | Apple Silicon | 20m 54s | 32m 08s | 1 | 435 / 483 |
 
 All three caches reported zero errors. The Apple Silicon result prompted the dedicated-runner memory rule above. On a 7 GiB hosted Mac with at least two CPUs it allows two compiler jobs. Local macOS development continues to use currently available memory.
+
+## Windows portable preview with stock plug-ins
+
+Build `OSTFStudioGeneratorPreview` and the stock instrument and effect VST3 targets in the same Windows x64 tree and configuration. Build `OSTFGMSoundModule_VST3` in that tree as well. From the feature checkout run `python tools/stage_portable.py <build-directory> <new-preview-directory>`. Staging checks each expected VST3 binary and its advertised name against the same catalogue the installer uses. It copies the current executable and its stock VST3s into a new folder so that the preview can find its own plug-ins alongside the application. Run the staged executable with `--portable-stock-browser-smoke` to check that Studio resolves those bundles even when an earlier installation is still present.

@@ -2177,3 +2177,7 @@ countries: jp
 "Quiet Ballad\nA quiet ballad in A minor, 8 bars, 76 BPM, 4/4." = "静かなバラード\nAマイナー、8小節、76 BPM、4/4の静かなバラード。"
 "Guitar Rock\nEnergetic rock in E major, 16 bars, 124 BPM, 4/4." = "ギターロック\nEメジャー、16小節、124 BPM、4/4のロック。"
 "Jazz Waltz\nA jazz waltz in F major, 8 bars, 100 BPM, 3/4." = "ジャズワルツ\nFメジャー、8小節、100 BPM、3/4のジャズワルツ。"
+
+"Choose how to start" = "曲の作り方を選ぶ"
+"Create from song settings or try an offline example." = "曲の条件から始めるか、オフラインの見本を選びます。"
+"Start from song settings" = "曲の条件から始める"

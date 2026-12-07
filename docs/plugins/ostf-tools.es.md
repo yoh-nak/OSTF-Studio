@@ -14,7 +14,9 @@ Abre cada herramienta desde la llave correspondiente a su ámbito.
 
 Activa el componente opcional en el instalador y arrastra **New Project Generator** desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
 
-Elige un ejemplo para generar un borrador sin conexión con un clic. Para empezar con tu propia idea, escríbela y genera un borrador sin conexión o mediante la IA conectada a Studio. Edita el título, el tempo, la cantidad de compases, el compás y la tonalidad. Elige un compás en la cuadrícula para cambiar su acorde. El acompañamiento sigue los cambios. Abre el proyecto generado para editar la partitura en Studio.
+Elige **Start from song settings** para editar el título, el tempo, el compás, la tonalidad y los acordes directamente. Elige un ejemplo para generar un borrador sin conexión con un clic. Para empezar con tu propia idea, escríbela y genera un borrador sin conexión o mediante la IA conectada a Studio. Edita el título, el tempo, la cantidad de compases, el compás y la tonalidad. Elige un compás en la cuadrícula para cambiar su acorde. El acompañamiento sigue los cambios. Abre el proyecto generado para editar la partitura en Studio.
+
+[![Opciones de inicio de New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator-start.png)
 
 [![New Project Generator](../images/new-project-generator.png)](../images/new-project-generator.png)
 

@@ -1021,3 +1021,32 @@ void PluginBrowser::refreshTree() {
         status_.setText(message, juce::dontSendNotification);
     }
 }
+
+
+int checkPortableStockBrowser() {
+    PluginBrowser browser;
+    const auto directory = studioBundleDirectory(juce::File::getSpecialLocation(juce::File::currentExecutableFile))
+        .getChildFile("OSTF Studio Effects");
+    const auto bundles = directory.findChildFiles(juce::File::findDirectories, false, "*.vst3");
+    if (bundles.size() < 40) return 1;
+    const auto& devices = browser.types();
+    for (const auto& bundle : bundles)
+        if (std::none_of(devices.begin(), devices.end(), [&](const auto& device) {
+                return device.manufacturerName == "OSTF Studio" && juce::File(device.fileOrIdentifier) == bundle;
+            })) {
+            juce::Logger::writeToLog("Stock browser did not resolve " + bundle.getFileName());
+            return 2;
+        }
+    for (const auto* name : {"Asterism", "PM Synth Guitar", "PM Synth Organ", "PM Synth Piano", "AN Synth",
+                             "WT Synth", "GM Sound Module", "Core Delay", "Core Reverb", "Visual Reverb",
+                             "Visual Mic", "Visual Pickup", "Visual Noise Cancel", "Visual Rider"}) {
+        const auto item = std::find_if(devices.begin(), devices.end(), [name](const auto& device) {
+            return device.manufacturerName == "OSTF Studio" && device.name == name;
+        });
+        if (item == devices.end() || juce::File(item->fileOrIdentifier).getParentDirectory() != directory) {
+            juce::Logger::writeToLog("Wrong stock bundle for " + juce::String(name));
+            return 3;
+        }
+    }
+    return 0;
+}

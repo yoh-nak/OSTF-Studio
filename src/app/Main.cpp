@@ -10,6 +10,7 @@
 int checkFlagshipBrowser();
 int checkClapBrowserScan(const juce::File&);
 int checkBundledToolsBrowser();
+int checkPortableStockBrowser();
 int checkNativeTools();
 int checkProjectGenerator(bool expectInstalled);
 int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance>, std::unique_ptr<juce::AudioPluginInstance>);
@@ -355,6 +356,11 @@ public:
                 setApplicationReturnValue(checkClapBrowserScan(juce::File(args[1])));
                 quit();
             });
+            return;
+        }
+        if (args[0] == "--portable-stock-browser-smoke") {
+            setApplicationReturnValue(checkPortableStockBrowser());
+            quit();
             return;
         }
         if (args[0] == "--bundled-tools-browser-smoke") {

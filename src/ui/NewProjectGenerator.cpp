@@ -198,6 +198,7 @@ public:
             }
             clearDraft();
             for (auto& button : starterButtons) button.setEnabled(false);
+            fromSettings.setEnabled(false);
             ai.setEnabled(false);
             offline.setEnabled(false);
             prompt.setReadOnly(true);
@@ -206,6 +207,7 @@ public:
                 if (!safe) return;
                 safe->showDraft(std::move(next));
                 for (auto& button : safe->starterButtons) button.setEnabled(true);
+                safe->fromSettings.setEnabled(true);
                 safe->offline.setEnabled(true);
                 safe->prompt.setReadOnly(false);
                 safe->ai.setEnabled(connected);
@@ -229,6 +231,12 @@ public:
             addAndMakeVisible(button);
         }
 
+        fromSettings.setComponentID("generator-from-settings");
+        fromSettings.setColour(TextButton::buttonColourId, surface.interpolatedWith(accent, .35f));
+        fromSettings.onClick = [this] {
+            showDraft(makeProposal({TRANS("New song"), 108, 8, 4, 0, false, {1, 5, 6, 4}}));
+        };
+        addAndMakeVisible(fromSettings);
         open.onClick = [this, create] {
             reviseSettings();
             if (!proposal.bytes.isEmpty()) create(proposal.bytes, *this);
@@ -252,9 +260,9 @@ public:
         drawPanel(g, scoreArea);
         drawText(g, TRANS("1. Describe the song"), briefArea.reduced(14).removeFromTop(24), 16.f, accent, true);
         if (proposal.draft) drawText(g, TRANS("Project settings"), settingsHeading, 15.f, accent, true);
-        drawText(g, proposal.draft ? TRANS("2. Shape the draft") : TRANS("Start from an example"),
+        drawText(g, proposal.draft ? TRANS("2. Shape the draft") : TRANS("Choose how to start"),
                  scoreArea.reduced(16).removeFromTop(23), 17.f, accent, true);
-        drawText(g, proposal.draft ? TRANS("Choose a bar to edit its chord.") : TRANS("Each example builds an editable draft offline."),
+        drawText(g, proposal.draft ? TRANS("Choose a bar to edit its chord.") : TRANS("Create from song settings or try an offline example."),
                  scoreHint, 13.f, ostfstudio::console::controlText.withAlpha(.76f));
         for (const auto* field : std::array<Component*, 6>{&title, &tempo, &length, &meter, &key, &mode}) {
             if (!field->isVisible()) continue;
@@ -314,6 +322,9 @@ public:
         scoreOutline = right.removeFromTop(26);
         viewport.setBounds(right);
         auto choices = scoreArea.reduced(16).withTrimmedTop(60);
+        auto setup = choices.removeFromTop(37);
+        fromSettings.setBounds(setup.withWidth(jmin(260, setup.getWidth())));
+        choices.removeFromTop(14);
         for (size_t i = 0; i < starterButtons.size(); ++i) {
             auto entry = choices.removeFromTop(62);
             starterButtons[i].setBounds(entry.removeFromTop(34).withTrimmedRight(jmax(0, entry.getWidth() - 260)));
@@ -341,6 +352,7 @@ private:
             field->setVisible(enabled);
         }
         for (auto& button : starterButtons) button.setVisible(!enabled);
+        fromSettings.setVisible(!enabled);
         viewport.setVisible(enabled);
     }
     void clearDraft() {
@@ -448,6 +460,7 @@ private:
     }};
     std::array<TextButton, starters.size()> starterButtons;
     std::array<Rectangle<int>, starters.size()> starterDescriptions;
+    TextButton fromSettings{TRANS("Start from song settings")};
     Label info;
     Component grid;
     Viewport viewport;
@@ -575,6 +588,13 @@ int checkProjectGenerator(bool expectInstalled) {
         input->setText({}, false);
         input->onTextChange();
     }
+    auto* fromSettings = dynamic_cast<Button*>(panel.findChildWithID("generator-from-settings"));
+    if (!fromSettings || !fromSettings->isVisible() || !input->getText().isEmpty()) return 24;
+    fromSettings->onClick();
+    if (!open->isEnabled()) return 25;
+    open->onClick();
+    if (applied["harmony"]["chords"].size() != 8 || int(applied["timeline"]["tempoChanges"][0]["bpm"]) != 108) return 26;
+    input->onTextChange();
     starter->onClick();
     if (starter->isVisible() || input->getText().isEmpty()) return 20;
     if (!open->isEnabled()) return 5;
