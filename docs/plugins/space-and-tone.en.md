@@ -1,12 +1,14 @@
 # Space, modulation, guitars and racks
 
-The product names and screenshots below follow the development build. Public Alpha 3 displays the earlier names for the same VST3 classes.
+[![English](../images/navigation/lang-en.svg)](space-and-tone.en.md) [![日本語](../images/navigation/lang-ja.svg)](space-and-tone.md) [![Español](../images/navigation/lang-es.svg)](space-and-tone.es.md) [![简体中文](../images/navigation/lang-zh.svg)](space-and-tone.zh-CN.md)
 
-[日本語](space-and-tone.md) · [All plug-ins](en.md) · [Studio user manual](../manual/en.md)
+[All plug-ins](en.md) · [Studio user manual](../manual/en.md)
+
+The development build adds the Visual Reverb analyzer rack and lists the standard spatial effects as Core Reverb and Core Delay. [See the current editors](../manual/development-preview.en.md#visual-reverb)
 
 Add space, echoes, movement or drive. This group also includes instrument-specific rigs and a rack for parallel effect chains.
 
-[Core Reverb](#reverb) · [Core Delay](#delay) · [Chorus](#chorus) · [Phaser](#phaser) · [Flanger](#flanger) · [Harmonizer](#harmonizer) · [Distortion](#distortion) · [Guitar Amp](#guitar-amp) · [Electric Guitar Rig](#electric-guitar-rig) · [Acoustic Guitar Rig](#acoustic-guitar-rig) · [Bass Rig](#bass-rig) · [Effect Rack](#effect-rack) · [Visual Reverb](#super-knobber-reverb)
+[Core Reverb](#core-reverb) · [Core Delay](#core-delay) · [Chorus](#chorus) · [Phaser](#phaser) · [Flanger](#flanger) · [Harmonizer](#harmonizer) · [Distortion](#distortion) · [Guitar Amp](#guitar-amp) · [Electric Guitar Rig](#electric-guitar-rig) · [Acoustic Guitar Rig](#acoustic-guitar-rig) · [Bass Rig](#bass-rig) · [Effect Rack](#effect-rack) · [Visual Reverb](#visual-reverb)
 
 In the Windows development rack panels for Reverb, Delay, Chorus, Phaser and Flanger, play a phrase and move the **Wet %** fader to hear the blend. The two peak meters show the processed output. [Reorder the track’s FX chain](../manual/en.md#fx-rack)
 

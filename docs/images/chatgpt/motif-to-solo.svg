@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 320" role="img" aria-labelledby="title desc">
+<title id="title">Verse motif and interlude guitar solo</title><desc id="desc">Two two-bar excerpts from Motif Study. Horizontal position shows beat, height shows pitch, and width shows duration. The guitar enters on the same offbeat as the melody.</desc>
+<rect width="880" height="320" rx="10" fill="#13242e"/>
+<g font-family="system-ui,Segoe UI,sans-serif">
+<rect x="12" y="8" width="856" height="145" rx="6" fill="#1c303c"/><text x="24" y="38" fill="#b7c8d2" font-size="15">Verse A</text><text x="24" y="64" fill="#a1e3d1" font-size="19" font-weight="600">Melody</text>
+<path d="M140 35v111" stroke="#68828e"/>
+<text x="144" y="27" font-size="15" fill="#ecf1f3">3 · F</text>
+<path d="M230 35v111" stroke="#38525f"/>
+<text x="234" y="27" font-size="11" fill="#a7bdc7">2</text>
+<path d="M320 35v111" stroke="#38525f"/>
+<text x="324" y="27" font-size="11" fill="#a7bdc7">3</text>
+<path d="M410 35v111" stroke="#38525f"/>
+<text x="414" y="27" font-size="11" fill="#a7bdc7">4</text>
+<path d="M500 35v111" stroke="#68828e"/>
+<text x="504" y="27" font-size="15" fill="#ecf1f3">4 · G</text>
+<path d="M590 35v111" stroke="#38525f"/>
+<text x="594" y="27" font-size="11" fill="#a7bdc7">2</text>
+<path d="M680 35v111" stroke="#38525f"/>
+<text x="684" y="27" font-size="11" fill="#a7bdc7">3</text>
+<path d="M770 35v111" stroke="#38525f"/>
+<text x="774" y="27" font-size="11" fill="#a7bdc7">4</text>
+<path d="M860 35v111" stroke="#68828e"/>
+<rect x="186" y="96" width="42" height="21" rx="3" fill="#a1e3d1"/><text x="191" y="111" font-size="13" fill="#162831">A4</text>
+<rect x="231" y="64" width="42" height="21" rx="3" fill="#a1e3d1"/><text x="236" y="79" font-size="13" fill="#162831">C5</text>
+<rect x="276" y="96" width="132" height="21" rx="3" fill="#a1e3d1"/><text x="281" y="111" font-size="13" fill="#162831">A4</text>
+<rect x="411" y="118" width="87" height="21" rx="3" fill="#a1e3d1"/><text x="416" y="133" font-size="13" fill="#162831">G4</text>
+<rect x="501" y="118" width="87" height="21" rx="3" fill="#a1e3d1"/><text x="506" y="133" font-size="13" fill="#162831">G4</text>
+<rect x="591" y="75" width="42" height="21" rx="3" fill="#a1e3d1"/><text x="596" y="90" font-size="13" fill="#162831">B4</text>
+<rect x="636" y="42" width="42" height="21" rx="3" fill="#a1e3d1"/><text x="641" y="57" font-size="13" fill="#162831">D5</text>
+<rect x="681" y="75" width="132" height="21" rx="3" fill="#a1e3d1"/><text x="686" y="90" font-size="13" fill="#162831">B4</text>
+<rect x="12" y="163" width="856" height="145" rx="6" fill="#1c303c"/><text x="24" y="193" fill="#b7c8d2" font-size="15">Interlude</text><text x="24" y="219" fill="#ffce86" font-size="19" font-weight="600">Solo Guitar</text>
+<path d="M140 190v111" stroke="#68828e"/>
+<text x="144" y="182" font-size="15" fill="#ecf1f3">9 · C</text>
+<path d="M230 190v111" stroke="#38525f"/>
+<text x="234" y="182" font-size="11" fill="#a7bdc7">2</text>
+<path d="M320 190v111" stroke="#38525f"/>
+<text x="324" y="182" font-size="11" fill="#a7bdc7">3</text>
+<path d="M410 190v111" stroke="#38525f"/>
+<text x="414" y="182" font-size="11" fill="#a7bdc7">4</text>
+<path d="M500 190v111" stroke="#68828e"/>
+<text x="504" y="182" font-size="15" fill="#ecf1f3">10 · Am</text>
+<path d="M590 190v111" stroke="#38525f"/>
+<text x="594" y="182" font-size="11" fill="#a7bdc7">2</text>
+<path d="M680 190v111" stroke="#38525f"/>
+<text x="684" y="182" font-size="11" fill="#a7bdc7">3</text>
+<path d="M770 190v111" stroke="#38525f"/>
+<text x="774" y="182" font-size="11" fill="#a7bdc7">4</text>
+<path d="M860 190v111" stroke="#68828e"/>
+<rect x="186" y="258" width="42" height="21" rx="3" fill="#ffce86"/><text x="191" y="273" font-size="13" fill="#162831">E4</text>
+<rect x="231" y="235" width="42" height="21" rx="3" fill="#ffce86"/><text x="236" y="250" font-size="13" fill="#162831">G4</text>
+<rect x="276" y="258" width="132" height="21" rx="3" fill="#ffce86"/><text x="281" y="273" font-size="13" fill="#162831">E4</text>
+<rect x="411" y="273" width="87" height="21" rx="3" fill="#ffce86"/><text x="416" y="288" font-size="13" fill="#162831">D4</text>
+<rect x="501" y="258" width="87" height="21" rx="3" fill="#ffce86"/><text x="506" y="273" font-size="13" fill="#162831">E4</text>
+<rect x="591" y="220" width="42" height="21" rx="3" fill="#ffce86"/><text x="596" y="235" font-size="13" fill="#162831">A4</text>
+<rect x="636" y="197" width="42" height="21" rx="3" fill="#ffce86"/><text x="641" y="212" font-size="13" fill="#162831">C5</text>
+<rect x="681" y="220" width="132" height="21" rx="3" fill="#ffce86"/><text x="686" y="235" font-size="13" fill="#162831">A4</text>
+</g></svg>

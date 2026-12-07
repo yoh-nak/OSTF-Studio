@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "packaging"))
 from plugin_choices import catalog, display_name
 
 GALLERY = ROOT / "docs/plugins"
-GROUPS = ("workstations", "eq-dynamics", "space-and-tone", "analysis")
+GROUPS = ("ostf-tools", "instruments", "eq-dynamics", "space-and-tone", "analysis")
 
 
 def anchors(text):
@@ -21,23 +21,57 @@ def anchors(text):
 
 
 def verify():
-    devices = {p["name"] if p["code"] == "Osd1" else display_name(p) for p in catalog()}
-    # A product rename keeps its original illustration URL usable by existing links.
+    release = catalog()
+    generator = "New Project Generator"
+    devices = {p["name"] if p["code"] == "Osd1" else display_name(p) for p in release}
+    workstation_categories = {
+        "instruments": {display_name(p) for p in release if p["group"] == "instruments"} | {"OSTF Studio"},
+        "ostf-tools": {p["name"] for p in release if p.get("requiresStudio")} | {generator},
+    }
     screenshot_slugs = {display_name(p): p["name"].removeprefix("OSTF ").lower().replace(" ", "-")
-                        for p in catalog() if p.get("displayName")}
+                        for p in release if p.get("displayName")}
     screenshot_slugs["GM Sound Module"] = "gm-sound-module-mixer"
-    # Both guides identify the devices introduced in this public alpha.
+    screenshot_slugs["OSTF Formant Singer"] = "ostf-formant-singer-monitor"
+    # Language buttons always lead to the corresponding page, including pages with device details.
+    plugin_languages = (
+        ("en", ".en.md", "en.md", "**New in Public Alpha 3**", "**Development prototype."),
+        ("ja", ".md", "README.md", "**公開アルファ3で追加**", "**開発版の試作です。"),
+        ("es", ".es.md", "es.md", "**Novedad en Alpha 3 pública**", "**Prototipo de desarrollo."),
+        ("zh", ".zh-CN.md", "zh-CN.md", "**公开 Alpha 3 新增**", "**开发版原型。"),
+    )
+    plugin_pages = set()
+    for topic in ("", *GROUPS, "workstations", "ostf-studio", "super-knobber-lead", "super-knobber-reverb"):
+        expected = {lang: topic + suffix if topic else index
+                    for lang, suffix, index, _, _ in plugin_languages}
+        for filename in expected.values():
+            page = GALLERY / filename
+            plugin_pages.add(page)
+            body = page.read_text(encoding="utf-8")
+            nav = re.findall(r"\[!\[[^\]]+\]\(\.\./images/navigation/lang-(\w+)\.svg\)\]\(([^)]+)\)", body)
+            assert nav == list(expected.items()), (page, "plug-in language navigation")
+    assert plugin_pages == set(GALLERY.glob("*.md")), "A plug-in page lacks a language mapping"
+
     inventories = []
-    for suffix, index in ((".en.md", "en.md"), (".md", "README.md")):
+    for _, suffix, index, preview_label, _ in plugin_languages:
         overview = (GALLERY / index).read_text(encoding="utf-8")
+        assert re.findall(r"^## .*?\((\d+)\)\]\(([^)]+)\)$", overview, re.M)[0][1] == "ostf-tools" + suffix, index
         seen = set()
         preview = set()
-        preview_label = "**New in Public Alpha 3**" if index == "en.md" else "**公開アルファ3で追加**"
         for group in GROUPS:
             page = GALLERY / (group + suffix)
-            sections = re.split(r"^## ([^\n]+)\n", page.read_text(encoding="utf-8"), flags=re.MULTILINE)
+            detail = page.read_text(encoding="utf-8")
+            sections = re.split(r"^## ([^\n]+)\n", detail, flags=re.MULTILINE)
             count = re.search(rf"^## \[.*?\((\d+)\)\]\({re.escape(page.name)}\)$", overview, re.MULTILINE)
             assert count and int(count[1]) == len(sections[1::2]), (index, group, "device count")
+            if group == "ostf-tools":
+                assert sections[1] == generator, page
+            if group in workstation_categories:
+                assert set(sections[1::2]) == workstation_categories[group], (page, "classification")
+                legacy = (GALLERY / ("workstations" + suffix)).read_text(encoding="utf-8")
+                assert f'<a name="catalogue-{group}"></a>' in legacy and f"]({page.name})" in legacy, page
+                for name in sections[1::2]:
+                    slug = name.lower().replace(" ", "-")
+                    assert f'<a name="{slug}"></a>[{name}]({page.name}#{slug})' in legacy, (page, name)
             for name, body in zip(sections[1::2], sections[2::2]):
                 slug = name.lower().replace(" ", "-")
                 assert name not in seen, f"Duplicate device in {page}: {name}"
@@ -45,10 +79,12 @@ def verify():
                 if body.lstrip().startswith(preview_label):
                     preview.add(name)
                 assert f"({page.name}#{slug})" in overview, (page, name)
-                assert f"](../images/plugins/{screenshot_slugs.get(name, slug)}.png)" in body, (page, name)
-        assert seen == devices, (index, seen ^ devices)
+                image_slug = screenshot_slugs.get(name, slug)
+                image_path = "../images/new-project-generator.png" if name == generator else f"../images/plugins/{image_slug}.png"
+                assert f"]({image_path})" in body, (page, name)
+        assert seen == devices | {generator}, (index, seen ^ (devices | {generator}))
         inventories.append((seen, preview))
-    assert inventories[0] == inventories[1], "The two guides disagree on devices or preview status"
+    assert all(inventory == inventories[0] for inventory in inventories), "Plug-in guides disagree on devices or preview status"
 
     homepages = [ROOT / "README.md", ROOT / "README.ja.md", *sorted((ROOT / "docs/languages").glob("*.md"))]
     funding = (ROOT / ".github/FUNDING.yml").read_text(encoding="utf-8")
@@ -75,7 +111,7 @@ def verify():
             assert preview_count in re.findall(r"\d+", inventory_line), (home, "development additions")
             gallery_link = re.search(r"\[([^\]]+)\]\(\.\./plugins/en\.md\)", body)
             assert gallery_link, (home, "translated gallery link")
-            assert str(len(entries)) in re.findall(r"\d+", gallery_link[1]), (home, "translated gallery count")
+            assert str(len(devices)) in re.findall(r"\d+", gallery_link[1]), (home, "translated gallery count")
         nav = next(line for line in body.splitlines() if line.startswith("🌐 "))
         flags = re.findall(r'<img src="([^"]+)" width="28" alt="([^"]+)"', nav)
         assert len({name for _, name in flags}) == len(homepages) == len(flags), (home, "language flags")

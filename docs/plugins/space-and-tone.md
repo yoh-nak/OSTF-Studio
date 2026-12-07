@@ -1,12 +1,14 @@
 # 空間・モジュレーション・ギター・ラック
 
-製品名と画面は開発版に合わせています。公開アルファ3では、同じVST3が従来の名前で表示されます。
+[![English](../images/navigation/lang-en.svg)](space-and-tone.en.md) [![日本語](../images/navigation/lang-ja.svg)](space-and-tone.md) [![Español](../images/navigation/lang-es.svg)](space-and-tone.es.md) [![简体中文](../images/navigation/lang-zh.svg)](space-and-tone.zh-CN.md)
 
-[English](space-and-tone.en.md) · [図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
+[図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
+
+開発版のVisual Reverbで残響を解析できます。標準の空間系はCore Reverb、Core Delayです。 [開発版の操作画面](../manual/development-preview.ja.md#visual-reverb)
 
 残響、反復、揺れ、歪みを加えます。ギター用の処理や、複数のエフェクトを重ねるラックもここにあります。
 
-[Core Reverb](#reverb) · [Core Delay](#delay) · [Chorus](#chorus) · [Phaser](#phaser) · [Flanger](#flanger) · [Harmonizer](#harmonizer) · [Distortion](#distortion) · [Guitar Amp](#guitar-amp) · [Electric Guitar Rig](#electric-guitar-rig) · [Acoustic Guitar Rig](#acoustic-guitar-rig) · [Bass Rig](#bass-rig) · [Effect Rack](#effect-rack) · [Visual Reverb](#super-knobber-reverb)
+[Core Reverb](#core-reverb) · [Core Delay](#core-delay) · [Chorus](#chorus) · [Phaser](#phaser) · [Flanger](#flanger) · [Harmonizer](#harmonizer) · [Distortion](#distortion) · [Guitar Amp](#guitar-amp) · [Electric Guitar Rig](#electric-guitar-rig) · [Acoustic Guitar Rig](#acoustic-guitar-rig) · [Bass Rig](#bass-rig) · [Effect Rack](#effect-rack) · [Visual Reverb](#visual-reverb)
 
 公開アルファ3で追加のReverb、Delay、Chorus、Phaser、Flangerでは、フレーズを再生しながら **Wet %** フェーダーで原音と処理音のバランスを調整できます。左右のメーターはエフェクト出力のピークです。[トラックのFXチェーンを並べ替える](../manual/README.md#fx-rack)
 

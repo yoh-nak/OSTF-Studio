@@ -1,10 +1,12 @@
 # EQ・フィルター・ダイナミクス
 
-[English](eq-dynamics.en.md) · [図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
+[![English](../images/navigation/lang-en.svg)](eq-dynamics.en.md) [![日本語](../images/navigation/lang-ja.svg)](eq-dynamics.md) [![Español](../images/navigation/lang-es.svg)](eq-dynamics.es.md) [![简体中文](../images/navigation/lang-zh.svg)](eq-dynamics.zh-CN.md)
+
+[図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
 
 周波数の偏り、音量差、他のトラックとの重なりを調整するときに使います。音を処理したいトラックかバスのFX枠に挿します。
 
-[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic)
+[EQ](#eq) · [Parametric EQ](#parametric-eq) · [8-Band EQ](#8-band-eq) · [Graphic EQ](#graphic-eq) · [Dynamic EQ](#dynamic-eq) · [Filter](#filter) · [High-Pass Filter](#high-pass-filter) · [Low-Pass Filter](#low-pass-filter) · [Compressor](#compressor) · [Bus Compressor](#bus-compressor) · [Multiband Compressor](#multiband-compressor) · [Multiband Bus Compressor](#multiband-bus-compressor) · [Limiter](#limiter) · [Gate](#gate) · [De-Esser](#de-esser) · [Unmask](#unmask) · [Visual Mic](#visual-mic) · [Visual Pickup](#visual-pickup) · [Visual Noise Gate](#visual-noise-gate) · [Visual Noise Cancel](#visual-noise-cancel) · [Visual Rider](#visual-rider)
 
 対応エフェクトの **MIDI CC** では、パラメーターを選んでコントローラーを動かすと、チャンネルとCC番号が登録されます。エフェクトにもMIDIが届くようにホストでルーティングしてください。割り当て済みの項目から再学習・解除ができ、設定はそのインスタンスに保存されます。
 
@@ -116,7 +118,9 @@
 
 ## Visual Mic
 
-**開発版の試作です。** 録音した声やマイク入力に挿し、録音に使ったマイクと目標のマイクを選びます。U 87 Aiのカーディオイドでは **Low cut** を入力と出力で個別に設定できます。**Proximity** は指向性マイクの近接効果を Reference／Near／Close の低域カーブで近似します。入力側の設定は補正EQに、出力側の設定は変換音に反映されます。上段のグラフは適用するEQを、下段は入力・補正後・変換後の実測スペクトルを表示します。
+**開発版の試作です。公開アルファ3の配布版には含まれません。**
+
+録音した声やマイク入力に挿し、録音に使ったマイクと目標のマイクを選びます。U 87 Aiのカーディオイドでは **Low cut** を入力と出力で個別に設定できます。**Proximity** は指向性マイクの近接効果を Reference／Near／Close の低域カーブで近似します。入力側の設定は補正EQに、出力側の設定は変換音に反映されます。上段のグラフは適用するEQを、下段は入力・補正後・変換後の実測スペクトルを表示します。
 
 **Audition input**、**Flatten**、**Convert** で試聴位置を切り替えます。補正は各段およそ8 dBに制限されます。マイクのイラストは独自に描画し、メーカー資料へリンクしています。 [Shure SM57](https://www.shure.com/en-US/docs/guide/SM57) · [Shure SM58](https://www.shure.com/en-US/docs/guide/SM58) · [Neumann U 87 Ai](https://www.neumann.com/en/products/microphones/u-87-ai/)
 
@@ -124,7 +128,9 @@
 
 ## Visual Pickup
 
-**開発版の試作です。** クリーンなDI録音に挿し、**Electric guitar** または **Electric bass** を選びます。録音に近い入力ピックアップと試したい出力ピックアップを選び、**Audition input**、**Flatten**、**Convert** を比較します。上段は適用するEQ、下段は実測スペクトルです。イラストとカーブはピックアップの種類を表した独自のモデルです。
+**開発版の試作です。公開アルファ3の配布版には含まれません。**
+
+クリーンなDI録音に挿し、**Electric guitar** または **Electric bass** を選びます。録音に近い入力ピックアップと試したい出力ピックアップを選び、**Audition input**、**Flatten**、**Convert** を比較します。上段は適用するEQ、下段は実測スペクトルです。イラストとカーブはピックアップの種類を表した独自のモデルです。
 
 ![Visual Pickupのピックアップ形状と入力・補正・変換グラフ](../images/plugins/visual-pickup.png)
 
@@ -132,10 +138,9 @@
 
 楽器のボディやピックアップに合うIRを選ぶと比較しやすくなります。IRで加えられるのは主にボディの共鳴で、弦の反応や生楽器の鳴り方は入力の演奏に依存します。Fishmanのガイドでは楽器に合わせたイメージの選択、DIとのブレンド、EQ、コンプを解説しています。 [Aura Spectrumガイド](https://www.fishman.com/wp-content/uploads/2025/06/Aura-Spectrum-User-Guide.pdf)
 
-
 ## Visual Noise Gate
 
-**開発版の試作です。** ギター、ベース、キーボードなどのライン入力トラックに挿します。機材の音量と入力ゲインを演奏時のままにして、音を出さずに **Learn idle noise (2 s)** を押します。測定値を確認し、**Apply learned threshold** でゲートを有効にします。測定中に入力レベルが大きく変動したり、信号が小さすぎたりした場合は、入力を確認して再測定します。
+**開発版の試作です。公開アルファ3の配布版には含まれません。** ギター、ベース、キーボードなどのライン入力トラックに挿します。機材の音量と入力ゲインを演奏時のままにして、音を出さずに **Learn idle noise (2 s)** を押します。測定値を確認し、**Apply learned threshold** でゲートを有効にします。測定中に入力レベルが大きく変動したり、信号が小さすぎたりした場合は、入力を確認して再測定します。
 
 グラフに入力の検出レベルとしきい値、右上に出力と減衰量を表示します。ゲートが開いた間は等倍で通し、約4 msの先読みで音の立ち上がりを保ちます。弱く弾くと音が途切れる場合は **Open threshold** を下げます。余韻を伸ばすには **Hold** や **Release** を長くし、切れ方を穏やかにするには **Reduction** を小さくします。演奏音と重なったノイズはゲートが開いている間も残ります。入力をモニターするとプラグインの先読み分だけ遅延が加わります。
 
@@ -144,7 +149,7 @@
 
 ## Visual Noise Cancel
 
-**開発版の試作です。** 入力に合わせてモードを選びます。
+**開発版の試作です。公開アルファ3の配布版には含まれません。** 入力に合わせてモードを選びます。
 
 - **Line** は電気的なハムやヒス向けです。機材を演奏時の音量にして音を止め、**Learn idle noise (2 s)** を押します。
 - **Mic** はエアコンなど、マイクが拾った定常音向けです。録音時のマイク位置とゲインを保ち、歌い始める前に **Learn room noise (3 s)** を押します。歌声のほうが強い帯域では減衰を弱めます。
@@ -160,7 +165,7 @@
 
 ## Visual Rider
 
-**開発版の試作です。** ボーカルやベースのトラックに挿し、ミックスを聴きながら **Target level** を設定します。フレーズの平均レベルに合わせてフェーダー相当のゲインを上下します。入力・出力・目標の推移をグラフで、適用中のゲインを右側のフェーダーとdB値で確認できます。
+**開発版の試作です。公開アルファ3の配布版には含まれません。** ボーカルやベースのトラックに挿し、ミックスを聴きながら **Target level** を設定します。フレーズの平均レベルに合わせてフェーダー相当のゲインを上下します。入力・出力・目標の推移をグラフで、適用中のゲインを右側のフェーダーとdB値で確認できます。
 
 **Max boost** と **Max cut** で上下限、**Response** で追従の速さを調整します。**Ignore below** より小さい信号ではゲインを等倍に戻すので、休符のノイズを持ち上げにくくできます。**Ride enabled** で比較できます。先読みやピークリミッターを使わないため、強いアタックのあるトラックでは出力に余裕を持たせます。
 

@@ -39,7 +39,7 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
-**Asterism** combines the Lead and Pad banks in one 376-preset instrument. Drag an oscillator trace to morph its sound or follow the FM routing while playing. The instrument browser uses **AN Synth**, **WT Synth**, **FM Synth**, and **PM Synth Guitar / Organ / Piano**. [Asterism guide](docs/plugins/super-knobber-lead.en.md) · [Instrument models](docs/plugins/workstations.en.md#super-knobber-organ)
+**Asterism** combines the Lead and Pad banks in one 376-preset instrument. Drag an oscillator trace to morph its sound or follow the FM routing while playing. The instrument browser uses **AN Synth**, **WT Synth**, **FM Synth**, and **PM Synth Guitar / Organ / Piano**. [Asterism guide](docs/plugins/super-knobber-lead.en.md) · [Instrument models](docs/plugins/instruments.en.md#pm-synth-organ)
 
 **Visual Reverb** opens the premium Visual effects series. Watch the tail across time and frequency, compare wet and input levels by band, or listen to two seconds of dry input for a space suggestion. **Core Reverb** and **Core Delay** are the standard spatial effects. [Visual Reverb guide](docs/plugins/super-knobber-reverb.en.md)
 
@@ -518,4 +518,4 @@ The Track menu offers initial and cursor-position MIDI patches. Select Program C
 
 The development build exports lead and backing vocals to SVP, VSQX and USTX. The 13 bundled OSTF Tools open natively in Studio, and independent tool packages can be discovered through their installation descriptors. [Vocal export](docs/manual/en.md#vocal-project-export) · [OSTF Tools discovery](docs/manual/en.md#installed-ostf-tools)
 
-The optional **New Project Generator** OSTF Tool turns a short brief into an editable song outline and chord accompaniment offline or through Studio’s connected AI. The mixer’s **Track strips** control filters the visible channels. [New Project Generator](docs/manual/en.md#generate-a-new-project)
+The optional **New Project Generator** OSTF Tool turns a short brief into an editable song outline and chord accompaniment offline or through Studio’s connected AI. Its chord grid and project settings let you revise the draft before opening it. The mixer’s **Track strips** control filters the visible channels. [New Project Generator](docs/manual/en.md#generate-a-new-project)

@@ -1,6 +1,8 @@
 # OSTF Studio
 
-[日本語](ostf-studio.md) · [All plug-ins](en.md)
+[![English](../images/navigation/lang-en.svg)](ostf-studio.en.md) [![日本語](../images/navigation/lang-ja.svg)](ostf-studio.md) [![Español](../images/navigation/lang-es.svg)](ostf-studio.es.md) [![简体中文](../images/navigation/lang-zh.svg)](ostf-studio.zh-CN.md)
+
+[All plug-ins](en.md)
 
 **Signal path.** Load the workstation on an instrument track in your DAW. It accepts host MIDI and transport position and returns the Studio mix as stereo audio. Its VST3 has no audio input or MIDI output.
 

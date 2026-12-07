@@ -41,7 +41,7 @@ Windows x64 用のセットアップと Apple Silicon Mac 用の DMG に、単�
 
 ## 開発版で試せること
 
-**Asterism** ではリードとパッドの計376音色を切り替えられます。波形をドラッグして音色を変え、FMの変調経路を図で確認できます。物理モデリング音源は **PM Synth Organ / Piano / Guitar** の3機種です。[Asterismのガイド](docs/plugins/super-knobber-lead.md) · [楽器別のガイド](docs/plugins/workstations.md#super-knobber-organ)
+**Asterism** ではリードとパッドの計376音色を切り替えられます。波形をドラッグして音色を変え、FMの変調経路を図で確認できます。物理モデリング音源は **PM Synth Organ / Piano / Guitar** の3機種です。[Asterismのガイド](docs/plugins/super-knobber-lead.md) · [楽器別のガイド](docs/plugins/instruments.md#pm-synth-organ)
 
 高品位エフェクト **Visual Reverb** では、残響が残る帯域と、原音を覆いそうな帯域をグラフで確認できます。2秒間の入力から設定の候補も得られます。標準の空間系は **Core Reverb** と **Core Delay** です。[Visual Reverbのガイド](docs/plugins/super-knobber-reverb.md)
 
@@ -375,4 +375,4 @@ OSTF Studio 本体と同梱プラグインの独自コードは GPL-3.0-only で
 
 開発版は、リードとコーラスをSVP・VSQX・USTXへ書き出せます。内蔵のOSTF Tools 13種はStudioから直接開けます。外部ツールのパッケージはインストール記述子から検出できます。 [歌唱書き出し](docs/manual/README.md#歌唱プロジェクトを書き出す) · [OSTF Toolsの検出](docs/manual/README.md#インストール済みのostf-toolsを探す)
 
-付属のOSTFツール **New Project Generator** は、プロンプトをもとに曲の構成とコード伴奏を生成します。オフラインでもStudioのAI接続でも使えます。ミキサーの**表示トラック**では、表示するチャンネルを選べます。 [新規プロジェクトを生成する](docs/manual/README.md#新規プロジェクトを生成する)
+付属のOSTFツール **New Project Generator** は、プロンプトをもとに曲の構成とコード伴奏を生成します。オフラインでもStudioのAI接続でも使えます。生成後はコードのグリッドとプロジェクト設定で制作案を調整できます。ミキサーの**表示トラック**では、表示するチャンネルを選べます。 [新規プロジェクトを生成する](docs/manual/README.md#新規プロジェクトを生成する)

@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## New Project Generator draft editor and catalogue ordering
+
+Continued from `4f71c67`. The optional project module and project-open protection remain in use. The editor now separates the brief, structured project controls and the chord grid. Generated settings can be revised before opening. Per-bar chord edits regenerate both the score harmony and the backing notes. Grid coloring identifies the section and the preview scrolls for long drafts. Assigned OSTF Tools and FX show a small teal or blue indicator while retaining their count. The four published catalogue languages start with OSTF Tools and list New Project Generator first, with the instrument and tool detail pages remaining separate.
+
+Reviewed released SDK 0.12.0 (`3c4a1cd9a973aa1b2eecec45c55f1f2418516e14`) and upstream develop `4b5033070ad2df16c0c322fe49db0f4142cb70f6`. See `sdk/SCOPE.json`, `sdk/DEVELOPER_GUIDE.ja.md`, `sdk/reference/python/generation.md`, `examples/sdk/compose-offline.py` and its prepared score. `generate_harmony` proposes four bars in a supplied Core 6.0 score. Phrase materialization needs compatible existing tracks and empty clips. `package_score` wraps already authored bytes. The independent discovery draft supplies no released loader for the module. The latest CLAP examples exercise a reference instrument and host, with no equivalent score-generation contract. Studio continues to validate its established Core 5.2 output, and the integrated SDK stays pinned at `706fd8395183b200f1551cae15e13e27e636ff02`.
+
+SDK 0.12.0's draft track-freeze inspection expects a saved manifest binding and embedded PCM. Studio currently freezes into a session-local cache. Adopting that inspection would require a separate persistent freeze feature.
+
+Windows x64 Release built with `cmake --build build-tools/sdk-native --config Release --target OSTFStudioGeneratorPreview --parallel 4` from the repository's parent checkout, using this feature worktree as the configured source. The portable preview is `build-tools/generator-workbench-preview/OSTF Studio.exe`. The generator smoke passed with the separate module installed, and verified that changing tempo and replacing a chord also updates the saved note pitches. It tests a failing AI reply with a local stub. The module-omitted smoke also passed. SDK pin, pitch demo, generator, live session and Scale Editor resize CTests passed. Track View failed at the narrow chord-review layout check 239 in both the prior portable build and this revision. `python tests/illustrated_guides.py` verified 63 entries in each of four languages and links across 66 guides. The catalogue screenshot comes from the Windows generator smoke.
+
+No installer, macOS build or live AI request was tested. Next, reproduce the narrow chord-review layout in the app, and verify generator changes with a real provider when available.
+
 ## Optional New Project Generator and browser layout
 
 Continued from `cf447a0`. The File command has been removed. New Project Generator is now a regular native OSTF Tool entry with stable ID `new-project-generator`. Dropping it onto the arrangement or Global Tools adds one persistent global slot and opens the tool. Double-click opens the same slot. Studio reports a missing module when restoring a slot without the optional component.

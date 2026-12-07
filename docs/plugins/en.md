@@ -1,24 +1,34 @@
 # Illustrated plug-in guide
 
-[日本語](README.md) · [Studio user manual](../manual/en.md)
+[![English](../images/navigation/lang-en.svg)](en.md) [![日本語](../images/navigation/lang-ja.svg)](README.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
 
-This catalogue shows 62 devices. Asterism combines the Lead and Pad banks in the development build. Each entry shows the editor and a first control to try.
+[Studio user manual](../manual/en.md)
+
+[See the development build · DAW / OSTF Tools / plug-ins](../manual/development-preview.en.md)
+
+This catalogue covers 63 development entries, including the optional native New Project Generator. The development build combines the Lead and Pad banks in Asterism. The published Alpha 3 still contains its original 58 VST3s.
 
 In another DAW, load an instrument on an instrument track or put a reverb or tuner in an audio effect slot. To edit a Studio project’s notes and takes, load **OSTF Studio (VST3)** in your DAW and open its tools inside the workstation. [Set up Studio in another DAW](../manual/en.md#studio-vst3)
 
-To try the new MIDI tools, start with [Velocity Range](workstations.en.md#ostf-velocity-range) for dynamics, [Arpeggiator](workstations.en.md#ostf-arpeggiator) for held chords or [Rhythm Generator](workstations.en.md#ostf-rhythm-generator) for pulses. Each of the seventeen additional devices carries a **New in Public Alpha 3** label.
+To try the new MIDI tools, start with [Velocity Range](ostf-tools.en.md#ostf-velocity-range) for dynamics, [Arpeggiator](ostf-tools.en.md#ostf-arpeggiator) for held chords or [Rhythm Generator](ostf-tools.en.md#ostf-rhythm-generator) for pulses. Each of the seventeen additional devices carries a **New in Public Alpha 3** label.
 
-To rehearse a part with your own drum sound, use [Practice Drummer](workstations.en.md#ostf-practice-drummer). To move an existing phrase into another register, use [Transpose](workstations.en.md#ostf-transpose). For a playable electric guitar sound with CC11 wah, load [PM Synth Guitar](workstations.en.md#pm-synth-guitar) as the instrument.
+To rehearse a part with your own drum sound, use [Practice Drummer](ostf-tools.en.md#ostf-practice-drummer). To move an existing phrase into another register, use [Transpose](ostf-tools.en.md#ostf-transpose). For a playable electric guitar sound with CC11 wah, load [PM Synth Guitar](instruments.en.md#pm-synth-guitar) as the instrument.
 
-## [Composition and instruments (25)](workstations.en.md)
+## [OSTF Tools (14)](ostf-tools.en.md)
 
-[<img src="../images/plugins/ostf-scale-editor.png" alt="OSTF Scale Editor" width="360">](workstations.en.md)
+[<img src="../images/new-project-generator.png" alt="New Project Generator" width="360">](ostf-tools.en.md#new-project-generator)
 
-[OSTF Studio](workstations.en.md#ostf-studio) · [OSTF Scale Editor](workstations.en.md#ostf-scale-editor) · [OSTF Velocity Shaper](workstations.en.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](workstations.en.md#ostf-guitar-voicer) · [OSTF Note Split](workstations.en.md#ostf-note-split) · [OSTF Motif Expander](workstations.en.md#ostf-motif-expander) · [GM Sound Module](workstations.en.md#gm-sound-module) · [OSTF Formant Singer](workstations.en.md#ostf-formant-singer) · [FM Synth](workstations.en.md#fm-synth) · [AN Synth](workstations.en.md#an-synth) · [WT Synth](workstations.en.md#wt-synth) · [Drum Machine](workstations.en.md#drum-machine) · [Instrument Rack](workstations.en.md#instrument-rack) · [Asterism](workstations.en.md#asterism) · [PM Synth Piano](workstations.en.md#pm-synth-piano) · [OSTF Chord Trigger](workstations.en.md#ostf-chord-trigger) · [OSTF Rhythm Generator](workstations.en.md#ostf-rhythm-generator) · [OSTF Practice Drummer](workstations.en.md#ostf-practice-drummer) · [OSTF Transpose](workstations.en.md#ostf-transpose) · [OSTF Quantize](workstations.en.md#ostf-quantize) · [OSTF Arpeggiator](workstations.en.md#ostf-arpeggiator) · [OSTF Velocity Range](workstations.en.md#ostf-velocity-range) · [OSTF Legato](workstations.en.md#ostf-legato) · [PM Synth Organ](workstations.en.md#pm-synth-organ) · [PM Synth Guitar](workstations.en.md#pm-synth-guitar)
+[New Project Generator](ostf-tools.en.md#new-project-generator) · [OSTF Scale Editor](ostf-tools.en.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.en.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.en.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.en.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.en.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.en.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.en.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.en.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.en.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.en.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.en.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.en.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.en.md#ostf-transpose)
+
+## [Instruments (12)](instruments.en.md)
+
+[<img src="../images/plugins/gm-sound-module-mixer.png" alt="GM Sound Module" width="360">](instruments.en.md#gm-sound-module)
+
+[OSTF Studio](instruments.en.md#ostf-studio) · [GM Sound Module](instruments.en.md#gm-sound-module) · [OSTF Formant Singer](instruments.en.md#ostf-formant-singer) · [FM Synth](instruments.en.md#fm-synth) · [AN Synth](instruments.en.md#an-synth) · [WT Synth](instruments.en.md#wt-synth) · [Drum Machine](instruments.en.md#drum-machine) · [Instrument Rack](instruments.en.md#instrument-rack) · [Asterism](instruments.en.md#asterism) · [PM Synth Piano](instruments.en.md#pm-synth-piano) · [PM Synth Organ](instruments.en.md#pm-synth-organ) · [PM Synth Guitar](instruments.en.md#pm-synth-guitar)
 
 ## [EQ, filtering and dynamics (21)](eq-dynamics.en.md)
 
-[<img src="../images/plugins/graphic-eq.png" alt="Graphic EQ" width="360">](eq-dynamics.en.md)
+[<img src="../images/plugins/visual-mic.png" alt="Visual Mic" width="360">](eq-dynamics.en.md#visual-mic) [<img src="../images/plugins/visual-pickup.png" alt="Visual Pickup" width="360">](eq-dynamics.en.md#visual-pickup)
 
 [EQ](eq-dynamics.en.md#eq) · [Parametric EQ](eq-dynamics.en.md#parametric-eq) · [8-Band EQ](eq-dynamics.en.md#8-band-eq) · [Graphic EQ](eq-dynamics.en.md#graphic-eq) · [Dynamic EQ](eq-dynamics.en.md#dynamic-eq) · [Filter](eq-dynamics.en.md#filter) · [High-Pass Filter](eq-dynamics.en.md#high-pass-filter) · [Low-Pass Filter](eq-dynamics.en.md#low-pass-filter) · [Compressor](eq-dynamics.en.md#compressor) · [Bus Compressor](eq-dynamics.en.md#bus-compressor) · [Multiband Compressor](eq-dynamics.en.md#multiband-compressor) · [Multiband Bus Compressor](eq-dynamics.en.md#multiband-bus-compressor) · [Limiter](eq-dynamics.en.md#limiter) · [Gate](eq-dynamics.en.md#gate) · [De-Esser](eq-dynamics.en.md#de-esser) · [Unmask](eq-dynamics.en.md#unmask) · [Visual Mic](eq-dynamics.en.md#visual-mic) · [Visual Pickup](eq-dynamics.en.md#visual-pickup) · [Visual Noise Gate](eq-dynamics.en.md#visual-noise-gate) · [Visual Noise Cancel](eq-dynamics.en.md#visual-noise-cancel) · [Visual Rider](eq-dynamics.en.md#visual-rider)
 

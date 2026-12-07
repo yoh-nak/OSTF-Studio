@@ -24,34 +24,45 @@ constexpr auto draftSchema = R"({"type":"object","additionalProperties":false,"r
 
 struct Proposal {
     MemoryBlock bytes;
-    String description, error;
+    String error;
+    std::optional<Draft> draft;
 };
+
+struct Chord {
+    int root, third, fifth;
+    String label() const {
+        return String(roots[size_t(root)]) + (fifth == 6 ? "dim" : third == 3 ? "m" : "");
+    }
+};
+
+Chord chordFor(const Draft& draft, int degree) {
+    const auto i = size_t(degree - 1);
+    const std::array scale = draft.minor ? std::array{0,2,3,5,7,8,10} : std::array{0,2,4,5,7,9,11};
+    const auto interval = [&](size_t offset) { return (12 + scale[(i + offset) % 7] - scale[i]) % 12; };
+    return {(draft.key + scale[i]) % 12, interval(2), interval(4)};
+}
+
+int verseBars(const Draft& draft) { return draft.bars >= 8 ? draft.bars / 2 : draft.bars; }
 
 Proposal makeProposal(const Draft& draft) {
     auto score = JSON::parse(String::fromUTF8(BinaryData::NewProject_ostf, BinaryData::NewProject_ostfSize));
     const auto ppq = int(score["ppq"]);
     const auto barTicks = ppq * draft.beats;
     const auto duration = draft.bars * barTicks;
-    const std::array scale = draft.minor ? std::array{0,2,3,5,7,8,10} : std::array{0,2,4,5,7,9,11};
     Array<var> chords, notes, sections;
-    StringArray labels;
     for (int bar = 0; bar < draft.bars; ++bar) {
-        const auto degree = size_t(draft.progression[size_t(bar) % draft.progression.size()] - 1);
-        const auto root = (draft.key + scale[degree]) % 12;
-        const auto interval = [&](size_t offset) { return (12 + scale[(degree + offset) % 7] - scale[degree]) % 12; };
-        const int third = interval(2), fifth = interval(4);
-        const String label = String(roots[size_t(root)]) + (fifth == 6 ? "dim" : third == 3 ? "m" : "");
+        const auto [root, third, fifth] = chordFor(draft, draft.progression[size_t(bar) % draft.progression.size()]);
+        const auto label = Chord{root, third, fifth}.label();
         const auto suffix = String(bar + 1);
         const int start = bar * barTicks;
         chords.add(toolObject({{"id","chord-" + suffix},{"label",label},{"start",start},{"duration",barTicks}}));
-        labels.add(label);
         for (const int offset : {0,third,fifth}) {
             const int pitch = 48 + root + offset;
             notes.add(toolObject({{"id","note-" + suffix + "-" + String(pitch)},{"pitch",pitch},
                                   {"start",start},{"duration",barTicks - ppq / 16},{"velocity",offset == 0 ? 79 : 68}}));
         }
     }
-    const int split = draft.bars >= 8 ? draft.bars / 2 * barTicks : duration;
+    const int split = verseBars(draft) * barTicks;
     sections.add(toolObject({{"id","verse"},{"name",TRANS("Verse")},{"start",0},{"duration",split}}));
     if (split < duration)
         sections.add(toolObject({{"id","chorus"},{"name",TRANS("Chorus")},{"start",split},{"duration",duration-split}}));
@@ -74,10 +85,8 @@ Proposal makeProposal(const Draft& draft) {
     MemoryInputStream stream(text.toRawUTF8(), text.getNumBytesAsUTF8(), false);
     std::unique_ptr<OstfpPreview> checked;
     const auto status = ostfstudio::readOstfPreview(stream, checked);
-    if (status.failed()) return {{}, {}, status.getErrorMessage()};
-    return {checked->sourceScore, draft.title + "\n" + String(roots[size_t(draft.key)]) + " " + (draft.minor ? TRANS("Minor") : TRANS("Major"))
-        + "  |  " + String(draft.bpm) + " BPM  |  " + String(draft.beats) + "/4  |  " + String(draft.bars) + " " + TRANS("bars")
-        + "\n\n" + labels.joinIntoString("  /  "), {}};
+    if (status.failed()) return {{}, status.getErrorMessage(), {}};
+    return {checked->sourceScore, {}, draft};
 }
 
 class GeneratorModule {
@@ -94,7 +103,7 @@ public:
         if (count > 0 && count <= int(output.size())) {
             if (const auto draft = readAiDraft(JSON::parse(String::fromUTF8(output.data(), count)))) return makeProposal(*draft);
         }
-        return {{}, {}, TRANS("The generator returned an invalid project draft.")};
+        return {{}, TRANS("The generator returned an invalid project draft."), {}};
     }
 private:
     juce::DynamicLibrary library;
@@ -108,7 +117,7 @@ public:
         addAndMakeVisible(*panel);
         setSize(panel->getWidth(), panel->getHeight());
         setResizable(true, false);
-        setResizeLimits(460, 320, 1600, 1000);
+        setResizeLimits(720, 500, 1600, 1000);
     }
     void resized() override { panel->setBounds(getLocalBounds()); }
 private:
@@ -129,77 +138,284 @@ public:
     using Generate = std::function<void(String, bool, std::function<void(Proposal)>)>;
     GeneratorPanel(Generate generate, std::function<void(MemoryBlock, Component&)> create, bool connected,
                    const ostfstudio::console::Finish& finish = ostfstudio::console::finishes[0])
-        : style(finish), background(finish.background) {
+        : style(finish), background(finish.background), surface(finish.panel), accent(finish.accent) {
         setLookAndFeel(&style);
-        for (auto* editor : {&prompt, &preview}) {
-            editor->setColour(TextEditor::backgroundColourId, background.brighter(.08f));
+        for (auto* child : std::array<Component*, 13>{&prompt, &offline, &ai, &open, &info, &title, &tempo,
+              &length, &meter, &key, &mode, &viewport, &connection}) addAndMakeVisible(child);
+        for (auto* editor : {&prompt, &title}) {
+            editor->setColour(TextEditor::backgroundColourId, background.darker(.24f));
             editor->setColour(TextEditor::textColourId, ostfstudio::console::controlText);
+            editor->setColour(TextEditor::outlineColourId, surface);
+            editor->setColour(TextEditor::focusedOutlineColourId, accent);
         }
-        for (auto* child : std::array<Component*, 6>{&prompt, &preview, &offline, &ai, &open, &info}) addAndMakeVisible(child);
         prompt.setMultiLine(true);
         prompt.setReturnKeyStartsNewLine(true);
-        prompt.setTextToShowWhenEmpty(TRANS("Example: A quiet 8-bar A minor ballad at 76 BPM."), Colours::lightgrey);
+        prompt.setIndents(9, 8);
+        prompt.setTextToShowWhenEmpty(TRANS("Example: A quiet 8-bar A minor ballad at 76 BPM."), accent.withAlpha(.7f));
         prompt.setTitle(TRANS("Project prompt"));
         prompt.setComponentID("generator-prompt");
-        preview.setMultiLine(true);
-        preview.setReadOnly(true);
-        preview.setTitle(TRANS("Project preview"));
-        info.setText(connected ? TRANS("Generate a draft to review its chords and timing.")
-                               : TRANS("Offline is available. Use Studio AI settings to enable AI generation."), dontSendNotification);
+        title.setTitle(TRANS("Song title"));
+        title.setComponentID("generator-title");
+        title.setInputRestrictions(96);
+        for (auto* control : {&tempo, &length}) {
+            control->setSliderStyle(Slider::IncDecButtons);
+            control->setTextBoxStyle(Slider::TextBoxLeft, false, 48, 28);
+            control->onValueChange = [this] { reviseSettings(); };
+        }
+        tempo.setRange(40, 220, 1);
+        tempo.setTitle(TRANS("Tempo (BPM)"));
+        tempo.setComponentID("generator-tempo");
+        length.setRange(1, 64, 1);
+        length.setTitle(TRANS("Bars"));
+        length.setComponentID("generator-bars");
+        meter.addItem("3/4", 3);
+        meter.addItem("4/4", 4);
+        meter.setTitle(TRANS("Time signature"));
+        for (int i = 0; i < int(roots.size()); ++i) key.addItem(roots[size_t(i)], i + 1);
+        key.setTitle(TRANS("Key"));
+        mode.addItem(TRANS("Major"), 1);
+        mode.addItem(TRANS("Minor"), 2);
+        mode.setTitle(TRANS("Mode"));
+        for (auto* control : {&meter, &key, &mode}) control->onChange = [this] { reviseSettings(); };
+        title.onReturnKey = title.onFocusLost = [this] { reviseSettings(); };
+
+        viewport.setViewedComponent(&grid, false);
+        viewport.setScrollBarsShown(true, false);
+        connection.setJustificationType(Justification::centredRight);
+        connection.setColour(Label::textColourId, connected ? accent : ostfstudio::console::controlText.withAlpha(.64f));
+        connection.setText(connected ? TRANS("Studio AI connected") : TRANS("Offline available"), dontSendNotification);
+        info.setText(TRANS("Describe a song to generate an editable draft."), dontSendNotification);
         offline.setComponentID("generator-offline");
         ai.setComponentID("generator-ai");
         open.setComponentID("generator-open");
+        open.setColour(TextButton::buttonColourId, surface.interpolatedWith(accent, .34f));
         ai.setEnabled(connected);
         open.setEnabled(false);
+        setFieldsEnabled(false);
         const auto run = [this, generate, connected](bool online) {
             const auto text = prompt.getText().trim();
             if (text.isEmpty() || text.length() > 2000) {
                 info.setText(TRANS("Enter a prompt between 1 and 2000 characters."), dontSendNotification);
                 return;
             }
-            proposal = {};
-            preview.clear();
-            open.setEnabled(false);
+            clearDraft();
             ai.setEnabled(false);
             offline.setEnabled(false);
             prompt.setReadOnly(true);
             info.setText(TRANS("Generating project draft..."), dontSendNotification);
             generate(text, online, [safe = SafePointer<GeneratorPanel>(this), connected](Proposal next) {
                 if (!safe) return;
-                safe->proposal = std::move(next);
-                safe->preview.setText(safe->proposal.description);
-                safe->info.setText(safe->proposal.error.isEmpty() ? TRANS("Review the draft before opening it.")
-                                                                 : safe->proposal.error, dontSendNotification);
-                safe->open.setEnabled(!safe->proposal.bytes.isEmpty());
+                safe->showDraft(std::move(next));
                 safe->offline.setEnabled(true);
                 safe->prompt.setReadOnly(false);
                 safe->ai.setEnabled(connected);
             });
         };
-        prompt.onTextChange = [this] { proposal = {}; preview.clear(); open.setEnabled(false); };
+        prompt.onTextChange = [this] {
+            clearDraft();
+            info.setText(TRANS("Generate a new draft from this brief."), dontSendNotification);
+        };
         offline.onClick = [run] { run(false); };
         ai.onClick = [run] { run(true); };
-        open.onClick = [this, create] { if (!proposal.bytes.isEmpty()) create(proposal.bytes, *this); };
-        setSize(650, 400);
+        open.onClick = [this, create] {
+            reviseSettings();
+            if (!proposal.bytes.isEmpty()) create(proposal.bytes, *this);
+        };
+        setSize(904, 546);
     }
-    ~GeneratorPanel() override { setLookAndFeel(nullptr); }
-    void paint(Graphics& g) override { g.fillAll(background); }
+    ~GeneratorPanel() override { viewport.setViewedComponent(nullptr, false); setLookAndFeel(nullptr); }
+
+    void paint(Graphics& g) override {
+        g.fillAll(background.darker(.13f));
+        ColourGradient wash(background.interpolatedWith(surface, .35f), 0.f, 0.f,
+                            background.darker(.22f), float(getWidth()), 80.f, false);
+        g.setGradientFill(wash);
+        g.fillRect(getLocalBounds().removeFromTop(68));
+        g.setColour(accent.withAlpha(.4f));
+        g.drawHorizontalLine(68, 0.f, float(getWidth()));
+        drawText(g, TRANS(generatorTitle), {22, 10, 360, 30}, 24.f, accent, true);
+        drawText(g, TRANS("Write a brief, build a song outline, then shape its harmony."),
+                 {22, 41, 530, 18}, 13.f, ostfstudio::console::controlText.withAlpha(.78f));
+        drawPanel(g, briefArea);
+        drawPanel(g, scoreArea);
+        drawText(g, TRANS("Song brief"), briefArea.reduced(14).removeFromTop(24), 16.f, accent, true);
+        drawText(g, TRANS("Project settings"), settingsArea.removeFromTop(21), 15.f, accent, true);
+        drawText(g, TRANS("Chord progression"), scoreArea.reduced(16).removeFromTop(23), 17.f, accent, true);
+        drawText(g, TRANS("Choose a bar to edit its chord."), scoreHint, 13.f, ostfstudio::console::controlText.withAlpha(.76f));
+        for (const auto* field : std::array<Component*, 6>{&title, &tempo, &length, &meter, &key, &mode}) {
+            auto label = field->getBounds().translated(0, -18).withHeight(17);
+            drawText(g, field->getTitle(), label, 12.f, ostfstudio::console::controlText.withAlpha(.76f));
+        }
+        if (proposal.draft) {
+            const auto& draft = *proposal.draft;
+            const auto verse = verseBars(draft);
+            const String structure = TRANS("Verse") + "  1-" + String(verse)
+                + (verse == draft.bars ? String{} : "     /     " + TRANS("Chorus") + "  " + String(verse + 1) + "-" + String(draft.bars));
+            drawText(g, structure, scoreOutline, 13.f, accent, true);
+        } else {
+            drawText(g, TRANS("The generated sections and chords will appear here."),
+                     viewport.getBounds().reduced(9), 14.f, ostfstudio::console::controlText.withAlpha(.68f));
+        }
+    }
+
     void resized() override {
-        auto area = getLocalBounds().reduced(14);
-        prompt.setBounds(area.removeFromTop(area.getHeight() / 3));
-        auto actions = area.removeFromTop(42).reduced(0, 6);
-        offline.setBounds(actions.removeFromLeft(145));
-        ai.setBounds(actions.removeFromLeft(145).reduced(5, 0));
-        open.setBounds(actions.removeFromRight(175));
-        info.setBounds(area.removeFromBottom(32));
-        preview.setBounds(area);
+        auto area = getLocalBounds().reduced(16);
+        connection.setBounds(area.removeFromTop(47).removeFromRight(178).withTrimmedTop(2));
+        area.removeFromTop(19);
+        auto bottom = area.removeFromBottom(40);
+        open.setBounds(bottom.removeFromRight(205).reduced(0, 4));
+        info.setBounds(bottom.withTrimmedRight(8));
+        area.removeFromBottom(7);
+        briefArea = area.removeFromLeft(jlimit(277, 380, area.getWidth() * 38 / 100));
+        area.removeFromLeft(12);
+        scoreArea = area;
+        auto left = briefArea.reduced(14);
+        left.removeFromTop(30);
+        prompt.setBounds(left.removeFromTop(jlimit(72, 200, left.getHeight() - 212)));
+        auto actions = left.removeFromTop(42).reduced(0, 5);
+        offline.setBounds(actions.removeFromLeft((actions.getWidth() - 8) / 2));
+        ai.setBounds(actions.withTrimmedLeft(8));
+        settingsArea = left;
+        left.removeFromTop(38);
+        title.setBounds(left.removeFromTop(28));
+        left.removeFromTop(22);
+        auto settings = left.removeFromTop(28);
+        const auto place = [](Rectangle<int>& row, Component& control, int width) {
+            control.setBounds(row.removeFromLeft(width).withTrimmedRight(6));
+        };
+        const auto width = settings.getWidth() / 3;
+        place(settings, tempo, width);
+        place(settings, length, width);
+        meter.setBounds(settings);
+        left.removeFromTop(22);
+        auto harmony = left.removeFromTop(28);
+        place(harmony, key, (harmony.getWidth() + 2) / 3);
+        mode.setBounds(harmony);
+        auto right = scoreArea.reduced(16);
+        right.removeFromTop(31);
+        scoreHint = right.removeFromTop(20);
+        scoreOutline = right.removeFromTop(26);
+        viewport.setBounds(right);
+        layoutGrid();
     }
+
+private:
+    static void drawText(Graphics& g, const String& text, Rectangle<int> bounds, float size, Colour colour, bool bold = false) {
+        g.setColour(colour);
+        g.setFont(Font(FontOptions(size, bold ? Font::bold : Font::plain)));
+        g.drawFittedText(text, bounds, Justification::centredLeft, 1);
+    }
+    void drawPanel(Graphics& g, Rectangle<int> bounds) const {
+        g.setColour(background.interpolatedWith(surface, .22f));
+        g.fillRoundedRectangle(bounds.toFloat(), 8.f);
+        g.setColour(surface.brighter(.12f));
+        g.drawRoundedRectangle(bounds.toFloat().reduced(.5f), 8.f, 1.f);
+    }
+    void setFieldsEnabled(bool enabled) {
+        for (auto* field : std::array<Component*, 6>{&title, &tempo, &length, &meter, &key, &mode}) field->setEnabled(enabled);
+    }
+    void clearDraft() {
+        proposal = {};
+        open.setEnabled(false);
+        title.clear();
+        setFieldsEnabled(false);
+        tiles.clear();
+        grid.setSize(0, 0);
+        repaint();
+    }
+    void showDraft(Proposal next) {
+        const auto previousScroll = viewport.getViewPosition();
+        proposal = std::move(next);
+        const bool valid = proposal.draft.has_value();
+        setFieldsEnabled(valid);
+        open.setEnabled(valid);
+        info.setText(valid ? TRANS("Review the draft, then open it as an editable project.") : proposal.error, dontSendNotification);
+        tiles.clear();
+        if (valid) {
+            const auto& draft = *proposal.draft;
+            title.setText(draft.title, false);
+            tempo.setValue(draft.bpm, dontSendNotification);
+            length.setValue(draft.bars, dontSendNotification);
+            meter.setSelectedId(draft.beats, dontSendNotification);
+            key.setSelectedId(draft.key + 1, dontSendNotification);
+            mode.setSelectedId(draft.minor ? 2 : 1, dontSendNotification);
+            for (int i = 0; i < draft.bars; ++i) {
+                const auto chord = chordFor(draft, draft.progression[size_t(i) % draft.progression.size()]).label();
+                auto* tile = tiles.add(new TextButton(String(i + 1) + "  " + chord));
+                tile->setComponentID("generator-chord-" + String(i + 1));
+                tile->setTooltip(TRANS("Choose a chord for bar") + " " + String(i + 1));
+                tile->setColour(TextButton::buttonColourId,
+                    surface.interpolatedWith(accent, i < verseBars(draft) ? .12f : .30f));
+                tile->onClick = [this, i, tile] { chooseChord(i, *tile); };
+                grid.addAndMakeVisible(tile);
+            }
+        }
+        layoutGrid();
+        viewport.setViewPosition(previousScroll);
+        repaint();
+    }
+    void layoutGrid() {
+        const auto width = jmax(1, viewport.getWidth() - viewport.getScrollBarThickness());
+        const auto columns = jlimit(3, 8, width / 74);
+        const auto cell = width / columns;
+        const auto rows = (tiles.size() + columns - 1) / columns;
+        for (int i = 0; i < tiles.size(); ++i)
+            tiles[i]->setBounds((i % columns) * cell, (i / columns) * 44, cell - 6, 37);
+        grid.setSize(width, rows * 44);
+    }
+    void reviseSettings() {
+        if (!proposal.draft) return;
+        auto draft = *proposal.draft;
+        const auto newTitle = title.getText().trim();
+        if (newTitle.isEmpty()) title.setText(draft.title, false);
+        if (newTitle.isNotEmpty()) draft.title = newTitle;
+        draft.bpm = roundToInt(tempo.getValue());
+        draft.bars = roundToInt(length.getValue());
+        draft.beats = meter.getSelectedId();
+        draft.key = key.getSelectedId() - 1;
+        draft.minor = mode.getSelectedId() == 2;
+        const auto& previous = *proposal.draft;
+        if (draft.title == previous.title && draft.bpm == previous.bpm && draft.bars == previous.bars
+            && draft.beats == previous.beats && draft.key == previous.key && draft.minor == previous.minor) return;
+        showDraft(makeProposal(draft));
+    }
+    void chooseChord(int bar, TextButton& tile) {
+        if (!proposal.draft) return;
+        PopupMenu menu;
+        for (int degree = 1; degree <= 7; ++degree) {
+            const auto& draft = *proposal.draft;
+            menu.addItem(degree, chordFor(draft, degree).label(), true,
+                         degree == draft.progression[size_t(bar) % draft.progression.size()]);
+        }
+        menu.showMenuAsync(PopupMenu::Options().withTargetComponent(&tile),
+            [safe = SafePointer<GeneratorPanel>(this), anchor = SafePointer<TextButton>(&tile), bar](int degree) {
+                if (!safe || !anchor || !safe->proposal.draft || degree == 0) return;
+                safe->setChord(bar, degree);
+            });
+    }
+
+public:
+    void setChord(int bar, int degree) {
+        auto draft = *proposal.draft;
+        const auto pattern = draft.progression;
+        draft.progression.resize(size_t(draft.bars));
+        for (int i = 0; i < draft.bars; ++i) draft.progression[size_t(i)] = pattern[size_t(i) % pattern.size()];
+        draft.progression[size_t(bar)] = degree;
+        showDraft(makeProposal(draft));
+    }
+
 private:
     ostfstudio::console::LookAndFeel style;
-    Colour background;
-    TextEditor prompt, preview;
+    Colour background, surface, accent;
+    TextEditor prompt, title;
+    Slider tempo, length;
+    ComboBox meter, key, mode;
     TextButton offline{TRANS("Generate offline")}, ai{TRANS("Generate with AI")}, open{TRANS("Open generated project")};
-    Label info;
+    Label info, connection;
+    Component grid;
+    Viewport viewport;
+    OwnedArray<TextButton> tiles;
+    Rectangle<int> briefArea, scoreArea, settingsArea, scoreHint, scoreOutline;
     Proposal proposal;
 };
 }
@@ -213,7 +429,7 @@ std::unique_ptr<ostfstudio::tools::NativeTool> MainComponent::createProjectGener
             if (!safe) return;
             if (!online) { reply(module->run(prompt, false)); return; }
             const auto connection = safe->activeAi_;
-            if (!connection) { reply({{}, {}, TRANS("Connect Studio AI before generating.")}); return; }
+            if (!connection) { reply({{}, TRANS("Connect Studio AI before generating."), {}}); return; }
             safe->aiConnectionWorker_.addJob([connection, prompt, reply, module] {
                 juce::var data;
                 const auto response = connection->request(
@@ -293,11 +509,11 @@ int checkProjectGenerator(bool expectInstalled) {
     const auto valid = JSON::parse(R"({"title":"Quartet","bpm":111,"bars":4,"beats":4,"key":5,"minor":false,"degrees":[2,5,1]})");
     const auto ai = readAiDraft(valid);
     if (!ai || module->run(JSON::toString(valid), true).bytes.isEmpty() || !module->run(R"({"bpm":40})", true).bytes.isEmpty()) return 3;
-    bool applied = false;
+    var applied;
     GeneratorPanel panel([module](String prompt, bool online, auto done) {
-        if (online) done({{}, {}, "Test provider unavailable"});
+        if (online) done({{}, "Test provider unavailable", {}});
         else done(module->run(prompt, false));
-    }, [&](MemoryBlock bytes, Component&) { applied = !bytes.isEmpty(); }, true);
+    }, [&](MemoryBlock bytes, Component&) { applied = JSON::parse(bytes.toString()); }, true);
     auto* input = dynamic_cast<TextEditor*>(panel.findChildWithID("generator-prompt"));
     auto* offline = dynamic_cast<Button*>(panel.findChildWithID("generator-offline"));
     auto* online = dynamic_cast<Button*>(panel.findChildWithID("generator-ai"));
@@ -306,8 +522,14 @@ int checkProjectGenerator(bool expectInstalled) {
     input->setText("Quiet 8 bars in A minor at 76 BPM");
     offline->onClick();
     if (!open->isEnabled()) return 5;
+    auto* tempo = dynamic_cast<Slider*>(panel.findChildWithID("generator-tempo"));
+    if (!tempo) return 9;
+    tempo->setValue(94, sendNotificationSync);
+    panel.setChord(1, 1);
     open->onClick();
-    if (!applied) return 6;
+    if (applied["harmony"]["chords"][1]["label"] != "Am"
+        || int(applied["timeline"]["tempoChanges"][0]["bpm"]) != 94
+        || int(applied["tracks"][0]["clips"][0]["notes"][3]["pitch"]) != 57) return 6;
     if (const auto path = SystemStats::getEnvironmentVariable("OSTF_GENERATOR_PNG", {}); path.isNotEmpty()) {
         FileOutputStream image{File(path)};
         if (!image.openedOk() || !image.setPosition(0) || image.truncate().failed()

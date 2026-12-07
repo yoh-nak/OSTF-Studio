@@ -1,6 +1,8 @@
 # Visual Reverb
 
-[日本語](super-knobber-reverb.md) · [All plug-ins](en.md)
+[![English](../images/navigation/lang-en.svg)](super-knobber-reverb.en.md) [![日本語](../images/navigation/lang-ja.svg)](super-knobber-reverb.md) [![Español](../images/navigation/lang-es.svg)](super-knobber-reverb.es.md) [![简体中文](../images/navigation/lang-zh.svg)](super-knobber-reverb.zh-CN.md)
+
+[All plug-ins](en.md)
 
 **Signal path.** Use matching mono or stereo input and output. On a track insert, mix the reverb with **Dry / Wet**. On a return, set it to 100% wet and adjust the track send.
 

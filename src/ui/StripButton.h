@@ -16,16 +16,19 @@ private:
             return;
         }
         const int count=(kind==tools || kind==effects)?getButtonText().getTrailingIntValue():0;
-        const auto light = juce::Colour(0xffffce70);
+        const auto light = juce::Colour(kind == tools ? 0xff8adacc : 0xffa7c0f0);
         getLookAndFeel().drawButtonBackground(g,*this,findColour(buttonColourId),over,down);
         if (count > 0) {
-            const auto face = getLocalBounds().toFloat().reduced(1.f);
-            g.setColour(light.withAlpha(isEnabled() ? .25f : .12f));
-            g.fillRoundedRectangle(face, 4.f);
-            g.setColour(light.withAlpha(isEnabled() ? .85f : .4f));
-            g.drawRoundedRectangle(face.reduced(.5f), 4.f, 1.f);
+            const float x = float(getWidth() - 5);
+            const float y = 4.f;
+            g.setColour(light.withAlpha(isEnabled() ? .16f : .07f));
+            g.fillEllipse(x - 3.f, y - 3.f, 6.f, 6.f);
+            g.setColour(light.withAlpha(isEnabled() ? .96f : .46f));
+            g.fillEllipse(x - 1.4f, y - 1.4f, 2.8f, 2.8f);
         }
-        g.setColour((count > 0 ? light.brighter(.18f) : findColour(textColourOffId)).withMultipliedAlpha(isEnabled()?1.f:0.5f));
+        const auto ink = findColour(textColourOffId);
+        g.setColour((count > 0 ? ink.interpolatedWith(light, .65f) : ink)
+                        .withMultipliedAlpha(isEnabled() ? 1.f : .5f));
         juce::Graphics::ScopedSaveState restore(g);
         const float s=juce::jmin(1.f,float(getHeight()-4)/18.f,float(getWidth()-(count?12:2))/18.f);
         g.addTransform(juce::AffineTransform::scale(s).translated((getWidth()-18*s-(count?10:0))/2.f,(getHeight()-18*s)/2.f));
