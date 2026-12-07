@@ -14,7 +14,7 @@ Abre cada herramienta desde la llave correspondiente a su ámbito.
 
 Activa el componente opcional en el instalador y arrastra **New Project Generator** desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
 
-Al crear la plantilla, elige si quieres terminar, editar la progresión por sección y compás o continuar con la generación de la canción. Los acordes se pueden preparar localmente o con Studio AI. Las pistas contienen cambios de programa MIDI numéricos.
+Los tres botones crean la plantilla y abren el espacio elegido. En la pantalla de acordes puedes comparar tres propuestas locales según el género, editar por sección y escuchar con el sonido interno de Studio. La guía de prompts incluye ejemplos editables para Studio AI.
 
 [![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 

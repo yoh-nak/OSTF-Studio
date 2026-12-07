@@ -14,7 +14,7 @@
 
 在安装程序中启用可选组件，然后从 OSTF Tools 浏览器中将 **New Project Generator** 拖到编曲区或全局工具区。
 
-创建模板时可选择结束、按段落和小节编辑和弦进行，或继续生成整首歌曲。和弦可以在本地生成，也可以请求 Studio AI。每条轨道使用数值型 MIDI 程序变更。
+三个按钮用于创建模板并进入所选流程。在和弦页面可以比较三套按曲风生成的本地方案，按段落编辑，并通过 Studio 内置音源试听。连接 Studio AI 后可使用提示词指南中的可编辑示例。
 
 [![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 

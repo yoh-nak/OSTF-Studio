@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Local chord choices, prompt guide and internal audition
+
+Continued from `2c19779`. Reviewed the Producer plan prompt and prompt-example catalogue, along with Composer's template selection and profile-based voicing search. Studio exposes three direct template actions. The chord workspace has three whole-song local drafts with recipes for all 16 template genres. They use the entered key and mood, distinguish section functions and expand long blues sections with a 12-bar pattern. Draft selection remains provisional until Apply, and existing per-section edit and variation controls remain available. The AI control passes the brief plus the fixed template context through the existing provider. The guide inserts editable examples for section contrast, chord colour and cadence.
+
+Section and song playback derive note pitches from validated chord spellings and intervals. Timing follows the OSTF tempo map. The Generator uses the existing Scale Editor reference-tone engine through the current Studio device, with a temporary audio callback and no project track or instrument changes. Playback stops on explicit stop, preview changes, completion or leaving the window.
+
+Reviewed SDK 0.12.0 (`3c4a1cd9a973aa1b2eecec45c55f1f2418516e14`) and official develop (`03c9714337b602b5579cbc27b5ae3eea500f78ea`). Develop restores CLAP detector routes via OSTFP. The official harmony API proposes four bars from a prepared Core 6.0 score in a limited set of meters. The interactive Studio template uses Core 5.2 across six meters, so this change uses the pinned reader and does not change the written format or SDK runtime.
+
+Windows x64 Release built using the persistent `sdk-native` tree and `OSTFStudioGeneratorPreview`. The Generator smoke covers the three direct actions, 80 template forms, and three distinct validated drafts for one form in each of the 16 genres. It checks the edited AI prompt reaches the provider callback, and drives the actual Listen and Stop buttons through Studio's DAW output adapter. The reference engine test verifies stereo samples from a draft and silence after callback removal. Five selected CTests and both portable browser smokes passed. The guide-link audit covered 66 guides. Live AI, physical output hardware and macOS were not exercised.
+
+The local Windows verification executable is `build-tools/generator-audition-preview/OSTF Studio.exe`. Keep its adjacent version 3 native tool module and stock bundles.
+
 ## Template destinations, progression workspace and numeric MIDI settings
 
 Continued from `43f82b0`. Producer's embedded `generatePlanPreview` validates an empty track plan, and `buildSongPlanPrompt` stages section names, durations and declared or proposed chords. Composer's `template()` applies a song form with replacement confirmation, while `v38GenerateWholeSong` consumes existing chord blocks for voicing. Studio chooses the destination on the configuration screen, adopts the project before any music request and opens only the requested workspace. Its chord stage has local key-aware patterns, a section and bar map, editable chord sequences, section variations and explicit AI review. Chord spelling shares `editChordSymbol` with the timeline editor. The previous menu placement is restored. The floating MIDI dialog uses direct numeric entry with range checking and retains the Bank Select controls.
