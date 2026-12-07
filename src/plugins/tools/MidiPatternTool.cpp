@@ -2,12 +2,16 @@
 #include "MidiPattern.h"
 #include "SectionToolPanel.h"
 #include "SelectionToolProcessor.h"
+#if !defined(OSTF_NATIVE_TOOL)
 #include "StudioToolDiscovery.h"
+#endif
 
 namespace {
 using namespace juce;
 using namespace ostfstudio::tools;
-#if OSTF_Transpose
+#if defined(OSTF_NATIVE_TOOL)
+constexpr unsigned capability = patternTools;
+#elif OSTF_Transpose
 constexpr auto kind = pattern::Kind::transpose;
 constexpr auto capability = transposeNotes;
 #elif OSTF_ChordTrigger
@@ -29,8 +33,12 @@ constexpr auto capability = quantizeNotes;
 
 class PatternProcessor final : public SelectionToolProcessor<capability> {
 public:
-  PatternProcessor() : SelectionToolProcessor(JucePlugin_Name) {}
-#if OSTF_Transpose
+  PatternProcessor(String label, pattern::Kind toolKind, unsigned toolCapability)
+      : SelectionToolProcessor(std::move(label)), kind(toolKind), flags(toolCapability) {}
+  const pattern::Kind kind;
+#if defined(OSTF_NATIVE_TOOL)
+  unsigned capabilities() const override { return flags; }
+#elif OSTF_Transpose
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
         if (!out) return Steinberg::kInvalidArgument;
         if (!std::memcmp(id,draft::discovery_iid,16)) {
@@ -42,12 +50,14 @@ public:
     }
 #endif
     AudioProcessorEditor *createEditor() override;
+private:
+    const unsigned flags;
 };
 
 class Editor final : public ostfstudio::StudioPluginEditor {
 public:
   explicit Editor(PatternProcessor &processor)
-      : StudioPluginEditor(processor), proc(processor) {
+      : StudioPluginEditor(processor), proc(processor), kind(processor.kind) {
     title.setText(proc.name, dontSendNotification);
     title.setFont(FontOptions(22.f, Font::bold));
     for (auto *c : std::initializer_list<Component *>{&title, &choices, &status,
@@ -56,16 +66,16 @@ public:
     auto saved = proc.settings.read();
     if (saved.isArray() && saved.size() >= 3) {
       pattern::Settings decoded{int(saved[0]), int(saved[1]), int(saved[2])};
-      if constexpr (kind == pattern::Kind::rhythm) if (saved.size()>4) decoded.rotation=int(saved[4]);
+      if (kind == pattern::Kind::rhythm) if (saved.size()>4) decoded.rotation=int(saved[4]);
       if (pattern::valid(kind, decoded))
         values = decoded;
       if (saved.size() > 3)
         selectedSound = saved[3].toString();
     }
-    if constexpr (kind == pattern::Kind::transpose) {
+    if (kind == pattern::Kind::transpose) {
       choices.setItems({{0,"−12"},{1,"−7"},{2,"0"},{3,"+7"},{4,"+12"}});
       setup(0, toolText("Fine (semitones)", "調整（半音）"), -12, 12, values.amount);
-    } else if constexpr (kind == pattern::Kind::chord) {
+    } else if (kind == pattern::Kind::chord) {
       choices.setItems({{0, toolText("Major", "長三和音")},
                         {1, toolText("Minor", "短三和音")},
                         {2, "Sus4"},
@@ -73,19 +83,19 @@ public:
                         {4, "Maj7"},
                         {5, "m7"}, {6, "Sus2"}, {7, "Dim"}, {8, "Aug"}});
       setup(0, toolText("Inversion", "転回形"), 0, 2, values.amount);
-    } else if constexpr (kind == pattern::Kind::rhythm) {
+    } else if (kind == pattern::Kind::rhythm) {
       choices.setItems(
           {{8, "8"}, {12, "12"}, {16, "16"}, {24, "24"}, {32, "32"}});
       setup(0, toolText("Hits per bar", "小節内の打数"), 1, values.choice,
             values.amount);
       setup(1, toolText("MIDI pitch", "MIDI音高"), 0, 127, values.extra);
       setup(2, toolText("Rotate (steps)", "開始位置をずらす（ステップ）"), 0, values.choice-1, values.rotation);
-    } else if constexpr (kind == pattern::Kind::arpeggio) {
+    } else if (kind == pattern::Kind::arpeggio) {
       choices.setItems({{0, toolText("Up", "上行")}, {1, toolText("Down", "下行")},
                         {2, toolText("Up / Down", "往復")}});
       setup(0, toolText("Steps per quarter", "四分音符の分割数"), 1, 8, values.amount);
       setup(1, toolText("Gate (%)", "ゲート（%）"), 5, 100, values.extra);
-    } else if constexpr (kind == pattern::Kind::legato) {
+    } else if (kind == pattern::Kind::legato) {
       choices.setItems({{0, "100%"}, {1, "90%"}, {2, "75%"}});
       setup(0, toolText("Max gap (quarters)", "最大間隔（四分音符）"), 1, 16, values.amount);
     } else {
@@ -106,7 +116,7 @@ public:
     choices.select(values.choice);
     choices.changed = [this](int choice) {
       values.choice = choice;
-      if constexpr (kind == pattern::Kind::rhythm) {
+      if (kind == pattern::Kind::rhythm) {
         values.rotation %= choice;
         sliders[2].setRange(0,choice-1,1);
         sliders[2].setValue(values.rotation,dontSendNotification);
@@ -178,14 +188,14 @@ public:
       for (const auto &n : *notes) {
         lo = std::min(lo, int(n["pitch"]));
         hi = std::max(hi, int(n["pitch"]));
-        if constexpr (kind==pattern::Kind::transpose) {
+        if (kind==pattern::Kind::transpose) {
           lo=std::min(lo,int(n.getProperty("sourcePitch",n["pitch"])));
           hi=std::max(hi,int(n.getProperty("sourcePitch",n["pitch"])));
         }
         first = std::min(first, std::min(int64(n["at"]), int64(n["before"])));
         last = std::max(last, int64(n["end"]));
       }
-      if constexpr (kind == pattern::Kind::rhythm) {
+      if (kind == pattern::Kind::rhythm) {
         first = snapshot["barStart"];
         last = snapshot["barEnd"];
         if (last <= first)
@@ -195,7 +205,7 @@ public:
         return area.getX() +
                area.getWidth() * float(double(at - first) / (last - first));
       };
-      if constexpr (kind == pattern::Kind::rhythm) {
+      if (kind == pattern::Kind::rhythm) {
         for (int i = 0; i < values.choice; ++i) {
           const float pos =
               area.getX() + float(i) * area.getWidth() / values.choice;
@@ -218,12 +228,12 @@ public:
         g.fillRect(x(n["at"]), y + 2,
                    std::max(2.f, x(n["end"]) - x(n["at"]) - 1),
                    std::max(2.f, row - 4));
-        if constexpr (kind==pattern::Kind::transpose) {
+        if (kind==pattern::Kind::transpose) {
           const float sourceY=y+(int(n["pitch"])-int(n.getProperty("sourcePitch",n["pitch"])))*row;
           g.setColour(Colour(0xffffbd69));
           g.drawHorizontalLine(roundToInt(sourceY+row/2),x(n["at"]),x(n["end"]));
         }
-        if constexpr (kind == pattern::Kind::quantize) {
+        if (kind == pattern::Kind::quantize) {
           g.setColour(Colour(0xffffbd69));
           g.fillRect(x(n["before"]), y, 2.f, row);
         }
@@ -239,17 +249,18 @@ public:
 private:
   String emptyMessage() const {
     if (snapshot.hasProperty("error")) return snapshot["error"].toString();
-    if constexpr (kind == pattern::Kind::rhythm)
+    if (kind == pattern::Kind::rhythm)
       return toolText("This bar already contains the requested hits.", "この小節には指定した打点があります。");
     if (int(snapshot["selected"]) == 0)
       return toolText("Select notes in the piano roll, then read the selection.", "ピアノロールでノートを選び、「選択を取得」を押してください。");
-    if constexpr (kind == pattern::Kind::arpeggio)
+    if (kind == pattern::Kind::arpeggio)
       return toolText("Select simultaneous notes long enough for a full cycle.", "1巡できる長さの和音を選択してください。");
-    if constexpr (kind == pattern::Kind::legato)
+    if (kind == pattern::Kind::legato)
       return toolText("Select consecutive notes in one clip within the maximum gap.", "同じクリップで最大間隔以内に続くノートを選択してください。");
     return toolText("The selection already matches these settings.", "選択したノートはすでにこの設定に一致しています。");
   }
   PatternProcessor &proc;
+  const pattern::Kind kind;
   pattern::Settings values = pattern::defaults(kind);
   var snapshot;
   ComboBox kit;
@@ -280,7 +291,7 @@ private:
   }
   var encode() const {
     Array<var> result{values.choice, values.amount, values.extra};
-    if constexpr (kind==pattern::Kind::rhythm) if (values.rotation) result.add(values.rotation);
+    if (kind==pattern::Kind::rhythm) if (values.rotation) result.add(values.rotation);
     return result;
   }
   var request(const String &action) {
@@ -306,14 +317,14 @@ private:
   void changed() {
     request("stop");
     Array<var> state{values.choice,values.amount,values.extra,selectedSound};
-    if constexpr (kind==pattern::Kind::rhythm) state.add(values.rotation);
+    if (kind==pattern::Kind::rhythm) state.add(values.rotation);
     proc.settings.replace(state);
     request("settingsChanged");
     preview();
   }
   void preview() {
     snapshot = request("patternPreview");
-    if constexpr (kind == pattern::Kind::rhythm) {
+    if (kind == pattern::Kind::rhythm) {
       const auto drums = snapshot["drums"];
       const bool useKit = drums.size() > 0;
       kit.setVisible(useKit);
@@ -350,6 +361,27 @@ AudioProcessorEditor *PatternProcessor::createEditor() {
   return new Editor(*this);
 }
 } // namespace
-juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() {
-  return new PatternProcessor;
+#if defined(OSTF_NATIVE_TOOL)
+std::unique_ptr<NativeTool> ostfstudio::tools::makeTranspose() {
+    return std::make_unique<PatternProcessor>("OSTF Transpose", pattern::Kind::transpose, transposeNotes);
 }
+std::unique_ptr<NativeTool> ostfstudio::tools::makeChordTrigger() {
+    return std::make_unique<PatternProcessor>("OSTF Chord Trigger", pattern::Kind::chord, chordNotes);
+}
+std::unique_ptr<NativeTool> ostfstudio::tools::makeRhythmGenerator() {
+    return std::make_unique<PatternProcessor>("OSTF Rhythm Generator", pattern::Kind::rhythm, rhythmNotes);
+}
+std::unique_ptr<NativeTool> ostfstudio::tools::makeQuantize() {
+    return std::make_unique<PatternProcessor>("OSTF Quantize", pattern::Kind::quantize, quantizeNotes);
+}
+std::unique_ptr<NativeTool> ostfstudio::tools::makeArpeggiator() {
+    return std::make_unique<PatternProcessor>("OSTF Arpeggiator", pattern::Kind::arpeggio, arpeggioNotes);
+}
+std::unique_ptr<NativeTool> ostfstudio::tools::makeLegato() {
+    return std::make_unique<PatternProcessor>("OSTF Legato", pattern::Kind::legato, legatoNotes);
+}
+#else
+juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() {
+  return new PatternProcessor(JucePlugin_Name, kind, capability);
+}
+#endif

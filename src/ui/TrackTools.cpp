@@ -10,21 +10,38 @@
 
 namespace {
 juce::String classKey(const juce::PluginDescription& type) {
+    if (type.pluginFormatName == ostfstudio::tools::nativeToolFormat) return "ostf-tool:" + type.fileOrIdentifier;
     return type.pluginFormatName + "|" + type.manufacturerName + "|" + juce::String::toHexString(type.uniqueId);
+}
+
+juce::Result prepareNativeSplit(ostfstudio::tools::NativeTool& tool, const juce::var& snapshot,
+                                juce::var& request, juce::String& preview) {
+    using namespace ostfstudio::sdktool;
+    return prepareSplit([&](const auto& input, auto& reply) {
+        std::string envelope;
+        if (auto result = encodeRequest(tool.descriptor(), "split-notes", "note-selection", input, envelope); result.failed())
+            return result;
+        return tool.propose(envelope, reply);
+    }, snapshot, request, preview);
 }
 }
 juce::Result ostfstudio::readSdkCopyTool(juce::AudioPluginFormatManager& formats, const juce::PluginDescription& type,
         const SdkScoreInspection& inspection, SdkCopyProposal& edit, juce::String& preview) {
+    const auto* entry = type.pluginFormatName == tools::nativeToolFormat ? tools::findNativeTool(type.fileOrIdentifier) : nullptr;
+    auto native = entry ? entry->create() : nullptr;
     juce::String error;
-    auto plugin = formats.createPluginInstance(type, 44100, 512, error);
+    auto plugin = native ? nullptr : formats.createPluginInstance(type, 44100, 512, error);
     auto* client = plugin ? plugin->getVST3Client() : nullptr;
     auto* component = client ? client->getIComponentPtr() : nullptr;
-    if (!component) return juce::Result::fail(error.isEmpty() ? TRANS("Unsupported OSTF tool contract.") : error);
+    if (!component && (!native || edit.kind != SdkCopyProposal::split))
+        return juce::Result::fail(error.isEmpty() ? TRANS("Unsupported OSTF tool contract.") : error);
     if (edit.kind == SdkCopyProposal::split) {
         const auto note = tools::toolObject({{"id", edit.note}, {"start", edit.start}, {"end", edit.end}});
         const auto snapshot = tools::toolObject({{"notes", juce::Array<juce::var>{note}}});
         juce::var request;
-        if (auto r = sdktool::prepareNoteSplit(*component, snapshot, request, preview); r.failed()) return r;
+        const auto result = native ? prepareNativeSplit(*native, snapshot, request, preview)
+                                   : sdktool::prepareNoteSplit(*component, snapshot, request, preview);
+        if (result.failed()) return result;
         edit.wire = request["proposal"].toString();
         const auto groups = juce::JSON::parse(edit.wire);
         for (int i = 1; i < groups[0]["strokes"].size(); ++i)
@@ -56,10 +73,13 @@ void MainComponent::showSdkToolMenu(const juce::PluginDescription& type) {
     uint64_t revision = 0;
     juce::PopupMenu menu;
     menu.addSectionHeader(type.name);
-    menu.addItem(1, TRANS("Suggest scales for this bar..."), !bar.isEmpty());
+    const bool native = type.pluginFormatName == ostfstudio::tools::nativeToolFormat;
+    if (!native) menu.addItem(1, TRANS("Suggest scales for this bar..."), !bar.isEmpty());
     const bool hasNotes = owner.isNotEmpty() && toolVelocity(owner, revision, {}) > 0;
-    menu.addItem(2, TRANS("Suggest velocities for selected notes..."), hasNotes);
-    menu.addItem(3, TRANS("Suggest splits for selected notes..."), hasNotes);
+    if (!native || type.fileOrIdentifier.startsWith("velocity-"))
+        menu.addItem(2, TRANS("Suggest velocities for selected notes..."), hasNotes);
+    if (!native || type.fileOrIdentifier == "note-split")
+        menu.addItem(3, TRANS("Suggest splits for selected notes..."), hasNotes);
     menu.showMenuAsync(juce::PopupMenu::Options{}, [safe = juce::Component::SafePointer<MainComponent>(this),
                        generation = projectGeneration_, type, track, owner, revision, bar](int choice) {
         if (!choice || !safe || safe->projectGeneration_ != generation || !safe->canEditTracks() || safe->recordTrack_) return;
@@ -79,11 +99,11 @@ void MainComponent::showSdkToolMenu(const juce::PluginDescription& type) {
 void MainComponent::reviewSdkNoteSplit(std::size_t track, const juce::PluginDescription& type) {
     using namespace ostfstudio::tools;
     const auto owner = toolOwnerId(track);
-    withSdkTool(track, &type, [this, owner](auto& component) {
+    const auto review = [this, owner](auto&& prepare) {
         const auto snapshot = sectionToolRequest(owner, {}, splitNotes, toolObject({{"action","read"},{"section","selected"}}));
         juce::var request;
         juce::String summary;
-        auto result = ostfstudio::sdktool::prepareNoteSplit(component, snapshot, request, summary);
+        auto result = prepare(snapshot, request, summary);
         if (result.failed()) {
             statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification);
             return;
@@ -95,7 +115,43 @@ void MainComponent::reviewSdkNoteSplit(std::size_t track, const juce::PluginDesc
                 const auto reply = safe->sectionToolRequest(owner, {}, splitNotes, request);
                 if (reply.hasProperty("error")) safe->statusLabel_.setText(reply["error"].toString(), juce::dontSendNotification);
             }));
+    };
+    if (type.pluginFormatName == nativeToolFormat) {
+        withNativeSdkTool(track, type, [&](auto& tool) {
+            review([&](auto&&... args) { return prepareNativeSplit(tool, args...); });
+        });
+        return;
+    }
+    withSdkTool(track, &type, [&](auto& component) {
+        review([&](auto&&... args) { return ostfstudio::sdktool::prepareNoteSplit(component, args...); });
     });
+}
+
+void MainComponent::withNativeSdkTool(std::size_t track, const juce::PluginDescription& type,
+                                      const std::function<void(ostfstudio::tools::NativeTool&)>& use) {
+    using namespace ostfstudio::tools;
+    if (!canEditTracks() || recordTrack_ || track >= trackControls_.size()) return;
+    const auto* entry = findNativeTool(type.fileOrIdentifier);
+    if (!entry) return;
+    for (const auto& slot : toolChain(track).toolSlots) {
+        if (slot->key != classKey(type)) continue;
+        if (!slot->enabled) {
+            statusLabel_.setText(TRANS("Enable this tool to request a proposal."), juce::dontSendNotification);
+            return;
+        }
+        if (slot->native) {
+            use(static_cast<NativeTool&>(*slot->native));
+            return;
+        }
+        auto tool = entry->create();
+        juce::MemoryBlock bytes;
+        if (slot->state.isNotEmpty() && bytes.fromBase64Encoding(slot->state))
+            tool->setStateInformation(bytes.getData(), int(bytes.getSize()));
+        use(*tool);
+        return;
+    }
+    auto tool = entry->create();
+    use(*tool);
 }
 
 void MainComponent::withSdkTool(std::size_t track, const juce::PluginDescription* requested,
@@ -191,7 +247,7 @@ juce::var MainComponent::saveTools(std::size_t track) const {
     juce::Array<juce::var> entries;
     for (const auto& slot : (track==globalToolOwner?globalTools_.toolSlots:trackControls_[track]->toolSlots)) {
         juce::MemoryBlock state;
-        if (slot->plugin) slot->plugin->getStateInformation(state);
+        if (auto* processor = slot->processor()) processor->getStateInformation(state);
         auto* entry=new juce::DynamicObject;
         entry->setProperty("class",slot->key);
         entry->setProperty("name",slot->name);
@@ -218,7 +274,7 @@ juce::String MainComponent::toolOwnerId(std::size_t track) const {
 }
 void MainComponent::openTool(std::size_t track,ToolSlot& slot) {
     if (!slot.enabled) return;
-    if (slot.plugin) {openToolWindow(track,slot); return;}
+    if (slot.processor()) {openToolWindow(track,slot); return;}
     for (const auto& type:ensurePluginBrowser().types()) if (classKey(type)==slot.key) {
         addTool(track,type,&slot);
         return;
@@ -230,29 +286,29 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     const bool global=track==globalToolOwner;
     const bool audio=!global && project_->trackKinds[track]==ostfstudio::TrackKind::audio;
     const auto owner=toolOwnerId(track);
+    using namespace ostfstudio::tools;
+    const auto* entry = type.pluginFormatName == nativeToolFormat ? findNativeTool(type.fileOrIdentifier) : nullptr;
+    auto native = entry ? entry->create() : nullptr;
     juce::String error;
-    auto plugin=pluginFormats_.createPluginInstance(type,44100,512,error);
+    auto plugin = native ? nullptr : pluginFormats_.createPluginInstance(type,44100,512,error);
     auto* client=plugin ? plugin->getVST3Client() : nullptr;
     auto* component=client ? client->getIComponentPtr() : nullptr;
     void* raw=nullptr;
-    using namespace ostfstudio::tools;
-    if (!component || component->queryInterface(trackToolId,&raw)!=Steinberg::kResultOk || !raw) {
+    if (!native && (!component || component->queryInterface(trackToolId,&raw)!=Steinberg::kResultOk || !raw)) {
         statusLabel_.setText(error.isEmpty()?TRANS("This VST3 does not support the track tool interface."):error,juce::dontSendNotification);
         return;
     }
-    auto* connection=static_cast<TrackTool*>(raw);
-    const auto flags=connection->capabilities();
+    auto connection=Steinberg::owned(static_cast<TrackTool*>(raw));
+    const auto flags=native ? native->capabilities() : connection->capabilities();
     if (global ? !(flags & globalScope) : project_->chordVoicingTrack==track ? !(flags & voicingScope) : audio ? !(flags & audioScope) :
         !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes|motifNotes|practiceNotes|patternTools)) || ((flags & (guitarNotes|motifNotes|transposeNotes|chordNotes|arpeggioNotes|legatoNotes)) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
-        connection->release();
         statusLabel_.setText(TRANS("This tool does not support this target."),juce::dontSendNotification);
         return;
     }
     void* sectionInterface=nullptr;
-    auto* scoped=component->queryInterface(sectionToolId,&sectionInterface)==Steinberg::kResultOk
-        ? static_cast<SectionTool*>(sectionInterface) : nullptr;
-    if ((flags & motifNotes) && !scoped) {
-        connection->release();
+    auto scoped=Steinberg::owned(component && component->queryInterface(sectionToolId,&sectionInterface)==Steinberg::kResultOk
+        ? static_cast<SectionTool*>(sectionInterface) : nullptr);
+    if ((flags & motifNotes) && !scoped && !native) {
         statusLabel_.setText(TRANS("Unsupported OSTF tool contract."),juce::dontSendNotification);
         return;
     }
@@ -268,25 +324,25 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     };
     Host host;
     host.context=&slot;
-    host.selection=[](void* ctx,Steinberg::uint64* revision) -> int {
+    host.selection=[](void* ctx,std::uint64_t* revision) -> int {
         uint64_t token=0;
         const int count=static_cast<ToolSlot*>(ctx)->velocity(token,{});
         *revision=token; return count;
     };
-    host.apply=[](void* ctx,Steinberg::uint64 revision,const void* settings,MapVelocity map) -> bool {
+    host.apply=[](void* ctx,std::uint64_t revision,const void* settings,MapVelocity map) -> bool {
         uint64_t token=revision;
         return map && static_cast<ToolSlot*>(ctx)->velocity(token,[=](double at,int n,int d,int v){
             return map(settings,at,n,d,v);
         })>0;
     };
-    connection->attach(&host);
-    connection->release();
-    if (scoped) {
+    if (native) native->attachTool(&host);
+    else connection->attach(&host);
+    if (scoped || native) {
         auto motif=(flags & motifNotes)?std::make_shared<MotifSession>():nullptr;
-        slot.sectionRequest=[component,motif,velocityReply=std::shared_ptr<MotifAiReply>{},safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,flags](const juce::var& request) mutable {
+        slot.sectionRequest=[component,native = native.get(),motif,velocityReply=std::shared_ptr<MotifAiReply>{},safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,flags](const juce::var& request) mutable {
             if (safe && motif) return safe->motifToolRequest(id,audition,motif,request);
             if (safe && (flags & selectedVelocity) && (request["action"]=="previewVelocityProposal" || request["action"]=="applyVelocityProposal"))
-                return safe->runVelocityProposal(id,*component,request);
+                return safe->runVelocityProposal(id, component, native, request);
             if (safe && (flags & selectedVelocity) && request["action"]=="velocityAI") {
                 const auto instruction=request["prompt"].toString().trim();
                 if (!safe->activeAi_ || instruction.isEmpty() || instruction.length()>2000)
@@ -332,14 +388,16 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
             const auto json=juce::JSON::toString(result,true);
             reply(recipient,json.toRawUTF8());
         }};
-        scoped->attach(&sectionHost);
-        scoped->release();
+        if (native) native->attachTool(&sectionHost);
+        else scoped->attach(&sectionHost);
     }
     juce::MemoryBlock bytes;
+    auto& processor = native ? static_cast<juce::AudioProcessor&>(*native) : *plugin;
     if (slot.state.isNotEmpty() && bytes.fromBase64Encoding(slot.state))
-        plugin->setStateInformation(bytes.getData(),int(bytes.getSize()));
-    if (slot.preview) connectScaleEditor(*plugin);
-    stockEffectChanges_.observe(*plugin);
+        processor.setStateInformation(bytes.getData(),int(bytes.getSize()));
+    if (slot.preview && plugin) connectScaleEditor(*plugin);
+    stockEffectChanges_.observe(processor);
+    slot.native=std::move(native);
     slot.plugin=std::move(plugin);
     if (fresh) {row.toolSlots.push_back(std::move(fresh)); markSessionEdited();}
     row.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
@@ -347,6 +405,26 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
 }
 juce::Result MainComponent::prepareVelocityProposal(const juce::String& owner, Steinberg::FUnknown& component,
                                                      VelocityEditProposal& proposal) {
+    return prepareVelocityProposalFrom(owner, [&](const auto& input, auto& bytes) {
+        return ostfstudio::sdktool::requestProposal(component, "edit-note-velocity", "note-selection", input, bytes,
+            ostf::tools::vst3_draft::readVelocityProposal) == Steinberg::kResultOk
+            ? juce::Result::ok() : juce::Result::fail(TRANS("Cannot read velocity proposal. Try a smaller selection."));
+    }, proposal);
+}
+
+juce::Result MainComponent::prepareNativeVelocity(const juce::String& owner, ostfstudio::tools::NativeTool& tool,
+                                                  VelocityEditProposal& proposal) {
+    return prepareVelocityProposalFrom(owner, [&](const auto& input, auto& reply) {
+        std::string envelope;
+        if (auto result = ostfstudio::sdktool::encodeRequest(tool.descriptor(), "edit-note-velocity", "note-selection",
+                                                           input, envelope); result.failed())
+            return result;
+        return tool.propose(envelope, reply);
+    }, proposal);
+}
+
+juce::Result MainComponent::prepareVelocityProposalFrom(const juce::String& owner,
+        const std::function<juce::Result(const std::string&, std::string&)>& propose, VelocityEditProposal& proposal) {
     using namespace ostfstudio;
     using namespace ostfstudio::tools;
     uint64_t revision = 0;
@@ -360,9 +438,8 @@ juce::Result MainComponent::prepareVelocityProposal(const juce::String& owner, S
     }
     std::string bytes;
     const auto compact = juce::JSON::FormatOptions{}.withSpacing(juce::JSON::Spacing::none);
-    if (sdktool::requestProposal(component, "edit-note-velocity", "note-selection", juce::JSON::toString(input, compact).toStdString(),
-                                 bytes, ostf::tools::vst3_draft::readVelocityProposal) != Steinberg::kResultOk)
-        return juce::Result::fail(TRANS("Cannot read velocity proposal. Try a smaller selection."));
+    if (auto result = propose(juce::JSON::toString(input, compact).toStdString(), bytes); result.failed())
+        return result;
     const auto changes = sdktool::readVelocityChanges(bytes);
     const auto invalid = [] { return juce::Result::fail(TRANS("Invalid velocity proposal.")); };
     if (!changes.isArray()) return invalid();
@@ -406,10 +483,11 @@ juce::Result MainComponent::commitVelocityProposal(const juce::String& owner, co
     return juce::Result::ok();
 }
 
-juce::var MainComponent::runVelocityProposal(const juce::String& owner, Steinberg::Vst::IComponent& component, const juce::var& request) {
+juce::var MainComponent::runVelocityProposal(const juce::String& owner, Steinberg::Vst::IComponent* component,
+                                             ostfstudio::tools::NativeTool* native, const juce::var& request) {
     using namespace ostfstudio::tools;
     VelocityEditProposal proposal;
-    auto result = prepareVelocityProposal(owner, component, proposal);
+    auto result = native ? prepareNativeVelocity(owner, *native, proposal) : prepareVelocityProposal(owner, *component, proposal);
     if (result.wasOk() && request["action"] == "applyVelocityProposal") {
         if (request["stamp"].toString() != proposal.stamp) result = juce::Result::fail(TRANS("The target has changed. Preview again."));
         else result = commitVelocityProposal(owner, proposal);
@@ -420,9 +498,9 @@ juce::var MainComponent::runVelocityProposal(const juce::String& owner, Steinber
 
 void MainComponent::reviewSdkVelocity(std::size_t track, const juce::PluginDescription& type) {
     const auto owner = toolOwnerId(track);
-    withSdkTool(track, &type, [this, owner](auto& component) {
+    const auto review = [this, owner](auto&& prepare) {
         VelocityEditProposal proposal;
-        const auto result = prepareVelocityProposal(owner, component, proposal);
+        const auto result = prepare(proposal);
         if (result.failed() || proposal.edits.empty()) {
             statusLabel_.setText(result.failed() ? result.getErrorMessage() : TRANS("No velocity changes for the selected notes."),
                                  juce::dontSendNotification);
@@ -437,7 +515,15 @@ void MainComponent::reviewSdkVelocity(std::size_t track, const juce::PluginDescr
                 const auto applied = safe->commitVelocityProposal(owner, proposal);
                 if (applied.failed()) safe->statusLabel_.setText(applied.getErrorMessage(), juce::dontSendNotification);
             }));
-    });
+    };
+    if (type.pluginFormatName == ostfstudio::tools::nativeToolFormat)
+        withNativeSdkTool(track, type, [&](auto& tool) {
+            review([&](auto& proposal) { return prepareNativeVelocity(owner, tool, proposal); });
+        });
+    else
+        withSdkTool(track, &type, [&](auto& component) {
+            review([&](auto& proposal) { return prepareVelocityProposal(owner, component, proposal); });
+        });
 }
 
 int MainComponent::toolVelocity(const juce::String& trackId,uint64_t& revision,const std::function<int(double,int,int,int)>& map) {

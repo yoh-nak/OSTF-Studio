@@ -1,4 +1,6 @@
 #pragma once
+
+namespace ostfstudio::tools { class NativeTool; }
 namespace Steinberg { class FUnknown; }
 namespace Steinberg::Vst { class IComponent; }
 #include "ui/ControlTargetButton.h"
@@ -158,6 +160,7 @@ private:
     void showScaleProposal(Steinberg::Vst::IComponent&, juce::Range<juce::int64>);
     void showSdkToolMenu(const juce::PluginDescription&);
     void withSdkTool(std::size_t, const juce::PluginDescription*, const std::function<void(Steinberg::Vst::IComponent&)>&);
+    void withNativeSdkTool(std::size_t, const juce::PluginDescription&, const std::function<void(ostfstudio::tools::NativeTool&)>&);
     void editGlobalBoundary(bool split);
     ChordReviewLane chordReview_;
     ostfstudio::ChordDecisions pendingReview_;
@@ -305,6 +308,8 @@ private:
         std::function<int(uint64_t&,const std::function<int(double,int,int,int)>&)> velocity;
         std::function<juce::var(const juce::var&)> sectionRequest;
         std::unique_ptr<juce::AudioPluginInstance> plugin;
+        std::unique_ptr<juce::AudioProcessor> native;
+        juce::AudioProcessor* processor() const { return native ? native.get() : plugin.get(); }
         std::unique_ptr<juce::DocumentWindow> editor;
     };
     juce::String toolOwnerId(std::size_t) const;
@@ -313,13 +318,16 @@ private:
     void addTool(std::size_t,const juce::PluginDescription&,ToolSlot* existing=nullptr);
     juce::var saveTools(std::size_t) const;
     void restoreTools(std::size_t,const juce::var&);
-    juce::var runVelocityProposal(const juce::String&, Steinberg::Vst::IComponent&, const juce::var&);
+    juce::var runVelocityProposal(const juce::String&, Steinberg::Vst::IComponent*, ostfstudio::tools::NativeTool*, const juce::var&);
     struct VelocityEditProposal {
         uint64_t revision = 0;
         juce::String stamp;
         juce::StringArray examples;
         std::vector<ostfstudio::NoteEdit> edits;
     };
+    juce::Result prepareNativeVelocity(const juce::String&, ostfstudio::tools::NativeTool&, VelocityEditProposal&);
+    juce::Result prepareVelocityProposalFrom(const juce::String&,
+        const std::function<juce::Result(const std::string&, std::string&)>&, VelocityEditProposal&);
     juce::Result prepareVelocityProposal(const juce::String&, Steinberg::FUnknown&, VelocityEditProposal&);
     juce::Result commitVelocityProposal(const juce::String&, const VelocityEditProposal&);
     void reviewSdkVelocity(std::size_t, const juce::PluginDescription&);
@@ -338,6 +346,7 @@ private:
     void addSharedPart(std::size_t index);
     void routeMidiPart(std::size_t track, std::optional<std::size_t> owner, int channel);
     friend int checkSamplePlacement(const juce::File&);
+    friend int checkNativeTools();
     friend int checkLiveSession(const juce::File&);
     friend class PluginFocusProbe;
     friend class VocalTrackProbe;

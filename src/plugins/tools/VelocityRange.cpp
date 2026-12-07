@@ -17,9 +17,15 @@ struct Range {
 };
 class Processor final : public SelectionToolProcessor<selectedVelocity> {
 public:
-    Processor() : SelectionToolProcessor(JucePlugin_Name) {}
+    Processor() : SelectionToolProcessor("OSTF Velocity Range") {}
     std::shared_ptr<Range> range=std::make_shared<Range>();
     AudioProcessorEditor* createEditor() override;
+#if defined(OSTF_NATIVE_TOOL)
+    std::string descriptor() const override { return velocityDescriptor; }
+    juce::Result propose(const std::string& request, std::string& reply) override {
+        return proposeVelocity(request, range->get(), reply);
+    }
+#else
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
         if (std::memcmp(id,velocityDraft::discovery_iid,16) && std::memcmp(id,velocityDraft::velocity_proposal_iid,16) && std::memcmp(id,velocityDraft::tool_proposal_iid,16))
             return SelectionToolProcessor::queryIAudioProcessor(id,out);
@@ -28,6 +34,7 @@ public:
         api->release();
         return result;
     }
+#endif
     void getStateInformation(MemoryBlock& data) override {
         auto curve=range->get();
         const auto json=JSON::toString(Array<var>{curve.floor,curve.ceiling},true);
@@ -141,4 +148,8 @@ private:
 };
 AudioProcessorEditor* Processor::createEditor() {return new Editor(*this);}
 }
+#if defined(OSTF_NATIVE_TOOL)
+std::unique_ptr<NativeTool> ostfstudio::tools::makeVelocityRange() { return std::make_unique<Processor>(); }
+#else
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {return new Processor();}
+#endif

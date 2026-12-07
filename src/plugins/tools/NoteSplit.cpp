@@ -1,11 +1,12 @@
 #include "SelectionToolProcessor.h"
 #include "NoteSplitPlan.h"
-#include "SharedToolProposal.h"
 #include "SectionToolPanel.h"
 #include "ToolTabs.h"
 #include "../StudioPluginEditor.h"
 #include "ui/SdkToolProposals.h"
-#include "../../../third_party/ostf-tools-sdk/tools_vst3_draft.hpp"
+#if !defined(OSTF_NATIVE_TOOL)
+#include "SharedToolProposal.h"
+#endif
 namespace {
 using namespace ostfstudio::tools;
 using S=SplitSettings;
@@ -30,6 +31,21 @@ juce::String encodeSplitProposal(const SplitPlan& plan) {
     return proposal + "]";
 }
 
+constexpr auto splitDescriptor = R"({"revisions":[1],"operations":[{"operation":"split-notes","target":"note-selection","requiredHostFeatures":["edit-transaction"]}]})";
+
+std::string splitReply(const juce::var& selection, const SectionSettings& saved) {
+    juce::Array<juce::var> notes;
+    for (const auto& interval : *selection.getArray())
+        notes.add(toolObject({{"id",interval["noteId"]},{"start",interval["startTick"]},{"end",interval["endTick"]}}));
+    SplitSettings settings;
+    settings.decode(saved.read());
+    // The public request supplies intervals only. Even division is independent of meter and PPQ.
+    settings.v[S::mode] = 0;
+    const auto plan = splitPlan(toolObject({{"notes",notes}}), settings);
+    return plan.overflow ? std::string{} : encodeSplitProposal(plan).toStdString();
+}
+
+#if !defined(OSTF_NATIVE_TOOL)
 namespace draft = ostf::tools::vst3_draft;
 
 class PublicNoteSplit final : public draft::IToolDiscovery, public draft::INoteSplitProposal, public draft::IToolProposal {
@@ -57,7 +73,7 @@ public:
         return count;
     }
     Steinberg::tresult PLUGIN_API getToolDescription(char* out, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
-        return draft::writeToolDescription(R"({"revisions":[1],"operations":[{"operation":"split-notes","target":"note-selection","requiredHostFeatures":["edit-transaction"]}]})", out, capacity, size);
+        return draft::writeToolDescription(splitDescriptor, out, capacity, size);
     }
     Steinberg::tresult PLUGIN_API getProposal(const char* request, Steinberg::uint32 length,
             char* output, Steinberg::uint32 capacity, Steinberg::uint32* size) override {
@@ -72,16 +88,7 @@ public:
         if (!out || bytes != sizedInput) {
             const auto selection = ostfstudio::sdktool::readSplitSelection(bytes);
             if (!selection.isArray()) return Steinberg::kInvalidArgument;
-            juce::Array<juce::var> notes;
-            for (const auto& interval : *selection.getArray())
-                notes.add(toolObject({{"id",interval["noteId"]},{"start",interval["startTick"]},{"end",interval["endTick"]}}));
-            SplitSettings settings;
-            settings.decode(saved->read());
-            // The public request supplies intervals only. Even division is independent of meter and PPQ.
-            settings.v[S::mode] = 0;
-            const auto plan = splitPlan(toolObject({{"notes",notes}}), settings);
-            if (plan.overflow) return Steinberg::kResultFalse;
-            auto wire = encodeSplitProposal(plan).toStdString();
+            auto wire = splitReply(selection, *saved);
             if (wire.empty()) return Steinberg::kResultFalse;
             sizedInput = bytes;
             sizedReply = std::move(wire);
@@ -95,16 +102,30 @@ private:
     std::string sizedInput, sizedReply;
     std::atomic<Steinberg::uint32> refs{1};
 };
+#endif
 
 class Splitter final : public SelectionToolProcessor<splitNotes> {
 public:
     Splitter():SelectionToolProcessor("OSTF Note Split") {}
+#if defined(OSTF_NATIVE_TOOL)
+    std::string descriptor() const override { return splitDescriptor; }
+    juce::Result propose(const std::string& request, std::string& reply) override {
+        const auto fields = ostfstudio::sdktool::decodeRequest(request);
+        if (!fields.isArray() || fields[0] != juce::var(1) || fields[1] != "split-notes" || fields[2] != "note-selection")
+            return juce::Result::fail(TRANS("Unsupported OSTF tool contract."));
+        const auto selection = ostfstudio::sdktool::readSplitSelection(fields[3].toString().toStdString());
+        if (!selection.isArray()) return juce::Result::fail(TRANS("Invalid note edit."));
+        reply = splitReply(selection, settings);
+        return reply.empty() ? juce::Result::fail(TRANS("Could not read the note split proposal.")) : juce::Result::ok();
+    }
+#else
     int32_t queryIAudioProcessor(const Steinberg::TUID iid, void** out) override {
         if (std::memcmp(iid,draft::discovery_iid,16) && std::memcmp(iid,draft::note_split_proposal_iid,16) && std::memcmp(iid,draft::tool_proposal_iid,16))
             return SelectionToolProcessor::queryIAudioProcessor(iid,out);
         auto api = Steinberg::owned(new PublicNoteSplit(settingsStore));
         return api->queryInterface(iid,out);
     }
+#endif
     juce::AudioProcessorEditor* createEditor() override;
 };
 class SplitEditor final : public ostfstudio::StudioPluginEditor,private juce::Timer {
@@ -177,7 +198,7 @@ private:
     Splitter& proc;SplitSettings settings;SplitPlan plan;juce::var snapshot;
     juce::Label title,status;ToolTabs modes,lock;juce::TextButton apply;juce::Rectangle<int> graph;
     std::array<juce::Slider,S::count> controls;std::array<juce::Label,S::count> labels;
-    Steinberg::uint64 revision=0;
+    std::uint64_t revision=0;
     juce::var send(const juce::var& message) {
         juce::var r;
         if(proc.host.request) proc.host.request(proc.host.context,juce::JSON::toString(message,true).toRawUTF8(),&r,
@@ -185,7 +206,7 @@ private:
         return r;
     }
     void timerCallback() override {
-        Steinberg::uint64 next=0;
+        std::uint64_t next=0;
         if(proc.selectionHost.selection) proc.selectionHost.selection(proc.selectionHost.context,&next);
         if(next!=revision){revision=next;refresh();}
     }
@@ -208,4 +229,8 @@ private:
 };
 juce::AudioProcessorEditor* Splitter::createEditor(){return new SplitEditor(*this);}
 }
+#if defined(OSTF_NATIVE_TOOL)
+std::unique_ptr<NativeTool> ostfstudio::tools::makeNoteSplit() { return std::make_unique<Splitter>(); }
+#else
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new Splitter();}
+#endif

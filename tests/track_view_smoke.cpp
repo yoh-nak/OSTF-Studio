@@ -2707,6 +2707,67 @@ int checkClapBrowserScan(const juce::File& fixture) {
     return 0;
 }
 
+int checkNativeTools() {
+    using namespace ostfstudio::tools;
+    ostfstudio::HostAudio audio;
+    auto studio = std::make_unique<MainComponent>(&audio);
+    studio->setBounds(-10000, -10000, 1440, 900);
+    studio->newProject();
+    studio->editTracks(ostfstudio::TrackKind::pitched);
+    studio->selectTrack(0);
+    auto& browser = studio->ensurePluginBrowser();
+    for (const auto& entry : nativeTools) {
+        const auto description = nativeToolDescription(entry);
+        const auto found = browser.find(description.createIdentifierString());
+        if (!found || found->pluginFormatName != nativeToolFormat) return 1;
+        studio->addTool(0, *found);
+        const auto& slots = studio->toolChain(0).toolSlots;
+        if (slots.empty()) return 2;
+        const auto& slot = slots.back();
+        if (slot->key != "ostf-tool:" + juce::String(entry.id) || !slot->native || slot->plugin || !slot->editor) return 3;
+        slot->editor->setVisible(false);
+    }
+    const auto saved = studio->saveTools(0);
+    if (saved.size() != int(std::size(nativeTools))) return 4;
+    studio->toolChain(0).toolSlots.clear();
+    studio->restoreTools(0, saved);
+    auto& split = *studio->toolChain(0).toolSlots.front();
+    studio->openTool(0, split);
+    if (!split.native || !split.editor || split.plugin || split.key != "ostf-tool:note-split") return 5;
+
+    studio->applyNoteGesture({{ostfstudio::NoteEdit::insert, {0, studio->project_->ppq, 60, 83}}});
+    auto& grid = studio->pianoGrid_;
+    if (grid.notes.size() != 1) return 6;
+    grid.selection = {grid.notes.front().id};
+    const auto original = studio->project_->sourceScore;
+    const auto snapshot = split.sectionRequest(toolObject({{"action","read"},{"section","selected"}}));
+    const auto* notes = snapshot["notes"].getArray();
+    if (!notes || notes->size() != 1) return 7;
+    const auto intervals = ostfstudio::sdkSplitIntervals(*notes);
+    auto& nativeSplit = static_cast<NativeTool&>(*split.native);
+    std::string request, proposal;
+    if (ostfstudio::sdktool::encodeRequest(nativeSplit.descriptor(), "split-notes", "note-selection",
+            juce::JSON::toString(intervals, true).toStdString(), request).failed()
+        || nativeSplit.propose(request, proposal).failed()) return 7;
+    const auto reply = split.sectionRequest(toolObject({{"action","split"},{"section","selected"},
+        {"stamp",snapshot["stamp"]},{"editRevision",snapshot["editRevision"]},
+        {"proposal",juce::String::fromUTF8(proposal.data(), int(proposal.size()))}}));
+    if (!bool(reply["ok"]) || grid.notes.size() < 2) return 8;
+    studio->undoPianoEdit(false);
+    if (studio->project_->sourceScore != original) return 9;
+
+    for (const auto& slot : studio->toolChain(0).toolSlots) {
+        if (!slot->key.startsWith("ostf-tool:velocity-")) continue;
+        studio->openTool(0, *slot);
+        if (!slot->native || slot->plugin || !slot->sectionRequest) return 10;
+        grid.selection = {grid.notes.front().id};
+        const auto velocity = slot->sectionRequest(toolObject({{"action","previewVelocityProposal"}}));
+        if (velocity.hasProperty("error") || !velocity.hasProperty("stamp")
+            || studio->project_->sourceScore != original) return 11;
+    }
+    return 0;
+}
+
 int checkBundledToolsBrowser() {
     PluginBrowser browser;
     browser.setBounds(0, 0, 410, 900);

@@ -1,6 +1,8 @@
 #include "SelectionToolProcessor.h"
 #include "SectionToolPanel.h"
+#if !defined(OSTF_NATIVE_TOOL)
 #include "MotifDiscovery.h"
+#endif
 #include "../StudioPluginEditor.h"
 
 namespace {
@@ -8,6 +10,7 @@ using namespace ostfstudio::tools;
 class Motif final : public SelectionToolProcessor<motifNotes> {
 public:
     Motif():SelectionToolProcessor("OSTF Motif Expander") {}
+#if !defined(OSTF_NATIVE_TOOL)
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
         if (!out) return Steinberg::kInvalidArgument;
         if (std::memcmp(id,draft::discovery_iid,16)==0) {
@@ -15,6 +18,7 @@ public:
         }
         return SelectionToolProcessor::queryIAudioProcessor(id,out);
     }
+#endif
     juce::AudioProcessorEditor* createEditor() override;
 };
 class Editor final : public ostfstudio::StudioPluginEditor,private juce::Timer {
@@ -124,4 +128,8 @@ private:
 };
 juce::AudioProcessorEditor* Motif::createEditor(){return new Editor(*this);}
 }
+#if defined(OSTF_NATIVE_TOOL)
+std::unique_ptr<NativeTool> ostfstudio::tools::makeMotifExpander() { return std::make_unique<Motif>(); }
+#else
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new Motif();}
+#endif

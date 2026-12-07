@@ -45,8 +45,8 @@ void writeStatus(const juce::File& file, const juce::String& message, double pro
 
 class Item final : public juce::TreeViewItem {
 public:
-    Item(juce::String label, juce::String id = {}, Kind category = Kind::all, bool loadable = true)
-        : label_(std::move(label)), id_(std::move(id)), category_(category), loadable_(loadable) {}
+    Item(juce::String label, juce::String id = {}, Kind category = Kind::all, bool loadable = true, bool native = false)
+        : label_(std::move(label)), id_(std::move(id)), category_(category), loadable_(loadable), native_(native) {}
     bool mightContainSubItems() override { return id_.isEmpty(); }
     std::function<void()> openMenu;
     void itemClicked(const juce::MouseEvent& e) override {
@@ -61,7 +61,7 @@ public:
         return openMenu ? description + "\n" + TRANS("Right-click for OSTF SDK proposals.") : description;
     }
     juce::var getDragSourceDescription() override {
-        return id_.isEmpty() || !loadable_ ? juce::var{} : juce::var("ostf-vst3:" + id_);
+        return id_.isEmpty() || !loadable_ ? juce::var{} : juce::var((native_ ? "ostf-tool:" : "ostf-vst3:") + id_);
     }
     void paintItem(juce::Graphics& g, int width, int height) override {
         if (isSelected()) g.fillAll(juce::Colour(0xff364e61));
@@ -105,7 +105,7 @@ public:
 private:
     juce::String label_, id_;
     Kind category_;
-    bool loadable_;
+    bool loadable_, native_;
 };
 }
 
@@ -469,13 +469,18 @@ void PluginBrowser::registerBundledPlugins() {
     catalog_.clear();
     for (const auto& plugin : discovered_)
         if (plugin.pluginFormatName != "CLAP") catalog_.add(plugin);
+    for (const auto& tool : ostfstudio::tools::nativeTools) {
+        auto type = ostfstudio::tools::nativeToolDescription(tool);
+        catalog_.add(type);
+        discovered_.add(std::move(type));
+    }
 }
 
 void PluginBrowser::refreshTree() {
     juce::StringArray allMakers;
     const bool showingTools = typeButtons_[3].getToggleState();
     for (const auto& type : discovered_)
-        if ((browserCategory(type) == Kind::tool) == showingTools)
+        if (!ostfstudio::tools::isReplacedTool(type) && (browserCategory(type) == Kind::tool) == showingTools)
             allMakers.addIfNotAlreadyThere(displayManufacturer(type), true);
     allMakers.sort(true);
     const auto selected = manufacturer_.getSelectedId() > 1 ? manufacturer_.getText() : juce::String{};
@@ -492,7 +497,7 @@ void PluginBrowser::refreshTree() {
         // Keep compatibility devices loadable and searchable without offering a second Pad bank by default.
         const auto text = plugin.name + " " + displayManufacturer(plugin) + " " + plugin.category + " " + plugin.pluginFormatName
                         + (bundled ? " "+juce::File(plugin.fileOrIdentifier).getFileNameWithoutExtension() : juce::String{});
-        if ((index >= 0 && !displayManufacturer(plugin).equalsIgnoreCase(selected))
+        if (ostfstudio::tools::isReplacedTool(plugin) || (index >= 0 && !displayManufacturer(plugin).equalsIgnoreCase(selected))
             || (browserCategory(plugin) == Kind::tool ? !typeButtons_[3].getToggleState()
                  : !typeButtons_[0].getToggleState() && !typeButtons_[size_t(browserCategory(plugin))].getToggleState())
             || std::any_of(words.begin(),words.end(),[&](const auto& word){return !text.containsIgnoreCase(word);}))
@@ -512,10 +517,11 @@ void PluginBrowser::refreshTree() {
         for (const auto& plugin : matches) {
             const auto category = browserCategory(plugin);
             const auto format = plugin.pluginFormatName == "AudioUnit" ? juce::String("AU") : plugin.pluginFormatName;
-            const auto label = category == Kind::tool ? plugin.name + " [" + TRANS("Legacy VST3") + "]"
+            const bool native = format == ostfstudio::tools::nativeToolFormat;
+            const auto label = native ? plugin.name : category == Kind::tool ? plugin.name + " [" + TRANS("Legacy VST3") + "]"
                                                        : plugin.name + " [" + format + "]";
-            auto item = std::make_unique<Item>(label, plugin.createIdentifierString(), category, format != "CLAP");
-            if (category == Kind::tool)
+            auto item = std::make_unique<Item>(label, plugin.createIdentifierString(), category, format != "CLAP", native);
+            if (category == Kind::tool && (!native || plugin.fileOrIdentifier == "note-split" || plugin.fileOrIdentifier.startsWith("velocity-")))
                 item->openMenu = [this, plugin] { if (onToolMenu) onToolMenu(plugin); };
             group->addSubItem(item.release());
         }
@@ -525,7 +531,7 @@ void PluginBrowser::refreshTree() {
     root_ = std::move(next);
     if (!scanProcess_) {
         const auto count = juce::String(types.size());
-        const auto message = typeButtons_[3].getToggleState() ? count + TRANS(" legacy OSTF Tools")
+        const auto message = typeButtons_[3].getToggleState() ? count + TRANS(" OSTF Tools")
             : types.isEmpty() ? TRANS("No plug-ins in this view") : count + TRANS(" plug-ins");
         status_.setText(message, juce::dontSendNotification);
     }

@@ -3,6 +3,11 @@
 #include "SectionToolPanel.h"
 #include "../StudioPluginEditor.h"
 #include <juce_audio_processors/juce_audio_processors.h>
+#if defined(OSTF_NATIVE_TOOL)
+#include "NativeTool.h"
+#else
+#include "TrackTool.h"
+#endif
 
 namespace {
 using namespace ostfstudio::tools;
@@ -16,10 +21,17 @@ constexpr Control controls[]{
 const juce::StringArray modes{"Full","Beats only"}, timings{"Strict","Normal","Human","Loose"},
     meters{"Auto","4/4","3/4","6/8","9/8","12/8","5/4","7/8"};
 constexpr int signatures[][2]={{0,0},{4,4},{3,4},{6,8},{9,8},{12,8},{5,4},{7,8}};
-class Processor final : public juce::AudioProcessor, public juce::VST3ClientExtensions {
+class Processor final :
+#if defined(OSTF_NATIVE_TOOL)
+    public NativeTool {
+    using ToolBase = NativeTool;
+#else
+    public juce::AudioProcessor, public juce::VST3ClientExtensions {
+    using ToolBase = juce::AudioProcessor;
+#endif
 public:
     using State=juce::AudioProcessorValueTreeState;
-    Processor() : AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true)
+    Processor() : ToolBase(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true)
         .withOutput("Output",juce::AudioChannelSet::stereo(),true)), state(*this,nullptr,"BeatVelocity",parameters()) {
         state.addParameterListener("selection-offset",sdkOffset.get());
     }
@@ -41,6 +53,13 @@ public:
     SectionSettings sectionSettings;
     void attachTool(const SectionHost* h) { sectionHost=h?*h:SectionHost{}; }
     void attachTool(const Host* h) { host=h ? *h : Host{}; }
+#if defined(OSTF_NATIVE_TOOL)
+    unsigned capabilities() const override { return selectedVelocity; }
+    std::string descriptor() const override { return velocityDescriptor; }
+    juce::Result propose(const std::string& request, std::string& reply) override {
+        return proposeVelocity(request, {sdkOffset->value.load(), 1, 127}, reply);
+    }
+#else
     juce::VST3ClientExtensions* getVST3ClientExtensions() override { return this; }
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
         if (!std::memcmp(id,velocityDraft::discovery_iid,16) || !std::memcmp(id,velocityDraft::velocity_proposal_iid,16) || !std::memcmp(id,velocityDraft::tool_proposal_iid,16)) {
@@ -59,8 +78,9 @@ public:
         *out=static_cast<TrackTool*>(new Connection<Processor,selectedVelocity>(*this));
         return Steinberg::kResultOk;
     }
+#endif
     struct Request { BeatVelocity curve; int meter=0, delta=0; };
-    static int PLUGIN_API mapped(const void* context,double time,int n,int d,int current) {
+    static int mapped(const void* context,double time,int n,int d,int current) {
         const auto& r=*static_cast<const Request*>(context);
         if (r.delta) return BeatVelocity::offset(current,r.delta);
         if (r.meter) { n=signatures[r.meter][0]; d=signatures[r.meter][1]; }
@@ -77,7 +97,7 @@ public:
         r.meter=value("Meter"); r.delta=delta;
         return r;
     }
-    bool apply(Steinberg::uint64 revision,int delta=0) {
+    bool apply(std::uint64_t revision,int delta=0) {
         const auto r=currentSettings(delta);
         return host.apply && host.apply(host.context,revision,&r,mapped);
     }
@@ -216,7 +236,7 @@ public:
 private:
     Processor& proc;
     std::unique_ptr<SectionToolPanel> section;
-    Steinberg::uint64 revision=0;
+    std::uint64_t revision=0;
     std::array<juce::Label,12> labels;
     std::array<juce::Slider,12> sliders;
     std::array<juce::ComboBox,3> choices;
@@ -234,7 +254,7 @@ private:
         if (section) {
             section->pollPhrase();
             if (section->pianoSelection() && proc.host.selection) {
-                Steinberg::uint64 token=0;
+                std::uint64_t token=0;
                 proc.host.selection(proc.host.context,&token);
                 if (token!=revision) {revision=token; section->refreshVelocity();}
             }
@@ -261,4 +281,8 @@ private:
 };
 juce::AudioProcessorEditor* Processor::createEditor() { return new Editor(*this); }
 }
+#if defined(OSTF_NATIVE_TOOL)
+std::unique_ptr<NativeTool> ostfstudio::tools::makeVelocityShaper() { return std::make_unique<Processor>(); }
+#else
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new Processor(); }
+#endif

@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Built-in OSTF Tools
+
+Started from `cb9db13` in `build-tools/sdk-musical-context`. Twelve of the thirteen bundled editors are now registered, instantiated and attached directly in Studio. They use a Studio session key starting with `ostf-tool:` and the existing tool-slot settings. Previously saved VST3 slots retain their original key and restore through the legacy loader. New insertions prefer the built-in entry. Scale Editor retains its compatible VST3 module and the separate WebView and audition connection.
+
+Reviewed official SDK develop `e09e096a624e19f249a35d31fd9f3a200f79cf50` and the Editing Profile examples. Development SDK adds local MCP access to planar WAV processing. Its standalone PCM operations do not replace the live Studio plug-in graph or the existing project/range render paths. The fixed Studio SDK pin is still `706fd8395183b200f1551cae15e13e27e636ff02`. Direct split and velocity proposals use its common revision 1 encoder and decoder, operation-specific validation and existing commit and Undo. The in-process UI and factory are Studio-owned. This change does not define a new public tool bundle format.
+
+Run `OSTF Studio.exe --native-tools-smoke` for editor opening, session settings, split and Undo, and velocity preview. Run `--bundled-tools-browser-smoke` with the Scale Editor compatibility bundle to verify the thirteen browser entries.
+
+Windows x64 Release standalone built successfully in `build-tools/sdk-native`. Both smoke commands passed from `build-tools/ostf-native-tools-preview/OSTF Studio.exe`. The preview contains the Scale Editor compatibility VST3, FM Synth and GM audition instruments, and demo songs. It contains no VST3 copies of the twelve directly registered tools. The SDK pin check verified 38 upstream files and three generated SDK artifacts. The hosted Studio VST3 build, macOS and distribution packaging were not exercised. Next, separate the Scale Editor's WebView and audition callbacks from its VST3 wrapper and check the global, audio and voicing slots as well as the packaged SDK scale proposal.
+
 ## Plug-in browser formats and complete tool builds
 
 Worktree `build-tools/sdk-musical-context`, branch `codex/visual-mic-prototype`, started at `99e00d7`. Build `OSTFStudioWithTools` to stage all 13 compatibility tools alongside the development app. A build of `OSTFStudio` alone can leave the development tool directory incomplete. The scanner now routes single files by format. Full discovery covers VST3 and CLAP on Windows, plus registered Audio Units on macOS. CLAP scan results are discoverable in the browser while the playback adapter is pending.

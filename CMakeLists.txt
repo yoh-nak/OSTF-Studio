@@ -264,6 +264,15 @@ if (OSTF_STUDIO_BUILD_GUI)
     add_subdirectory(src/plugins/scale)
     add_subdirectory(src/plugins/rack)
     add_subdirectory(src/plugins/effects)
+    set(ostf_native_tool_sources src/plugins/tools/NoteSplit.cpp src/plugins/tools/GuitarVoicer.cpp
+        src/plugins/tools/MotifExpander.cpp src/plugins/tools/PracticeDrummer.cpp src/plugins/tools/MidiPatternTool.cpp
+        src/plugins/tools/VelocityRange.cpp src/plugins/tools/VelocityShaper.cpp)
+    set_source_files_properties(${ostf_native_tool_sources} PROPERTIES
+        COMPILE_DEFINITIONS OSTF_NATIVE_TOOL=1 COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
+    foreach(studio_target IN ITEMS OSTFStudio OSTFStudioPlugin)
+        target_sources(${studio_target} PRIVATE ${ostf_native_tool_sources})
+        target_link_libraries(${studio_target} PRIVATE PracticeGroovesData)
+    endforeach()
     add_custom_target(OSTFStudioWithTools DEPENDS OSTFStudio OSTFSynthScaleEditor_VST3 ${ostf_tool_vst3_targets})
     add_dependencies(ostf_scale_instrument_tests OSTFSynthFM_VST3)
     configure_file(src/plugins/effects/StockEffects.h.in generated/StockEffects.h @ONLY)

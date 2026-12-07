@@ -173,6 +173,7 @@ countries: jp
 " plug-ins" = " 件のプラグイン"
 "Legacy VST3" = "互換 VST3"
 " legacy OSTF Tools" = " 件の互換 OSTF Tools"
+" OSTF Tools" = " 件の OSTF Tools"
 "CLAP playback is unavailable in this build." = "このビルドでは CLAP の検出と表示が可能です。再生にはまだ対応していません。"
 "Scan one..." = "個別スキャン…"
 "Cancel scan" = "スキャンを中止"

@@ -4,7 +4,8 @@
 #include "plugins/tools/SectionPlan.h"
 
 namespace ostfstudio::sdktool {
-inline juce::Result prepareNoteSplit(Steinberg::FUnknown& component, const juce::var& snapshot,
+template<class Request>
+inline juce::Result prepareSplit(Request&& propose, const juce::var& snapshot,
                                      juce::var& applyRequest, juce::String& preview) {
     if (snapshot.hasProperty("error")) return juce::Result::fail(snapshot["error"].toString());
     const auto* notes = snapshot["notes"].getArray();
@@ -15,8 +16,7 @@ inline juce::Result prepareNoteSplit(Steinberg::FUnknown& component, const juce:
     if (input.size() > draft::max_description_bytes)
         return juce::Result::fail(TRANS("Select fewer notes or reduce split density."));
     std::string bytes;
-    if (requestProposal(component, "split-notes", "note-selection", input, bytes, draft::readNoteSplitProposal) != Steinberg::kResultOk)
-        return juce::Result::fail(TRANS("Could not read the note split proposal."));
+    if (auto result = propose(input, bytes); result.failed()) return result;
     tools::SplitPlan plan;
     if (auto r = readSdkNoteSplits(bytes, *notes, plan); r.failed())
         return juce::Result::fail(TRANS("Invalid note edit.") + " (" + r.getErrorMessage() + ")");
@@ -43,5 +43,13 @@ inline juce::Result prepareNoteSplit(Steinberg::FUnknown& component, const juce:
                                      {"editRevision",snapshot["editRevision"]},
                                      {"proposal",juce::String::fromUTF8(bytes.data(), int(bytes.size()))}});
     return juce::Result::ok();
+}
+inline juce::Result prepareNoteSplit(Steinberg::FUnknown& component, const juce::var& snapshot,
+                                     juce::var& applyRequest, juce::String& preview) {
+    return prepareSplit([&](const auto& input, auto& bytes) {
+        namespace draft = ostf::tools::vst3_draft;
+        return requestProposal(component, "split-notes", "note-selection", input, bytes, draft::readNoteSplitProposal) == Steinberg::kResultOk
+            ? juce::Result::ok() : juce::Result::fail(TRANS("Could not read the note split proposal."));
+    }, snapshot, applyRequest, preview);
 }
 }

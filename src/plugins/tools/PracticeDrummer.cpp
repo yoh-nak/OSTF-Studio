@@ -1,6 +1,8 @@
 #include "../StudioPluginEditor.h"
 #include "SelectionToolProcessor.h"
+#if !defined(OSTF_NATIVE_TOOL)
 #include "StudioToolDiscovery.h"
+#endif
 #include "SectionToolPanel.h"
 #include "PracticeBank.h"
 #include <PracticeResources.h>
@@ -12,7 +14,8 @@ using namespace ostfstudio::tools;
 
 class PracticeProcessor final : public SelectionToolProcessor<practiceNotes> {
 public:
-    PracticeProcessor() : SelectionToolProcessor(JucePlugin_Name) {}
+    PracticeProcessor() : SelectionToolProcessor("OSTF Practice Drummer") {}
+#if !defined(OSTF_NATIVE_TOOL)
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
         if (!out) return Steinberg::kInvalidArgument;
         if (!std::memcmp(id,draft::discovery_iid,16)) {
@@ -22,6 +25,7 @@ public:
         }
         return SelectionToolProcessor::queryIAudioProcessor(id,out);
     }
+#endif
     AudioProcessorEditor* createEditor() override;
 };
 
@@ -242,4 +246,8 @@ private:
 
 AudioProcessorEditor* PracticeProcessor::createEditor() {return new PracticeEditor(*this);}
 }
+#if defined(OSTF_NATIVE_TOOL)
+std::unique_ptr<NativeTool> ostfstudio::tools::makePracticeDrummer() { return std::make_unique<PracticeProcessor>(); }
+#else
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {return new PracticeProcessor;}
+#endif

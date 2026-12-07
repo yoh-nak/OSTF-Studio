@@ -2406,7 +2406,7 @@ bool MainComponent::isInterestedInDragSource(const SourceDetails& details) {
     const auto id = details.description.toString();
     return workspaceMode_ == WorkspaceMode::arrangement && project_ &&
            (dynamic_cast<ImportResultRow*>(details.sourceComponent.get()) ||
-            (pluginBrowser_ && (id.startsWith("ostf-vst3:") || (id.startsWith("ostf-media:") && !recordTrack_))));
+            (pluginBrowser_ && ((id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) || (id.startsWith("ostf-media:") && !recordTrack_))));
 }
 
 std::optional<std::size_t> MainComponent::pluginDropTrack(juce::Point<int> position) const {
@@ -2431,7 +2431,7 @@ std::optional<std::size_t> MainComponent::outputDropTrack(juce::Point<int> posit
 
 void MainComponent::itemDragMove(const SourceDetails& details) {
     const auto id = details.description.toString();
-    const auto plugin = pluginBrowser_ && id.startsWith("ostf-vst3:") ? pluginBrowser_->find(id.substring(10)) : std::nullopt;
+    const auto plugin = pluginBrowser_ && (id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) ? pluginBrowser_->find(id.substring(10)) : std::nullopt;
     const bool inMixer = plugin && mixer_.isVisible() && mixer_.getBounds().contains(details.localPosition);
     const auto p = mixer_.getLocalPoint(this,details.localPosition);
     const bool tool = plugin && advertisesTrackTool(*plugin);
@@ -2518,12 +2518,12 @@ void MainComponent::itemDropped(const SourceDetails& details) {
         placeResult(*row, track, tick, false);
         return;
     }
-    if (id.startsWith("ostf-vst3:") && globalToolDropAt(details.localPosition)) {
+    if ((id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) && globalToolDropAt(details.localPosition)) {
         if (const auto plugin=pluginBrowser_->find(id.substring(10)); plugin && advertisesTrackTool(*plugin))
             addTool(globalToolOwner,*plugin);
         return;
     }
-    if (id.startsWith("ostf-vst3:") && project_ && project_->chordVoicingTrack) {
+    if ((id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) && project_ && project_->chordVoicingTrack) {
         const auto i=*project_->chordVoicingTrack;
         if (i<trackControls_.size()) {
             auto& button=trackControls_[i]->tools;
@@ -2537,7 +2537,7 @@ void MainComponent::itemDropped(const SourceDetails& details) {
     }
     const auto p = mixer_.getLocalPoint(this,details.localPosition);
     const bool inMixer = mixer_.isVisible() && mixer_.getBounds().contains(details.localPosition);
-    if (const auto output = inMixer ? mixer_.dropTargetAt(p,true) : outputDropTrack(details.localPosition); output && id.startsWith("ostf-vst3:")) {
+    if (const auto output = inMixer ? mixer_.dropTargetAt(p,true) : outputDropTrack(details.localPosition); output && (id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:"))) {
         if (const auto plugin = pluginBrowser_->find(id.substring(10)); plugin && !plugin->isInstrument && !advertisesTrackTool(*plugin))
             appendEffect(true, *output, *plugin);
         return;
@@ -3788,7 +3788,8 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     [safe, inspected](ostfstudio::SdkCopyProposal& edit, juce::String& preview) {
                         const auto name = edit.kind == ostfstudio::SdkCopyProposal::split ? "OSTF Note Split" : "OSTF Scale Editor";
                         if (safe) for (const auto& type : safe->ensurePluginBrowser().types()) {
-                            if (type.pluginFormatName == "VST3" && type.name == name && type.manufacturerName == "OSTF Studio")
+                            if ((type.pluginFormatName == "VST3" || type.pluginFormatName == ostfstudio::tools::nativeToolFormat)
+                                && !ostfstudio::tools::isReplacedTool(type) && type.name == name && type.manufacturerName == "OSTF Studio")
                                 return ostfstudio::readSdkCopyTool(safe->pluginFormats_, type, *inspected, edit, preview);
                         }
                         return juce::Result::fail(TRANS("Scan this tool in the plug-in browser") + ": " + name);
@@ -6528,7 +6529,7 @@ void MainComponent::showToolMenu(std::size_t track) {
     auto& strip=toolChain(track);
     juce::Array<juce::PluginDescription> candidates;
     for (const auto& type : ensurePluginBrowser().types()) {
-        if (!advertisesTrackTool(type)) continue;
+        if (!advertisesTrackTool(type) || ostfstudio::tools::isReplacedTool(type)) continue;
         const auto categories=juce::StringArray::fromTokens(type.category,"|",{});
         if (project_->chordVoicingTrack==track && !categories.contains("OstfVoicing")) continue;
         if (categories.contains("OstfPitched") && (track==globalToolOwner || project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) continue;
@@ -7060,7 +7061,7 @@ void MainComponent::connectScaleEditor(juce::AudioPluginInstance& instance) {
 }
 void MainComponent::openToolWindow(std::size_t index,ToolSlot& slot) {
     if (!slot.editor) {
-        std::unique_ptr<juce::AudioProcessorEditor> editor(slot.plugin->createEditorAndMakeActive());
+        std::unique_ptr<juce::AudioProcessorEditor> editor(slot.processor()->createEditorAndMakeActive());
         if (!editor) return;
         auto window=std::make_unique<PluginWindow>(slot.name+" / "+(index==globalToolOwner?TRANS("Global Tools"):juce::String::fromUTF8(project_->trackLanes[index].label)));
         window->attachAi([this](juce::Component* anchor){aiConnectionMenu(anchor);},aiButton_.getButtonText());

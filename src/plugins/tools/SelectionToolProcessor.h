@@ -1,15 +1,26 @@
 #pragma once
 #include "SectionPlan.h"
-#include "TrackTool.h"
 #include <juce_audio_processors/juce_audio_processors.h>
+#if defined(OSTF_NATIVE_TOOL)
+#include "NativeTool.h"
+#else
+#include "TrackTool.h"
+#endif
 namespace ostfstudio::tools {
 template<unsigned capability>
-class SelectionToolProcessor : public juce::AudioProcessor,public juce::VST3ClientExtensions {
+class SelectionToolProcessor :
+#if defined(OSTF_NATIVE_TOOL)
+    public NativeTool {
+    using ToolBase = NativeTool;
+#else
+    public juce::AudioProcessor, public juce::VST3ClientExtensions {
+    using ToolBase = juce::AudioProcessor;
+#endif
 protected:
     // A retained proposal interface can outlive the processor that published its settings.
     const std::shared_ptr<SectionSettings> settingsStore = std::make_shared<SectionSettings>();
 public:
-    explicit SelectionToolProcessor(juce::String title):AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true)
+    explicit SelectionToolProcessor(juce::String title):ToolBase(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true)
                                            .withOutput("Output",juce::AudioChannelSet::stereo(),true)),name(std::move(title)) {}
     juce::String name;
     Host selectionHost;
@@ -17,6 +28,9 @@ public:
     SectionSettings& settings = *settingsStore;
     void attachTool(const Host* h) {selectionHost=h?*h:Host{};}
     void attachTool(const SectionHost* h) {host=h?*h:SectionHost{};}
+#if defined(OSTF_NATIVE_TOOL)
+    unsigned capabilities() const override { return capability; }
+#else
     juce::VST3ClientExtensions* getVST3ClientExtensions() override {return this;}
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
         if (!out) return Steinberg::kInvalidArgument;
@@ -25,6 +39,7 @@ public:
         else return juce::VST3ClientExtensions::queryIAudioProcessor(id,out);
         return Steinberg::kResultOk;
     }
+#endif
     const juce::String getName() const override {return name;}
     bool acceptsMidi() const override {return true;}
     bool producesMidi() const override {return true;}

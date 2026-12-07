@@ -2,6 +2,7 @@
 #include <pluginterfaces/base/funknown.h>
 #include <atomic>
 #include <cstring>
+#include "ToolHost.h"
 
 namespace ostfstudio::tools {
 // Studio preview binding. The public OSTF 6 native ABI has not been frozen.
@@ -9,13 +10,6 @@ namespace ostfstudio::tools {
 // The host owns the context
 // until after the editor and component have been destroyed.
 inline constexpr Steinberg::TUID trackToolId = INLINE_UID(0x1285d9cd,0xb7f7428a,0x99a8310b,0x6d8844a2);
-enum Capability : unsigned { scaleAudition = 1, selectedVelocity = 2 };
-using MapVelocity = int (PLUGIN_API *)(const void*, double quartersFromMeterChange, int numerator, int denominator, int velocity);
-struct Host {
-    void* context{};
-    int (PLUGIN_API *selection)(void*, Steinberg::uint64* revision){};
-    bool (PLUGIN_API *apply)(void*, Steinberg::uint64 revision, const void*, MapVelocity){};
-};
 struct TrackTool : Steinberg::FUnknown {
     using Callbacks=Host;
     static const char* interfaceId() { return trackToolId; }
@@ -25,17 +19,6 @@ struct TrackTool : Steinberg::FUnknown {
 // Separate private interface so previously shipped components keep their ABI.
 // UTF-8 requests and replies are borrowed only during the synchronous call.
 inline constexpr Steinberg::TUID sectionToolId = INLINE_UID(0xe9ce6ae1,0x9aa94dd4,0xb762d7bd,0x95d24c2c);
-inline constexpr unsigned guitarNotes=4;
-inline constexpr unsigned splitNotes=8, globalScope=16, audioScope=32, motifNotes=64, voicingScope=128;
-inline constexpr unsigned chordNotes=256, rhythmNotes=512, quantizeNotes=1024;
-inline constexpr unsigned arpeggioNotes=2048, legatoNotes=4096;
-inline constexpr unsigned practiceNotes=8192, transposeNotes=16384;
-inline constexpr unsigned patternTools=transposeNotes|chordNotes|rhythmNotes|quantizeNotes|arpeggioNotes|legatoNotes;
-using SectionReply=void (PLUGIN_API *)(void*,const char*);
-struct SectionHost {
-    void* context{};
-    void (PLUGIN_API *request)(void*,const char*,void*,SectionReply){};
-};
 struct SectionTool : Steinberg::FUnknown {
     using Callbacks=SectionHost;
     static const char* interfaceId() { return sectionToolId; }

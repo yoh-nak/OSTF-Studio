@@ -10,6 +10,7 @@
 int checkFlagshipBrowser();
 int checkClapBrowserScan(const juce::File&);
 int checkBundledToolsBrowser();
+int checkNativeTools();
 int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance>, std::unique_ptr<juce::AudioPluginInstance>);
 
 namespace {
@@ -351,6 +352,13 @@ public:
         if (args[0] == "--bundled-tools-browser-smoke") {
             juce::MessageManager::callAsync([this] {
                 setApplicationReturnValue(checkBundledToolsBrowser());
+                quit();
+            });
+            return;
+        }
+        if (args[0] == "--native-tools-smoke") {
+            juce::MessageManager::callAsync([this] {
+                setApplicationReturnValue(checkNativeTools());
                 quit();
             });
             return;

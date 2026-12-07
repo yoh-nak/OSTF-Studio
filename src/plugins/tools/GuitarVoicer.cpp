@@ -58,15 +58,19 @@ public:
 private:
     Guitar& proc;
     SectionToolPanel panel;
-    Steinberg::uint64 revision=0;
+    std::uint64_t revision=0;
     void timerCallback() override {
         if (panel.getHeight()!=panel.controlsHeight()) {resized();repaint();}
         if (!panel.pianoSelection() || !proc.selectionHost.selection) return;
-        Steinberg::uint64 next=0;
+        std::uint64_t next=0;
         proc.selectionHost.selection(proc.selectionHost.context,&next);
         if (next!=revision) {revision=next;panel.refreshSelectedGuitar();}
     }
 };
 juce::AudioProcessorEditor* Guitar::createEditor() {return new GuitarEditor(*this);}
 }
+#if defined(OSTF_NATIVE_TOOL)
+std::unique_ptr<NativeTool> ostfstudio::tools::makeGuitarVoicer() { return std::make_unique<Guitar>(); }
+#else
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {return new Guitar();}
+#endif
