@@ -5,6 +5,7 @@
 #include "PhraseDynamics.h"
 #include "ToolTabs.h"
 #include "../../ui/StudioLanguage.h"
+#include "../../ui/AiGenerationControls.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace ostfstudio::tools {
@@ -61,6 +62,7 @@ public:
                         });
                 };
                 suggest.setButtonText(toolText("AI proposal","AIで提案"));suggest.onClick=[this]{requestPhrase();};
+                addChildComponent(aiBusy);
                 level.setComponentID("section-level");level.setRange(-32,32,1);level.setTextBoxStyle(juce::Slider::TextBoxRight,false,45,20);
                 level.onValueChange=[this]{if (snapshot.isObject()) calculate();};
                 addChildComponent(level);addChildComponent(levelLabel);
@@ -139,6 +141,7 @@ public:
         auto reply=send(toolObject({{"action","velocityAIResult"}}));
         if (bool(reply["pending"])) return;
         awaiting=false;
+        aiBusy.setVisible(false);
         PhraseDynamics phrase;
         if (!phrase.decode(reply["phrase"])) {message(reply["error"].toString());return;}
         if (key(layerId(),takeId())!=requestedLayer || snapshot["stamp"]!=requestedStamp || graph.selectedNotes()!=requestedNotes) {
@@ -157,6 +160,7 @@ public:
             +(guitar || transitions.isVisible()?34:0)+32+26;
     }
     void resized() override {
+        aiBusy.setBounds(getLocalBounds());
         auto area=getLocalBounds();
         auto row=area.removeFromTop(36);
         refresh.setBounds(row.removeFromRight(90).reduced(2));scopes.setBounds(row);
@@ -229,7 +233,9 @@ private:
         if (graph.limited() || pianoSelection()) return toolText("Selected notes","選択ノート");
         return selectedSection()["name"].toString();
     }
-    juce::TextButton examples,suggest;
+    juce::TextButton examples;
+    ostfstudio::AiGenerationButton suggest;
+    ostfstudio::AiGenerationOverlay aiBusy;
     std::array<juce::Label,3> phraseLabels;
     std::array<juce::Slider,3> phraseSliders;
     bool awaiting=false;
@@ -237,6 +243,7 @@ private:
     juce::String requestedLayer;
     juce::Array<juce::var> requestedNotes;
     void requestPhrase() {
+        if (awaiting) return;
         if (allBoundaries() || !snapshot["notes"].size()) {message(toolText("Select a target with notes.","音符のある対象を選んでください。"));return;}
         auto context=toolObject({{"target",scopeLabel()},{"track",trackName},{"take",take.getText()},
             {"section",selectedSection()["name"]},{"timeline",snapshot["musicalContext"]},
@@ -268,7 +275,9 @@ private:
             {"exit",int(phraseSliders[1].getValue())},{"accent",int(phraseSliders[2].getValue())}}));
         const auto reply=send(toolObject({{"action","velocityAI"},{"prompt",prompt.getText()},{"context",context}}));
         awaiting=bool(reply["pending"]);requestedLayer=key(layerId(),takeId());requestedNotes=graph.selectedNotes();requestedStamp=snapshot["stamp"];
-        message(awaiting?toolText("Preparing AI proposal…","AIが強弱案を作成中…"):reply["error"].toString());
+        const auto working = toolText("Generating a velocity proposal...","AIが演奏の強弱案を作成中です…");
+        if (awaiting) aiBusy.show(working,toolText("Studio AI","Studio AI"));
+        message(awaiting?working:reply["error"].toString());
     }
     ToolTabs scopes,places,takeTabs,shapeTabs,transitions;
     juce::Slider frets;juce::Label fretLabel;

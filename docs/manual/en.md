@@ -652,11 +652,11 @@ In the development build, arm a MIDI track, play, then use **Capture MIDI** in t
 
 Install the optional **New Project Generator** component. Open **Plug-ins → OSTF Tools** and drag **New Project Generator** onto the arrangement or **Global Tools**, or double-click it to open a Global Tools slot.
 
-1. Set the genre, mood, form, key, tempo and tracks. Use **Preview form** to inspect the structure. Choose **Create template only**, **Create and plan chords**, or **Create and generate song**. Studio asks before replacing the displayed project.
-2. On the chord screen, compare **Local draft 1–3**. Each draft uses the template’s genre, key and mood. Select a section to try a variation or type a sequence such as `Dm7 G7 Cmaj7` and update that section.
-3. Use **Listen section** or **Listen song** to hear the current draft with Studio’s built-in sound. **Stop listening** stops the preview. The template’s tracks keep their MIDI program settings and instrument assignments.
-4. With Studio AI connected, enter instructions about section contrast, chord colour, cadence or how often the harmony should change. **Prompt guide** inserts an editable example. Generate, review and apply the draft to the chord lane.
-5. The separate full-song workspace generates MIDI performances. The instrument menu’s **Initial MIDI patch…** opens the numeric program and bank settings.
+1. Set the genre, mood, form, key, tempo and tracks. Choose **Create template only** or **Create and plan chords**. Studio asks before replacing a displayed project.
+2. Compare **Local draft 1–3** in the chord workspace. Each draft has section-specific movement, sustained chords and cadences. Where a repeated loop suits the style, the draft can still use one. Choose a section to try a variation or edit the chord symbols.
+3. Use **Listen section** or **Listen song** to hear the draft with Studio’s built-in sound. Change the audition BPM for the next listen, or reset to the score tempo. This leaves the project tempo and the tracks' instrument assignments intact.
+4. Browse the ideas in the right-hand **Prompt guide**. Selecting an example appends it to your prompt. Describe the sections, harmonic motion or ending you want, then choose **Generate chords only**. Studio dims the workspace while the AI prepares the proposal.
+5. Apply the chord draft by itself, or choose **Generate entire song** to create editable MIDI parts using the current progression. Review the result before applying, or go back to the chord workspace. The instrument menu’s **Initial MIDI patch…** opens numeric program and bank settings.
 
 ![Template settings with song structure and empty tracks](../images/new-project-generator-start.png)
 

@@ -1,5 +1,19 @@
 # OSTF Studio development handoff
 
+## Chord-to-song wizard, variable harmony and AI workspace
+
+Continued from `4773ba8`. Rechecked Producer's section-aware plan prompt and prompt examples, and Composer's harmonic-profile and song-voicing workflows. Studio now offers two template actions. Chord planning precedes full-song generation. A whole-song request uses the current chord draft, including unapplied changes, and retains the original score revision for an explicit final apply. Back returns to the chord draft. The right-hand pane has 18 localized examples covering genre, harmonic style, pacing, section roles and resolutions. Clicking examples appends them to the existing brief.
+
+Local patterns vary opening holds and endings by section role, genre and mood. Suitable dance and funk forms retain groove loops. Repeated adjacent symbols within a section are persisted as one sustained chord event. The editor expands events back to bars, and the internal-tone audition plays the sustained durations using the tempo map. The audition BPM is temporary and can be reset to the project BPM.
+
+The Generator, Velocity Shaper and Motif Expander share the same native AI button, mark and busy panel. The panel describes whether it is generating chords, MIDI parts, a velocity proposal or a motif variation and clears on success or failure.
+
+Reviewed SDK 0.12.0 (`3c4a1cd9a973aa1b2eecec45c55f1f2418516e14`) and official develop (`b9f92a622e3755c6e8f37bce6e3c435eeb0a8367`). The latest work compares saved CLAP sidechain replay across SDKs. The harmony API still requires prepared Core 6.0 input and covers four chords with fixed supported meters. This wizard preserves Studio's pinned Core 5.2 workflow and existing score-revision guard.
+
+Windows x64 Release built with the persistent `sdk-native` tree. Seven selected CTests passed, including Generator, the Velocity Shaper and Motif Expander tests. The portable Generator smoke checks the two template choices, the prompt pane, distinct local drafts, a sustained chord and different ending across an eight-bar verse, audition timing at 90 and 180 BPM, and stereo reference playback. It checks the busy state clears on mock success and failure, whole-song generation inherits the unapplied harmony, and Back restores the chord draft. Both portable browser smokes and the guide-link check passed. Live AI, physical output and macOS were not exercised.
+
+The Windows verification executable is `build-tools/generator-wizard-preview/OSTF Studio.exe`. Keep it with the adjacent native tool module and stock bundles.
+
 ## Local chord choices, prompt guide and internal audition
 
 Continued from `2c19779`. Reviewed the Producer plan prompt and prompt-example catalogue, along with Composer's template selection and profile-based voicing search. Studio exposes three direct template actions. The chord workspace has three whole-song local drafts with recipes for all 16 template genres. They use the entered key and mood, distinguish section functions and expand long blues sections with a 12-bar pattern. Draft selection remains provisional until Apply, and existing per-section edit and variation controls remain available. The AI control passes the brief plus the fixed template context through the existing provider. The guide inserts editable examples for section contrast, chord colour and cadence.

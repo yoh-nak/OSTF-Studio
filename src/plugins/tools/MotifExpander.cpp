@@ -29,6 +29,7 @@ public:
         };
         button(capture,"Capture selection","選択ノートを取得","capture");
         button(local,"Generate","変奏する","generate");button(ai,"AI variation","AIで変奏","ai");
+        addChildComponent(aiBusy);
         button(original,"Hear source","元を試聴","original");button(listen,"Hear variation","案を試聴","listen");
         button(stop,"Stop","停止","stop");button(fork,"New take here","同位置に別テイク","fork");
         button(place,"Place at cursor","カーソルの空きへ","place");
@@ -51,6 +52,7 @@ public:
         run("status");startTimerHz(2);
     }
     void resized() override {
+        aiBusy.setBounds(getLocalBounds());
         auto a=getLocalBounds().reduced(14);
         auto row=a.removeFromTop(36);capture.setBounds(row.removeFromRight(146).reduced(2));title.setBounds(row);
         target.setBounds(a.removeFromTop(27));style.setBounds(a.removeFromTop(34));row=a.removeFromTop(36);
@@ -94,7 +96,9 @@ public:
     }
 private:
     Motif& proc;int mode=0;juce::var state;ToolTabs style;juce::Label title,target,destination,amount,message;
-    juce::Slider similarity;juce::TextButton capture,local,ai,original,listen,stop,fork,place;juce::Rectangle<int> chart;
+    juce::Slider similarity;juce::TextButton capture,local,original,listen,stop,fork,place;juce::Rectangle<int> chart;
+    ostfstudio::AiGenerationButton ai;
+    ostfstudio::AiGenerationOverlay aiBusy;
     juce::var send(const juce::var& req) {
         juce::var r;if (proc.host.request) proc.host.request(proc.host.context,juce::JSON::toString(req,true).toRawUTF8(),&r,
             [](void* ptr,const char* json){*static_cast<juce::var*>(ptr)=juce::JSON::parse(juce::String::fromUTF8(json));});
@@ -114,7 +118,15 @@ private:
     }
     void run(const juce::String& action) {
         auto r=send(toolObject({{"action",action},{"mode",mode},{"similarity",int(similarity.getValue())}}));
-        if (r.hasProperty("error")) {message.setText(r["error"].toString(),juce::dontSendNotification);return;}
+        if (r.hasProperty("error")) {
+            if (action == "status" && aiBusy.isVisible()) {
+                aiBusy.setVisible(false);
+                if (auto* data = state.getDynamicObject()) data->setProperty("pending",false);
+                ai.setEnabled(state["source"].size() > 0);
+            }
+            message.setText(r["error"].toString(),juce::dontSendNotification);
+            return;
+        }
         if (action=="stop") return;
         state=r;
         const bool src=state["source"].size()>0,idea=state["idea"].size()>0,waiting=bool(state["pending"]);
@@ -122,7 +134,10 @@ private:
         original.setEnabled(src && !waiting);listen.setEnabled(idea && !waiting);fork.setEnabled(idea && !waiting && bool(state["canFork"]));place.setEnabled(idea && !waiting);
         target.setText(state["label"].toString(),juce::dontSendNotification);
         showDestination(state["destination"].toString());
-        message.setText(waiting?toolText("Generating with AI…","AIが変奏案を作成中…"):state["message"].toString(),juce::dontSendNotification);
+        const auto operation = toolText("Generating a motif variation...","AIがモチーフの変奏案を作成中です…");
+        if (waiting && !aiBusy.isVisible()) aiBusy.show(operation,toolText("Studio AI","Studio AI"));
+        else if (!waiting) aiBusy.setVisible(false);
+        message.setText(waiting?operation:state["message"].toString(),juce::dontSendNotification);
         repaint();
     }
 };
