@@ -14,11 +14,9 @@ Open a tool from the wrench for its scope.
 
 Select **New Project Generator** in the OSTF Tools browser, then drag it onto the arrangement or Global Tools. Enable the optional component in the installer to make it available.
 
-Choose **Start from song settings** to edit the title, tempo, meter, key and chords directly. Choose a starting example for a one-click offline draft. To use your own idea, enter a brief, then generate a draft offline or through Studio’s connected AI. Edit its title, tempo, bar count, meter and key. Choose a bar in the chord grid to change its harmony. The chord backing follows these changes. Select **Open generated project** when you are ready to edit the score in Studio.
+Choose a genre, mood and song form to create a local template. Review or change the section lengths and order, key, meter and empty tracks. Open the template and add chords and performances in Studio.
 
-[![Choose how to start in New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator-start.png)
-
-[![New Project Generator](../images/new-project-generator.png)](../images/new-project-generator.png)
+[![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 
 ## OSTF Scale Editor
 

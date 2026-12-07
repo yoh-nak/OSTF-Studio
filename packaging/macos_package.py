@@ -100,10 +100,10 @@ def build(build_dir, output, version, display_version=None, arch="arm64"):
         dmgroot.mkdir()
         run("ditto", ROOT / "third_party/tinysoundfont/LICENSE.txt", dmgroot / "TinySoundFont-License.txt")
         build_component(app, "/Applications", "application", version, work)
-        tool = build_dir / "StudioTools/Release/Tools/org.ostf.new-project-generator/1.0.0"
+        tool = build_dir / "StudioTools/Release/Tools/org.ostf.new-project-generator/2.0.0"
         run("lipo", tool / "New Project Generator.so", "-verify_arch", arch)
         run("pkgbuild", "--root", tool, "--install-location",
-            "/Library/Application Support/OSTF/Tools/org.ostf.new-project-generator/1.0.0",
+            "/Library/Application Support/OSTF/Tools/org.ostf.new-project-generator/2.0.0",
             "--identifier", "org.ostf.studio.newprojectgenerator", "--version", version, work / "newprojectgenerator.pkg")
         for p in plugins:
             folder = "OSTFGMSoundModule_artefacts/Release/VST3" if p["code"] == "Ogm1" else "StudioEffects/Release"

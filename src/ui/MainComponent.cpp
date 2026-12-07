@@ -3743,23 +3743,6 @@ void MainComponent::timerCallback() {
     }
 }
 
-bool MainComponent::loadGeneratedBackingInstrument() {
-    const auto backing = project_->trackIds.indexOf("backing");
-    if (backing < 0) return false;
-    const auto& types = ensurePluginBrowser().types();
-    for (const auto* name : {"GM Sound Module", "OSTF GM Sound Module", "FM Synth", "OSTF FM Synth"}) {
-        const auto* type = findInstrument(types, [&](const auto& candidate) {
-            return candidate.isInstrument && candidate.manufacturerName == "OSTF Studio" && candidate.name == name;
-        });
-        if (!type) continue;
-        const auto index = size_t(backing);
-        trackControls_[index]->instrumentAssignment = instrumentReference(*type);
-        loadTrackPlugin(index, *type, true);
-        return true;
-    }
-    return false;
-}
-
 void MainComponent::newProject() {
     juce::MemoryInputStream stream(BinaryData::NewProject_ostf, BinaryData::NewProject_ostfSize, false);
     if (openPreview(stream, {}, true)) {

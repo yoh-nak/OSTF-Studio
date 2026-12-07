@@ -289,7 +289,7 @@ if (OSTF_STUDIO_BUILD_GUI)
         target_sources(${studio_target} PRIVATE ${ostf_native_tool_sources})
         target_link_libraries(${studio_target} PRIVATE PracticeGroovesData)
     endforeach()
-    set(generator_package "Tools/org.ostf.new-project-generator/1.0.0")
+    set(generator_package "Tools/org.ostf.new-project-generator/2.0.0")
     add_library(OSTFNewProjectGenerator MODULE src/plugins/tools/project-generator/Module.cpp)
     set_target_properties(OSTFNewProjectGenerator PROPERTIES
         PREFIX "" OUTPUT_NAME "New Project Generator"

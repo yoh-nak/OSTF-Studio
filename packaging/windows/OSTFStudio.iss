@@ -74,14 +74,14 @@ Name: "sharedvst3"; Description: "{cm:SharedTask}"
 Source: "{#PluginSetup}"; Flags: dontcopy nocompression
 Source: "{#Licenses}\*"; DestDir: "{app}\Licenses"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: studio
 Source: "{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion; Components: studio
-Source: "{#GeneratorModule}"; DestDir: "{app}\Tools\org.ostf.new-project-generator\1.0.0"; Flags: ignoreversion; Components: studio\newprojectgenerator
+Source: "{#GeneratorModule}"; DestDir: "{app}\Tools\org.ostf.new-project-generator\2.0.0"; Flags: ignoreversion; Components: studio\newprojectgenerator
 
 Source: "..\..\assets\OstfScore.ico"; DestDir: "{app}"; Flags: ignoreversion; Components: studio
 Source: "..\..\assets\OstfpPackage.ico"; DestDir: "{app}"; Flags: ignoreversion; Components: studio
 Source: "{#GmLicense}"; DestDir: "{app}"; DestName: "TinySoundFont-License.txt"; Flags: ignoreversion; Components: studio
 
 [InstallDelete]
-Type: files; Name: "{app}\Tools\org.ostf.new-project-generator\1.0.0\New Project Generator.dll"; Components: studio and not studio\newprojectgenerator
+Type: files; Name: "{app}\Tools\org.ostf.new-project-generator\2.0.0\New Project Generator.dll"; Components: studio and not studio\newprojectgenerator
 
 [Icons]
 Name: "{autoprograms}\OSTF Studio"; Filename: "{app}\OSTF Studio.exe"; Components: studio

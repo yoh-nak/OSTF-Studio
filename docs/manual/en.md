@@ -650,12 +650,14 @@ In the development build, arm a MIDI track, play, then use **Capture MIDI** in t
 
 ## Generate a new project
 
-Select **New Project Generator (OSTF Tool)** in the installer to make the module available. In Studio, open **Plug-ins → OSTF Tools**. Drag **New Project Generator** onto the arrangement or **Global Tools**. Double-clicking it installs the same Global Tools slot and opens the editor. Reopen it from the Global Tools slot. Choose **Start from song settings** to work directly with title, key, tempo, length, meter and chords. Choose **Quiet ballad**, **Guitar rock** or **Jazz waltz** for a one-click offline draft. To start from your own idea, enter a short musical brief, such as `A quiet 8-bar A minor ballad at 76 BPM in 3/4`. The offline engine recognises tempo, bar count, key, major or minor, and common style cues. It creates a starting progression with chord accompaniment. The connected AI can propose its own progression from the brief. Review the Verse and Chorus ranges above the chord grid. Use **Project settings** to edit the title, tempo, bar count, meter, key and mode. Choose a bar in the chord grid to replace its chord. The backing notes follow the selected chord. Choose **Open generated project** to start editing the score. Save the new song normally as OSTF or OSTFP.
+Install the optional **New Project Generator** component. Open **Plug-ins → OSTF Tools** and drag **New Project Generator** onto the arrangement or **Global Tools**, or double-click it to open a Global Tools slot.
 
-If a bundled GM Sound Module or FM Synth is available, Studio assigns it to the accompaniment track.
+1. Choose a **Genre**, **Mood** and **Song form**. Click **Create template** to apply those settings.
+2. Adjust the title, tempo, meter and key. Edit section names and lengths, add sections, or use the section menu to reorder them. Select which empty instrument tracks to include.
+3. Choose **Open template**. The project contains sections and named tracks with empty chord and clip collections. Add harmony in the **Chord** lane, write notes in the piano roll or open an OSTF Tool for the part you want to edit. Save the result normally as OSTF or OSTFP.
 
-![Choose an offline starter or write a custom brief](../images/new-project-generator-start.png)
+Template generation runs locally and needs no connection.
 
-![New Project Generator previewing an eight-bar A minor progression](../images/new-project-generator.png)
+![Song structure, bar ranges and empty tracks in New Project Generator](../images/new-project-generator-start.png)
 
 In the mixer, **Track strips** lets you choose which sources to display. The view resets when you open a different project. Hidden sources continue to play and retain their routing. Bus, Return and Cue visibility has its own control. On the arrangement, clip memo buttons sit to the left of the fit indicators. Take lanes show their fit indicators at the top. The FX and Tools icons light up when their slots are populated.
