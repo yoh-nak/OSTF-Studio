@@ -17,6 +17,7 @@ find_package(Python3 QUIET COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME ostf_sdk_pin COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ostf_sdk.py")
     add_test(NAME ostf_scale_guide_catalogue COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/scale_guide_catalogue.py")
+    add_test(NAME ostf_caged_guide_catalogue COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/caged_guide_catalogue.py")
 endif()
 add_library(ostf_studio_core STATIC src/core/TimelineModel.cpp src/core/AudioPitchWarp.cpp)
 target_include_directories(ostf_studio_core PRIVATE third_party/signalsmith)
@@ -282,7 +283,8 @@ if (OSTF_STUDIO_BUILD_GUI)
     add_subdirectory(src/plugins/rack)
     add_subdirectory(src/plugins/effects)
     juce_add_binary_data(OSTFScaleGuideData HEADER_NAME ScaleGuideData.h NAMESPACE ScaleGuideData
-        SOURCES src/plugins/tools/scale-guide/ScaleGuide.html)
+        SOURCES src/plugins/tools/scale-guide/ScaleGuide.html
+                src/plugins/tools/caged-guide/CagedGuide.html)
     set(ostf_native_tool_sources src/plugins/tools/NoteSplit.cpp src/plugins/tools/GuitarVoicer.cpp
         src/plugins/tools/MotifExpander.cpp src/plugins/tools/PracticeDrummer.cpp src/plugins/tools/ScaleGuide.cpp src/plugins/tools/MidiPatternTool.cpp
         src/plugins/tools/VelocityRange.cpp src/plugins/tools/VelocityShaper.cpp)

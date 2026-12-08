@@ -7,13 +7,26 @@ namespace {
 using namespace juce;
 using namespace ostfstudio::tools;
 
-class ScaleGuideProcessor final : public SelectionToolProcessor<scaleGuideNotes> {
-public:
-    ScaleGuideProcessor() : SelectionToolProcessor("Scale Guide") {}
-    AudioProcessorEditor* createEditor() override;
+struct GuidePage {
+    const char* title;
+    const char* componentId;
+    const char* html;
+    int byteCount;
 };
 
-class ScaleGuideBrowser final : public WebBrowserComponent {
+const GuidePage scalePage{"Scale Guide", "scale-guide-browser",
+    ScaleGuideData::ScaleGuide_html, ScaleGuideData::ScaleGuide_htmlSize};
+const GuidePage cagedPage{"CAGED Guitar Chord Scale Guide", "caged-guide-browser",
+    ScaleGuideData::CagedGuide_html, ScaleGuideData::CagedGuide_htmlSize};
+
+class LearningGuideProcessor final : public SelectionToolProcessor<learningGuideNotes> {
+public:
+    explicit LearningGuideProcessor(const GuidePage& page) : SelectionToolProcessor(page.title), page(page) {}
+    AudioProcessorEditor* createEditor() override;
+    const GuidePage& page;
+};
+
+class LearningGuideBrowser final : public WebBrowserComponent {
 public:
     using WebBrowserComponent::WebBrowserComponent;
     bool pageAboutToLoad(const String& url) override {
@@ -22,11 +35,11 @@ public:
     void newWindowAttemptingToLoad(const String&) override {}
 };
 
-class ScaleGuideEditor final : public ostfstudio::StudioPluginEditor, private Timer {
+class LearningGuideEditor final : public ostfstudio::StudioPluginEditor, private Timer {
 public:
-    explicit ScaleGuideEditor(ScaleGuideProcessor& processor)
+    explicit LearningGuideEditor(LearningGuideProcessor& processor)
         : StudioPluginEditor(processor), proc(processor) {
-        fallback.setText(TRANS("Scale Guide needs the system web view."), dontSendNotification);
+        fallback.setText(TRANS("This guide needs the system web view."), dontSendNotification);
         fallback.setJustificationType(Justification::centred);
         addAndMakeVisible(fallback);
         setResizable(true, true);
@@ -38,7 +51,7 @@ public:
        #if JUCE_WINDOWS
         options = options.withBackend(Browser::Options::Backend::webview2)
             .withWinWebView2Options(Browser::Options::WinWebView2{}.withUserDataFolder(
-                File::getSpecialLocation(File::tempDirectory).getChildFile("OSTF Scale Guide WebView")));
+                File::getSpecialLocation(File::tempDirectory).getChildFile("OSTF Learning Guides WebView")));
        #endif
         if (!Browser::areOptionsSupported(options)) return;
         const auto colour = [](Colour c) { return "#" + c.toDisplayString(false); };
@@ -47,8 +60,8 @@ public:
                          + ";--sidebar:" + colour(background.interpolatedWith(panel, .25f))
                          + ";--panel:" + colour(background.interpolatedWith(panel, .65f))
                          + ";--panel2:" + colour(panel) + ";--border:" + colour(panel.brighter(.2f))
-                         + ";--mint:" + colour(accent) + "}</style>";
-        auto html = String::fromUTF8(ScaleGuideData::ScaleGuide_html, ScaleGuideData::ScaleGuide_htmlSize)
+                         + ";--mint:" + colour(accent) + ";--line:" + colour(panel.brighter(.2f)) + "}</style>";
+        auto html = String::fromUTF8(proc.page.html, proc.page.byteCount)
             .replace("<!--STUDIO_THEME-->", theme);
         const auto saved = proc.settings.read();
         const auto language = ostfstudio::resolvedLanguage(
@@ -57,7 +70,7 @@ public:
         options = options.withNativeIntegrationEnabled()
             .withInitialisationData("scaleGuideSettings", saved)
             .withInitialisationData("scaleGuideLanguage", language)
-            .withEventListener("scaleGuideCommand", [safe=SafePointer<ScaleGuideEditor>(this)](var request) {
+            .withEventListener("scaleGuideCommand", [safe=SafePointer<LearningGuideEditor>(this)](var request) {
                 if (safe && safe->browser && safe->isShowing()) safe->handle(request);
             })
             .withResourceProvider([html=std::move(html)](const String& path) -> std::optional<Browser::Resource> {
@@ -65,12 +78,13 @@ public:
                 const auto* bytes = reinterpret_cast<const std::byte*>(html.toRawUTF8());
                 return Browser::Resource{std::vector<std::byte>(bytes, bytes + html.getNumBytesAsUTF8()), "text/html"};
             });
-        browser = std::make_unique<ScaleGuideBrowser>(options);
-        browser->setComponentID("scale-guide-browser");
+        browser = std::make_unique<LearningGuideBrowser>(options);
+        browser->setComponentID(proc.page.componentId);
         addAndMakeVisible(*browser);
         fallback.setVisible(false);
         resized();
         browser->goToURL(Browser::getResourceProviderRoot());
+        startTimerHz(2);
        #endif
     }
 
@@ -82,7 +96,7 @@ public:
 private:
     var call(const var& request) const {
         if (!proc.host.request)
-            return toolObject({{"ready", false}, {"error", TRANS("Open Scale Guide on a pitched track.")}});
+            return toolObject({{"ready", false}, {"error", TRANS("Open this guide on a pitched track.")}});
         var reply;
         proc.host.request(proc.host.context, JSON::toString(request, true).toRawUTF8(), &reply,
             [](void* result, const char* bytes) {
@@ -102,7 +116,6 @@ private:
         if (operation == "guideContext") {
             lastContext.clear();
             refreshContext();
-            startTimerHz(2);
         } else if (operation == "guideListen" || operation == "stop") {
             const auto reply = call(request);
             if (reply.hasProperty("error")) {
@@ -126,15 +139,19 @@ private:
         if (browser && isShowing()) refreshContext();
     }
 
-    ScaleGuideProcessor& proc;
+    LearningGuideProcessor& proc;
     Label fallback;
-    std::unique_ptr<ScaleGuideBrowser> browser;
+    std::unique_ptr<LearningGuideBrowser> browser;
     String lastContext;
 };
 
-AudioProcessorEditor* ScaleGuideProcessor::createEditor() { return new ScaleGuideEditor(*this); }
+AudioProcessorEditor* LearningGuideProcessor::createEditor() { return new LearningGuideEditor(*this); }
 }
 
 std::unique_ptr<ostfstudio::tools::NativeTool> ostfstudio::tools::makeScaleGuide() {
-    return std::make_unique<ScaleGuideProcessor>();
+    return std::make_unique<LearningGuideProcessor>(scalePage);
+}
+
+std::unique_ptr<ostfstudio::tools::NativeTool> ostfstudio::tools::makeCagedGuide() {
+    return std::make_unique<LearningGuideProcessor>(cagedPage);
 }

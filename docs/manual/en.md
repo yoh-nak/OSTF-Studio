@@ -685,3 +685,9 @@ Use **Same notes, different tonic** to move between modes of the same parent col
 Open **Chords from the scale** to see the triads or seventh chords built from supported Western seven-note scales. Each card shows the scale degree, the chord symbol where one is available, and the notes. **Listen** plays the notes together through the assigned instrument. The keyboard and fretboards preserve the scale's note spelling and written octave, including C♭ and B♯. [Building seventh chords](https://musictheory.pugetsound.edu/mt21c/SeventhChordsIntroduction.html)
 
 The Marwa raga and its parent thaat have separate entries. The raga omits Pa, while the thaat includes it. The diagrams give equal-tempered pitch references. [The Rāgs of North Indian Music](https://eprints.soas.ac.uk/29748/1/10752720.pdf#page=78)
+
+## CAGED Guitar Chord Scale Guide
+
+On a pitched MIDI track, add **CAGED Guitar Chord Scale Guide** from **Plug-ins → OSTF Tools** or the track wrench. Choose one of the C, A, G, E and D forms. The whole neck shows the low and high positions, and the two fingering diagrams show frets, open and muted strings, and barre placement. Switch between chord, chord-tone and scale layers. Filter by key, chord, compatible scale or voicing source. You can also specify a slash bass, add tensions or lock a form for the chord drill.
+
+Assign a local track instrument and choose **Play chord**, **Arpeggio** or **Play scale**. Play each position from its own diagram or click a fret marker to hear a single note. The BPM control sets the arpeggio and scale pace. The diagrams describe standard guitar tuning and the preview uses the track's instrument. Scale, voicing and display preferences save with the tool slot in an OSTFP project.

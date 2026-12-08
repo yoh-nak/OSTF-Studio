@@ -343,7 +343,7 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     auto connection=Steinberg::owned(static_cast<TrackTool*>(raw));
     const auto flags=native ? native->capabilities() : connection->capabilities();
     if (global ? !(flags & globalScope) : project_->chordVoicingTrack==track ? !(flags & voicingScope) : audio ? !(flags & audioScope) :
-        !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes|motifNotes|practiceNotes|patternTools|scaleGuideNotes)) || ((flags & (guitarNotes|motifNotes|transposeNotes|chordNotes|arpeggioNotes|legatoNotes|scaleGuideNotes)) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
+        !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes|motifNotes|practiceNotes|patternTools|learningGuideNotes)) || ((flags & (guitarNotes|motifNotes|transposeNotes|chordNotes|arpeggioNotes|legatoNotes|learningGuideNotes)) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
         statusLabel_.setText(TRANS("This tool does not support this target."),juce::dontSendNotification);
         return;
     }
@@ -359,7 +359,7 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     auto& slot=existing ? *existing : *fresh;
     slot.key=classKey(type); slot.name=type.name;
     slot.preview=(flags & scaleAudition)!=0;
-    slot.learning=(flags & scaleGuideNotes)!=0;
+    slot.learning=(flags & learningGuideNotes)!=0;
 
     slot.velocity=[safe=juce::Component::SafePointer<MainComponent>(this),id=owner]
         (uint64_t& revision,const std::function<int(double,int,int,int)>& map) {
@@ -384,10 +384,10 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     if (scoped || native) {
         auto motif=(flags & motifNotes)?std::make_shared<MotifSession>():nullptr;
         slot.sectionRequest=[component,native = native.get(),motif,velocityReply=std::shared_ptr<MotifAiReply>{},safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,slotPtr=&slot,flags](const juce::var& request) mutable {
-            if (safe && (flags & scaleGuideNotes)) {
+            if (safe && (flags & learningGuideNotes)) {
                 if (!slotPtr->enabled && request["action"] != "stop")
-                    return toolObject({{"ready",false},{"error",TRANS("Enable Scale Guide to audition.")}});
-                return safe->scaleGuideRequest(id,audition,request);
+                    return toolObject({{"ready",false},{"error",TRANS("Enable this guide to audition.")}});
+                return safe->learningGuideRequest(id,audition,request);
             }
             if (safe && motif) return safe->motifToolRequest(id,audition,motif,request);
             if (safe && (flags & selectedVelocity) && (request["action"]=="previewVelocityProposal" || request["action"]=="applyVelocityProposal"))

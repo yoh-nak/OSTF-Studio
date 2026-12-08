@@ -373,8 +373,10 @@ GUI をビルドするには `build-core` を `build` に、`OSTF_STUDIO_BUILD_G
 
 OSTF Studio 本体と同梱プラグインの独自コードは GPL-3.0-only です。ASIO SDK は GPLv3、JUCE は AGPLv3 の条件で配布しています。各 Release に対応するソースとビルドスクリプトを同梱します。[GPLv3 全文](LICENSE) · [依存ライブラリのライセンス](licenses/NOTICE.md)
 
-開発版は、リードとコーラスをSVP・VSQX・USTXへ書き出せます。内蔵のOSTF Tools 14種はStudioから直接開けます。外部ツールのパッケージはインストール記述子から検出できます。 [歌唱書き出し](docs/manual/README.md#歌唱プロジェクトを書き出す) · [OSTF Toolsの検出](docs/manual/README.md#インストール済みのostf-toolsを探す)
+開発版は、リードとコーラスをSVP・VSQX・USTXへ書き出せます。内蔵のOSTF Tools 15種はStudioから直接開けます。外部ツールのパッケージはインストール記述子から検出できます。 [歌唱書き出し](docs/manual/README.md#歌唱プロジェクトを書き出す) · [OSTF Toolsの検出](docs/manual/README.md#インストール済みのostf-toolsを探す)
 
 開発版の学習用OSTF Tool **Scale Guide** では、114項目のスケールを検索・比較できます。鍵盤・ギター・ベースの図で音を確認し、MIDIトラックに割り当てた音源で試聴できます。対応する西洋の7音音階では、各度数の三和音・七の和音も試聴できます。 [Scale Guideの使い方](docs/manual/README.md#scale-guide)
+
+学習用の **CAGED Guitar Chord Scale Guide** では、C・A・G・E・Dのフォーム、低・高ポジション、コードトーンとスケールの重ね表示、別の押さえ方を確認できます。トラック音源でコード・アルペジオ・スケール・指板上の単音を試聴できます。 [CAGEDガイドの使い方](docs/manual/README.md#caged-guitar-chord-scale-guide)
 
 オプションのOSTFツール **New Project Generator** は、16ジャンル・80種類の構成から、編集できる曲の土台をオフラインで作ります。構成、テンポ、キーと空トラックを調整してから開き、Studioでコードや演奏を加えます。 [新規プロジェクトを生成する](docs/manual/README.md#新規プロジェクトを生成する)

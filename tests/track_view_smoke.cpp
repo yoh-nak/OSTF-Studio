@@ -3119,7 +3119,19 @@ int checkNativeTools() {
         if (velocity.hasProperty("error") || !velocity.hasProperty("stamp")
             || studio->project_->sourceScore != original) return 11;
     }
-    auto& guide = *studio->toolChain(0).toolSlots.back();
+    const auto& guideSlots = studio->toolChain(0).toolSlots;
+    const auto guideSlot = std::find_if(guideSlots.begin(), guideSlots.end(), [](const auto& slot) {
+        return slot->key == "ostf-tool:scale-guide";
+    });
+    const auto cagedSlot = std::find_if(guideSlots.begin(), guideSlots.end(), [](const auto& slot) {
+        return slot->key == "ostf-tool:caged-guide";
+    });
+    if (guideSlot == guideSlots.end() || cagedSlot == guideSlots.end()) return 24;
+    auto& guide = **guideSlot;
+    auto& caged = **cagedSlot;
+    studio->openTool(0, caged);
+    if (!caged.learning || !caged.editor || !caged.sectionRequest) return 25;
+    if (!caged.sectionRequest(toolObject({{"action","read"}})).hasProperty("error")) return 26;
     studio->openTool(0, guide);
     if (guide.key != "ostf-tool:scale-guide" || !guide.learning || !guide.sectionRequest) return 12;
     const auto context = guide.sectionRequest(toolObject({{"action","guideContext"}}));
@@ -3158,6 +3170,15 @@ int checkNativeTools() {
     if (!bool(listen(R"({"action":"stop"})")["ok"]) || !studio->cellPlayers_.empty()
         || studio->project_->sourceScore != original || studio->cursorTick_ != cursor
         || studio->historyRevision_ != revision) return 21;
+    const auto chord = caged.sectionRequest(juce::JSON::parse(
+        R"({"action":"guideListen","notes":[[48,0,700],[52,0,700],[55,0,700],[60,0,700],[64,0,700]]})"));
+    if (!bool(chord["ok"]) || studio->cellPlayers_.size() != 1
+        || studio->cellPlayers_.begin()->second->score->pitchedNotes[0].size() != 5) return 27;
+    audio.render(preview,{},audio.rate);
+    if (preview.getMagnitude(0,preview.getNumSamples()) <= 1.e-6f) return 28;
+    caged.editor->closeButtonPressed();
+    if (!studio->cellPlayers_.empty() || studio->project_->sourceScore != original
+        || studio->cursorTick_ != cursor || studio->historyRevision_ != revision) return 29;
     return 0;
 }
 
@@ -3185,7 +3206,7 @@ int checkBundledToolsBrowser() {
     const auto names = displayedTools();
     for (const auto* name : {"Arpeggiator", "Chord Trigger", "Guitar Voicer", "Legato", "Motif Expander", "Note Split",
                              "Practice Drummer", "Quantize", "Rhythm Generator", "Scale Editor", "Scale Guide", "Transpose",
-                             "Velocity Range", "Velocity Shaper"}) {
+                             "Velocity Range", "Velocity Shaper", "CAGED Guitar Chord Scale Guide"}) {
         if (std::count(names.begin(), names.end(), juce::String(name)) != 1) {
             std::cerr << "Missing or duplicate bundled tool: " << name << '\n';
             return 3;

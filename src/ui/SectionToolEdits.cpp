@@ -38,7 +38,7 @@ std::vector<ToolTake> toolTakes(const ostfstudio::OstfpPreview& project,size_t t
 }
 }
 
-juce::var MainComponent::scaleGuideRequest(const juce::String& trackId,const juce::String& auditionId,
+juce::var MainComponent::learningGuideRequest(const juce::String& trackId,const juce::String& auditionId,
                                              const juce::var& request) {
     using namespace ostfstudio;
     const auto action = request["action"].toString();
@@ -50,7 +50,7 @@ juce::var MainComponent::scaleGuideRequest(const juce::String& trackId,const juc
     const int index = project_ ? project_->trackIds.indexOf(trackId) : -1;
     if (index < 0 || size_t(index) >= project_->sourceTrackCount()
         || size_t(index) >= trackControls_.size() || project_->trackKinds[size_t(index)] != TrackKind::pitched)
-        return fields({{"ready",false},{"instrument",""},{"error",TRANS("Open Scale Guide on a pitched track.")}});
+        return fields({{"ready",false},{"instrument",""},{"error",TRANS("Open this guide on a pitched track.")}});
 
     const auto track = size_t(index);
     const auto& owner = *trackControls_[track];
@@ -62,14 +62,14 @@ juce::var MainComponent::scaleGuideRequest(const juce::String& trackId,const juc
     if (action == "guideContext")
         return fields({{"ready",ready},{"instrument",ready ? instrument.instance->getName() : juce::String{}}});
     if (action != "guideListen") return failure(TRANS("Unknown tool action."));
-    if (!ready) return failure(TRANS("Assign an active local instrument to audition Scale Guide."));
+    if (!ready) return failure(TRANS("Assign an active local instrument to audition this guide."));
 
     // A chromatic octave and back takes 25 notes. An A/B preview can play two.
     constexpr int maxAuditionNotes = 50;
     constexpr int maxAuditionStartMs = 40000;
     const auto* notes = request["notes"].getArray();
     if (!notes || notes->isEmpty() || notes->size() > maxAuditionNotes)
-        return failure(TRANS("Invalid Scale Guide audition."));
+        return failure(TRANS("Invalid guide audition."));
     constexpr int ppq = 1000;
     auto audition = std::make_unique<OstfpPreview>();
     audition->ppq = ppq;
@@ -84,11 +84,11 @@ juce::var MainComponent::scaleGuideRequest(const juce::String& trackId,const juc
     int end = 0;
     for (const auto& event : *notes) {
         if (!event.isArray() || event.size() != 3 || !event[0].isInt() || !event[1].isInt() || !event[2].isInt())
-            return failure(TRANS("Invalid Scale Guide audition."));
+            return failure(TRANS("Invalid guide audition."));
         const int pitch = event[0], start = event[1], duration = event[2];
         if (!juce::isPositiveAndBelow(pitch,128) || !juce::isPositiveAndBelow(start,maxAuditionStartMs)
             || duration < 15 || duration > 1500)
-            return failure(TRANS("Invalid Scale Guide audition."));
+            return failure(TRANS("Invalid guide audition."));
         audition->pitchedNotes[track].push_back({start,start+duration,pitch,80,true,{},true});
         end = std::max(end,start+duration);
     }

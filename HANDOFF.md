@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## CAGED Guitar Chord Scale Guide
+
+Continued from 0b7754b on codex/visual-mic-prototype. The CAGED page comes from CAGED_Guitar_Chord_Scale_Cheat_Sheet_v1.0 (2).amxd. Its decoded HTML SHA-256 is f3a141bcb9f00201fc2421fdb38127499cd2f25c60705f7a4bf804e62250d69c. The port retains 75 chord qualities, 77 scales, 16 reference grips and the original controls. Run python tests/caged_guide_catalogue.py with --reference and the attached AMXD to compare the original data declarations and control IDs.
+
+The Studio additions are chord, arpeggio, scale, low/high position and individual fret audition, per-slot study settings, and a reset action. Slash-bass matching uses the lowest sounding MIDI pitch even when the strings cross in pitch. The native learning-tool bridge is shared with Scale Guide, with separate state for each tool slot.
+
+Reviewed OSTF SDK 0.12.0 (3c4a1cd), the developer guide and the published tool scope. The SDK contracts cover musical document exchange, generation and agreed score operations. This tool computes fingering examples in its local study page and uses Studio's host audition, outside the score-edit and proposal boundary.
+
+Windows x64 Release build and staging use build-tools/caged-guide-preview/OSTF Studio.exe. The four staged app smokes and fourteen selected CTests passed. The native test rendered the five notes of an open C chord with FM Synth through the test DAW output, then closed the guide and checked the score, undo history and cursor. The browser verified the standard template pitches in all twelve keys, the original search and drill controls, independently auditioned positions, note clicks, arpeggio timing, scale playback and restored preferences. The final layout keeps the neck readable at full width and scrolls at narrow widths. macOS and physical audio output remain unverified.
+
 ## Scale Guide source audit and chord study
 
 Continued from 13b5f87 on codex/visual-mic-prototype. The catalogue test accepts the original Scale Cheat Sheet v1.0 .amxd directly and reads its embedded HTML without running the legacy device or its script. The recovered HTML SHA-256 is f159f9dec2e7c7638f11c8b5cd042131e5aef451a28708e1ff2521477bdeba80. The audit compares the 112 original entries, controls, browser functions, genre filters and persisted settings with the current 114-entry guide.
