@@ -3148,8 +3148,10 @@ int checkNativeTools() {
     if (!listen(R"({"action":"guideListen","notes":[[128,0,300]]})").hasProperty("error")) return 18;
     const auto cursor = studio->cursorTick_;
     const auto revision = studio->historyRevision_;
-    const auto result = listen(R"({"action":"guideListen","notes":[[60,0,300],[64,400,240]]})");
+    const auto result = listen(R"({"action":"guideListen","notes":[[60,0,700],[64,0,700],[67,0,700]]})");
     if (!bool(result["ok"])) { std::cerr << result["error"].toString(); return 19; }
+    if (studio->cellPlayers_.size() != 1
+        || studio->cellPlayers_.begin()->second->score->pitchedNotes[0].size() != 3) return 23;
     juce::AudioBuffer<float> preview(2,8192);
     audio.render(preview,{},audio.rate);
     if (preview.getMagnitude(0,preview.getNumSamples()) <= 1.e-6f) return 20;

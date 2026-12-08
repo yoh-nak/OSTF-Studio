@@ -177,9 +177,10 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden}
 .audition h2{margin:0;font-size:calc(15px * var(--font-scale))}
 .audition p{margin:5px 0 10px;color:var(--muted);font-size:calc(13px * var(--font-scale));overflow-wrap:anywhere}
 .audition-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.audition-controls button{background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:7px 10px}
-.audition-controls button:hover:enabled{border-color:var(--mint)}
-.audition-controls button:disabled{opacity:.48;cursor:default}
+.audition-controls button,.related-mode-buttons button,.scale-chord-card button{background:var(--panel2);color:inherit;border:1px solid var(--border);border-radius:7px;padding:7px 10px}
+.audition-controls button:hover:enabled,.related-mode-buttons button:hover:enabled,.scale-chord-card button:hover:enabled{border-color:var(--mint)}
+.audition-controls button:disabled,.scale-chord-card button:disabled{opacity:.48;cursor:default}
+.audition-controls select,.scale-chord-controls select{background:var(--bg);color:inherit;border:1px solid var(--border);border-radius:6px;padding:5px 7px;font-size:calc(12px * var(--font-scale))}
 .audition-controls label{display:inline-flex;align-items:center;gap:6px;font-size:calc(12px * var(--font-scale))}
 .audition-controls .number-input{width:68px;height:auto;padding:5px 7px}
 @media(max-width:840px){.main-top{align-items:flex-start}.header-actions{max-width:100%}.audition{padding:12px}}
@@ -190,6 +191,15 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden}
 #related-modes p{margin:0 0 9px;color:var(--muted)}
 .related-mode-buttons{display:flex;flex-wrap:wrap;gap:6px}
 .related-mode-buttons button[aria-pressed="true"]{border-color:var(--mint);color:var(--mint)}
+#scale-chords{margin-top:10px}
+#scale-chords[hidden]{display:none}
+#scale-chords summary{cursor:pointer;font-weight:700}
+.scale-chord-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0}
+.scale-chord-controls p{margin:0;color:var(--muted)}
+.scale-chord-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:7px}
+.scale-chord-card{border:1px solid var(--border);border-radius:6px;padding:8px;min-width:0}
+.scale-chord-card strong,.scale-chord-card span{display:block;overflow-wrap:anywhere}
+.scale-chord-card span{margin:3px 0 7px;color:var(--muted)}
 </style>
 <!--STUDIO_THEME--></head>
 <body><div class="shell"><aside class="sidebar">
@@ -217,7 +227,19 @@ html,body{width:100%;height:100%;min-height:0;overflow:hidden}
   </div>
 </section>
 <section class="info-card" id="scale-info"></section>
-<section class="info-card" id="related-modes" aria-labelledby="related-modes-title" hidden></section><section class="similar-panel" id="similar-panel" aria-label="Scale similarity explorer"><div class="similar-summary" id="similar-summary"></div><div id="similar-content"></div></section><div class="selection-strip"><div id="active-highlight" aria-live="polite">CLICK A NOTE · Same pitch = GREEN · Other octaves = PURPLE</div><button type="button" id="clear-highlight" disabled>CLEAR</button></div><div id="views"></div>
+<section class="info-card" id="related-modes" aria-labelledby="related-modes-title" hidden></section>
+<details class="info-card" id="scale-chords" hidden>
+  <summary id="scale-chords-title">Chords from the scale</summary>
+  <div class="scale-chord-controls">
+    <select id="scale-chord-size" aria-label="Chord size">
+      <option value="3">Triads</option>
+      <option value="4">Seventh chords</option>
+    </select>
+    <p id="scale-chord-help">Build a chord on each degree by taking every other scale note.</p>
+  </div>
+  <div class="scale-chord-grid" id="scale-chord-grid"></div>
+</details>
+<section class="similar-panel" id="similar-panel" aria-label="Scale similarity explorer"><div class="similar-summary" id="similar-summary"></div><div id="similar-content"></div></section><div class="selection-strip"><div id="active-highlight" aria-live="polite">CLICK A NOTE · Same pitch = GREEN · Other octaves = PURPLE</div><button type="button" id="clear-highlight" disabled>CLEAR</button></div><div id="views"></div>
 <footer class="footer"><span>REFERENCE ONLY · Scales are pitch classes; click any pitch to highlight matching notes. Diagrams are not fingerings. Non-western scales use 12-TET approximations where noted.</span><span id="guide-footer">Audition uses the instrument assigned to this track.</span></footer></main></div>
 <script id="data" type="application/json">{
   "scales": [
@@ -347,12 +369,17 @@ const KEYS=['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#'
 const naturals={C:0,D:2,E:4,F:5,G:7,A:9,B:11},letters=['C','D','E','F','G','A','B'];
 const std={guitar:{6:[40,45,50,55,59,64],7:[35,40,45,50,55,59,64],8:[30,35,40,45,50,55,59,64],9:[25,30,35,40,45,50,55,59,64],10:[20,25,30,35,40,45,50,55,59,64]},bass:{4:[28,33,38,43],5:[23,28,33,38,43],6:[23,28,33,38,43,48],7:[18,23,28,33,38,43,48],8:[18,23,28,33,38,43,48,53]}};
 const special={guitar:{6:{'Drop D':[38,45,50,55,59,64],'Drop C':[36,43,48,53,57,62],'DADGAD':[38,45,50,55,57,62],'Open G':[38,43,50,55,59,62],'Open D':[38,45,50,54,57,62]},7:{'Drop A':[33,40,45,50,55,59,64]},8:{'Drop E':[28,35,40,45,50,55,59,64]},9:{'Drop B':[23,30,35,40,45,50,55,59,64]}},bass:{4:{'Drop D':[26,33,38,43],'BEAD':[23,28,33,38]},5:{'Drop A':[21,28,33,38,43]}}};
-const s={selected:0,query:'',genre:'All Genres',category:'All Categories',key:'C',mode:'both',view:'all',strings:{guitar:6,bass:4},tune:{guitar:'Standard',bass:'Standard'},custom:{guitar:null,bass:null},start:0,end:12,fontSize:100,diagramZoom:100,highlight:null,keyboardRange:'AUTO',keyboardStart:48,focusMidi:null,fretLayout:'fit',similarOpen:false,similarMaxChanges:2,similarCountMode:'same',similarShowExact:false,similarCompareId:null,auditionBpm:100,auditionDirection:'up',clickAudition:true};
+const s={selected:0,query:'',genre:'All Genres',category:'All Categories',key:'C',mode:'both',view:'all',strings:{guitar:6,bass:4},tune:{guitar:'Standard',bass:'Standard'},custom:{guitar:null,bass:null},start:0,end:12,fontSize:100,diagramZoom:100,highlight:null,keyboardRange:'AUTO',keyboardStart:48,focusMidi:null,fretLayout:'fit',similarOpen:false,similarMaxChanges:2,similarCountMode:'same',similarShowExact:false,similarCompareId:null,auditionBpm:100,auditionDirection:'up',chordSize:3,clickAudition:true};
 const escapeHtml=a=>String(a).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const mod=(a,b)=>((a%b)+b)%b;
 function opt(value,label,sel){return `<option value="${escapeHtml(value)}"${value===sel?' selected':''}>${escapeHtml(label)}</option>`}
 function pcFor(n){return mod(n,12)}
-function midiLabel(n){return NAMES[pcFor(n)]+(Math.floor(n/12)-1)}
+function midiLabel(note, name = NAMES[pcFor(note)]) {
+  const accidentals = name.slice(1);
+  const offset = accidentals.startsWith('♭') ? -accidentals.length : accidentals.length;
+  const octave = Math.floor((note - naturals[name[0]] - offset) / 12) - 1;
+  return name + octave;
+}
 const validRoot = root => typeof root === 'string' && /^[A-G](?:b{1,3}|#{1,3})?$/.test(root);
 const displayRoot = root => root.replaceAll('b','♭').replaceAll('#','♯');
 function keyPC(root = s.key) {
@@ -375,7 +402,7 @@ function spell(step, degree, root = s.key) {
 function labelOf(p){if(!p)return '';return s.mode==='note'?p.name:s.mode==='degree'?p.degree:p.name+' / '+p.degree}
 function toneChip(p,ctx){let n=s.mode!=='degree'?`<span class="${ctx==='fret'?'name':'pitch'}">${escapeHtml(p.name)}</span>`:'';let d=s.mode!=='note'?`<span class="${ctx==='fret'?'int':'degree'}">${escapeHtml(p.degree)}</span>`:'';return n+d;}
 const REMAP_OLD_ID={90:15,94:17,97:20,85:21,96:27,33:80};
-const STATE_KEYS=['selected','genre','category','key','mode','view','strings','tune','custom','start','end','fontSize','diagramZoom','keyboardRange','keyboardStart','fretLayout','similarOpen','similarMaxChanges','similarCountMode','similarShowExact','similarCompareId','auditionBpm','auditionDirection','clickAudition'];
+const STATE_KEYS=['selected','genre','category','key','mode','view','strings','tune','custom','start','end','fontSize','diagramZoom','keyboardRange','keyboardStart','fretLayout','similarOpen','similarMaxChanges','similarCountMode','similarShowExact','similarCompareId','auditionBpm','auditionDirection','chordSize','clickAudition'];
 const backend = window.__JUCE__?.backend;
 const initial = window.__JUCE__?.initialisationData ?? {};
 const japanese = initial.scaleGuideLanguage?.[0] === 'ja';
@@ -419,6 +446,7 @@ function readState() {
   if (restored) Object.assign(s, restored);
   s.auditionBpm = clampNumber(s.auditionBpm, 40, 220, 100);
   if (!['up','down','both'].includes(s.auditionDirection)) s.auditionDirection = 'up';
+  s.chordSize = Number(s.chordSize) === 4 ? 4 : 3;
   s.clickAudition = s.clickAudition !== false;
 }
 function saveState() {
@@ -486,18 +514,74 @@ function renderRelatedModes() {
       '" aria-pressed="' + (scale.id === s.selected) + '">' +
       escapeHtml(displayRoot(root) + ' ' + scale.name) + '</button>').join('') + '</div>';
 }
+const chordFamilies = new Set([
+  ...modeFamilies.flat(), 114, 115, 118,
+]);
+const chordSuffix = new Map([
+  ['4,7',''], ['3,7','m'], ['3,6','dim'], ['4,8','aug'],
+  ['4,7,11','maj7'], ['4,7,10','7'], ['3,7,10','m7'], ['3,7,11','m(maj7)'],
+  ['3,6,10','m7♭5'], ['3,6,9','dim7'], ['4,8,11','maj7(♯5)'], ['4,8,10','7(♯5)'],
+  ['4,6,10','7(♭5)'], ['4,6,11','maj7(♭5)'],
+]);
+function scaleChords(scale, size, tonic = s.key) {
+  if (!chordFamilies.has(scale.id)) return [];
+  return scale.intervals.map((_, degree) => {
+    const notes = Array.from({length:size}, (_, stacked) => {
+      const index = degree + 2 * stacked;
+      const position = index % scale.intervals.length;
+      const semitones = scale.intervals[position];
+      return {
+        name: spell(semitones, scale.degrees[position], tonic),
+        midi: 60 + keyPC(tonic) + semitones + 12 * Math.floor(index / scale.intervals.length),
+      };
+    });
+    const shape = notes.slice(1).map(note => note.midi - notes[0].midi);
+    const suffix = chordSuffix.get(shape.join(','));
+    return {degree:scale.degrees[degree], label:suffix === undefined ? '' : notes[0].name + suffix, notes};
+  });
+}
+function renderScaleChords() {
+  const chords = scaleChords(displayScale(), s.chordSize);
+  $('scale-chords').hidden = chords.length === 0;
+  $('scale-chord-grid').innerHTML = chords.map(({degree,label,notes}, index) => {
+    const title = label || t(notes[0].name + ' chord', notes[0].name + 'の和音');
+    const pitches = notes.map(note => note.name).join(' · ');
+    return '<div class="scale-chord-card"><strong>' + escapeHtml(degree + ' · ' + title) +
+      '</strong><span>' + escapeHtml(pitches) + '</span><button type="button" data-listen-chord="' + index +
+      '" aria-label="' + escapeHtml(t('Listen to ', '試聴 ') + title + ' (' + pitches + ')') + '">' +
+      t('Listen','試聴') + '</button></div>';
+  }).join('');
+}
 function renderAuditionButtons() {
   $('listen-scale').disabled = !canAudition;
   $('listen-comparison').disabled = !canAudition || auditionComparison === null;
+  document.querySelectorAll('[data-listen-chord]').forEach(button => { button.disabled = !canAudition; });
 }
 function setupAudition() {
   $('click-audition').checked = s.clickAudition;
   $('audition-tempo').value = s.auditionBpm;
   $('audition-direction').value = s.auditionDirection;
+  $('scale-chord-size').value = String(s.chordSize);
+  $('scale-chord-size').addEventListener('change', event => {
+    s.chordSize = Number(event.target.value);
+    renderScaleChords();
+    renderAuditionButtons();
+    saveState();
+  });
+  $('scale-chord-grid').addEventListener('click', event => {
+    const button = event.target.closest('[data-listen-chord]');
+    if (!canAudition || !button) return;
+    const chord = scaleChords(displayScale(), s.chordSize)[Number(button.dataset.listenChord)];
+    if (chord) send({action:'guideListen',notes:chord.notes.map(note => [note.midi,0,700])});
+  });
   if (japanese) {
     document.documentElement.lang = 'ja';
     document.documentElement.classList.add('ja');
     $('direction-label').textContent = '試聴方向';
+    $('scale-chords-title').textContent = 'スケールから作る和音';
+    $('scale-chord-help').textContent = '各度数を根音にして、スケールの音を一つおきに重ねます。';
+    $('scale-chord-size').setAttribute('aria-label','和音の種類');
+    ['三和音','七の和音'].forEach((label,index) => $('scale-chord-size').options[index].textContent=label);
     ['上行','下行','上行と下行'].forEach((text,index) => $('audition-direction').options[index].textContent = text);
     const labels = {
       'learning-title':'OSTF TOOLS · ラーニング',
@@ -548,7 +632,7 @@ function setupAudition() {
   send({action: 'guideContext'});
 }
 function aliases(x){return Array.isArray(x.aliases)?x.aliases:(x.aliases||'').split(',').map(v=>v.trim()).filter(Boolean)}
-function normalSearch(v){return String(v).normalize('NFKC').toLocaleLowerCase().replace(/[♭]/g,'b').replace(/[♯#]/g,'#').replace(/[^a-z0-9\p{L}\p{N}#]+/gu,'')}
+function normalSearch(v){return String(v).normalize('NFKC').toLocaleLowerCase().replaceAll('𝄫','bb').replaceAll('𝄪','##').replace(/[♭]/g,'b').replace(/[♯#]/g,'#').replace(/[^a-z0-9\p{L}\p{N}#]+/gu,'')}
 function scaleNames(x){return [x.name,...aliases(x)]}
 function selPc(pc, midi=null){
   let turningOff=s.highlight===pc && (midi===null ? s.focusMidi===null : s.focusMidi===midi);
@@ -579,7 +663,7 @@ function selectedClass(pc,midi=null){
   if(s.focusMidi!==null && Number.isFinite(midi))return midi===s.focusMidi?' exact':' octave';
   return ' octave';
 }
-function highlightRender(){let el=$('active-highlight');if(s.highlight===null){el.textContent='CLICK A NOTE · Same pitch = GREEN · Other octaves = PURPLE';}else{let p=scaleMap()[s.highlight],title=p?p.name:NAMES[s.highlight];el.textContent='SELECTED: '+title+(s.focusMidi!==null?' '+midiLabel(s.focusMidi):'')+(p?' · '+p.degree:' · outside current scale')+' · GREEN = exact MIDI pitch · PURPLE = different octaves';}el.parentElement.classList.toggle('selected',s.highlight!==null);$('clear-highlight').disabled=s.highlight===null;}
+function highlightRender(){let el=$('active-highlight');if(s.highlight===null){el.textContent='CLICK A NOTE · Same pitch = GREEN · Other octaves = PURPLE';}else{let p=scaleMap()[s.highlight],title=p?p.name:NAMES[s.highlight];el.textContent='SELECTED: '+(s.focusMidi!==null?midiLabel(s.focusMidi,title):title)+(p?' · '+p.degree:' · outside current scale')+' · GREEN = exact MIDI pitch · PURPLE = different octaves';}el.parentElement.classList.toggle('selected',s.highlight!==null);$('clear-highlight').disabled=s.highlight===null;}
 function filtered(){let q=normalSearch(s.query.trim());return scales.filter(x=>(s.genre==='All Genres'||x.genres.includes(s.genre))&&(s.category==='All Categories'||x.category===s.category)&&(!q||[...scaleNames(x),x.ja,x.category,x.description].some(t=>normalSearch(t).includes(q))));}
 function listRender(){let found=filtered();$('results').textContent=found.length+' / '+scales.length;$('scale-list').innerHTML=found.length?found.map(x=>`<button type="button" class="scale-item${x.id===s.selected?' active':''}" data-scale="${x.id}"><strong>${escapeHtml(x.name)}</strong>${aliases(x).length?`<span class="alt-name">AKA: ${escapeHtml(aliases(x).slice(0,2).join(' / '))}</span>`:''}<small>${escapeHtml(x.category)} · ${x.intervals.length} tones</small></button>`).join(''):'<div class="empty">No scales match your filters.</div>';}
 function infoRender(){let x=displayScale(),m=scaleMap(),stepP=x.intervals.map(i=>m[mod(i+keyPC(),12)]);let steps=x.intervals.concat(12).slice(1).map((p,i)=>p-x.intervals[i]);$('scale-info').innerHTML=`<div class="info-head"><div><div class="scale-name">${escapeHtml(displayRoot(s.key)+' '+x.name)}</div>${aliases(x).length?`<div class="alias-line"><strong>ALSO KNOWN AS:</strong> ${escapeHtml(aliases(x).join(" · "))}</div>`:""}</div><div class="category-pill">${escapeHtml(x.category)}</div></div><div class="formula">${stepP.map(p=>`<div tabindex="0" role="button" aria-label="Highlight ${escapeHtml(p.name)}" data-pc="${mod(p.step+keyPC(),12)}" class="pitch-token${p.root?' root':''}${selectedClass(mod(p.step+keyPC(),12))}">${toneChip(p,'info')}</div>`).join('')}</div><div class="scale-detail"><strong>Intervals:</strong> ${escapeHtml(x.degrees.join(' · '))} &nbsp; <strong>Semitones:</strong> ${x.intervals.join(' · ')} ${x.descending ? escapeHtml(s.auditionDirection === 'down' ? t('(descending form)', '（下行形）') : t('(ascending form)', '（上行形）')) : ''} &nbsp; <strong>Step pattern:</strong> ${steps.join('–')}<div style="margin-top:4px"><strong>Genres:</strong> ${escapeHtml(x.genres.join(' / '))}${x.description?' &nbsp; | &nbsp; '+escapeHtml(x.description):''}</div></div>`;}
@@ -595,14 +679,14 @@ function keyboardHtml(){
     let label=m?`<div class="key-label">${toneChip(m,'info')}</div>`:(pick?`<div class="key-label"><span class="pitch">${NAMES[pc]}</span></div>`:'');
     // Octave anchors always visible, even when the scale omits C. Keep exactly picked MIDI pitch legible.
     const anchor=pc===0?`<span class="octave-anchor">${midiLabel(midi)}</span>`:'';
-    const exact=mark===' exact'?`<span class="picked-pitch-tag">${escapeHtml(midiLabel(midi))}</span>`:'';
+    const exact=mark===' exact'?`<span class="picked-pitch-tag">${escapeHtml(midiLabel(midi,m?.name))}</span>`:'';
     label=label+anchor+exact;
-    let title=escapeHtml(midiLabel(midi)+(m?' '+labelOf(m):''));
+    let title=escapeHtml(midiLabel(midi,m?.name)+(m?' · '+m.degree:''));
     if(!isBlack){whiteIndex++;white.push(`<div role="button" tabindex="0" data-midi="${midi}" data-pc="${pc}" class="whitekey${m?' active':''}${m&&m.root?' root':''}${mark}" title="${title}">${label}</div>`)}
     else{let left=(whiteIndex+1)/nW*100,wd=100/nW*.66;black.push(`<div role="button" tabindex="0" data-midi="${midi}" data-pc="${pc}" class="blackkey${m?' active':''}${m&&m.root?' root':''}${mark}" style="left:${left-wd/2}%;width:${wd}%" title="${title}">${label}</div>`)}
   }
   const opts=[opt('AUTO','AUTO · Follow picked fret',s.keyboardRange),opt('LOW','EXTENDED LOW · C-1–B1',s.keyboardRange),...Array.from({length:6},(_,i)=>opt(''+i,'C'+i+'–B'+(i+2),s.keyboardRange)),opt('88','88 KEYS · A0–C8',s.keyboardRange)].join('');
-  return `<section class="view-section" id="section-piano"><div class="view-head"><div class="view-head-title"><div class="view-icon">♫</div><div><div class="view-title">PIANO / KEYBOARD ${s.focusMidi!==null?`<span class="inline-focus">SELECTED ${escapeHtml(midiLabel(s.focusMidi))} · MIDI ${s.focusMidi}</span>`:''}</div><div class="view-sub">${escapeHtml(full?'88 keys · A0–C8 · Scroll horizontally':midiLabel(first)+'–'+midiLabel(last)+' · 36 semitones · Click to highlight all octaves')}</div></div></div><div class="view-opts"><label for="keyboard-range" class="range-label">KEY RANGE</label><select id="keyboard-range" aria-label="Keyboard range">${opts}</select><div class="legend"><span><i class="dot"></i> ROOT</span><span><i class="dot other"></i> SCALE TONE</span><span><i class="dot exact-dot"></i> SAME PITCH</span><span><i class="dot octave-dot"></i> OCTAVES</span></div></div></div><div class="keybed-wrap"><div class="keybed" style="--white-count:${nW}">${white.join('')}${black.join('')}</div></div></section>`;
+  return `<section class="view-section" id="section-piano"><div class="view-head"><div class="view-head-title"><div class="view-icon">♫</div><div><div class="view-title">PIANO / KEYBOARD ${s.focusMidi!==null?`<span class="inline-focus">SELECTED ${escapeHtml(midiLabel(s.focusMidi,scaleMap()[pcFor(s.focusMidi)]?.name))} · MIDI ${s.focusMidi}</span>`:''}</div><div class="view-sub">${escapeHtml(full?'88 keys · A0–C8 · Scroll horizontally':midiLabel(first)+'–'+midiLabel(last)+' · 36 semitones · Click to highlight all octaves')}</div></div></div><div class="view-opts"><label for="keyboard-range" class="range-label">KEY RANGE</label><select id="keyboard-range" aria-label="Keyboard range">${opts}</select><div class="legend"><span><i class="dot"></i> ROOT</span><span><i class="dot other"></i> SCALE TONE</span><span><i class="dot exact-dot"></i> SAME PITCH</span><span><i class="dot octave-dot"></i> OCTAVES</span></div></div></div><div class="keybed-wrap"><div class="keybed" style="--white-count:${nW}">${white.join('')}${black.join('')}</div></div></section>`;
 }function generateStandard(which,count){
  if(std[which][count])return [...std[which][count]];
  const isG=which==='guitar';let x=isG?[40,45,50,55,59,64]:[28,33,38,43];
@@ -621,9 +705,9 @@ function instrumentHtml(which){let bass=which==='bass',count=s.strings[which],no
 let tuningOptions=opt('Standard',((bass&&count>8)||(!bass&&count>10))?'Extended P4 (derived)':'Standard',tune)+choices.map(v=>opt(v,v,tune)).join('')+opt('Custom','Custom',tune);
 let countOptions=[];for(let i=3;i<=12;i++)countOptions.push(opt(''+i,i+' strings',''+count));
 let fretHead=`<div class="fret-row head" style="--fretcount:${flen}"><div class="fret-num">STR</div>${Array.from({length:flen},(_,i)=>`<div class="fret-num">${start+i}</div>`).join('')}</div>`;
-let rows=notes.map((n,i)=>({n,ix:i+1})).reverse().map(({n,ix})=>`<div class="fret-row" style="--fretcount:${flen}"><div class="string-name">${escapeHtml(NAMES[pcFor(n)])}<small>${Math.floor(n/12)-1}</small></div>${Array.from({length:flen},(_,i)=>{let fret=i+start,pc=pcFor(n+fret),p=m[pc],pick=pc===s.highlight,mark=selectedClass(pc,n+fret),display=p||(pick?{name:NAMES[pc],degree:"—",root:false}:null);return `<div role="button" tabindex="0" data-pc="${pc}" data-midi="${n+fret}" class="fret-cell${fret===0?' f0':''}${display?'':' empty'}" title="${escapeHtml(midiLabel(n+fret)+' · fret '+fret+(p?' · '+labelOf(p):''))}">${display?`<div class="fret-note${display.root?' root':''}${s.mode==='both'?'':' only'}${mark}${!p?' offscale':''}">${mark===' exact'?toneChip({...display,name:midiLabel(n+fret)},'fret'):toneChip(display,'fret')}</div>`:''}</div>`}).join('')}</div>`).join('');
+let rows=notes.map((n,i)=>({n,ix:i+1})).reverse().map(({n,ix})=>`<div class="fret-row" style="--fretcount:${flen}"><div class="string-name">${escapeHtml(NAMES[pcFor(n)])}<small>${Math.floor(n/12)-1}</small></div>${Array.from({length:flen},(_,i)=>{let fret=i+start,pc=pcFor(n+fret),p=m[pc],pick=pc===s.highlight,mark=selectedClass(pc,n+fret),display=p||(pick?{name:NAMES[pc],degree:"—",root:false}:null);return `<div role="button" tabindex="0" data-pc="${pc}" data-midi="${n+fret}" class="fret-cell${fret===0?' f0':''}${display?'':' empty'}" title="${escapeHtml(midiLabel(n+fret,p?.name)+' · fret '+fret+(p?' · '+labelOf(p):''))}">${display?`<div class="fret-note${display.root?' root':''}${s.mode==='both'?'':' only'}${mark}${!p?' offscale':''}">${mark===' exact'?toneChip({...display,name:midiLabel(n+fret,p?.name)},'fret'):toneChip(display,'fret')}</div>`:''}</div>`}).join('')}</div>`).join('');
 let customControls=notes.map((n,i)=>{let str=notes.length-i;return `<label class="tune-box">${str}<select aria-label="String ${str} tuning" data-string-index="${i}" data-tune-note="${which}">${Array.from({length:104},(_,i)=>i).map(v=>opt(''+v,midiLabel(v),''+n)).join('')}</select></label>`}).reverse().join('');
-return `<section class="view-section" id="section-${which}"><div class="view-head"><div class="view-head-title"><div class="view-icon">${bass?'B':'G'}</div><div><div class="view-title">${bass?'BASS':'GUITAR'} / FRETBOARD ${s.focusMidi!==null?`<span class="inline-focus">EXACT ${escapeHtml(midiLabel(s.focusMidi))}</span>`:''}</div><div class="view-sub">${count} independent strings · ${escapeHtml(tune)} tuning · 0–24 frets</div></div></div><div class="view-opts"><label style="font-size:calc(10px * var(--font-scale));color:#9fb6ce" for="str-${which}">STRINGS</label><select id="str-${which}" data-strings="${which}">${countOptions.join('')}</select><label style="font-size:calc(10px * var(--font-scale));color:#9fb6ce" for="preset-${which}">TUNING</label><select id="preset-${which}" data-preset="${which}">${tuningOptions}</select></div></div><div class="fret-scroll"><div class="fretboard ${s.fretLayout==='fit'?'fret-fit':'fret-scroll-mode'}" style="--fret-fit-min:${Math.ceil(63*s.fontSize/100+flen*44*s.fontSize*s.diagramZoom/10000)}px;--fret-scroll-min:${Math.ceil(67*s.fontSize/100+flen*56*s.fontSize*s.diagramZoom/10000)}px;">${fretHead}${rows}</div></div><div class="tune-editor"><span class="caption">EDIT OPEN STRINGS (HIGH → LOW)</span>${customControls}</div><div class="fret-foot">Concert pitch = open MIDI note + fret; degree is always relative to the selected key. FIT may scroll to keep notes readable. Editing any open string switches to Custom tuning. Independent strings (12-string courses/pairs are not modeled). No CAGED shapes or fingerings.</div></section>`;}
+return `<section class="view-section" id="section-${which}"><div class="view-head"><div class="view-head-title"><div class="view-icon">${bass?'B':'G'}</div><div><div class="view-title">${bass?'BASS':'GUITAR'} / FRETBOARD ${s.focusMidi!==null?`<span class="inline-focus">EXACT ${escapeHtml(midiLabel(s.focusMidi,scaleMap()[pcFor(s.focusMidi)]?.name))}</span>`:''}</div><div class="view-sub">${count} independent strings · ${escapeHtml(tune)} tuning · 0–24 frets</div></div></div><div class="view-opts"><label style="font-size:calc(10px * var(--font-scale));color:#9fb6ce" for="str-${which}">STRINGS</label><select id="str-${which}" data-strings="${which}">${countOptions.join('')}</select><label style="font-size:calc(10px * var(--font-scale));color:#9fb6ce" for="preset-${which}">TUNING</label><select id="preset-${which}" data-preset="${which}">${tuningOptions}</select></div></div><div class="fret-scroll"><div class="fretboard ${s.fretLayout==='fit'?'fret-fit':'fret-scroll-mode'}" style="--fret-fit-min:${Math.ceil(63*s.fontSize/100+flen*44*s.fontSize*s.diagramZoom/10000)}px;--fret-scroll-min:${Math.ceil(67*s.fontSize/100+flen*56*s.fontSize*s.diagramZoom/10000)}px;">${fretHead}${rows}</div></div><div class="tune-editor"><span class="caption">EDIT OPEN STRINGS (HIGH → LOW)</span>${customControls}</div><div class="fret-foot">Concert pitch = open MIDI note + fret; degree is always relative to the selected key. FIT may scroll to keep notes readable. Editing any open string switches to Custom tuning. Independent strings (12-string courses/pairs are not modeled). No CAGED shapes or fingerings.</div></section>`;}
 function viewsRender(){let showP=s.view==='all'||s.view==='piano',showG=s.view==='all'||s.view==='guitar',showB=s.view==='all'||s.view==='bass';const oldScroll=[...document.querySelectorAll('#views .fret-scroll')].map(e=>({id:e.closest('.view-section').id,x:e.scrollLeft}));const keyScroll=document.querySelector('#views .keybed-wrap')?.scrollLeft||0;$('views').innerHTML=(showP?keyboardHtml():'')+(showG||showB?`<div class="fret-toolbar"><label>FRET RANGE</label><select id="fret-range">${[['0-12','0–12'],['0-15','0–15'],['0-24','0–24'],['5-17','5–17'],['12-24','12–24']].map(([v,l])=>opt(v,l,`${s.start}-${s.end}`)).join('')}</select><label for="fret-layout">DISPLAY</label><select id="fret-layout">${opt('fit','FIT / Readable',s.fretLayout)}${opt('scroll','READABLE / SCROLL',s.fretLayout)}</select><span class="spacer"></span><div class="legend"><span><i class="dot"></i> ROOT</span><span><i class="dot other"></i> SCALE TONE</span><span><i class="dot exact-dot"></i> SAME PITCH</span><span><i class="dot octave-dot"></i> OCTAVES</span></div></div>`:'')+(showG?instrumentHtml('guitar'):'')+(showB?instrumentHtml('bass'):'');for(const pos of oldScroll){const el=document.querySelector('#'+pos.id+' .fret-scroll');if(el)el.scrollLeft=pos.x;}const kb=document.querySelector('#views .keybed-wrap');if(kb)kb.scrollLeft=keyScroll;}
 
 /* Scale-neighbor learner. Comparisons assume the same tonic/key, compare pitch class sets, not raga performance rules. */
@@ -673,7 +757,7 @@ function similarRender(){
 function similarChoose(id){let x=scales.find(t=>t.id===id);if(!x)return;s.similarOpen=true;s.similarCompareId=id;similarRender();renderAuditionButtons();saveState()}
 
 function buttonsRender(){document.querySelectorAll('[data-mode]').forEach(b=>{let active=b.dataset.mode===s.mode;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',active)});document.querySelectorAll('[data-view]').forEach(b=>{let active=b.dataset.view===s.view;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',active)})}
-function render(full=false){if(full)listRender();buttonsRender();infoRender();renderRelatedModes();similarRender();viewsRender();highlightRender();renderAuditionButtons();saveState()}
+function render(full=false){if(full)listRender();buttonsRender();infoRender();renderRelatedModes();renderScaleChords();similarRender();viewsRender();highlightRender();renderAuditionButtons();saveState()}
 function init(){readState();applyFontSize();syncFilters();$('search').value=s.query;listRender();render();setupAudition();
 $('search').addEventListener('input',e=>{s.query=e.target.value;listRender()});$('genre').addEventListener('change',e=>{s.genre=e.target.value;listRender();saveState()});$('category').addEventListener('change',e=>{s.category=e.target.value;listRender();saveState()});$('key').addEventListener('change',e=>{s.key=e.target.value;s.highlight=null;s.focusMidi=null;s.similarCompareId=null;render()});
 $('scale-list').addEventListener('click',e=>{let t=e.target.closest('[data-scale]');if(t){s.selected=+t.dataset.scale;s.highlight=null;s.focusMidi=null;s.similarCompareId=null;render(true)}});

@@ -1,6 +1,8 @@
-"""Check Scale Guide's interval data and, optionally, the decoded Max for Live reference."""
+"""Check Scale Guide's interval data and optionally compare the original Max for Live device."""
 
 import argparse
+import gzip
+import io
 import json
 from pathlib import Path
 import re
@@ -10,6 +12,52 @@ ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "src/plugins/tools/scale-guide/ScaleGuide.html"
 MAJOR = (0, 2, 4, 5, 7, 9, 11)
 ACCIDENTALS = {"": 0, "♮": 0, "♭": -1, "♯": 1, "𝄫": -2, "𝄪": 2}
+JSON_STRING = rb'"(?:[^"\\]|\\.)*"'
+
+
+def read_reference(path):
+    if path.suffix.lower() != ".amxd":
+        return path.read_text(encoding="utf-8")
+    if path.stat().st_size > 8 * 1024 * 1024:
+        raise ValueError("Reference device exceeds 8 MiB")
+    device = path.read_bytes()
+    url = re.search(rb'"url"\s*:\s*("(?:data:text/html)[^"\\]*(?:\\.[^"\\]*)*")', device)
+    if url is None:
+        raise ValueError("Reference has no embedded HTML URL")
+    script = json.loads(url[1]).split(",", 1)[1].encode()
+    wrapper = re.search(rb"\blet x=(" + JSON_STRING + rb"),a=(" + JSON_STRING + rb")", script)
+    if wrapper is None:
+        raise ValueError("Reference does not contain Scale Cheat Sheet's basE91 wrapper")
+    payload, alphabet = (json.loads(value) for value in wrapper.groups())
+    if len(set(alphabet)) != 91:
+        raise ValueError("Invalid basE91 alphabet")
+    symbols = {char: index for index, char in enumerate(alphabet)}
+    output = bytearray()
+    queue = bits = 0
+    first = None
+    for char in payload:
+        try:
+            symbol = symbols[char]
+        except KeyError as exc:
+            raise ValueError("Invalid basE91 payload") from exc
+        if first is None:
+            first = symbol
+            continue
+        value = first + 91 * symbol
+        queue |= value << bits
+        bits += 13 if (value & 8191) > 88 else 14
+        while bits >= 8:
+            output.append(queue & 255)
+            queue >>= 8
+            bits -= 8
+        first = None
+    if first is not None:
+        output.append((queue | first << bits) & 255)
+    with gzip.GzipFile(fileobj=io.BytesIO(output)) as stream:
+        html = stream.read(1024 * 1024 + 1)
+    if len(html) > 1024 * 1024:
+        raise ValueError("Decoded reference exceeds 1 MiB")
+    return html.decode("utf-8")
 
 
 def catalogue(html):
@@ -83,13 +131,13 @@ def verify_reference(current, reference, scales, genres):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--reference", type=Path, help="HTML decoded from the original .amxd")
+    parser.add_argument("--reference", type=Path, help="Original .amxd or its decoded HTML")
     reference = parser.parse_args().reference
     current = GUIDE.read_text(encoding="utf-8")
     scales, genres = catalogue(current)
     verify_theory(scales, genres)
     if reference:
-        verify_reference(current, reference.read_text(encoding="utf-8"), scales, genres)
+        verify_reference(current, read_reference(reference), scales, genres)
     print(f"Scale Guide: verified {len(scales)} entries across {len(genres)} genre filters.")
 
 

@@ -682,4 +682,6 @@ Choose an ascending, descending, or round-trip audition. For classical melodic m
 
 Use **Same notes, different tonic** to move between modes of the same parent collection. For example, switching from C major to D Dorian keeps C–D–E–F–G–A–B and moves the tonic to D. The similarity panel compares scales on a shared tonic. [Diatonic modes](https://viva.pressbooks.pub/openmusictheory/chapter/diatonic-modes/)
 
+Open **Chords from the scale** to see the triads or seventh chords built from supported Western seven-note scales. Each card shows the scale degree, the chord symbol where one is available, and the notes. **Listen** plays the notes together through the assigned instrument. The keyboard and fretboards preserve the scale's note spelling and written octave, including C♭ and B♯. [Building seventh chords](https://musictheory.pugetsound.edu/mt21c/SeventhChordsIntroduction.html)
+
 The Marwa raga and its parent thaat have separate entries. The raga omits Pa, while the thaat includes it. The diagrams give equal-tempered pitch references. [The Rāgs of North Indian Music](https://eprints.soas.ac.uk/29748/1/10752720.pdf#page=78)

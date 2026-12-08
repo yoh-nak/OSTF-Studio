@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Scale Guide source audit and chord study
+
+Continued from 13b5f87 on codex/visual-mic-prototype. The catalogue test accepts the original Scale Cheat Sheet v1.0 .amxd directly and reads its embedded HTML without running the legacy device or its script. The recovered HTML SHA-256 is f159f9dec2e7c7638f11c8b5cd042131e5aef451a28708e1ff2521477bdeba80. The audit compares the 112 original entries, controls, browser functions, genre filters and persisted settings with the current 114-entry guide.
+
+Chord study derives triads and seventh chords over supported Western seven-note families, using the currently displayed form of classical melodic minor. It displays chord tones and offers simultaneous playback through the existing bounded track audition. The same scale spelling now supplies the pitch and octave labels on the keyboard, guitar, bass and selection readout. Tuning selectors retain a canonical pitch name.
+
+Reviewed the official SDK 0.12.0 release (3c4a1cd), its tool scope and development guide. Chord study derives learning examples from the local catalogue and sends transient audition events through Studio's existing host path. No score operation or newer SDK format contract applies to this change.
+
+The Windows x64 Release preview is build-tools/scale-guide-harmony-preview/OSTF Studio.exe. The original AMXD audit passed. Hidden Chromium verified the inherited filters, display modes, tuning, ranges, zoom and similarity controls, along with the new enharmonic labels and simultaneous chord events. The staged native-tools test rendered a three-note chord through FM Synth on the test DAW output and verified score, history and cursor isolation. The Generator and both browser-discovery smokes also passed. macOS and physical audio output were outside the local verification.
+
+Twelve of thirteen selected CTests passed on the first run. The SDK provider UI test timed out, then passed in 34.63 seconds in the targeted rerun alongside the catalogue test. All four staged app smokes passed again on the final build.
+
 ## Scale Guide port audit and theory review
 
 Continued from 17832ce on codex/visual-mic-prototype. Compare the decoded AMXD using `python tests/scale_guide_catalogue.py --reference ../scale-reference-decoded.html`. The test checks all 112 original IDs, genre filters, control IDs and settings, plus the theory of the current 114-item catalogue. Only the Max bridge functions were replaced. It checks degree/pitch agreement for every entry and verifies named modes against rotations of their parent pitch set.
