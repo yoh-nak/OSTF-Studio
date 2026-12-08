@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Chord Voicing Guide
+
+Continued from 415d631 on codex/visual-mic-prototype. The source is Chord_Voicing_Cheat_Sheet_v1.0 (1).amxd. The Max presentation objects display results from its V8 renderer. The renderer SHA-256 is 01109586371f7270c08f9af9b30a7b940605bf8af52e586c9244ce7ea216b6e9. The port keeps the original 79 chord formulas, 58 instrument profiles, 38 genres, category mappings, 24 variation recipes and performance controls. The Studio page renders one consistent candidate through its keyboard, hand or player cards and concert and written pitch labels.
+
+Added single-key, part, full chord, arpeggio and pinned A/B audition through the current track instrument. Each slot carries its own study and comparison settings. The engine uses the full acoustic piano range and applies bowed double stops and rolled figures per performer. It limits a compact solo guitar grip to four sounding courses. A rolled figure schedules notes in sequence within each performer’s part. Simultaneous unisons remain visible per part and share a single event on the track instrument.
+
+Reviewed SDK 0.12.0 (3c4a1cd), the current SCOPE.json and the official developer guide. SDK proposal and validation contracts apply to score operations. The guide uses the shared local learning host for transient MIDI and has no score operation. Read-only study, generation and playback require neither a format migration nor an additional SDK pin.
+
+Run `python tests/chord_voicing_guide_catalogue.py --reference` with the original AMXD to compare the data and menu mappings. Run `node tests/chord_voicing_guide.cjs` for the dynamics of generation and audition. The latter validates 1,591 piano candidates, all 58 instrument profiles, bowed performer allocation, compact guitar grips, harmonic spelling and concert-pitch audition timing.
+
+Windows x64 Release preview is build-tools/chord-voicing-guide-preview/OSTF Studio.exe. Built OSTFStudioGeneratorPreview in the existing sdk-native tree and checked the staged executable hash. The direct AMXD audit, headless browser fixture, four staged app smokes and eight selected CTests passed. The browser fixture verifies Japanese layout, the 88-key range, study selections, individual and comparison auditions, and saved comparison state. The native smoke discovers and opens the tool, renders the start of a six-note A/B request through FM Synth on the test DAW output, and checks score, undo history and cursor isolation after closing. macOS and physical audio output remain unverified.
+
 ## CAGED fingering and adjacent voicing comparison
 
 Continued from d4da1b6 on codex/visual-mic-prototype. Re-ran `python tests/caged_guide_catalogue.py --reference` against CAGED_Guitar_Chord_Scale_Cheat_Sheet_v1.0 (2).amxd and verified the 75 chord definitions, 77 scales, 16 grips and retained controls. Barre preferences now apply to reference grips and searched or published candidates. Compact forms retain the chord formula. A single-position scale overlay stays within the selected octave region. The form path compares the two grips by exact MIDI pitch and by identical string and fret placement. Its A/B button auditions the grips one beat apart through the current track instrument.

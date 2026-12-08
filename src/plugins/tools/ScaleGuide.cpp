@@ -12,12 +12,17 @@ struct GuidePage {
     const char* componentId;
     const char* html;
     int byteCount;
+    const char* engine = nullptr;
+    int engineBytes = 0;
 };
 
 const GuidePage scalePage{"Scale Guide", "scale-guide-browser",
     ScaleGuideData::ScaleGuide_html, ScaleGuideData::ScaleGuide_htmlSize};
 const GuidePage cagedPage{"CAGED Guitar Chord Scale Guide", "caged-guide-browser",
     ScaleGuideData::CagedGuide_html, ScaleGuideData::CagedGuide_htmlSize};
+const GuidePage chordVoicingPage{"Chord Voicing Guide", "chord-voicing-guide-browser",
+    ScaleGuideData::ChordVoicingGuide_html, ScaleGuideData::ChordVoicingGuide_htmlSize,
+    ScaleGuideData::VoicingEngine_js, ScaleGuideData::VoicingEngine_jsSize};
 
 class LearningGuideProcessor final : public SelectionToolProcessor<learningGuideNotes> {
 public:
@@ -63,6 +68,9 @@ public:
                          + ";--mint:" + colour(accent) + ";--line:" + colour(panel.brighter(.2f)) + "}</style>";
         auto html = String::fromUTF8(proc.page.html, proc.page.byteCount)
             .replace("<!--STUDIO_THEME-->", theme);
+        if (proc.page.engine != nullptr)
+            html = html.replace("<!--VOICING_ENGINE-->",
+                "<script>" + String::fromUTF8(proc.page.engine, proc.page.engineBytes) + "</script>");
         const auto saved = proc.settings.read();
         const auto language = ostfstudio::resolvedLanguage(
             PropertiesFile(ostfstudio::viewSettingsOptions()).getValue("language", "system"),
@@ -154,4 +162,8 @@ std::unique_ptr<ostfstudio::tools::NativeTool> ostfstudio::tools::makeScaleGuide
 
 std::unique_ptr<ostfstudio::tools::NativeTool> ostfstudio::tools::makeCagedGuide() {
     return std::make_unique<LearningGuideProcessor>(cagedPage);
+}
+
+std::unique_ptr<ostfstudio::tools::NativeTool> ostfstudio::tools::makeChordVoicingGuide() {
+    return std::make_unique<LearningGuideProcessor>(chordVoicingPage);
 }

@@ -688,6 +688,8 @@ The Marwa raga and its parent thaat have separate entries. The raga omits Pa, wh
 
 ## CAGED Guitar Chord Scale Guide
 
+To compare keyboard, orchestral and ensemble voicings, open [Chord Voicing Guide](#chord-voicing-guide).
+
 On a pitched MIDI track, add **CAGED Guitar Chord Scale Guide** from **Plug-ins → OSTF Tools** or the track wrench. Choose one of the C, A, G, E and D forms. The whole neck shows the low and high positions, and the two fingering diagrams show frets, open and muted strings, and barre placement. Switch between chord, chord-tone and scale layers. Filter by key, chord, compatible scale or voicing source. You can also specify a slash bass, add tensions or lock a form for the chord drill.
 
 Open **Connect forms along the neck** to follow the reference root anchors in fret order. For C major the path begins C–A–G–E–D. A different root can start on another shape and continues in the same order. Each button selects its form and position. [Fender Play CAGED lesson](https://www.youtube.com/watch?v=BblaQ-GjVlQ)
@@ -697,3 +699,9 @@ Compare the current form with its neighbor in the same panel. Teal rings mark sh
 When the scale source is **Chord Root**, **Auto** checks the pitches of the selected chord and any slash bass. If the overlay leaves pitches out, the guide lists them. The degree labels on scale-only notes are relative to that scale’s tonic. The chord list uses ø7 for half-diminished sevenths.
 
 Assign a local track instrument and choose **Play chord**, **Arpeggio** or **Play scale**. Play each position from its own diagram or click a fret marker to hear a single note. The BPM control sets the arpeggio and scale pace. The diagrams describe standard guitar tuning and the preview uses the track's instrument. Scale, voicing and display preferences save with the tool slot in an OSTFP project.
+
+## Chord Voicing Guide
+
+Add **Chord Voicing Guide** to a pitched MIDI track from **Plug-ins → OSTF Tools** or the track wrench. Set the root, chord quality, study instrument and genre. Choose a performer count, role, independent voice count or technique to narrow the candidates. The selected study instrument determines the reference range and part assignments. The track instrument supplies the audition sound.
+
+Step through the voicings with the arrows or the candidate list. Colored keys identify the notes in each part. Part cards show written pitch where it differs from the sounding pitch. The summary lists tones omitted from the voicing. Use the playback buttons to audition the whole voicing, an arpeggio, an individual part or a single key. To compare two candidates, choose **Save as A**, select another voicing and click **Listen A/B**. Preview tempo and the saved comparison belong to the tool slot. Audition leaves score notes, chord lanes and the project transport untouched.
