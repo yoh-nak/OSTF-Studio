@@ -19,7 +19,7 @@ $GmBundle = (Get-Item -LiteralPath $GmBundle -ErrorAction Stop).FullName
 $EffectsDir = (Get-Item -LiteralPath $EffectsDir -ErrorAction Stop).FullName
 $GmLicense = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '../../third_party/tinysoundfont/LICENSE.txt')).FullName
 $Licenses = (Get-Item -LiteralPath (Join-Path (Split-Path -Parent $AppExe) 'Licenses') -ErrorAction Stop).FullName
-$GeneratorModule = (Get-Item -LiteralPath (Join-Path (Split-Path -Parent $AppExe) 'Tools/org.ostf.new-project-generator/3.1.0/New Project Generator.dll') -ErrorAction Stop).FullName
+$GeneratorModule = (Get-Item -LiteralPath (Join-Path (Split-Path -Parent $AppExe) 'Tools/org.ostf.new-project-generator/3.2.0/New Project Generator.dll') -ErrorAction Stop).FullName
 if (!(Test-Path -LiteralPath (Join-Path $GmBundle 'Contents/x86_64-win/OSTF GM Sound Module.vst3') -PathType Leaf)) {
     throw "Missing Windows x64 GM Sound Module binary in $GmBundle"
 }

@@ -29,7 +29,7 @@ inline Theme themeForKey(const juce::String& key) {
 
 inline const juce::Colour controlText{0xffedf3f8};
 
-class LookAndFeel final : public juce::LookAndFeel_V4 {
+class LookAndFeel : public juce::LookAndFeel_V4 {
 public:
     enum { panelColourId = 0x2f74100, accentColourId };
     explicit LookAndFeel(const Finish& finish = finishes[0]) { setFinish(finish); }

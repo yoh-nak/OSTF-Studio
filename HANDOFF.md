@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Generator legibility, audition cursor and clip memo controls
+
+Continued from 0005d96 on codex/visual-mic-prototype. The Generator has larger controls and labels, a compact two-column track roster and a horizontal fit/200–400% preview setting. Both audition views use the output sample position mapped through the score tempo map and audition speed. The arrangement toolbar and View menu share a saved switch for MIDI and audio clip memo buttons. Hidden icons release their hit areas and retain the memo data.
+
+The catalogue has 28 genres and 196 forms. The eight new genres have genre-specific section plans, presets, harmony and translated prompt examples. The tool package directory is 3.2.0. Both guide stages now use the current score's genre; opening a different template clears the previous search. Common imported genre aliases use the same mapping for the guide and offline harmony.
+
+Reviewed SDK 0.12.0 and official develop 183fd25bd80b25c7b1e6a908f9d7118a947e003d. The documented Core 6.0 harmony proposal operation targets four empty bars. The current work uses Studio's editable Core 5.2 score validator and real-time tempo map. The SDK also documents read-only elapsed time and sample-frame selection on Core 5.4 and 6.0. Its excerpt workflow uses an offline asset and source interval. Studio derives the preview cursor from samples rendered by its current output and maps that position back to the editable score at the selected audition BPM. The memo visibility switch is a Studio view preference.
+
+Windows x64 Release built in sdk-native with OSTFStudioGeneratorPreview. Stage the Windows folder build-tools/generator-playhead-preview as a unit with the 3.2.0 tool and stock devices. The staged Generator, stock browser and bundled-tools browser smokes passed. Nine selected CTests passed, including the OSTFP and theory-guide checks. The Generator smoke covers all 196 forms, genre matching, width selection, powered-device audition through the test output and tick mapping before and after a tempo change. The rendered screens were checked and the 66-guide audit passed. The separate track-view test reproduced the prior check 239 at the 680×550 chord-review layout. Live AI, physical audio, macOS and installer execution were outside this verification.
+
 ## Global timeline visibility and Generator onboarding
 
 Continued from c8b0568 on codex/visual-mic-prototype. The Global Timeline menu jumps to the first enabled global row and scrolls an enabled row into view when needed. The arrangement keeps an editable key lane for unkeyed scores. The Generator searches all 140 forms across 20 genres, retains validated chord drafts and gives some sectional cadences a change within the last bar. Each prompt guide can search across styles and moods. Producer 1.0's blueprint preview and example search and Composer 3.0's retained candidate selector were checked in the supplied Max for Live files. The optional tool still supports templates, chord-only work, song drafts and previewing through the built-in GM bank.

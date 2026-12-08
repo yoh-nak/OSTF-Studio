@@ -4,7 +4,7 @@
 
 class ViewButton final : public juce::Button {
 public:
-    enum class Icon { arrangement, piano, mixer, plugins, outputs, lanes, leadSheet, score, information, melody, chorus, pitched, drums, audio, bus, send, zoomIn, zoomOut, theory, songMusic, headphones, samples, scissors, join, chordFit, scaleFit, undo, redo, history, printLead, printScore, liveSession, freeze, thaw };
+    enum class Icon { arrangement, piano, mixer, plugins, outputs, lanes, leadSheet, score, information, melody, chorus, pitched, drums, audio, bus, send, zoomIn, zoomOut, theory, songMusic, headphones, samples, scissors, join, chordFit, scaleFit, undo, redo, history, printLead, printScore, liveSession, freeze, thaw, clipMemo };
     explicit ViewButton(Icon icon) : Button({}), icon_(icon) {}
 
     void paintButton(juce::Graphics& g, bool hover, bool down) override {
@@ -84,6 +84,10 @@ public:
             case Icon::chordFit:
                 for (int i : {3,8,13}) { g.fillEllipse(x+4,y+i,5,3); }
                 line(9,2,9,14); line(12,12,14,15); line(14,15,19,6); break;
+            case Icon::clipMemo:
+                g.drawRoundedRectangle(x+4,y+1,12,16,2,1.5f);
+                for (int i : {5,9,13}) line(7,i,13,i);
+                break;
             case Icon::scaleFit:
                 for (int i=0;i<4;++i) g.fillRect(x+1+i*3,y+13-i*3,3.f,3.f);
                 line(12,12,14,15); line(14,15,19,6); break;

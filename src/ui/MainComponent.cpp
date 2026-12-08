@@ -161,7 +161,7 @@ void selectSdkPython(std::unique_ptr<juce::FileChooser>& chooser, std::function<
 constexpr int firstThemeId = 89;
 constexpr int themeCount = static_cast<int>(std::size(ostfstudio::console::finishes));
 constexpr int timelineMenuBase = 100, revealGlobalTimeline = 109;
-constexpr int showTheory = 80, showChordFit = 81, showScaleFit = 82, scaleReferenceBase = 1000;
+constexpr int showTheory = 80, showChordFit = 81, showScaleFit = 82, showClipMemos = 84, scaleReferenceBase = 1000;
 constexpr int musicSettings = 83, musicTransform = 85, musicAudition = 86, undoScore = 87, redoScore = 88;
 constexpr int demoMenuBase = 300;
 constexpr struct { const char* title; const char* resource; bool showOpeningTakes = false; } gallery[] {
@@ -509,6 +509,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         theoryVisible_ = config->getBoolValue("theoryGuide", false);
         chordFitVisible_ = config->getBoolValue("showChordFit", true);
         scaleFitVisible_ = config->getBoolValue("showScaleFit", true);
+        clipMemoVisible_ = config->getBoolValue("showClipMemos", true);
     }
     transport_.enableChannelSpectra();
     auto* prefs = viewPreferences_.getUserSettings();
@@ -734,6 +735,9 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     addView(songInfoButton_, "Song information", showSongInformation);
     addView(chordFitButton_, "Chord fit", showChordFit);
     addView(scaleFitButton_, "Scale fit", showScaleFit);
+    addView(clipMemoButton_, "Clip memo buttons", showClipMemos);
+    clipMemoButton_.setComponentID("clip-memo-visibility");
+    clipMemoButton_.setToggleable(true);
     chordFitButton_.setToggleable(true); scaleFitButton_.setToggleable(true);
     addView(theoryButton_, "Show Theory Guide", showTheory);
     theoryButton_.setComponentID("theory-guide");
@@ -1634,6 +1638,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             menu.addSubMenu(TRANS("Theory Guide"), theoryMenu(), lanesButton_.isEnabled());
             menu.addItem(showChordFit, TRANS("Chord fit"), project_ != nullptr, chordFitVisible_);
             menu.addItem(showScaleFit, TRANS("Scale fit"), project_ != nullptr, scaleFitVisible_);
+            menu.addItem(showClipMemos, TRANS("Clip memo buttons"), project_ != nullptr, clipMemoVisible_);
             menu.addSeparator();
             menu.addItem(openLiveSession,TRANS("Live session"),project_!=nullptr,workspaceMode_==WorkspaceMode::live);
             menu.addItem(showLeadSheet, TRANS("Lead sheet"), project_ != nullptr, leadButton_.getToggleState());
@@ -1806,6 +1811,14 @@ void MainComponent::menuItemSelected(int item, int) {
         editSongMusic(item == musicTransform ? ostfstudio::SongMusicEdit::transform : ostfstudio::SongMusicEdit::audition); return;
     }
     if (item == undoScore || item == redoScore) { undoPianoEdit(item == redoScore); return; }
+    if (item == showClipMemos) {
+        clipMemoVisible_ = !clipMemoVisible_;
+        clipMemoButton_.setToggleState(clipMemoVisible_, juce::dontSendNotification);
+        if (auto* config = viewPreferences_.getUserSettings()) config->setValue("showClipMemos", clipMemoVisible_);
+        viewPreferences_.saveIfNeeded();
+        repaint();
+        return;
+    }
     if (item == showTheory || item == showChordFit || item == showScaleFit || item >= scaleReferenceBase) {
         if (!project_) return;
         if (item == showTheory) {
@@ -8193,7 +8206,8 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
     if (!rowOverlay_.isVisible() || !rowOverlay_.getBounds().contains(event.getPosition())) return;
     if (!event.mods.isPopupMenu() && event.mods.isLeftButtonDown()) {
         const auto memo = std::find_if(objectMemoHits_.rbegin(), objectMemoHits_.rend(), [&](const auto& hit) {
-            return hit.bounds.contains(event.getPosition());
+            return (clipMemoVisible_ || (hit.key[0] != "clip" && hit.key[0] != "audio"))
+                && hit.bounds.contains(event.getPosition());
         });
         if (memo != objectMemoHits_.rend()) {
             openObjectMemo(memo->key, memo->title);
@@ -9601,6 +9615,8 @@ void MainComponent::refreshEditor() {
     scaleFitButton_.setEnabled((arranging || matrix) && project_ != nullptr);
     chordFitButton_.setToggleState(chordFitVisible_, juce::dontSendNotification);
     scaleFitButton_.setToggleState(scaleFitVisible_, juce::dontSendNotification);
+    clipMemoButton_.setEnabled(arranging && project_ != nullptr);
+    clipMemoButton_.setToggleState(clipMemoVisible_, juce::dontSendNotification);
     theoryButton_.setEnabled(arranging && project_ != nullptr);
     theoryButton_.setToggleState(theoryVisible_ && arranging, juce::dontSendNotification);
     lanesButton_.setEnabled(arranging);
@@ -9724,7 +9740,7 @@ void MainComponent::resized() {
     };
     for (auto* button : {&arrangementButton_, &liveButton_, &leadButton_, &scoreButton_, &pianoButton_, &mixerButton_, &printLeadButton_, &printScoreButton_}) place(*button);
     divider();
-    for (auto* button : {&pluginBrowserButton_, &sampleBrowserButton_, &outputButton_, &lanesButton_, &theoryButton_, &chordFitButton_, &scaleFitButton_}) place(*button);
+    for (auto* button : {&pluginBrowserButton_, &sampleBrowserButton_, &outputButton_, &lanesButton_, &theoryButton_, &chordFitButton_, &scaleFitButton_, &clipMemoButton_}) place(*button);
     divider();
     place(songInfoButton_); place(musicButton_);
     divider();
@@ -10378,7 +10394,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             }
             const auto* id = region.clipId ? region.clipId : region.fitId;
             juce::Rectangle<int> memo;
-            if (track) caption = drawClipFits(*track, id, displaySpan, row, bounds, caption, &memo);
+            if (track) caption = drawClipFits(*track, id, displaySpan, row, bounds, caption, clipMemoVisible_ ? &memo : nullptr);
             if (project_ && bounds.getWidth() >= 32) {
                 const char* kind = track && region.clipId ? "clip"
                     : lane.kind == TimelineLane::section ? "section"
@@ -10674,10 +10690,10 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     g.fillRoundedRectangle(clip.toFloat(), 3);
                     auto body = clip.reduced(0, 2);
                     auto labelArea = missing ? body : body.removeFromTop(std::min(14, body.getHeight() / 3));
-                    auto memo = memoPlacement(clip);
+                    auto memo = clipMemoVisible_ ? memoPlacement(clip) : juce::Rectangle<int>{};
                     if (!missing) {
                         if (i<clipFits_.size() && clipFits_[i].contains(audio->regionId))
-                            labelArea=drawClipFits(i,audio->regionId.toRawUTF8(),{start,endBar},area.withY(y).withHeight(rowHeight),clip,labelArea,&memo);
+                            labelArea=drawClipFits(i,audio->regionId.toRawUTF8(),{start,endBar},area.withY(y).withHeight(rowHeight),clip,labelArea,clipMemoVisible_ ? &memo : nullptr);
                         std::optional<ostfstudio::ClipTiming> preview;
                         if (adjusting && !audio->timing.loop && !resizingAudioStart_ && audio->durationTicks > 0
                                 && previewAudioLength_ > audio->durationTicks) {

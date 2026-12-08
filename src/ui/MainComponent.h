@@ -444,7 +444,7 @@ private:
                                        ostfstudio::TimelineLane lane = ostfstudio::TimelineLane::none) const;
     bool pitchedSelection() const;
     void drawTheoryRows(juce::Graphics&, juce::Rectangle<int>, int labelWidth) const;
-    bool theoryVisible_ = false, chordFitVisible_ = true, scaleFitVisible_ = true;
+    bool theoryVisible_ = false, chordFitVisible_ = true, scaleFitVisible_ = true, clipMemoVisible_ = true;
     int scaleReference_ = -1;
     std::unique_ptr<ostfstudio::TheoryGuide> theory_;
     std::vector<std::vector<ostfstudio::TheoryGuide::TrackCell>> theoryTracks_;
@@ -546,7 +546,7 @@ private:
     ViewButton freezeAllButton_{ViewButton::Icon::freeze}, unfreezeAllButton_{ViewButton::Icon::thaw};
     int interfaceScale_ = 100;
     std::vector<juce::Rectangle<int>> toolbarDividers_;
-    ViewButton chordFitButton_{ViewButton::Icon::chordFit}, scaleFitButton_{ViewButton::Icon::scaleFit};
+    ViewButton chordFitButton_{ViewButton::Icon::chordFit}, scaleFitButton_{ViewButton::Icon::scaleFit}, clipMemoButton_{ViewButton::Icon::clipMemo};
     ViewButton theoryButton_ {ViewButton::Icon::theory}, musicButton_ {ViewButton::Icon::songMusic};
     juce::TooltipWindow tooltips_ {nullptr, 350};
     bool trackEditorOpen_ = true, mixerSelected_ = false;

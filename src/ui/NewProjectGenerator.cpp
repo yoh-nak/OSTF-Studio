@@ -150,7 +150,9 @@ Array<var> sketchNotes(const var& track, const var& chords, const var& section,
     const bool quiet = role == "intro" || role == "outro" || role == "breakdown";
     const bool compound = meterUnit == 8 && barSteps % 6 == 0;
     const int pulse = compound ? 6 : 4;
-    const bool halfTime = genre == "Hip-hop" || genre == "Ambient" || genre == "Lo-fi";
+    const bool trap = genre == "Trap";
+    const bool halfTime = trap || genre == "Hip-hop" || genre == "Ambient" || genre == "Lo-fi";
+    const bool fourOnTheFloor = genre == "Disco" || genre == "Techno" || genre == "Trance" || genre == "House";
     const int variation = options.take % 7;
     const int strength = (strong ? 88 : quiet ? 60 : 73) + (options.focus == 3 ? 6 : 0);
     const auto add = [&](int at,int length,int pitch,int velocity) {
@@ -169,11 +171,14 @@ Array<var> sketchNotes(const var& track, const var& chords, const var& section,
                     if ((beatIndex + variation) % 2 != 0 || strong)
                         add(tick + beat/2,stepTicks,70 + variation%2,strength-16);
                 } else {
-                    if (downbeat || (beatIndex + variation) % 4 == 2 || (options.focus == 3 && strong))
+                    if (fourOnTheFloor || downbeat || (beatIndex + variation) % 4 == 2 || (options.focus == 3 && strong))
                         add(tick,stepTicks,36,strength+5);
                     if (halfTime ? beatIndex == 2 : beatIndex % 2 != 0) add(tick,stepTicks,38,strength);
                     add(tick,stepTicks,42,strength-18);
-                    if (options.density == 3 || (strong && options.density > 1))
+                    if (trap && strong && beatIndex % 2 != 0) {
+                        add(tick + beat/3,stepTicks/2,42,strength-24);
+                        add(tick + 2*beat/3,stepTicks/2,42,strength-18);
+                    } else if (options.density == 3 || (strong && options.density > 1))
                         add(tick + beat/2,stepTicks,patternBar % 4 == 3 ? 46 : 42,strength-22);
                 }
             }
@@ -530,8 +535,33 @@ constexpr std::array harmonyProfiles{
     HarmonyProfile{ChordColour::sevenths,  {{{0,3,4,0},{1,4,0,5},{0,5,3,4}}}}, // Latin
     HarmonyProfile{ChordColour::suspended, {{{0,6,5,6},{0,5,2,6},{0,3,6,5}}}}, // Drum & Bass
     HarmonyProfile{ChordColour::sevenths,  {{{0,2,1,4},{0,5,3,4},{2,5,1,4}}}}, // Lo-fi
+    HarmonyProfile{ChordColour::sevenths, {{{0,5,1,4},{3,4,2,5},{2,5,1,4}}}},
+    HarmonyProfile{ChordColour::sevenths, {{{5,3,0,4},{0,2,5,3},{3,1,5,4}}}},
+    HarmonyProfile{ChordColour::sevenths, {{{0,2,5,1},{3,2,5,1},{2,5,1,4}}}},
+    HarmonyProfile{ChordColour::sevenths, {{{0,3,0,4},{1,4,0,5},{3,3,1,4}}}},
+    HarmonyProfile{ChordColour::sevenths, {{{0,5,1,4},{5,1,3,4},{3,4,2,5}}}},
+    HarmonyProfile{ChordColour::suspended, {{{0,0,3,0},{0,0,6,0},{0,5,0,6}}}},
+    HarmonyProfile{ChordColour::suspended, {{{0,5,3,6},{5,6,0,3},{0,3,2,6}}}},
+    HarmonyProfile{ChordColour::triads, {{{0,0,5,6},{0,2,5,0},{0,3,5,6}}}}
 };
 static_assert(harmonyProfiles.size() == genres.size());
+
+std::optional<size_t> genreIndex(String name) {
+    name = name.trim();
+    if (name.equalsIgnoreCase("R&B") || name.equalsIgnoreCase("RnB") || name.equalsIgnoreCase("Soul"))
+        name = "R&B / Soul";
+    if (name.equalsIgnoreCase("Hip Hop")) name = "Hip-hop";
+    if (name.equalsIgnoreCase("Drum and Bass") || name.equalsIgnoreCase("DnB")) name = "Drum & Bass";
+    if (name.equalsIgnoreCase("Lofi")) name = "Lo-fi";
+    for (size_t i = 0; i < genres.size(); ++i)
+        if (name.equalsIgnoreCase(genres[i].name) || name.equalsIgnoreCase(TRANS(genres[i].name))) return i;
+    return {};
+}
+
+String genreDisplay(const String& name) {
+    const auto index = genreIndex(name);
+    return index ? TRANS(genres[*index].name) : name;
+}
 
 Array<var> localPattern(const var& score, const var& section, int variation) {
     const auto song = score["song"];
@@ -542,8 +572,7 @@ Array<var> localPattern(const var& score, const var& section, int variation) {
     const bool minor = song["key"]["mode"] == "minor";
     const auto genreList = song["genres"];
     const auto genre = genreList.size() ? genreList[0]["name"].toString() : String{};
-    const auto found = std::find_if(genres.begin(),genres.end(),[&](const auto& g){return genre == g.name;});
-    const auto& profile = harmonyProfiles[size_t(found - genres.begin()) % harmonyProfiles.size()];
+    const auto& profile = harmonyProfiles[genreIndex(genre).value_or(0)];
     const auto moodList = song["moods"];
     const auto mood = moodList.size() ? moodList[0]["name"].toString() : String{};
     const bool soft = mood == "Calm" || mood == "Reflective";
@@ -566,7 +595,9 @@ Array<var> localPattern(const var& score, const var& section, int variation) {
     const std::array blues{0,candidate == 1 ? 3 : 0,0,0,3,3,0,0,4,3,0,candidate == 2 ? 0 : 4};
     const int bars = int(section["bars"]);
     // EDM and funk can deliberately loop. Other genres let each section breathe and change its ending.
-    const bool grooveLoop = genre == "House" || genre == "Electronic" || genre == "Funk" || genre == "Reggae" || genre == "Drum & Bass" || genre == "Latin";
+    const bool grooveLoop = genre == "House" || genre == "Electronic" || genre == "Funk" || genre == "Reggae"
+        || genre == "Drum & Bass" || genre == "Latin" || genre == "Disco" || genre == "Techno"
+        || genre == "Trance" || genre == "Trap";
     const bool holdOpening = !grooveLoop && !transition && !lift && bars >= 3;
     const int length = bars;
     const bool flats = step == "F" || int(tonic["alter"]) < 0;
@@ -708,6 +739,15 @@ struct CompositionProposal {
 
 class SongPreview final : public Component {
 public:
+    int minimumHeight() const { return 53 + tracks.size() * 28; }
+    int playheadX() const { return roundToInt(tickX(playhead.value_or(0.))); }
+    void setPlayhead(std::optional<double> tick) {
+        const int old = playheadX();
+        playhead = tick;
+        const int next = playheadX();
+        repaint(old-4,0,9,getHeight());
+        repaint(next-4,0,9,getHeight());
+    }
     void load(const MemoryBlock& bytes) {
         const auto score = JSON::parse(bytes.toString());
         const auto timeline = score["timeline"];
@@ -727,14 +767,12 @@ public:
         auto content = getLocalBounds().reduced(1);
         g.setColour(Colour(0xff17232b));
         g.fillRoundedRectangle(content.toFloat(),6.f);
-        const int gutter = jlimit(82,138,content.getWidth()/5);
-        const auto x = [&](int tick) {
-            return float(gutter) + float(jlimit(0,total,tick))*float(getWidth()-gutter-5)/float(total);
-        };
+        const int gutter = gutterWidth();
+        const auto x = [&](int tick) { return tickX(double(tick)); };
         auto ruler = content.removeFromTop(30);
-        g.setFont(FontOptions(12.f,Font::bold));
+        g.setFont(FontOptions(16.f,Font::bold));
         g.setColour(Colour(0xffbde5e0));
-        g.drawText(TRANS("Song overview"),ruler.removeFromLeft(gutter).reduced(6,0),Justification::centredLeft,true);
+        g.drawText(TRANS("Overview"),ruler.removeFromLeft(gutter).reduced(6,0),Justification::centredLeft,true);
         const auto* form = sections.getArray();
         if (form) for (const auto& section : *form) {
             const auto start = int(section["start"]);
@@ -748,7 +786,7 @@ public:
         }
         auto harmony = content.removeFromTop(21);
         g.setColour(Colour(0xffabc5ca));
-        g.drawText(TRANS("Chord progression"),harmony.removeFromLeft(gutter).reduced(6,0),Justification::centredLeft,true);
+        g.drawText(TRANS("Chords"),harmony.removeFromLeft(gutter).reduced(6,0),Justification::centredLeft,true);
         if (const auto* events = chords.getArray()) for (const auto& chord : *events) {
             const int start = int(chord["start"]);
             const float left = x(start), width = x(start+int(chord["duration"]))-left;
@@ -792,8 +830,19 @@ public:
                     }
             }
         }
+        if (playhead) {
+            const float xPosition = tickX(*playhead);
+            g.setColour(Colour(0xffffcb76));
+            g.fillRect(xPosition - 1.f,1.f,2.f,float(getHeight()-2));
+            g.fillRect(xPosition - 4.f,1.f,8.f,5.f);
+        }
     }
 private:
+    int gutterWidth() const { return jlimit(140,175,getWidth()/5); }
+    float tickX(double tick) const {
+        return float(gutterWidth() + jlimit(0.,double(total),tick) * double(getWidth()-gutterWidth()-5) / total);
+    }
+    std::optional<double> playhead;
     int notePitch(const var& note) const {
         if (note["pitch"].isInt()) return int(note["pitch"]);
         const auto found = slotPitches.find(note["soundSlotId"].toString());
@@ -807,6 +856,20 @@ private:
 class ProgressionMap final : public Component {
 public:
     std::function<void(int)> selectSection;
+    void setPlayhead(std::optional<double> bar) {
+        playhead = bar;
+        repaint();
+    }
+    Rectangle<int> playheadCell() const {
+        if (!playhead) return {};
+        int y = 0;
+        for (const auto& row : rows) {
+            const int bar = int(std::floor(*playhead)) - int(row["first"]);
+            if (isPositiveAndBelow(bar,int(row["bars"]))) return cellAt(y,bar);
+            y += rowHeight(row);
+        }
+        return {};
+    }
 
     void bind(Array<var> next, int selected, int width) {
         rows = std::move(next);
@@ -815,7 +878,7 @@ public:
     }
 
     void resizeToWidth(int width) {
-        columns = jmax(3,(width - 22) / 83);
+        columns = jmax(3,(width - 22) / 95);
         int height = 0;
         for (const auto& row : rows) height += rowHeight(row);
         setSize(jmax(1,width),height);
@@ -833,26 +896,31 @@ public:
             g.setColour(selected ? Colour(0xff294953) : Colour(0xff243238));
             g.fillRoundedRectangle(area.toFloat(),6.f);
             g.setColour(selected ? Colour(0xffa7e5de) : Colour(0xffd4e0e3));
-            g.setFont(FontOptions(14.f,Font::bold));
+            g.setFont(FontOptions(16.f,Font::bold));
             const int start = int(row["first"]);
             const int bars = int(row["bars"]);
             g.drawFittedText(row["name"].toString() + "  /  " + String(start) + " - " + String(start + bars - 1),
                              area.reduced(10,0).removeFromTop(26),Justification::centredLeft,1);
             const auto chords = row["barCells"];
-            const int width = (getWidth() - 16) / columns;
             for (int bar = 0; bar < bars; ++bar) {
-                const auto tile = Rectangle<int>(8 + bar % columns * width, area.getY() + 28 + bar / columns * 34,
-                                                  width - 4, 30);
+                const auto tile = cellAt(area.getY(),bar);
                 g.setColour(Colour(0xff152327));
                 g.fillRoundedRectangle(tile.toFloat(),3.f);
-                g.setFont(FontOptions(10.f));
+                g.setFont(FontOptions(12.f));
                 g.setColour(Colour(0xffa1b5bd));
                 g.drawText(String(start + bar),tile.reduced(5,0).removeFromTop(12),Justification::centredLeft);
-                g.setFont(FontOptions(14.f,Font::bold));
+                g.setFont(FontOptions(16.f,Font::bold));
                 g.setColour(Colour(0xffdef1f1));
                 g.drawFittedText(chords.size() > 0 ? chords[bar % chords.size()].toString() : String("-"),
                                  tile.reduced(5,0).removeFromBottom(19),Justification::centredLeft,1);
             }
+        }
+        const auto cursor = playheadCell();
+        if (!cursor.isEmpty()) {
+            const auto x = float(cursor.getX() + (*playhead - std::floor(*playhead)) * cursor.getWidth());
+            g.setColour(Colour(0xffffcb76));
+            g.drawRoundedRectangle(cursor.toFloat(),3.f,1.5f);
+            g.fillRect(x-1.f,float(cursor.getY()),2.f,float(cursor.getHeight()));
         }
     }
 
@@ -868,6 +936,11 @@ public:
 
 private:
     int rowHeight(const var& row) const { return 38 + 34 * ((int(row["bars"]) + columns - 1) / columns); }
+    Rectangle<int> cellAt(int y,int bar) const {
+        const int width = (getWidth() - 16) / columns;
+        return {8 + bar % columns * width,y + 28 + bar / columns * 34,width - 4,30};
+    }
+    std::optional<double> playhead;
     int columns = 3, active = -1;
     Array<var> rows;
 };
@@ -882,6 +955,7 @@ public:
         addAndMakeVisible(view);
         search.setComponentID("prompt-search");
         search.setTitle(TRANS("Search prompt examples"));
+        search.setFont(FontOptions(16.f));
         search.setTextToShowWhenEmpty(TRANS("Search prompt examples"),Colour(0xffa9bfc6));
         search.onTextChange = [this] { rebuild(); };
         addAndMakeVisible(search);
@@ -893,9 +967,10 @@ public:
         const auto moodList = score["song"]["moods"];
         const auto genre = genreList.size() ? genreList[0]["name"].toString() : String{};
         const auto mood = moodList.size() ? moodList[0]["name"].toString() : String{};
-        if (genre == contextGenre && mood == contextMood) return;
         contextGenre = genre;
         contextMood = mood;
+        selectedSection.clear();
+        search.setText({},false);
         rebuild();
     }
 
@@ -927,7 +1002,15 @@ private:
             {"Use open major voicings, a clear bass descent and a turnaround that returns to the verse.","Use a steady two-step or waltz pulse and answer the lead with a short guitar or string phrase."},
             {"Keep the montuno harmony compact and use a short dominant approach before the refrain.","Separate the bass tumbao, keys and percussion. Give brass short answers at phrase ends."},
             {"Hold a two-bar harmonic centre through the drop and vary the brightness in the breakdown.","Lock the bass to a fast breakbeat and use half-time space to contrast the breakdown."},
-            {"Use close major-seventh voicings and a gentle turnaround without crowding the loop.","Keep the drums soft, place the bass behind short keyboard phrases, and leave gaps in the lead."}
+            {"Use close major-seventh voicings and a gentle turnaround without crowding the loop.","Keep the drums soft, place the bass behind short keyboard phrases, and leave gaps in the lead."},
+            {"Use maj7 chords, a descending bass and a secondary dominant before the hook.","Let clean guitar and electric piano trade offbeat figures over a melodic bass."},
+            {"Keep the verse motif tight and change the bass under the repeated hook.","Contrast the rap and vocal ranges; add a dance break before the final hook."},
+            {"Move inner voices by semitone through rootless seventh and ninth chords.","Give the vocal room with loose keyboard comping, muted guitar and late bass pickups."},
+            {"Use a plagal cadence and let passing diminished chords lead into the refrain.","Answer the lead with staggered choir entries and bring in the full rhythm section at the refrain."},
+            {"Use a stable minor-seventh vamp with a brighter arrival when the strings enter.","Layer octave bass and clipped guitar around four-on-the-floor drums, then bring in strings."},
+            {"Keep the tonic pedal and alter just one upper chord tone at each transition.","Let filter-like changes emerge from register, note length and percussion layers."},
+            {"Hold suspended harmony through the breakdown and resolve as the kick returns.","Develop the arpeggio in layers and leave bass out during the breakdown."},
+            {"Hold dark minor harmony under the hook and change the 808 root at phrase endings.","Use a half-time snare and short triplet hats around a sparse bell melody."}
         };
         static_assert(std::size(genreTips) == genres.size());
         static constexpr const char* moodTips[] {
@@ -990,9 +1073,11 @@ private:
             list.addAndMakeVisible(card);
             card->choice.onClick = [this, card] { if (insert) insert(card->detail.getText()); };
         };
-        for (size_t i = 0; i < genres.size(); ++i)
-            if (query.isNotEmpty() || contextGenre.equalsIgnoreCase(genres[i].name) || contextGenre.equalsIgnoreCase(TRANS(genres[i].name)))
-                add(TRANS("Genre") + " / " + TRANS(genres[i].name),TRANS(genreTips[i][forSong ? 1 : 0]));
+        if (const auto index = genreIndex(contextGenre))
+            add(TRANS("Genre") + " / " + genreDisplay(contextGenre),TRANS(genreTips[*index][forSong ? 1 : 0]));
+        else if (contextGenre.isNotEmpty())
+            add(TRANS("Genre") + " / " + contextGenre,
+                TRANS("Use the song genre as the starting point and preserve its key and section plan."));
         for (size_t i = 0; i < moods.size(); ++i)
             if (query.isNotEmpty() || contextMood.equalsIgnoreCase(moods[i]) || contextMood.equalsIgnoreCase(TRANS(moods[i])))
                 add(TRANS("Mood") + " / " + TRANS(moods[i]),TRANS(moodTips[i]));
@@ -1003,7 +1088,7 @@ private:
             for (const auto& idea : arrangements) add(TRANS(idea.title),TRANS(idea.text));
             for (const auto& idea : moreArrangement) add(TRANS(idea.title),TRANS(idea.text));
         } else {
-            for (size_t i = (query.isNotEmpty() || contextGenre.isEmpty()) ? 0 : 10; i < ideas.size(); ++i)
+            for (size_t i = contextGenre.isEmpty() ? 0 : 10; i < ideas.size(); ++i)
                 add(TRANS(ideas[i].title),TRANS(ideas[i].text));
             for (const auto& idea : moreHarmony) add(TRANS(idea.title),TRANS(idea.text));
         }
@@ -1027,7 +1112,9 @@ public:
         g.drawText(TRANS("Prompt guide"),heading.removeFromTop(34),Justification::centredLeft);
         g.setColour(Colour(0xffc1d2d7));
         g.setFont(FontOptions(15.f));
-        g.drawFittedText(TRANS("Choose an idea to add to your prompt."),heading.removeFromTop(28),Justification::topLeft,2);
+        const auto context = contextGenre.isEmpty() ? TRANS("Choose an idea to add to your prompt.")
+            : TRANS("Genre") + " / " + genreDisplay(contextGenre);
+        g.drawFittedText(context,heading.removeFromTop(28),Justification::topLeft,2);
         if (cards.isEmpty())
             g.drawFittedText(TRANS("No prompt examples match."),view.getBounds().withHeight(40),Justification::centredLeft,2);
     }
@@ -1052,7 +1139,7 @@ private:
     struct Card final : Component {
         Card(const String& title, const String& body) : choice(title) {
             detail.setText(body,dontSendNotification);
-            detail.setFont(FontOptions(16.f));
+            detail.setFont(FontOptions(18.f));
             detail.setJustificationType(Justification::topLeft);
             addAndMakeVisible(choice);
             addAndMakeVisible(detail);
@@ -1078,6 +1165,14 @@ private:
     TextEditor search;
     bool forSong;
     String contextGenre, contextMood, selectedSection;
+};
+
+class GeneratorLookAndFeel final : public ostfstudio::console::LookAndFeel {
+public:
+    using LookAndFeel::LookAndFeel;
+    Font getTextButtonFont(TextButton&,int height) override { return FontOptions(jmin(16.f,height*.72f)); }
+    Font getComboBoxFont(ComboBox&) override { return FontOptions(16.f); }
+    Font getPopupMenuFont() override { return FontOptions(16.f); }
 };
 
 class GeneratorPanel final : public Component, private Timer {
@@ -1108,7 +1203,10 @@ public:
             const auto result = audition->play(*manager,std::move(plan));
             status.setText(result.wasOk() ? TRANS("Listening with the built-in GM preview.") : result.getErrorMessage(),dontSendNotification);
             stopAudition.setEnabled(result.wasOk());
-            if (result.wasOk()) startTimerHz(10);
+            if (result.wasOk()) {
+                updatePlayhead();
+                startTimerHz(24);
+            }
         };
         auditionSection.setComponentID("listen-progression-section");
         auditionSong.setComponentID("listen-generator-song");
@@ -1186,7 +1284,7 @@ public:
             partGrid.addAndMakeVisible(edit);
         }
         previewNotice.setText(TRANS("GM sounds are for preview. Assign instruments to the MIDI tracks after applying."),dontSendNotification);
-        previewNotice.setFont(FontOptions(13.f));
+        previewNotice.setFont(FontOptions(15.f));
         previewNotice.setMinimumHorizontalScale(.85f);
         generate.setComponentID("template-generate");
         createChords.setComponentID("template-to-chords");
@@ -1369,7 +1467,14 @@ public:
             TRANS("Part density"),"song-draft-density");
         songDensity.setSelectedId(2,dontSendNotification);
         songSummary.setMinimumHorizontalScale(.7f);
-        songSummary.setFont(FontOptions(15.f,Font::bold));
+        songSummary.setFont(FontOptions(17.f,Font::bold));
+        songTracks.setFont(FontOptions(16.f));
+        status.setFont(FontOptions(16.f));
+        summary.setFont(FontOptions(16.f));
+        songBrief.setFont(FontOptions(17.f));
+        brief.setFont(FontOptions(17.f));
+        pattern.setFont(FontOptions(16.f));
+        title.setFont(FontOptions(16.f));
         songTracks.setMinimumHorizontalScale(.65f);
         songTracks.setColour(Label::textColourId,accent);
         songPromptGuide.setComponentID("song-prompt-guide");
@@ -1381,6 +1486,15 @@ public:
                 songBrief.moveCaretToEnd();
             } else status.setText(TRANS("Shorten the prompt before adding another idea."),dontSendNotification);
         };
+        songView.setComponentID("song-preview-scroll");
+        songView.setViewedComponent(&songPreview,false);
+        songView.setScrollBarsShown(true,true);
+        songZoom.setComponentID("song-preview-width");
+        songZoom.setTitle(TRANS("Preview track width"));
+        songZoom.addItem(TRANS("Fit width"),1);
+        for (int i = 2; i <= 4; ++i) songZoom.addItem(String(i*100) + "%",i);
+        songZoom.setSelectedId(1,dontSendNotification);
+        songZoom.onChange = [this] { layoutSongPreview(); };
         songCandidates.setComponentID("song-candidates");
         songCandidates.setTitle(TRANS("Composition drafts"));
         songCandidates.setTextWhenNothingSelected(TRANS("No composition drafts yet"));
@@ -1418,6 +1532,7 @@ public:
                 for (const auto& track : *items) tracks.add(track["name"].toString());
             songTracks.setText(TRANS("Tracks") + "  /  " + tracks.joinIntoString(", "),dontSendNotification);
             songPreview.load(reference);
+            layoutSongPreview();
             if (songCandidates.getSelectedId() != 0) selectSongCandidate(songCandidates.getSelectedId());
             showStage(Destination::song);
             status.setText(TRANS("Choose how the parts should play, then generate a draft."),dontSendNotification);
@@ -1466,6 +1581,7 @@ public:
     ~GeneratorPanel() override {
         stopListening();
         mapView.setViewedComponent(nullptr, false);
+        songView.setViewedComponent(nullptr,false);
         viewport.setViewedComponent(nullptr, false);
         partList.setViewedComponent(nullptr,false);
         setLookAndFeel(nullptr);
@@ -1479,6 +1595,9 @@ public:
         const auto source = JSON::parse(score.toString());
         promptGuide.setContext(source);
         songPromptGuide.setContext(source);
+        const auto initialMeter = source["timeline"]["meterChanges"][0];
+        ticksPerBar = jmax(1,int(source["ppq"]) * 4 * int(initialMeter["numerator"]) / jmax(1,int(initialMeter["denominator"])));
+        songView.setViewPosition(0,0);
         const auto tempos = source["timeline"]["tempoChanges"];
         scoreBpm = tempos.size() ? jlimit(20.,300.,double(tempos[0]["bpm"])) : 120.;
         previewTempo.setValue(scoreBpm,dontSendNotification);
@@ -1575,13 +1694,18 @@ public:
                 auto generateRow = area.removeFromTop(38);
                 localSong.setBounds(generateRow.removeFromLeft(generateRow.getWidth()/2).reduced(3,4));
                 wholeSong.setBounds(generateRow.reduced(3,4));
-                songCandidates.setBounds(area.removeFromTop(36).reduced(3,4));
+                auto choices = area.removeFromTop(36);
+                songZoom.setBounds(choices.removeFromRight(jmin(158,choices.getWidth()/3)).reduced(3,4));
+                songCandidates.setBounds(choices.reduced(3,4));
             }
             const auto content = area.withTrimmedTop(12).withTrimmedBottom(8);
             if (stage == Destination::chords) {
                 mapView.setBounds(content);
                 progressionMap.resizeToWidth(mapView.getMaximumVisibleWidth());
-            } else songPreview.setBounds(content);
+            } else {
+                songView.setBounds(content);
+                layoutSongPreview();
+            }
             return;
         }
         auto destinations = bottom.removeFromRight(jmin(465,bottom.getWidth()));
@@ -1620,16 +1744,18 @@ public:
         columns.removeFromRight(viewport.getScrollBarThickness());
         auto tracks = right.removeFromBottom(jlimit(150,260,right.getHeight()*47/100));
         partHeading = tracks.removeFromTop(24);
-        addTrack.setBounds(partHeading.removeFromRight(148).reduced(0,1));
-        partList.setBounds(tracks);
+        const int rosterWidth = jmin(tracks.getWidth(),756);
+        addTrack.setBounds(partHeading.withWidth(rosterWidth).removeFromRight(148).reduced(0,1));
+        partHeading.setWidth(jmax(0,rosterWidth-152));
+        partList.setBounds(tracks.withWidth(rosterWidth));
         layoutParts();
         viewport.setBounds(right);
         layoutSections();
     }
 
 private:
-    std::array<Component*,32> compositionControls() {
-        return {&brief,&songPreview,&chordHistory,&chordsOnly,&wholeSong,&applyMusic,&tuneTemplate,&promptGuide,
+    std::array<Component*,33> compositionControls() {
+        return {&brief,&songView,&songZoom,&chordHistory,&chordsOnly,&wholeSong,&applyMusic,&tuneTemplate,&promptGuide,
                 &songPromptGuide,&localSong,&songCandidates,&previewNotice,
                 &localChoices[0],&localChoices[1],&localChoices[2],&variation,&sectionChoice,&pattern,&updatePattern,&mapView,
                 &auditionSection,&auditionSong,&stopAudition,&previewTempo,&resetAuditionTempo,&backToChords,&nextToSong,&songBrief,&songFocus,&songDensity,&songSummary,&songTracks};
@@ -1762,6 +1888,7 @@ private:
         stopListening();
         composition = songIdeas[size_t(id-1)];
         songPreview.load(composition.after);
+        layoutSongPreview();
         syncCompositionControls();
     }
 
@@ -1776,14 +1903,41 @@ private:
     void stopListening() {
         stopTimer();
         if (audition) audition->stop();
+        songPreview.setPlayhead({});
+        progressionMap.setPlayhead({});
         stopAudition.setEnabled(false);
         if (status.getText() == TRANS("Listening with the built-in GM preview."))
             status.setText(stage == Destination::song ? TRANS("Compare drafts, then apply the one you want.")
                 : TRANS("Review the progression and apply it to the chord lane."),dontSendNotification);
     }
 
+    void layoutSongPreview() {
+        const int scale = jmax(1,songZoom.getSelectedId());
+        const int scrollbar = songView.getScrollBarThickness();
+        const int height = jmax(1,songView.getHeight() - (scale > 1 ? scrollbar : 0));
+        const int width = jmax(1,songView.getWidth() - (songPreview.minimumHeight() > height ? scrollbar : 0));
+        songPreview.setSize(width*scale,jmax(height,songPreview.minimumHeight()));
+    }
+
+    void updatePlayhead() {
+        const double tick = audition->currentTick();
+        if (stage == Destination::song) {
+            songPreview.setPlayhead(tick);
+            const int x = songPreview.playheadX();
+            const auto visible = songView.getViewArea();
+            if (x < visible.getX() || x >= visible.getRight()-4)
+                songView.setViewPosition(jmax(0,x-visible.getWidth()/5),songView.getViewPositionY());
+        } else {
+            progressionMap.setPlayhead(1. + tick/ticksPerBar);
+            const auto cell = progressionMap.playheadCell();
+            if (!cell.isEmpty() && !mapView.getViewArea().contains(cell))
+                mapView.setViewPosition(0,jmax(0,cell.getY()-28));
+        }
+    }
+
     void timerCallback() override {
         if (!isShowing() || !audition || !audition->isPlaying()) stopListening();
+        else updatePlayhead();
     }
 
     void selectDraft(int index) {
@@ -1888,8 +2042,8 @@ private:
                     &stopAudition,&previewTempo,&resetAuditionTempo,&nextToSong,&applyMusic}) child->setVisible(true);
                 applyMusic.setButtonText(TRANS("Apply chords and close"));
             } else {
-                for (auto* child : std::array<Component*,15>{&backToChords,&wholeSong,&songSummary,&songTracks,
-                    &songFocus,&songDensity,&songBrief,&songPreview,&songPromptGuide,&localSong,&songCandidates,
+                for (auto* child : std::array<Component*,16>{&backToChords,&wholeSong,&songSummary,&songTracks,
+                    &songFocus,&songDensity,&songBrief,&songView,&songZoom,&songPromptGuide,&localSong,&songCandidates,
                     &auditionSong,&stopAudition,&previewTempo,&resetAuditionTempo}) child->setVisible(true);
                 applyMusic.setButtonText(TRANS("Apply composition and close"));
             }
@@ -1910,7 +2064,7 @@ private:
 
     void label(Graphics& g, const String& text, Rectangle<int> box, float size, bool strong = false) const {
         g.setColour(strong ? accent : ostfstudio::console::controlText.withAlpha(.81f));
-        g.setFont(Font(FontOptions(size,strong ? Font::bold : Font::plain)));
+        g.setFont(Font(FontOptions(size + 2.f,strong ? Font::bold : Font::plain)));
         g.drawFittedText(text, box, Justification::centredLeft, 1);
     }
 
@@ -2089,7 +2243,7 @@ private:
     }
 
     std::shared_ptr<GeneratorModule> module;
-    ostfstudio::console::LookAndFeel style;
+    GeneratorLookAndFeel style;
     Colour background, surface, accent;
     TextEditor title;
     ComboBox genre,mood,form,meter,key,mode,sectionChoice;
@@ -2109,6 +2263,9 @@ private:
     TextButton localSong{TRANS("Generate local draft")};
     ComboBox songFocus,songDensity,songCandidates;
     SongPreview songPreview;
+    Viewport songView;
+    ComboBox songZoom;
+    int ticksPerBar = 1;
     PromptIdeas songPromptGuide{true};
     std::vector<CompositionProposal> songIdeas;
     int localSongTake = 0;
@@ -2490,6 +2647,9 @@ int checkProjectGenerator(bool expectInstalled) {
         if (item.text == TRANS("Sections")) sectionOption = item.itemID;
     }
     if (!goToGlobal || !sectionOption) return 125;
+    const auto memoIcon = studio.findChildWithID("clip-memo-visibility");
+    if (memoIcon != &studio.clipMemoButton_ || studio.clipMemoButton_.getToggleState() != studio.clipMemoVisible_) return 140;
+    if (genreIndex("RnB") != genreIndex("R&B / Soul") || genreIndex("Techno") == genreIndex("Trance")) return 141;
     studio.setSize(1300,550);
     const auto mask = studio.timelineLaneMask_;
     auto* preferences = studio.viewPreferences_.getUserSettings();
@@ -2637,6 +2797,11 @@ int checkProjectGenerator(bool expectInstalled) {
     enteredBrief->setText("Use a contrasting bridge.");
     auto* guide = dynamic_cast<PromptIdeas*>(musicPanel.findChildWithID("composition-guide"));
     if (!guide || !guide->isVisible()) return 76;
+    auto* promptScroll = dynamic_cast<Viewport*>(guide->getChildComponent(0));
+    auto* genreCard = promptScroll ? promptScroll->getViewedComponent()->getChildComponent(0) : nullptr;
+    auto* genreTitle = genreCard ? dynamic_cast<Button*>(genreCard->getChildComponent(0)) : nullptr;
+    const auto actualGenre = JSON::parse(before.toString())["song"]["genres"][0]["name"].toString();
+    if (!genreTitle || genreTitle->getButtonText() != TRANS("Genre") + " / " + genreDisplay(actualGenre)) return 144;
     auto* promptSearch = dynamic_cast<TextEditor*>(guide->findChildWithID("prompt-search"));
     if (!promptSearch || !promptSearch->isVisible()) return 129;
     promptSearch->setText("Metric phrasing",false);
@@ -2741,6 +2906,13 @@ int checkProjectGenerator(bool expectInstalled) {
     if (candidates->getNumItems() != 3 || candidates->getSelectedId() != 3) return 101;
     auto* listenDraft = dynamic_cast<Button*>(musicPanel.findChildWithID("listen-generator-song"));
     if (!listenDraft || !listenDraft->isVisible() || !listenDraft->isEnabled() || !speed->isVisible()) return 116;
+    auto* songWidth = dynamic_cast<ComboBox*>(musicPanel.findChildWithID("song-preview-width"));
+    auto* songScroll = dynamic_cast<Viewport*>(musicPanel.findChildWithID("song-preview-scroll"));
+    if (!songWidth || !songScroll || !songWidth->isVisible()) return 145;
+    const int fitted = songScroll->getViewedComponent()->getWidth();
+    songWidth->setSelectedId(2,sendNotificationSync);
+    if (songScroll->getViewedComponent()->getWidth() < (fitted-songScroll->getScrollBarThickness())*2) return 146;
+    songWidth->setSelectedId(1,sendNotificationSync);
     listenDraft->onClick();
     if (!stopButton->isEnabled()) return 117;
     bool heard = false;
@@ -2847,6 +3019,13 @@ int checkProjectGenerator(bool expectInstalled) {
     const MemoryBlock changeBytes(tempoDocument.toRawUTF8(),tempoDocument.getNumBytesAsUTF8());
     const auto mapped = songAudition(changeBytes,120.);
     if (mapped.durationMs != 30000 || songAudition(changeBytes,180.).durationMs != 20000) return 123;
+    const auto spedUp = songAudition(changeBytes,180.);
+    if (std::abs(mapped.tickAt(1.5) - spedUp.tickAt(1.)) > .001
+        || std::abs(mapped.tickAt(6.) - 8. * 960.) > .001
+        || mapped.tickAt(31.) != mapped.lastTick) return 142;
+    const auto secondSection = chordAudition(chordsBytes,1,90.);
+    if (secondSection.firstTick == 0 || secondSection.tickAt(0.) != secondSection.firstTick
+        || secondSection.tickAt(.5) <= secondSection.firstTick) return 143;
     const std::array expected{2.-1./1920.,2.,2.+1./960.};
     for (size_t i=0;i<expected.size();++i)
         if (std::none_of(mapped.events.begin(),mapped.events.end(),[&,i](const auto& event) {

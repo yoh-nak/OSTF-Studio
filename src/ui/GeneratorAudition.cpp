@@ -1,5 +1,4 @@
 #include "ui/GeneratorAudition.h"
-#include "core/TempoMap.h"
 #include <GMPreviewData.h>
 #define TSF_STATIC
 #define TSF_IMPLEMENTATION
@@ -48,6 +47,10 @@ void addNote(AuditionPlan& plan, const PreviewTime& time, int part, int pitch, i
 }
 
 AuditionPlan finish(AuditionPlan plan, const PreviewTime& time) {
+    plan.clock = time.clock;
+    plan.firstTick = time.first;
+    plan.lastTick = jmax(time.first,time.last);
+    plan.speed = time.speed;
     if (time.last > time.first) plan.durationMs = roundToInt(1000. * time.seconds(time.last));
     std::stable_sort(plan.events.begin(),plan.events.end(),[](const auto& a,const auto& b) {
         if (a.seconds != b.seconds) return a.seconds < b.seconds;
@@ -55,6 +58,11 @@ AuditionPlan finish(AuditionPlan plan, const PreviewTime& time) {
     });
     return plan;
 }
+}
+
+double AuditionPlan::tickAt(double elapsedSeconds) const {
+    return jlimit(double(firstTick),double(lastTick),
+                  clock.tickAt(clock.secondsAt(firstTick) + elapsedSeconds / speed));
 }
 
 AuditionPlan chordAudition(const MemoryBlock& bytes, int section, double bpm) {
@@ -116,6 +124,7 @@ struct GeneratorAudition::Playback {
     std::vector<int64> frames;
     size_t next = 0;
     int64 position = 0, end = 0;
+    double rate = 1.;
 };
 
 GeneratorAudition::GeneratorAudition() = default;
@@ -141,6 +150,7 @@ void GeneratorAudition::stop() {
     audioDeviceStopped();
 }
 bool GeneratorAudition::isPlaying() const { return playing.load(std::memory_order_relaxed); }
+double GeneratorAudition::currentTick() const { return plan.tickAt(elapsed.load(std::memory_order_relaxed)); }
 
 void GeneratorAudition::audioDeviceAboutToStart(AudioIODevice* device) {
     auto prepared = std::make_unique<Playback>();
@@ -150,6 +160,8 @@ void GeneratorAudition::audioDeviceAboutToStart(AudioIODevice* device) {
     for (size_t i = 0; i < plan.drums.size(); ++i)
         if (!tsf_channel_set_presetnumber(bank.get(),int(i),0,plan.drums[i] ? 1 : 0)) return;
     const double rate = device->getCurrentSampleRate();
+    prepared->rate = rate;
+    elapsed.store(0.,std::memory_order_relaxed);
     tsf_set_output(bank.get(),TSF_STEREO_INTERLEAVED,roundToInt(rate),-15.f);
     prepared->stereo.resize(2 * size_t(jmax(1,device->getCurrentBufferSizeSamples())));
     for (const auto& event : plan.events) prepared->frames.push_back(std::llround(rate * event.seconds));
@@ -192,6 +204,7 @@ void GeneratorAudition::audioDeviceIOCallbackWithContext(const float* const*, in
         p.position += block;
         offset += block;
     }
+    elapsed.store(double(p.position) / p.rate,std::memory_order_relaxed);
     if (p.position >= p.end) playing.store(false,std::memory_order_relaxed);
 }
 }

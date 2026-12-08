@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/TempoMap.h"
 #include <juce_audio_devices/juce_audio_devices.h>
 
 namespace ostfstudio::projectgenerator {
@@ -14,6 +15,10 @@ struct AuditionPlan {
     std::vector<AuditionEvent> events;
     std::vector<bool> drums;
     int durationMs = 0;
+    TempoMap clock{};
+    int firstTick = 0, lastTick = 0;
+    double speed = 1.;
+    double tickAt(double elapsedSeconds) const;
 };
 
 AuditionPlan chordAudition(const juce::MemoryBlock& score, int section, double bpm);
@@ -26,6 +31,7 @@ public:
     juce::Result play(juce::AudioDeviceManager&, AuditionPlan);
     void stop();
     bool isPlaying() const;
+    double currentTick() const;
 private:
     void audioDeviceAboutToStart(juce::AudioIODevice*) override;
     void audioDeviceStopped() override;
@@ -36,5 +42,6 @@ private:
     juce::AudioDeviceManager* manager = nullptr;
     AuditionPlan plan;
     std::atomic<bool> playing{false};
+    std::atomic<double> elapsed{0.};
 };
 }
