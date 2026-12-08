@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## GM audition, editable track roster and expanded templates
+
+Continued from `11a8f46`. Chords and selected drafts now share an isolated TinySoundFont player backed by the existing embedded Studio Preview bank. The transport converts score ticks through the tempo map and scales the map by the audition BPM. Chords use piano and bass. Draft events use their per-track program changes and MIDI-mapped drum slots. The tool informs users that they assign their MIDI track instruments after applying. Preview state is temporary and separate from the installed GM Sound Module and project.
+
+The template roster scrolls and accepts additional melodic or drum tracks with stable IDs, optional programs, editable names and preset or free-text roles. Added tracks can be disabled or removed. The editor uses Studio's existing source-track limit. The catalogue now has 20 genres and 140 forms. Country, Latin, Drum & Bass and Lo-fi have corresponding harmony profiles and guide entries. Extra harmonic and arrangement ideas are also available. The optional module package is 3.1.0 so Studio can distinguish the expanded catalogue from an older module, with the existing v3 call interface retained.
+
+Reviewed SDK 0.12.0 and official develop `579ca3ce057aab6dd0a5f576cab39a2bb9f573d9`. The current upstream phrase-excerpt check covers exact frame alignment for cutoff steps around a tempo change in an offline WAV renderer. The Generator uses the existing validated Core 5.2 score, Core tempo-map math and a realtime GM player. The regression checks audition duration at two speeds across a tempo change, plus per-track MIDI program and drum-slot mapping. Producer's blueprint editor and Composer's profile-driven candidate preview were used as references for the independent roster and preview workflow.
+
+Windows x64 Release built in the persistent `sdk-native` tree with target `OSTFStudioGeneratorPreview`. The portable Generator smoke checks all 140 distinct forms and exercises the two GM playback buttons, stereo samples through the virtual DAW output, the audible bass voicing, program and drum-slot mapping, stopping on tempo edit, and tick-to-time alignment immediately before and after a tempo change. It validates independent added melodic and drum tracks and a custom role. The stock and bundled-tools browser smokes, seven selected CTests and the 66-guide link audit passed. The updated template and audition screens were reviewed. Physical audio hardware, live AI, macOS and installers were not exercised.
+
+Windows verification executable: `build-tools/generator-gm-preview/OSTF Studio.exe`. Keep the version 3.1 tool module and stock bundles in the same folder.
+
 ## Project-aware composition and drum clip previews
 
 Continued from `9f068d1`. The Generator now edits instrument-part names, playable roles and optional MIDI programs. Its add-section control scrolls with the final section row. Both prompt guides prioritize score genre and mood, with a selected-section idea in the chord guide. The existing-project entry reads the current Studio revision and takes a single-meter project directly to composition if it already has chords. Otherwise it opens chord planning. Composition respects the MIDI-track roster, protected clips and production audio exclusions, and adds material in available sections.

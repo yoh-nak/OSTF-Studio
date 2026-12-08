@@ -74,6 +74,6 @@ inline std::optional<Draft> readDraft(const juce::var& value) {
 
 using GenerateDraft = int (*)(const char* input, int bytes, char* output, int capacity);
 inline constexpr auto toolId = "new-project-generator";
-inline constexpr auto packagePath = "org.ostf.new-project-generator/3.0.0";
+inline constexpr auto packagePath = "org.ostf.new-project-generator/3.1.0";
 inline constexpr auto entryPoint = "ostf_generate_structure_template_v3";
 }
