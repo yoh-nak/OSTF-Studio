@@ -1,4 +1,5 @@
 #include "ui/OstfpPreview.h"
+#include "ui/ScoreDrumSlot.h"
 #include "ui/SdkScoreOverview.h"
 #include "ui/GlobalTimelineEdit.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -578,8 +579,9 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
                 if (preview != out->compOutputNotes.end() && pitch >= 0 && note.enabled) preview->second.push_back(note);
                 if (!clipEnabled) continue;
                 if (pitched && out->vocalNotes.contains(note.id)) out->lyricTrackIds.addIfNotAlreadyThere(track["id"].toString());
-                if (!pitched) allHits.push_back(note);
-                if (pitch >= 0) (pitched ? notes : drums).push_back(note);
+                const bool drumHit = !pitched || track["trackType"] == "drum";
+                if (drumHit) allHits.push_back(note);
+                if (pitch >= 0) (drumHit ? drums : notes).push_back(note);
             }
             const auto midi = clip["midiEvents"];
             if (midi.isArray()) for (const auto& event : array(midi)) {
@@ -2124,6 +2126,10 @@ juce::String drumSlot(juce::var score, juce::var track, int pitch) {
     if (members.isArray()) members.getArray()->add(id);
     return id;
 }
+}
+
+juce::String ensureScoreDrumSlot(juce::var score, juce::var track, int pitch) {
+    return drumSlot(std::move(score), std::move(track), pitch);
 }
 
 juce::Result OstfpPreview::editDrumPad(size_t index, int row, std::optional<int> pitch, juce::MemoryBlock &before,

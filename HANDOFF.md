@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Project-aware composition and drum clip previews
+
+Continued from `9f068d1`. The Generator now edits instrument-part names, playable roles and optional MIDI programs. Its add-section control scrolls with the final section row. Both prompt guides prioritize score genre and mood, with a selected-section idea in the chord guide. The existing-project entry reads the current Studio revision and takes a single-meter project directly to composition if it already has chords. Otherwise it opens chord planning. Composition respects the MIDI-track roster, protected clips and production audio exclusions, and adds material in available sections.
+
+Both local and AI drafts use the existing Studio score slot writer for drum and percussion event targets. The editable reader indexes legacy pitch-only notes on drum tracks with their rhythmic events. This fixes arrangement previews while keeping old score bytes usable.
+
+Reviewed SDK 0.12.0 (`3c4a1cd9a973aa1b2eecec45c55f1f2418516e14`) and current official develop (`a6748a3fcff0c75760c462a480db444b6d5a6b4e`). The official Core 6.0 source-note readers preserve either pitch or sound-slot targets, and the offline harmony and melody functions target bounded Core 6.0 examples. This work reuses the pinned Core 5.2 schema and Studio score validation for editable projects and the existing MIDI-program and sound-slot fields.
+
+Producer 1.0's blueprint and prompt example editor and Composer 3.0's profile-based voicing workflow were rechecked. Windows x64 Release built with `OSTFStudioGeneratorPreview` in `sdk-native`. The staged Generator smoke covers the relocated section control, custom part name, role and program, both local and mock-AI drum hit authorship, playback-index classification of a legacy pitch-only drum note, opening composition from current harmony and preserving the occupied clip and excluded track. The stock and bundled-tool browser smokes, seven selected CTests and the 66-guide link audit passed. Template, chord and arrangement snapshots were reviewed. Live AI, macOS and physical audio were not exercised.
+
+Windows verification executable: `build-tools/generator-context-preview/OSTF Studio.exe`. Keep the adjacent native tool module and stock bundles in the same folder.
+
 ## Local arrangement drafts and comparison workspace
 
 Continued from `312f1b1`. Producer 1.0 reports when the prompt reaches its worker and waits for AI. Composer 3.0 keeps its generated variations selectable and builds from established chord blocks. The Generator overlay now checks the provider connection, waits for the relevant response and validates the result. Its shared heading is provider-neutral. The patch dialog identifies the track and MIDI channel separately and fits near the pointer on the active display.
