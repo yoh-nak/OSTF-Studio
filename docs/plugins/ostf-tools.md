@@ -6,7 +6,7 @@
 
 各ツールの対象に合ったレンチから開きます。
 
-[New Project Generator](#new-project-generator) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+[New Project Generator](#new-project-generator) · [Scale Guide](#scale-guide) · [CAGED Guitar Chord Scale Guide](#caged-guitar-chord-scale-guide) · [Chord Voicing Guide](#chord-voicing-guide) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
 
 ## New Project Generator
 
@@ -23,6 +23,24 @@ OSTF Toolsブラウザから **New Project Generator** をアレンジ画面ま�
 [![コード進行とプロンプトガイド](../images/new-project-generator-music.png)](../images/new-project-generator-music.png)
 
 [![曲の草案と試聴トラック](../images/new-project-generator-song.png)](../images/new-project-generator-song.png)
+
+## Learning Tools
+
+**開発版**
+
+有音程のMIDIトラックに音源を割り当てます。**プラグイン → OSTF Tools** から対象のツールをトラックへドラッグするか、トラックのスパナから開きます。音はそのトラックの音源で鳴り、試聴は譜面や本体の再生位置から独立しています。学習設定はOSTFPのツール枠に保存されます。
+
+### Scale Guide
+
+スケールの構成音と度数をピアノ、ギター、ベースで確認できます。7音の対応スケールでは各度数上の三和音・七の和音も調べられます。たとえば CメジャーからDドリアンへ切り替え、同じ音の集まりでも主音が変わる響きを聴き比べます。
+
+### CAGED Guitar Chord Scale Guide
+
+C・A・G・E・Dのフォームを指板上でつなぎ、低・高ポジションとスケールの重なりを確認できます。Cメジャーで **同じコードを指板上でつなぐ** を開き、開放Cフォームと隣のAフォームをA/Bで試聴します。同じ弦・フレットに残る音と、別の弦で鳴る同じ高さの音を見分けられます。
+
+### Chord Voicing Guide
+
+コード、学習用の楽器、ジャンル、奏者数や奏法を選び、手やパートごとの割り振りを確認できます。たとえば Cmaj7の **Drop 2** を選ぶと、密集配置から1オクターブ下がる音を確認し、両方を試聴できます。移調楽器は実音と記譜音を表示し、異名同音の表記も切り替えられます。
 
 ## OSTF Scale Editor
 

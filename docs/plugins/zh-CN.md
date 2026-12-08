@@ -14,6 +14,8 @@
 
 [New Project Generator](ostf-tools.zh-CN.md#new-project-generator) · [OSTF Scale Editor](ostf-tools.zh-CN.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.zh-CN.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.zh-CN.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.zh-CN.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.zh-CN.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.zh-CN.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.zh-CN.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.zh-CN.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.zh-CN.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.zh-CN.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.zh-CN.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.zh-CN.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.zh-CN.md#ostf-transpose)
 
+[了解开发版的三款学习工具](ostf-tools.zh-CN.md#learning-tools)。
+
 ## [乐器 (12)](instruments.zh-CN.md)
 
 [<img src="../images/plugins/gm-sound-module-mixer.png" alt="GM Sound Module" width="360">](instruments.zh-CN.md#gm-sound-module)

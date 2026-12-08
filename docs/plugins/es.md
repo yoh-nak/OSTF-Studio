@@ -14,6 +14,8 @@ En otra DAW, coloca los instrumentos en pistas de instrumento y los efectos en r
 
 [New Project Generator](ostf-tools.es.md#new-project-generator) · [OSTF Scale Editor](ostf-tools.es.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.es.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.es.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.es.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.es.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.es.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.es.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.es.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.es.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.es.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.es.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.es.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.es.md#ostf-transpose)
 
+[Explorar las herramientas de aprendizaje de la versión de desarrollo](ostf-tools.es.md#learning-tools).
+
 ## [Instrumentos (12)](instruments.es.md)
 
 [<img src="../images/plugins/gm-sound-module-mixer.png" alt="GM Sound Module" width="360">](instruments.es.md#gm-sound-module)

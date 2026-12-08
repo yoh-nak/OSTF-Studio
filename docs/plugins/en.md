@@ -20,6 +20,8 @@ To rehearse a part with your own drum sound, use [Practice Drummer](ostf-tools.e
 
 [New Project Generator](ostf-tools.en.md#new-project-generator) · [OSTF Scale Editor](ostf-tools.en.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.en.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.en.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.en.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.en.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.en.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.en.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.en.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.en.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.en.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.en.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.en.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.en.md#ostf-transpose)
 
+[Explore the development build’s learning tools](ostf-tools.en.md#learning-tools).
+
 ## [Instruments (12)](instruments.en.md)
 
 [<img src="../images/plugins/gm-sound-module-mixer.png" alt="GM Sound Module" width="360">](instruments.en.md#gm-sound-module)
