@@ -73,7 +73,7 @@ public:
         selectedSound = saved[3].toString();
     }
     if (kind == pattern::Kind::transpose) {
-      choices.setItems({{0,"−12"},{1,"−7"},{2,"0"},{3,"+7"},{4,"+12"}});
+      choices.setItems({{0,"-12"},{1,"-7"},{2,"0"},{3,"+7"},{4,"+12"}});
       setup(0, toolText("Fine (semitones)", "調整（半音）"), -12, 12, values.amount);
     } else if (kind == pattern::Kind::chord) {
       choices.setItems({{0, toolText("Major", "長三和音")},
