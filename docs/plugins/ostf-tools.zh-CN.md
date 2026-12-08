@@ -10,15 +10,19 @@
 
 ## New Project Generator
 
-**当前开发版**
+**开发版** · [源代码和操作手册](https://github.com/yoh-nak/OSTF-Studio/blob/codex/new-project-generator-development/docs/manual/en.md#generate-a-new-project)
 
-在安装程序中启用可选组件，然后从 OSTF Tools 浏览器中将 **New Project Generator** 拖到编曲区或全局工具区。
+在开发版安装时启用可选的 **New Project Generator** 组件，然后从 OSTF Tools 浏览器把它拖到编曲区或全局工具区。
 
-选择 **Start from song settings**，即可直接编辑曲名、速度、拍号、调性和和弦。选择一个示例即可离线生成草案。若要从自己的想法开始，请输入创作要求，然后离线生成草案，或使用 Studio 已连接的 AI。你可以修改曲名、速度、小节数、拍号和调性，也可以在和弦网格中选择小节来更换和弦。和弦伴奏会随之更新。确认后，打开生成的项目即可在 Studio 中编辑乐谱。
+1. 跨 **28 种风格** 搜索 **196 种曲式**，其中包括 City Pop、K-Pop、新灵魂乐和福音音乐。设定速度和拍号，调整段落及要创建的轨道。
+2. 试听三个本地和弦方案，按段落编辑。提示词指南优先展示与歌曲风格相符的示例，并支持搜索。可切换本地、手动编辑和 AI 生成的方案进行比较。
+3. 根据选定的和弦在本地或通过 AI 生成 MIDI 编曲。使用内置 GM 音源试听，可单独调整试听速度并查看播放游标。可放大轨道概览，应用草案后再为 MIDI 轨道分配乐器。
 
-[![在 New Project Generator 中选择创作方式](../images/new-project-generator-start.png)](../images/new-project-generator-start.png)
+[![曲式与轨道](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 
-[![New Project Generator](../images/new-project-generator.png)](../images/new-project-generator.png)
+[![和弦方案和提示词指南](../images/new-project-generator-music.png)](../images/new-project-generator-music.png)
+
+[![编曲草案与试听轨道](../images/new-project-generator-song.png)](../images/new-project-generator-song.png)
 
 ## OSTF Scale Editor
 

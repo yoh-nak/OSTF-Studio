@@ -10,15 +10,19 @@ Abre cada herramienta desde la llave correspondiente a su ámbito.
 
 ## New Project Generator
 
-**Versión de desarrollo**
+**Versión de desarrollo** · [Código fuente y manual](https://github.com/yoh-nak/OSTF-Studio/blob/codex/new-project-generator-development/docs/manual/en.md#generate-a-new-project)
 
-Activa el componente opcional en el instalador y arrastra **New Project Generator** desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
+Activa el componente opcional **New Project Generator** en la instalación de desarrollo y arrastra la herramienta desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
 
-Elige **Start from song settings** para editar el título, el tempo, el compás, la tonalidad y los acordes directamente. Elige un ejemplo para generar un borrador sin conexión con un clic. Para empezar con tu propia idea, escríbela y genera un borrador sin conexión o mediante la IA conectada a Studio. Edita el título, el tempo, la cantidad de compases, el compás y la tonalidad. Elige un compás en la cuadrícula para cambiar su acorde. El acompañamiento sigue los cambios. Abre el proyecto generado para editar la partitura en Studio.
+1. Busca entre **196 estructuras de 28 géneros**, incluidos City Pop, K-Pop, neo soul y góspel. Define el tempo y el compás y ajusta las secciones y las pistas.
+2. Escucha tres propuestas locales y edita los acordes por sección. La guía de instrucciones permite buscar ejemplos para el género de la canción. Compara y recupera las versiones locales, editadas o generadas con IA.
+3. Crea arreglos MIDI locales o con IA a partir de los acordes elegidos. Escucha con el instrumento GM interno a un tempo independiente y sigue la reproducción con el cursor. Amplía la vista de las pistas para revisar el arreglo y asigna instrumentos a las pistas MIDI después de aplicarlo.
 
-[![Opciones de inicio de New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator-start.png)
+[![Estructura y pistas](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 
-[![New Project Generator](../images/new-project-generator.png)](../images/new-project-generator.png)
+[![Propuestas de acordes y guía](../images/new-project-generator-music.png)](../images/new-project-generator-music.png)
+
+[![Borrador y pistas de escucha](../images/new-project-generator-song.png)](../images/new-project-generator-song.png)
 
 ## OSTF Scale Editor
 
