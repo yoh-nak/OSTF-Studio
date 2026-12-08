@@ -10,15 +10,19 @@ Open a tool from the wrench for its scope.
 
 ## New Project Generator
 
-**Current development build**
+**Development build** · [Source and manual](https://github.com/yoh-nak/OSTF-Studio/blob/codex/new-project-generator-development/docs/manual/en.md#generate-a-new-project)
 
-Select **New Project Generator** in the OSTF Tools browser, then drag it onto the arrangement or Global Tools. Enable the optional component in the installer to make it available.
+Enable the optional **New Project Generator** component in a development setup. Drag the tool from the OSTF Tools browser onto the arrangement or Global Tools.
 
-Choose **Start from song settings** to edit the title, tempo, meter, key and chords directly. Choose a starting example for a one-click offline draft. To use your own idea, enter a brief, then generate a draft offline or through Studio’s connected AI. Edit its title, tempo, bar count, meter and key. Choose a bar in the chord grid to change its harmony. The chord backing follows these changes. Select **Open generated project** when you are ready to edit the score in Studio.
+1. Search **196 song forms across 28 genres**, including City Pop, K-Pop, Neo Soul and Gospel. Set the tempo and meter, then edit sections and the tracks to create.
+2. Audition three local chord drafts and edit individual sections. The searchable prompt guide starts with the song’s genre. Compare and recall local, edited and AI-generated chord drafts.
+3. Use the chosen progression to generate local or AI-assisted MIDI arrangements. Audition through the built-in GM sounds at a separate tempo. The playback cursor follows the music, and the track overview can be widened for closer inspection. Assign instruments to the MIDI tracks after applying the draft.
 
-[![Choose how to start in New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator-start.png)
+[![Song form and tracks](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 
-[![New Project Generator](../images/new-project-generator.png)](../images/new-project-generator.png)
+[![Chord drafts and prompt guide](../images/new-project-generator-music.png)](../images/new-project-generator-music.png)
+
+[![Song draft and audition tracks](../images/new-project-generator-song.png)](../images/new-project-generator-song.png)
 
 ## OSTF Scale Editor
 
