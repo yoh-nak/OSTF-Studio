@@ -677,3 +677,9 @@ In the mixer, **Track strips** lets you choose which sources to display. The vie
 In the development build, drag **Scale Guide** from **Plug-ins → OSTF Tools** onto a pitched MIDI track, or add it from the track's wrench menu. Search by name or alias and filter by genre or category. Choose a root and display note names or degrees. Adjust the keyboard range, or choose guitar and bass tunings for 3–12 strings and set the visible fret range. The similarity panel compares common and differing notes.
 
 With an active local instrument on the track, click a note or choose **Play scale** or **Compare A/B**. Set the audition BPM or turn off click audition as needed. The separate preview uses the track's instrument settings and leaves the project score and playback position intact. Study settings are saved with the tool slot in an OSTFP project.
+
+Choose an ascending, descending, or round-trip audition. For classical melodic minor, the descending view shows the natural-minor pitches. Jazz melodic minor uses one collection in both directions. When the round-trip audition is selected, the diagram shows the ascending form. [Minor scales](https://viva.pressbooks.pub/openmusictheorycopy/chapter/minor-scales/)
+
+Use **Same notes, different tonic** to move between modes of the same parent collection. For example, switching from C major to D Dorian keeps C–D–E–F–G–A–B and moves the tonic to D. The similarity panel compares scales on a shared tonic. [Diatonic modes](https://viva.pressbooks.pub/openmusictheory/chapter/diatonic-modes/)
+
+The Marwa raga and its parent thaat have separate entries. The raga omits Pa, while the thaat includes it. The diagrams give equal-tempered pitch references. [The Rāgs of North Indian Music](https://eprints.soas.ac.uk/29748/1/10752720.pdf#page=78)

@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Scale Guide port audit and theory review
+
+Continued from 17832ce on codex/visual-mic-prototype. Compare the decoded AMXD using `python tests/scale_guide_catalogue.py --reference ../scale-reference-decoded.html`. The test checks all 112 original IDs, genre filters, control IDs and settings, plus the theory of the current 114-item catalogue. Only the Max bridge functions were replaced. It checks degree/pitch agreement for every entry and verifies named modes against rotations of their parent pitch set.
+
+Marwa omits Pa and the original seven-note parent collection is available as Marwa Thaat. The Bebop Major ascending reference spells the passing tone as ♯5. The description identifies the complementary orientations of Messiaen mode 2 and the limits of the flamenco pitch reference. Classical melodic minor adds the descending natural-minor form. Seven parent collections support switching to related modes with the same absolute pitches. Auto keyboard range now follows the highest playable MIDI notes. The bounded preview accepts at most 50 notes for two ascending/descending chromatic auditions.
+
+Reviewed the official SDK 0.12.0 release (3c4a1cd), the locally available upstream develop ref 8ac066f7df06c5bbe8811f9edbf3c3cea4e487c8, the scope, and the developer guide. The SDK score scale-proposal contract handles time-bound annotations. Scale Guide studies pitch collections and uses the current track instrument without a score request or write. Existing SDK pins and score formats remain in place.
+
+The Windows x64 Release preview is build-tools/scale-guide-theory-preview/OSTF Studio.exe. The four staged application smokes and twelve existing CTests passed. The catalogue audit passed against the original AMXD, and a headless Chromium check verified the 49 mode rotations in each of the 17 standard tonic spellings, modal navigation, MIDI pitch sequences for classical and jazz minor, the full A/B schedule, keyboard range, tuning and settings. macOS and hardware output were outside the local verification.
+
 ## Scale Guide learning tool
 
 Continued from f11638a on codex/visual-mic-prototype. Scale Guide is installed with Studio and opens from the pitched MIDI track wrench or by dropping it from the OSTF Tools browser. The tool carries over the Max for Live reference catalogue verbatim. The embedded dataset contains 112 entries, 99 unique interval sets and 14 genre tags. Its SHA-256 is e3c110b9b0f04496822e4694797894629aff61379d4dc1f1c9d4580c97dd3548. The piano, guitar and bass views retain the source controls for tuning, range and zoom. The similarity view adds a paced A/B audition alongside the original pitch-set comparison.
