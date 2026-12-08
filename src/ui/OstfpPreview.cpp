@@ -390,7 +390,7 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
         }
     }
     if (key.isNotEmpty()) keys.push_back(region(keyStart, duration, key));
-    if (!keys.empty()) addLane(out->globalLanes, "KEY", std::move(keys), TimelineLane::key);
+    addLane(out->globalLanes, "KEY", std::move(keys), TimelineLane::key);
 
     std::vector<ArrangementRegion> scales;
     const auto songScale = score["song"]["scale"];

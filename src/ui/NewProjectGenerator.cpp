@@ -597,6 +597,18 @@ Array<var> localPattern(const var& score, const var& section, int variation) {
         if (strong && degree == 4 && profile.colour != ChordColour::power) suffix = "7";
         result.add(String((flats ? flatNames : sharpNames)[root]) + suffix);
     }
+    const auto meter = score["timeline"]["meterChanges"][0];
+    const int stepsPerBar = int(meter["numerator"]) * 16 / jmax(1,int(meter["denominator"]));
+    if (candidate == 2 && !grooveLoop && !bluesForm && (lift || cadence || transition)
+        && bars >= 4 && stepsPerBar >= 4 && result[bars - 2] != result[bars - 1]) {
+        Array<var> timed;
+        for (int bar = 0; bar < bars - 1; ++bar)
+            timed.add(result[bar].toString() + "@" + String(stepsPerBar));
+        const int arrival = stepsPerBar / 2;
+        timed.add(result[bars - 2].toString() + "@" + String(stepsPerBar - arrival));
+        timed.add(result[bars - 1].toString() + "@" + String(arrival));
+        return timed;
+    }
     return result;
 }
 
@@ -868,6 +880,11 @@ public:
         view.setViewedComponent(&list,false);
         view.setScrollBarsShown(true,false);
         addAndMakeVisible(view);
+        search.setComponentID("prompt-search");
+        search.setTitle(TRANS("Search prompt examples"));
+        search.setTextToShowWhenEmpty(TRANS("Search prompt examples"),Colour(0xffa9bfc6));
+        search.onTextChange = [this] { rebuild(); };
+        addAndMakeVisible(search);
         rebuild();
     }
 
@@ -966,16 +983,18 @@ private:
             Idea{"Call and response","Alternate lead phrases with brass or synth responses. Keep the responses out of the lead's register."}
         };
         cards.clear();
-        const auto add = [this](String title, String detail) {
+        const auto query = search.getText().trim();
+        const auto add = [this, &query](String title, String detail) {
+            if (query.isNotEmpty() && !title.containsIgnoreCase(query) && !detail.containsIgnoreCase(query)) return;
             auto* card = cards.add(new Card(title,detail));
             list.addAndMakeVisible(card);
             card->choice.onClick = [this, card] { if (insert) insert(card->detail.getText()); };
         };
         for (size_t i = 0; i < genres.size(); ++i)
-            if (contextGenre.equalsIgnoreCase(genres[i].name) || contextGenre.equalsIgnoreCase(TRANS(genres[i].name)))
+            if (query.isNotEmpty() || contextGenre.equalsIgnoreCase(genres[i].name) || contextGenre.equalsIgnoreCase(TRANS(genres[i].name)))
                 add(TRANS("Genre") + " / " + TRANS(genres[i].name),TRANS(genreTips[i][forSong ? 1 : 0]));
         for (size_t i = 0; i < moods.size(); ++i)
-            if (contextMood.equalsIgnoreCase(moods[i]) || contextMood.equalsIgnoreCase(TRANS(moods[i])))
+            if (query.isNotEmpty() || contextMood.equalsIgnoreCase(moods[i]) || contextMood.equalsIgnoreCase(TRANS(moods[i])))
                 add(TRANS("Mood") + " / " + TRANS(moods[i]),TRANS(moodTips[i]));
         if (selectedSection.isNotEmpty())
             add(TRANS("This section") + " / " + selectedSection,
@@ -984,12 +1003,13 @@ private:
             for (const auto& idea : arrangements) add(TRANS(idea.title),TRANS(idea.text));
             for (const auto& idea : moreArrangement) add(TRANS(idea.title),TRANS(idea.text));
         } else {
-            for (size_t i = contextGenre.isEmpty() ? 0 : 10; i < ideas.size(); ++i)
+            for (size_t i = (query.isNotEmpty() || contextGenre.isEmpty()) ? 0 : 10; i < ideas.size(); ++i)
                 add(TRANS(ideas[i].title),TRANS(ideas[i].text));
             for (const auto& idea : moreHarmony) add(TRANS(idea.title),TRANS(idea.text));
         }
         view.setViewPosition(0,0);
         resized();
+        repaint();
     }
 
 public:
@@ -1008,10 +1028,15 @@ public:
         g.setColour(Colour(0xffc1d2d7));
         g.setFont(FontOptions(15.f));
         g.drawFittedText(TRANS("Choose an idea to add to your prompt."),heading.removeFromTop(28),Justification::topLeft,2);
+        if (cards.isEmpty())
+            g.drawFittedText(TRANS("No prompt examples match."),view.getBounds().withHeight(40),Justification::centredLeft,2);
     }
 
     void resized() override {
-        view.setBounds(getLocalBounds().reduced(10,7).withTrimmedTop(61));
+        auto content = getLocalBounds().reduced(10,7).withTrimmedTop(50);
+        search.setBounds(content.removeFromTop(29));
+        content.removeFromTop(9);
+        view.setBounds(content);
         const int width = jmax(1,view.getWidth() - view.getScrollBarThickness());
         int top = 0;
         for (auto* card : cards) {
@@ -1050,6 +1075,7 @@ private:
     Component list;
     Viewport view;
     OwnedArray<Card> cards;
+    TextEditor search;
     bool forSong;
     String contextGenre, contextMood, selectedSection;
 };
@@ -1099,8 +1125,8 @@ public:
         previewTempo.setTitle(TRANS("Audition tempo"));
         previewTempo.onValueChange = [this] { stopListening(); };
         resetAuditionTempo.onClick = [this] { previewTempo.setValue(scoreBpm,sendNotificationSync); };
-        for (auto* child : std::array<Component*,13>{&title,&genre,&mood,&form,&tempo,&meter,&key,&mode,
-                &previewForm,&generate,&status,&summary,&viewport}) addAndMakeVisible(child);
+        for (auto* child : std::array<Component*,14>{&title,&genre,&mood,&form,&tempo,&meter,&key,&mode,
+                &previewForm,&findForm,&generate,&status,&summary,&viewport}) addAndMakeVisible(child);
         sectionGrid.addAndMakeVisible(addSection);
         title.setTitle(TRANS("Song title"));
         title.setInputRestrictions(96);
@@ -1182,6 +1208,8 @@ public:
         createChords.setColour(TextButton::buttonColourId, surface.interpolatedWith(accent, .32f));
         previewForm.setComponentID("template-preview");
         previewForm.onClick = [this] { regenerate(); };
+        findForm.setComponentID("find-template");
+        findForm.onClick = [this] { findTemplate(); };
         const auto requestTemplate = [this, create](Destination next) {
             if (!create) return;
             create(*this, [safe = SafePointer<GeneratorPanel>(this)]() -> std::optional<MemoryBlock> {
@@ -1249,6 +1277,7 @@ public:
                             safe->selectDraft(-1);
                             safe->loadProgression(next.after);
                             safe->composition = std::move(next);
+                            safe->recordChordDraft(TRANS("AI draft"));
                         }
                         safe->status.setText(fullSong ? TRANS("Review the complete arrangement before applying.")
                                                        : TRANS("Review the progression and apply it to the chord lane."),dontSendNotification);
@@ -1263,13 +1292,28 @@ public:
             button.setClickingTogglesState(false);
             button.onClick = [this, i] { chooseLocal(i); };
         }
+        chordHistory.setComponentID("chord-drafts");
+        chordHistory.setTitle(TRANS("Chord drafts"));
+        chordHistory.setTextWhenNothingSelected(TRANS("Chord drafts"));
+        chordHistory.onChange = [this] {
+            const int index = chordHistory.getSelectedItemIndex();
+            if (composing || !isPositiveAndBelow(index,int(chordDrafts.size()))) return;
+            stopListening();
+            const auto& draft = chordDrafts[size_t(index)];
+            composition.after = draft.score;
+            loadProgression(draft.score);
+            variations = draft.variations;
+            selectDraft(draft.local);
+            status.setText(TRANS("Review the progression and apply it to the chord lane."),dontSendNotification);
+            syncCompositionControls();
+        };
         variation.onClick = [this] {
             const int index = sectionChoice.getSelectedItemIndex();
             if (!isPositiveAndBelow(index, progression.size())) return;
             const auto score = JSON::parse(composition.before.toString());
             progression.getReference(index).getDynamicObject()->setProperty("chords",
                 localPattern(score, progression[index], ++variations[size_t(index)]));
-            if (rebuildProgression()) selectDraft(-1);
+            if (rebuildProgression()) recordChordDraft(TRANS("Section variation"));
         };
         sectionChoice.setComponentID("progression-section");
         sectionChoice.setTitle(TRANS("Section"));
@@ -1292,7 +1336,7 @@ public:
             auto* row = progression.getReference(index).getDynamicObject();
             const auto previous = row->getProperty("chords");
             row->setProperty("chords", symbols);
-            if (rebuildProgression()) selectDraft(-1);
+            if (rebuildProgression()) recordChordDraft(TRANS("Section edit"));
             else {
                 row->setProperty("chords", previous);
                 showPattern();
@@ -1429,6 +1473,8 @@ public:
 
     void showComposition(Destination next, const MemoryBlock& score, DraftScope scope = {}) {
         brief.clear();
+        chordDrafts.clear();
+        chordHistory.clear(dontSendNotification);
         composition = {score, {}, {},std::move(scope)};
         const auto source = JSON::parse(score.toString());
         promptGuide.setContext(source);
@@ -1503,7 +1549,8 @@ public:
                 resetAuditionTempo.setBounds(listen.removeFromRight(83).reduced(2,4));
                 brief.setBounds(area.removeFromTop(60).reduced(2,3));
                 auto ai = area.removeFromTop(36);
-                chordsOnly.setBounds(ai.removeFromLeft(jmin(230,ai.getWidth())).reduced(2,3));
+                chordsOnly.setBounds(ai.removeFromLeft(jmin(230,ai.getWidth()/2)).reduced(2,3));
+                chordHistory.setBounds(ai.removeFromRight(jmin(250,ai.getWidth())).reduced(2,3));
                 auto row = area.removeFromTop(37);
                 sectionChoice.setBounds(row.removeFromLeft(jmin(160,row.getWidth()/3)).reduced(2,4));
                 variation.setBounds(row.removeFromRight(91).reduced(2,4));
@@ -1553,7 +1600,9 @@ public:
         single(genre);
         single(mood);
         single(form);
-        previewForm.setBounds(left.removeFromTop(32));
+        auto formActions = left.removeFromTop(32);
+        previewForm.setBounds(formActions.removeFromLeft(formActions.getWidth()/2).withTrimmedRight(3));
+        findForm.setBounds(formActions.withTrimmedLeft(3));
         left.removeFromTop(24);
         const auto pair = [&](Component& a, Component& b) {
             auto row = left.removeFromTop(27);
@@ -1579,8 +1628,8 @@ public:
     }
 
 private:
-    std::array<Component*,31> compositionControls() {
-        return {&brief,&songPreview,&chordsOnly,&wholeSong,&applyMusic,&tuneTemplate,&promptGuide,
+    std::array<Component*,32> compositionControls() {
+        return {&brief,&songPreview,&chordHistory,&chordsOnly,&wholeSong,&applyMusic,&tuneTemplate,&promptGuide,
                 &songPromptGuide,&localSong,&songCandidates,&previewNotice,
                 &localChoices[0],&localChoices[1],&localChoices[2],&variation,&sectionChoice,&pattern,&updatePattern,&mapView,
                 &auditionSection,&auditionSong,&stopAudition,&previewTempo,&resetAuditionTempo,&backToChords,&nextToSong,&songBrief,&songFocus,&songDensity,&songSummary,&songTracks};
@@ -1747,7 +1796,16 @@ private:
         for (auto& row : progression)
             row.getDynamicObject()->setProperty("chords",localPattern(score,row,index));
         std::fill(variations.begin(),variations.end(),index);
-        if (rebuildProgression()) selectDraft(index);
+        if (rebuildProgression()) recordChordDraft(TRANS("Local draft") + " " + String(index + 1),index);
+    }
+
+    void recordChordDraft(const String& name, int local = -1) {
+        selectDraft(local);
+        chordDrafts.push_back({composition.after,variations,local});
+        const int id = int(chordDrafts.size());
+        chordHistory.addItem(TRANS("Chord drafts") + " " + String(id) + "  /  " + name,id);
+        chordHistory.setSelectedId(id,dontSendNotification);
+        chordHistory.setEnabled(!composing);
     }
 
     void loadProgression(const MemoryBlock& score) {
@@ -1793,6 +1851,7 @@ private:
     void syncCompositionControls() {
         for (Component* control : std::array<Component*,8>{&chordsOnly,&wholeSong,&tuneTemplate,&promptGuide,&variation,&updatePattern,&previewTempo,&resetAuditionTempo})
             control->setEnabled(!composing);
+        chordHistory.setEnabled(!composing && !chordDrafts.empty());
         busy.setVisible(composing);
         for (auto& button : localChoices) button.setEnabled(!composing);
         brief.setReadOnly(composing);
@@ -1824,7 +1883,7 @@ private:
             auditionSong.setButtonText(next == Destination::song ? TRANS("Listen to draft") : TRANS("Listen song"));
             tuneTemplate.setVisible(next == Destination::chords);
             if (next == Destination::chords) {
-                for (auto* child : std::array<Component*,18>{&brief,&chordsOnly,&promptGuide,&localChoices[0],&localChoices[1],
+                for (auto* child : std::array<Component*,19>{&brief,&chordHistory,&chordsOnly,&promptGuide,&localChoices[0],&localChoices[1],
                     &localChoices[2],&variation,&sectionChoice,&pattern,&updatePattern,&mapView,&auditionSection,&auditionSong,
                     &stopAudition,&previewTempo,&resetAuditionTempo,&nextToSong,&applyMusic}) child->setVisible(true);
                 applyMusic.setButtonText(TRANS("Apply chords and close"));
@@ -1867,6 +1926,45 @@ private:
     }
 
     bool templateCurrent() const { return appliedSelection && *appliedSelection == selection(); }
+
+    void findTemplate() {
+        auto* window = new AlertWindow(TRANS("Find a template"),TRANS("Search all genres and song forms."),
+                                       MessageBoxIconType::NoIcon,&findForm);
+        window->addTextEditor("query",{},TRANS("Genre") + " / " + TRANS("Song form"));
+        window->addComboBox("results",{},TRANS("Song form"));
+        window->addButton(TRANS("Preview form"),1,KeyPress(KeyPress::returnKey));
+        window->addButton(TRANS("Cancel"),0,KeyPress(KeyPress::escapeKey));
+        constexpr int formCount = int(genres.front().forms.size());
+        auto* input = window->getTextEditor("query");
+        auto* results = window->getComboBoxComponent("results");
+        auto* preview = window->getButton(TRANS("Preview form"));
+        input->onTextChange = [input,results,preview] {
+            const auto query = input->getText().trim();
+            results->clear(dontSendNotification);
+            for (int g = 0; g < int(genres.size()); ++g) {
+                const auto& entry = genres[size_t(g)];
+                for (int f = 0; f < formCount; ++f) {
+                    const auto name = entry.forms[size_t(f)].name;
+                    const auto label = TRANS(entry.name) + " / " + TRANS(name);
+                    if (query.isEmpty() || label.containsIgnoreCase(query) || (String(entry.name) + " / " + name).containsIgnoreCase(query))
+                        results->addItem(label,g * formCount + f + 1);
+                }
+            }
+            results->setSelectedItemIndex(0,dontSendNotification);
+            results->setEnabled(results->getNumItems() > 0);
+            preview->setEnabled(results->isEnabled());
+        };
+        input->onTextChange();
+        window->enterModalState(true,ModalCallbackFunction::create(
+            [safe=SafePointer<GeneratorPanel>(this),results](int accepted) {
+                if (!safe || !accepted || results->getSelectedId() == 0) return;
+                const int selected = results->getSelectedId() - 1;
+                safe->genre.setSelectedId(selected/formCount + 1,dontSendNotification);
+                safe->refreshForms();
+                safe->form.setSelectedId(selected%formCount + 1,dontSendNotification);
+                safe->regenerate();
+            }),true);
+    }
 
     void refreshForms() {
         const auto index = genre.getSelectedId() - 1;
@@ -1999,6 +2097,7 @@ private:
     double scoreBpm = 120.;
     TextButton resetAuditionTempo{TRANS("Reset tempo")};
     TextButton previewForm{TRANS("Preview form")}, generate{TRANS("Create template only")}, addSection{TRANS("Add section")};
+    TextButton findForm{TRANS("Find a template")};
     TextButton createChords{TRANS("Create and plan chords")};
     TextButton useCurrent{TRANS("Use open project")};
     Label status, summary, previewNotice;
@@ -2015,6 +2114,9 @@ private:
     int localSongTake = 0;
     Label songSummary,songTracks;
     TextButton applyMusic{TRANS("Apply music")}, tuneTemplate{TRANS("New template")};
+    struct ChordDraft { MemoryBlock score; std::vector<int> variations; int local; };
+    std::vector<ChordDraft> chordDrafts;
+    ComboBox chordHistory;
     std::array<TextButton,3> localChoices;
     TextButton variation{TRANS("Try variation")}, updatePattern{TRANS("Update section")};
     PromptIdeas promptGuide;
@@ -2341,6 +2443,21 @@ int checkProjectGenerator(bool expectInstalled) {
             && PNGImageFormat().writeImageToStream(target.createComponentSnapshot(target.getLocalBounds()), image);
     };
     if (!snapshot("OSTF_GENERATOR_START_PNG", panel)) return 7;
+    auto* finder = dynamic_cast<Button*>(panel.findChildWithID("find-template"));
+    if (!finder || !finder->isVisible()) return 133;
+    finder->onClick();
+    auto* searchWindow = dynamic_cast<AlertWindow*>(Component::getCurrentlyModalComponent());
+    if (!searchWindow) return 134;
+    auto* results = searchWindow->getComboBoxComponent("results");
+    auto* query = searchWindow->getTextEditor("query");
+    if (!results || !query || results->getNumItems() != int(genres.size() * genres.front().forms.size())) return 135;
+    query->setText("Blues",false);
+    query->onTextChange();
+    if (results->getNumItems() <= 0 || results->getNumItems() >= int(genres.size() * genres.front().forms.size())) return 136;
+    query->setText("nonexistent-title-42",false);
+    query->onTextChange();
+    if (results->getNumItems() != 0 || searchWindow->getButton(TRANS("Preview form"))->isEnabled()) return 137;
+    searchWindow->exitModalState(0);
     auto* tempo = dynamic_cast<Slider*>(panel.findChildWithID("template-tempo"));
     auto* drums = dynamic_cast<ToggleButton*>(partsViewport->getViewedComponent()->findChildWithID("template-part-drums"));
     SectionRow* first = nullptr;
@@ -2364,6 +2481,42 @@ int checkProjectGenerator(bool expectInstalled) {
     MemoryInputStream stream(json.toRawUTF8(), json.getNumBytesAsUTF8(), false);
     if (!studio.openPreview(stream, {}, true)) return 19;
     const auto before = studio.project_->sourceScore;
+    int goToGlobal = 0, sectionOption = 0;
+    const auto menu = studio.timelineMenu();
+    PopupMenu::MenuItemIterator items(menu);
+    while (items.next()) {
+        const auto& item = items.getItem();
+        if (item.text == TRANS("Go to global timeline")) goToGlobal = item.itemID;
+        if (item.text == TRANS("Sections")) sectionOption = item.itemID;
+    }
+    if (!goToGlobal || !sectionOption) return 125;
+    studio.setSize(1300,550);
+    const auto mask = studio.timelineLaneMask_;
+    auto* preferences = studio.viewPreferences_.getUserSettings();
+    constexpr auto lanesPreference = "timelineLanesWithLyrics";
+    const bool savedPreference = preferences && preferences->containsKey(lanesPreference);
+    const auto savedLanes = savedPreference ? preferences->getValue(lanesPreference) : String{};
+    const ScopeGuard restoreLanes{[&] {
+        if (!preferences) return;
+        if (savedPreference) preferences->setValue(lanesPreference,savedLanes);
+        else preferences->removeValue(lanesPreference);
+        studio.viewPreferences_.saveIfNeeded();
+    }};
+    studio.timelineLaneMask_ |= 1u << unsigned(ostfstudio::TimelineLane::section);
+    studio.refreshTimelineLanes();
+    studio.resized();
+    auto& scroll = studio.verticalScroll_;
+    scroll.setCurrentRangeStart(scroll.getMaximumRangeLimit(),sendNotificationSync);
+    if (scroll.getCurrentRangeStart() <= 0.) return 126;
+    studio.menuItemSelected(goToGlobal,0);
+    if (scroll.getCurrentRangeStart() != 0.) return 127;
+    studio.menuItemSelected(sectionOption,0);
+    scroll.setCurrentRangeStart(scroll.getMaximumRangeLimit(),sendNotificationSync);
+    studio.menuItemSelected(sectionOption,0);
+    if (scroll.getCurrentRangeStart() != 0.) return 128;
+    studio.timelineLaneMask_ = mask;
+    studio.refreshTimelineLanes();
+    studio.setSize(1300,830);
     if (studio.project_->programChanges[0].size() != 1 || studio.project_->programChanges[0][0].program != 80
         || studio.trackControls_[0]->instrumentAssignment.isObject()) return 39;
 
@@ -2484,6 +2637,12 @@ int checkProjectGenerator(bool expectInstalled) {
     enteredBrief->setText("Use a contrasting bridge.");
     auto* guide = dynamic_cast<PromptIdeas*>(musicPanel.findChildWithID("composition-guide"));
     if (!guide || !guide->isVisible()) return 76;
+    auto* promptSearch = dynamic_cast<TextEditor*>(guide->findChildWithID("prompt-search"));
+    if (!promptSearch || !promptSearch->isVisible()) return 129;
+    promptSearch->setText("Metric phrasing",false);
+    promptSearch->onTextChange();
+    promptSearch->setText({},false);
+    promptSearch->onTextChange();
     guide->insert("Hold the tonic.");
     if (!enteredBrief->getText().contains("Hold the tonic.")) return 77;
     enteredBrief->setText("Use a contrasting bridge.");
@@ -2492,6 +2651,14 @@ int checkProjectGenerator(bool expectInstalled) {
     const auto firstSection = localSections[0];
     if (localPattern(localScore,firstSection,0) == localPattern(localScore,firstSection,1)
         || localPattern(localScore,firstSection,1) == localPattern(localScore,firstSection,2)) return 67;
+    const auto transition = toolObject({{"bars",8},{"role","bridge"}});
+    bool localMidBar = false;
+    for (int i = 0; i < 3; ++i) {
+        const auto spans = readChordSpans(localPattern(localScore,transition,i),8 * 12,12);
+        if (!spans) return 138;
+        for (const auto& span : *spans) localMidBar |= span.steps % 12 != 0;
+    }
+    if (!localMidBar) return 139;
     const auto verse = localPattern(localScore,toolObject({{"bars",8},{"role","verse"}}),0);
     if (verse.size() != 8 || verse[0] != verse[1] || (verse[0] == verse[4] && verse[1] == verse[5]
         && verse[2] == verse[6] && verse[3] == verse[7])) return 86;
@@ -2512,6 +2679,12 @@ int checkProjectGenerator(bool expectInstalled) {
     auto* update = dynamic_cast<Button*>(musicPanel.findChildWithID("progression-update"));
     if (!pattern || !update || !pattern->isVisible()) return 54;
     const auto originalPattern = pattern->getText();
+    auto* chordDrafts = dynamic_cast<ComboBox*>(musicPanel.findChildWithID("chord-drafts"));
+    if (!chordDrafts || !chordDrafts->isVisible() || chordDrafts->getNumItems() != 5) return 130;
+    chordDrafts->setSelectedId(1,sendNotificationSync);
+    if (pattern->getText() == originalPattern) return 131;
+    chordDrafts->setSelectedId(5,sendNotificationSync);
+    if (pattern->getText() != originalPattern) return 132;
     if (originalPattern != "Dm7@18 G7@6 Cmaj7@48") return 91;
     pattern->setText("Cunknown");
     update->onClick();

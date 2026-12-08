@@ -2653,3 +2653,12 @@ countries: jp
 "Keep the same lead motif but vary the accompaniment rhythm and backing register on the repeat." = "主旋律のモチーフを保ちながら、二回目は伴奏のリズムと音域を変える。"
 "Metric phrasing" = "拍子に沿ったフレージング"
 "Accent the meter's strong beats and avoid cutting off sustained notes at the phrase boundary." = "拍子の強拍を意識して、持続音をフレーズの境目で急に切らない。"
+
+"Go to global timeline" = "グローバル項目の先頭へ"
+"Find a template" = "テンプレートを探す"
+"Search all genres and song forms." = "ジャンルや曲構成の名前で探せます。"
+"Search prompt examples" = "プロンプト例を検索"
+"No prompt examples match." = "一致するプロンプト例がありません。"
+"Chord drafts" = "コード進行案"
+"Section variation" = "構成の別案"
+"Section edit" = "構成の編集"

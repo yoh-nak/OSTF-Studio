@@ -160,7 +160,7 @@ void selectSdkPython(std::unique_ptr<juce::FileChooser>& chooser, std::function<
 }
 constexpr int firstThemeId = 89;
 constexpr int themeCount = static_cast<int>(std::size(ostfstudio::console::finishes));
-constexpr int timelineMenuBase = 100;
+constexpr int timelineMenuBase = 100, revealGlobalTimeline = 109;
 constexpr int showTheory = 80, showChordFit = 81, showScaleFit = 82, scaleReferenceBase = 1000;
 constexpr int musicSettings = 83, musicTransform = 85, musicAudition = 86, undoScore = 87, redoScore = 88;
 constexpr int demoMenuBase = 300;
@@ -1412,6 +1412,8 @@ juce::StringArray MainComponent::getMenuBarNames() { return {TRANS("File"), TRAN
 
 juce::PopupMenu MainComponent::timelineMenu() const {
     juce::PopupMenu lanes;
+    lanes.addItem(revealGlobalTimeline, TRANS("Go to global timeline"), project_ && rowOverlay_.isVisible());
+    lanes.addSeparator();
     for (std::size_t i = 0; i < std::size(selectableTimelineLanes); ++i)
         lanes.addItem(timelineMenuBase + static_cast<int>(i), juce::translate(timelineMenuLabels[i]), true,
                       (timelineLaneMask_ & laneBit(selectableTimelineLanes[i])) != 0);
@@ -1834,6 +1836,12 @@ void MainComponent::menuItemSelected(int item, int) {
         }
         return;
     }
+    if (item == revealGlobalTimeline) {
+        verticalScroll_.setCurrentRangeStart(0, juce::dontSendNotification);
+        resized();
+        repaint();
+        return;
+    }
     if (item >= timelineMenuBase && item < timelineMenuBase + static_cast<int>(std::size(selectableTimelineLanes))) {
         const auto lane = selectableTimelineLanes[static_cast<std::size_t>(item - timelineMenuBase)];
         timelineLaneMask_ ^= laneBit(lane);
@@ -1845,6 +1853,24 @@ void MainComponent::menuItemSelected(int item, int) {
         viewPreferences_.saveIfNeeded();
         refreshTimelineLanes();
         resized();
+        if ((timelineLaneMask_ & laneBit(lane)) && project_ && rowOverlay_.isVisible()) {
+            const auto found = std::find_if(displayedGlobalLanes_.begin(), displayedGlobalLanes_.end(),
+                [lane](const auto& row) { return row.kind == lane; });
+            if (found != displayedGlobalLanes_.end()) {
+                const int height = groupDefaults_[static_cast<std::size_t>(HeightGroup::lanes)];
+                int offset = int(found - displayedGlobalLanes_.begin()) * height;
+                if (theoryVisible_ && std::any_of(displayedGlobalLanes_.begin(), found,
+                    [](const auto& row) { return row.kind == TimelineLane::chord; })) offset += 2 * timelineRowHeight();
+                const auto scroll = verticalScroll_.getCurrentRangeStart();
+                const int available = rowOverlay_.getHeight() - timelineRowHeight();
+                if (offset < scroll || offset + height > scroll + available) {
+                    verticalScroll_.setCurrentRangeStart(offset, juce::dontSendNotification);
+                    resized();
+                }
+            } else if (lane == TimelineLane::voicing && project_->chordVoicingTrack.value_or(trackRows_.size()) < trackRows_.size()) {
+                revealRow(trackRows_[*project_->chordVoicingTrack]);
+            }
+        }
         repaint();
         return;
     }
