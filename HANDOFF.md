@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Sequence Generator explicit takes and piano-roll edits
+
+Continued from 8ea0ab6 on codex/sequence-arranger-workspace. The original AMXD makes slot selection and official OSTF adoption separate, and supports piano-roll draw, drag and delete. Studio now exposes creating a blank take, duplicating an existing performance, previewing, and adopting from a dedicated take row. Empty and duplicate takes start inactive. Double-click draws, dragging moves with the current subdivision, and right-click deletes. The saved take is edited in place with undo, while editing the arrangement view or a candidate creates a draft. Whole-section take ownership and existing clip boundaries still govern native edits. Performance CC, bend and aftertouch lanes and the original genre-specific strategy engines remain outside this change.
+
+Reviewed the SDK 0.12.0 (3c4a1cd) release, developer guide and source-tick and comp contracts. The released saved-score note query and take audit do not provide in-memory Core 5.1/5.2 authoring. Studio reuses its validated comp edit, copy and note-link synchronization; the SDK pin and score format remain unchanged.
+
+The Windows x64 Release preview is build-tools/sequence-takes-preview/OSTF Studio.exe. Four staged application smokes and fifteen targeted CTests passed, including the shared piano editor and guitar take regressions. The Sequence Generator smoke creates an empty take, inserts and moves a note, duplicates the take, deletes the original note, and confirms the duplicate and current arrangement remain intact. The staged editor snapshot is build-tools/sequence-takes-preview/sequence-generator.png. macOS and installers were not verified.
+
 ## Sequence Generator track notes and banks
 
 Continued from 615afc8 on codex/sequence-arranger-workspace. The original AMXD loads existing section notes into Bank A, separates the viewed Bank from the official OSTF Bank, and keeps alternatives per section. Studio shows the owning track's arrangement at open and lists exact-section native takes as lettered bank tabs. An idea can be saved inactive or saved and immediately selected for the arrangement in a single undoable edit. The source comp is retained. Auditioning an alternative changes only the temporary playback projection. Variation, octave voicing and ending resolution can start from the track's existing notes. Legacy Studio take authoring restrictions and native exact-section group bounds still apply.

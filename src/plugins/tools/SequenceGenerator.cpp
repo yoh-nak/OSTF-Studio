@@ -3,6 +3,7 @@
 #include "SequenceOptions.h"
 #include "../StudioToolEditor.h"
 #include <span>
+#include <utility>
 
 namespace {
 using namespace juce;
@@ -97,7 +98,7 @@ public:
 class Editor final : public ostfstudio::StudioToolEditor, private Timer {
 public:
     explicit Editor(Sequence& processor):StudioToolEditor(processor),proc(processor),shapeEditor(face) {
-        for (auto* component:std::initializer_list<Component*>{&title,&instrument,&sections,&banks,&drafts,&views,&shapes,
+        for (auto* component:std::initializer_list<Component*>{&title,&instrument,&sections,&takeHeading,&banks,&drafts,&views,&shapes,
             &shapeHeading,&shapeEditor,&message,&resolve,&lockSeed,&loop,&follow,&genrePreset})
             addAndMakeVisible(component);
         title.setText("Sequence Generator",dontSendNotification);
@@ -105,7 +106,9 @@ public:
         instrument.setJustificationType(Justification::centredRight);
         sections.setTitle(toolText("Song sections","曲の構成"));
         sections.setComponentID("sequence-section");
-        banks.setTitle(toolText("Section banks","構成のバンク"));
+        takeHeading.setText(toolText("Takes","テイク"),dontSendNotification);
+        takeHeading.setFont(FontOptions(14.f,Font::bold));
+        banks.setTitle(toolText("Section takes","構成のテイク"));
         banks.setComponentID("sequence-bank");
         banks.changed=[this](int i){if (isPositiveAndBelow(i,bankIds.size())) run("bank",bankIds[i]);};
         drafts.setTitle(toolText("Sequence ideas","シーケンス候補"));
@@ -164,9 +167,11 @@ public:
         addButton(listen,"Play section","構成を再生","listen");
         addButton(listenSong,"Play whole song","全体を再生","listenSong");
         addButton(stop,"Stop","停止","stop");
-        addButton(apply,"Save & use as new bank","新規バンクに保存して反映","apply");
-        addButton(saveBank,"Save as bank","バンクに保存","saveBank");
-        addButton(useBank,"Use this bank","このバンクを反映","useBank");
+        addButton(apply,"Save & use new take","新規テイクで保存して反映","apply");
+        addButton(newTake,"Empty take","空のテイク","newTake");
+        addButton(copyTake,"Duplicate take","テイクを複製","copyTake");
+        addButton(saveBank,"Save idea as take","候補をテイクに保存","saveBank");
+        addButton(useBank,"Use this take","このテイクを反映","useBank");
         addButton(vary,"Variation","変奏","variation");
         addButton(revoice,"Octave voicing","音域を調整","revoice");
         addButton(ending,"Resolve ending","終止音を調整","ending");
@@ -197,10 +202,13 @@ public:
         area.removeFromTop(5);
         row=area.removeFromTop(32);
         useBank.setBounds(row.removeFromRight(147).reduced(2,1));
-        saveBank.setBounds(row.removeFromRight(137).reduced(2,1));
+        copyTake.setBounds(row.removeFromRight(117).reduced(2,1));
+        newTake.setBounds(row.removeFromRight(98).reduced(2,1));
+        takeHeading.setBounds(row.removeFromLeft(58));
         banks.setBounds(row.reduced(1,0));
         row=area.removeFromTop(32);
         apply.setBounds(row.removeFromRight(187).reduced(2,1));
+        saveBank.setBounds(row.removeFromRight(133).reduced(2,1));
         ending.setBounds(row.removeFromRight(104).reduced(2,1));
         revoice.setBounds(row.removeFromRight(104).reduced(2,1));
         vary.setBounds(row.removeFromRight(86).reduced(2,1));
@@ -259,18 +267,17 @@ public:
         if (roll.isEmpty()) return;
         g.setColour(palette.surface);
         g.fillRoundedRectangle(roll.toFloat(),5.f);
-        auto area=roll.reduced(6);
-        auto numbers=area.removeFromTop(18);
-        auto ruler=area.removeFromTop(24);
-        const auto keys=area.removeFromLeft(46);
-        numbers.removeFromLeft(46);
-        ruler.removeFromLeft(46);
-        const auto span=std::max<int64>(1,state["span"]);
-        const auto x=[&](int64 tick){return float(area.getX()+area.getWidth()*double(tick)/double(span));};
+        const auto grid=rollGrid();
+        auto headings=roll.reduced(6).withTrimmedLeft(46);
+        const auto numbers=headings.removeFromTop(18);
+        const auto ruler=headings.removeFromTop(24);
+        const auto area=grid.area;
+        const auto keys=area.withX(area.getX()-46).withWidth(46);
+        const auto span=grid.span;
+        const auto x=[&](int64 tick){return grid.x(tick);};
         const auto* notes=state["notes"].getArray();
-        int low=55,high=74;
-        if (notes) for (const auto& note:*notes) {low=std::min(low,int(note[2])-1);high=std::max(high,int(note[2])+1);}
-        const float row=float(area.getHeight())/std::max(1,high-low+1);
+        const int low=grid.low,high=grid.high;
+        const float row=grid.row();
         static constexpr const char* pitches[]{"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
         g.setFont(12.f);
         for (int midi=std::max(0,low);midi<=std::min(127,high);++midi) {
@@ -303,7 +310,7 @@ public:
         }
         if (!notes || notes->isEmpty()) {
             g.setColour(ostfstudio::console::controlText.withAlpha(.81f));
-            g.drawText(toolText("Generate this section to see its notes.","構成を生成すると、ここにノートが表示されます。"),
+            g.drawText(toolText("Double-click to add a note, or generate a phrase.","ダブルクリックでノートを追加するか、フレーズを生成できます。"),
                        area,Justification::centred);
         } else for (const auto& note:*notes) {
             const auto start=x(note[0]),end=x(note[1]);
@@ -318,15 +325,99 @@ public:
         }
     }
 
+    void mouseDown(const MouseEvent& event) override {
+        const auto grid=rollGrid();
+        if (!bool(state["canEditRoll"]) || !grid.area.contains(event.getPosition())) return;
+        const int hit=hitNote(grid,event.getPosition());
+        if (event.mods.isPopupMenu()) {
+            if (hit>=0) sendRollEdit("rollErase",hit,0,0,0);
+        } else if (hit>=0 && event.mods.isLeftButtonDown()) {
+            dragIndex=hit;
+            dragNote=state["notes"][hit];
+            dragContext=state;
+        }
+    }
+
+    void mouseUp(const MouseEvent& event) override {
+        const auto index=std::exchange(dragIndex,-1);
+        if (index<0 || !event.mouseWasDraggedSinceMouseDown() || !samePhrase(dragContext)) return;
+        const auto grid=rollGrid();
+        const auto step=snapStep();
+        const auto length=int64(dragNote[1])-int64(dragNote[0]);
+        if (length<1 || length>grid.span) return;
+        const auto difference=double(event.getDistanceFromDragStartX())*grid.span/std::max(1,grid.area.getWidth());
+        const auto at=std::clamp(int64(dragNote[0])+int64(std::llround(difference/step))*step,int64(0),grid.span-length);
+        const auto pitch=std::clamp(int(dragNote[2])-roundToInt(event.getDistanceFromDragStartY()/std::max(1.f,grid.row())),0,127);
+        if (at!=int64(dragNote[0]) || pitch!=int(dragNote[2])) sendRollEdit("rollMove",index,at,pitch,0);
+    }
+
+    void mouseDoubleClick(const MouseEvent& event) override {
+        const auto grid=rollGrid();
+        if (!event.mods.isLeftButtonDown() || !bool(state["canEditRoll"]) || !grid.area.contains(event.getPosition())
+            || hitNote(grid,event.getPosition())>=0) return;
+        const auto step=snapStep();
+        const auto at=std::min(grid.span-1,grid.tick(event.x)/step*step);
+        const auto pitch=std::clamp(grid.high-int((event.y-grid.area.getY())/std::max(.01f,grid.row())),0,127);
+        const auto length=std::min(grid.span-at,std::max(int64(1),step*int(gate.getValue())/100));
+        sendRollEdit("rollInsert",-1,at,pitch,length);
+    }
+
 private:
+    struct RollGrid {
+        Rectangle<int> area;
+        int low=55,high=74;
+        int64 span=1;
+        float row() const {return float(area.getHeight())/(high-low+1);}
+        float x(int64 at) const {return float(area.getX()+area.getWidth()*double(at)/span);}
+        int64 tick(int xPos) const {return int64(double(xPos-area.getX())*span/std::max(1,area.getWidth()));}
+    };
+
+    RollGrid rollGrid() const {
+        RollGrid grid{roll.reduced(6).withTrimmedTop(42).withTrimmedLeft(46)};
+        grid.span=std::max<int64>(1,state["span"]);
+        if (const auto* notes=state["notes"].getArray())
+            for (const auto& note:*notes) {
+                grid.low=std::min(grid.low,int(note[2])-1);
+                grid.high=std::max(grid.high,int(note[2])+1);
+            }
+        return grid;
+    }
+
+    int hitNote(const RollGrid& grid,Point<int> position) const {
+        const auto* notes=state["notes"].getArray();
+        if (!notes) return -1;
+        const auto row=grid.row();
+        for (int i=notes->size();--i>=0;) {
+            const auto& note=notes->getReference(i);
+            const auto start=grid.x(note[0]);
+            const auto top=grid.area.getY()+(grid.high-int(note[2]))*row;
+            if (Rectangle<float>{start,top,std::max(2.f,grid.x(note[1])-start),row}.contains(position.toFloat())) return i;
+        }
+        return -1;
+    }
+
+    int64 snapStep() const {return std::max<int64>(1,int64(state["ppq"])/std::max(1,int(rate.getValue())));}
+
+    bool samePhrase(const var& other) const {
+        return state["section"]==other["section"] && state["bank"]==other["bank"]
+            && state["draft"]==other["draft"] && state["notes"]==other["notes"];
+    }
+
+    void sendRollEdit(String action,int note,int64 at,int pitch,int64 length) {
+        const auto response=send(toolObject({{"action",action},{"section",state["section"]},{"bank",state["bank"]},
+            {"draft",state["draft"]},{"note",note},{"at",at},{"pitch",pitch},{"length",length}}));
+        if (response.hasProperty("error")) message.setText(response["error"].toString(),dontSendNotification);
+        else run("status");
+    }
+
     Sequence& proc;
-    Label title,instrument,message,shapeHeading;
+    Label title,instrument,message,shapeHeading,takeHeading;
     ToolTabs sections,banks,drafts,views,shapes;
     ShapeEditor shapeEditor;
     ComboBox mode,pitch,rhythm;
     Slider rate,motif,octave,inversion,density,gate,swing,complexity,ratchet,chance,humanize,seed;
     ToggleButton resolve,lockSeed,loop,follow;
-    TextButton cursor,generate,generateSong,compare,listen,listenSong,stop,apply,saveBank,useBank,vary,revoice,ending,genrePreset;
+    TextButton cursor,generate,generateSong,compare,listen,listenSong,stop,apply,saveBank,useBank,newTake,copyTake,vary,revoice,ending,genrePreset;
     std::array<Label,15> captions;
     std::array<Component*,15> controls{};
     var state;
@@ -335,6 +426,8 @@ private:
     int page=0, timerCount=0;
     int64 playhead=-1;
     bool playing=false;
+    int dragIndex=-1;
+    var dragNote,dragContext;
 
     void paintSong(Graphics& g,const Theme& palette) {
         const auto* items=state["sections"].getArray();
@@ -458,7 +551,7 @@ private:
             message.setText(response.getProperty("error",toolText("Open on a pitched MIDI track.","音程のあるMIDIトラックで開いてください。")).toString(),dontSendNotification);
             if (action=="status") {
                 playing=false;playhead=-1;
-                for (auto* button:{&generate,&generateSong,&compare,&listen,&listenSong,&apply,&saveBank,&useBank,&vary,&revoice,&ending,&stop}) button->setEnabled(false);
+                for (auto* button:{&generate,&generateSong,&compare,&listen,&listenSong,&apply,&saveBank,&useBank,&newTake,&copyTake,&vary,&revoice,&ending,&stop}) button->setEnabled(false);
                 repaint();
             }
             return;
@@ -483,8 +576,9 @@ private:
             std::vector<ToolTabs::Item> items;
             bankIds.clear();
             for (const auto& item:*list) {
-                const auto label=(item["id"].toString().isEmpty()?String{}:toolText("Bank ","バンク "))+item["label"].toString()
-                    +(bool(item["active"])?toolText("  In use","  反映済み"):String{});
+                const auto label=(item["id"].toString().isEmpty()?toolText("Arrangement","現在の演奏"):
+                    toolText("Take ","テイク ")+item["label"].toString())
+                    +(bool(item["active"])?toolText("  In use","  使用中"):String{});
                 items.push_back({bankIds.size(),label,bool(item["active"])?TabGlyph::notes:TabGlyph::none});
                 bankIds.add(item["id"].toString());
             }
@@ -513,6 +607,8 @@ private:
         apply.setEnabled(bool(state["canApply"]));
         saveBank.setEnabled(apply.isEnabled());
         useBank.setEnabled(bool(state["canUseBank"]));
+        newTake.setEnabled(bool(state["canCreateTake"]));
+        copyTake.setEnabled(bool(state["canCopyTake"]));
         for (auto* button:{&vary,&revoice,&ending}) button->setEnabled(bool(state["canVary"]));
         instrument.setText(ready?state["instrument"].toString():
             toolText("Assign a track instrument to audition","試聴するにはトラックに音源を設定"),dontSendNotification);
@@ -522,7 +618,7 @@ private:
         if (action!="status" || message.getText().isEmpty() || details.isNotEmpty())
             message.setText(details.isNotEmpty()?details:state["chords"].size()==0
                 ?toolText("Add chords to this section in Studio.","Studioでこの構成にコードを追加してください。")
-                :hasIdea?toolText("Choose a bank to audition, or generate an idea.","バンクを切り替えて試聴するか、新しい案を生成できます。")
+                :hasIdea?toolText("Double-click to add, drag to move, right-click to delete.","ダブルクリックで追加・ドラッグで移動・右クリックで削除")
                 :toolText("Choose a section and generate a phrase.","構成タブを選び、フレーズを生成します。"),dontSendNotification);
         repaint();
     }

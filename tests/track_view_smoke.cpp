@@ -3235,12 +3235,6 @@ int checkNativeTools() {
     if (initial["notes"].size()==0 || initial["banks"].size()!=1) return 62;
     const auto originalNotes=initial["notes"];
     compareButton->onClick();
-    if (const auto image=juce::SystemStats::getEnvironmentVariable("OSTF_SEQUENCE_WORKSPACE_PNG",{});image.isNotEmpty()) {
-        juce::FileOutputStream out{juce::File(image)};
-        const auto capture=sequenceEditor.createComponentSnapshot(sequenceEditor.getLocalBounds(),true,1.25f);
-        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
-            || !juce::PNGImageFormat{}.writeImageToStream(capture,out)) return 60;
-    }
     const auto seed=toolObject({{"density",100},{"chance",100}});
     const auto sequenceRequest=[&](const juce::String& action,int draft=-1,const juce::String& section="part-1") {
         return sequence->sectionRequest(toolObject({{"action",action},{"section",section},{"draft",draft},
@@ -3314,6 +3308,39 @@ int checkNativeTools() {
     studio->undoPianoEdit(false);
     studio->undoPianoEdit(false);
     if (studio->project_->sourceScore!=beforeSequence || !sequenceRequest("apply",draft).hasProperty("error")) return 50;
+    if (!sequenceEditor.findChildWithID("sequence-newTake") || !sequenceEditor.findChildWithID("sequence-copyTake")) return 70;
+    const auto blank=sequenceRequest("newTake");
+    if (blank.hasProperty("error") || blank["notes"].size()!=0 || !bool(blank["canUseBank"])) return 71;
+    const auto editRoll=[&](const juce::String& action,int note,juce::int64 tick,int pitch) {
+        return sequence->sectionRequest(toolObject({{"action",action},{"section",blank["section"]},{"draft",-1},
+            {"bank",blank["bank"]},{"note",note},{"at",tick},{"pitch",pitch},{"length",juce::int64(120)}}));
+    };
+    const auto drawn=editRoll("rollInsert",-1,120,64);
+    if (drawn.hasProperty("error") || drawn["notes"].size()!=1 || int(drawn["notes"][0][2])!=64) {
+        std::cerr << drawn["error"].toString(); return 72;
+    }
+    const auto moved=editRoll("rollMove",0,240,67);
+    if (moved.hasProperty("error") || int(moved["notes"][0][0])!=240 || int(moved["notes"][0][2])!=67) return 73;
+    const auto duplicated=sequenceRequest("copyTake");
+    if (duplicated.hasProperty("error") || duplicated["bank"]==blank["bank"] || duplicated["notes"]!=moved["notes"]) return 74;
+    const auto reselected=selectBank(blank["bank"].toString());
+    if (reselected["notes"]!=moved["notes"]) return 75;
+    const auto erased=editRoll("rollErase",0,0,0);
+    if (erased.hasProperty("error") || erased["notes"].size()!=0) {
+        std::cerr << erased["error"].toString(); return 76;
+    }
+    if (selectBank(duplicated["bank"].toString())["notes"]!=moved["notes"]
+        || selectBank({})["notes"]!=originalNotes) return 77;
+    if (auto* cursorButton=dynamic_cast<juce::TextButton*>(sequenceEditor.findChildWithID("sequence-cursor"))) {
+        selectBank(duplicated["bank"].toString());
+        cursorButton->onClick();
+    }
+    if (const auto image=juce::SystemStats::getEnvironmentVariable("OSTF_SEQUENCE_WORKSPACE_PNG",{});image.isNotEmpty()) {
+        juce::FileOutputStream out{juce::File(image)};
+        const auto capture=sequenceEditor.createComponentSnapshot(sequenceEditor.getLocalBounds(),true,1.25f);
+        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+            || !juce::PNGImageFormat{}.writeImageToStream(capture,out)) return 60;
+    }
     return 0;
 }
 

@@ -3589,10 +3589,12 @@ juce::Result OstfpPreview::editNotes(std::size_t index, const std::vector<NoteEd
         }
         ids.add(event["id"].toString());
     }
-    if (!deleted.empty()) require(!referencesNote(score, deleted), "This note is linked to lyrics or other score data.");
     if (takeState.count>1) writeTrackTakes(score,track,takeState);
     reviseDocument(score, before, "studio-" + juce::Uuid().toString());
     auto data = editedScoreBytes(before, score, {"tracks", "soundSlots", "drumKits", "document",StudioMidiTakes::extension},editableComp);
+    // Comp links are synchronized during serialization. Reject any references that still remain.
+    if (!deleted.empty()) require(!referencesNote(parseObject(data), deleted),
+                                  "This note is linked to lyrics or other score data.");
     const auto result = restoreNoteScore(data);
     if (result.wasOk()) resultingIds = std::move(ids);
     return result;
