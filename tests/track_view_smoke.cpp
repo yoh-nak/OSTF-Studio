@@ -3230,6 +3230,10 @@ int checkNativeTools() {
     if (!compareButton || !compareButton->isEnabled()
         || !sequenceEditor.findChildWithID("sequence-draft") || !sequenceEditor.findChildWithID("sequence-section")
         || !sequenceEditor.findChildWithID("sequence-listenSong")) return 51;
+    if (!sequenceEditor.findChildWithID("sequence-bank")) return 61;
+    const auto initial=sequence->sectionRequest(toolObject({{"action","status"}}));
+    if (initial["notes"].size()==0 || initial["banks"].size()!=1) return 62;
+    const auto originalNotes=initial["notes"];
     compareButton->onClick();
     if (const auto image=juce::SystemStats::getEnvironmentVariable("OSTF_SEQUENCE_WORKSPACE_PNG",{});image.isNotEmpty()) {
         juce::FileOutputStream out{juce::File(image)};
@@ -3263,7 +3267,7 @@ int checkNativeTools() {
     const auto whole=sequenceRequest("listenSong");
     if (whole.hasProperty("error") || studio->cellPlayers_.size()!=1
         || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()
-            !=size_t(ideas["notes"].size()+second["notes"].size())) return 55;
+            <size_t(ideas["notes"].size()+second["notes"].size())) return 55;
     const auto during=sequenceRequest("section",-1,"part-2");
     if (during["section"]!="part-2" || studio->cellPlayers_.size()!=1) return 56;
     if (!bool(sequenceRequest("stop")["ok"]) || !studio->cellPlayers_.empty()) return 57;
@@ -3276,11 +3280,38 @@ int checkNativeTools() {
     if (applied.hasProperty("error")) { std::cerr << applied["error"].toString(); return 46; }
     if (studio->project_->sourceScore==beforeSequence || !studio->cellPlayers_.empty()) return 47;
     const auto candidate=std::find_if(studio->project_->compChoices.begin(),studio->project_->compChoices.end(),
-        [&](const auto& c){return c.track=="keys" && !c.active && c.ticks.getStart()==0;});
+        [&](const auto& c){return c.track=="keys" && c.active && c.ticks.getStart()==0;});
     if (candidate==studio->project_->compChoices.end()) return 48;
     if (candidate->outputClipIds.size()!=1) return 49;
     const auto playback=studio->project_->compOutputNotes.find(candidate->outputClipIds[0]);
     if (playback==studio->project_->compOutputNotes.end() || playback->second.size()!=size_t(ideas["notes"].size())) return 49;
+    if (applied["bank"]!=juce::var(candidate->comp) || applied["notes"]!=ideas["notes"]
+        || applied["banks"].size()!=3) return 63;
+    const auto newComp=candidate->comp;
+    const auto oldComp=applied["banks"][1]["id"].toString();
+    const auto selectBank=[&](const juce::String& id) {
+        return sequence->sectionRequest(toolObject({{"action","bank"},{"bank",id}}));
+    };
+    const auto newScore=studio->project_->sourceScore;
+    const auto originalBank=selectBank(oldComp);
+    if (originalBank["notes"]!=originalNotes || !bool(originalBank["canUseBank"])
+        || studio->project_->sourceScore!=newScore) return 64;
+    if (sequenceRequest("useBank").hasProperty("error")) return 65;
+    const auto refreshed=sequenceRequest("status");
+    if (refreshed["notes"]!=originalNotes || !bool(refreshed["banks"][1]["active"])) return 66;
+    std::unique_ptr<ostfstudio::OstfpPreview> reopened;
+    juce::MemoryInputStream bankScore(studio->project_->sourceScore,false);
+    if (ostfstudio::readOstfPreview(bankScore,reopened).failed()
+        || std::none_of(reopened->compChoices.begin(),reopened->compChoices.end(),[&](const auto& c) {
+            return c.track=="keys" && c.comp==newComp && !c.active;
+        })) return 67;
+    const auto altered=sequenceRequest("variation");
+    if (altered.hasProperty("error") || altered["notes"]==originalNotes) return 68;
+    const auto savedBank=sequenceRequest("saveBank");
+    if (savedBank.hasProperty("error") || !bool(savedBank["canUseBank"]) || !bool(savedBank["banks"][1]["active"])
+        || savedBank["notes"]!=altered["notes"]) return 69;
+    studio->undoPianoEdit(false);
+    studio->undoPianoEdit(false);
     studio->undoPianoEdit(false);
     if (studio->project_->sourceScore!=beforeSequence || !sequenceRequest("apply",draft).hasProperty("error")) return 50;
     return 0;

@@ -19,6 +19,7 @@ struct Note {
     int pitch{}, velocity{};
     bool operator==(const Note&) const = default;
 };
+enum class PhraseEdit { variation, revoice, ending };
 enum class Mode { arpeggio, step, pulse, motif, hybrid };
 enum class Shape { level, rise, fall, arch, wave };
 struct Settings {
@@ -78,6 +79,51 @@ inline Settings bounded(Settings s) {
     s.inversion=std::clamp(s.inversion,0,3); s.motifBeats=std::clamp(s.motifBeats,1,8);
     for (auto& point:s.shapePoints) point=std::clamp(point,-100,100);
     return s;
+}
+
+inline void editPhrase(std::vector<Note>& notes,const std::vector<Chord>& chords,Settings settings,
+                       PhraseEdit edit,std::uint32_t seed) {
+    if (notes.empty()) return;
+    const auto config=bounded(settings);
+    if (edit==PhraseEdit::variation) {
+        std::mt19937 rng(seed);
+        const int depth=std::max(1,config.complexity);
+        for (auto& note:notes) {
+            const int deviation=int(rng()%unsigned(depth*2+1))-depth;
+            note.velocity=std::clamp(note.velocity+deviation/4,1,127);
+            const auto gate=100-int(rng()%unsigned(depth/2+1));
+            const auto length=note.end-note.start;
+            note.end=note.start+std::max<Tick>(1,length/100*gate+length%100*gate/100);
+        }
+        return;
+    }
+    if (edit==PhraseEdit::revoice) {
+        const auto [low,high]=std::minmax_element(notes.begin(),notes.end(),[](auto a,auto b){return a.pitch<b.pitch;});
+        const int mid=(low->pitch+high->pitch)/2;
+        const int target=12*(config.octave+1)+6;
+        const int octaves=std::clamp(int(std::lround((target-mid)/12.0)),-low->pitch/12,(127-high->pitch)/12);
+        for (auto& note:notes) note.pitch+=12*octaves;
+        return;
+    }
+
+    // Resolve only the highest note of the final attack. Parallel notes keep their voicing.
+    auto tail=std::max_element(notes.begin(),notes.end(),[](const auto& a,const auto& b) {
+        return a.start==b.start?a.pitch<b.pitch:a.start<b.start;
+    });
+    const auto chord=std::find_if(chords.begin(),chords.end(),[&](const auto& c) {
+        return c.start<=tail->start && tail->start<c.end;
+    });
+    if (chord==chords.end()) return;
+    const int root=chord->root;
+    int target=-1;
+    for (int midi=root;midi<=127;midi+=12) {
+        if (target>=0 && std::abs(tail->pitch-target)<=std::abs(tail->pitch-midi)) continue;
+        const auto overlap=std::any_of(notes.begin(),notes.end(),[&](const auto& other) {
+            return &other!=&*tail && other.pitch==midi && other.start<tail->end && tail->start<other.end;
+        });
+        if (!overlap) target=midi;
+    }
+    if (target>=0) tail->pitch=target;
 }
 
 inline double contour(Shape shape,double position) {

@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Sequence Generator track notes and banks
+
+Continued from 615afc8 on codex/sequence-arranger-workspace. The original AMXD loads existing section notes into Bank A, separates the viewed Bank from the official OSTF Bank, and keeps alternatives per section. Studio shows the owning track's arrangement at open and lists exact-section native takes as lettered bank tabs. An idea can be saved inactive or saved and immediately selected for the arrangement in a single undoable edit. The source comp is retained. Auditioning an alternative changes only the temporary playback projection. Variation, octave voicing and ending resolution can start from the track's existing notes. Legacy Studio take authoring restrictions and native exact-section group bounds still apply.
+
+Reviewed OSTF SDK 0.12.0 (3c4a1cd), scope, developer guide and note/take APIs. Its source note window reads standalone Core 6.0 with the saved comp, and take validation targets Core 5.4/6.0. This editor requires transient projections and immediate writes to editable Core 5.1/5.2. It reuses Studio's version-validated editor and comp projection and adds no format fields or SDK dependency.
+
+The Windows x64 Release preview is build-tools/sequence-banks-preview/OSTF Studio.exe. Four staged application smokes and twelve targeted CTests passed. The native tool smoke verifies opening existing MIDI, bank save and activation, alternate audition without a score change, bank persistence on reopen, variation, and undo. The editor snapshot is build-tools/sequence-banks-preview/sequence-generator.png. macOS and installers were not verified. Direct piano-roll editing and the AMXD performance MIDI lanes remain unported.
+
 ## Sequence Generator arrangement workspace
 
 Reworked the original AMXD generation-side layout around section tabs, transport, candidates, a piano roll above the generator, and Shape, Musical, and Advanced pages. Each section retains its own active idea. Whole-song preview schedules selected ideas at their original source ticks through the owning track instrument. Loop and follow apply to private audition. The Shape page provides editable five-point contours for density and velocity.

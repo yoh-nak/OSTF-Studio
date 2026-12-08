@@ -97,7 +97,7 @@ public:
 class Editor final : public ostfstudio::StudioToolEditor, private Timer {
 public:
     explicit Editor(Sequence& processor):StudioToolEditor(processor),proc(processor),shapeEditor(face) {
-        for (auto* component:std::initializer_list<Component*>{&title,&instrument,&sections,&drafts,&views,&shapes,
+        for (auto* component:std::initializer_list<Component*>{&title,&instrument,&sections,&banks,&drafts,&views,&shapes,
             &shapeHeading,&shapeEditor,&message,&resolve,&lockSeed,&loop,&follow,&genrePreset})
             addAndMakeVisible(component);
         title.setText("Sequence Generator",dontSendNotification);
@@ -105,6 +105,9 @@ public:
         instrument.setJustificationType(Justification::centredRight);
         sections.setTitle(toolText("Song sections","曲の構成"));
         sections.setComponentID("sequence-section");
+        banks.setTitle(toolText("Section banks","構成のバンク"));
+        banks.setComponentID("sequence-bank");
+        banks.changed=[this](int i){if (isPositiveAndBelow(i,bankIds.size())) run("bank",bankIds[i]);};
         drafts.setTitle(toolText("Sequence ideas","シーケンス候補"));
         drafts.setComponentID("sequence-draft");
         sections.changed=[this](int i){if (isPositiveAndBelow(i,sectionIds.size())) run("section",sectionIds[i]);};
@@ -161,7 +164,12 @@ public:
         addButton(listen,"Play section","構成を再生","listen");
         addButton(listenSong,"Play whole song","全体を再生","listenSong");
         addButton(stop,"Stop","停止","stop");
-        addButton(apply,"Add as new take","新規テイクに追加","apply");
+        addButton(apply,"Save & use as new bank","新規バンクに保存して反映","apply");
+        addButton(saveBank,"Save as bank","バンクに保存","saveBank");
+        addButton(useBank,"Use this bank","このバンクを反映","useBank");
+        addButton(vary,"Variation","変奏","variation");
+        addButton(revoice,"Octave voicing","音域を調整","revoice");
+        addButton(ending,"Resolve ending","終止音を調整","ending");
         for (auto* button:{&generate,&apply})
             button->setColour(TextButton::buttonColourId,findColour(TextButton::buttonOnColourId));
         setResizable(true,true);
@@ -187,8 +195,15 @@ public:
         follow.setBounds(row.removeFromLeft(150).reduced(4,1));
         songStrip=area.removeFromTop(20).reduced(2,2);
         area.removeFromTop(5);
-        row=area.removeFromTop(30);
-        apply.setBounds(row.removeFromRight(153).reduced(2,1));
+        row=area.removeFromTop(32);
+        useBank.setBounds(row.removeFromRight(147).reduced(2,1));
+        saveBank.setBounds(row.removeFromRight(137).reduced(2,1));
+        banks.setBounds(row.reduced(1,0));
+        row=area.removeFromTop(32);
+        apply.setBounds(row.removeFromRight(187).reduced(2,1));
+        ending.setBounds(row.removeFromRight(104).reduced(2,1));
+        revoice.setBounds(row.removeFromRight(104).reduced(2,1));
+        vary.setBounds(row.removeFromRight(86).reduced(2,1));
         drafts.setBounds(row.reduced(1,0));
 
         message.setBounds(area.removeFromBottom(26).reduced(4,1));
@@ -306,16 +321,16 @@ public:
 private:
     Sequence& proc;
     Label title,instrument,message,shapeHeading;
-    ToolTabs sections,drafts,views,shapes;
+    ToolTabs sections,banks,drafts,views,shapes;
     ShapeEditor shapeEditor;
     ComboBox mode,pitch,rhythm;
     Slider rate,motif,octave,inversion,density,gate,swing,complexity,ratchet,chance,humanize,seed;
     ToggleButton resolve,lockSeed,loop,follow;
-    TextButton cursor,generate,generateSong,compare,listen,listenSong,stop,apply,genrePreset;
+    TextButton cursor,generate,generateSong,compare,listen,listenSong,stop,apply,saveBank,useBank,vary,revoice,ending,genrePreset;
     std::array<Label,15> captions;
     std::array<Component*,15> controls{};
     var state;
-    StringArray sectionIds;
+    StringArray sectionIds,bankIds;
     Rectangle<int> roll,songStrip;
     int page=0, timerCount=0;
     int64 playhead=-1;
@@ -431,7 +446,8 @@ private:
         const bool comparison=action=="compare";
         if (comparison) action="generate";
         auto query=toolObject({{"action",action},{"section",section},{"draft",draft},{"loop",loop.getToggleState()}});
-        if (action=="generate" || action=="generateSong") {
+        if (action=="bank") query.getDynamicObject()->setProperty("bank",section);
+        if (action=="generate" || action=="generateSong" || action=="variation" || action=="revoice" || action=="ending") {
             auto* fields=query.getDynamicObject();
             fields->setProperty("options",options());
             fields->setProperty("compare",comparison);
@@ -442,7 +458,7 @@ private:
             message.setText(response.getProperty("error",toolText("Open on a pitched MIDI track.","音程のあるMIDIトラックで開いてください。")).toString(),dontSendNotification);
             if (action=="status") {
                 playing=false;playhead=-1;
-                for (auto* button:{&generate,&generateSong,&compare,&listen,&listenSong,&apply,&stop}) button->setEnabled(false);
+                for (auto* button:{&generate,&generateSong,&compare,&listen,&listenSong,&apply,&saveBank,&useBank,&vary,&revoice,&ending,&stop}) button->setEnabled(false);
                 repaint();
             }
             return;
@@ -462,6 +478,18 @@ private:
             }
             sections.setItems(std::move(items));
             sections.select(sectionIds.indexOf(state["section"].toString()));
+        }
+        if (const auto* list=state["banks"].getArray()) {
+            std::vector<ToolTabs::Item> items;
+            bankIds.clear();
+            for (const auto& item:*list) {
+                const auto label=(item["id"].toString().isEmpty()?String{}:toolText("Bank ","バンク "))+item["label"].toString()
+                    +(bool(item["active"])?toolText("  In use","  反映済み"):String{});
+                items.push_back({bankIds.size(),label,bool(item["active"])?TabGlyph::notes:TabGlyph::none});
+                bankIds.add(item["id"].toString());
+            }
+            banks.setItems(std::move(items));
+            banks.select(int(state["draft"])<0?bankIds.indexOf(state["bank"].toString()):-1);
         }
         if (const auto* list=state["drafts"].getArray()) {
             std::vector<ToolTabs::Item> items;
@@ -483,6 +511,9 @@ private:
         listenSong.setEnabled(bool(state["anyDraft"]) && ready);
         stop.setEnabled(playing);
         apply.setEnabled(bool(state["canApply"]));
+        saveBank.setEnabled(apply.isEnabled());
+        useBank.setEnabled(bool(state["canUseBank"]));
+        for (auto* button:{&vary,&revoice,&ending}) button->setEnabled(bool(state["canVary"]));
         instrument.setText(ready?state["instrument"].toString():
             toolText("Assign a track instrument to audition","試聴するにはトラックに音源を設定"),dontSendNotification);
         auto details=state["message"].toString();
@@ -491,6 +522,7 @@ private:
         if (action!="status" || message.getText().isEmpty() || details.isNotEmpty())
             message.setText(details.isNotEmpty()?details:state["chords"].size()==0
                 ?toolText("Add chords to this section in Studio.","Studioでこの構成にコードを追加してください。")
+                :hasIdea?toolText("Choose a bank to audition, or generate an idea.","バンクを切り替えて試聴するか、新しい案を生成できます。")
                 :toolText("Choose a section and generate a phrase.","構成タブを選び、フレーズを生成します。"),dontSendNotification);
         repaint();
     }

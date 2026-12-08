@@ -16,6 +16,7 @@ struct SequenceSession {
         juce::Array<juce::var> chordLabels;
         std::vector<Draft> drafts;
         int selected=-1, nextNumber=1;
+        juce::String bank;
         const Draft* activeDraft() const {
             const auto found=std::find_if(drafts.begin(),drafts.end(),[&](const auto& draft){return draft.number==selected;});
             return found==drafts.end()?nullptr:&*found;
