@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Chord Voicing Guide theory audit
+
+Continued from a8428b6 on codex/visual-mic-prototype. Re-ran the original AMXD audit for the 79 chord formulas, 58 instrument profiles, 38 genres, category mappings, 24 variation recipes, instrument ranges, fingerboard profiles, performance roles, technique options and written transpositions. The Studio version scopes the technique options to the selected performer setup and keeps the original catalogue.
+
+Shell construction now uses literal chord thirds and sevenths, including the diminished seventh where applicable. The four-note Drop recipe keeps the seventh in extended seventh chords. It stores the close source and checks the real octave move. The UI displays the actual bass position, distinguishes intentional omissions, spells quartal examples by stacked fourths, and shows common-pitch unisons shared between parts. The compact one-hand keyboard recipe can move pitches into a playable register while retaining the bass class and chord tones. Single-player Drop and shell recipes stay within single-player allocations. The new Drop study auditions its close and open voicings through the track’s instrument.
+
+Reviewed OSTF SDK 0.12.0 (3c4a1cd), the developer guide and current SCOPE.json. The local audition bridge still accepts only transient concert-pitch note events. SDK proposal negotiation and edit validation do not participate in this study workflow. The SDK pins and OSTF format boundary remain those of the existing host.
+
+The direct AMXD audit passed. `node tests/chord_voicing_guide.cjs` verified 18,973 piano candidates across all 79 qualities and 12 tonics, checked all 58 instrument profiles, and exercised the shell, Drop, inversion and hand-allocation regressions. The headless browser verified the Cmaj7 close-to-Drop 2 display, played both note groups, and exercised the original study and audition controls.
+
+The Windows x64 Release preview is build-tools/chord-voicing-theory-preview/OSTF Studio.exe. It matches the OSTFStudioGeneratorPreview artifact from the sdk-native tree and includes the final study resources. Four staged application smokes and eight selected CTests passed. The native smoke rendered guide audition through FM Synth in the test DAW and checked score, history and cursor isolation. macOS and physical audio output remain unverified.
+
 ## Chord Voicing Guide
 
 Continued from 415d631 on codex/visual-mic-prototype. The source is Chord_Voicing_Cheat_Sheet_v1.0 (1).amxd. The Max presentation objects display results from its V8 renderer. The renderer SHA-256 is 01109586371f7270c08f9af9b30a7b940605bf8af52e586c9244ce7ea216b6e9. The port keeps the original 79 chord formulas, 58 instrument profiles, 38 genres, category mappings, 24 variation recipes and performance controls. The Studio page renders one consistent candidate through its keyboard, hand or player cards and concert and written pitch labels.

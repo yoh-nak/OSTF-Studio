@@ -573,7 +573,7 @@ function multiPlayerKeyboard(root,inst,genre,q,variant,players){
 function performanceModel(inst,players){
  var style=profile(inst),count=clamp(Math.floor(Number(players)||1),1,4);
  if(style==='mono'||style==='ensemble')return {kind:'independent',players:count,parts:count,maxPerPart:1,independent:true};
- if(style==='mallet')return {kind:'mallet',players:count,parts:count===1?2:count,maxPerPart:count===1?Math.ceil(malletCount(inst)/2):malletCount(inst),independent:count>1};
+ if(style==='mallet')return {kind:'mallet',players:count,parts:count===1?2:count,maxPerPart:count===1?Math.ceil(selectedMalletCount(inst)/2):selectedMalletCount(inst),independent:count>1};
  if(style==='guitar')return {kind:'fretboard',players:count,parts:count===1?2:count,maxPerPart:pluckedProfiles[inst]?pluckedProfiles[inst].open.length:6,independent:count>1};
  return {kind:'keyboard',players:count,parts:count===1?2:4,maxPerPart:5,independent:count>1};
 }
@@ -596,9 +596,11 @@ function performanceAudit(out,inst,players){
    seen[v]=true;total++;
   }
  }
- if(model.kind==='mallet')return total<=Math.min(4,malletCount(inst)*players)&&total>0;
+ if(model.kind==='mallet')return total<=Math.min(4,selectedMalletCount(inst)*players)&&total>0;
  if(model.kind==='independent')return total===players*bowedNotesPerPlayer(inst);
  if(model.kind==='fretboard')return total>=1&&(model.players===1?total<=model.maxPerPart:out.slice(0,model.players).every(function(x){return x.length>0;}));
+ if(model.players===2)return (out[0].length+out[1].length)>0&&(out[2].length+out[3].length)>0;
+ if(model.players>2)return out.slice(0,model.players).every(part=>part.length>0)&&out.slice(model.players).every(part=>!part.length);
  return total>0;
 }
 // v1.26: shared physical-and-visible note domain. A MIDI pitch must satisfy
@@ -652,56 +654,38 @@ function auditVoicing(out,root,inst,q,playersN){
  for(var j=0;j<all.length;j++)if(!allowed[mod(all[j],12)])return false;
  return true;
 }
-function structureInfo(out,root,q,variant,inst){
- var all=[];for(var p=0;p<4;p++)for(var n=0;n<out[p].length;n++)all.push(out[p][n]);
- all.sort(function(a,b){return a-b;});
- var pcs={};for(var j=0;j<all.length;j++)pcs[mod(all[j]-root,12)]=true;
- var bass=all.length?mod(all[0]-root,12):-1;
- var degrees=quality[q],rootOmitted=!pcs[0],intentionalRootless=(variant===6&&degrees.length>=4&&rootOmitted);
- var missing=[],intentional=[],constrained=[];
- for(var k=0;k<degrees.length;k++){
-  var d=mod(degrees[k],12);if(pcs[d])continue;
-  if((d===0&&intentionalRootless)||(variant===9&&hasThirdAndSeventh(out,root,q)&&[0,3,4,10,11].indexOf(d)<0))intentional.push(d);else constrained.push(d);
-  missing.push(d);
- }
- var spread=all.length>1?all[all.length-1]-all[0]:0;
- // Inversions are named by *actual* bass intervals, not by attempted preset operations.
- // Inversions refer to the ACTUAL global bass and the ORDERED chord members,
- // never to a generic semitone-to-inversion lookup (which mislabels sus/altered chords).
- var chordMembers=[];
- for(var ii=0;ii<degrees.length;ii++){
-  var member=mod(degrees[ii],12);
-  if(chordMembers.indexOf(member)<0)chordMembers.push(member);
- }
- var bassPosition=chordMembers.indexOf(bass);
- // Inversions apply only to chord members. Non-chord bass is a slash-bass,
- // not a numbered inversion; describe the actual sounding bass separately.
- var suffix=bass===0?'Root position':bassPosition>=1?(bassPosition===1?'1st inversion':bassPosition===2?'2nd inversion':bassPosition===3?'3rd inversion':(bassPosition+1)+'th chord member in bass'):'Slash bass / non-chord tone';
- if(intentionalRootless)suffix='Rootless';
- if(profile(inst)==='mono'||profile(inst)==='ensemble')suffix='Individual voices';
- return {missing:missing,intentional:intentional,constrained:constrained,span:spread,bass:bass,bassMidi:all.length?all[0]:-1,bassIsChordTone:bassPosition>=0,description:suffix,rootOmitted:rootOmitted,intentionalRootless:intentionalRootless,full:constrained.length===0};
+function structureInfo(out,root,q,variant,construction){
+ const pitches=out.flat().sort((a,b)=>a-b);
+ const degrees=quality[q].map(degree=>mod(degree,12));
+ const present=new Set(pitches.map(pitch=>mod(pitch-root,12)));
+ const bass=mod(pitches[0]-root,12);
+ const rootOmitted=!present.has(0);
+ const intentionalRootless=variant===6&&degrees.length>=4&&rootOmitted;
+ const missing=degrees.filter(degree=>!present.has(degree));
+ const intentional=construction?missing:missing.filter(degree=>degree===0&&intentionalRootless);
+ const bassPosition=degrees.indexOf(bass);
+ const label=catalogue.chords[q];
+ const degree=bassPosition<0?null:spellToneDegree(q,quality[q][bassPosition]);
+ const inversion=/Quartal|Quintal|Cluster|Power 5|^5 add/.test(label)||intentionalRootless
+  ?'member':({2:'first',4:'second',6:'third'}[degree]??'member');
+ const position=bassPosition<0?'nonChord':present.size<2?'member':bass===0?'root':inversion;
+ return {missing,intentional,constrained:missing.filter(degree=>!intentional.includes(degree)),
+  span:pitches.at(-1)-pitches[0],bass,bassMidi:pitches[0],position,rootOmitted,intentionalRootless};
 }
-function hasThirdAndSeventh(out,root,q){
- var degrees=quality[q],third=-1,seventh=-1,pcs={};
- for(var d=0;d<degrees.length;d++){
-  var x=mod(degrees[d],12);if(x===3||x===4)third=x;
-  if(x===10||x===11)seventh=x;
- }
- for(var p=0;p<4;p++)for(var j=0;j<out[p].length;j++)pcs[mod(out[p][j]-root,12)]=1;
- return third>=0&&seventh>=0&&!!pcs[third]&&!!pcs[seventh];
+function shellDegrees(q){
+ const degrees=quality[q];
+ const third=degrees.find(degree=>degree===3||degree===4);
+ const seventh=degrees.find(degree=>degree===10||degree===11||
+   (degree===9&&catalogue.chords[q].startsWith('Diminished 7')));
+ return third!==undefined&&seventh!==undefined?[0,third,seventh]:null;
 }
 function shellCandidate(root,inst,q){
- var degrees=quality[q],third=-1,seventh=-1;
- for(var d=0;d<degrees.length;d++){
-  var pc=mod(degrees[d],12);
-  if(pc===3||pc===4)third=degrees[d];
-  if(pc===10||pc===11)seventh=degrees[d];
- }
- if(third<0||seventh<0)return null;
+ const degrees=shellDegrees(q);
+ if(!degrees)return null;
  var rg=bounds[inst],lo=rg[0],hi=rg[1],used=[],left=[],right=[];
  // A shell is deliberately a three-note root/third/seventh skeleton; all
  // degrees not included in this skeleton remain labelled as intentionally omitted.
- var desired=[{d:0,t:47},{d:third,t:54},{d:seventh,t:59}];
+ var desired=degrees.map((degree,index)=>({d:degree,t:[47,54,59][index]}));
  for(var i=0;i<desired.length;i++){
   var n=candidate(root,desired[i].d,lo,hi,desired[i].t,used,i===0).note;
   if(n<0)return null;
@@ -714,13 +698,15 @@ function shellCandidate(root,inst,q){
 function exactDropVariant(root,inst,q,variant){
  if(variant!==3&&variant!==5)return null;
  var degrees=quality[q];if(degrees.length<4)return null;
- var rg=bounds[inst],lo=rg[0],hi=rg[1],ordered=[],used=[];
+ const shell=shellDegrees(q);
+ const closeDegrees=shell?[0,shell[1],degrees[2],shell[2]]:degrees.slice(0,4);
+ var rg=bounds[inst],lo=rg[0],hi=rg[1],ordered=[];
  // Build a genuine four-note close position from consecutive chord degrees.
  // For extended chords this uses the seventh-chord skeleton, not extensions.
  for(var i=0;i<4;i++){
-  var degree=degrees[i],note=-1,target=60;
+  var degree=closeDegrees[i],note=-1;
   for(var n=Math.max(lo,48);n<=Math.min(hi,90);n++){
-   if(mod(n-root,12)!==mod(degree,12))continue;
+   if(mod(n-root,12)!==mod(degree,12)||!cvPlayableNote(inst,n))continue;
    if(i>0&&n<=ordered[i-1])continue;
    if(i===0&&n>66)continue;
    note=n;break;
@@ -739,32 +725,19 @@ function exactDropVariant(root,inst,q,variant){
  out._dropSource=ordered.slice();
  return out;
 }
-function exactDropAudit(out,root,inst,q,variant){
- var expected=exactDropVariant(root,inst,q,variant);
- return !!expected&&signature(out)===signature(expected);
+function exactDropAudit(out,variant){
+ const close=out._dropSource;
+ const pitched=out.flat().sort((a,b)=>a-b);
+ const droppedIndex=variant===3?2:1;
+ if(!close||close.length!==4||pitched.length!==4||close[3]-close[0]>=12||
+    !close.every((pitch,i)=>i===0||pitch>close[i-1]))return false;
+ const expected=close.map((pitch,i)=>i===droppedIndex?pitch-12:pitch).sort((a,b)=>a-b);
+ return expected.every((pitch,i)=>pitch===pitched[i]);
 }
-// v1.12: Musical explanation is derived from the actually generated notes.
-// A partial allocation is never silently presented as a complete chord.
-function chordExplanation(out,root,q,variant,inst,players){
- var degree=quality[q],present={},all=[],voices={};
- for(var p=0;p<4;p++)for(var k=0;k<out[p].length;k++){
-  var n=out[p][k];all.push(n);present[mod(n-root,12)]=1;
-  if(!voices[n])voices[n]=[];voices[n].push(p+1);
- }
- var intentional=[],limited=[];
- var rootless=(variant===6&&degree.length>=4&&!present[0]);
- var shell=(variant===9&&hasThirdAndSeventh(out,root,q));
- for(var d=0;d<degree.length;d++){
-  var degreePc=mod(degree[d],12);if(present[degreePc])continue;
-  var deliberately=rootless&&degreePc===0 || shell&&[0,3,4,10,11].indexOf(degreePc)<0;
-  var destination=deliberately?intentional:limited;
-  if(destination.indexOf(degreePc)<0)destination.push(degreePc);
- }
- var collisions=[];
- for(var key in voices)if(voices[key].length>1)collisions.push(noteFull(+key)+' (parts '+voices[key].join('+')+')');
- var kind=profile(inst),voiceCount=Object.keys(present).length;
- var status=!all.length?'NO VALID VOICING':limited.length?'PARTIAL VOICING':intentional.length?'INTENTIONAL OMISSIONS':'COMPLETE VOICING';
- return {status:status,intentional:intentional,limited:limited,notes:all.length,voices:voiceCount,unisons:collisions,players:players,kind:kind};
+
+function placementLabel(info){
+ return {root:'Root position',first:'1st inversion',second:'2nd inversion',third:'3rd inversion',
+  member:'Chord tone in bass',nonChord:'Non-chord bass'}[info.position]??'Voicing';
 }
 // Score the full ensemble, not just isolated grips. This is a soft preference:
 // physical validity and the actual pitch allocation remain authoritative.
@@ -798,7 +771,7 @@ function candidateLabel(item){
  if(item.variant===9)return 'Sparse / Essential';
  if(item.variant===7)return 'Color / Alternative';
  // Inversion labels are derived from the resulting global bass, not the recipe.
- if([1,2,4].indexOf(item.variant)>=0)return (info.description||'Voicing')+' / '+(item.variant===4?'Open':'Basic');
+ if([1,2,4].indexOf(item.variant)>=0)return placementLabel(info)+' / '+(item.variant===4?'Open':'Basic');
  // Register changes do not by themselves prove a named voicing structure.
  if(item.variant>=12)return base.replace('Rootless','Color');
  return base;
@@ -1007,11 +980,11 @@ function buildCatalogueUncached(root,inst,genre,q,playersN){
   if(!result){invalid++;fail.generator++;continue;}
   var keyboard=['piano','organ','clav','harpsi','pad'].indexOf(profile(inst))>=0;
   var exactDrop=false,exactShell=false;
-  if(keyboard&&techniqueMode===0&&(variant===3||variant===5)){
+  if(keyboard&&playersN===1&&techniqueMode===0&&(variant===3||variant===5)){
    var transformed=exactDropVariant(root,inst,q,variant);
    if(transformed&&auditVoicing(transformed,root,inst,q,playersN)&&assess(transformed,root,inst,genre,q,variant,playersN)>-1e8){result=transformed;exactDrop=true;}
   }
-  if(keyboard&&techniqueMode===0&&variant===9){
+  if(keyboard&&playersN===1&&techniqueMode===0&&variant===9){
    var shell=shellCandidate(root,inst,q);
    if(shell&&auditVoicing(shell,root,inst,q,playersN)&&assess(shell,root,inst,genre,q,variant,playersN)>-1e8){result=shell;exactShell=true;}
   }
@@ -1024,8 +997,7 @@ function buildCatalogueUncached(root,inst,genre,q,playersN){
    else fail.voicing++;
    continue;
   }
-  if(exactDrop&&!exactDropAudit(result,root,inst,q,variant)){invalid++;fail.voicing++;continue;}
-  if(exactShell&&!hasThirdAndSeventh(result,root,q)){exactShell=false;}
+  if(exactDrop&&!exactDropAudit(result,variant)){invalid++;fail.voicing++;continue;}
   // Keep playable Color alternatives; candidateLabel() only claims Rootless
   // when structureInfo() verifies that the root is absent.
   var sign=signature(result);
@@ -1035,7 +1007,7 @@ function buildCatalogueUncached(root,inst,genre,q,playersN){
   if(result._fretSignature)sign+='@'+result._fretSignature;
   if(signs[sign]){duplicates++;continue;}
   signs[sign]=1;
-  uniqueList.push({variant:variant,out:result,score:assess(result,root,inst,genre,q,variant,playersN)+ensembleBalance(result,root,q,inst,playersN)+intentScore({out:result},root,inst,genre,q,playersN),info:structureInfo(result,root,q,variant,inst),exactDrop:exactDrop,exactShell:exactShell});
+  uniqueList.push({variant:variant,out:result,score:assess(result,root,inst,genre,q,variant,playersN)+ensembleBalance(result,root,q,inst,playersN)+intentScore({out:result},root,inst,genre,q,playersN),info:structureInfo(result,root,q,variant,exactDrop||exactShell),exactDrop:exactDrop,exactShell:exactShell});
  }
  // Candidate IDs survive changes in menu position and include distinct fret assignments.
  uniqueList.forEach(function(item){item.id=cv134CandidateId(item);});
@@ -1147,7 +1119,11 @@ function bowEnsembleCandidate(root,inst,q,variant,mode,playersN){
 }
 function techniqueGroup(inst){if(isBowed(inst))return 'bow';var t=profile(inst);if(t==='mallet')return 'mallet';if(t==='guitar')return 'fret';
  if(t==='mono'||t==='ensemble')return 'single';if(['piano','organ','clav','harpsi','pad'].indexOf(t)>=0)return 'keyboard';return 'other';}
-function applicableTech(inst){return techniqueChoices[techniqueGroup(inst)];}
+function applicableTech(inst,players=1){
+ const group=techniqueGroup(inst);
+ if((group==='keyboard'&&players>2)||(group==='mallet'&&malletCount(inst)===1))return techniqueChoices.other;
+ return techniqueChoices[group];
+}
 
 function distributeIndependentVoices(result,inst,players){
  var kind=profile(inst);if((isBowed(inst)&&techniqueMode>=2)||voiceTarget===0||players<=1||(kind!=='mono'&&kind!=='ensemble'))return result;
@@ -1165,10 +1141,10 @@ function distributeIndependentVoices(result,inst,players){
 // v1.14: constraint engine - no ranking bonus can make a physically invalid option valid.
 
 function maxTechniqueNotes(inst,players){
- var group=techniqueGroup(inst), opts=applicableTech(inst),tech=opts[techniqueMode]||'Auto';
+ var group=techniqueGroup(inst), opts=applicableTech(inst,players),tech=opts[techniqueMode]||'Auto';
  if(group==='bow')return players*(tech==='Double stop'?2:tech==='Broken / rolled chord'?4:1); // rolled = sequential note slots, not simultaneous sustained voices
  if(group==='single')return players;
- if(group==='mallet')return players*(tech==='2 mallets'?2:tech==='4 mallets'?4:malletCount(inst));
+ if(group==='mallet')return Math.min(4,players*selectedMalletCount(inst));
  if(group==='fret')return players*(tech==='Compact'?4:6);
  return players*10;
 }
@@ -1180,13 +1156,17 @@ function requestedVoicesFeasible(inst,players){
  return '';
 }
 function checkTechniqueResult(out,inst,players){
- var g=techniqueGroup(inst),tech=applicableTech(inst)[techniqueMode]||'Auto';
+ var g=techniqueGroup(inst),tech=applicableTech(inst,players)[techniqueMode]||'Auto';
  var total=0,uniq={};
  for(var i=0;i<4;i++)for(var j=0;j<out[i].length;j++){total++;uniq[out[i][j]]=1;}
  if(total>maxTechniqueNotes(inst,players))return 'Technique note limit';
- if(g==='keyboard'&&players===1){
-  if(tech==='Left only'&&(out[1].length||out[2].length||out[3].length))return 'Right hand must be empty';
-  if(tech==='Right only'&&(out[0].length||out[2].length||out[3].length))return 'Left hand must be empty';
+ if(g==='keyboard'&&players<=2&&tech!=='Auto'){
+  for(let player=0;player<players;player++){
+   const left=out[2*player],right=out[2*player+1];
+   if(tech==='Left only'&&(!left.length||right.length))return 'Left hand only';
+   if(tech==='Right only'&&(!right.length||left.length))return 'Right hand only';
+   if(tech==='Both hands'&&(!left.length||!right.length))return 'Both hands must sound';
+  }
  }
  if(g==='mallet'&&players>1){var limit=(tech==='2 mallets'?2:tech==='4 mallets'?4:malletCount(inst));for(var mp=0;mp<Math.min(players,4);mp++)if(out[mp].length>limit)return 'Mallet limit per performer';
   // A performer cannot play beyond the selected mallet capacity, even if parts share a pitch.
@@ -1212,18 +1192,37 @@ function checkTechniqueResult(out,inst,players){
  }
  return '';
 }
+function singleHandVoicing(notes,inst){
+ const pitches=unique(notes);
+ if(!pitches.length)return null;
+ if(pitches.length<=5&&pitches.at(-1)-pitches[0]<=12)return pitches;
+ const pitchClasses=[...new Set(pitches.map(pitch=>mod(pitch,12)))];
+ if(pitchClasses.length>5)return null;
+ const bassClass=mod(pitches[0],12);
+ const {lo,hi}=rangeBounds(inst);
+ let best=null,bestDistance=Infinity;
+ for(let bass=lo;bass<=hi;bass++){
+  if(mod(bass,12)!==bassClass)continue;
+  const close=pitchClasses.map(pc=>bass+mod(pc-bassClass,12)).sort((a,b)=>a-b);
+  if(!close.every(pitch=>cvPlayableNote(inst,pitch)))continue;
+  const distance=close.reduce((sum,pitch)=>sum+Math.min(...pitches.filter(n=>mod(n-pitch,12)===0)
+   .map(n=>Math.abs(n-pitch))),0);
+  if(distance<bestDistance){best=close;bestDistance=distance;}
+ }
+ return best;
+}
+
 function applyTechnique(out,inst,players){
- var g=techniqueGroup(inst), t=applicableTech(inst)[techniqueMode]||'Auto';
+ var g=techniqueGroup(inst), t=applicableTech(inst,players)[techniqueMode]||'Auto';
  if(!out)return null;
  var a=out.map(function(x){return x.slice();});
- if(g==='keyboard'&&players===1){
-  if(t==='Left only'){a[0]=a[0].concat(a[1]);a[1]=[];}
-  if(t==='Right only'){a[1]=a[0].concat(a[1]);a[0]=[];}
-  if(t==='Left only'||t==='Right only'){
-   var idx=t==='Left only'?0:1;
-   a[idx]=a[idx].filter(function(x,i,z){return z.indexOf(x)===i;}).sort(function(x,y){return x-y;});
-   // Do not silently omit chord tones simply to satisfy single-hand technique.
-   if(a[idx].length>5||(a[idx].length>1&&a[idx][a[idx].length-1]-a[idx][0]>12))return null;
+ if(g==='keyboard'&&(t==='Left only'||t==='Right only')){
+  for(let player=0;player<players;player++){
+   const left=2*player,right=left+1;
+   const notes=singleHandVoicing(a[left].concat(a[right]),inst);
+   if(!notes)return null;
+   a[left]=t==='Left only'?notes:[];
+   a[right]=t==='Right only'?notes:[];
   }
  }
  if(g==='mallet'&&players===1&&t!=='Auto'){
@@ -1335,23 +1334,17 @@ function degreeForTone(interval,label){
 // A chord interval may carry a compound degree. A #9 is NOT a minor third,
 // and a diminished seventh is NOT a major sixth even when they share a key.
 function spellToneDegree(q,interval){
- var label=chordSpellLabels[q]||'';
- if(/Quartal|Quintal|Cluster|7alt/.test(label))return null;
- var semitone=((interval%12)+12)%12;
- if(/Diminished 7/.test(label)&&semitone===9)return 6;
- if(/#9/.test(label)&&semitone===3)return 1;
- if(/b9/.test(label)&&semitone===1)return 1;
- if(/#11/.test(label)&&semitone===6)return 3;
- if(/b13/.test(label)&&semitone===8)return 5;
+ const label=chordSpellLabels[q];
+ if(label.startsWith('Quartal'))return [0,3,6,2][quality[q].indexOf(interval)];
+ if(label.startsWith('Quintal'))return [0,4,1][quality[q].indexOf(interval)];
+ if(interval===15)return 1;
+ if(label.startsWith('Diminished 7')&&interval===9)return 6;
  return degreeForTone(interval,label);
 }
 
 function spellChordPitch(midi){
  var root=((currentSelection[0]||0)%12+12)%12;
  var qi=Math.max(0,Math.min(chordSpellLabels.length-1,currentSelection[3]||0));
- var label=chordSpellLabels[qi]||'';
- // Non-tertian or ambiguous chords need a dedicated analytical context.
- if(/Quartal|Quintal|Cluster|7alt/.test(label))return null;
  var rootStr=rootSpellings[root],li=letterNames.indexOf(rootStr.charAt(0));
  if(li<0)return null;
  var rootAlter=rootStr.length>1?(rootStr.charAt(1)==='b'?-1:1):0;
@@ -1362,10 +1355,7 @@ function spellChordPitch(midi){
  if(!matching.length)return null;
  // An ambiguous pitch may be a chordal minor third or an altered ninth.
  // Explicit altered tones take priority only when the chord label demands it.
- var interval=matching[0];
- if(/#9/.test(label)&&diff===3)interval=15;
- if(/b13/.test(label)&&diff===8)interval=20;
- var degree=spellToneDegree(qi,interval);if(degree===null)return null;
+ var degree=spellToneDegree(qi,matching[0]);if(degree==null)return null;
  var idx=(li+degree)%7,natural=letterPC[idx],target=((Math.round(midi)%12)+12)%12;
  var alter=((target-natural+18)%12)-6;
  if(Math.abs(alter)>2)return null;
@@ -1808,10 +1798,11 @@ function improveCandidate(original,root,inst,genre,q,variant,playersN){
 // Chromatic percussion: hand allocation refers to mallets for one performer; mult-player mode uses player colors.
 // Typical 2-mallet glock/xylophone; 4-mallet vibraphone/marimba; tubular bells 1.
 function malletCount(inst){return inst===36||inst===37?4:inst===57?1:2;}
+function selectedMalletCount(inst){
+ return malletCount(inst)===1?1:techniqueMode===1?2:techniqueMode===2?4:malletCount(inst);
+}
 function malletVoice(root,inst,genre,q,variant,playersN){
- var lo=Math.max(24,bounds[inst][0]),hi=Math.min(107,bounds[inst][1]),notes=[],deg=quality[q],players=clamp(playersN||1,1,4),per=malletCount(inst);
- if(techniqueGroup(inst)==='mallet'&&techniqueMode===1)per=2;
- if(techniqueGroup(inst)==='mallet'&&techniqueMode===2)per=4;
+ var lo=Math.max(24,bounds[inst][0]),hi=Math.min(107,bounds[inst][1]),notes=[],deg=quality[q],players=clamp(playersN||1,1,4),per=selectedMalletCount(inst);
  // UI can distinguish a maximum of four simultaneous voice/hand groups.
  var desired=players===1?per:Math.min(4,players*per);
  var anchor=inst===35||inst===56?84:inst===57?66:inst===36?65:60;
@@ -1865,19 +1856,24 @@ function study(settings) {
   currentSelection = [root, instrument, genre, chord];
   performanceRole = role;
   voiceTarget = voices;
-  techniqueMode = technique;
+  techniqueMode = applicableTech(instrument,players)[technique]===undefined?0:technique;
   return makeCatalogue(root,instrument,genre,chord,players);
 }
 
 function describe(settings,item) {
-  const {root,instrument,chord,players,technique} = settings;
-  currentSelection = [root,instrument,settings.genre,chord];
+  const {instrument,players,technique} = settings;
   const keyboard = displayKind(instrument,players);
   const parts = profile(instrument)==='guitar'&&players===1
     ? [item.out.flat().sort((a,b)=>a-b)] : item.out.slice(0,displayCount(instrument,players));
-  const details = chordExplanation(item.out,root,chord,item.variant,instrument,players);
-  return {parts, keyboard, details, range:rangeBounds(instrument), offset:writtenOffset(instrument),
-    rolled:isBowed(instrument)&&technique===3, label:candidateLabel(item), info:item.info};
+  const pitches=parts.flat();
+  const unisons=[...new Set(pitches)].flatMap(pitch=>{
+    const owners=parts.flatMap((part,index)=>part.includes(pitch)?[index]:[]);
+    return owners.length>1?[{pitch,owners}]:[];
+  });
+  const drop=item.exactDrop?{number:item.variant===3?2:3,source:item.out._dropSource}:null;
+  return {parts,keyboard,voiceCount:new Set(pitches.map(pitch=>mod(pitch,12))).size,unisons,drop,
+    range:rangeBounds(instrument),offset:writtenOffset(instrument),
+    rolled:isBowed(instrument)&&technique===3,label:candidateLabel(item),info:item.info};
 }
 
 function note(settings,midi) {

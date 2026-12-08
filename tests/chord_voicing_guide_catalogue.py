@@ -65,6 +65,9 @@ def main():
             # Role names use ordinary JS single-quoted strings in the source.
             literal = re.search(rf"^var {name}=(\[.*?\]);", renderer, re.M)[1]
             assert f"var {name}={literal};" in engine, name
+        for name in ("techniqueChoices", "instrumentRanges", "instrumentWrittenSemitones", "pluckedProfiles"):
+            declaration = re.search(rf"^var {name}=\{{.*?\}};", renderer, re.M | re.S)[0]
+            assert declaration.replace("\r\n", "\n") in engine, name
         bounds = js_array(renderer, "bounds")
         assert js_array(engine, "bounds") == [[21, 108], *bounds[1:]]
     print(f"Chord Voicing Guide: {len(chords)} chords, {len(instruments)} instruments, {len(genres)} genres.")
