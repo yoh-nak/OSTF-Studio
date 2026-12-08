@@ -66,5 +66,24 @@ int main() {
             || std::abs(scattered[i].start-timing[i].start)>36) return 16;
     }
     if (scattered[0].end>scattered[2].start || scattered[3].end>scattered[4].start) return 17;
+    Settings advanced;
+    advanced.density=200;
+    advanced.pitchCycle=5;
+    advanced.rhythmCycle=7;
+    advanced.retrigger=Retrigger::song;
+    advanced.ending=Ending::off;
+    advanced.lowPitch=58;
+    advanced.highPitch=72;
+    advanced.voicing=Voicing::smooth;
+    advanced.passing=45;
+    const auto freeRun=generate(chords,3840,480,advanced,41,{720,{}});
+    if (freeRun.empty() || freeRun==generate(chords,3840,480,advanced,41)) return 18;
+    for (const auto& note:freeRun) if (note.pitch<58 || note.pitch>72 || note.end>3840) return 19;
+    advanced.retrigger=Retrigger::bar;
+    const std::array<Tick,2> bars{0,2160};
+    if (generate(chords,3840,480,advanced,41,{0,bars})==freeRun) return 20;
+    advanced.ending=Ending::resolve;
+    const auto resolved=generate(chords,3840,480,advanced,41,{0,bars});
+    if (resolved.empty() || resolved.back().pitch%12!=2) return 21;
     std::cout << "Sequence patterns, harmony, gaps, timing, candidate seeds and edit bounds passed\n";
 }

@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Sequence Generator phrase controls and one initial take
+
+Continued from d0c93cb on codex/sequence-arranger-workspace. The AMXD right-hand editor's section role, phrase contour transforms, density above 100%, register limits, voicing, passing tones, phase reset, independent cycles, ending logic and candidate comparison now have Studio implementations. The standalone generator uses Studio's section labels and meter-aware source-tick bar starts. It has a bounded deterministic candidate search and retains its existing chord and timing validation. Some exact genre strategy engines, controller lanes, and the original editor's additional advanced lock rules remain unported.
+
+Generation updates the selected take. A project without native alternatives starts with its current MIDI as one take. Empty placeholders only exist in the editor and create no main timeline take. An explicitly added alternative is materialized when it receives notes. Comparison candidates are audition-only until used. Existing native alternatives remain available and production adoption requires at least two saved choices. The SDK 0.12.0 (3c4a1cd) scope, developer guide and note/take interfaces were reviewed. Studio reuses the editable Core 5.1/5.2 validation, exact-range comp model and DAW transport; the released saved-score APIs do not author this editable baseline.
+
+The Windows x64 Release preview is build-tools/sequence-phrase-preview/OSTF Studio.exe. Four staged application smokes and 15 targeted CTests passed. The native smoke verifies a single initial take on both populated and empty MIDI sections, unchanged score bytes for comparison and empty placeholders, working audition, materialization of added takes only after notes are present, adoption with two choices, and reopening of saved alternatives. The initial UI snapshot is build-tools/sequence-phrase-preview/sequence-generator-initial.png. macOS and package builds were not verified.
+
 ## Sequence Generator production takes and DAW audition
 
 Continued from 1f41d46 on codex/sequence-arranger-workspace. In the original AMXD, Bank deletion and selecting the OSTF Bank are separate operations. The Studio port now writes every generated candidate as a native per-section take during generation and records the full batch as one undoable edit. The production button changes the existing active comp; creating, auditioning, or deleting an inactive take does not change that comp. Deletion is confirmed and limited to a private source/output pair without surviving score references. Choose another production take before deleting the active one.

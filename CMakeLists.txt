@@ -142,7 +142,7 @@ if (OSTF_STUDIO_BUILD_GUI)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/DocumentTypes.plist")
     file(READ "${CMAKE_CURRENT_SOURCE_DIR}/assets/DocumentTypes.plist" ostf_document_types)
     if(MSVC)
-        set_property(SOURCE src/ui/NewProjectGenerator.cpp src/plugins/scale/ScaleEditor.cpp tests/track_view_smoke.cpp tests/notation_smoke.cpp tests/ostfp_preview_tests.cpp
+        set_property(SOURCE src/ui/NewProjectGenerator.cpp src/ui/SequenceTool.cpp src/plugins/scale/ScaleEditor.cpp tests/track_view_smoke.cpp tests/notation_smoke.cpp tests/ostfp_preview_tests.cpp
                      APPEND PROPERTY COMPILE_OPTIONS /utf-8)
     endif()
     if(WIN32 AND NOT JUCE_WEBVIEW2_PACKAGE_LOCATION)

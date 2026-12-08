@@ -3238,48 +3238,66 @@ int checkNativeTools() {
     const auto selectSection=[&](const char* id) {return sequenceRequest("section",toolObject({{"section",id}}));};
     const auto selectBank=[&](const juce::String& id) {return sequenceRequest("bank",toolObject({{"bank",id}}));};
     const auto beforeSequence=studio->project_->sourceScore;
+    if (const auto image=juce::SystemStats::getEnvironmentVariable("OSTF_SEQUENCE_WORKSPACE_PNG",{});image.isNotEmpty()) {
+        const auto file=juce::File(image).getSiblingFile("sequence-generator-initial.png");
+        juce::FileOutputStream out{file};
+        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+            || !juce::PNGImageFormat{}.writeImageToStream(
+                sequenceEditor.createComponentSnapshot(sequenceEditor.getLocalBounds(),true,1.25f),out)) return 60;
+    }
+    const auto hasKeyTakes=[&] {
+        const auto& choices=studio->project_->compChoices;
+        return std::any_of(choices.begin(),choices.end(),[](const auto& c){return c.track=="keys";});
+    };
     const auto originalSection=selectSection("part-1");
-    if (originalSection["notes"].size()==0 || originalSection["banks"].size()!=1) return 62;
-    const auto originalNotes=originalSection["notes"];
-    const auto ideas=sequenceRequest("generate");
-    if (ideas.hasProperty("error")) {std::cerr << ideas["error"].toString();return 43;}
-    if (ideas["banks"].size()!=6 || !bool(ideas["banks"][1]["active"]) || !bool(ideas["canAdopt"])
-        || studio->project_->sourceScore==beforeSequence) return 42;
-    const auto generatedScore=studio->project_->sourceScore;
-    const auto generatedId=ideas["bank"].toString(), originalId=ideas["banks"][1]["id"].toString();
-    if (selectBank({})["notes"]!=originalNotes) return 44;
-    selectBank(generatedId);
+    if (originalSection["notes"].size()==0 || originalSection["banks"].size()!=1 || bool(originalSection["canAdopt"])) return 62;
+    const auto ideas=sequenceRequest("compare");
+    if (ideas.hasProperty("error") || ideas["candidates"].size()!=4 || ideas["banks"].size()!=1
+        || studio->project_->sourceScore!=beforeSequence || !bool(ideas["canUseIdea"])) return 43;
     if (sequenceRequest("listen").hasProperty("error") || studio->cellPlayers_.size()!=1
         || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()!=size_t(ideas["notes"].size())) return 45;
     audio.render(preview,{},audio.rate);
     if (preview.getMagnitude(0,preview.getNumSamples())<=1.e-6f || !bool(sequenceRequest("stop")["ok"])) return 46;
-    const auto chosen=selectBank(generatedId);
-    if (sequenceRequest("adoptTake",chosen).hasProperty("error") || sequenceRequest("deleteTake",chosen).hasProperty("error")==false) return 47;
-    const auto production=selectBank(generatedId);
-    if (bool(production["canDelete"]) || bool(production["canAdopt"]) || selectBank({})["notes"]!=ideas["notes"]) return 48;
-    const auto back=selectBank(originalId);
-    if (sequenceRequest("adoptTake",back).hasProperty("error") || selectBank({})["notes"]!=originalNotes) return 49;
-    const auto drop=selectBank(generatedId);
-    const auto deleted=sequenceRequest("deleteTake",drop);
-    if (deleted.hasProperty("error")) {std::cerr << deleted["error"].toString();return 50;}
-    if (deleted["banks"].size()!=5 || !selectBank(generatedId).hasProperty("error") || deleted["notes"]!=originalNotes) return 52;
+    const auto first=sequenceRequest("useIdea");
+    if (first.hasProperty("error")) {std::cerr << first["error"].toString();return 42;}
+    if (first["banks"].size()!=1 || bool(first["canAdopt"]) || hasKeyTakes()
+        || first["notes"]!=ideas["notes"] || studio->project_->sourceScore==beforeSequence) return 44;
+
+    const auto firstScore=studio->project_->sourceScore;
+    const auto empty=sequenceRequest("newTake");
+    if (empty["banks"].size()!=2 || empty["notes"].size()!=0 || bool(empty["canAdopt"])
+        || !bool(empty["canDelete"]) || studio->project_->sourceScore!=firstScore
+        || hasKeyTakes()) return 47;
+    const auto removedEmpty=sequenceRequest("deleteTake",empty);
+    if (removedEmpty.hasProperty("error") || removedEmpty["banks"].size()!=1
+        || studio->project_->sourceScore!=firstScore) return 48;
+    if (sequenceRequest("newTake")["banks"].size()!=2) return 49;
+    const auto alternate=sequenceRequest("generate");
+    if (alternate.hasProperty("error")) {std::cerr << alternate["error"].toString();return 50;}
+    if (alternate["banks"].size()!=2 || !bool(alternate["canAdopt"]) || !bool(alternate["banks"][0]["active"])) return 52;
+    const auto alternateId=alternate["bank"].toString(), firstId=alternate["banks"][0]["id"].toString();
+    if (selectBank(firstId)["notes"]!=first["notes"]) return 53;
+    const auto chosen=selectBank(alternateId);
+    if (sequenceRequest("adoptTake",chosen).hasProperty("error")) return 54;
+    const auto production=selectBank(alternateId);
+    if (bool(production["canDelete"]) || bool(production["canAdopt"]) || !bool(production["banks"][1]["active"])) return 61;
+    const auto back=selectBank(firstId);
+    if (sequenceRequest("adoptTake",back).hasProperty("error")) return 63;
+    const auto dropped=sequenceRequest("deleteTake",selectBank(alternateId));
+    if (dropped.hasProperty("error") || dropped["banks"].size()!=1 || bool(dropped["canAdopt"])
+        || !selectBank(alternateId).hasProperty("error")) return 64;
     studio->undoPianoEdit(false);
-    const auto restored=selectBank(generatedId);
-    if (restored["notes"]!=ideas["notes"]) return 53;
-    studio->undoPianoEdit(false);
-    studio->undoPianoEdit(false);
-    if (studio->project_->sourceScore!=generatedScore) return 54;
+    if (selectBank(alternateId)["notes"]!=alternate["notes"]) return 65;
 
     const auto song=sequenceRequest("generateSong");
     if (song.hasProperty("error")) {std::cerr << song["error"].toString();return 55;}
     const auto second=selectSection("part-2");
-    if (second["banks"].size()<3 || second["notes"].size()==0) return 56;
+    if (second["banks"].size()!=1 || second["notes"].size()==0 || bool(second["canAdopt"])) return 56;
     const auto beforePlayback=studio->project_->sourceScore;
     if (sequenceRequest("listenSong").hasProperty("error") || studio->cellPlayers_.size()!=1
         || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()<=size_t(second["notes"].size())) return 57;
     if (selectSection("part-1")["section"]!="part-1" || studio->cellPlayers_.size()!=1) return 58;
     sequenceRequest("stop");
-
     selectSection("part-2");
     const auto verifyMix=[&](bool songMode,bool loop=false) {
         const auto mixed=sequenceRequest(songMode?"listenSong":"listen",{},true,loop);
@@ -3295,7 +3313,6 @@ int checkNativeTools() {
         bool hasOtherTrack=false;
         for (size_t i=0;i<other.size();++i) if (i!=target && !other[i].empty()) hasOtherTrack=true;
         studio->transport_.seekToTick(rangeEnd-(loop?1:0));
-        // Render over the boundary to test both one-shot and looping playback.
         audio.render(preview,{},audio.rate);
         if (!hasOtherTrack || studio->transport_.isRunning()!=loop
             || (loop && studio->transport_.positionTick()>=rangeEnd-1)) return false;
@@ -3304,12 +3321,12 @@ int checkNativeTools() {
     if (!verifyMix(false) || !verifyMix(false,true) || !verifyMix(true)) return 59;
 
     selectSection("part-1");
-    const auto baseForScatter=selectBank(generatedId);
+    const auto unchanged=selectBank(firstId);
+    const auto beforeScatter=selectBank(alternateId);
     const auto scattered=sequenceRequest("scatter");
-    if (scattered.hasProperty("error") || scattered["bank"]==baseForScatter["bank"]
-        || scattered["notes"].size()!=baseForScatter["notes"].size()
-        || scattered["notes"]==baseForScatter["notes"] || !bool(scattered["canAdopt"])
-        || selectBank(generatedId)["notes"]!=baseForScatter["notes"]) return 78;
+    if (scattered.hasProperty("error") || scattered["bank"]!=beforeScatter["bank"]
+        || scattered["banks"].size()!=2 || scattered["notes"]==beforeScatter["notes"]
+        || selectBank(firstId)["notes"]!=unchanged["notes"]) return 78;
     const auto blank=sequenceRequest("newTake");
     if (blank.hasProperty("error") || blank["notes"].size()!=0 || bool(blank["canAdopt"])) return 71;
     const auto editRoll=[&](const juce::var& state,const juce::String& action,int note,juce::int64 tick,int pitch) {
@@ -3317,12 +3334,13 @@ int checkNativeTools() {
             {"bank",state["bank"]},{"note",note},{"at",tick},{"pitch",pitch},{"length",juce::int64(120)}}));
     };
     const auto drawn=editRoll(blank,"rollInsert",-1,120,64);
-    if (drawn.hasProperty("error") || drawn["notes"].size()!=1 || int(drawn["notes"][0][2])!=64) return 72;
+    if (drawn.hasProperty("error") || drawn["notes"].size()!=1 || int(drawn["notes"][0][2])!=64
+        || drawn["bank"]==blank["bank"]) return 72;
     const auto moved=editRoll(drawn,"rollMove",0,240,67);
     if (moved.hasProperty("error") || int(moved["notes"][0][0])!=240 || int(moved["notes"][0][2])!=67) return 73;
     const auto duplicated=sequenceRequest("copyTake");
-    if (duplicated.hasProperty("error") || duplicated["bank"]==blank["bank"] || duplicated["notes"]!=moved["notes"]) return 74;
-    const auto reselected=selectBank(blank["bank"].toString());
+    if (duplicated.hasProperty("error") || duplicated["bank"]==drawn["bank"] || duplicated["notes"]!=moved["notes"]) return 74;
+    const auto reselected=selectBank(drawn["bank"].toString());
     const auto erased=editRoll(reselected,"rollErase",0,0,0);
     if (erased.hasProperty("error") || erased["notes"].size()!=0) return 76;
     if (selectBank(duplicated["bank"].toString())["notes"]!=moved["notes"]) return 77;
@@ -3340,6 +3358,21 @@ int checkNativeTools() {
         if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
             || !juce::PNGImageFormat{}.writeImageToStream(capture,out)) return 60;
     }
+    const auto hook=studio->project_->trackIds.indexOf("hook");
+    if (hook<0) return 79;
+    studio->addTool(size_t(hook),*listed);
+    const auto& emptyTrackTool=studio->toolChain(size_t(hook)).toolSlots.back();
+    if (!emptyTrackTool || !emptyTrackTool->sectionRequest) return 80;
+    const auto hookPhrase=[&](const char* action) {
+        return emptyTrackTool->sectionRequest(toolObject({{"action",action},{"section","part-1"},{"seed",17}}));
+    };
+    const auto emptyHook=hookPhrase("section");
+    if (emptyHook["banks"].size()!=1 || emptyHook["notes"].size()!=0 || bool(emptyHook["canAdopt"])) return 81;
+    const auto generatedHook=hookPhrase("generate");
+    if (generatedHook.hasProperty("error")) {std::cerr << generatedHook["error"].toString();return 82;}
+    if (generatedHook["banks"].size()!=1 || generatedHook["notes"].size()==0 || bool(generatedHook["canAdopt"])
+        || std::any_of(studio->project_->compChoices.begin(),studio->project_->compChoices.end(),
+                       [](const auto& choice){return choice.track=="hook";})) return 83;
     return 0;
 }
 

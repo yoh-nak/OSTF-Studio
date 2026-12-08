@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <span>
 #include <vector>
 
 namespace ostfstudio::tools::sequence {
@@ -22,12 +23,25 @@ struct Note {
 enum class PhraseEdit { variation, revoice, ending };
 enum class Mode { arpeggio, step, pulse, motif, hybrid };
 enum class Shape { level, rise, fall, arch, wave };
+enum class SectionRole { automatic, opening, groove, build, peak, contrast, closing };
+enum class Retrigger { chord, bar, section, song };
+enum class Ending { automatic, resolve, lift, loop, open, off };
+enum class Voicing { close, open, wide, smooth };
+struct Timeline {
+    Tick sourceStart=0;
+    std::span<const Tick> barStarts;
+};
 struct Settings {
     Mode mode=Mode::arpeggio;
     Shape shape=Shape::level;
     int pitchPattern=0, rhythmPattern=0, subdivision=4;
     int density=86, gate=68, swing=0, complexity=35, ratchet=1, octave=4;
     int humanize=8, chance=100, inversion=0, motifBeats=4;
+    SectionRole role=SectionRole::automatic;
+    Retrigger retrigger=Retrigger::section;
+    Ending ending=Ending::automatic;
+    Voicing voicing=Voicing::close;
+    int pitchCycle=0,rhythmCycle=0,lowPitch=0,highPitch=127,passing=0,shapeStrength=100;
     bool resolve=true, customShape=false;
     std::array<int,5> shapePoints{};
 };
@@ -72,11 +86,18 @@ inline Settings bounded(Settings s) {
     s.pitchPattern=std::clamp(s.pitchPattern,0,int(pitchNames.size())-1);
     s.rhythmPattern=std::clamp(s.rhythmPattern,0,int(rhythms.size())-1);
     s.subdivision=std::clamp(s.subdivision,1,12);
-    s.density=std::clamp(s.density,0,100); s.chance=std::clamp(s.chance,0,100);
+    s.density=std::clamp(s.density,0,200); s.chance=std::clamp(s.chance,0,100);
     s.gate=std::clamp(s.gate,5,100); s.swing=std::clamp(s.swing,0,50);
     s.complexity=std::clamp(s.complexity,0,100); s.ratchet=std::clamp(s.ratchet,1,4);
     s.octave=std::clamp(s.octave,1,7); s.humanize=std::clamp(s.humanize,0,30);
     s.inversion=std::clamp(s.inversion,0,3); s.motifBeats=std::clamp(s.motifBeats,1,8);
+    s.role=SectionRole(std::clamp(int(s.role),0,6));
+    s.retrigger=Retrigger(std::clamp(int(s.retrigger),0,3));
+    s.ending=Ending(std::clamp(int(s.ending),0,5));
+    s.voicing=Voicing(std::clamp(int(s.voicing),0,3));
+    s.pitchCycle=std::clamp(s.pitchCycle,0,16); s.rhythmCycle=std::clamp(s.rhythmCycle,0,16);
+    s.lowPitch=std::clamp(s.lowPitch,0,127); s.highPitch=std::clamp(s.highPitch,s.lowPitch,127);
+    s.passing=std::clamp(s.passing,0,60); s.shapeStrength=std::clamp(s.shapeStrength,0,100);
     for (auto& point:s.shapePoints) point=std::clamp(point,-100,100);
     return s;
 }
@@ -192,7 +213,7 @@ inline double contour(const Settings& s,double position) {
 }
 
 inline std::vector<Note> generate(const std::vector<Chord>& chords,Tick length,int ppq,Settings settings,
-                                  std::uint32_t seed) {
+                                  std::uint32_t seed,Timeline timeline={}) {
     if (ppq<=0 || length<=0 || chords.empty()) return {};
     const auto s=bounded(settings);
     const double step=std::max(1.,double(ppq)/s.subdivision);
@@ -204,6 +225,12 @@ inline std::vector<Note> generate(const std::vector<Chord>& chords,Tick length,i
     std::vector<Note> notes;
     std::size_t chordIndex=0;
     std::vector<int> voices;
+    int previousPitch=-1;
+    const auto fit=[&](int pitch) {
+        while (pitch<s.lowPitch) pitch+=12;
+        while (pitch>s.highPitch) pitch-=12;
+        return pitch>=s.lowPitch?pitch:-1;
+    };
     for (int i=0;i<int(steps);++i) {
         const auto tick=Tick(std::llround(i*step));
         if (tick>=length) break;
@@ -225,14 +252,33 @@ inline std::vector<Note> generate(const std::vector<Chord>& chords,Tick length,i
                 voices.push_back(low+12);
                 std::sort(voices.begin(),voices.end());
             }
+            if (s.voicing==Voicing::open || s.voicing==Voicing::wide)
+                for (size_t n=1;n<voices.size();n+=2) voices[n]+=s.voicing==Voicing::open?12:24;
         }
-        const auto curve=contour(s,double(tick)/length);
-        const int beatStep=i%(s.motifBeats*s.subdivision);
-        const int rhythmStep=beatStep%rhythm.cycle;
+        const auto position=double(tick)/length;
+        const auto roleCurve=s.role==SectionRole::opening?-.35:s.role==SectionRole::build?(2*position-1):
+            s.role==SectionRole::peak?.55:s.role==SectionRole::contrast?-.2:s.role==SectionRole::closing?-.65*position:0.;
+        const auto shapeContour=contour(s,position)*s.shapeStrength/100.;
+        const auto curve=std::clamp(shapeContour+roleCurve*.55,-1.,1.);
+        Tick phase=tick;
+        switch (s.retrigger) {
+            case Retrigger::chord: phase-=chord.start; break;
+            case Retrigger::bar: {
+                const auto next=std::upper_bound(timeline.barStarts.begin(),timeline.barStarts.end(),tick);
+                if (next!=timeline.barStarts.begin()) phase-=*std::prev(next);
+                break;
+            }
+            case Retrigger::song: phase+=timeline.sourceStart; break;
+            case Retrigger::section: break;
+        }
+        const auto phaseStep=Tick(std::llround(double(phase)/step));
+        const int motifStep=int(phaseStep%(s.motifBeats*s.subdivision));
+        const int beatStep=s.pitchCycle?int(phaseStep%s.pitchCycle):motifStep;
+        const int rhythmStep=s.rhythmCycle?int(phaseStep%s.rhythmCycle)%rhythm.cycle:motifStep%rhythm.cycle;
         const bool atChord=tick>=chord.start && double(tick-chord.start)<step;
         const bool active=(rhythm.mask&(1u<<rhythmStep))!=0;
         if ((!active && !(rhythm.chordAnchor && atChord)) || s.density==0
-            || unit()>=std::clamp(s.density/100.+curve*.24,0.,1.) || unit()>=s.chance/100.) continue;
+            || unit()>=std::clamp(s.density/100.+shapeContour*.24,0.,1.) || unit()>=s.chance/100.) continue;
         const auto swing=(i%2)*step*s.swing/100.;
         const Tick onset=std::clamp(tick+Tick(std::llround(swing)),tick,std::min(length,chord.end)-1);
         const auto remain=std::min(length,chord.end)-onset;
@@ -244,6 +290,7 @@ inline std::vector<Note> generate(const std::vector<Chord>& chords,Tick length,i
                                     +(unit()-.5)*s.humanize)),1,127);
         int hits=1;
         if (s.ratchet>1 && beatStep%4==3 && unit()<s.complexity/100.) hits=s.ratchet;
+        if (s.density>100 && unit()<(s.density-100)/100.) hits=std::min(4,hits+1);
         const int polyphony=s.mode==Mode::pulse?std::min<int>(2+s.complexity/34,int(voices.size())):1;
         for (int hit=0;hit<hits;++hit) {
             const auto at=onset+Tick(std::llround(hit*step/hits));
@@ -253,18 +300,46 @@ inline std::vector<Note> generate(const std::vector<Chord>& chords,Tick length,i
                 int degree=(voice+n)%int(voices.size());
                 if (s.mode==Mode::motif) degree=pitchSteps[1][beatStep%8]%int(voices.size());
                 if (s.mode==Mode::hybrid && unit()<s.complexity*.003) degree=(degree+1)%int(voices.size());
-                auto pitch=voices[size_t(degree)]+octaveOffset;
-                while (pitch>127) pitch-=12;
-                while (pitch<0) pitch+=12;
+                auto pitch=fit(voices[size_t(degree)]+octaveOffset);
+                if (s.voicing==Voicing::smooth && previousPitch>=0 && polyphony==1) {
+                    for (const auto anchor:voices) for (const int registerShift:{-12,0,12}) {
+                        const auto candidate=fit(anchor+registerShift);
+                        if (candidate>=0 && (pitch<0 || std::abs(candidate-previousPitch)<std::abs(pitch-previousPitch))) pitch=candidate;
+                    }
+                }
+                if (pitch<0) continue;
+                if (s.passing>0 && polyphony==1 && i%2!=0 && at>chord.start && previousPitch>=0 && unit()<s.passing/100.) {
+                    const auto passing=pitch+(previousPitch<pitch?-1:1);
+                    if (passing>=s.lowPitch && passing<=s.highPitch) pitch=passing;
+                }
+                previousPitch=pitch;
                 notes.push_back({at,std::min({length,chord.end,at+duration}),pitch,std::max(1,velocity-hit*4-n*3)});
                 if (notes.size()>maxNotes) return {};
             }
         }
     }
-    if (s.resolve && s.mode!=Mode::pulse && !notes.empty()) {
+    auto ending=s.ending;
+    if (ending==Ending::automatic)
+        ending=s.role==SectionRole::build?Ending::lift:s.role==SectionRole::contrast?Ending::open:
+            s.resolve?Ending::resolve:Ending::off;
+    if (ending!=Ending::off && s.mode!=Mode::pulse && !notes.empty()) {
         auto& last=notes.back();
         const auto chord=std::find_if(chords.rbegin(),chords.rend(),[&](const auto& c){return c.start<=last.start && c.end>last.start;});
-        if (chord!=chords.rend()) last.pitch=12*(s.octave+1)+chord->root;
+        if (chord!=chords.rend()) {
+            int target=-1;
+            if (ending==Ending::resolve) target=fit(12*(s.octave+1)+chord->root);
+            else {
+                const int desired=ending==Ending::loop?notes.front().pitch:last.pitch+(ending==Ending::lift?5:0);
+                for (const auto interval:chord->intervals) {
+                    if (ending==Ending::open && interval%12==0) continue;
+                    const int pc=(chord->root+interval)%12;
+                    for (int candidate=pc;candidate<=s.highPitch;candidate+=12)
+                        if (candidate>=s.lowPitch && (target<0 || std::abs(candidate-desired)<std::abs(target-desired)))
+                            target=candidate;
+                }
+            }
+            if (target>=0) last.pitch=target;
+        }
     }
     std::stable_sort(notes.begin(),notes.end(),[](const auto& a,const auto& b){return a.start<b.start;});
     // Trim repeated pitches before a new note-on so monophonic instruments do not lose a retrigger.
