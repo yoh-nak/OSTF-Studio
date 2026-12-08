@@ -638,7 +638,7 @@ In VOCALOID, import the VSQX and select an installed voice. Regenerate or check 
 
 ## Installed OSTF Tools
 
-In **Settings → Plug-ins → Scan folders**, the default OSTF Tools roots are listed independently of plug-in folders. Put a package descriptor at `<toolId>/<version>/ostf-tool.json`, then use **Scan plug-ins**. The **OSTF Tools** tab lists these packages separately and shows whether an entry point matches the OS and CPU. The scanner reads descriptors without starting their programs. The 13 bundled tools, including Scale Editor, open inside Studio. Existing VST3 assignments still use their saved device identity.
+In **Settings → Plug-ins → Scan folders**, the default OSTF Tools roots are listed independently of plug-in folders. Put a package descriptor at `<toolId>/<version>/ostf-tool.json`, then use **Scan plug-ins**. The **OSTF Tools** tab lists these packages separately and shows whether an entry point matches the OS and CPU. The scanner reads descriptors without starting their programs. The bundled tools, including Scale Editor and the development build's Scale Guide, open inside Studio. Existing VST3 assignments still use their saved device identity.
 
 | OS | User installation root | System installation root |
 | --- | --- | --- |
@@ -671,3 +671,9 @@ Install the optional **New Project Generator** component. Open **Plug-ins → OS
 ![Song draft overview with generated MIDI notes and arrangement prompt ideas](../images/new-project-generator-song.png)
 
 In the mixer, **Track strips** lets you choose which sources to display. The view resets when you open a different project. Hidden sources continue to play and retain their routing. Bus, Return and Cue visibility has its own control. On the arrangement, clip memo buttons sit to the left of the fit indicators. Take lanes show their fit indicators at the top. The FX and Tools icons light up when their slots are populated.
+
+## Scale Guide
+
+In the development build, drag **Scale Guide** from **Plug-ins → OSTF Tools** onto a pitched MIDI track, or add it from the track's wrench menu. Search by name or alias and filter by genre or category. Choose a root and display note names or degrees. Adjust the keyboard range, or choose guitar and bass tunings for 3–12 strings and set the visible fret range. The similarity panel compares common and differing notes.
+
+With an active local instrument on the track, click a note or choose **Play scale** or **Compare A/B**. Set the audition BPM or turn off click audition as needed. The separate preview uses the track's instrument settings and leaves the project score and playback position intact. Study settings are saved with the tool slot in an OSTFP project.

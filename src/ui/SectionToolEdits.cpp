@@ -38,6 +38,82 @@ std::vector<ToolTake> toolTakes(const ostfstudio::OstfpPreview& project,size_t t
 }
 }
 
+juce::var MainComponent::scaleGuideRequest(const juce::String& trackId,const juce::String& auditionId,
+                                             const juce::var& request) {
+    using namespace ostfstudio;
+    const auto action = request["action"].toString();
+    const CellKey playerKey{trackId,auditionId};
+    if (action == "stop") {
+        cellPlayers_.erase(playerKey);
+        return fields({{"ok",true}});
+    }
+    const int index = project_ ? project_->trackIds.indexOf(trackId) : -1;
+    if (index < 0 || size_t(index) >= project_->sourceTrackCount()
+        || size_t(index) >= trackControls_.size() || project_->trackKinds[size_t(index)] != TrackKind::pitched)
+        return fields({{"ready",false},{"instrument",""},{"error",TRANS("Open Scale Guide on a pitched track.")}});
+
+    const auto track = size_t(index);
+    const auto& owner = *trackControls_[track];
+    const auto destination = owner.outputTrack.value_or(track);
+    if (destination >= trackControls_.size()) return failure(TRANS("Track not found."));
+    const auto& instrument = *trackControls_[destination];
+    const bool ready = instrument.instance && instrument.playableInstrument && instrument.instance->acceptsMidi()
+        && !instrument.instrumentPower.bypassed->load() && !midiOutputs_.contains(trackId) && !recordTrack_;
+    if (action == "guideContext")
+        return fields({{"ready",ready},{"instrument",ready ? instrument.instance->getName() : juce::String{}}});
+    if (action != "guideListen") return failure(TRANS("Unknown tool action."));
+    if (!ready) return failure(TRANS("Assign an active local instrument to audition Scale Guide."));
+
+    const auto* notes = request["notes"].getArray();
+    if (!notes || notes->isEmpty() || notes->size() > 32)
+        return failure(TRANS("Invalid Scale Guide audition."));
+    constexpr int ppq = 1000;
+    auto audition = std::make_unique<OstfpPreview>();
+    audition->ppq = ppq;
+    audition->clock = TempoMap(ppq);
+    audition->clock.append(0,60.);
+    audition->ticksPerBar = 4 * ppq;
+    audition->previewBpm = 60.;
+    audition->trackKinds = project_->trackKinds;
+    audition->pitchedNotes.resize(trackControls_.size());
+
+    // One transient tick equals one millisecond. Only the study notes enter this playback plan.
+    int end = 0;
+    for (const auto& event : *notes) {
+        if (!event.isArray() || event.size() != 3 || !event[0].isInt() || !event[1].isInt() || !event[2].isInt())
+            return failure(TRANS("Invalid Scale Guide audition."));
+        const int pitch = event[0], start = event[1], duration = event[2];
+        if (!juce::isPositiveAndBelow(pitch,128) || !juce::isPositiveAndBelow(start,30000)
+            || duration < 15 || duration > 1500)
+            return failure(TRANS("Invalid Scale Guide audition."));
+        audition->pitchedNotes[track].push_back({start,start+duration,pitch,80,true,{},true});
+        end = std::max(end,start+duration);
+    }
+    end += 450;
+    const auto bars = (end + audition->ticksPerBar - 1) / audition->ticksPerBar;
+    audition->bars = {1,1+int(bars)};
+    audition->durationTicks = audition->playbackEndTick();
+    audition->meters.push_back({0,4,4,1});
+
+    // A track can select a patch on a shared instrument via a program change.
+    if (track < project_->programChanges.size()) {
+        const OstfpPreview::ProgramChange* current = nullptr;
+        for (const auto& change : project_->programChanges[track])
+            if (change.tick <= cursorTick_ && (owner.outputTrack || change.channel.value_or(owner.midiChannel) == owner.midiChannel)
+                && (!current || std::tie(change.tick,change.order,change.ordinal) > std::tie(current->tick,current->order,current->ordinal)))
+                current = &change;
+        if (current) {
+            audition->programChanges.resize(trackControls_.size());
+            auto patch = *current;
+            patch.tick = 0;
+            audition->programChanges[track].push_back(patch);
+        }
+    }
+    cellPlayers_.erase(playerKey);
+    const auto result = startCellPlayer(track,{auditionId,"",{0,end},1},playerKey,std::move(audition),0,false,false);
+    return result.wasOk() ? fields({{"ok",true}}) : failure(result.getErrorMessage());
+}
+
 juce::var MainComponent::sectionToolRequest(const juce::String& trackId,const juce::String& auditionId,unsigned flags,const juce::var& request,
                                             std::vector<ostfstudio::NoteEdit>* boundaryEdits) {
     using namespace ostfstudio;

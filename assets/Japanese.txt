@@ -2748,3 +2748,8 @@ countries: jp
 "Drumless bridge" = "ドラムを抜いたブリッジ"
 "Closing 808 variation" = "終盤の808の変化"
 "Convert" = "変換"
+"Scale Guide needs the system web view." = "Scale GuideにはシステムのWebビューが必要です。"
+"Open Scale Guide on a pitched track." = "音程のあるトラックでScale Guideを開いてください。"
+"Enable Scale Guide to audition." = "試聴するにはScale Guideを有効にしてください。"
+"Assign an active local instrument to audition Scale Guide." = "Scale Guideを試聴するには、このトラックに有効な音源を割り当ててください。"
+"Invalid Scale Guide audition." = "Scale Guideの試聴データを読み込めません。"

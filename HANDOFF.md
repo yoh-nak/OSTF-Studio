@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Scale Guide learning tool
+
+Continued from f11638a on codex/visual-mic-prototype. Scale Guide is installed with Studio and opens from the pitched MIDI track wrench or by dropping it from the OSTF Tools browser. The tool carries over the Max for Live reference catalogue verbatim. The embedded dataset contains 112 entries, 99 unique interval sets and 14 genre tags. Its SHA-256 is e3c110b9b0f04496822e4694797894629aff61379d4dc1f1c9d4580c97dd3548. The piano, guitar and bass views retain the source controls for tuning, range and zoom. The similarity view adds a paced A/B audition alongside the original pitch-set comparison.
+
+Reviewed OSTF SDK 0.12.0 and upstream develop 554a96d5c984f9962b95e0d0e8576a811040fa40. The documented SDK tool operation is designed for score requests and proposals. Scale Guide has no score operation, so audition uses the existing Studio transport and per-slot settings reuse the existing session path. Its separate audition transport copies the selected local instrument and track effects, honors internal MIDI routing and the current program change, and plays a bounded note schedule without using the live project transport.
+
+Rebuild on Windows with the existing sdk-native tree and the OSTFStudioGeneratorPreview target. Run --native-tools-smoke and --bundled-tools-browser-smoke from the staged application. The native smoke verifies that the tool rejects edit requests and handles the missing-instrument state. With the stock FM Synth alongside the application it additionally exercises note validation, emitted audio, stop and isolation from the score, undo history and cursor.
+
+Windows x64 Release built and the staged native-tools smoke passed with FM Synth in build-tools/scale-guide-preview. The browser check compared the full embedded catalogue with the AMXD, then exercised alias and genre filtering, an 88-key display, custom seven-string tuning, relative pitch, A/B timing, setting persistence and stop. The test audio was rendered to the DAW output fixture. macOS and physical audio output remain unverified.
+
 ## Format conversion menu and Generator guide publication
 
 Continued from 025d609 on codex/visual-mic-prototype. File now handles creation, opening, bundled demos and OSTF or OSTFP saves. Convert groups DAWproject and media import, audio and MIDI export, notation and vocal exchange, and printing. Song information and transpose/tempo are in Edit. The SDK generation-provider exchange is in Settings. The former global Studio Mode and its ChatGPT prompt prefix are removed. Individual tools supply their own request intent.

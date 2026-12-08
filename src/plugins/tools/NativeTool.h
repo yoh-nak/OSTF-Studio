@@ -22,6 +22,7 @@ std::unique_ptr<NativeTool> makeNoteSplit();
 std::unique_ptr<NativeTool> makeGuitarVoicer();
 std::unique_ptr<NativeTool> makeMotifExpander();
 std::unique_ptr<NativeTool> makePracticeDrummer();
+std::unique_ptr<NativeTool> makeScaleGuide();
 std::unique_ptr<NativeTool> makeTranspose();
 std::unique_ptr<NativeTool> makeChordTrigger();
 std::unique_ptr<NativeTool> makeRhythmGenerator();
@@ -53,6 +54,7 @@ inline constexpr NativeToolEntry nativeTools[] {
     {"Velocity Range", "velocity-range", false, makeVelocityRange},
     {"Velocity Shaper", "velocity-shaper", false, makeVelocityShaper},
     {"Scale Editor", "scale-editor", false, makeScaleEditor, "|OstfGlobal|OstfAudio|OstfVoicing"},
+    {"Scale Guide", "scale-guide", true, makeScaleGuide, "|OstfLearning"},
 };
 inline const NativeToolEntry* findNativeTool(const juce::String& id) {
     for (const auto& entry : nativeTools)

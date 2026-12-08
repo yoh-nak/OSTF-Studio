@@ -1,0 +1,524 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scale Guide</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<style>
+:root{--font-scale:1;color-scheme:dark;--bg:#101722;--sidebar:#141e2b;--panel:#1a2636;--panel2:#202f42;--border:#314359;--text:#eaf2fc;--muted:#91a7bd;--root:#f5a83e;--note:#67b4ff;--neutral:#53677d;--mint:#58d8be}*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--text);background:var(--bg)}button,input,select{font:inherit}button,select{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #69bef6;outline-offset:2px}button{color:var(--text)}.shell{display:grid;grid-template-columns:292px minmax(0,1fr);height:100dvh;min-height:500px}.sidebar{display:flex;flex-direction:column;min-height:0;background:var(--sidebar);border-right:1px solid var(--border)}.sidebar-head{padding:20px 18px 14px;border-bottom:1px solid var(--border)}.identity{font-weight:900;letter-spacing:.7px;font-size:calc(19px * var(--font-scale))}.identity small{display:block;font-size:calc(10px * var(--font-scale));letter-spacing:2px;font-weight:700;color:#70d5df;margin-bottom:7px}.slogan{font-size:calc(11px * var(--font-scale));color:var(--muted);margin-top:7px;line-height:1.5}.sidebar-filters{padding:15px 14px 13px;display:grid;gap:11px}.field{display:grid;gap:5px;min-width:0}.field>label,.ctl label,.tuning-area>label{font-size:calc(10px * var(--font-scale));letter-spacing:1px;font-weight:800;color:#98acc1;text-transform:uppercase}.field input,.field select,.ctl select,.smallsel,.number-input{width:100%;background:#0e1723;border:1px solid #385069;color:#eaf2fc;border-radius:8px;padding:9px 10px;height:37px;outline:none}.field input:focus,.field select:focus,.ctl select:focus{border-color:#5cc5ea}.search{padding-left:30px!important;background-image:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="%2391a7bd" stroke-width="2"%3E%3Ccircle cx="11" cy="11" r="7"/%3E%3Cpath d="m16 16 5 5"/%3E%3C/svg%3E')!important;background-position:7px center!important;background-repeat:no-repeat!important}.list-header{display:flex;align-items:center;justify-content:space-between;padding:10px 17px 6px;border-top:1px solid var(--border);font-size:calc(11px * var(--font-scale));font-weight:800;color:#cddbeb;letter-spacing:.3px}.count{color:#6dd9d0}.scale-list{overflow-y:auto;flex:1;padding:4px 10px 18px;overscroll-behavior:contain}.scale-item{width:100%;display:block;text-align:left;border:1px solid transparent;background:transparent;border-radius:8px;padding:10px 10px;margin:2px 0}.scale-item strong{display:block;font-size:calc(12px * var(--font-scale));font-weight:700;line-height:1.45;overflow-wrap:anywhere}.scale-item small{display:block;color:#869cb1;font-size:calc(10px * var(--font-scale));margin-top:4px}.scale-item:hover{background:#1d2d40}.scale-item.active{background:#233e57;border-color:#428bb0;box-shadow:inset 3px 0 #70ccfa}.scale-item.active small{color:#b5dced}.main{min-width:0;overflow-y:auto;overflow-x:hidden;padding:20px 24px 22px}.main-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:17px}.page-title{font-size:calc(22px * var(--font-scale));font-weight:800;letter-spacing:.2px}.page-sub{font-size:calc(11px * var(--font-scale));margin-top:5px;color:var(--muted)}.chips{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}.chip{font-size:calc(10px * var(--font-scale));font-weight:800;border-radius:30px;border:1px solid #355769;padding:6px 9px;color:#83e2cc;white-space:nowrap}.chip.version{color:#bdd2e3;border-color:#46576c}.control-panel{display:grid;grid-template-columns:minmax(108px,132px) minmax(185px,1fr) minmax(225px,1.1fr);gap:15px;padding:14px 15px;border:1px solid var(--border);background:var(--panel);border-radius:13px;margin-bottom:14px;align-items:end}.ctl{display:grid;gap:8px}.seg{display:flex;flex-wrap:wrap;gap:5px}.seg button{border-radius:8px;padding:9px 10px;background:#132030;border:1px solid #3a4e62;font-size:calc(11px * var(--font-scale));font-weight:800;flex:1;white-space:nowrap;min-height:37px}.seg button.selected{background:#2c5b7e;border-color:#66bdef;color:#eef9ff}.info-card{background:linear-gradient(110deg,#22344b,#1b2839);border:1px solid #36536c;border-radius:13px;padding:16px 18px 15px;margin-bottom:13px}.info-head{display:flex;justify-content:space-between;align-items:start;gap:8px}.scale-name{font-size:calc(22px * var(--font-scale));font-weight:850;letter-spacing:.1px}.scale-jp{color:#a4bbd1;margin-top:5px;font-size:calc(12px * var(--font-scale))}.category-pill{border:1px solid #55637f;padding:6px 10px;border-radius:40px;font-size:calc(10px * var(--font-scale));white-space:nowrap;color:#cbdcf5}.formula{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 9px}.pitch-token{min-width:49px;padding:7px 8px;background:#334a61;border:1px solid #425e76;border-radius:8px;text-align:center}.pitch-token.root{background:#774c19;border-color:#ca903d}.pitch-token .pitch{display:block;font-size:calc(14px * var(--font-scale));font-weight:850}.pitch-token .degree{display:block;color:#d4e5f3;font-size:calc(11px * var(--font-scale));margin-top:3px}.scale-detail{color:#a8bdcd;font-size:calc(11px * var(--font-scale));line-height:1.55;margin-top:9px}.scale-detail strong{color:#d8e9f7}.view-section{border:1px solid var(--border);border-radius:12px;background:var(--panel);margin-bottom:13px;overflow:hidden}.view-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px 12px;border-bottom:1px solid #34485d}.view-head-title{display:flex;align-items:center;gap:11px}.view-icon{display:flex;align-items:center;justify-content:center;border-radius:9px;background:#294663;width:32px;height:32px;color:#91d9ff;font-weight:800;font-size:calc(16px * var(--font-scale))}.view-title{font-size:calc(13px * var(--font-scale));font-weight:900}.view-sub{font-size:calc(10px * var(--font-scale));color:var(--muted);margin-top:3px}.view-opts{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.view-opts select{background:#111d2c;border:1px solid #39516a;border-radius:7px;padding:6px 9px;color:#ebf5ff;height:33px;max-width:205px;font-size:calc(11px * var(--font-scale))}.keybed-wrap{padding:22px 13px 24px;overflow-x:auto}.keybed{position:relative;width:100%;min-width:670px;height:160px;display:flex;border:2px solid #07131d;border-radius:5px;overflow:hidden;background:#101a26}.whitekey{height:100%;flex:1;position:relative;background:linear-gradient(#eaf0f7,#b9cada);border-right:1px solid #506175}.whitekey:nth-last-child(1){border:0}.whitekey.active{background:linear-gradient(#d6e9fb,#a2cbf1)}.whitekey.root{background:linear-gradient(#ffdfae,#f5b968)}.blackkey{position:absolute;height:58%;background:linear-gradient(#283746,#0e141d);border:1px solid #071017;border-radius:0 0 5px 5px;z-index:2;box-shadow:1px 3px 4px #0008;min-width:19px}.blackkey.active{background:linear-gradient(#3c86c3,#20507a)}.blackkey.root{background:linear-gradient(#b57c36,#735025)}.key-label{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);display:flex;align-items:center;flex-direction:column;gap:2px;pointer-events:none;white-space:nowrap}.whitekey .key-label{color:#0a2947}.blackkey .key-label{color:#fff;bottom:9px}.key-label strong{font-size:calc(12px * var(--font-scale));line-height:1}.key-label small{font-size:calc(9px * var(--font-scale));line-height:1;font-weight:700}.legend{display:flex;align-items:center;gap:14px;color:#a9bcd1;font-size:calc(10px * var(--font-scale));flex-wrap:wrap}.legend span{display:flex;gap:6px;align-items:center}.dot{border-radius:100%;width:10px;height:10px;background:var(--root);display:inline-block}.dot.other{background:var(--note)}.dot.neutral{background:var(--neutral)}.fret-toolbar{display:flex;flex-wrap:wrap;gap:9px;padding:10px 14px;align-items:center;border-bottom:1px solid #2f4054}.fret-toolbar label{font-size:calc(10px * var(--font-scale));color:#a4bbd0}.fret-toolbar select{background:#101b29;border:1px solid #39516a;border-radius:7px;color:#f0f7ff;padding:5px 7px;font-size:calc(10px * var(--font-scale))}.spacer{flex:1}.fret-scroll{padding:14px;overflow-x:auto;overscroll-behavior-x:contain}.fretboard{width:100%;min-width:880px;overflow:hidden;border-radius:7px;background:#25384e;border:1px solid #4f6580}.fret-row{display:grid;grid-template-columns:66px repeat(var(--fretcount),minmax(49px,1fr));min-height:50px}.fret-row.head{min-height:27px;background:#131f2d}.fret-num{display:flex;align-items:center;justify-content:center;font-size:calc(10px * var(--font-scale));font-weight:800;color:#95afc8;border-right:1px solid #52657a}.string-name{display:flex;flex-direction:column;justify-content:center;align-items:center;border-right:3px solid #718299;background:#1a2a3e;font-weight:750;font-size:calc(11px * var(--font-scale));gap:2px}.string-name small{font-size:calc(9px * var(--font-scale));color:#829fb9}.fret-cell{min-width:0;position:relative;display:flex;align-items:center;justify-content:center;border-right:2px solid #758ba1;border-bottom:1px solid #5c748a}.fret-cell.f0{border-right:5px solid #d2dfed;background:#1a2b3e}.fret-cell::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:#b1bbc4;opacity:.8}.fret-note{position:relative;z-index:1;width:38px;height:35px;border-radius:20px;background:#3e6586;border:1px solid #7cc0f0;display:flex;flex-direction:column;justify-content:center;align-items:center;white-space:nowrap;gap:1px;box-shadow:0 1px 3px #0006;overflow:hidden}.fret-note.root{background:#b47928;border-color:#ffce71;color:#fff}.fret-note .name{font-size:calc(11px * var(--font-scale));font-weight:800;line-height:1}.fret-note .int{font-size:calc(9px * var(--font-scale));font-weight:700;line-height:1}.fret-note.only{height:30px;width:35px}.fret-note.only .name{font-size:calc(12px * var(--font-scale))}.fret-cell.empty::after{content:'';width:2px;height:2px;border-radius:100%;background:#74899b}.fret-foot{padding:10px 15px 12px;color:#9bb2c8;font-size:calc(10px * var(--font-scale));line-height:1.5}.tune-editor{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:12px 14px;border-top:1px solid #33485d}.tune-editor>.caption{font-size:calc(10px * var(--font-scale));font-weight:750;color:#95abc2;margin-right:7px}.tune-box{display:flex;gap:5px;align-items:center;font-size:calc(10px * var(--font-scale));color:#9ab0c7}.tune-box select{background:#111c2a;color:#e8f2ff;border:1px solid #405b75;border-radius:5px;padding:4px;height:28px;font-size:calc(10px * var(--font-scale))}.footer{margin:13px 2px 2px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:calc(10px * var(--font-scale));color:#7d94ab}.empty{padding:25px;text-align:center;font-size:calc(12px * var(--font-scale));color:#9ab0c3}.muted{color:var(--muted)}@media(max-width:980px){.shell{grid-template-columns:248px minmax(0,1fr)}.main{padding:15px}.control-panel{grid-template-columns:1fr 1fr}.control-panel .ctl:nth-child(3){grid-column:1/3}}@media(max-width:680px){.shell{display:flex;flex-direction:column;min-height:100dvh;height:auto}.sidebar{height:310px;flex:0 0 auto}.sidebar-head{padding:11px 14px}.sidebar-filters{grid-template-columns:repeat(3,minmax(0,1fr));padding:8px}.list-header{padding:4px 12px}.scale-list{min-height:100px}.main{overflow:visible}.page-title{font-size:calc(18px * var(--font-scale))}.control-panel{grid-template-columns:1fr}.control-panel .ctl:nth-child(3){grid-column:auto}}
+
+/* Enhanced readability and font sizing. Responsive wrappers retain scrolling rather than overlapping. */
+.shell{grid-template-columns:clamp(248px,calc(292px * var(--font-scale)),480px) minmax(0,1fr)}
+.header-actions{display:flex;align-items:flex-end;flex-direction:column;gap:10px;max-width:60%}
+.font-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.zoom-title{font-size:calc(11px * var(--font-scale));font-weight:850;white-space:nowrap;color:#b9ccde;margin-right:5px}
+.font-controls button,.selection-strip button{background:#102235;color:#dbefff;border:1px solid #426988;border-radius:7px;cursor:pointer;padding:6px 10px;font-size:calc(12px * var(--font-scale));font-weight:800;min-height:calc(29px * var(--font-scale))}
+.font-controls button:hover,.selection-strip button:hover:not(:disabled){background:#2a5875}
+.font-controls button:disabled,.selection-strip button:disabled{opacity:.4;cursor:default}
+#zoom-readout{font-size:calc(12px * var(--font-scale));min-width:calc(44px * var(--font-scale));font-weight:800;text-align:center;color:#aceaff}
+.field input,.field select,.ctl select{height:auto;min-height:calc(37px * var(--font-scale));font-size:calc(12px * var(--font-scale));padding-top:calc(8px * var(--font-scale));padding-bottom:calc(8px * var(--font-scale))}
+.field select option,.ctl select option,.view-opts select option,.fret-toolbar select option,.tune-box select option{font-size:calc(12px * var(--font-scale));padding:calc(3px * var(--font-scale))}
+.view-opts select,.fret-toolbar select,.tune-box select{height:auto;min-height:calc(30px * var(--font-scale));font-size:calc(11px * var(--font-scale))}
+.seg button{min-height:calc(37px * var(--font-scale));font-size:calc(11px * var(--font-scale));white-space:normal}
+.scale-item{padding:calc(10px * var(--font-scale)) 10px}
+.scale-item .alt-name{font-size:calc(10px * var(--font-scale));color:#96cae9;display:block;margin-top:3px;line-height:1.4}
+.alias-line{color:#c2d7ef;margin-top:6px;font-size:calc(12px * var(--font-scale));line-height:1.55;overflow-wrap:anywhere}
+.alias-line strong{font-weight:850;color:#8adcec}
+.pitch-token,.whitekey,.blackkey,.fret-cell{cursor:pointer}
+.pitch-token:hover{border-color:#c9eafd}
+.whitekey:hover{filter:brightness(1.09)}.blackkey:hover{filter:brightness(1.24)}
+.fret-cell:not(.empty):hover .fret-note,.fret-cell.empty:hover{filter:brightness(1.19)}
+.pitch-token.picked{outline:3px solid #69f5ba;box-shadow:0 0 0 4px #12271e,0 0 16px #47edafa8}
+.whitekey.picked{z-index:1;box-shadow:inset 0 -6px 0 #3ef9b2,inset 0 0 0 4px #10b981;background:linear-gradient(#d9fff0,#66deaa)}
+.blackkey.picked{z-index:4;box-shadow:inset 0 -6px 0 #27ffb2,0 0 0 3px #63ffbf,0 2px 9px #4eeba5}
+.fret-note.picked{background:#236e61;border:3px solid #8cffe0;box-shadow:0 0 0 3px #1b3633,0 0 16px #58ffc493;color:#fff}
+.fret-note.offscale{background:#274e47;border-style:dashed}
+.keybed{min-width:calc(670px * var(--font-scale));height:calc(160px * var(--font-scale))}
+.key-label .pitch{font-size:calc(12px * var(--font-scale));font-weight:850;line-height:1.05}
+.key-label .degree{font-size:calc(9px * var(--font-scale));font-weight:800;line-height:1.05}
+.fret-row{min-height:calc(50px * var(--font-scale))}.fret-row.head{min-height:calc(27px * var(--font-scale))}
+.fret-note{width:calc(38px * var(--font-scale));height:calc(35px * var(--font-scale))}
+.fret-note.only{width:calc(35px * var(--font-scale));height:calc(30px * var(--font-scale))}
+.selection-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 13px;margin:-2px 0 12px;border:1px solid #2f504a;border-radius:9px;background:#172a30;color:#a8cfcb;font-size:calc(11px * var(--font-scale));font-weight:650;flex-wrap:wrap}
+.selection-strip.selected{border-color:#49cb9e;background:#1b3938;color:#a3ffe0}
+.footer{overflow-wrap:anywhere}
+@media(max-width:980px){.shell{grid-template-columns:clamp(240px,calc(250px * var(--font-scale)),385px) minmax(0,1fr)}}
+@media(max-width:680px){.shell{display:flex;flex-direction:column}.header-actions{max-width:100%}.main-top{flex-wrap:wrap}}
+
+/* v0.3 : truly responsive content region and selectable keyboard octaves. */
+html,body{width:100%;height:100%;min-height:0;overflow:hidden}
+.shell{height:100vh;height:100dvh;width:100%;max-width:none;min-width:0;min-height:0;grid-template-columns:clamp(245px,calc(275px * var(--font-scale)),450px) minmax(0,1fr)}
+.sidebar{min-width:0;overflow:hidden}.main{min-width:0;max-width:none;width:100%;overflow-y:auto;overflow-x:hidden}
+#views{min-width:0;width:100%}.view-section,.info-card,.control-panel{width:100%;max-width:none}
+.keybed{min-width:max(calc(670px * var(--font-scale)),calc(var(--white-count,21) * 33px * var(--font-scale)))}
+.range-label{font-size:calc(10px * var(--font-scale));color:#9fb6ce;white-space:nowrap}
+#keyboard-range{max-width:none;min-width:calc(138px * var(--font-scale))}
+.view-opts{gap:8px}.view-head{min-width:0}
+@media(max-width:980px){.shell{grid-template-columns:clamp(235px,calc(248px * var(--font-scale)),380px) minmax(0,1fr)}}
+@media(max-width:680px){html,body{overflow:hidden}.shell{height:100dvh;min-height:0;display:flex;flex-direction:column}.sidebar{flex:0 0 35%;height:auto;min-height:180px}.main{flex:1;min-height:0;overflow-y:auto}.view-head{align-items:flex-start}}
+
+/* v0.4 - focus pitch vs pitch-class octaves; exact pitch always takes priority over root/scale colors. */
+.dot.exact-dot{background:#1cf3a6}.dot.octave-dot{background:#ac91ff}
+.whitekey.exact{z-index:2;box-shadow:inset 0 -9px 0 #12d99b,inset 0 0 0 4px #087950;background:linear-gradient(#d4ffec,#54d4a2)}
+.blackkey.exact{z-index:5;box-shadow:inset 0 -7px 0 #10f4ad,0 0 0 3px #2aebac,0 2px 10px #16e2a1;background:linear-gradient(#116f58,#06543c)}
+.whitekey.octave{z-index:1;box-shadow:inset 0 -7px 0 #9b7bff,inset 0 0 0 3px #8060c9;background:linear-gradient(#ebdfff,#b8a4e8)}
+.blackkey.octave{z-index:4;box-shadow:inset 0 -6px 0 #b5a0ff,0 0 0 2px #9378ed;background:linear-gradient(#6b4a9c,#372557)}
+.fret-note.exact{background:#146c51;border:3px solid #36ffba;box-shadow:0 0 0 2px #062f27,0 0 17px #22ffa499;color:white}
+.fret-note.octave{background:#65449c;border:3px solid #c9b3ff;box-shadow:0 0 0 2px #302146,0 0 13px #aa85ff70;color:white}
+.pitch-token.octave{outline:3px solid #a990fa;box-shadow:0 0 0 3px #34294b}
+@media(max-width:1150px){.view-head{align-items:flex-start}.view-opts{justify-content:flex-end}}
+
+/* v0.5: clearly labeled octaves; clean selected-pitch readout near each diagram */
+.inline-focus{display:inline-block;vertical-align:middle;margin-left:11px;padding:3px 8px;background:#105b48;border:1px solid #31d8ac;border-radius:6px;color:#cffff0;font-size:calc(11px * var(--font-scale));font-weight:800;white-space:nowrap}
+.whitekey,.blackkey{overflow:visible}
+.whitekey .octave-anchor{position:absolute;top:9px;left:50%;transform:translateX(-50%);z-index:3;background:#172b42;color:#fff;border-radius:4px;padding:2px 3px;font-weight:800;font-size:clamp(8px,calc(9px * var(--font-scale)),15px);line-height:1.15;white-space:nowrap;pointer-events:none}
+.whitekey .picked-pitch-tag{position:absolute;top:40%;left:50%;transform:translateX(-50%);z-index:8;font-size:calc(11px * var(--font-scale));font-weight:900;color:#073d31;pointer-events:none;white-space:nowrap;border-radius:3px;padding:1px}
+.blackkey .picked-pitch-tag{position:absolute;top:35%;left:50%;transform:translateX(-50%);z-index:10;font-size:calc(10px * var(--font-scale));font-weight:900;color:#fff;pointer-events:none;white-space:nowrap}
+.fret-fit{width:100%;min-width:max(100%,var(--fret-fit-min))!important}
+.fret-fit .fret-row{grid-template-columns:56px repeat(var(--fretcount),minmax(0,1fr))}
+.fret-fit .fret-note{width:min(calc(100% - 3px),calc(35px * var(--font-scale)));height:calc(31px * var(--font-scale));min-width:0;border-radius:30px}
+.fret-fit .fret-note .name{font-size:clamp(8px,calc(9px * var(--font-scale)),16px)}
+.fret-fit .fret-note .int{font-size:clamp(7px,calc(8px * var(--font-scale)),13px)}
+.fret-scroll-mode{width:100%;min-width:var(--fret-scroll-min)!important}
+.fret-scroll-mode .fret-row{grid-template-columns:66px repeat(var(--fretcount),minmax(49px,1fr))}
+.fret-toolbar label{white-space:nowrap}
+
+/* v0.7: Enlarge note/degree glyphs and their physical diagram cells together. */
+:root { --diagram-font-scale: 1; }
+.note-controls{margin-top:0}
+.note-controls #note-readout{display:inline-block;font-size:calc(12px * var(--font-scale));min-width:calc(46px * var(--font-scale));font-weight:800;text-align:center;color:#c9d8ff}
+.header-actions{max-width:min(75%,calc(860px + 12vw))}
+.main-top{flex-wrap:wrap}
+.keybed{min-width:max(calc(720px * var(--font-scale)),calc(var(--white-count,21) * 36px * var(--diagram-font-scale)));height:calc(175px * var(--diagram-font-scale));}
+.key-label{gap:calc(3px * var(--diagram-font-scale));bottom:calc(11px * var(--diagram-font-scale))}
+.key-label .pitch,.key-label strong{font-size:calc(15px * var(--diagram-font-scale));line-height:1.08;font-weight:850}
+.key-label .degree,.key-label small{font-size:calc(12px * var(--diagram-font-scale));line-height:1.08;font-weight:800}
+.whitekey .octave-anchor{font-size:calc(10px * var(--diagram-font-scale));max-width:95%;overflow:hidden;text-overflow:clip}
+.whitekey .picked-pitch-tag,.blackkey .picked-pitch-tag{font-size:calc(13px * var(--diagram-font-scale))}
+.blackkey{min-width:calc(18px * var(--diagram-font-scale))}
+.pitch-token{min-width:calc(47px * var(--diagram-font-scale));padding:calc(7px * var(--diagram-font-scale)) calc(9px * var(--diagram-font-scale))}
+.pitch-token .pitch{font-size:calc(16px * var(--diagram-font-scale));line-height:1.12}
+.pitch-token .degree{font-size:calc(13px * var(--diagram-font-scale));line-height:1.12}
+.fret-fit .fret-row,.fret-scroll-mode .fret-row,.fret-row{min-height:max(calc(51px * var(--font-scale)),calc(49px * var(--diagram-font-scale)))}
+.fret-row.head,.fret-fit .fret-row.head,.fret-scroll-mode .fret-row.head{min-height:calc(30px * var(--font-scale))}
+.fret-fit .fret-row{grid-template-columns:calc(63px * var(--font-scale)) repeat(var(--fretcount),minmax(calc(44px * var(--diagram-font-scale)),1fr))}
+.fret-scroll-mode .fret-row{grid-template-columns:calc(67px * var(--font-scale)) repeat(var(--fretcount),minmax(calc(56px * var(--diagram-font-scale)),1fr))}
+.fret-note,.fret-note.only,.fret-fit .fret-note,.fret-fit .fret-note.only{
+ width:min(calc(100% - 5px),calc(47px * var(--diagram-font-scale)));
+ height:calc(43px * var(--diagram-font-scale));min-width:0;max-width:none;
+ border-radius:calc(23px * var(--diagram-font-scale));gap:calc(1px * var(--diagram-font-scale));
+ overflow:visible;white-space:nowrap;
+}
+.fret-note .name,.fret-note.only .name,.fret-fit .fret-note .name,.fret-fit .fret-note.only .name{font-size:calc(13px * var(--diagram-font-scale));line-height:1.05;font-weight:900}
+.fret-note .int,.fret-fit .fret-note .int{font-size:calc(11px * var(--diagram-font-scale));line-height:1.05;font-weight:850}
+.string-name{font-size:calc(12px * var(--font-scale))}
+.string-name small{font-size:calc(10px * var(--font-scale))}
+.fret-scroll,.keybed-wrap{scrollbar-width:auto}
+.fret-foot{line-height:1.5}
+@media(max-width:980px){.header-actions{max-width:100%}}
+
+/* v0.8: one-row text/diagram size controls and compact, flexible heading. */
+.main{padding-top:12px}
+.main-top{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:10px;min-width:0}
+.header-left{flex:1 1 220px;min-width:0}
+.page-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:clamp(19px,calc(19px * var(--font-scale)),29px);line-height:1.12}
+.page-sub{margin-top:3px;font-size:clamp(10px,calc(10px * var(--font-scale)),15px);line-height:1.28}
+.header-tags{display:inline-flex;align-items:center;gap:5px;flex-wrap:nowrap}
+.header-tags .chip{font-size:clamp(9px,calc(9px * var(--font-scale)),12px);padding:3px 7px;letter-spacing:.1px;line-height:1.2}
+.header-actions{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-end!important;flex:0 1 auto;flex-wrap:nowrap!important;gap:9px!important;width:auto!important;min-width:0;max-width:100%!important;overflow-x:auto;overflow-y:hidden;padding:2px 0 4px}
+.font-controls,.font-controls.note-controls{display:inline-flex!important;align-items:center!important;justify-content:flex-end;flex:0 0 auto;flex-wrap:nowrap!important;gap:4px!important;margin:0!important;white-space:nowrap}
+.zoom-title{font-size:clamp(10px,calc(10px * var(--font-scale)),16px);margin-right:3px;line-height:1.1}
+.font-controls button{min-height:31px!important;height:33px!important;max-height:33px!important;padding:3px 7px!important;border-radius:6px;font-size:clamp(12px,calc(11px * var(--font-scale)),17px)!important;line-height:1.12!important}
+#zoom-readout,.note-controls #note-readout{font-size:clamp(11px,calc(11px * var(--font-scale)),17px)!important;min-width:43px!important}
+@media(max-width:860px){.main-top{justify-content:flex-start}.header-left{flex:1 1 100%}.header-actions{justify-content:flex-start!important;max-width:100%;width:100%!important}}
+
+/* v1.0: scale-neighbor learning explorer. All units obey TEXT SIZE. */
+.similar-panel{border:1px solid #38556e;background:#19283a;border-radius:10px;margin:11px 0 13px;overflow:hidden;min-width:0}
+.similar-summary{display:flex;align-items:center;flex-wrap:wrap;gap:calc(8px * var(--font-scale));justify-content:space-between;padding:calc(11px * var(--font-scale)) calc(13px * var(--font-scale))}
+.similar-summary-main{min-width:0;flex:1 1 250px}
+.similar-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:calc(13px * var(--font-scale));font-weight:900;color:#d7edff}
+.similar-hint{display:block;font-size:calc(10px * var(--font-scale));color:#9ab8d4;margin-top:4px;line-height:1.35}
+.similar-quick{display:flex;flex-wrap:wrap;align-items:center;gap:7px;flex:2 1 400px}
+.similar-chip,.similar-expand,.similar-go,.similar-compare{border:1px solid #476782;border-radius:7px;background:#233e58;color:#e9f6ff;cursor:pointer;font-size:calc(10px * var(--font-scale));font-weight:700;padding:calc(7px * var(--font-scale)) calc(9px * var(--font-scale));white-space:normal;text-align:left}
+.similar-chip:hover,.similar-expand:hover,.similar-go:hover,.similar-compare:hover{background:#345b7d;border-color:#7fbde9}
+.similar-chip small{display:inline;color:#90c9f4;margin-left:5px;font-size:.9em}
+.similar-expand{background:#1c4e65;color:#b2efff;white-space:nowrap}
+#similar-content{border-top:1px solid #344f65;padding:calc(13px * var(--font-scale));}
+#similar-content:empty{display:none}
+.similar-controls{display:flex;align-items:flex-end;gap:calc(12px * var(--font-scale));flex-wrap:wrap;margin-bottom:calc(13px * var(--font-scale))}
+.similar-controls label{display:flex;flex-direction:column;gap:5px;color:#bfd1e3;font-weight:800;font-size:calc(10px * var(--font-scale));letter-spacing:.25px}
+.similar-controls select{background:#102235;color:#e4f2ff;border:1px solid #476079;border-radius:6px;min-height:calc(34px * var(--font-scale));font-size:calc(11px * var(--font-scale));padding:4px 8px;max-width:100%}
+.similar-controls .checkline{flex-direction:row;align-items:center;gap:7px;min-height:35px;text-transform:none;letter-spacing:0}
+.similar-controls input[type=checkbox]{width:calc(16px * var(--font-scale));height:calc(16px * var(--font-scale));accent-color:#53c4da}
+.similar-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(280px * var(--font-scale))),1fr));gap:calc(9px * var(--font-scale))}
+.similar-card{background:#203248;border:1px solid #3b526b;border-radius:8px;padding:calc(12px * var(--font-scale));display:flex;flex-direction:column;gap:calc(7px * var(--font-scale));min-width:0}
+.similar-card.active{border-color:#78d6e8;box-shadow:0 0 0 1px #4cb5d4}
+.similar-card-head{display:flex;align-items:flex-start;gap:7px;justify-content:space-between;flex-wrap:wrap}
+.similar-card strong{color:#fff;font-size:calc(12px * var(--font-scale));line-height:1.35;overflow-wrap:anywhere}
+.similar-amount{background:#174357;color:#a4e9f5;font-size:calc(9px * var(--font-scale));padding:5px 7px;border-radius:8px;font-weight:900;white-space:nowrap}
+.similar-note{color:#b3c6de;font-size:calc(10px * var(--font-scale));line-height:1.5}
+.similar-note .removed{color:#ffd088}.similar-note .added{color:#8cf0bd}
+.similar-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}
+.similar-compare{background:#144b54;color:#b6fff3;border-color:#428f93}
+.similar-go{background:#283b59}
+.similar-detail{margin-top:12px;border:1px solid #4b8594;background:#142e3d;border-radius:9px;padding:calc(12px * var(--font-scale))}
+.similar-detail h3{margin:0 0 7px;font-size:calc(13px * var(--font-scale));color:#dcf7ff}
+.similar-rows{display:grid;grid-template-columns:1fr 1fr;gap:calc(10px * var(--font-scale));margin:9px 0}
+.similar-label{color:#c0d5e9;font-size:calc(10px * var(--font-scale));font-weight:800;margin-bottom:6px}
+.similar-tones{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.similar-tone{display:flex;flex-direction:column;align-items:center;min-width:calc(36px * var(--font-scale));min-height:calc(37px * var(--font-scale));justify-content:center;border:1px solid #50738b;border-radius:7px;background:#315069;padding:4px 6px;font-weight:850;font-size:calc(11px * var(--font-scale))}
+.similar-tone small{font-weight:750;font-size:.8em;margin-top:2px;color:#dbe9fa}
+.similar-tone.only-old{background:#67432a;border-color:#f2b66d;color:#ffdea7}
+.similar-tone.only-new{background:#175745;border-color:#78dba9;color:#adffd2}
+.similar-teach{font-size:calc(11px * var(--font-scale));line-height:1.55;color:#c3e0ed;margin:9px 0 0}
+.similar-legend{font-size:calc(9px * var(--font-scale));color:#a9c4d8;line-height:1.45;margin-top:7px}
+.similar-empty{padding:12px 3px;font-size:calc(11px * var(--font-scale));color:#bdcddd}
+@media(max-width:860px){.similar-rows{grid-template-columns:1fr}.similar-panel{margin:9px 0}}
+/* Studio host controls and accessibility */
+.page-title{margin:0}
+.audition{margin:0 0 14px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+.audition h2{margin:0;font-size:calc(15px * var(--font-scale))}
+.audition p{margin:5px 0 10px;color:var(--muted);font-size:calc(13px * var(--font-scale));overflow-wrap:anywhere}
+.audition-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.audition-controls button{background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:7px 10px}
+.audition-controls button:hover:enabled{border-color:var(--mint)}
+.audition-controls button:disabled{opacity:.48;cursor:default}
+.audition-controls label{display:inline-flex;align-items:center;gap:6px;font-size:calc(12px * var(--font-scale))}
+.audition-controls .number-input{width:68px;height:auto;padding:5px 7px}
+@media(max-width:840px){.main-top{align-items:flex-start}.header-actions{max-width:100%}.audition{padding:12px}}
+</style>
+<!--STUDIO_THEME--></head>
+<body><div class="shell"><aside class="sidebar">
+<div class="sidebar-head"><div class="identity"><small id="learning-title">OSTF TOOLS · LEARNING</small>Scale Guide</div><div class="slogan">Explore scales across keyboard, guitar and extended-range bass.</div></div>
+<div class="sidebar-filters"><div class="field"><label for="search">SEARCH SCALES</label><input id="search" class="search" type="search" autocomplete="off" placeholder="Scale name / aliases / category"></div><div class="field"><label for="genre">GENRE</label><select id="genre"></select></div><div class="field"><label for="category">CATEGORY</label><select id="category"></select></div></div>
+<div class="list-header"><span>SCALE LIBRARY</span><span class="count" id="results">—</span></div><div class="scale-list" id="scale-list"></div></aside>
+<main class="main"><header class="main-top"><div class="header-left"><h1 class="page-title">Scale Guide</h1><div class="page-sub">Select a note to see its pitch and octave equivalents across instruments.</div></div><div class="header-actions"><div class="font-controls" aria-label="Text size controls"><span class="zoom-title">TEXT SIZE</span><button id="zoom-minus" title="Reduce text size" type="button">−</button><span id="zoom-readout" aria-live="polite">100%</span><button id="zoom-plus" title="Increase text size" type="button">+</button><button id="zoom-reset" title="Reset text size" type="button">RESET</button></div><div class="font-controls note-controls" aria-label="Diagram label size controls"><span class="zoom-title">NOTE SIZE</span><button id="note-minus" type="button">−</button><span id="note-readout" aria-live="polite">100%</span><button id="note-plus" type="button">+</button><button id="note-reset" type="button">RESET</button></div></div></header>
+<div class="control-panel"><div class="ctl"><label for="key">KEY / ROOT</label><select id="key"></select></div><div class="ctl"><label>LABEL DISPLAY</label><div class="seg" id="label-modes"><button type="button" data-mode="note">NOTE</button><button type="button" data-mode="degree">DEGREE</button><button type="button" data-mode="both">BOTH</button></div></div><div class="ctl"><label>INSTRUMENT VIEW</label><div class="seg" id="view-modes"><button type="button" data-view="all">ALL</button><button type="button" data-view="piano">PIANO</button><button type="button" data-view="guitar">GUITAR</button><button type="button" data-view="bass">BASS</button></div></div></div>
+<section class="audition" aria-label="Scale audition">
+  <h2 id="audition-heading">Track audition</h2>
+  <p id="audition-status" role="status" aria-live="polite">Checking the track instrument…</p>
+  <div class="audition-controls">
+    <button type="button" id="listen-scale" disabled>Play scale</button>
+    <button type="button" id="listen-comparison" disabled>Compare A/B</button>
+    <button type="button" id="listen-stop">Stop</button>
+    <label id="click-label"><input type="checkbox" id="click-audition" checked> Play selected notes</label>
+    <label><span id="tempo-label">BPM</span> <input class="number-input" type="number" min="40" max="220" step="1" id="audition-tempo" value="100"></label>
+  </div>
+</section>
+<section class="info-card" id="scale-info"></section><section class="similar-panel" id="similar-panel" aria-label="Scale similarity explorer"><div class="similar-summary" id="similar-summary"></div><div id="similar-content"></div></section><div class="selection-strip"><div id="active-highlight" aria-live="polite">CLICK A NOTE · Same pitch = GREEN · Other octaves = PURPLE</div><button type="button" id="clear-highlight" disabled>CLEAR</button></div><div id="views"></div>
+<footer class="footer"><span>REFERENCE ONLY · Scales are pitch classes; click any pitch to highlight matching notes. Diagrams are not fingerings. Non-western scales use 12-TET approximations where noted.</span><span id="guide-footer">Audition uses the instrument assigned to this track.</span></footer></main></div>
+<script id="data" type="application/json">{"scales":[{"name":"Major (Ionian)","intervals":[0,2,4,5,7,9,11],"degrees":["1","2","3","4","5","6","7"],"category":"Major & Minor","genres":["Pop","Rock","Classical","House","Trance","Funk","R&B / Soul","Film / Game","Techno","Ambient"],"ja":"メジャー / アイオニアン","aliases":["Ionian","Major Scale","Ionian Mode","Diatonic Major","Western Major"],"description":"Bright and stable major tonality.","id":0},{"name":"Natural Minor (Aeolian)","intervals":[0,2,3,5,7,8,10],"degrees":["1","2","♭3","4","5","♭6","♭7"],"category":"Major & Minor","genres":["Pop","Rock","Metal","Techno","Trance","Classical","Film / Game","Ambient","House","R&B / Soul"],"ja":"ナチュラルマイナー / エオリアン","aliases":["Aeolian","Minor Scale","Aeolian Mode","Natural Minor Scale"],"description":"Natural minor / Aeolian sound.","id":1},{"name":"Harmonic Minor","intervals":[0,2,3,5,7,8,11],"degrees":["1","2","♭3","4","5","♭6","7"],"category":"Major & Minor","genres":["Metal","Trance","Classical","World","Film / Game","Techno","House","Ambient"],"ja":"ハーモニックマイナー","aliases":["Harmonic Minor Scale"],"description":"Minor third with a leading tone; dramatic raised seventh.","id":2},{"name":"Melodic Minor (Jazz)","intervals":[0,2,3,5,7,9,11],"degrees":["1","2","♭3","4","5","6","7"],"category":"Major & Minor","genres":["Jazz","Funk","R&B / Soul","Film / Game","House","Techno","Trance"],"ja":"メロディックマイナー","aliases":["Jazz Minor","Ascending Melodic Minor","Jazz Melodic Minor","Melodic Minor Ascending"],"description":"Jazz ascending melodic minor; descending form is not applied.","id":3},{"name":"Harmonic Major","intervals":[0,2,4,5,7,8,11],"degrees":["1","2","3","4","5","♭6","7"],"category":"Major & Minor","genres":["Jazz","Classical","Film / Game","World"],"ja":"ハーモニックメジャー","aliases":[],"description":"Major scale with a lowered sixth.","id":4},{"name":"Double Harmonic Major","intervals":[0,1,4,5,7,8,11],"degrees":["1","♭2","3","4","5","♭6","7"],"category":"World / Exotic","genres":["World","Metal","Film / Game"],"ja":"ダブルハーモニックメジャー","aliases":["Byzantine","Arabic Major","Byzantine Scale","Double Harmonic"],"description":"Distinctive augmented-second intervals.","id":5},{"name":"Neapolitan Minor","intervals":[0,1,3,5,7,8,11],"degrees":["1","♭2","♭3","4","5","♭6","7"],"category":"Major & Minor","genres":["Classical","World","Metal","Film / Game"],"ja":"ナポリタンマイナー","aliases":[],"description":"","id":6},{"name":"Neapolitan Major","intervals":[0,1,3,5,7,9,11],"degrees":["1","♭2","♭3","4","5","6","7"],"category":"Major & Minor","genres":["Classical","Jazz","World","Film / Game"],"ja":"ナポリタンメジャー","aliases":[],"description":"","id":7},{"name":"Dorian","intervals":[0,2,3,5,7,9,10],"degrees":["1","2","♭3","4","5","6","♭7"],"category":"Modes","genres":["Jazz","House","Techno","Funk","R&B / Soul","Rock","Trance","Pop","Ambient"],"ja":"ドリアン","aliases":["Dorian Mode"],"description":"Mode of the major scale.","id":8},{"name":"Phrygian","intervals":[0,1,3,5,7,8,10],"degrees":["1","♭2","♭3","4","5","♭6","♭7"],"category":"Modes","genres":["Metal","Techno","World","Trance","Film / Game","House","Ambient"],"ja":"フリジアン","aliases":["Phrygian Mode"],"description":"Mode of the major scale.","id":9},{"name":"Lydian","intervals":[0,2,4,6,7,9,11],"degrees":["1","2","3","♯4","5","6","7"],"category":"Modes","genres":["Jazz","Film / Game","Ambient","Pop","Trance","House","R&B / Soul"],"ja":"リディアン","aliases":["Lydian Mode"],"description":"Mode of the major scale.","id":10},{"name":"Mixolydian","intervals":[0,2,4,5,7,9,10],"degrees":["1","2","3","4","5","6","♭7"],"category":"Modes","genres":["Rock","Blues","Funk","House","Jazz","Techno","Trance","Pop","R&B / Soul"],"ja":"ミクソリディアン","aliases":["Mixolydian Mode"],"description":"Mode of the major scale.","id":11},{"name":"Locrian","intervals":[0,1,3,5,6,8,10],"degrees":["1","♭2","♭3","4","♭5","♭6","♭7"],"category":"Modes","genres":["Jazz","Metal","Film / Game"],"ja":"ロクリアン","aliases":["Locrian Mode"],"description":"Mode of the major scale.","id":12},{"name":"Dorian ♭2","intervals":[0,1,3,5,7,9,10],"degrees":["1","♭2","♭3","4","5","6","♭7"],"category":"Extended Modes","genres":["Jazz","Funk","Metal","Film / Game","Techno","Trance"],"ja":"","aliases":["Mode 2 of Melodic Minor","Phrygian Natural 6"],"description":"Mode 2 derived from Melodic Minor.","id":13},{"name":"Lydian Augmented","intervals":[0,2,4,6,8,9,11],"degrees":["1","2","3","♯4","♯5","6","7"],"category":"Extended Modes","genres":["Jazz","Funk","Metal","Film / Game","Trance","Ambient"],"ja":"","aliases":["Mode 3 of Melodic Minor"],"description":"Mode 3 derived from Melodic Minor.","id":14},{"name":"Lydian Dominant","intervals":[0,2,4,6,7,9,10],"degrees":["1","2","3","♯4","5","6","♭7"],"category":"Extended Modes","genres":["Jazz","Funk","Metal","Film / Game","Rock","Techno","House","Trance"],"ja":"","aliases":["Mode 4 of Melodic Minor","Acoustic Scale","Overtone Scale","Mixolydian ♯4","Lydian Flat Seven","Mixolydian Sharp Four"],"description":"Mode 4 derived from Melodic Minor.","id":15},{"name":"Mixolydian ♭6","intervals":[0,2,4,5,7,8,10],"degrees":["1","2","3","4","5","♭6","♭7"],"category":"Extended Modes","genres":["Jazz","Funk","Metal","Film / Game","House","Trance"],"ja":"","aliases":["Mode 5 of Melodic Minor","Hindu Scale"],"description":"Mode 5 derived from Melodic Minor.","id":16},{"name":"Locrian ♮2","intervals":[0,2,3,5,6,8,10],"degrees":["1","2","♭3","4","♭5","♭6","♭7"],"category":"Extended Modes","genres":["Jazz","Funk","Metal","Film / Game"],"ja":"","aliases":["Mode 6 of Melodic Minor","Minor Locrian","Half Diminished Natural 2"],"description":"Mode 6 derived from Melodic Minor.","id":17},{"name":"Altered (Super Locrian)","intervals":[0,1,3,4,6,8,10],"degrees":["1","♭2","♭3","♭4","♭5","♭6","♭7"],"category":"Extended Modes","genres":["Jazz","Funk","Metal","Film / Game","House"],"ja":"","aliases":["Mode 7 of Melodic Minor","Altered Scale","Super Locrian Scale","Diminished Whole Tone","Altered Dominant","Altered Dominant Scale","Superlocrian","Diminished Whole-Tone Scale"],"description":"Mode 7 derived from Melodic Minor.","id":18},{"name":"Locrian ♮6","intervals":[0,1,3,5,6,9,10],"degrees":["1","♭2","♭3","4","♭5","6","♭7"],"category":"Extended Modes","genres":["Metal","Jazz","Classical","World","Film / Game"],"ja":"","aliases":["Mode 2 of Harmonic Minor"],"description":"Mode 2 derived from Harmonic Minor.","id":19},{"name":"Ionian Augmented","intervals":[0,2,4,5,8,9,11],"degrees":["1","2","3","4","♯5","6","7"],"category":"Extended Modes","genres":["Metal","Jazz","Classical","World","Film / Game"],"ja":"","aliases":["Mode 3 of Harmonic Minor","Ionian ♯5"],"description":"Mode 3 derived from Harmonic Minor.","id":20},{"name":"Dorian ♯4","intervals":[0,2,3,6,7,9,10],"degrees":["1","2","♭3","♯4","5","6","♭7"],"category":"Extended Modes","genres":["Metal","Jazz","Classical","World","Film / Game"],"ja":"","aliases":["Mode 4 of Harmonic Minor","Romanian Minor","Ukrainian Dorian"],"description":"Mode 4 derived from Harmonic Minor.","id":21},{"name":"Phrygian Dominant","intervals":[0,1,4,5,7,8,10],"degrees":["1","♭2","3","4","5","♭6","♭7"],"category":"Extended Modes","genres":["Metal","Jazz","Classical","World","Film / Game","Trance","Techno"],"ja":"","aliases":["Mode 5 of Harmonic Minor","Spanish Gypsy","Freygish","Mixolydian ♭2 ♭6","Spanish Gypsy Scale","Freygish (12-TET)"],"description":"Mode 5 derived from Harmonic Minor.","id":22},{"name":"Lydian ♯2","intervals":[0,3,4,6,7,9,11],"degrees":["1","♯2","3","♯4","5","6","7"],"category":"Extended Modes","genres":["Metal","Jazz","Classical","World","Film / Game"],"ja":"","aliases":["Mode 6 of Harmonic Minor"],"description":"Mode 6 derived from Harmonic Minor.","id":23},{"name":"Super Locrian ♭♭7","intervals":[0,1,3,4,6,8,9],"degrees":["1","♭2","♭3","♭4","♭5","♭6","𝄫7"],"category":"Extended Modes","genres":["Metal","Jazz","Classical","World","Film / Game"],"ja":"","aliases":["Mode 7 of Harmonic Minor"],"description":"Mode 7 derived from Harmonic Minor.","id":24},{"name":"Dorian ♭5","intervals":[0,2,3,5,6,9,10],"degrees":["1","2","♭3","4","♭5","6","♭7"],"category":"Extended Modes","genres":["Jazz","Classical","Film / Game"],"ja":"","aliases":["Mode 2 of Harmonic Major"],"description":"Mode 2 derived from Harmonic Major.","id":25},{"name":"Phrygian ♭4","intervals":[0,1,3,4,7,8,10],"degrees":["1","♭2","♭3","♭4","5","♭6","♭7"],"category":"Extended Modes","genres":["Jazz","Classical","Film / Game"],"ja":"","aliases":["Mode 3 of Harmonic Major"],"description":"Mode 3 derived from Harmonic Major.","id":26},{"name":"Lydian ♭3","intervals":[0,2,3,6,7,9,11],"degrees":["1","2","♭3","♯4","5","6","7"],"category":"Extended Modes","genres":["Jazz","Classical","Film / Game"],"ja":"","aliases":["Mode 4 of Harmonic Major","Lydian Diminished"],"description":"Mode 4 derived from Harmonic Major.","id":27},{"name":"Mixolydian ♭2","intervals":[0,1,4,5,7,9,10],"degrees":["1","♭2","3","4","5","6","♭7"],"category":"Extended Modes","genres":["Jazz","Classical","Film / Game"],"ja":"","aliases":["Mode 5 of Harmonic Major"],"description":"Mode 5 derived from Harmonic Major.","id":28},{"name":"Lydian Augmented ♯2","intervals":[0,3,4,6,8,9,11],"degrees":["1","♯2","3","♯4","♯5","6","7"],"category":"Extended Modes","genres":["Jazz","Classical","Film / Game"],"ja":"","aliases":["Mode 6 of Harmonic Major"],"description":"Mode 6 derived from Harmonic Major.","id":29},{"name":"Locrian ♭♭7","intervals":[0,1,3,5,6,8,9],"degrees":["1","♭2","♭3","4","♭5","♭6","𝄫7"],"category":"Extended Modes","genres":["Jazz","Classical","Film / Game"],"ja":"","aliases":["Mode 7 of Harmonic Major"],"description":"Mode 7 derived from Harmonic Major.","id":30},{"name":"Lydian ♯2 ♯6","intervals":[0,3,4,6,7,10,11],"degrees":["1","♯2","3","♯4","5","♯6","7"],"category":"Extended Modes","genres":["World","Metal","Film / Game"],"ja":"","aliases":["Mode 2 of Double Harmonic"],"description":"Mode 2 derived from Double Harmonic.","id":31},{"name":"Ultraphrygian","intervals":[0,1,3,4,7,8,9],"degrees":["1","♭2","♭3","♭4","5","♭6","𝄫7"],"category":"Extended Modes","genres":["World","Metal","Film / Game"],"ja":"","aliases":["Mode 3 of Double Harmonic"],"description":"Mode 3 derived from Double Harmonic.","id":32},{"name":"Oriental","intervals":[0,1,4,5,6,9,10],"degrees":["1","♭2","3","4","♭5","6","♭7"],"category":"Extended Modes","genres":["World","Metal","Film / Game"],"ja":"","aliases":["Mode 5 of Double Harmonic"],"description":"Mode 5 derived from Double Harmonic.","id":34},{"name":"Ionian Augmented ♯2","intervals":[0,3,4,5,8,9,11],"degrees":["1","♯2","3","4","♯5","6","7"],"category":"Extended Modes","genres":["World","Metal","Film / Game"],"ja":"","aliases":["Mode 6 of Double Harmonic"],"description":"Mode 6 derived from Double Harmonic.","id":35},{"name":"Locrian ♭♭3 ♭♭7","intervals":[0,1,2,5,6,8,9],"degrees":["1","♭2","𝄫3","4","♭5","♭6","𝄫7"],"category":"Extended Modes","genres":["World","Metal","Film / Game"],"ja":"","aliases":["Mode 7 of Double Harmonic"],"description":"Mode 7 derived from Double Harmonic.","id":36},{"name":"Neapolitan Minor – Mode 2","intervals":[0,2,4,6,7,10,11],"degrees":["1","2","3","♯4","5","♯6","7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 2 of Neapolitan Minor"],"description":"Mode 2 derived from Neapolitan Minor.","id":37},{"name":"Neapolitan Minor – Mode 3","intervals":[0,2,4,5,8,9,10],"degrees":["1","2","3","4","♯5","6","♭7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 3 of Neapolitan Minor"],"description":"Mode 3 derived from Neapolitan Minor.","id":38},{"name":"Neapolitan Minor – Mode 4","intervals":[0,2,3,6,7,8,10],"degrees":["1","2","♭3","♯4","5","♭6","♭7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 4 of Neapolitan Minor"],"description":"Mode 4 derived from Neapolitan Minor.","id":39},{"name":"Neapolitan Minor – Mode 5","intervals":[0,1,4,5,6,8,10],"degrees":["1","♭2","3","4","♭5","♭6","♭7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 5 of Neapolitan Minor"],"description":"Mode 5 derived from Neapolitan Minor.","id":40},{"name":"Neapolitan Minor – Mode 6","intervals":[0,3,4,5,7,9,11],"degrees":["1","♯2","3","4","5","6","7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 6 of Neapolitan Minor"],"description":"Mode 6 derived from Neapolitan Minor.","id":41},{"name":"Neapolitan Minor – Mode 7","intervals":[0,1,2,4,6,8,9],"degrees":["1","♭2","𝄫3","♭4","♭5","♭6","𝄫7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 7 of Neapolitan Minor"],"description":"Mode 7 derived from Neapolitan Minor.","id":42},{"name":"Neapolitan Major – Mode 2","intervals":[0,2,4,6,8,10,11],"degrees":["1","2","3","♯4","♯5","♯6","7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 2 of Neapolitan Major"],"description":"Mode 2 derived from Neapolitan Major.","id":43},{"name":"Neapolitan Major – Mode 3","intervals":[0,2,4,6,8,9,10],"degrees":["1","2","3","♯4","♯5","6","♭7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 3 of Neapolitan Major"],"description":"Mode 3 derived from Neapolitan Major.","id":44},{"name":"Neapolitan Major – Mode 4","intervals":[0,2,4,6,7,8,10],"degrees":["1","2","3","♯4","5","♭6","♭7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 4 of Neapolitan Major"],"description":"Mode 4 derived from Neapolitan Major.","id":45},{"name":"Neapolitan Major – Mode 5","intervals":[0,2,4,5,6,8,10],"degrees":["1","2","3","4","♭5","♭6","♭7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 5 of Neapolitan Major"],"description":"Mode 5 derived from Neapolitan Major.","id":46},{"name":"Neapolitan Major – Mode 6","intervals":[0,2,3,4,6,8,10],"degrees":["1","2","♭3","♭4","♭5","♭6","♭7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 6 of Neapolitan Major"],"description":"Mode 6 derived from Neapolitan Major.","id":47},{"name":"Neapolitan Major – Mode 7","intervals":[0,1,2,4,6,8,10],"degrees":["1","♭2","𝄫3","♭4","♭5","♭6","♭7"],"category":"Extended Modes","genres":["Classical","World","Jazz"],"ja":"","aliases":["Mode 7 of Neapolitan Major"],"description":"Mode 7 derived from Neapolitan Major.","id":48},{"name":"Major Pentatonic","intervals":[0,2,4,7,9],"degrees":["1","2","3","5","6"],"category":"Pentatonic","genres":["Pop","Rock","Blues","House","Trance","World","Classical","Techno","Ambient","R&B / Soul"],"ja":"メジャーペンタトニック","aliases":["Pentatonic Major","Major Pentatonic Scale"],"description":"","id":49},{"name":"Minor Pentatonic","intervals":[0,3,5,7,10],"degrees":["1","♭3","4","5","♭7"],"category":"Pentatonic","genres":["Rock","Blues","Metal","Pop","Techno","Funk","House","Trance","R&B / Soul"],"ja":"マイナーペンタトニック","aliases":["Pentatonic Minor","Minor Pentatonic Scale"],"description":"","id":50},{"name":"Egyptian Pentatonic","intervals":[0,2,5,7,10],"degrees":["1","2","4","5","♭7"],"category":"Pentatonic","genres":["World","Ambient","Film / Game","Techno","House"],"ja":"エジプシアンペンタトニック","aliases":[],"description":"","id":51},{"name":"Suspended Pentatonic","intervals":[0,2,5,7,9],"degrees":["1","2","4","5","6"],"category":"Pentatonic","genres":["Ambient","House","World","Techno","Trance"],"ja":"サスペンデッドペンタトニック","aliases":[],"description":"","id":52},{"name":"Dominant Pentatonic","intervals":[0,2,4,7,10],"degrees":["1","2","3","5","♭7"],"category":"Pentatonic","genres":["Blues","Jazz","Rock","Funk","House","R&B / Soul"],"ja":"ドミナントペンタトニック","aliases":[],"description":"","id":53},{"name":"Minor 6 Pentatonic","intervals":[0,3,5,7,9],"degrees":["1","♭3","4","5","6"],"category":"Pentatonic","genres":["Jazz","Funk","R&B / Soul","House","Pop"],"ja":"マイナー6ペンタトニック","aliases":[],"description":"","id":54},{"name":"Minor 9 Pentatonic","intervals":[0,2,3,7,10],"degrees":["1","2","♭3","5","♭7"],"category":"Pentatonic","genres":["Jazz","R&B / Soul","Ambient","House","Pop","Trance"],"ja":"マイナー9ペンタトニック","aliases":[],"description":"","id":55},{"name":"Major 7 Pentatonic","intervals":[0,2,4,7,11],"degrees":["1","2","3","5","7"],"category":"Pentatonic","genres":["Jazz","R&B / Soul","Film / Game","House","Pop","Trance"],"ja":"メジャー7ペンタトニック","aliases":[],"description":"","id":56},{"name":"Major Blues","intervals":[0,2,3,4,7,9],"degrees":["1","2","♭3","3","5","6"],"category":"Blues","genres":["Blues","Rock","Jazz","Funk","Pop","House","R&B / Soul"],"ja":"メジャーブルース","aliases":["Major Blues Scale"],"description":"","id":57},{"name":"Minor Blues","intervals":[0,3,5,6,7,10],"degrees":["1","♭3","4","♭5","5","♭7"],"category":"Blues","genres":["Blues","Rock","Metal","Funk","Jazz","House","Techno","R&B / Soul"],"ja":"マイナーブルース","aliases":["Blues Scale","Minor Blues Scale","Hexatonic Blues"],"description":"","id":58},{"name":"Blues with Major 3rd","intervals":[0,3,4,5,6,7,10],"degrees":["1","♭3","3","4","♭5","5","♭7"],"category":"Blues","genres":["Blues","Rock","Jazz"],"ja":"ブルース（長3度追加）","aliases":[],"description":"","id":59},{"name":"Bebop Dominant","intervals":[0,2,4,5,7,9,10,11],"degrees":["1","2","3","4","5","6","♭7","7"],"category":"Bebop","genres":["Jazz","Blues","Funk"],"ja":"ビバップドミナント","aliases":["Dominant Bebop"],"description":"","id":60},{"name":"Bebop Major","intervals":[0,2,4,5,7,8,9,11],"degrees":["1","2","3","4","5","♭6","6","7"],"category":"Bebop","genres":["Jazz","Funk"],"ja":"ビバップメジャー","aliases":["Major Bebop"],"description":"","id":61},{"name":"Bebop Minor","intervals":[0,2,3,5,7,8,9,10],"degrees":["1","2","♭3","4","5","♭6","6","♭7"],"category":"Bebop","genres":["Jazz","Blues"],"ja":"ビバップマイナー","aliases":[],"description":"","id":62},{"name":"Bebop Dorian","intervals":[0,2,3,4,5,7,9,10],"degrees":["1","2","♭3","3","4","5","6","♭7"],"category":"Bebop","genres":["Jazz","Funk"],"ja":"ビバップドリアン","aliases":[],"description":"","id":63},{"name":"Bebop Harmonic Minor","intervals":[0,2,3,5,7,8,10,11],"degrees":["1","2","♭3","4","5","♭6","♭7","7"],"category":"Bebop","genres":["Jazz","Classical","Film / Game"],"ja":"ビバップハーモニックマイナー","aliases":[],"description":"","id":64},{"name":"Whole Tone","intervals":[0,2,4,6,8,10],"degrees":["1","2","3","♯4","♯5","♭7"],"category":"Symmetrical","genres":["Jazz","Film / Game","Ambient","Techno","Trance","House"],"ja":"ホールトーン / 全音音階","aliases":["Whole-Tone Scale","Messiaen Mode 1","Messiaen First Mode"],"description":"","id":65},{"name":"Whole-Half Diminished","intervals":[0,2,3,5,6,8,9,11],"degrees":["1","2","♭3","4","♭5","♭6","6","7"],"category":"Symmetrical","genres":["Jazz","Metal","Film / Game","Techno","Trance"],"ja":"ディミニッシュ（全半）","aliases":["Whole Half Octatonic","Octatonic Whole Half","Octatonic Whole-Half","Messiaen Mode 2","Messiaen Second Mode"],"description":"","id":66},{"name":"Half-Whole Diminished","intervals":[0,1,3,4,6,7,9,10],"degrees":["1","♭2","♯2","3","♯4","5","6","♭7"],"category":"Symmetrical","genres":["Jazz","Metal","Film / Game","Techno","Trance"],"ja":"ディミニッシュ（半全）","aliases":["Half Whole Octatonic","Octatonic Half Whole","Octatonic Half-Whole"],"description":"","id":67},{"name":"Augmented Hexatonic","intervals":[0,3,4,7,8,11],"degrees":["1","♯2","3","5","♯5","7"],"category":"Symmetrical","genres":["Jazz","Film / Game","Ambient","Techno","Trance"],"ja":"オーギュメント","aliases":[],"description":"","id":68},{"name":"Tritone Scale","intervals":[0,1,4,6,7,10],"degrees":["1","♭2","3","♯4","5","♭7"],"category":"Symmetrical","genres":["Jazz","Film / Game","Techno"],"ja":"トライトーン","aliases":[],"description":"","id":69},{"name":"Chromatic","intervals":[0,1,2,3,4,5,6,7,8,9,10,11],"degrees":["1","♭2","2","♭3","3","4","♯4","5","♭6","6","♭7","7"],"category":"Symmetrical","genres":["Jazz","Classical","Film / Game","Techno"],"ja":"クロマチック / 半音階","aliases":[],"description":"","id":70},{"name":"Hirajoshi","intervals":[0,2,3,7,8],"degrees":["1","2","♭3","5","♭6"],"category":"World / Exotic","genres":["World","Ambient","Film / Game","Techno","Trance"],"ja":"平調子","aliases":[],"description":"","id":71},{"name":"Insen","intervals":[0,1,5,7,10],"degrees":["1","♭2","4","5","♭7"],"category":"World / Exotic","genres":["World","Ambient","Film / Game","Techno","Trance"],"ja":"陰旋","aliases":[],"description":"","id":72},{"name":"Iwato","intervals":[0,1,5,6,10],"degrees":["1","♭2","4","♭5","♭7"],"category":"World / Exotic","genres":["World","Ambient","Film / Game"],"ja":"岩戸","aliases":[],"description":"","id":73},{"name":"Kumoi","intervals":[0,2,3,7,9],"degrees":["1","2","♭3","5","6"],"category":"World / Exotic","genres":["World","Ambient","Film / Game"],"ja":"雲井","aliases":[],"description":"","id":74},{"name":"Yo Scale","intervals":[0,2,5,7,9],"degrees":["1","2","4","5","6"],"category":"World / Exotic","genres":["World","Ambient","Classical"],"ja":"陽音階","aliases":[],"description":"","id":75},{"name":"In Scale","intervals":[0,1,5,7,8],"degrees":["1","♭2","4","5","♭6"],"category":"World / Exotic","genres":["World","Ambient","Film / Game"],"ja":"陰音階","aliases":[],"description":"","id":76},{"name":"Ritsu","intervals":[0,2,5,7,9],"degrees":["1","2","4","5","6"],"category":"World / Exotic","genres":["World","Classical"],"ja":"律音階","aliases":["Japanese Ritsu"],"description":"","id":77},{"name":"Miyakobushi","intervals":[0,1,5,7,8],"degrees":["1","♭2","4","5","♭6"],"category":"World / Exotic","genres":["World","Ambient","Film / Game"],"ja":"都節","aliases":[],"description":"","id":78},{"name":"Balinese Pelog (5-tone approximation)","intervals":[0,1,3,7,8],"degrees":["1","♭2","♭3","5","♭6"],"category":"World / Exotic","genres":["World","Ambient","Film / Game"],"ja":"ペロッグ近似","aliases":[],"description":"12-TET approximation; traditional pelog tunings are not equal temperament.","id":79},{"name":"Hungarian Minor","intervals":[0,2,3,6,7,8,11],"degrees":["1","2","♭3","♯4","5","♭6","7"],"category":"World / Exotic","genres":["World","Classical","Metal","Film / Game","Trance","Techno"],"ja":"ハンガリアンマイナー","aliases":["Gypsy Minor","Hungarian Gypsy Minor","Hungarian Minor (Double Harmonic Mode 4)","Mode 4 of Double Harmonic","Double Harmonic Major Mode 4"],"description":"","id":80},{"name":"Hungarian Major","intervals":[0,3,4,6,7,9,10],"degrees":["1","♯2","3","♯4","5","6","♭7"],"category":"World / Exotic","genres":["World","Jazz","Film / Game"],"ja":"ハンガリアンメジャー","aliases":[],"description":"","id":81},{"name":"Persian","intervals":[0,1,4,5,6,8,11],"degrees":["1","♭2","3","4","♭5","♭6","7"],"category":"World / Exotic","genres":["World","Metal","Film / Game"],"ja":"ペルシアン","aliases":[],"description":"","id":82},{"name":"Arabic (7-tone version)","intervals":[0,2,4,5,6,8,10],"degrees":["1","2","3","4","♭5","♭6","♭7"],"category":"World / Exotic","genres":["World","Film / Game"],"ja":"アラビック","aliases":[],"description":"One commonly used 12-TET Arabic-scale interpretation.","id":83},{"name":"Enigmatic","intervals":[0,1,4,6,8,10,11],"degrees":["1","♭2","3","♯4","♯5","♯6","7"],"category":"World / Exotic","genres":["Classical","Jazz","Film / Game"],"ja":"エニグマティック","aliases":[],"description":"","id":84},{"name":"Spanish Eight-tone","intervals":[0,1,3,4,5,6,8,10],"degrees":["1","♭2","♯2","3","4","♭5","♭6","♭7"],"category":"World / Exotic","genres":["World","Metal","Film / Game"],"ja":"スパニッシュ8音","aliases":[],"description":"","id":86},{"name":"Spanish Phrygian","intervals":[0,1,3,4,5,7,8,10],"degrees":["1","♭2","♭3","3","4","5","♭6","♭7"],"category":"World / Exotic","genres":["World","Metal","Film / Game"],"ja":"スパニッシュフリジアン","aliases":[],"description":"","id":87},{"name":"Flamenco","intervals":[0,1,4,5,7,8,10],"degrees":["1","♭2","3","4","5","♭6","♭7"],"category":"World / Exotic","genres":["World","Metal","Film / Game"],"ja":"フラメンコ","aliases":["Phrygian Dominant"],"description":"Also called Phrygian Dominant.","id":88},{"name":"Leading Whole Tone","intervals":[0,2,4,6,8,10,11],"degrees":["1","2","3","♯4","♯5","♯6","7"],"category":"Other","genres":["Jazz","Film / Game","Ambient"],"ja":"リーディング・ホールトーン","aliases":[],"description":"","id":89},{"name":"Prometheus","intervals":[0,2,4,6,9,10],"degrees":["1","2","3","♯4","6","♭7"],"category":"Other","genres":["Classical","Jazz","Film / Game"],"ja":"プロメテウス","aliases":[],"description":"","id":91},{"name":"Prometheus Neapolitan","intervals":[0,1,4,6,9,10],"degrees":["1","♭2","3","♯4","6","♭7"],"category":"Other","genres":["Classical","Jazz","Film / Game"],"ja":"プロメテウス・ナポリタン","aliases":[],"description":"","id":92},{"name":"Major Locrian","intervals":[0,2,4,5,6,8,10],"degrees":["1","2","3","4","♭5","♭6","♭7"],"category":"Other","genres":["Jazz","Film / Game"],"ja":"メジャーロクリアン","aliases":[],"description":"","id":93},{"name":"Lydian Minor","intervals":[0,2,4,6,7,8,10],"degrees":["1","2","3","♯4","5","♭6","♭7"],"category":"Other","genres":["Jazz","Film / Game"],"ja":"リディアンマイナー","aliases":[],"description":"","id":95},{"name":"Six-tone Symmetrical","intervals":[0,1,4,5,8,9],"degrees":["1","♭2","3","4","♯5","6"],"category":"Symmetrical","genres":["Jazz","Film / Game","Ambient"],"ja":"シックス・トーン・シンメトリカル","aliases":[],"description":"","id":98},{"name":"Messiaen Mode 3","intervals":[0,2,3,4,6,7,8,10,11],"degrees":["1","2","♭3","3","♯4","5","♭6","♭7","7"],"category":"Symmetrical","genres":["Classical","Film / Game","Ambient"],"ja":"メシアン第3旋法","aliases":[],"description":"","id":99},{"name":"Messiaen Mode 4","intervals":[0,1,2,5,6,7,8,11],"degrees":["1","♭2","2","4","♯4","5","♭6","7"],"category":"Symmetrical","genres":["Classical","Film / Game","Ambient"],"ja":"メシアン第4旋法","aliases":[],"description":"","id":100},{"name":"Messiaen Mode 5","intervals":[0,1,5,6,7,11],"degrees":["1","♭2","4","♯4","5","7"],"category":"Symmetrical","genres":["Classical","Film / Game","Ambient"],"ja":"メシアン第5旋法","aliases":[],"description":"","id":101},{"name":"Messiaen Mode 6","intervals":[0,2,4,5,6,8,10,11],"degrees":["1","2","3","4","♯4","♭6","♭7","7"],"category":"Symmetrical","genres":["Classical","Film / Game","Ambient"],"ja":"メシアン第6旋法","aliases":[],"description":"","id":102},{"name":"Messiaen Mode 7","intervals":[0,1,2,3,5,6,7,8,9,11],"degrees":["1","♭2","2","♭3","4","♯4","5","♭6","6","7"],"category":"Symmetrical","genres":["Classical","Film / Game","Ambient"],"ja":"メシアン第7旋法","aliases":[],"description":"","id":103},{"name":"Raga Todi","intervals":[0,1,3,6,7,8,11],"degrees":["1","♭2","♭3","♯4","5","♭6","7"],"category":"World / Exotic","genres":["World","Classical","Film / Game"],"ja":"トーディ","aliases":["Raga Todi (12-TET)"],"description":"12-tone equal temperament approximation of an Indian raga 12-TET approximation for keyboard and fretted instruments; characteristic raga phrasing and intonation are not represented.","id":104},{"name":"Raga Marwa","intervals":[0,1,4,6,7,9,11],"degrees":["1","♭2","3","♯4","5","6","7"],"category":"World / Exotic","genres":["World","Classical","Film / Game"],"ja":"マールワー","aliases":["Raga Marwa (12-TET)"],"description":"12-TET note collection; ragas include characteristic phrases and intonation 12-TET approximation for keyboard and fretted instruments; characteristic raga phrasing and intonation are not represented.","id":105},{"name":"Raga Purvi","intervals":[0,1,4,6,7,8,11],"degrees":["1","♭2","3","♯4","5","♭6","7"],"category":"World / Exotic","genres":["World","Classical","Film / Game"],"ja":"プールヴィー","aliases":["Raga Purvi (12-TET)"],"description":"12-TET approximation 12-TET approximation for keyboard and fretted instruments; characteristic raga phrasing and intonation are not represented.","id":106},{"name":"Raga Charukeshi","intervals":[0,2,4,5,7,8,10],"degrees":["1","2","3","4","5","♭6","♭7"],"category":"World / Exotic","genres":["World","Classical","Film / Game"],"ja":"チャールケーシー","aliases":["Raga Charukeshi (12-TET)"],"description":"12-TET approximation 12-TET approximation for keyboard and fretted instruments; characteristic raga phrasing and intonation are not represented.","id":107},{"name":"Raga Hemavati","intervals":[0,2,3,6,7,9,11],"degrees":["1","2","♭3","♯4","5","6","7"],"category":"World / Exotic","genres":["World","Classical","Film / Game"],"ja":"ヘーマヴァティー","aliases":["Raga Hemavati (12-TET)"],"description":"12-TET approximation 12-TET approximation for keyboard and fretted instruments; characteristic raga phrasing and intonation are not represented.","id":108},{"name":"Raga Kirwani","intervals":[0,2,3,5,7,8,11],"degrees":["1","2","♭3","4","5","♭6","7"],"category":"World / Exotic","genres":["World","Classical","Film / Game"],"ja":"キールワーニー","aliases":["Raga Kirwani (12-TET)"],"description":"Equivalent pitch classes to harmonic minor in 12-TET 12-TET approximation for keyboard and fretted instruments; characteristic raga phrasing and intonation are not represented.","id":109},{"name":"Raga Kalyani","intervals":[0,2,4,6,7,9,11],"degrees":["1","2","3","♯4","5","6","7"],"category":"World / Exotic","genres":["World","Classical","Film / Game"],"ja":"カリヤーニ","aliases":["Raga Kalyani (12-TET)"],"description":"Equivalent pitch classes to Lydian in 12-TET 12-TET approximation for keyboard and fretted instruments; characteristic raga phrasing and intonation are not represented.","id":110},{"name":"Chinese Jue Pentatonic","intervals":[0,3,5,8,10],"degrees":["1","♭3","4","♭6","♭7"],"category":"Pentatonic","genres":["World","Ambient","Film / Game"],"ja":"角調式","aliases":[],"description":"","id":111},{"name":"Diminished Pentatonic","intervals":[0,3,5,6,9],"degrees":["1","♭3","4","♭5","6"],"category":"Pentatonic","genres":["Jazz","Metal","Film / Game"],"ja":"ディミニッシュ・ペンタトニック","aliases":[],"description":"","id":112},{"name":"Dominant ♭9 Pentatonic","intervals":[0,1,4,7,10],"degrees":["1","♭2","3","5","♭7"],"category":"Pentatonic","genres":["Jazz","Metal","Film / Game"],"ja":"ドミナント♭9ペンタトニック","aliases":[],"description":"","id":113},{"name":"Ionian ♭5","intervals":[0,2,4,5,6,9,11],"degrees":["1","2","3","4","♭5","6","7"],"category":"Other","genres":["Jazz","Film / Game"],"ja":"アイオニアン・フラット5","aliases":[],"description":"","id":114},{"name":"Dorian ♭2 ♭5","intervals":[0,1,3,5,6,9,10],"degrees":["1","♭2","♭3","4","♭5","6","♭7"],"category":"Other","genres":["Jazz","Metal","Film / Game"],"ja":"ドリアン・フラット2フラット5","aliases":[],"description":"","id":115},{"name":"Bebop Locrian","intervals":[0,1,3,5,6,7,8,10],"degrees":["1","♭2","♭3","4","♭5","5","♭6","♭7"],"category":"Bebop","genres":["Jazz","Film / Game"],"ja":"ビバップロクリアン","aliases":[],"description":"","id":116},{"name":"Nine-tone Blues","intervals":[0,2,3,4,5,6,7,9,10],"degrees":["1","2","♭3","3","4","♭5","5","6","♭7"],"category":"Blues","genres":["Blues","Jazz","Funk","Rock","House","R&B / Soul"],"ja":"9音ブルース","aliases":[],"description":"","id":117}],"genres":["Techno","House","Trance","Jazz","Blues","Rock","Metal","Pop","Funk","R&B / Soul","Classical","World","Ambient","Film / Game"]}</script>
+<script>
+(()=>{'use strict';
+const DATA=JSON.parse(document.getElementById('data').textContent),scales=DATA.scales;
+const $=id=>document.getElementById(id);
+const pcs={C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11};
+const NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const KEYS=['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B'];
+const naturals={C:0,D:2,E:4,F:5,G:7,A:9,B:11},letters=['C','D','E','F','G','A','B'];
+const std={guitar:{6:[40,45,50,55,59,64],7:[35,40,45,50,55,59,64],8:[30,35,40,45,50,55,59,64],9:[25,30,35,40,45,50,55,59,64],10:[20,25,30,35,40,45,50,55,59,64]},bass:{4:[28,33,38,43],5:[23,28,33,38,43],6:[23,28,33,38,43,48],7:[18,23,28,33,38,43,48],8:[18,23,28,33,38,43,48,53]}};
+const special={guitar:{6:{'Drop D':[38,45,50,55,59,64],'Drop C':[36,43,48,53,57,62],'DADGAD':[38,45,50,55,57,62],'Open G':[38,43,50,55,59,62],'Open D':[38,45,50,54,57,62]},7:{'Drop A':[33,40,45,50,55,59,64]},8:{'Drop E':[28,35,40,45,50,55,59,64]},9:{'Drop B':[23,30,35,40,45,50,55,59,64]}},bass:{4:{'Drop D':[26,33,38,43],'BEAD':[23,28,33,38]},5:{'Drop A':[21,28,33,38,43]}}};
+const s={selected:0,query:'',genre:'All Genres',category:'All Categories',key:'C',mode:'both',view:'all',strings:{guitar:6,bass:4},tune:{guitar:'Standard',bass:'Standard'},custom:{guitar:null,bass:null},start:0,end:12,fontSize:100,diagramZoom:100,highlight:null,keyboardRange:'AUTO',keyboardStart:48,focusMidi:null,fretLayout:'fit',similarOpen:false,similarMaxChanges:2,similarCountMode:'same',similarShowExact:false,similarCompareId:null,auditionBpm:100,clickAudition:true};
+const escapeHtml=a=>String(a).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const mod=(a,b)=>((a%b)+b)%b;
+function opt(value,label,sel){return `<option value="${escapeHtml(value)}"${value===sel?' selected':''}>${escapeHtml(label)}</option>`}
+function pcFor(n){return mod(n,12)}
+function midiLabel(n){return NAMES[pcFor(n)]+(Math.floor(n/12)-1)}
+function keyPC(){return pcs[s.key]}
+function curr(){return scales.find(x=>x.id===s.selected)||scales[0]}
+function scaleMap(){let sc=curr(),m={};sc.intervals.forEach((step,i)=>{m[mod(step+keyPC(),12)]={step,degree:sc.degrees[i],name:spell(step,sc.degrees[i]),root:i===0}});return m}
+function spell(step,degree){let rootLetter=s.key[0],rootIndex=letters.indexOf(rootLetter),num=+(String(degree).match(/[1-7]/)||[0])[0];if(!num)return NAMES[mod(keyPC()+step,12)];let targetLetter=letters[mod(rootIndex+num-1,7)],actualPc=mod(keyPC()+step,12),diff=mod(actualPc-naturals[targetLetter]+6,12)-6;
+if(Math.abs(diff)>2)return NAMES[actualPc];return targetLetter+(diff<0?'♭'.repeat(-diff):'♯'.repeat(diff));}
+function labelOf(p){if(!p)return '';return s.mode==='note'?p.name:s.mode==='degree'?p.degree:p.name+' / '+p.degree}
+function toneChip(p,ctx){let n=s.mode!=='degree'?`<span class="${ctx==='fret'?'name':'pitch'}">${escapeHtml(p.name)}</span>`:'';let d=s.mode!=='note'?`<span class="${ctx==='fret'?'int':'degree'}">${escapeHtml(p.degree)}</span>`:'';return n+d;}
+const REMAP_OLD_ID={90:15,94:17,97:20,85:21,96:27,33:80};
+const STATE_KEYS=['selected','genre','category','key','mode','view','strings','tune','custom','start','end','fontSize','diagramZoom','keyboardRange','keyboardStart','fretLayout','similarOpen','similarMaxChanges','similarCountMode','similarShowExact','similarCompareId','auditionBpm','clickAudition'];
+const backend = window.__JUCE__?.backend;
+const initial = window.__JUCE__?.initialisationData ?? {};
+const japanese = initial.scaleGuideLanguage?.[0] === 'ja';
+const t = (english, japaneseText) => japanese ? japaneseText : english;
+let canAudition = false;
+let savedState = '';
+const send = payload => backend?.emitEvent('scaleGuideCommand', payload);
+function normalizeLoadedState(x){
+ if(!x||typeof x!=='object'||Array.isArray(x))return null;
+ let out={};for(let k of STATE_KEYS)if(Object.prototype.hasOwnProperty.call(x,k))out[k]=x[k];
+ if(out.selected!=null){let n=Number(out.selected);out.selected=scales.some(q=>q.id===n)?n:(REMAP_OLD_ID[n]??0);}
+ if(out.key && !KEYS.includes(out.key))out.key='C';
+ if(out.genre && !['All Genres',...DATA.genres].includes(out.genre))out.genre='All Genres';
+ if(out.category && !['All Categories',...scales.map(q=>q.category)].includes(out.category))out.category='All Categories';
+ if(out.mode && !['note','degree','both'].includes(out.mode))out.mode='both';
+ if(out.view && !['all','piano','guitar','bass'].includes(out.view))out.view='all';
+ if(out.fretLayout && !['fit','scroll'].includes(out.fretLayout))out.fretLayout='fit';
+ if(out.similarMaxChanges!=null)out.similarMaxChanges=[1,2,3,12].includes(Number(out.similarMaxChanges))?Number(out.similarMaxChanges):2;
+ if(out.similarCountMode && !['same','any'].includes(out.similarCountMode))out.similarCountMode='same';
+ if(out.similarOpen!=null)out.similarOpen=out.similarOpen===true;
+ if(out.similarShowExact!=null)out.similarShowExact=out.similarShowExact===true;
+ for(let k of ['fontSize','diagramZoom'])if(out[k]!=null)out[k]=Number(out[k]);
+ if(out.strings){let v=out.strings;out.strings={guitar:Math.max(3,Math.min(12,Math.round(Number(v.guitar)||6))),bass:Math.max(3,Math.min(12,Math.round(Number(v.bass)||4)))}}
+ if(out.tune){let v=out.tune;out.tune={guitar:typeof v.guitar==='string'?v.guitar:'Standard',bass:typeof v.bass==='string'?v.bass:'Standard'}}
+ if(out.custom){let v=out.custom;out.custom={guitar:Array.isArray(v.guitar)?v.guitar.map(Number):null,bass:Array.isArray(v.bass)?v.bass.map(Number):null}}
+ return out;
+}
+function getStateObject(){let o={};for(let k of STATE_KEYS)o[k]=s[k];return o;}
+function syncFilters(){
+ $('key').innerHTML=KEYS.map(k=>opt(k,k.replace('#','♯').replace('b','♭'),s.key)).join('');
+ $('genre').innerHTML=[opt('All Genres','All Genres',s.genre),...DATA.genres.map(g=>opt(g,g,s.genre))].join('');
+ $('category').innerHTML=[opt('All Categories','All Categories',s.category),...Array.from(new Set(scales.map(x=>x.category))).map(c=>opt(c,c,s.category))].join('');
+}
+function readState() {
+  const restored = normalizeLoadedState(initial.scaleGuideSettings?.[0]);
+  if (restored) Object.assign(s, restored);
+  s.auditionBpm = clampNumber(s.auditionBpm, 40, 220, 100);
+  s.clickAudition = s.clickAudition !== false;
+}
+function saveState() {
+  const state = getStateObject();
+  const serialized = JSON.stringify(state);
+  if (serialized === savedState) return;
+  savedState = serialized;
+  send({action: 'guideSettings', state});
+}
+function clampNumber(value, minimum, maximum, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.min(maximum, Math.max(minimum, Math.round(n))) : fallback;
+}
+function audition(pitches, comparisonStart = pitches.length) {
+  if (!canAudition || pitches.length === 0) return;
+  const step = Math.round(30000 / s.auditionBpm);
+  const length = Math.round(step * 0.82);
+  send({action: 'guideListen', notes: pitches.map((pitch, index) => [
+    pitch, (index + (index >= comparisonStart ? 2 : 0)) * step, pitches.length === 1 ? 340 : length
+  ])});
+}
+function scalePitches(scale) {
+  const root = 60 + keyPC();
+  return [...scale.intervals, 12].map(interval => root + interval);
+}
+function renderAuditionButtons() {
+  $('listen-scale').disabled = !canAudition;
+  $('listen-comparison').disabled = !canAudition || !scales.some(scale => scale.id === s.similarCompareId);
+}
+function setupAudition() {
+  $('click-audition').checked = s.clickAudition;
+  $('audition-tempo').value = s.auditionBpm;
+  if (japanese) {
+    document.documentElement.lang = 'ja';
+    document.documentElement.classList.add('ja');
+    const labels = {
+      'learning-title':'OSTF TOOLS · ラーニング',
+      'audition-heading':'トラック音源で試聴',
+      'audition-status':'割り当てられた音源を確認しています…',
+      'listen-scale':'スケールを再生',
+      'listen-comparison':'A/Bを試聴',
+      'listen-stop':'停止',
+      'guide-footer':'試聴にはこのトラックに割り当てた音源を使います。'
+    };
+    for (const [id, label] of Object.entries(labels)) $(id).textContent = label;
+    $('click-label').lastChild.textContent = ' 音を選んで試聴';
+  }
+  backend?.addEventListener('scaleGuideStatus', reply => {
+    if (typeof reply.ready === 'boolean') canAudition = reply.ready;
+    if (typeof reply.instrument === 'string') {
+      $('audition-status').textContent = canAudition
+        ? t('Track instrument · ', 'トラック音源 · ') + reply.instrument
+        : t('Assign a local instrument to this track to listen.', 'このトラックに音源を割り当てると試聴できます。');
+    }
+    if (reply.error) $('audition-status').textContent = reply.error;
+    renderAuditionButtons();
+  });
+  $('listen-scale').addEventListener('click', () => audition(scalePitches(curr())));
+  $('listen-comparison').addEventListener('click', () => {
+    const compared = scales.find(scale => scale.id === s.similarCompareId);
+    if (!compared) return;
+    const original = scalePitches(curr());
+    audition([...original, ...scalePitches(compared)], original.length);
+  });
+  $('listen-stop').addEventListener('click', () => send({action: 'stop'}));
+  $('click-audition').addEventListener('change', event => {
+    s.clickAudition = event.target.checked;
+    saveState();
+  });
+  $('audition-tempo').addEventListener('change', event => {
+    s.auditionBpm = clampNumber(event.target.value, 40, 220, 100);
+    event.target.value = s.auditionBpm;
+    saveState();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') send({action: 'stop'});
+  });
+  send({action: 'guideContext'});
+}
+function aliases(x){return Array.isArray(x.aliases)?x.aliases:(x.aliases||'').split(',').map(v=>v.trim()).filter(Boolean)}
+function normalSearch(v){return String(v).normalize('NFKC').toLocaleLowerCase().replace(/[♭]/g,'b').replace(/[♯#]/g,'#').replace(/[^a-z0-9\p{L}\p{N}#]+/gu,'')}
+function scaleNames(x){return [x.name,...aliases(x)]}
+function selPc(pc, midi=null){
+  let turningOff=s.highlight===pc && (midi===null ? s.focusMidi===null : s.focusMidi===midi);
+  s.highlight=turningOff?null:pc;
+  s.focusMidi=turningOff?null:(Number.isFinite(midi)?midi:null);
+  if(!turningOff && Number.isFinite(midi) && s.keyboardRange==='AUTO'){
+    const base=Math.floor((midi-12)/12)*12;
+    // Keep a readable three-octave span centered near the selected pitch.
+    s.keyboardStart=Math.max(0,Math.min(72,base));
+  }
+  render(false);
+  if (!turningOff && s.clickAudition)
+    audition([Number.isInteger(midi) ? midi : 60 + pc]);
+  if(!turningOff && Number.isFinite(midi) && s.keyboardRange==='88'){
+    let el=document.querySelector('.keybed [data-midi="'+midi+'"]');
+    if(el){let wrap=el.closest('.keybed-wrap');if(wrap){let a=el.getBoundingClientRect(),w=wrap.getBoundingClientRect();wrap.scrollLeft+=a.left+a.width/2-(w.left+w.width/2)}}
+  }
+}
+function applyFontSize(){
+ s.fontSize=Math.min(175,Math.max(75,Math.round(Number(s.fontSize)||100)));
+ s.diagramZoom=Math.min(140,Math.max(80,Math.round(Number(s.diagramZoom)||100)));
+ document.documentElement.style.setProperty('--font-scale',String(s.fontSize/100));
+ document.documentElement.style.setProperty('--diagram-font-scale',String(s.fontSize*s.diagramZoom/10000));
+ $('zoom-readout').textContent=s.fontSize+'%';$('note-readout').textContent=s.diagramZoom+'%';
+}
+function selectedClass(pc,midi=null){
+  if(s.highlight!==pc)return '';
+  if(s.focusMidi!==null && Number.isFinite(midi))return midi===s.focusMidi?' exact':' octave';
+  return ' octave';
+}
+function highlightRender(){let el=$('active-highlight');if(s.highlight===null){el.textContent='CLICK A NOTE · Same pitch = GREEN · Other octaves = PURPLE';}else{let p=scaleMap()[s.highlight],title=p?p.name:NAMES[s.highlight];el.textContent='SELECTED: '+title+(s.focusMidi!==null?' '+midiLabel(s.focusMidi):'')+(p?' · '+p.degree:' · outside current scale')+' · GREEN = exact MIDI pitch · PURPLE = different octaves';}el.parentElement.classList.toggle('selected',s.highlight!==null);$('clear-highlight').disabled=s.highlight===null;}
+function filtered(){let q=normalSearch(s.query.trim());return scales.filter(x=>(s.genre==='All Genres'||x.genres.includes(s.genre))&&(s.category==='All Categories'||x.category===s.category)&&(!q||[...scaleNames(x),x.ja,x.category,x.description].some(t=>normalSearch(t).includes(q))));}
+function listRender(){let found=filtered();$('results').textContent=found.length+' / '+scales.length;$('scale-list').innerHTML=found.length?found.map(x=>`<button type="button" class="scale-item${x.id===s.selected?' active':''}" data-scale="${x.id}"><strong>${escapeHtml(x.name)}</strong>${aliases(x).length?`<span class="alt-name">AKA: ${escapeHtml(aliases(x).slice(0,2).join(' / '))}</span>`:''}<small>${escapeHtml(x.category)} · ${x.intervals.length} tones</small></button>`).join(''):'<div class="empty">No scales match your filters.</div>';}
+function infoRender(){let x=curr(),m=scaleMap(),stepP=x.intervals.map(i=>m[mod(i+keyPC(),12)]);let steps=x.intervals.concat(12).slice(1).map((p,i)=>p-x.intervals[i]);$('scale-info').innerHTML=`<div class="info-head"><div><div class="scale-name">${escapeHtml(s.key+' '+x.name)}</div>${aliases(x).length?`<div class="alias-line"><strong>ALSO KNOWN AS:</strong> ${escapeHtml(aliases(x).join(" · "))}</div>`:""}</div><div class="category-pill">${escapeHtml(x.category)}</div></div><div class="formula">${stepP.map(p=>`<div tabindex="0" role="button" aria-label="Highlight ${escapeHtml(p.name)}" data-pc="${mod(p.step+keyPC(),12)}" class="pitch-token${p.root?' root':''}${selectedClass(mod(p.step+keyPC(),12))}">${toneChip(p,'info')}</div>`).join('')}</div><div class="scale-detail"><strong>Intervals:</strong> ${escapeHtml(x.degrees.join(' · '))} &nbsp; <strong>Semitones:</strong> ${x.intervals.join(' · ')} &nbsp; <strong>Step pattern:</strong> ${steps.join('–')}<div style="margin-top:4px"><strong>Genres:</strong> ${escapeHtml(x.genres.join(' / '))}${x.description?' &nbsp; | &nbsp; '+escapeHtml(x.description):''}</div></div>`;}
+function keyboardHtml(){
+  const map=scaleMap(),full=s.keyboardRange==='88';
+  let first=full?21:(s.keyboardRange==='AUTO'?s.keyboardStart:(s.keyboardRange==='LOW'?0:12+12*Number(s.keyboardRange)));
+  first=Math.max(0,Math.min(72,first));
+  const last=full?108:first+35;
+  let white=[],black=[],whiteIndex=-1;
+  let nW=0;for(let k=first;k<=last;k++)if(![1,3,6,8,10].includes(pcFor(k)))nW++;
+  for(let midi=first;midi<=last;midi++){
+    let pc=pcFor(midi),pick=pc===s.highlight,mark=selectedClass(pc,midi),isBlack=[1,3,6,8,10].includes(pc),m=map[pc];
+    let label=m?`<div class="key-label">${toneChip(m,'info')}</div>`:(pick?`<div class="key-label"><span class="pitch">${NAMES[pc]}</span></div>`:'');
+    // Octave anchors always visible, even when the scale omits C. Keep exactly picked MIDI pitch legible.
+    const anchor=pc===0?`<span class="octave-anchor">${midiLabel(midi)}</span>`:'';
+    const exact=mark===' exact'?`<span class="picked-pitch-tag">${escapeHtml(midiLabel(midi))}</span>`:'';
+    label=label+anchor+exact;
+    let title=escapeHtml(midiLabel(midi)+(m?' '+labelOf(m):''));
+    if(!isBlack){whiteIndex++;white.push(`<div role="button" tabindex="0" data-midi="${midi}" data-pc="${pc}" class="whitekey${m?' active':''}${m&&m.root?' root':''}${mark}" title="${title}">${label}</div>`)}
+    else{let left=(whiteIndex+1)/nW*100,wd=100/nW*.66;black.push(`<div role="button" tabindex="0" data-midi="${midi}" data-pc="${pc}" class="blackkey${m?' active':''}${m&&m.root?' root':''}${mark}" style="left:${left-wd/2}%;width:${wd}%" title="${title}">${label}</div>`)}
+  }
+  const opts=[opt('AUTO','AUTO · Follow picked fret',s.keyboardRange),opt('LOW','EXTENDED LOW · C-1–B1',s.keyboardRange),...Array.from({length:6},(_,i)=>opt(''+i,'C'+i+'–B'+(i+2),s.keyboardRange)),opt('88','88 KEYS · A0–C8',s.keyboardRange)].join('');
+  return `<section class="view-section" id="section-piano"><div class="view-head"><div class="view-head-title"><div class="view-icon">♫</div><div><div class="view-title">PIANO / KEYBOARD ${s.focusMidi!==null?`<span class="inline-focus">SELECTED ${escapeHtml(midiLabel(s.focusMidi))} · MIDI ${s.focusMidi}</span>`:''}</div><div class="view-sub">${escapeHtml(full?'88 keys · A0–C8 · Scroll horizontally':midiLabel(first)+'–'+midiLabel(last)+' · 36 semitones · Click to highlight all octaves')}</div></div></div><div class="view-opts"><label for="keyboard-range" class="range-label">KEY RANGE</label><select id="keyboard-range" aria-label="Keyboard range">${opts}</select><div class="legend"><span><i class="dot"></i> ROOT</span><span><i class="dot other"></i> SCALE TONE</span><span><i class="dot exact-dot"></i> SAME PITCH</span><span><i class="dot octave-dot"></i> OCTAVES</span></div></div></div><div class="keybed-wrap"><div class="keybed" style="--white-count:${nW}">${white.join('')}${black.join('')}</div></div></section>`;
+}function generateStandard(which,count){
+ if(std[which][count])return [...std[which][count]];
+ const isG=which==='guitar';let x=isG?[40,45,50,55,59,64]:[28,33,38,43];
+ while(x.length>count)x.shift();
+ while(x.length<count){
+  // Below G♯0 on guitar / F♯0 on bass, switch to additional high strings.
+  let nextLow=x[0]-5;
+  if(nextLow >= (isG?20:18) && x.length<(isG?10:8))x.unshift(nextLow);
+  else x.push(x[x.length-1]+5);
+ }
+ return x;
+}
+function pitches(which){let count=s.strings[which],tun=s.tune[which];if(tun==='Custom' && s.custom[which]&&s.custom[which].length===count)return [...s.custom[which]];
+if(tun!=='Standard'&&special[which][count]&&special[which][count][tun])return [...special[which][count][tun]];return generateStandard(which,count)}
+function instrumentHtml(which){let bass=which==='bass',count=s.strings[which],notes=pitches(which),tune=s.tune[which];let choices=Object.keys(special[which][count]||{});let start=Math.max(0,Math.min(24,s.start)),end=Math.min(24,Math.max(start,s.end)),flen=end-start+1;let m=scaleMap();
+let tuningOptions=opt('Standard',((bass&&count>8)||(!bass&&count>10))?'Extended P4 (derived)':'Standard',tune)+choices.map(v=>opt(v,v,tune)).join('')+opt('Custom','Custom',tune);
+let countOptions=[];for(let i=3;i<=12;i++)countOptions.push(opt(''+i,i+' strings',''+count));
+let fretHead=`<div class="fret-row head" style="--fretcount:${flen}"><div class="fret-num">STR</div>${Array.from({length:flen},(_,i)=>`<div class="fret-num">${start+i}</div>`).join('')}</div>`;
+let rows=notes.map((n,i)=>({n,ix:i+1})).reverse().map(({n,ix})=>`<div class="fret-row" style="--fretcount:${flen}"><div class="string-name">${escapeHtml(NAMES[pcFor(n)])}<small>${Math.floor(n/12)-1}</small></div>${Array.from({length:flen},(_,i)=>{let fret=i+start,pc=pcFor(n+fret),p=m[pc],pick=pc===s.highlight,mark=selectedClass(pc,n+fret),display=p||(pick?{name:NAMES[pc],degree:"—",root:false}:null);return `<div role="button" tabindex="0" data-pc="${pc}" data-midi="${n+fret}" class="fret-cell${fret===0?' f0':''}${display?'':' empty'}" title="${escapeHtml(midiLabel(n+fret)+' · fret '+fret+(p?' · '+labelOf(p):''))}">${display?`<div class="fret-note${display.root?' root':''}${s.mode==='both'?'':' only'}${mark}${!p?' offscale':''}">${mark===' exact'?toneChip({...display,name:midiLabel(n+fret)},'fret'):toneChip(display,'fret')}</div>`:''}</div>`}).join('')}</div>`).join('');
+let customControls=notes.map((n,i)=>{let str=notes.length-i;return `<label class="tune-box">${str}<select aria-label="String ${str} tuning" data-string-index="${i}" data-tune-note="${which}">${Array.from({length:104},(_,i)=>i).map(v=>opt(''+v,midiLabel(v),''+n)).join('')}</select></label>`}).reverse().join('');
+return `<section class="view-section" id="section-${which}"><div class="view-head"><div class="view-head-title"><div class="view-icon">${bass?'B':'G'}</div><div><div class="view-title">${bass?'BASS':'GUITAR'} / FRETBOARD ${s.focusMidi!==null?`<span class="inline-focus">EXACT ${escapeHtml(midiLabel(s.focusMidi))}</span>`:''}</div><div class="view-sub">${count} independent strings · ${escapeHtml(tune)} tuning · 0–24 frets</div></div></div><div class="view-opts"><label style="font-size:calc(10px * var(--font-scale));color:#9fb6ce" for="str-${which}">STRINGS</label><select id="str-${which}" data-strings="${which}">${countOptions.join('')}</select><label style="font-size:calc(10px * var(--font-scale));color:#9fb6ce" for="preset-${which}">TUNING</label><select id="preset-${which}" data-preset="${which}">${tuningOptions}</select></div></div><div class="fret-scroll"><div class="fretboard ${s.fretLayout==='fit'?'fret-fit':'fret-scroll-mode'}" style="--fret-fit-min:${Math.ceil(63*s.fontSize/100+flen*44*s.fontSize*s.diagramZoom/10000)}px;--fret-scroll-min:${Math.ceil(67*s.fontSize/100+flen*56*s.fontSize*s.diagramZoom/10000)}px;">${fretHead}${rows}</div></div><div class="tune-editor"><span class="caption">EDIT OPEN STRINGS (HIGH → LOW)</span>${customControls}</div><div class="fret-foot">Concert pitch = open MIDI note + fret; degree is always relative to the selected key. FIT may scroll to keep notes readable. Editing any open string switches to Custom tuning. Independent strings (12-string courses/pairs are not modeled). No CAGED shapes or fingerings.</div></section>`;}
+function viewsRender(){let showP=s.view==='all'||s.view==='piano',showG=s.view==='all'||s.view==='guitar',showB=s.view==='all'||s.view==='bass';const oldScroll=[...document.querySelectorAll('#views .fret-scroll')].map(e=>({id:e.closest('.view-section').id,x:e.scrollLeft}));const keyScroll=document.querySelector('#views .keybed-wrap')?.scrollLeft||0;$('views').innerHTML=(showP?keyboardHtml():'')+(showG||showB?`<div class="fret-toolbar"><label>FRET RANGE</label><select id="fret-range">${[['0-12','0–12'],['0-15','0–15'],['0-24','0–24'],['5-17','5–17'],['12-24','12–24']].map(([v,l])=>opt(v,l,`${s.start}-${s.end}`)).join('')}</select><label for="fret-layout">DISPLAY</label><select id="fret-layout">${opt('fit','FIT / Readable',s.fretLayout)}${opt('scroll','READABLE / SCROLL',s.fretLayout)}</select><span class="spacer"></span><div class="legend"><span><i class="dot"></i> ROOT</span><span><i class="dot other"></i> SCALE TONE</span><span><i class="dot exact-dot"></i> SAME PITCH</span><span><i class="dot octave-dot"></i> OCTAVES</span></div></div>`:'')+(showG?instrumentHtml('guitar'):'')+(showB?instrumentHtml('bass'):'');for(const pos of oldScroll){const el=document.querySelector('#'+pos.id+' .fret-scroll');if(el)el.scrollLeft=pos.x;}const kb=document.querySelector('#views .keybed-wrap');if(kb)kb.scrollLeft=keyScroll;}
+
+/* Scale-neighbor learner. Comparisons assume the same tonic/key, compare pitch class sets, not raga performance rules. */
+function similarityCandidates(){
+ const base=curr(),bs=new Set(base.intervals);
+ return scales.filter(other=>other.id!==base.id).map(other=>{
+  const os=new Set(other.intervals);
+  const shared=base.intervals.filter(n=>os.has(n));
+  const outgoing=base.intervals.filter(n=>!os.has(n));
+  const incoming=other.intervals.filter(n=>!bs.has(n));
+  const changes=Math.max(outgoing.length,incoming.length);
+  const closest=outgoing.reduce((score,n)=>score+Math.min(...(incoming.length?incoming:[n]).map(m=>Math.min(mod(n-m,12),mod(m-n,12)))),0);
+  return {other,shared,outgoing,incoming,changes,closest};
+ }).filter(r=>
+  (s.similarCountMode==='any'||r.other.intervals.length===base.intervals.length) &&
+  (s.similarShowExact||r.changes>0) &&
+  r.changes<=s.similarMaxChanges
+ ).sort((a,b)=>a.changes-b.changes || (b.shared.length-a.shared.length) || a.closest-b.closest || a.other.name.localeCompare(b.other.name,'en'));
+}
+function similarDegree(scale,step){let pos=scale.intervals.indexOf(step);return scale.degrees[pos]||'?'}
+function similarPitch(scale,step){return spell(step,similarDegree(scale,step))}
+function shortChanges(arr,sc){return arr.map(t=>similarPitch(sc,t)+' ('+similarDegree(sc,t)+')').join(' · ')||'—'}
+function similarSummary(r){if(r.changes===0)return 'SAME PITCH SET';if(!r.outgoing.length)return r.incoming.length+' ADDED';if(!r.incoming.length)return r.outgoing.length+' REMOVED';return r.changes+' NOTE'+(r.changes>1?'S':'')+' CHANGED'}
+function similarRow(scale,other,common){return scale.intervals.map(step=>`<span class="similar-tone${common.has(step)?'':' '+(scale.id===curr().id?'only-old':'only-new')}"><span>${escapeHtml(similarPitch(scale,step))}</span><small>${escapeHtml(similarDegree(scale,step))}</small></span>`).join('')}
+function similarTip(r){
+ if(r.changes===0)return 'These have the same 12-TET pitch classes at the current key, but the names may describe different musical traditions or uses.';
+ if(r.outgoing.length===1 && r.incoming.length===1){
+  let a=r.outgoing[0],b=r.incoming[0],delta=mod(b-a,12);
+  let how=delta===1?'Raise by one semitone':delta===11?'Lower by one semitone':delta<6?'Raise by '+delta+' semitones':'Lower by '+(12-delta)+' semitones';
+  return 'MEMORY TIP: '+how+' — '+shortChanges([a],curr())+' → '+shortChanges([b],r.other)+'. The other '+r.shared.length+' notes stay unchanged.';
+ }
+ return 'MEMORY TIP: Keep the '+r.shared.length+' shared pitch'+(r.shared.length===1?'':'es')+'; memorize only the highlighted changes.';
+}
+function similarRender(){
+ const matches=similarityCandidates();
+ const quick=matches.slice(0,3).map(r=>`<button class="similar-chip" type="button" data-sim-quick="${r.other.id}" title="Compare the scale"><span>${escapeHtml(r.other.name)}</span><small>${r.changes===0?'same':r.changes+' change'+(r.changes!==1?'s':'')}</small></button>`).join('');
+ $('similar-summary').innerHTML=`<div class="similar-summary-main"><div class="similar-heading">◇ SIMILAR SCALES <span style="color:#83d0db;font-size:.8em">· ${matches.length} match${matches.length===1?'':'es'}</span></div><span class="similar-hint">Same key (${escapeHtml(s.key)}) · Find scales with just 1–2 different notes · Learn only what changes</span></div><div class="similar-quick">${quick||'<span class="similar-note">Change the filter to find more relationships</span>'}</div><button class="similar-expand" type="button" id="similar-toggle" aria-expanded="${s.similarOpen}">${s.similarOpen?'▲ CLOSE':'▼ COMPARE'}</button>`;
+ if(!s.similarOpen){$('similar-content').innerHTML='';return;}
+ const chosen=matches.find(r=>r.other.id===s.similarCompareId)||matches[0]||null;
+ const controls=`<div class="similar-controls"><label>MAX NOTE CHANGES <select id="sim-max">${[[1,'1 note'],[2,'2 notes'],[3,'3 notes'],[12,'All differences']].map(([v,t])=>opt(String(v),t,String(s.similarMaxChanges))).join('')}</select></label><label>NOTE COUNTS <select id="sim-count">${opt('same','Same number of notes',s.similarCountMode)}${opt('any','Include different sizes',s.similarCountMode)}</select></label><label class="checkline"><input type="checkbox" id="sim-exact" ${s.similarShowExact?'checked':''}> Include identical pitch sets</label></div>`;
+ const cards=matches.slice(0,8).map(r=>`<div class="similar-card${chosen&&chosen.other.id===r.other.id?' active':''}"><div class="similar-card-head"><strong>${escapeHtml(s.key+' '+r.other.name)}</strong><span class="similar-amount">${similarSummary(r)}</span></div><div class="similar-note">${r.shared.length} common tone${r.shared.length===1?'':'s'} · ${r.other.intervals.length} notes total</div><div class="similar-note"><span class="removed">FROM: ${escapeHtml(shortChanges(r.outgoing,curr()))}</span></div><div class="similar-note"><span class="added">TO: ${escapeHtml(shortChanges(r.incoming,r.other))}</span></div><div class="similar-actions"><button class="similar-compare" type="button" data-sim-compare="${r.other.id}">COMPARE</button><button class="similar-go" type="button" data-sim-go="${r.other.id}">OPEN SCALE →</button></div></div>`).join('');
+ let detail='';
+ if(chosen){let r=chosen,common=new Set(r.shared);detail=`<div class="similar-detail"><h3>${escapeHtml(s.key+' '+curr().name)} ⇄ ${escapeHtml(s.key+' '+r.other.name)}</h3><div class="similar-note">${escapeHtml(similarSummary(r))} · ${r.shared.length} matching notes (same tonic)</div><div class="similar-rows"><div><div class="similar-label">CURRENT SCALE</div><div class="similar-tones">${similarRow(curr(),r.other,common)}</div></div><div><div class="similar-label">RELATED SCALE</div><div class="similar-tones">${similarRow(r.other,curr(),common)}</div></div></div><p class="similar-teach">${escapeHtml(similarTip(r))}</p><div class="similar-legend">Blue-gray = common notes · Amber = only in current scale · Green = only in related scale. Pitch-class comparison, not fingering or musical function.</div></div>`}
+ $('similar-content').innerHTML=controls+(matches.length?`<div class="similar-cards">${cards}</div>${detail}`:`<div class="similar-empty">No nearby scales for these settings. Try 3 notes, All differences, or Include different sizes.</div>`)+(matches.length>8?`<div class="similar-legend">Showing the 8 closest of ${matches.length} matching scales.</div>`:'');
+}
+function similarChoose(id){let x=scales.find(t=>t.id===id);if(!x)return;s.similarOpen=true;s.similarCompareId=id;similarRender();renderAuditionButtons();saveState()}
+
+function buttonsRender(){document.querySelectorAll('[data-mode]').forEach(b=>{let active=b.dataset.mode===s.mode;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',active)});document.querySelectorAll('[data-view]').forEach(b=>{let active=b.dataset.view===s.view;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',active)})}
+function render(full=false){if(full)listRender();buttonsRender();infoRender();similarRender();viewsRender();highlightRender();renderAuditionButtons();saveState()}
+function init(){readState();applyFontSize();syncFilters();$('search').value=s.query;listRender();render();setupAudition();
+$('search').addEventListener('input',e=>{s.query=e.target.value;listRender()});$('genre').addEventListener('change',e=>{s.genre=e.target.value;listRender();saveState()});$('category').addEventListener('change',e=>{s.category=e.target.value;listRender();saveState()});$('key').addEventListener('change',e=>{s.key=e.target.value;s.highlight=null;s.similarCompareId=null;render()});
+$('scale-list').addEventListener('click',e=>{let t=e.target.closest('[data-scale]');if(t){s.selected=+t.dataset.scale;s.highlight=null;s.focusMidi=null;s.similarCompareId=null;render(true)}});
+$('label-modes').addEventListener('click',e=>{let t=e.target.closest('[data-mode]');if(t){s.mode=t.dataset.mode;render()}});
+$('view-modes').addEventListener('click',e=>{let t=e.target.closest('[data-view]');if(t){s.view=t.dataset.view;render()}});
+$('views').addEventListener('change',e=>{let t=e.target;
+ if(t.id==='keyboard-range'){s.keyboardRange=t.value;if(t.value!=='88'&&t.value!=='AUTO'){s.keyboardStart=t.value==='LOW'?0:12+12*Number(t.value)}render();return}
+ if(t.id==='fret-range'){[s.start,s.end]=t.value.split('-').map(Number);render();return}
+ if(t.id==='fret-layout'){s.fretLayout=t.value;render();return}
+ if(t.dataset.strings){let ins=t.dataset.strings;s.strings[ins]=+t.value;s.tune[ins]='Standard';s.custom[ins]=null;render();return}
+ if(t.dataset.preset){let ins=t.dataset.preset;let previous=pitches(ins);if(t.value==='Custom')s.custom[ins]=previous;s.tune[ins]=t.value;render();return}
+ if(t.dataset.tuneNote){let ins=t.dataset.tuneNote;let vals=pitches(ins);vals[+t.dataset.stringIndex]=+t.value;s.custom[ins]=vals;s.tune[ins]='Custom';render();return}
+});
+function clickedPc(e){const target=e.target.closest('[data-pc]');if(target){selPc(Number(target.dataset.pc),target.hasAttribute('data-midi')?Number(target.dataset.midi):null);}}
+$('views').addEventListener('click',clickedPc);
+$('scale-info').addEventListener('click',clickedPc);
+function pickedKey(e){if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-pc]')){e.preventDefault();selPc(Number(e.target.dataset.pc),e.target.hasAttribute('data-midi')?Number(e.target.dataset.midi):null);}}
+$('views').addEventListener('keydown',pickedKey);$('scale-info').addEventListener('keydown',pickedKey);
+$('clear-highlight').addEventListener('click',()=>{s.highlight=null;s.focusMidi=null;render()});
+function zoomTo(v){s.fontSize=Math.max(75,Math.min(175,v));applyFontSize();render();}
+$('zoom-minus').addEventListener('click',()=>zoomTo(s.fontSize-10));
+$('zoom-plus').addEventListener('click',()=>zoomTo(s.fontSize+10));
+$('zoom-reset').addEventListener('click',()=>zoomTo(100));
+function noteZoomTo(v){s.diagramZoom=Math.max(80,Math.min(140,v));applyFontSize();render()}
+$('note-minus').addEventListener('click',()=>noteZoomTo(s.diagramZoom-10));
+$('note-plus').addEventListener('click',()=>noteZoomTo(s.diagramZoom+10));
+$('note-reset').addEventListener('click',()=>noteZoomTo(100));
+
+$('similar-panel').addEventListener('click',e=>{
+ if(e.target.closest('#similar-toggle')){s.similarOpen=!s.similarOpen;similarRender();saveState();return}
+ let q=e.target.closest('[data-sim-quick]');if(q){similarChoose(Number(q.dataset.simQuick));return}
+ q=e.target.closest('[data-sim-compare]');if(q){similarChoose(Number(q.dataset.simCompare));return}
+ q=e.target.closest('[data-sim-go]');if(q){
+  const id=Number(q.dataset.simGo);if(!scales.some(x=>x.id===id))return;
+  s.selected=id;s.highlight=null;s.focusMidi=null;s.similarCompareId=null;render(true);
+  $('scale-info').scrollIntoView({block:'start',behavior:'auto'});return;
+ }
+});
+$('similar-panel').addEventListener('change',e=>{
+ if(e.target.id==='sim-max'){s.similarMaxChanges=Number(e.target.value);s.similarCompareId=null}
+ else if(e.target.id==='sim-count'){s.similarCountMode=e.target.value;s.similarCompareId=null}
+ else if(e.target.id==='sim-exact'){s.similarShowExact=e.target.checked;s.similarCompareId=null}
+ else return;
+ similarRender();renderAuditionButtons();saveState();
+});
+
+}
+init();
+})();
+</script></body></html>

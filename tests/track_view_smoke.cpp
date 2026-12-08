@@ -3119,6 +3119,43 @@ int checkNativeTools() {
         if (velocity.hasProperty("error") || !velocity.hasProperty("stamp")
             || studio->project_->sourceScore != original) return 11;
     }
+    auto& guide = *studio->toolChain(0).toolSlots.back();
+    studio->openTool(0, guide);
+    if (guide.key != "ostf-tool:scale-guide" || !guide.learning || !guide.sectionRequest) return 12;
+    const auto context = guide.sectionRequest(toolObject({{"action","guideContext"}}));
+    if (!context.hasProperty("ready") || bool(context["ready"])) return 13;
+    const auto audioUnavailable = guide.sectionRequest(toolObject({{"action","guideListen"}}));
+    const auto editRejected = guide.sectionRequest(toolObject({{"action","read"}}));
+    if (!audioUnavailable.hasProperty("error") || !editRejected.hasProperty("error")
+        || studio->project_->sourceScore != original) return 14;
+
+    const auto executable = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+    const auto synth = executable.getSiblingFile("OSTF Studio Effects").getChildFile("OSTF FM Synth.vst3");
+    if (!synth.exists()) return 0;
+    juce::OwnedArray<juce::PluginDescription> types;
+    studio->pluginFormats_.getFormat(0)->findAllTypesForFile(types,synth.getFullPathName());
+    if (types.size() != 1) return 15;
+    auto& track = *studio->trackControls_[0];
+    juce::String error;
+    track.instance = studio->pluginFormats_.createPluginInstance(*types[0],audio.rate,audio.block,error);
+    if (!track.instance) return 16;
+    track.playableInstrument = true;
+    const auto listen = [&](juce::String json) { return guide.sectionRequest(juce::JSON::parse(json)); };
+    if (!bool(listen(R"({"action":"guideContext"})")["ready"])) return 17;
+    track.instrumentPower.toggle();
+    if (bool(listen(R"({"action":"guideContext"})")["ready"])) return 22;
+    track.instrumentPower.toggle();
+    if (!listen(R"({"action":"guideListen","notes":[[128,0,300]]})").hasProperty("error")) return 18;
+    const auto cursor = studio->cursorTick_;
+    const auto revision = studio->historyRevision_;
+    const auto result = listen(R"({"action":"guideListen","notes":[[60,0,300],[64,400,240]]})");
+    if (!bool(result["ok"])) { std::cerr << result["error"].toString(); return 19; }
+    juce::AudioBuffer<float> preview(2,8192);
+    audio.render(preview,{},audio.rate);
+    if (preview.getMagnitude(0,preview.getNumSamples()) <= 1.e-6f) return 20;
+    if (!bool(listen(R"({"action":"stop"})")["ok"]) || !studio->cellPlayers_.empty()
+        || studio->project_->sourceScore != original || studio->cursorTick_ != cursor
+        || studio->historyRevision_ != revision) return 21;
     return 0;
 }
 
@@ -3145,7 +3182,7 @@ int checkBundledToolsBrowser() {
     tools->onClick();
     const auto names = displayedTools();
     for (const auto* name : {"Arpeggiator", "Chord Trigger", "Guitar Voicer", "Legato", "Motif Expander", "Note Split",
-                             "Practice Drummer", "Quantize", "Rhythm Generator", "Scale Editor", "Transpose",
+                             "Practice Drummer", "Quantize", "Rhythm Generator", "Scale Editor", "Scale Guide", "Transpose",
                              "Velocity Range", "Velocity Shaper"}) {
         if (std::count(names.begin(), names.end(), juce::String(name)) != 1) {
             std::cerr << "Missing or duplicate bundled tool: " << name << '\n';

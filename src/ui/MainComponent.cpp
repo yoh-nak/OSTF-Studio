@@ -6709,8 +6709,8 @@ void MainComponent::showToolMenu(std::size_t track) {
             auto* slot=slotAt(i);
             if (!slot) return;
             auto& m=*current();
+            if (slot->enabled) m.cellPlayers_.erase({id,slot->auditionId});
             if (slot->enabled && slot->plugin) {
-                m.cellPlayers_.erase({id,slot->auditionId});
                 if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
                 juce::MemoryBlock state;
                 slot->plugin->getStateInformation(state);
@@ -7213,7 +7213,7 @@ void MainComponent::openToolWindow(std::size_t index,ToolSlot& slot) {
         std::unique_ptr<juce::AudioProcessorEditor> editor(slot.processor()->createEditorAndMakeActive());
         if (!editor) return;
         auto window=std::make_unique<PluginWindow>(slot.name+" / "+(index==globalToolOwner?TRANS("Global Tools"):juce::String::fromUTF8(project_->trackLanes[index].label)));
-        window->attachAi([this](juce::Component* anchor){aiConnectionMenu(anchor);},aiButton_.getButtonText());
+        if (!slot.learning) window->attachAi([this](juce::Component* anchor){aiConnectionMenu(anchor);},aiButton_.getButtonText());
         window->attachEditor(std::move(editor));
         window->centreWithSize(window->getWidth(),window->getHeight());
         if (slot.preview) window->onClosed=[this] { if (!transportActive_) stopTransport(); };
@@ -7432,7 +7432,7 @@ void MainComponent::toggleCellPlayer(size_t track,int row,bool restart) {
 }
 
 juce::Result MainComponent::startCellPlayer(size_t track,const PreviewTransport::LiveSection& section,const CellKey& key,
-                                            std::unique_ptr<ostfstudio::OstfpPreview> score,int take,bool loop) {
+                                            std::unique_ptr<ostfstudio::OstfpPreview> score,int take,bool loop,bool useSongAudition) {
     auto& devices=ensureDeviceSettings().devices();
     auto* device=devices.getCurrentAudioDevice();
     if (!device) return juce::Result::fail(TRANS("Select an audio output"));
@@ -7443,7 +7443,7 @@ juce::Result MainComponent::startCellPlayer(size_t track,const PreviewTransport:
     for (auto& route:routes) route.playSource=false;
     auto& part=routes[track];
     part.playSource=true;
-    part.auditionSourcePitch = sourcePitchAuditions_.contains(project_->trackIds[int(track)]);
+    part.auditionSourcePitch = useSongAudition && sourcePitchAuditions_.contains(project_->trackIds[int(track)]);
     part.midiChannel=controls.midiChannel;
     juce::String error;
     const auto copyPlugin=[&](juce::AudioPluginInstance& source) -> juce::AudioPluginInstance* {
@@ -7483,7 +7483,8 @@ juce::Result MainComponent::startCellPlayer(size_t track,const PreviewTransport:
     player->transport.setOutputMix(mixer_.routing());
     player->transport.setChannelMix(destination,mixer_.channel(track),true,mixer_.routing().cueDb);
     player->score=std::move(score);
-    auto result=player->transport.start(devices,player->score ? *player->score : *project_,false,routes,inserts,section.ticks.getStart(),auditionShift_,auditionRate_,{},&options);
+    auto result=player->transport.start(devices,player->score ? *player->score : *project_,false,routes,inserts,section.ticks.getStart(),useSongAudition ? auditionShift_ : 0,
+                                        useSongAudition ? auditionRate_ : 1.,{},&options);
     if (result.failed()) return result;
     cellPlayers_[key]=std::move(player);
     refreshHardwareOutputs();

@@ -280,8 +280,10 @@ if (OSTF_STUDIO_BUILD_GUI)
     add_subdirectory(src/plugins/scale)
     add_subdirectory(src/plugins/rack)
     add_subdirectory(src/plugins/effects)
+    juce_add_binary_data(OSTFScaleGuideData HEADER_NAME ScaleGuideData.h NAMESPACE ScaleGuideData
+        SOURCES src/plugins/tools/scale-guide/ScaleGuide.html)
     set(ostf_native_tool_sources src/plugins/tools/NoteSplit.cpp src/plugins/tools/GuitarVoicer.cpp
-        src/plugins/tools/MotifExpander.cpp src/plugins/tools/PracticeDrummer.cpp src/plugins/tools/MidiPatternTool.cpp
+        src/plugins/tools/MotifExpander.cpp src/plugins/tools/PracticeDrummer.cpp src/plugins/tools/ScaleGuide.cpp src/plugins/tools/MidiPatternTool.cpp
         src/plugins/tools/VelocityRange.cpp src/plugins/tools/VelocityShaper.cpp)
     set_source_files_properties(${ostf_native_tool_sources} PROPERTIES
         COMPILE_DEFINITIONS OSTF_NATIVE_TOOL=1 COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
@@ -290,7 +292,7 @@ if (OSTF_STUDIO_BUILD_GUI)
         target_sources(${studio_target} PRIVATE src/ui/GeneratorAudition.cpp)
         target_include_directories(${studio_target} PRIVATE third_party/tinysoundfont)
         target_link_libraries(${studio_target} PRIVATE OSTFGMPreviewBank)
-        target_link_libraries(${studio_target} PRIVATE PracticeGroovesData)
+        target_link_libraries(${studio_target} PRIVATE PracticeGroovesData OSTFScaleGuideData)
     endforeach()
     set(generator_package "Tools/org.ostf.new-project-generator/3.2.0")
     add_library(OSTFNewProjectGenerator MODULE src/plugins/tools/project-generator/Module.cpp)
