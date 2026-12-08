@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## CAGED source audit and fretboard theory
+
+Continued from a8ada14 on codex/visual-mic-prototype. The optional AMXD audit checks the original 77 interval formulas, 75 chord definitions, 16 reference grips and retained control IDs. The CAGED catalogue test now verifies the pitch classes for each of the 45 reference forms in twelve keys and checks the modal rotations of five parent scale families. Catalogue group labels come from the raw family indices without counting the aggregate All Scales and Jazz / Fusion entries as families.
+
+The chord list distinguishes half-diminished and major seventh labels. Chord-root Auto checks the full chord formula and explicit slash bass against the selected scale; the fit readout reports missing pitches. The fretboard uses scale-relative degrees and note spelling for overlay-only tones. The voicing search accepts a non-chord slash pitch as the actual lowest note, and all-open voicings need zero fretting fingers. The new form path orders the shapes around the neck and shows the reference root string and fret.
+
+Reviewed SDK 0.12.0 (3c4a1cd) and the official developer guide. These fixes use catalogue pitch classes and the existing learning-tool audition bridge, outside the score proposal and portable package boundaries. The SDK pins and score formats remain as previously reviewed.
+
+The Windows x64 Release executable is build-tools/caged-guide-theory-preview/OSTF Studio.exe and matches the built artifact. The direct AMXD audit and the headless browser fixtures passed, including form order, slash bass, category filters, diminished and altered chord cases, and scale-relative note spelling. The final staged build passed four app smokes and the three targeted CTests. In the broader 14-test run, 13 passed and the SDK provider UI stopped at check 62. The provider UI passed on the targeted rerun. macOS and physical audio remain unverified.
+
 ## CAGED Guitar Chord Scale Guide
 
 Continued from 0b7754b on codex/visual-mic-prototype. The CAGED page comes from CAGED_Guitar_Chord_Scale_Cheat_Sheet_v1.0 (2).amxd. Its decoded HTML SHA-256 is f3a141bcb9f00201fc2421fdb38127499cd2f25c60705f7a4bf804e62250d69c. The port retains 75 chord qualities, 77 scales, 16 reference grips and the original controls. Run python tests/caged_guide_catalogue.py with --reference and the attached AMXD to compare the original data declarations and control IDs.

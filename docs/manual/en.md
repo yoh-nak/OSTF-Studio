@@ -690,4 +690,8 @@ The Marwa raga and its parent thaat have separate entries. The raga omits Pa, wh
 
 On a pitched MIDI track, add **CAGED Guitar Chord Scale Guide** from **Plug-ins → OSTF Tools** or the track wrench. Choose one of the C, A, G, E and D forms. The whole neck shows the low and high positions, and the two fingering diagrams show frets, open and muted strings, and barre placement. Switch between chord, chord-tone and scale layers. Filter by key, chord, compatible scale or voicing source. You can also specify a slash bass, add tensions or lock a form for the chord drill.
 
+Open **Connect forms along the neck** to follow the reference root anchors in fret order. For C major the path begins C–A–G–E–D. A different root can start on another shape and continues in the same order. Each button selects its form and position. [Fender Play CAGED lesson](https://www.youtube.com/watch?v=BblaQ-GjVlQ)
+
+When the scale source is **Chord Root**, **Auto** checks the pitches of the selected chord and any slash bass. If the overlay leaves pitches out, the guide lists them. The degree labels on scale-only notes are relative to that scale’s tonic. The chord list uses ø7 for half-diminished sevenths.
+
 Assign a local track instrument and choose **Play chord**, **Arpeggio** or **Play scale**. Play each position from its own diagram or click a fret marker to hear a single note. The BPM control sets the arpeggio and scale pace. The diagrams describe standard guitar tuning and the preview uses the track's instrument. Scale, voicing and display preferences save with the tool slot in an OSTFP project.

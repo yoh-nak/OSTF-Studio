@@ -16,6 +16,14 @@
 .board-wrap{flex:0 0 auto;justify-content:flex-start;overflow:auto}
 .board-wrap svg{height:auto!important;min-width:var(--neck-width,680px)!important;max-width:none;max-height:none}
 .board-card .check{flex-direction:row}
+.guide-path{padding:6px 0;color:var(--muted)}
+.guide-path summary{color:var(--text);font-weight:700;cursor:pointer}
+.guide-path p{margin:4px 0;font-size:12px}
+#guide-form-path{display:flex;flex-wrap:wrap;gap:6px}
+#guide-form-path button{text-align:left}
+#guide-form-path button[aria-pressed=true]{border-color:var(--mint,#81d5c9);color:var(--mint,#81d5c9)}
+#guide-form-path small{display:block;font-size:10px}
+#scale-fit{font-size:11px}
 </style><!--STUDIO_THEME--></head><body><div id="zoom-root"><div class="app"><header class="header"><div><h1>CAGED Guitar Chord Scale Guide</h1><div class="sub">Chord shapes → chord tones → scales → melodic phrasing</div></div><div class="header-right"><div class="zoom-controls" aria-label="Zoom entire interface"><span class="zoom-tag">ZOOM</span><button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><select id="zoom-value" aria-label="Interface zoom"><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2">200%</option></select><button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button type="button" id="zoom-reset" class="zoom-reset" title="Reset to 100%">RESET</button></div><span class="chip" id="learning-label">Learning · E A D G B E</span></div></header>
 <section class="guide-audition" aria-labelledby="guide-audition-title">
   <strong id="guide-audition-title">Track audition</strong>
@@ -27,7 +35,12 @@
   <button type="button" id="guide-reset">Reset study</button>
   <span id="guide-instrument" role="status" aria-live="polite">Checking the track instrument…</span>
 </section>
-<section class="toolbar"><label>STUDY KEY<select id="key"></select></label><label>MODE<select id="mode"><option value="major">Major</option><option value="minor">Minor (Natural)</option></select></label><label>CHORD FILTER<select id="filter"><option value="diatonic">Diatonic</option><option value="non">Non-Diatonic</option><option value="all">All Chords</option></select></label><label>CHORD ROOT<select id="root"></select></label><label>QUALITY<select id="quality"></select></label><label>SLASH BASS<select id="bass"><option value="-1">Auto / Root</option></select></label><label>FINGERING<select id="fingering"><option value="full">FULL SHAPE</option><option value="compact">COMPACT SHAPE</option><option value="explore">EXPLORE VOICINGS</option></select></label><label>POSITION<select id="octave"><option value="0">LOW Form</option><option value="12">HIGH (+12)</option></select></label><label>REACH<select id="reach"><option value="0">±0</option><option value="1">±1</option><option value="2" selected>±2</option><option value="3">±3</option></select></label><label>BARRE<select id="barre"><option value="auto">Auto</option><option value="allow">Allow</option><option value="avoid">Avoid</option></select></label><label>DISPLAY<select id="display"><option value="degrees">Degrees</option><option value="names">Note Names</option></select></label></section><section class="builder-row" aria-label="Custom chord and voicing options"><label class="builder-check"><input id="custom-on" type="checkbox"> CUSTOM TENSIONS</label><div id="tension-builder" class="tension-builder"><span class="builder-caption">ADD</span><label><input type="checkbox" data-tension="1">♭9</label><label><input type="checkbox" data-tension="2">9</label><label><input type="checkbox" data-tension="3">♯9</label><label><input type="checkbox" data-tension="5">11</label><label><input type="checkbox" data-tension="6">♯11</label><label><input type="checkbox" data-tension="8">♭13</label><label><input type="checkbox" data-tension="9">13</label><button id="clear-tensions" type="button">CLEAR</button></div><label class="builder-select">VOICING RULE<select id="voicing-rule"><option value="practical">Practical (omit 5th)</option><option value="strict">All chord tones</option><option value="rootless">Rootless allowed</option></select></label><label class="builder-select">SOURCES<select id="voicing-source"><option value="both">Charts + Search</option><option value="charts">Chart examples only</option><option value="search">Search only</option></select></label></section><section class="scale-row" aria-label="Independent scale overlay settings"><span class="scale-heading">SCALE OVERLAY</span><label>SOURCE<select id="scale-source"><option value="key">Study Key</option><option value="chord">Chord Root</option><option value="manual">Manual</option></select></label><label>ROOT<select id="scale-root"></select></label><label>CATEGORY<select id="scale-category" title="Scale families"></select></label><label>TYPE<select id="scale-type" title="Choose a scale"></select></label><label class="check"><input id="scale-chords" type="checkbox" checked> Overlay chord tones</label><label class="check" title="Only scales containing all selected chord pitch classes"><input id="scale-compatible" type="checkbox"> Compatible only</label><label>FIND<input id="scale-search" type="search" autocomplete="off" placeholder="Search scales" aria-label="Search scale names"></label><span id="scale-count" class="scale-count" role="status"></span><span id="scale-readout" class="scale-readout" title="Selected scale notes"></span></section><div class="layout"><aside class="box sidebar"><div class="section-title">Shape practice</div><label class="focus-label">STUDY FOCUS<select id="focus" class="mini-select"><option value="all">All 5 Forms</option><option value="C">C Shape Only</option><option value="A">A Shape Only</option><option value="G">G Shape Only</option><option value="E">E Shape Only</option><option value="D">D Shape Only</option></select></label><div class="focus-hint" id="focus-hint">Explore all five CAGED forms.</div><button id="drill" class="drill-btn" title="Study all out-of-key chord types using one fixed CAGED shape">NON-DIATONIC DRILL</button><div class="thin"></div><div class="section-title">Chord library <span class="muted" id="list-summary"></span></div><div class="study-controls"><label>TYPE GROUP<select id="extension" class="mini-select"><option value="triad">Triads</option><option value="seventh">7th Chords</option><option value="both">All Basic</option><option value="tensions">Tensions (6/9/11/13)</option><option value="everything">Everything</option><option value="advanced">Advanced / Altered</option><option value="dominantalt">Altered Dominants</option><option value="major-ext">Extended Major</option><option value="minor-ext">Extended Minor</option><option value="six-add">6 / Add Chords</option><option value="diminished">Dim / Aug Chords</option><option value="basic">Major / Minor</option><option value="sus">Suspended</option><option value="q:Major">Major Only</option><option value="q:Minor">Minor Only</option><option value="q:7">7 Only</option><option value="q:maj7">maj7 Only</option><option value="q:m7">m7 Only</option><option value="q:dim">dim Only</option><option value="q:m7♭5">m7♭5 Only</option><option value="q:sus2">sus2 Only</option><option value="q:sus4">sus4 Only</option></select></label><label>ORDER<select id="order" class="mini-select"><option value="root">By Root</option><option value="quality">By Quality</option></select></label></div><div id="chord-list" class="chords"></div><div id="study-progress" class="study-progress"></div><div class="practice-nav"><button id="prev-chord" title="Previous chord">← PREV</button><button id="next-chord" title="Next chord">NEXT →</button></div><div class="thin"></div><div class="section-title">How to use</div><div class="hint">1. Lock a CAGED shape.<br>2. Select NON-DIATONIC DRILL.<br>3. Use NEXT to learn all types.<br>4. Purple rings = notes outside key.</div><div class="thin"></div><div class="hint"><b>0–24 VIEW</b> shows CAGED shapes at both octave positions. Use LOW / HIGH to select the active chord. Inlays: 3, 5, 7, 9, 12, 15, 17, 19, 21, 24.</div></aside><main class="main"><section class="box board-card"><div class="panel-heading"><div><div class="section-title">CAGED form positions</div><div id="shape-buttons" class="forms"></div></div><div class="shape-right"><div class="small" id="shape-caption"></div><div class="octave-nav" aria-label="Octave of selected CAGED shape"><button id="low-form" title="Select low CAGED position">LOW</button><button id="high-form" title="Select the same shape one octave higher">HIGH</button></div><div class="variation-nav"><button id="prev-voicing" title="Previous voicing">◀</button><span id="variation-count">1 / 1</span><button id="next-voicing" title="Next voicing">▶</button></div></div></div><div class="thin" style="margin:10px 0"></div><div class="panel-heading"><div class="wide-title" id="board-title">Fretboard</div><div class="twoline"><div class="radio-tabs" id="layers"><button data-layer="chord">CHORD</button><button data-layer="tones">TONES</button><button data-layer="scale">SCALE</button></div><select id="viewport" class="mini-select"><option value="auto">Auto Follow</option><option value="0">0–12</option><option value="5">5–17</option><option value="12">12–24</option><option value="full">0–24</option></select></div></div><div class="twoline" style="margin-bottom:9px"><label class="check"><input id="allshapes" type="checkbox" checked>Show all CAGED positions</label><label class="check"><input id="region" type="checkbox" checked>Limit overlay to current position</label><span class="small">R = Root · ♭3 / 3 / 5 / ♭7 = chord degrees</span></div><div class="board-wrap" id="board-wrap"><svg id="board" role="group" aria-label="Guitar fretboard displaying CAGED notes"></svg></div><div class="legend"><span><i class="swatch r"></i><span id="legend-root-text">Chord root</span></span><span><i class="swatch c"></i>Other chord tones</span><span><i class="swatch s"></i>Other scale tones</span><span><i class="swatch p"></i>Played notes</span><span style="color:#e9b969">Solid gold = active · Dashed gold = other octave</span><span><i class="swatch inlay"></i>Fret inlay</span><span><i class="swatch t"></i>Added tension</span><span><i class="swatch o"></i>Outside key</span></div></section><div class="under"><section class="box diagram"><div class="panel-heading"><div><div class="section-title">Chord diagram / Barre</div><div id="diagram-title" class="wide-title"></div></div><span id="form-status" class="small"></span></div><div class="diagram-dual" id="diagram-dual"><div class="position-pane" id="pane-low"><div class="position-header"><strong>LOW FORM</strong><span id="low-info">0–12</span></div><svg id="diagram-low" role="group" aria-label="Low CAGED chord fingering, fret markers and barre"></svg><div class="position-footer"><span id="low-note"></span><span class="position-nav"><button type="button" class="guide-position-play" id="guide-play-low" disabled>Play low</button><button id="low-prev" title="Previous low voicing">◀</button><span id="low-count">1/1</span><button id="low-next" title="Next low voicing">▶</button></span></div></div><div class="position-pane" id="pane-high"><div class="position-header"><strong>HIGH FORM (+12)</strong><span id="high-info">12–24</span></div><svg id="diagram-high" role="group" aria-label="High CAGED chord fingering, fret markers and barre"></svg><div class="position-footer"><span id="high-note"></span><span class="position-nav"><button type="button" class="guide-position-play" id="guide-play-high" disabled>Play high</button><button id="high-prev" title="Previous high voicing">◀</button><span id="high-count">1/1</span><button id="high-next" title="Next high voicing">▶</button></span></div></div></div><div class="small" id="diagram-note"></div></section><section class="box theory"><div class="section-title">Chord &amp; scale relationship</div><div id="theory"></div><div class="status" id="status"></div></section></div></main></div><div class="footer">Learning reference · 75 chords / 77 scales · 16 published grip examples · Generated grips are estimates; test on guitar.</div></div></div><script>
+<section class="toolbar"><label>STUDY KEY<select id="key"></select></label><label>MODE<select id="mode"><option value="major">Major</option><option value="minor">Minor (Natural)</option></select></label><label>CHORD FILTER<select id="filter"><option value="diatonic">Diatonic</option><option value="non">Non-Diatonic</option><option value="all">All Chords</option></select></label><label>CHORD ROOT<select id="root"></select></label><label>QUALITY<select id="quality"></select></label><label>SLASH BASS<select id="bass"><option value="-1">Auto / Root</option></select></label><label>FINGERING<select id="fingering"><option value="full">FULL SHAPE</option><option value="compact">COMPACT SHAPE</option><option value="explore">EXPLORE VOICINGS</option></select></label><label>POSITION<select id="octave"><option value="0">LOW Form</option><option value="12">HIGH (+12)</option></select></label><label>REACH<select id="reach"><option value="0">±0</option><option value="1">±1</option><option value="2" selected>±2</option><option value="3">±3</option></select></label><label>BARRE<select id="barre"><option value="auto">Auto</option><option value="allow">Allow</option><option value="avoid">Avoid</option></select></label><label>DISPLAY<select id="display"><option value="degrees">Degrees</option><option value="names">Note Names</option></select></label></section><section class="builder-row" aria-label="Custom chord and voicing options"><label class="builder-check"><input id="custom-on" type="checkbox"> CUSTOM TENSIONS</label><div id="tension-builder" class="tension-builder"><span class="builder-caption">ADD</span><label><input type="checkbox" data-tension="1">♭9</label><label><input type="checkbox" data-tension="2">9</label><label><input type="checkbox" data-tension="3">♯9</label><label><input type="checkbox" data-tension="5">11</label><label><input type="checkbox" data-tension="6">♯11</label><label><input type="checkbox" data-tension="8">♭13</label><label><input type="checkbox" data-tension="9">13</label><button id="clear-tensions" type="button">CLEAR</button></div><label class="builder-select">VOICING RULE<select id="voicing-rule"><option value="practical">Practical (omit 5th)</option><option value="strict">All chord tones</option><option value="rootless">Rootless allowed</option></select></label><label class="builder-select">SOURCES<select id="voicing-source"><option value="both">Charts + Search</option><option value="charts">Chart examples only</option><option value="search">Search only</option></select></label></section><section class="scale-row" aria-label="Independent scale overlay settings"><span class="scale-heading">SCALE OVERLAY</span><label>SOURCE<select id="scale-source"><option value="key">Study Key</option><option value="chord">Chord Root</option><option value="manual">Manual</option></select></label><label>ROOT<select id="scale-root"></select></label><label>CATEGORY<select id="scale-category" title="Scale families"></select></label><label>TYPE<select id="scale-type" title="Choose a scale"></select></label><label class="check"><input id="scale-chords" type="checkbox" checked> Overlay chord tones</label><label class="check" title="Only scales containing all selected chord pitch classes"><input id="scale-compatible" type="checkbox"> Compatible only</label><label>FIND<input id="scale-search" type="search" autocomplete="off" placeholder="Search scales" aria-label="Search scale names"></label><span id="scale-count" class="scale-count" role="status"></span><span id="scale-readout" class="scale-readout" title="Selected scale notes"></span><div id="scale-fit" aria-live="polite"></div></section><div class="layout"><aside class="box sidebar"><div class="section-title">Shape practice</div><label class="focus-label">STUDY FOCUS<select id="focus" class="mini-select"><option value="all">All 5 Forms</option><option value="C">C Shape Only</option><option value="A">A Shape Only</option><option value="G">G Shape Only</option><option value="E">E Shape Only</option><option value="D">D Shape Only</option></select></label><div class="focus-hint" id="focus-hint">Explore all five CAGED forms.</div><button id="drill" class="drill-btn" title="Study all out-of-key chord types using one fixed CAGED shape">NON-DIATONIC DRILL</button><div class="thin"></div><div class="section-title">Chord library <span class="muted" id="list-summary"></span></div><div class="study-controls"><label>TYPE GROUP<select id="extension" class="mini-select"><option value="triad">Triads</option><option value="seventh">7th Chords</option><option value="both">All Basic</option><option value="tensions">Tensions (6/9/11/13)</option><option value="everything">Everything</option><option value="advanced">Advanced / Altered</option><option value="dominantalt">Altered Dominants</option><option value="major-ext">Extended Major</option><option value="minor-ext">Extended Minor</option><option value="six-add">6 / Add Chords</option><option value="diminished">Dim / Aug Chords</option><option value="basic">Major / Minor</option><option value="sus">Suspended</option><option value="q:Major">Major Only</option><option value="q:Minor">Minor Only</option><option value="q:7">7 Only</option><option value="q:maj7">maj7 Only</option><option value="q:m7">m7 Only</option><option value="q:dim">dim Only</option><option value="q:m7♭5">m7♭5 Only</option><option value="q:sus2">sus2 Only</option><option value="q:sus4">sus4 Only</option></select></label><label>ORDER<select id="order" class="mini-select"><option value="root">By Root</option><option value="quality">By Quality</option></select></label></div><div id="chord-list" class="chords"></div><div id="study-progress" class="study-progress"></div><div class="practice-nav"><button id="prev-chord" title="Previous chord">← PREV</button><button id="next-chord" title="Next chord">NEXT →</button></div><div class="thin"></div><div class="section-title">How to use</div><div class="hint">1. Lock a CAGED shape.<br>2. Select NON-DIATONIC DRILL.<br>3. Use NEXT to learn all types.<br>4. Purple rings = notes outside key.</div><div class="thin"></div><div class="hint"><b>0–24 VIEW</b> shows CAGED shapes at both octave positions. Use LOW / HIGH to select the active chord. Inlays: 3, 5, 7, 9, 12, 15, 17, 19, 21, 24.</div></aside><main class="main"><section class="box board-card"><div class="panel-heading"><div><div class="section-title">CAGED form positions</div><div id="shape-buttons" class="forms"></div>
+<details class="guide-path">
+  <summary id="guide-form-path-title">Connect forms along the neck</summary>
+  <p id="guide-form-path-help">The form names describe shapes. Each position below plays the same selected chord. Follow the root anchors of the reference forms up the neck.</p>
+  <div id="guide-form-path"></div>
+</details></div><div class="shape-right"><div class="small" id="shape-caption"></div><div class="octave-nav" aria-label="Octave of selected CAGED shape"><button id="low-form" title="Select low CAGED position">LOW</button><button id="high-form" title="Select the same shape one octave higher">HIGH</button></div><div class="variation-nav"><button id="prev-voicing" title="Previous voicing">◀</button><span id="variation-count">1 / 1</span><button id="next-voicing" title="Next voicing">▶</button></div></div></div><div class="thin" style="margin:10px 0"></div><div class="panel-heading"><div class="wide-title" id="board-title">Fretboard</div><div class="twoline"><div class="radio-tabs" id="layers"><button data-layer="chord">CHORD</button><button data-layer="tones">TONES</button><button data-layer="scale">SCALE</button></div><select id="viewport" class="mini-select"><option value="auto">Auto Follow</option><option value="0">0–12</option><option value="5">5–17</option><option value="12">12–24</option><option value="full">0–24</option></select></div></div><div class="twoline" style="margin-bottom:9px"><label class="check"><input id="allshapes" type="checkbox" checked>Show all CAGED positions</label><label class="check"><input id="region" type="checkbox" checked>Limit overlay to current position</label><span class="small">R = Root · ♭3 / 3 / 5 / ♭7 = chord degrees</span></div><div class="board-wrap" id="board-wrap"><svg id="board" role="group" aria-label="Guitar fretboard displaying CAGED notes"></svg></div><div class="legend"><span><i class="swatch r"></i><span id="legend-root-text">Chord root</span></span><span><i class="swatch c"></i>Other chord tones</span><span><i class="swatch s"></i>Other scale tones</span><span><i class="swatch p"></i>Played notes</span><span style="color:#e9b969">Solid gold = active · Dashed gold = other octave</span><span><i class="swatch inlay"></i>Fret inlay</span><span><i class="swatch t"></i>Added tension</span><span><i class="swatch o"></i>Outside key</span></div></section><div class="under"><section class="box diagram"><div class="panel-heading"><div><div class="section-title">Chord diagram / Barre</div><div id="diagram-title" class="wide-title"></div></div><span id="form-status" class="small"></span></div><div class="diagram-dual" id="diagram-dual"><div class="position-pane" id="pane-low"><div class="position-header"><strong>LOW FORM</strong><span id="low-info">0–12</span></div><svg id="diagram-low" role="group" aria-label="Low CAGED chord fingering, fret markers and barre"></svg><div class="position-footer"><span id="low-note"></span><span class="position-nav"><button type="button" class="guide-position-play" id="guide-play-low" disabled>Play low</button><button id="low-prev" title="Previous low voicing">◀</button><span id="low-count">1/1</span><button id="low-next" title="Next low voicing">▶</button></span></div></div><div class="position-pane" id="pane-high"><div class="position-header"><strong>HIGH FORM (+12)</strong><span id="high-info">12–24</span></div><svg id="diagram-high" role="group" aria-label="High CAGED chord fingering, fret markers and barre"></svg><div class="position-footer"><span id="high-note"></span><span class="position-nav"><button type="button" class="guide-position-play" id="guide-play-high" disabled>Play high</button><button id="high-prev" title="Previous high voicing">◀</button><span id="high-count">1/1</span><button id="high-next" title="Next high voicing">▶</button></span></div></div></div><div class="small" id="diagram-note"></div></section><section class="box theory"><div class="section-title">Chord &amp; scale relationship</div><div id="theory"></div><div class="status" id="status"></div></section></div></main></div><div class="footer">Learning reference · 75 chords / 77 scales · 16 published grip examples · Generated grips are estimates; test on guitar.</div></div></div><script>
 (()=>{'use strict';
 const ZOOM_LEVELS=[0.75,1,1.25,1.5,1.75,2];
 let uiZoom=1;var openPick=null;var pickers=[];
@@ -137,7 +150,12 @@ function bassPitchClass(frets){
   const pitches = voicingMidi(frets);
   return pitches.length ? Math.min(...pitches)%12 : -1;
 }
-const DEGREE=['I','ii','iii','IV','V','vi','vii°'];
+const ROMAN=['I','II','III','IV','V','VI','VII'];
+const ROMAN_SUFFIX={Major:'',Minor:'',dim:'°',maj7:'maj7','7':'7',m7:'7','m7♭5':'ø7'};
+function degreeTag(index,quality){
+  const numeral=ROMAN[index];
+  return (['Minor','dim','m7','m7♭5'].includes(quality)?numeral.toLowerCase():numeral)+ROMAN_SUFFIX[quality];
+}
 const MD=[0,2,4,5,7,9,11],MN=[0,2,3,5,7,8,10];
 const MAJQ=['Major','Minor','Minor','Major','Major','Minor','dim'];
 const MINQ=['Minor','dim','Major','Minor','Minor','Major','Major'];
@@ -158,12 +176,14 @@ function keyScale(){return(st.mode==='major'?MD:MN).map(n=>mod(st.key+n,12));}
 function outsideNotes(root,quality){const allowed=keyScale();return INTERVALS[quality].map(n=>mod(root+n,12)).filter(pc=>!allowed.includes(pc));}
 function isOutside(root,quality){return outsideNotes(root,quality).length>0;}
 function selectedOutside(){const ks=new Set(keyScale()),pcs=effectiveIntervals().map(n=>mod(st.root+n,12));if(st.bass>=0)pcs.push(st.bass);return[...new Set(pcs.filter(n=>!ks.has(n)))];}
-function selectedOutsideLabel(){return selectedOutside().map(n=>NAMES[n]+(n===st.bass?' (bass)':'')).join(', ');}
+function selectedOutsideLabel(){return selectedOutside().map(n=>(n===st.bass?bassNoteName(n):chordNoteName(n))+(n===st.bass?' (bass)':'')).join(', ');}
 
 const mod=(n,m)=>((n%m)+m)%m,$=id=>document.getElementById(id);
 const SCALE_CATEGORIES=["All scales","Essentials","Major modes","Harmonic minor","Melodic minor","Harmonic major","Double harmonic","Pentatonic","Blues / hexatonic","Symmetric","Bebop / jazz","Jazz / Fusion","World / exotic"];
+const SCALE_FAMILIES=SCALE_CATEGORIES.filter(name=>name!=='All scales'&&name!=='Jazz / Fusion');
+const SEVEN_DEGREE_FAMILIES=new Set(['Essentials','Major modes','Harmonic minor','Melodic minor','Harmonic major','Double harmonic']);
 const SCALE_CATALOG=[["major","Major Scale (Ionian)",0,"024579B",""],["natural-minor","Natural Minor (Aeolian)",0,"023578A",""],["major-penta","Major Pentatonic",0,"02479",""],["minor-penta","Minor Pentatonic",0,"0357A",""],["blues","Minor Blues",0,"03567A",""],["s0","Major Blues",0,"023479",""],["dorian","Dorian",1,"023579A",""],["phrygian","Phrygian",1,"013578A",""],["lydian","Lydian",1,"024679B",""],["mixolydian","Mixolydian",1,"024579A",""],["locrian","Locrian",1,"013568A",""],["harmonic-minor","Harmonic Minor",2,"023578B",""],["s1","Locrian ♮6",2,"013569A",""],["s2","Ionian ♯5",2,"024589B",""],["s3","Dorian ♯4",2,"023679A",""],["s4","Phrygian Dominant",2,"014578A",""],["s5","Lydian ♯2",2,"034679B",""],["s6","Ultra Locrian",2,"0134689",""],["melodic-minor","Melodic Minor (Ascending)",3,"023579B",""],["s7","Dorian ♭2",3,"013579A",""],["s8","Lydian Augmented",3,"024689B",""],["s9","Lydian Dominant",3,"024679A",""],["sa","Mixolydian ♭6",3,"024578A",""],["sb","Locrian ♮2",3,"023568A",""],["sc","Altered (Super Locrian)",3,"013468A",""],["sd","Harmonic Major",4,"024578B",""],["se","Harmonic Major mode 2",4,"023569A",""],["sf","Harmonic Major mode 3",4,"013478A",""],["s10","Harmonic Major mode 4",4,"023679B",""],["s11","Harmonic Major mode 5",4,"014579A",""],["s12","Harmonic Major mode 6",4,"034689B",""],["s13","Harmonic Major mode 7",4,"0135689",""],["s14","Double Harmonic Major",5,"014578B",""],["s15","Double Harmonic mode 2",5,"03467AB",""],["s16","Double Harmonic mode 3",5,"0134789",""],["s17","Double Harmonic mode 4",5,"023678B","Hungarian Minor"],["s18","Double Harmonic mode 5",5,"014569A",""],["s19","Double Harmonic mode 6",5,"034589B",""],["s1a","Double Harmonic mode 7",5,"0125689",""],["s1b","Hirajoshi (guitar variant)",6,"02378",""],["s1c","In Sen (guitar variant)",6,"0157A",""],["s1d","Iwato (guitar variant)",6,"0156A",""],["s1e","Yo",6,"02579",""],["s1f","Kumoi (guitar variant)",6,"02379",""],["s20","Ritsu / Egyptian",6,"0257A","Egyptian Pentatonic"],["s21","Minor 6 Pentatonic",6,"03579",""],["s22","Dominant Pentatonic",6,"0247A",""],["s23","Lydian Pentatonic",6,"0467B",""],["s24","Altered Pentatonic",6,"0146A",""],["s25","Major ♭6 Pentatonic",6,"02478",""],["s26","Minor ♭5 Pentatonic",6,"0356A",""],["s27","Dorian Blues",7,"023567A",""],["s28","Minor Blues (♭5 + 6)",7,"035679A",""],["s29","Prometheus",7,"02469A",""],["s2a","Petrushka",7,"01467A","Tritone"],["s2b","Augmented Hexatonic",7,"03478B","Augmented (symmetric)"],["s2c","Major Hexatonic",7,"024579",""],["s2d","Minor Hexatonic",7,"02357A",""],["s2e","Whole Tone",8,"02468A",""],["s2f","Combination of Diminished (Half–Whole)",8,"0134679A",""],["s30","Whole–Half Diminished",8,"0235689B",""],["s31","Whole Tone + Leading Tone",8,"02468AB","Leading Whole Tone"],["s32","Major Bebop",9,"0245789B",""],["s33","Dominant Bebop",9,"024579AB",""],["s34","Dorian Bebop",9,"0234579A",""],["s35","Natural Minor Bebop",9,"0235789A",""],["s36","Harmonic Minor Bebop",9,"023578AB",""],["s37","Neapolitan Major",10,"013579B",""],["s38","Neapolitan Minor",10,"013578B",""],["s39","Hungarian Major",10,"034679A",""],["s3a","Persian",10,"014568B",""],["s3b","Enigmatic",10,"01468AB",""],["s3c","Major Locrian",10,"024568A",""],["s3d","Lydian Minor",10,"024678A",""],["s3e","Spanish Eight Tone",10,"0134568A",""],["bebop-melodic-minor","Melodic Minor Bebop",9,"0235789B","Minor Sixth Diminished; Barry Harris Minor Sixth Diminished; Jazz Minor Bebop"],
-["bebop-locrian","Locrian Bebop",9,"0135678A","Bebop Locrian; Half-Diminished Bebop"]].map(([id,label,cat,raw,aliases])=>({id,label,cat:SCALE_CATEGORIES[cat+2],iv:[...raw].map(c=>parseInt(c,12)),aliases}));
+["bebop-locrian","Locrian Bebop",9,"0135678A","Bebop Locrian; Half-Diminished Bebop"]].map(([id,label,cat,raw,aliases])=>({id,label,cat:SCALE_FAMILIES[cat],iv:[...raw].map(c=>parseInt(c,12)),aliases}));
 const SCALE_TYPES=Object.fromEntries(SCALE_CATALOG.map(s=>[s.id,s]));
 const SCALE_ALIASES={
 's2f':'Half Whole Diminished; Combination of Diminish; Kondimi; Dominant Diminished; H-W Diminished',
@@ -240,23 +260,76 @@ const JAZZ_USES={
 };
 
 function scaleRoot(){return st.scaleSource==='chord'?st.root:st.scaleSource==='key'?st.key:st.scaleRoot;}
+function chordPitchClasses(){
+  const pitches=effectiveIntervals().map(n=>mod(st.root+n,12));
+  return st.bass<0 || pitches.includes(st.bass) ? pitches : [...pitches,st.bass];
+}
+function missingScaleTones(scale){
+  const pitches=scale.iv.map(n=>mod(scaleRoot()+n,12));
+  return chordPitchClasses().filter(pitch=>!pitches.includes(pitch));
+}
+function compatibleScale(scale){return missingScaleTones(scale).length===0;}
 function scaleType(){
-if(st.scaleType!=='auto')return st.scaleType;
-if(st.scaleSource==='chord'){
-const iv=effectiveIntervals();
-if(iv.includes(3)&&!iv.includes(4))return iv.includes(6)?'locrian':'natural-minor';
-if(iv.includes(4)&&iv.includes(10)&&!iv.includes(11))return 'mixolydian';
+  if(st.scaleType!=='auto')return st.scaleType;
+  const study=st.mode==='minor'?'natural-minor':'major';
+  if(st.scaleSource!=='chord')return study;
+  const tones=effectiveIntervals();
+  const has=interval=>tones.includes(interval);
+  const preferred=[];
+  if(has(3)&&has(6)&&has(9)&&!has(7))preferred.push('s30');
+  if(has(4)&&has(11)&&has(8))preferred.push('s8');
+  if(has(4)&&has(10)&&!has(11)){
+    if(has(1)||has(3)||has(8))preferred.push('s2f','sc','s4');
+    if(has(6))preferred.push('s9');
+    preferred.push('mixolydian');
+  }
+  if(has(3)&&!has(4)){
+    if(has(6)&&!has(7))preferred.push('locrian','sb');
+    if(has(11))preferred.push('melodic-minor','harmonic-minor');
+    preferred.push('natural-minor','dorian');
+  }
+  const references=[...preferred,study,'major','lydian','dorian','phrygian','mixolydian',
+    'natural-minor','locrian','harmonic-minor','melodic-minor','s9','s2e','s2f','s30','sc'];
+  return references.find(id=>compatibleScale(SCALE_TYPES[id]))
+    ?? SCALE_CATALOG.find(compatibleScale)?.id
+    ?? study;
 }
-return st.mode==='minor'?'natural-minor':'major';
+function overlayScale(){
+  const type=scaleType(),root=scaleRoot(),scale=SCALE_TYPES[type];
+  return {type,root,notes:scale.iv.map(n=>mod(root+n,12)),missing:missingScaleTones(scale)};
 }
-function overlayScale(){let type=scaleType(),root=scaleRoot();return{type,root,notes:SCALE_TYPES[type].iv.map(n=>mod(root+n,12))};}
 const SCALE_DEGREE_NAMES=['R','♭2','2','♭3','3','4','♯4','5','♭6','6','♭7','7'];
-function scaleMarkerText(pc){return st.display==='names'?NAMES[pc]:SCALE_DEGREE_NAMES[mod(pc-scaleRoot(),12)];}
-function compatibleScale(s){
-const root=scaleRoot(),pcs=new Set(s.iv.map(n=>mod(root+n,12)));
-const needed=effectiveIntervals().map(n=>mod(st.root+n,12));
-if(st.bass>=0)needed.push(st.bass);
-return needed.every(n=>pcs.has(n));
+function scaleDegree(interval,scale){
+  const index=scale.iv.indexOf(interval);
+  if(index<0)return '';
+  if(scale.iv.length===7 && SEVEN_DEGREE_FAMILIES.has(scale.cat)){
+    const alteration=interval-MD[index];
+    return (alteration<0?'♭'.repeat(-alteration):'♯'.repeat(alteration))+(index===0?'R':index+1);
+  }
+  if((scale.id==='s2e'||scale.id==='s32')&&interval===8)return '♯5';
+  if((scale.id==='blues'||scale.id==='s27'||scale.id==='s28')&&interval===6)return '♭5';
+  return SCALE_DEGREE_NAMES[interval];
+}
+const NATURAL_PITCHES={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const NOTE_LETTERS=Object.keys(NATURAL_PITCHES);
+function spellPitchClass(tonic,pitch,degree){
+  if(degree==='R')return NAMES[tonic];
+  const number=Number(String(degree).match(/\d+/)?.[0]);
+  if(!number)return NAMES[pitch];
+  const target=NOTE_LETTERS[mod(NOTE_LETTERS.indexOf(NAMES[tonic][0])+number-1,7)];
+  const alteration=mod(pitch-NATURAL_PITCHES[target]+6,12)-6;
+  return target+(alteration<0?'♭'.repeat(-alteration):'♯'.repeat(alteration));
+}
+function scaleNoteName(pc,overlay){
+  const degree=scaleDegree(mod(pc-overlay.root,12),SCALE_TYPES[overlay.type]);
+  return spellPitchClass(overlay.root,pc,degree);
+}
+function chordNoteName(pc){return spellPitchClass(st.root,pc,degreeLabel(pc));}
+function bassNoteName(pc){
+  return effectiveIntervals().includes(mod(pc-st.root,12))?chordNoteName(pc):NAMES[pc];
+}
+function scaleMarkerText(pc,overlay){
+  return st.display==='names'?scaleNoteName(pc,overlay):scaleDegree(mod(pc-overlay.root,12),SCALE_TYPES[overlay.type]);
 }
 function availableScales(){
 const search=st.scaleSearch.trim();
@@ -295,7 +368,11 @@ type.value=st.scaleType;
 $('scale-count').textContent=`${choices.length} / ${SCALE_CATALOG.length} scales`+(st.scaleCompatible?' · pitch-class match':'');
 $('scale-count').title='A compatible scale contains all pitch classes of the selected chord. Musical suitability also depends on context.';
 const ov=overlayScale(),s=SCALE_TYPES[ov.type];
-$('scale-readout').textContent=`${NAMES[ov.root]} ${s.label} · ${ov.notes.map(pc=>NAMES[pc]).join(' ')}`;
+const fit=ov.missing.length?text('Missing chord tones: ','スケールに含まれない音: ')+ov.missing.map(pc=>NAMES[pc]).join(', '):
+  text('All selected chord tones are included','選択中のコードの構成音をすべて含む');
+$('scale-fit').textContent=fit;
+$('scale-fit').classList.toggle('outside-note',ov.missing.length>0);
+$('scale-readout').textContent=`${NAMES[ov.root]} ${s.label} · ${ov.notes.map(pc=>scaleNoteName(pc,ov)).join(' ')}`;
 $('scale-readout').title=$('scale-readout').textContent+' · Semitone formula: '+s.iv.join('-')+(s.aliases?' · Aliases: '+s.aliases:'')+(JAZZ_USES[s.id]?' · Typical use: '+JAZZ_USES[s.id]:'')+(SCALE_NAMING_NOTE[s.id]?' · '+SCALE_NAMING_NOTE[s.id]:' · Scale naming may vary by tradition.');
 const active=st.layer==='scale';document.querySelector('.scale-row').style.borderColor=active?'#6da7cd':'#416079';
 $('legend-root-text').textContent=(active&&!st.scaleChords)?'Scale root':'Chord root';
@@ -312,8 +389,8 @@ fillOptions($('scale-category'),SCALE_CATEGORIES.map(x=>[x,x]));fillOptions($('s
 function diatonic(){
 const allGroup=['everything','tensions','advanced','dominantalt','major-ext','minor-ext','six-add','diminished','sus'].includes(st.extension)||st.extension.startsWith('q:');
 if(allGroup)return NAMES.flatMap((_,root)=>TYPES.filter(q=>typeMatches(q,st.extension)).map(quality=>({root,quality,degree:'in-key'}))).filter(d=>!isOutside(d.root,d.quality));
-const minor=st.mode==='minor',steps=minor?MN:MD,qualities=minor?MINQ:MAJQ,sevenths=minor?MIN7Q:MAJ7Q,degrees=minor?['i','ii°','III','iv','v','VI','VII']:DEGREE;
-return steps.flatMap((n,i)=>{const root=mod(st.key+n,12),x=[];if(typeMatches(qualities[i],st.extension))x.push({root,quality:qualities[i],degree:degrees[i]});if(typeMatches(sevenths[i],st.extension))x.push({root,quality:sevenths[i],degree:degrees[i]+'7'});return x;});
+const minor=st.mode==='minor',steps=minor?MN:MD,qualities=minor?MINQ:MAJQ,sevenths=minor?MIN7Q:MAJ7Q;
+return steps.flatMap((n,i)=>{const root=mod(st.key+n,12),x=[];if(typeMatches(qualities[i],st.extension))x.push({root,quality:qualities[i],degree:degreeTag(i,qualities[i])});if(typeMatches(sevenths[i],st.extension))x.push({root,quality:sevenths[i],degree:degreeTag(i,sevenths[i])});return x;});
 }
 function chordCandidates(){let arr=st.filter==='diatonic'?diatonic():NAMES.flatMap((_,root)=>TYPES.filter(q=>typeMatches(q,st.extension)).map(quality=>({root,quality,degree:''}))).filter(d=>st.filter!=='non'||isOutside(d.root,d.quality));
 const qrank=q=>TYPES.indexOf(q);if(st.order==='root')arr.sort((a,b)=>a.root-b.root||qrank(a.quality)-qrank(b.quality));else arr.sort((a,b)=>qrank(a.quality)-qrank(b.quality)||a.root-b.root);return arr;}
@@ -345,7 +422,7 @@ out.push({fret,first,last,covered,required:false,optional:true,width:last-first+
 }
 function barreInfo(shape,frets,base){let opts=barreOptions(frets);opts.sort((a,b)=>b.covered-a.covered||b.width-a.width||a.fret-b.fret);return opts[0]||null;}
 function fingerPlan(frets,barreChoice){const pressed=frets.filter(f=>f!=null&&f>0),total=pressed.length;
-if(!total)return null;
+if(!total)return {fingers:0,bar:null,stretch:0};
 const lo=Math.min(...pressed),hi=Math.max(...pressed),span=hi-lo;
 if(span>(lo<=4?4:lo<=8?4:5))return null;
 if(total<=4)return{fingers:total,bar:null,stretch:span};
@@ -366,7 +443,19 @@ const CHART_LIBRARY=[["9",0,"A","x3233x",0],["9",0,"A","x32330",0],["9",2,"A","x
 const INTERVAL_NAMES={1:'♭9',2:'9',3:'♯9',5:'11',6:'♯11',8:'♭13',9:'13'};
 function effectiveIntervals(){let tones=INTERVALS[st.quality].slice();if(st.custom)for(const t of st.tensions)if(!tones.includes(t))tones.push(t);return tones;}
 function requiredIntervals(){let all=effectiveIntervals();let base=st.rule==='strict'?all:(EXTENDED[st.quality]?.must||INTERVALS[st.quality]).slice();if(st.custom)base.push(...st.tensions);base=[...new Set(base)];if(st.rule==='rootless')base=base.filter(t=>t!==0);return base;}
-function compatibleFrets(frets,allowed,required){const rel=new Set(frets.map((f,i)=>f==null?null:mod(TUNING[i]+f-st.root,12)).filter(t=>t!=null));if([...rel].some(x=>!allowed.includes(x))||required.some(x=>!rel.has(x)))return null;if(st.bass>=0 && bassPitchClass(frets)!==st.bass)return null;let played=frets.filter(f=>f!=null);if(played.length<(st.quality==='5'?2:3))return null;let pressed=played.filter(x=>x>0);let span=pressed.length?Math.max(...pressed)-Math.min(...pressed):0;if(span>5)return null;const layout=fingerPlan(frets,st.barre);if(!layout)return null;return{rel,span,layout};}
+function compatibleFrets(frets,allowed,required){
+  const pitches=voicingMidi(frets);
+  if(pitches.length<(st.quality==='5'?2:3))return null;
+  const lowest=Math.min(...pitches);
+  if(st.bass>=0 && lowest%12!==st.bass)return null;
+  const relative=pitches.map(pitch=>mod(pitch-st.root,12));
+  const bassIndex=pitches.indexOf(lowest);
+  if(relative.some((degree,index)=>!allowed.includes(degree) && (st.bass<0 || index!==bassIndex))
+     || required.some(degree=>!relative.includes(degree)))return null;
+  const layout=fingerPlan(frets,st.barre);
+  if(!layout)return null;
+  return {rel:new Set(relative),span:layout.stretch,layout};
+}
 function chartCandidates(shape,allowed,need){let targetBase=mod(st.root-ROOTS[shape],12)+st.octave,list=[];if(st.source==='search')return list;
 for(const ex of CHART_LIBRARY){if(ex.quality!==st.quality||ex.shape!==shape)continue;
 const sourceBase=mod(ex.root-ROOTS[shape],12),delta=targetBase-sourceBase;
@@ -387,7 +476,7 @@ const curated=chartCandidates(shape,allowed,need),seen=new Set(curated.map(x=>x.
 if(st.source!=='charts'){
 let opts=[];for(let i=0;i<6;i++){
 const original=parent.frets[i],sel=[];let lo=original==null?Math.max(0,parent.f0-reach):Math.max(0,original-reach),hi=original==null?Math.min(24,parent.f1+reach):Math.min(24,original+reach);
-for(let f=lo;f<=hi;f++){let n=mod(TUNING[i]+f-st.root,12);if(allowed.includes(n))sel.push(f);}opts.push([null,...sel]);}
+for(let f=lo;f<=hi;f++){let n=mod(TUNING[i]+f-st.root,12);if(allowed.includes(n)||mod(TUNING[i]+f,12)===st.bass)sel.push(f);}opts.push([null,...sel]);}
 const out=[],search=index=>{
 if(index===6){let frets=out.slice(),k=frets.join(',');if(seen.has(k))return;
 const ok=compatibleFrets(frets,allowed,need);if(!ok)return;
@@ -419,7 +508,7 @@ const r=referenceAt(st.shape,octave);
 return{...d,octave,available:r.f0>=0&&r.f1<=24};
 }finally{st.octave=prevO;st.variant=prevV;}
 }
-function chordName(){return NAMES[st.root]+displayQuality(st.quality)+(st.custom&&st.tensions.length?' ('+st.tensions.map(i=>INTERVAL_NAMES[i]).join(',')+')':'')+(st.bass>=0?'/'+NAMES[st.bass]:'');}
+function chordName(){return NAMES[st.root]+displayQuality(st.quality)+(st.custom&&st.tensions.length?' ('+st.tensions.map(i=>INTERVAL_NAMES[i]).join(',')+')':'')+(st.bass>=0?'/'+bassNoteName(st.bass):'');}
 function degreeLabel(pc){
 const d=mod(pc-st.root,12),q=st.quality;if(st.custom&&st.tensions.includes(d))return INTERVAL_NAMES[d];
 if(d===1&&q.includes('♭9'))return '♭9';
@@ -436,11 +525,47 @@ if(d===9){return['6','m6','6/9','m6/9'].includes(q)?'6':'13';}
 }
 return LABELS[d];
 }
+function orderedForms(){
+  const low=Object.keys(ROOTS).map(shape=>({...referenceAt(shape,0),octave:0})).sort((a,b)=>a.base-b.base);
+  const repeat={...referenceAt(low[0].shape,12),octave:12};
+  return repeat.f1<=24?[...low,repeat]:low;
+}
+function selectForm(shape,octave){
+  st.shape=shape;
+  st.octave=octave;
+  if(st.focus!=='all')st.focus=shape;
+  keepOctave();
+  if(st.viewport!=='full')st.viewport='auto';
+  render();
+}
+function renderFormPath(){
+  const path=$('guide-form-path');
+  path.replaceChildren();
+  for(const position of orderedForms()){
+    const anchor=position.frets.findIndex((fret,string)=>fret!==null && mod(TUNING[string]+fret,12)===st.root);
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.form=position.shape;
+    button.dataset.octave=position.octave;
+    button.setAttribute('aria-pressed',String(position.shape===st.shape&&position.octave===st.octave));
+    const name=document.createElement('strong');
+    name.textContent=position.shape+(position.octave===12?' (+12)':'');
+    const hint=document.createElement('small');
+    hint.textContent=anchor<0 ? '' : text('Root: string ','主音: 第')+(6-anchor)+text(', fret ','弦・')+position.frets[anchor]+text('','フレット');
+    button.append(name,hint);
+    button.onclick=()=>{
+      selectForm(position.shape,position.octave);
+      path.querySelector('[aria-pressed="true"]')?.focus();
+    };
+    path.append(button);
+  }
+}
 function shapeButtons(){const cont=$('shape-buttons');cont.innerHTML='';for(const sh of['C','A','G','E','D']){
 let low=referenceAt(sh,0),high=referenceAt(sh,12),b=document.createElement('button');b.className='shape-btn'+(sh===st.shape?' active':'');
-b.innerHTML='<b>'+sh+'</b><small>'+low.base+(high.f1<=24?' / '+high.base:'')+'</small>';
-b.title=sh+' form at fret '+low.base+(high.f1<=24?' and '+high.base:' (high position above fret 24)');
-b.onclick=()=>{st.shape=sh;if(st.focus!=='all'){st.focus=sh;el.focus.value=sh;}keepOctave();st.viewport=st.viewport==='full'?'full':'auto';el.viewport.value=st.viewport;render()};cont.appendChild(b);}
+b.innerHTML='<b>'+sh+'</b><small>'+low.f0+'–'+low.f1+'</small>';
+b.title=sh+' form: '+low.f0+'–'+low.f1+(high.f1<=24?' / '+high.f0+'–'+high.f1:'');
+b.onclick=()=>selectForm(sh,st.octave);cont.appendChild(b);}
+renderFormPath();
 const showBoth=st.viewport==='full';
 $('shape-caption').textContent=(st.focus==='all'?'Selected: ':'PRACTICE LOCK: ')+st.shape+' / '+(st.octave===12?'HIGH':'LOW')+(showBoth?' · both on board':'');
 $('low-form').classList.toggle('active',st.octave===0);
@@ -449,8 +574,7 @@ $('high-form').disabled=!canUseHigh();
 }
 function viewport(){if(st.viewport==='full')return[0,24];if(st.viewport!=='auto'){let x=Number(st.viewport);return[x,x+12]}let d=shapeData(st.shape);let start=Math.max(0,Math.min(12,Math.floor((Math.max(0,d.f0-1))/3)*3));return[start,start+12];}
 function inCagedWindow(f,shape){return formPositions(shape).some(d=>f>=Math.max(0,d.f0-1)&&f<=Math.min(24,d.f1+1));}
-function layerContains(pc){return st.layer==='scale'&&overlayScale().notes.includes(pc);}
-function markerText(pc){return st.display==='names'?NAMES[pc]:degreeLabel(pc);}
+function markerText(pc){return st.display==='names'?chordNoteName(pc):degreeLabel(pc);}
 function drawBoard(){
 let b=$('board'),[start,end]=viewport(),count=end-start+1;
 const step=st.viewport==='full'?48:72,x0=82,y0=55,stringStep=30;
@@ -496,10 +620,11 @@ add(b,'text',{x,y:36,'text-anchor':'middle','font-size':12,fill:[3,5,7,9,12,15,1
 for(let i=0;i<6;i++){
 let y=y0+(5-i)*stringStep;
 add(b,'line',{x1:x0-step/2,y1:y,x2:x0+(count-1)*step+step/2,y2:y,stroke:'#a2b1b9','stroke-width':Math.max(1,2.5-i*.24),opacity:.6});
-add(b,'text',{x:16,y:y+4,'font-size':12,fill:'#c9d8e3'},['E6','A5','D4','G3','B2','e1'][i]);
+add(b,'text',{x:16,y:y+4,'font-size':12,fill:'#c9d8e3'},['6 E','5 A','4 D','3 G','2 B','1 E'][i]);
 }
 const active=voicingAt(st.octave),other=voicingAt(st.octave===0?12:0);
 const hasTwin=full&&other.available&&other.valid;
+const overlay=st.layer==='scale'?overlayScale():null;
 const repeat=hasTwin?other.frets:Array(6).fill(null);
 for(let i=0;i<6;i++)for(let f=start;f<=end;f++){
 let pc=mod(TUNING[i]+f,12),rel=mod(pc-st.root,12),ct=effectiveIntervals().includes(rel),root=rel===0;
@@ -507,15 +632,19 @@ const selected=active.available&&active.valid&&active.frets[i]===f;
 const repeated=hasTwin&&repeat[i]===f;
 let permitted=!$('region').checked||inCagedWindow(f,st.shape)||selected||repeated;
 const pureScale=st.layer==='scale'&&!st.scaleChords;
-let show=st.layer==='chord'?(selected||repeated):(st.layer==='tones'?ct:(pureScale?layerContains(pc):ct||layerContains(pc)));
+const scaleTone=overlay?.notes.includes(pc);
+const slashBass=st.bass===pc && (selected||repeated) && !ct;
+let show=st.layer==='chord'?(selected||repeated):(st.layer==='tones'?ct:(pureScale?scaleTone:ct||scaleTone||slashBass));
 if(!permitted||!show)continue;
 let x=x0+(f-start)*step,y=y0+(5-i)*stringStep;
-let displayChordTone=ct&&!pureScale;
+let displayChordTone=(ct||slashBass)&&!pureScale;
+const spelling=slashBass&&!pureScale?bassNoteName(pc):scaleTone&&!displayChordTone?scaleNoteName(pc,overlay):chordNoteName(pc);
 let fill=pureScale?(pc===scaleRoot()?'#e57053':'#83919d'):root?'#e57053':ct?'#478fbd':'#83919d',radius=selected?12.5:repeated?11:10;
 if(displayChordTone&&!keyScale().includes(pc))add(b,'circle',{cx:x,cy:y,r:radius+5.1,fill:'none',stroke:'#d4a1ed','stroke-width':2.2,'stroke-dasharray':'3 2'});
-if(!pureScale&&(selected||repeated)&&(TENSION_TYPES.includes(st.quality)||st.custom)&&!INTERVALS[baseQuality(st.quality)].includes(rel))add(b,'circle',{cx:x,cy:y,r:radius+7,fill:'none',stroke:'#e7c15b','stroke-width':2.2});
-markTone(add(b,'circle',{cx:x,cy:y,r:radius,fill,opacity:selected?1:repeated?.83:displayChordTone?.89:.66,stroke:selected&&!pureScale?'#f6c46a':repeated&&!pureScale?'#e0b880':'#d9e5ec','stroke-width':selected&&!pureScale?3.2:repeated&&!pureScale?2.2:.7,'stroke-dasharray':repeated&&!pureScale?'3 2':''}),i,f);
-add(b,'text',{x,y:y+3.5,'font-size':(st.display==='names'?10.6:11),'font-weight':displayChordTone?'bold':'normal',fill:'#fff','text-anchor':'middle','pointer-events':'none'},pureScale?scaleMarkerText(pc):markerText(pc));
+if(ct&&!pureScale&&(selected||repeated)&&(TENSION_TYPES.includes(st.quality)||st.custom)&&!INTERVALS[baseQuality(st.quality)].includes(rel))add(b,'circle',{cx:x,cy:y,r:radius+7,fill:'none',stroke:'#e7c15b','stroke-width':2.2});
+markTone(add(b,'circle',{cx:x,cy:y,r:radius,fill,opacity:selected?1:repeated?.83:displayChordTone?.89:.66,stroke:selected&&!pureScale?'#f6c46a':repeated&&!pureScale?'#e0b880':'#d9e5ec','stroke-width':selected&&!pureScale?3.2:repeated&&!pureScale?2.2:.7,'stroke-dasharray':repeated&&!pureScale?'3 2':''}),i,f,spelling);
+add(b,'text',{x,y:y+3.5,'font-size':(st.display==='names'?10.6:11),'font-weight':displayChordTone?'bold':'normal',fill:'#fff','text-anchor':'middle','pointer-events':'none'},slashBass&&!pureScale ? (st.display==='names'?bassNoteName(pc):'Bass') :
+  scaleTone&&!displayChordTone ? scaleMarkerText(pc,overlay) : markerText(pc));
 }
 $('board-title').textContent=`${chordName()} — ${st.shape} Form · ${start}–${end} Fret${full?' · LOW + HIGH':''}`;
 }
@@ -525,7 +654,8 @@ const intervals=new Set(data.frets.map((f,i)=>f==null?null:mod(TUNING[i]+f-st.ro
 const missing=effectiveIntervals().filter(n=>!intervals.has(n));
 const held=data.frets.filter(x=>x!=null).length;
 const played=data.frets.map(x=>x==null?'x':x).join('-');
-return held+' strings · '+(missing.length?'Omitted: '+missing.map(n=>degreeLabel(mod(st.root+n,12))).join(', '):'All tones')+' · '+played;
+return held+' strings · '+(missing.length?'Omitted: '+missing.map(n=>degreeLabel(mod(st.root+n,12))).join(', '):'All tones')+
+  ' · '+text('Lowest note: ','最低音: ')+bassNoteName(bassPitchClass(data.frets))+' · '+played;
 }
 function drawPositionDiagram(octave){
 const high=octave===12,svg=$(high?'diagram-high':'diagram-low'),info=$(high?'high-info':'low-info'),note=$(high?'high-note':'low-note'),pane=$(high?'pane-high':'pane-low');
@@ -541,7 +671,7 @@ const x0=43,y0=28,dx=Math.min(41,270/steps),dy=21.4;
 for(let i=0;i<6;i++){
 const y=y0+(5-i)*dy;
 add(svg,'line',{x1:x0,x2:x0+steps*dx,y1:y,y2:y,stroke:'#a6bbc9','stroke-width':2.3-i*.20,opacity:.70});
-add(svg,'text',{x:x0-23,y:y+3.3,'text-anchor':'middle','font-size':11,fill:'#c9d8e3'},['E6','A5','D4','G3','B2','e1'][i]);
+add(svg,'text',{x:x0-23,y:y+3.3,'text-anchor':'middle','font-size':11,fill:'#c9d8e3'},['6 E','5 A','4 D','3 G','2 B','1 E'][i]);
 const f=frets[i];if(f==null)add(svg,'text',{x:x0-8,y:y+3.5,'text-anchor':'middle',fill:'#efa598','font-size':14},'×');
 else if(f===0&&minf===0)markTone(add(svg,'circle',{cx:x0-7,cy:y,r:5.7,stroke:'#dce7ef',fill:'none','stroke-width':1.4}),i,f);
 }
@@ -559,7 +689,7 @@ let pc=mod(TUNING[i]+f,12),rel=mod(pc-st.root,12),x=x0+(f-minf+.5)*dx,y=y0+(5-i)
 if(data.valid&&(TENSION_TYPES.includes(st.quality)||st.custom)&&!INTERVALS[baseQuality(st.quality)].includes(rel))add(svg,'circle',{cx:x,cy:y,r:13.3,fill:'none',stroke:'#e7c15b','stroke-width':1.8});
 if(!keyScale().includes(pc))add(svg,'circle',{cx:x,cy:y,r:12.7,fill:'none',stroke:'#d4a1ed','stroke-width':1.7,'stroke-dasharray':'3 2'});
 markTone(add(svg,'circle',{cx:x,cy:y,r:9,fill:pc===st.root?'#dc705b':'#438bb6',stroke:'#f5dfae','stroke-width':1.35}),i,f);
-add(svg,'text',{x,y:y+3.4,'text-anchor':'middle','font-size':10.5,'font-weight':'bold',fill:'#fff'},st.display==='names'?NAMES[pc]:degreeLabel(pc));
+add(svg,'text',{x,y:y+3.4,'text-anchor':'middle','font-size':10.5,'font-weight':'bold',fill:'#fff'},st.display==='names'?chordNoteName(pc):degreeLabel(pc));
 }
 let extraX=x0+steps*dx+7;
 add(svg,'text',{x:extraX,y:48,'font-size':10,fill:'#d0e0ec'},'1st ↑');
@@ -580,9 +710,9 @@ $('diagram-title').textContent=chordName()+' · '+st.shape+' shape';
 $('form-status').textContent=dual?'LOW / HIGH COMPARISON':st.octave===12?'HIGH':'LOW';
 $('diagram-note').textContent='LOW and HIGH are separate. Published examples are pitch checked; generated and transposed grips require guitar testing.';
 }
-function theory(){let root=NAMES[st.root],ch=effectiveIntervals(),scl=keyScale().map(n=>NAMES[n]);let d=shapeData(st.shape),outside=selectedOutside();
-let pcs=ch.map(n=>NAMES[mod(st.root+n,12)]),intr=ch.map(n=>degreeLabel(mod(st.root+n,12)));let label=st.quality;
-$('theory').innerHTML=`<div class="facts"><div class="fact">KEY <strong>${NAMES[st.key]} ${st.mode==='major'?'Major':'Minor'}</strong></div><div class="fact">CHORD <strong>${chordName()}</strong></div><div class="fact">FORM <strong>${st.shape}</strong></div><div class="fact">${outside.length?'<span class="outside-note">NON-DIATONIC</span>':'IN KEY'}</div></div><p><b>Chord tones:</b><br>${pcs.map((n,i)=>`<span class="note-pill${outside.includes(mod(st.root+ch[i],12))?' outside-pill':''}">${n}<small>${intr[i]}</small></span>`).join(' ')}</p><p><b>Outside-key notes:</b><span class="outside-note">${outside.length?selectedOutsideLabel():'None'}</span></p><p><b>Study key scale:</b> ${scl.join(' · ')}</p><p><b>Overlay scale:</b> ${NAMES[scaleRoot()]} ${SCALE_TYPES[scaleType()].label}<br>${overlayScale().notes.map(n=>NAMES[n]).join(' · ')} <small>(${st.scaleSource==='key'?'Study Key':st.scaleSource==='chord'?'Chord Root':'Manual'})</small></p>`;
+function theory(){let root=NAMES[st.root],ch=effectiveIntervals(),scl=keyScale().map((n,index)=>spellPitchClass(st.key,n,index+1));let d=shapeData(st.shape),outside=selectedOutside();
+let pcs=ch.map(n=>chordNoteName(mod(st.root+n,12))),intr=ch.map(n=>degreeLabel(mod(st.root+n,12)));let label=st.quality;
+$('theory').innerHTML=`<div class="facts"><div class="fact">KEY <strong>${NAMES[st.key]} ${st.mode==='major'?'Major':'Minor'}</strong></div><div class="fact">CHORD <strong>${chordName()}</strong></div><div class="fact">FORM <strong>${st.shape}</strong></div><div class="fact">${outside.length?'<span class="outside-note">NON-DIATONIC</span>':'IN KEY'}</div></div><p><b>Chord tones:</b><br>${pcs.map((n,i)=>`<span class="note-pill${outside.includes(mod(st.root+ch[i],12))?' outside-pill':''}">${n}<small>${intr[i]}</small></span>`).join(' ')}</p><p><b>Outside-key notes:</b><span class="outside-note">${outside.length?selectedOutsideLabel():'None'}</span></p><p><b>Study key scale:</b> ${scl.join(' · ')}</p><p><b>Overlay scale:</b> ${NAMES[scaleRoot()]} ${SCALE_TYPES[scaleType()].label}<br>${overlayScale().notes.map(n=>scaleNoteName(n,overlayScale())).join(' · ')} <small>(${st.scaleSource==='key'?'Study Key':st.scaleSource==='chord'?'Chord Root':'Manual'})</small></p>`;
 let hint=outside.length?'Purple rings = out-of-key tones (including slash bass when selected).':'Selected chord tones and slash bass, if any, belong to the key scale.';
 if(st.bass>=0)hint+=' Slash bass must be the lowest actual sounding pitch; chord-list filtering does not apply the selected inversion. ';if(st.mode==='minor')hint+=' Minor uses the natural-minor reference scale.';
 if(['C','G'].includes(st.shape)&&st.fingering==='full')hint+=' Full C / G shapes may be difficult.';
@@ -674,6 +804,7 @@ function restoreStudy(saved){
   if(st.focus!=='all')st.shape=st.focus;
   $('allshapes').checked=saved?.allShapes ?? true;
   $('region').checked=saved?.region ?? true;
+  $('guide-form-path').parentElement.open=saved?.formPathOpen===true;
   $('custom-on').checked=st.custom;
   document.querySelector('.builder-row').classList.toggle('active',st.custom);
   document.querySelectorAll('[data-tension]').forEach(input=>input.checked=st.tensions.includes(Number(input.dataset.tension)));
@@ -689,7 +820,7 @@ function restoreStudy(saved){
   renderedChord=[st.root,st.quality,st.shape,st.octave].join('|');
 }
 function saveStudy(){
-  const state={study:st,zoom:uiZoom,bpm,allShapes:$('allshapes').checked,region:$('region').checked};
+  const state={study:st,zoom:uiZoom,bpm,allShapes:$('allshapes').checked,region:$('region').checked,formPathOpen:$('guide-form-path').parentElement.open};
   const content=JSON.stringify(state);
   if(content===lastSaved)return;
   lastSaved=content;
@@ -710,9 +841,10 @@ function playScale(){
   const current=overlayScale(), root=48+current.root;
   sendNotes([...SCALE_TYPES[current.type].iv,12].map(interval=>root+interval),true);
 }
-function markTone(element,string,fret){
+function markTone(element,string,fret,spelling=chordNoteName(mod(STRING_MIDI[string]+fret,12))){
   const midi=STRING_MIDI[string]+fret;
-  const note=NAMES[midi%12]+(Math.floor(midi/12)-1);
+  const offset=[...spelling.slice(1)].reduce((sum,accidental)=>sum+(accidental==='♭'?-1:1),0);
+  const note=spelling+(Math.floor((midi-NATURAL_PITCHES[spelling[0]]-offset)/12)-1);
   element.classList.add('guide-tone');
   element.setAttribute('data-guide-midi',midi);
   element.setAttribute('role','button');
@@ -738,6 +870,8 @@ function startStudy(){
     const labels={
       'learning-label':'ラーニング · E A D G B E','guide-audition-title':'トラック音源で試聴',
       'guide-play-chord':'コードを試聴','guide-play-arpeggio':'アルペジオ','guide-play-scale':'スケールを試聴',
+      'guide-form-path-title':'同じコードを指板上でつなぐ',
+      'guide-form-path-help':'フォーム名は押さえ方を表します。同じコードを弾く基準フォームの主音を、低い位置から追えます。',
       'guide-stop':'停止','guide-reset':'学習設定をリセット','guide-play-low':'低ポジションを試聴',
       'guide-play-high':'高ポジションを試聴','guide-instrument':'トラック音源を確認中…',
     };
@@ -772,6 +906,7 @@ function startStudy(){
   });
   $('scale-search').maxLength=120;
   $('scale-search').addEventListener('input',saveStudy);
+  $('guide-form-path').parentElement.addEventListener('toggle',saveStudy);
   for(const id of ['zoom-reset','zoom-in','zoom-out'])$(id).addEventListener('click',saveStudy);
   $('zoom-value').addEventListener('change',saveStudy);
   for(const id of ['board','diagram-low','diagram-high']){
