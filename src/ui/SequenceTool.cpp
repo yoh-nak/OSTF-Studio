@@ -71,10 +71,10 @@ std::vector<Note> relativeNotes(const std::vector<PitchedNote>& input,juce::int6
     return output;
 }
 
-std::vector<NoteEdit> sequenceEdits(const SequenceSession::Draft& draft,juce::int64 start,const juce::String& clip={}) {
+std::vector<NoteEdit> sequenceEdits(const std::vector<Note>& notes,juce::int64 start,const juce::String& clip) {
     std::vector<NoteEdit> edits;
-    edits.reserve(draft.notes.size());
-    for (const auto& note:draft.notes) {
+    edits.reserve(notes.size());
+    for (const auto& note:notes) {
         PitchedNote midi{start+note.start,start+note.end,note.pitch,note.velocity};
         midi.clipId=clip;
         midi.enabled=true;
@@ -89,8 +89,10 @@ juce::var MainComponent::sequenceToolRequest(const juce::String& owner,const juc
     using namespace ostfstudio;
     const auto action=request["action"].toString();
     const CellKey player{owner,audition};
+    const auto isMixOwner=[&]{return sequenceMixAudition_ && sequenceMixAudition_->owner==player;};
     const auto fail=[](const juce::String& message){return toolObject({{"error",message}});};
     if (action=="stop") {
+        if (isMixOwner()) stopTransport();
         cellPlayers_.erase(player);
         s.message.clear();
         return toolObject({{"ok",true}});
@@ -116,6 +118,7 @@ juce::var MainComponent::sequenceToolRequest(const juce::String& owner,const juc
         return std::find_if(s.sections.begin(),s.sections.end(),[&](const auto& item){return item.ticks.contains(tick);});
     };
     auto position=[&]{
+        if (isMixOwner() && transportActive_ && transport_.isRunning()) return transport_.positionTick();
         const auto playback=cellPlayers_.find(player);
         return playback!=cellPlayers_.end() && playback->second->transport.isRunning()
             ? playback->second->transport.positionTick() : juce::int64(-1);
@@ -128,11 +131,10 @@ juce::var MainComponent::sequenceToolRequest(const juce::String& owner,const juc
             {"inSection",current!=s.sections.end()},{"section",current==s.sections.end()?juce::String{}:current->id}});
     }
     if (revisionChanged) {
-        const bool hadIdeas=std::any_of(s.sections.begin(),s.sections.end(),[](const auto& item){return !item.drafts.empty();});
         s.score=juce::JSON::parse(project_->sourceScore.toString());
         s.sections.clear();
         s.generation=projectGeneration_; s.revision=historyRevision_; s.historyCursor=noteHistoryCursor_; s.loaded=true;
-        s.message=hadIdeas?TRANS("The project changed. Generate new sequence ideas."):juce::String{};
+        s.message.clear();
         const auto addSection=[&](const juce::String& id,const juce::String& name,juce::Range<juce::int64> ticks) {
             auto harmony=sequenceHarmony(s.score,ticks);
             s.sections.push_back({id,name,ticks,std::move(harmony.chords),std::move(harmony.labels)});
@@ -161,12 +163,6 @@ juce::var MainComponent::sequenceToolRequest(const juce::String& owner,const juc
         if (position()<0) s.message.clear();
     }
     const auto range=section->ticks;
-    const int requested=request.getProperty("draft",-1);
-    if (action!="section" && action!="cursor" && action!="status" && !action.startsWith("roll") && requested>=0) {
-        const auto found=std::find_if(section->drafts.begin(),section->drafts.end(),[&](const auto& draft){return draft.number==requested;});
-        if (found==section->drafts.end()) return fail(TRANS("Generate a current sequence idea first."));
-        section->selected=requested;
-    }
     const auto bankFor=[&](const SequenceSession::Section& item) -> const ScoreCompChoice* {
         if (item.bank.isEmpty()) return nullptr;
         const auto found=std::find_if(project_->compChoices.begin(),project_->compChoices.end(),[&](const auto& choice) {
@@ -184,26 +180,17 @@ juce::var MainComponent::sequenceToolRequest(const juce::String& owner,const juc
         std::stable_sort(output.begin(),output.end(),[](const auto& a,const auto& b){return a.startTick<b.startTick;});
         return output;
     };
-    const auto rememberDraft=[](SequenceSession::Section& item,std::vector<Note> notes) {
-        const auto old=std::find_if(item.drafts.begin(),item.drafts.end(),[&](const auto& draft){return draft.notes==notes;});
-        if (old!=item.drafts.end()) item.selected=old->number;
-        else {
-            if (item.drafts.size()>=16) item.drafts.erase(item.drafts.begin());
-            item.selected=item.nextNumber++;
-            item.drafts.push_back({item.selected,std::move(notes)});
-        }
-    };
     if (action=="bank") {
         const auto id=request["bank"].toString();
         if (id.isNotEmpty() && std::none_of(project_->compChoices.begin(),project_->compChoices.end(),[&](const auto& choice) {
             return choice.track==owner && choice.ticks==range && choice.comp==id;
         })) return fail(TRANS("This bank is no longer available."));
         section->bank=id;
-        section->selected=-1;
         s.message.clear();
         cellPlayers_.erase(player);
     }
     const auto commitTakeEdit=[&](const OstfpPreview& trial,const char* label) {
+        if (isMixOwner()) stopTransport();
         auto before=project_->sourceScore;
         if (auto result=project_->restoreNoteScore(trial.sourceScore);result.failed()) return result;
         cellPlayers_.erase(player);
@@ -217,93 +204,121 @@ juce::var MainComponent::sequenceToolRequest(const juce::String& owner,const juc
         s.historyCursor=noteHistoryCursor_;
         return juce::Result::ok();
     };
+    const auto addTake=[&](OstfpPreview& trial,juce::Range<juce::int64> ticks,
+                           const std::vector<Note>& notes,juce::String& comp) {
+        juce::MemoryBlock before;
+        if (auto result=trial.addScoreTake(track,ticks,before,nullptr,&comp);result.failed() || notes.empty()) return result;
+        const auto choice=std::find_if(trial.compChoices.begin(),trial.compChoices.end(),[&](const auto& entry) {
+            return entry.track==owner && entry.comp==comp;
+        });
+        if (choice==trial.compChoices.end() || choice->outputClipIds.size()!=1)
+            return juce::Result::fail(TRANS("Could not open the new take for editing."));
+        juce::StringArray ids;
+        return trial.editNotes(track,sequenceEdits(notes,ticks.getStart(),choice->outputClipIds[0]),before,ids,ticks,0,comp);
+    };
+    const auto keepTake=[&](const std::vector<Note>& notes,const char* label) {
+        std::unique_ptr<OstfpPreview> trial;
+        if (auto result=project_->compPlayback({},trial);result.failed()) return result;
+        juce::String comp;
+        if (auto result=addTake(*trial,range,notes,comp);result.failed()) return result;
+        if (auto result=commitTakeEdit(*trial,label);result.failed()) return result;
+        section->bank=comp;
+        return juce::Result::ok();
+    };
     const bool anyHarmony=std::any_of(s.sections.begin(),s.sections.end(),[](const auto& item){return !item.chords.empty();});
     if (action=="generate" || action=="generateSong") {
-        if (!canEdit) return fail(TRANS("Stop recording or unfreeze the track to generate a sequence."));
+        if (!canApply) return fail(TRANS("This project cannot create native MIDI takes."));
         const bool song=action=="generateSong";
         if (song?!anyHarmony:section->chords.empty()) return fail(TRANS("Add timed chords before generating a sequence."));
         const auto settings=tools::sequence::fromOptions(request["options"]);
-        const int newCount=bool(request["compare"])?4:1;
+        const int count=bool(request["compare"])?4:1;
         const auto seed=std::uint32_t(int(request["seed"]));
-        const auto generate=[&](SequenceSession::Section& item,std::uint32_t baseSeed) {
-            bool success=false;
-            for (int i=0;i<newCount;++i) {
-                auto notes=tools::sequence::generate(item.chords,item.ticks.getLength(),int(project_->ppq),
-                                                     settings,baseSeed+std::uint32_t(131*i));
+        std::unique_ptr<OstfpPreview> trial;
+        if (auto result=project_->compPlayback({},trial);result.failed()) return fail(result.getErrorMessage());
+        std::vector<std::pair<SequenceSession::Section*,juce::String>> generated;
+        int total=0;
+        for (size_t i=0;i<s.sections.size();++i) {
+            auto& item=s.sections[i];
+            if (!song && &item!=&*section) continue;
+            juce::String selected;
+            const auto sectionSeed=song?seed+std::uint32_t(31*i):seed;
+            for (int variant=0;variant<count;++variant) {
+                const auto notes=tools::sequence::generate(item.chords,item.ticks.getLength(),int(project_->ppq),
+                                                           settings,sectionSeed+std::uint32_t(131*variant));
                 if (notes.empty()) continue;
-                rememberDraft(item,std::move(notes));
-                success=true;
+                if (auto result=addTake(*trial,item.ticks,notes,selected);result.failed())
+                    return fail(item.label+": "+result.getErrorMessage());
+                ++total;
             }
-            return success;
-        };
-        int generated=0;
-        if (song) {
-            for (size_t i=0;i<s.sections.size();++i)
-                if (generate(s.sections[i],seed+std::uint32_t(31*i))) ++generated;
-        } else generated=generate(*section,seed)?1:0;
-        if (!generated) return fail(TRANS("No notes generated. Check density, rhythm, and section length."));
-        s.message=song?TRANS("Generated sections: ")+juce::String(generated)
-                      :TRANS("Choose an idea to audition or add as a new take.");
-        cellPlayers_.erase(player);
-    } else if (action=="variation" || action=="revoice" || action=="ending") {
-        if (!canEdit) return fail(TRANS("Finish recording or loading before editing notes."));
-        auto notes=section->activeDraft()?section->activeDraft()->notes:relativeNotes(bankNotes(*section),range.getStart());
+            if (selected.isNotEmpty()) generated.emplace_back(&item,std::move(selected));
+        }
+        if (generated.empty()) return fail(TRANS("No notes generated. Check density, rhythm, and section length."));
+        if (auto result=commitTakeEdit(*trial,"Generate sequence takes");result.failed()) return fail(result.getErrorMessage());
+        for (const auto& [item,comp]:generated) item->bank=comp;
+        s.message=TRANS("New takes on the track: ")+juce::String(total);
+    } else if (action=="variation" || action=="revoice" || action=="ending" || action=="scatter") {
+        if (!canApply) return fail(TRANS("This project cannot create native MIDI takes."));
+        auto notes=relativeNotes(bankNotes(*section),range.getStart());
         const auto original=notes;
-        const auto kind=action=="variation"?PhraseEdit::variation:action=="revoice"?PhraseEdit::revoice:PhraseEdit::ending;
-        editPhrase(notes,section->chords,tools::sequence::fromOptions(request["options"]),kind,std::uint32_t(int(request["seed"])));
+        const auto settings=tools::sequence::fromOptions(request["options"]);
+        const auto seed=std::uint32_t(int(request["seed"]));
+        if (action=="scatter") {
+            const int amount=request["options"].getProperty("scatter",35);
+            scatterTiming(notes,section->chords,range.getLength(),project_->ppq/settings.subdivision,amount,seed);
+        } else {
+            const auto kind=action=="variation"?PhraseEdit::variation:action=="revoice"?PhraseEdit::revoice:PhraseEdit::ending;
+            editPhrase(notes,section->chords,settings,kind,seed);
+        }
         if (notes==original) return fail(TRANS("There is no applicable phrase change in this section."));
-        rememberDraft(*section,std::move(notes));
-        cellPlayers_.erase(player);
-        s.message=TRANS("Created a phrase variation. Save it as a bank to use it in the arrangement.");
+        if (auto result=keepTake(notes,"Create sequence variation");result.failed()) return fail(result.getErrorMessage());
+        s.message=TRANS("Variation added to the track as a take.");
     } else if (action=="listen" || action=="listenSong") {
         if (!canEdit) return fail(TRANS("Finish recording or loading before editing notes."));
-        if (!ready) return fail(TRANS("Assign an active local instrument to this track to audition."));
+        const bool withDaw=bool(request["mix"]);
+        if (!withDaw && !ready) return fail(TRANS("Assign an active local instrument to this track to audition."));
         const bool whole=action=="listenSong";
-        const auto window=whole?juce::Range<juce::int64>{0,project_->durationTicks}:range;
+        const auto window=whole?juce::Range<juce::int64>{0,withDaw?project_->playbackEndTick():project_->durationTicks}:range;
         std::vector<ScoreCompChoice> choices;
         const auto choose=[&](const SequenceSession::Section& item) {
-            if (!item.activeDraft()) if (const auto* bank=bankFor(item);bank && !bank->active) choices.push_back(*bank);
+            if (const auto* bank=bankFor(item);bank && !bank->active) choices.push_back(*bank);
         };
         if (whole) for (const auto& item:s.sections) choose(item);
         else choose(*section);
         std::unique_ptr<OstfpPreview> trial;
         if (auto r=project_->compPlayback(choices,trial);r.failed()) return fail(r.getErrorMessage());
-        auto& notes=trial->pitchedNotes[track];
-        auto baseline=whole && choices.empty()?project_->pitchedNotes[track]:std::move(notes);
-        notes.clear();
-        const auto addDraft=[&](const SequenceSession::Section& item) {
-            if (const auto* draft=item.activeDraft())
-                for (auto& edit:sequenceEdits(*draft,item.ticks.getStart())) notes.push_back(std::move(edit.note));
-        };
-        if (whole) {
-            auto left=window.getStart();
-            for (const auto& item:s.sections) if (item.activeDraft()) {
-                const auto begin=item.ticks.getStart();
-                if (begin>left) appendNotes(notes,baseline,{left,begin});
-                addDraft(item);
-                left=std::max(left,item.ticks.getEnd());
-            }
-            if (left<window.getEnd()) appendNotes(notes,baseline,{left,window.getEnd()});
-        } else if (section->activeDraft()) addDraft(*section);
-        else if (choices.empty()) appendNotes(notes,project_->pitchedNotes[track],window);
-        else appendNotes(notes,baseline,window);
-        if (notes.empty()) return fail(TRANS("There are no notes to audition in this range."));
-        std::stable_sort(notes.begin(),notes.end(),[](const auto& a,const auto& b){return a.startTick<b.startTick;});
         cellPlayers_.erase(player);
-        const auto r=startCellPlayer(track,{audition,whole?TRANS("Whole song"):section->label,window,1},
-                                     player,std::move(trial),0,bool(request["loop"]),false);
-        if (r.failed()) return fail(r.getErrorMessage());
+        if (withDaw) {
+            stopTransport();
+            listeningScore_=std::move(trial);
+            sequenceMixAudition_=SequenceMixAudition{player,window,bool(request["loop"])};
+            startTransport(false);
+            if (!transportActive_) {
+                sequenceMixAudition_.reset();
+                listeningScore_.reset();
+                return fail(statusLabel_.getText());
+            }
+        } else {
+            auto& notes=trial->pitchedNotes[track];
+            auto baseline=choices.empty()?project_->pitchedNotes[track]:std::move(notes);
+            notes.clear();
+            appendNotes(notes,baseline,window);
+            if (notes.empty()) return fail(TRANS("There are no notes to audition in this range."));
+            if (transportActive_) stopTransport();
+            std::stable_sort(notes.begin(),notes.end(),[](const auto& a,const auto& b){return a.startTick<b.startTick;});
+            const auto result=startCellPlayer(track,{audition,whole?TRANS("Whole song"):section->label,window,1},
+                                              player,std::move(trial),0,bool(request["loop"]),false);
+            if (result.failed()) return fail(result.getErrorMessage());
+        }
         s.wholePlayback=whole;
         s.message.clear();
     } else if (action=="rollInsert" || action=="rollMove" || action=="rollErase") {
-        if (!canEdit || revisionChanged || request["section"].toString()!=section->id
-            || int(request.getProperty("draft",-1))!=section->selected
+        if (!canApply || revisionChanged || request["section"].toString()!=section->id
+            || request["revision"].toString()!=juce::String(juce::int64(s.revision))
             || request["bank"].toString()!=section->bank)
             return fail(TRANS("The phrase changed. Select the note again."));
-        const auto* draft=section->activeDraft();
         const auto* stored=bankFor(*section);
-        const auto existing=(!draft && stored)?bankNotes(*section):std::vector<PitchedNote>{};
-        auto notes=draft?draft->notes:relativeNotes(stored?existing:bankNotes(*section),range.getStart());
+        const auto existing=bankNotes(*section);
+        auto notes=relativeNotes(existing,range.getStart());
         const auto noteIndex=int(request.getProperty("note",-1));
         const bool insert=action=="rollInsert", erase=action=="rollErase";
         if (!insert && !juce::isPositiveAndBelow(noteIndex,int(notes.size())))
@@ -316,8 +331,7 @@ juce::var MainComponent::sequenceToolRequest(const juce::String& owner,const juc
                        || length>range.getLength()-start))
             return fail(TRANS("The note must fit inside this section."));
         const auto velocity=insert?96:notes[size_t(noteIndex)].velocity;
-        if (!draft && stored) {
-            if (!canApply) return fail(TRANS("This take is not editable."));
+        if (stored) {
             auto changed=insert?PitchedNote{0,0,pitch,velocity}:existing[size_t(noteIndex)];
             if (!erase) {
                 changed.startTick=range.getStart()+start;
@@ -347,89 +361,54 @@ juce::var MainComponent::sequenceToolRequest(const juce::String& owner,const juc
             else if (erase) notes.erase(notes.begin()+noteIndex);
             else notes[size_t(noteIndex)]={start,start+length,pitch,velocity};
             std::stable_sort(notes.begin(),notes.end(),[](const auto& a,const auto& b){return a.start<b.start;});
-            rememberDraft(*section,std::move(notes));
-            cellPlayers_.erase(player);
+            if (auto result=keepTake(notes,"Create edited sequence take");result.failed()) return fail(result.getErrorMessage());
         }
         s.message.clear();
-    } else if (action=="apply" || action=="saveBank" || action=="useBank" || action=="newTake" || action=="copyTake") {
-        const bool adoptBank=action=="useBank";
-        const bool makeBlank=action=="newTake", duplicate=action=="copyTake";
-        const bool activate=adoptBank || action=="apply";
-        const auto* draft=section->activeDraft();
+    } else if (action=="adoptTake" || action=="deleteTake" || action=="newTake" || action=="copyTake") {
+        const bool adopt=action=="adoptTake", removing=action=="deleteTake", duplicate=action=="copyTake";
+        if (!canApply) return fail(TRANS("This project cannot edit native MIDI takes."));
         const auto* stored=bankFor(*section);
-        if (adoptBank && (!stored || stored->active || draft)) return fail(TRANS("Select an inactive bank first."));
-        if (duplicate && (draft || (!stored && bankNotes(*section).empty())))
-            return fail(TRANS("Select a saved take or the track's performance first."));
-        if (!adoptBank && !makeBlank && !duplicate && (!draft || draft->committed))
-            return fail(TRANS("Select an unsaved sequence idea first."));
-        if (!canApply) return fail(TRANS("Creating a take requires an OSTF 5.1 or 5.2 score with no unsaved recordings or legacy takes."));
+        if (adopt || removing) {
+            if (revisionChanged || request["section"].toString()!=section->id || request["bank"].toString()!=section->bank
+                || request["revision"].toString()!=juce::String(juce::int64(s.revision)) || !stored || stored->active)
+                return fail(TRANS("Select the current unused take first."));
+        }
+        if (adopt && bankNotes(*section).empty()) return fail(TRANS("Add notes before choosing a production take."));
+        if (duplicate && !stored && bankNotes(*section).empty()) return fail(TRANS("Choose a take to duplicate."));
         std::unique_ptr<OstfpPreview> trial;
-        if (auto r=project_->compPlayback({},trial);r.failed()) return fail(r.getErrorMessage());
-        juce::MemoryBlock intermediate;
-        juce::String comp=adoptBank?stored->comp:juce::String{};
-        if (!adoptBank) {
-            OstfpPreview::TakeCopy copy;
-            if (duplicate && stored) copy.sourceComp=stored->comp;
-            if (auto r=trial->addScoreTake(track,range,intermediate,duplicate?&copy:nullptr,&comp);r.failed())
-                return fail(r.getErrorMessage());
-        }
-        if (!adoptBank && !makeBlank && !duplicate && !draft->notes.empty()) {
-            const auto choice=std::find_if(trial->compChoices.begin(),trial->compChoices.end(),
-                [&](const auto& entry){return entry.track==owner && entry.comp==comp;});
-            if (choice==trial->compChoices.end() || choice->outputClipIds.size()!=1)
-                return fail(TRANS("Could not open the new take for editing."));
-            juce::StringArray ids;
-            if (auto r=trial->editNotes(track,sequenceEdits(*draft,range.getStart(),choice->outputClipIds[0]),
-                                       intermediate,ids,range,0,comp);r.failed()) return fail(r.getErrorMessage());
-        }
-        const auto choice=std::find_if(trial->compChoices.begin(),trial->compChoices.end(),
-            [&](const auto& entry){return entry.track==owner && entry.comp==comp;});
-        if (choice==trial->compChoices.end()) return fail(TRANS("Could not open the selected bank."));
-        const auto activation=*choice;
-        if (activate)
-            if (auto r=trial->selectScoreComp(activation,intermediate);r.failed()) return fail(r.getErrorMessage());
-        const auto* label=adoptBank?"Use sequence take":makeBlank?"Create empty sequence take":
-            duplicate?"Duplicate sequence take":activate?"Create and use sequence take":"Save sequence take";
-        if (auto result=commitTakeEdit(*trial,label);result.failed()) return fail(result.getErrorMessage());
-        if (!makeBlank && !duplicate)
-            for (auto& item:section->drafts) if (item.number==section->selected) item.committed=true;
-        section->bank=comp;
-        section->selected=-1;
-        s.message=activate?TRANS("The selected take is now used in the arrangement."):
-            makeBlank?TRANS("Empty take created. Double-click the piano roll to add notes."):
-            duplicate?TRANS("Take duplicated. The original performance is preserved."):
-            TRANS("Saved to a new take. Choose Use this take to apply it.");
-    } else if (action=="draft") {
-        cellPlayers_.erase(player);
+        if (auto result=project_->compPlayback({},trial);result.failed()) return fail(result.getErrorMessage());
+        juce::MemoryBlock before;
+        juce::String selected=section->bank;
+        OstfpPreview::TakeCopy copy;
+        if (duplicate && stored) copy.sourceComp=stored->comp;
+        const auto result=adopt?trial->selectScoreComp(*stored,before):removing?trial->removeUnusedScoreTake(*stored,before)
+            :trial->addScoreTake(track,range,before,duplicate?&copy:nullptr,&selected);
+        if (result.failed()) return fail(result.getErrorMessage());
+        const auto* label=adopt?"Choose sequence production take":removing?"Delete unused sequence take":
+            duplicate?"Duplicate sequence take":"Create empty sequence take";
+        if (auto committed=commitTakeEdit(*trial,label);committed.failed()) return fail(committed.getErrorMessage());
+        section->bank=removing?juce::String{}:selected;
         s.message.clear();
     } else if (action!="status" && action!="section" && action!="cursor" && action!="bank") return fail(TRANS("Unknown tool action."));
 
-    juce::Array<juce::var> sections, drafts, notes, measures, banks;
+    juce::Array<juce::var> sections, notes, measures, banks;
     const auto& trackNotes=project_->pitchedNotes[track];
     bool anyNotes=std::any_of(trackNotes.begin(),trackNotes.end(),[](const auto& n){return n.enabled && n.pitch>=0;});
     for (const auto& item:s.sections) {
-        const bool populated=item.activeDraft()!=nullptr || (item.bank.isNotEmpty()?!bankNotes(item).empty()
+        const bool populated=item.bank.isNotEmpty()?!bankNotes(item).empty()
             :std::any_of(trackNotes.begin(),trackNotes.end(),[&](const auto& n) {
                 return n.enabled && n.pitch>=0 && n.startTick<item.ticks.getEnd() && n.endTick>item.ticks.getStart();
-            }));
+            });
         anyNotes|=populated;
         sections.add(toolObject({{"id",item.id},{"label",item.label},{"bar",project_->measureNumber(item.ticks.getStart())},
             {"at",item.ticks.getStart()},{"end",item.ticks.getEnd()},{"populated",populated}}));
     }
-    for (const auto& draft:section->drafts)
-        drafts.add(toolObject({{"id",draft.number},{"size",int(draft.notes.size())},{"committed",draft.committed}}));
     banks.add(toolObject({{"id",juce::String{}},{"label",TRANS("Track")},{"active",false}}));
-    int bankNumber=0;
     for (const auto& choice:project_->compChoices)
-        if (choice.track==owner && choice.ticks==range && choice.comp.isNotEmpty()) {
-            const auto label=bankNumber<26?juce::String::charToString(juce_wchar('A'+bankNumber)):juce::String(bankNumber+1);
-            banks.add(toolObject({{"id",choice.comp},{"label",label},{"active",choice.active}}));
-            ++bankNumber;
-        }
-    const auto* chosen=section->activeDraft();
+        if (choice.track==owner && choice.ticks==range && choice.comp.isNotEmpty())
+            banks.add(toolObject({{"id",choice.comp},{"label",choice.label},{"active",choice.active}}));
     const auto* bank=bankFor(*section);
-    const auto savedNotes=chosen?std::vector<Note>{}:relativeNotes(bankNotes(*section),range.getStart());
-    for (const auto& note:chosen?chosen->notes:savedNotes)
+    for (const auto& note:relativeNotes(bankNotes(*section),range.getStart()))
         notes.add(juce::Array<juce::var>{juce::int64(note.start),juce::int64(note.end),note.pitch,note.velocity});
     const auto firstBar=project_->measureNumber(range.getStart());
     const auto lastBar=project_->measureNumber(range.getEnd()-1);
@@ -444,16 +423,15 @@ juce::var MainComponent::sequenceToolRequest(const juce::String& owner,const juc
     const auto firstGenre=genreList && !genreList->isEmpty()?genreList->getFirst():juce::var{};
     const auto genre=firstGenre.getProperty("name",firstGenre).toString();
     const auto tick=position();
-    const auto message=tick<0?s.message:s.wholePlayback?TRANS("Playing the song with the selected banks and ideas.")
+    const auto message=tick<0?s.message:isMixOwner()?TRANS("Auditioning with the DAW mix."):s.wholePlayback?TRANS("Auditioning the selected takes across the song.")
         :TRANS("Playing this section through the track instrument.");
     return toolObject({{"sections",sections},{"section",s.section},{"start",range.getStart()},{"span",range.getLength()},
         {"chords",section->chordLabels},{"measures",measures},{"genre",genre},{"tick",tick},{"playing",tick>=0},
-        {"drafts",drafts},{"draft",section->selected},{"notes",notes},{"ready",ready},{"anyDraft",anyNotes},
-        {"banks",banks},{"bank",section->bank},{"canUseBank",canApply && !chosen && bank && !bank->active},
-        {"canVary",canEdit && !notes.isEmpty()},{"canCreateTake",canApply},
-        {"canCopyTake",canApply && !chosen && (bank || !notes.isEmpty())},
-        {"canEditRoll",canEdit && (chosen || !bank || canApply)},{"ppq",project_->ppq},
-        {"canApply",canApply && chosen && !chosen->committed},{"allowed",canEdit && !section->chords.empty()},
-        {"songAllowed",canEdit && anyHarmony},{"instrument",ready?instrument->instance->getName():juce::String{}},
+        {"notes",notes},{"ready",ready},{"anyNotes",anyNotes},{"revision",juce::String(juce::int64(s.revision))},
+        {"banks",banks},{"bank",section->bank},{"canAdopt",canApply && bank && !bank->active && !notes.isEmpty()},
+        {"canDelete",canApply && bank && !bank->active && banks.size()>2},
+        {"canVary",canApply && !notes.isEmpty()},{"canCreateTake",canApply},{"canCopyTake",canApply && (bank || !notes.isEmpty())},
+        {"canEditRoll",canApply},{"ppq",project_->ppq},{"allowed",canApply && !section->chords.empty()},
+        {"songAllowed",canApply && anyHarmony},{"instrument",ready?instrument->instance->getName():juce::String{}},
         {"message",message}});
 }

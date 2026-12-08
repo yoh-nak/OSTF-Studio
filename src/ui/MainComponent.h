@@ -766,6 +766,12 @@ private:
     void openObjectMemo(const ObjectMemoKey&, const juce::String&);
     bool canEditLaneMemos() const;
     int takeLaneHeight(size_t track) const { return trackControls_[track]->size.height(); }
+    struct SequenceMixAudition {
+        CellKey owner;
+        juce::Range<juce::int64> range;
+        bool loop;
+    };
+    std::optional<SequenceMixAudition> sequenceMixAudition_;
     std::optional<ostfstudio::ScoreCompChoice> listeningTake_;
     std::unique_ptr<ostfstudio::OstfpPreview> listeningScore_;
     void listenToTake(const ostfstudio::ScoreCompChoice&);

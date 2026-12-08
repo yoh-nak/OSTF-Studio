@@ -3228,113 +3228,112 @@ int checkNativeTools() {
     auto& sequenceEditor=*sequence->editor->getContentComponent();
     auto* compareButton=dynamic_cast<juce::TextButton*>(sequenceEditor.findChildWithID("sequence-compare"));
     if (!compareButton || !compareButton->isEnabled()
-        || !sequenceEditor.findChildWithID("sequence-draft") || !sequenceEditor.findChildWithID("sequence-section")
+        || !sequenceEditor.findChildWithID("sequence-bank") || !sequenceEditor.findChildWithID("sequence-section")
         || !sequenceEditor.findChildWithID("sequence-listenSong")) return 51;
-    if (!sequenceEditor.findChildWithID("sequence-bank")) return 61;
-    const auto initial=sequence->sectionRequest(toolObject({{"action","status"}}));
-    if (initial["notes"].size()==0 || initial["banks"].size()!=1) return 62;
-    const auto originalNotes=initial["notes"];
-    compareButton->onClick();
-    const auto seed=toolObject({{"density",100},{"chance",100}});
-    const auto sequenceRequest=[&](const juce::String& action,int draft=-1,const juce::String& section="part-1") {
-        return sequence->sectionRequest(toolObject({{"action",action},{"section",section},{"draft",draft},
-            {"seed",42},{"compare",true},{"options",seed}}));
+    const auto sequenceRequest=[&](const juce::String& action,const juce::var& context={},bool mix=false,bool loop=false) {
+        return sequence->sectionRequest(toolObject({{"action",action},{"section",context["section"]},{"bank",context["bank"]},
+            {"revision",context["revision"]},{"mix",mix},{"loop",loop},{"seed",42},{"compare",action=="generate"},
+            {"options",toolObject({{"density",100},{"chance",100}})}}));
     };
+    const auto selectSection=[&](const char* id) {return sequenceRequest("section",toolObject({{"section",id}}));};
+    const auto selectBank=[&](const juce::String& id) {return sequenceRequest("bank",toolObject({{"bank",id}}));};
     const auto beforeSequence=studio->project_->sourceScore;
-    const auto selected=sequenceRequest("section");
-    if (selected["chords"].size()==0 || !bool(selected["ready"]) || !bool(selected["canApply"])
-        || selected["drafts"].size()<2) return 42;
+    const auto originalSection=selectSection("part-1");
+    if (originalSection["notes"].size()==0 || originalSection["banks"].size()!=1) return 62;
+    const auto originalNotes=originalSection["notes"];
     const auto ideas=sequenceRequest("generate");
-    const int draft=ideas["draft"];
-    if (ideas["drafts"].size()<2 || ideas["notes"].size()==0 || studio->project_->sourceScore!=beforeSequence) return 43;
-    const auto playing=sequenceRequest("listen",draft);
-    if (playing.hasProperty("error") || studio->cellPlayers_.size()!=1
-        || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()!=size_t(ideas["notes"].size())) return 44;
+    if (ideas.hasProperty("error")) {std::cerr << ideas["error"].toString();return 43;}
+    if (ideas["banks"].size()!=6 || !bool(ideas["banks"][1]["active"]) || !bool(ideas["canAdopt"])
+        || studio->project_->sourceScore==beforeSequence) return 42;
+    const auto generatedScore=studio->project_->sourceScore;
+    const auto generatedId=ideas["bank"].toString(), originalId=ideas["banks"][1]["id"].toString();
+    if (selectBank({})["notes"]!=originalNotes) return 44;
+    selectBank(generatedId);
+    if (sequenceRequest("listen").hasProperty("error") || studio->cellPlayers_.size()!=1
+        || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()!=size_t(ideas["notes"].size())) return 45;
     audio.render(preview,{},audio.rate);
-    if (preview.getMagnitude(0,preview.getNumSamples())<=1.e-6f || !bool(sequenceRequest("stop")["ok"])) return 45;
-    const auto next=sequenceRequest("section",-1,"part-2");
-    if (next["section"]!="part-2" || next["drafts"].size()!=0) return 52;
-    const auto second=sequenceRequest("generate");
-    if (second["section"]!="part-2" || second["notes"].size()==0) return 53;
-    const auto back=sequenceRequest("section");
-    if (int(back["draft"])!=draft || back["notes"]!=ideas["notes"]) return 54;
-    const auto whole=sequenceRequest("listenSong");
-    if (whole.hasProperty("error") || studio->cellPlayers_.size()!=1
-        || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()
-            <size_t(ideas["notes"].size()+second["notes"].size())) return 55;
-    const auto during=sequenceRequest("section",-1,"part-2");
-    if (during["section"]!="part-2" || studio->cellPlayers_.size()!=1) return 56;
-    if (!bool(sequenceRequest("stop")["ok"]) || !studio->cellPlayers_.empty()) return 57;
-    const auto generatedSong=sequenceRequest("generateSong");
-    if (generatedSong.hasProperty("error") || generatedSong["sections"].size()<3
-        || !bool(generatedSong["sections"][2]["populated"])) return 58;
-    if (studio->project_->sourceScore!=beforeSequence) return 59;
-    sequenceRequest("section");
-    const auto applied=sequenceRequest("apply",draft);
-    if (applied.hasProperty("error")) { std::cerr << applied["error"].toString(); return 46; }
-    if (studio->project_->sourceScore==beforeSequence || !studio->cellPlayers_.empty()) return 47;
-    const auto candidate=std::find_if(studio->project_->compChoices.begin(),studio->project_->compChoices.end(),
-        [&](const auto& c){return c.track=="keys" && c.active && c.ticks.getStart()==0;});
-    if (candidate==studio->project_->compChoices.end()) return 48;
-    if (candidate->outputClipIds.size()!=1) return 49;
-    const auto playback=studio->project_->compOutputNotes.find(candidate->outputClipIds[0]);
-    if (playback==studio->project_->compOutputNotes.end() || playback->second.size()!=size_t(ideas["notes"].size())) return 49;
-    if (applied["bank"]!=juce::var(candidate->comp) || applied["notes"]!=ideas["notes"]
-        || applied["banks"].size()!=3) return 63;
-    const auto newComp=candidate->comp;
-    const auto oldComp=applied["banks"][1]["id"].toString();
-    const auto selectBank=[&](const juce::String& id) {
-        return sequence->sectionRequest(toolObject({{"action","bank"},{"bank",id}}));
+    if (preview.getMagnitude(0,preview.getNumSamples())<=1.e-6f || !bool(sequenceRequest("stop")["ok"])) return 46;
+    const auto chosen=selectBank(generatedId);
+    if (sequenceRequest("adoptTake",chosen).hasProperty("error") || sequenceRequest("deleteTake",chosen).hasProperty("error")==false) return 47;
+    const auto production=selectBank(generatedId);
+    if (bool(production["canDelete"]) || bool(production["canAdopt"]) || selectBank({})["notes"]!=ideas["notes"]) return 48;
+    const auto back=selectBank(originalId);
+    if (sequenceRequest("adoptTake",back).hasProperty("error") || selectBank({})["notes"]!=originalNotes) return 49;
+    const auto drop=selectBank(generatedId);
+    const auto deleted=sequenceRequest("deleteTake",drop);
+    if (deleted.hasProperty("error")) {std::cerr << deleted["error"].toString();return 50;}
+    if (deleted["banks"].size()!=5 || !selectBank(generatedId).hasProperty("error") || deleted["notes"]!=originalNotes) return 52;
+    studio->undoPianoEdit(false);
+    const auto restored=selectBank(generatedId);
+    if (restored["notes"]!=ideas["notes"]) return 53;
+    studio->undoPianoEdit(false);
+    studio->undoPianoEdit(false);
+    if (studio->project_->sourceScore!=generatedScore) return 54;
+
+    const auto song=sequenceRequest("generateSong");
+    if (song.hasProperty("error")) {std::cerr << song["error"].toString();return 55;}
+    const auto second=selectSection("part-2");
+    if (second["banks"].size()<3 || second["notes"].size()==0) return 56;
+    const auto beforePlayback=studio->project_->sourceScore;
+    if (sequenceRequest("listenSong").hasProperty("error") || studio->cellPlayers_.size()!=1
+        || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()<=size_t(second["notes"].size())) return 57;
+    if (selectSection("part-1")["section"]!="part-1" || studio->cellPlayers_.size()!=1) return 58;
+    sequenceRequest("stop");
+
+    selectSection("part-2");
+    const auto verifyMix=[&](bool songMode,bool loop=false) {
+        const auto mixed=sequenceRequest(songMode?"listenSong":"listen",{},true,loop);
+        if (mixed.hasProperty("error")) {std::cerr << mixed["error"].toString();return false;}
+        const auto mixRange=studio->sequenceMixAudition_?studio->sequenceMixAudition_->range:juce::Range<juce::int64>{};
+        const auto rangeStart=songMode?juce::int64(0):juce::int64(second["start"]);
+        const auto rangeEnd=songMode?studio->project_->playbackEndTick():rangeStart+juce::int64(second["span"]);
+        if (!studio->transportActive_ || !studio->listeningScore_ || !studio->cellPlayers_.empty()
+            || mixRange!=juce::Range<juce::int64>{rangeStart,rangeEnd}
+            || studio->listeningScore_->pitchedNotes.size()!=studio->project_->pitchedNotes.size()
+            || std::abs(studio->transport_.positionTick()-rangeStart)>1) return false;
+        const auto& other=studio->listeningScore_->pitchedNotes;
+        bool hasOtherTrack=false;
+        for (size_t i=0;i<other.size();++i) if (i!=target && !other[i].empty()) hasOtherTrack=true;
+        studio->transport_.seekToTick(rangeEnd-(loop?1:0));
+        // Render over the boundary to test both one-shot and looping playback.
+        audio.render(preview,{},audio.rate);
+        if (!hasOtherTrack || studio->transport_.isRunning()!=loop
+            || (loop && studio->transport_.positionTick()>=rangeEnd-1)) return false;
+        return bool(sequenceRequest("stop")["ok"]) && !studio->sequenceMixAudition_ && studio->project_->sourceScore==beforePlayback;
     };
-    const auto newScore=studio->project_->sourceScore;
-    const auto originalBank=selectBank(oldComp);
-    if (originalBank["notes"]!=originalNotes || !bool(originalBank["canUseBank"])
-        || studio->project_->sourceScore!=newScore) return 64;
-    if (sequenceRequest("useBank").hasProperty("error")) return 65;
-    const auto refreshed=sequenceRequest("status");
-    if (refreshed["notes"]!=originalNotes || !bool(refreshed["banks"][1]["active"])) return 66;
-    std::unique_ptr<ostfstudio::OstfpPreview> reopened;
-    juce::MemoryInputStream bankScore(studio->project_->sourceScore,false);
-    if (ostfstudio::readOstfPreview(bankScore,reopened).failed()
-        || std::none_of(reopened->compChoices.begin(),reopened->compChoices.end(),[&](const auto& c) {
-            return c.track=="keys" && c.comp==newComp && !c.active;
-        })) return 67;
-    const auto altered=sequenceRequest("variation");
-    if (altered.hasProperty("error") || altered["notes"]==originalNotes) return 68;
-    const auto savedBank=sequenceRequest("saveBank");
-    if (savedBank.hasProperty("error") || !bool(savedBank["canUseBank"]) || !bool(savedBank["banks"][1]["active"])
-        || savedBank["notes"]!=altered["notes"]) return 69;
-    studio->undoPianoEdit(false);
-    studio->undoPianoEdit(false);
-    studio->undoPianoEdit(false);
-    if (studio->project_->sourceScore!=beforeSequence || !sequenceRequest("apply",draft).hasProperty("error")) return 50;
-    if (!sequenceEditor.findChildWithID("sequence-newTake") || !sequenceEditor.findChildWithID("sequence-copyTake")) return 70;
+    if (!verifyMix(false) || !verifyMix(false,true) || !verifyMix(true)) return 59;
+
+    selectSection("part-1");
+    const auto baseForScatter=selectBank(generatedId);
+    const auto scattered=sequenceRequest("scatter");
+    if (scattered.hasProperty("error") || scattered["bank"]==baseForScatter["bank"]
+        || scattered["notes"].size()!=baseForScatter["notes"].size()
+        || scattered["notes"]==baseForScatter["notes"] || !bool(scattered["canAdopt"])
+        || selectBank(generatedId)["notes"]!=baseForScatter["notes"]) return 78;
     const auto blank=sequenceRequest("newTake");
-    if (blank.hasProperty("error") || blank["notes"].size()!=0 || !bool(blank["canUseBank"])) return 71;
-    const auto editRoll=[&](const juce::String& action,int note,juce::int64 tick,int pitch) {
-        return sequence->sectionRequest(toolObject({{"action",action},{"section",blank["section"]},{"draft",-1},
-            {"bank",blank["bank"]},{"note",note},{"at",tick},{"pitch",pitch},{"length",juce::int64(120)}}));
+    if (blank.hasProperty("error") || blank["notes"].size()!=0 || bool(blank["canAdopt"])) return 71;
+    const auto editRoll=[&](const juce::var& state,const juce::String& action,int note,juce::int64 tick,int pitch) {
+        return sequence->sectionRequest(toolObject({{"action",action},{"section",state["section"]},{"revision",state["revision"]},
+            {"bank",state["bank"]},{"note",note},{"at",tick},{"pitch",pitch},{"length",juce::int64(120)}}));
     };
-    const auto drawn=editRoll("rollInsert",-1,120,64);
-    if (drawn.hasProperty("error") || drawn["notes"].size()!=1 || int(drawn["notes"][0][2])!=64) {
-        std::cerr << drawn["error"].toString(); return 72;
-    }
-    const auto moved=editRoll("rollMove",0,240,67);
+    const auto drawn=editRoll(blank,"rollInsert",-1,120,64);
+    if (drawn.hasProperty("error") || drawn["notes"].size()!=1 || int(drawn["notes"][0][2])!=64) return 72;
+    const auto moved=editRoll(drawn,"rollMove",0,240,67);
     if (moved.hasProperty("error") || int(moved["notes"][0][0])!=240 || int(moved["notes"][0][2])!=67) return 73;
     const auto duplicated=sequenceRequest("copyTake");
     if (duplicated.hasProperty("error") || duplicated["bank"]==blank["bank"] || duplicated["notes"]!=moved["notes"]) return 74;
     const auto reselected=selectBank(blank["bank"].toString());
-    if (reselected["notes"]!=moved["notes"]) return 75;
-    const auto erased=editRoll("rollErase",0,0,0);
-    if (erased.hasProperty("error") || erased["notes"].size()!=0) {
-        std::cerr << erased["error"].toString(); return 76;
-    }
-    if (selectBank(duplicated["bank"].toString())["notes"]!=moved["notes"]
-        || selectBank({})["notes"]!=originalNotes) return 77;
-    if (auto* cursorButton=dynamic_cast<juce::TextButton*>(sequenceEditor.findChildWithID("sequence-cursor"))) {
-        selectBank(duplicated["bank"].toString());
+    const auto erased=editRoll(reselected,"rollErase",0,0,0);
+    if (erased.hasProperty("error") || erased["notes"].size()!=0) return 76;
+    if (selectBank(duplicated["bank"].toString())["notes"]!=moved["notes"]) return 77;
+    std::unique_ptr<ostfstudio::OstfpPreview> reopened;
+    juce::MemoryInputStream bankScore(studio->project_->sourceScore,false);
+    if (ostfstudio::readOstfPreview(bankScore,reopened).failed()
+        || std::none_of(reopened->compChoices.begin(),reopened->compChoices.end(),[&](const auto& c) {
+            return c.track=="keys" && c.comp==duplicated["bank"].toString() && !c.active;
+        })) return 67;
+    if (auto* cursorButton=dynamic_cast<juce::TextButton*>(sequenceEditor.findChildWithID("sequence-cursor")))
         cursorButton->onClick();
-    }
     if (const auto image=juce::SystemStats::getEnvironmentVariable("OSTF_SEQUENCE_WORKSPACE_PNG",{});image.isNotEmpty()) {
         juce::FileOutputStream out{juce::File(image)};
         const auto capture=sequenceEditor.createComponentSnapshot(sequenceEditor.getLocalBounds(),true,1.25f);

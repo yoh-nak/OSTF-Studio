@@ -240,6 +240,7 @@ struct OstfpPreview {
     juce::Result compPlayback(const std::vector<ScoreCompChoice>&, std::unique_ptr<OstfpPreview>&) const;
     juce::Result selectScoreComps(const std::vector<ScoreCompChoice>&, juce::MemoryBlock& before);
     juce::Result selectScoreComp(const ScoreCompChoice& choice, juce::MemoryBlock& before);
+    juce::Result removeUnusedScoreTake(const ScoreCompChoice& choice, juce::MemoryBlock& before);
     juce::int64 playbackEndTick() const { return (bars.endBar - 1) * ticksPerBar; }
     static constexpr std::size_t maxTracks = 15; // One transport channel is reserved for global chord voicing.
     juce::String title;

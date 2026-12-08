@@ -109,7 +109,7 @@ public:
         std::vector<Cue> cues;
         std::vector<LiveSection> sections;
         std::vector<ostfstudio::TakeSelection> auditions;
-        juce::Range<juce::int64> cycle;
+        juce::Range<juce::int64> cycle, playbackRange;
         int inputChannels = 0;
         int firstInputBuffer = 0;
         double inputGainDb = 0;

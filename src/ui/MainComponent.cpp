@@ -3331,7 +3331,8 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         ? editorCycle_ : juce::Range<juce::int64>{});
     take.controlPorts = mackiePorts_;
     if (monitorOnly || workspaceMode_==WorkspaceMode::live) take.cycle = {};
-    if (!recording && !monitorOnly && workspaceMode_==WorkspaceMode::live) {
+    const bool sequenceMix=sequenceMixAudition_.has_value() && !recording && !monitorOnly;
+    if (!sequenceMix && !recording && !monitorOnly && workspaceMode_==WorkspaceMode::live) {
         take.sections=live_.sections;
         take.cues=stagedCues_;
         if(!take.cues.empty() && take.cues.front().section<take.sections.size())
@@ -3370,7 +3371,12 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
     if (recording) cancelPadLearn();
     const bool audition = listeningTake_.has_value() && !recording && !monitorOnly;
     if (audition) take.cycle = listeningTake_->ticks;
-    const auto& playback = audition && listeningScore_ ? *listeningScore_ : *project_;
+    if (sequenceMix) {
+        take.playbackRange=sequenceMixAudition_->range;
+        take.cycle=sequenceMixAudition_->loop?take.playbackRange:juce::Range<juce::int64>{};
+        start=take.playbackRange.getStart();
+    }
+    const auto& playback = (audition || sequenceMix) && listeningScore_ ? *listeningScore_ : *project_;
     const auto result = transport_.start(deviceSettings_->devices(), playback, recording, tracks, inserts, start,
                                          auditionShift_, auditionRate_, inputTrack, &take, monitorOnly);
     if (result.failed()) {
@@ -3427,6 +3433,7 @@ void MainComponent::stopTransport() {
     auto recorded = transport_.stop(&parked, &controls);
     listeningTake_.reset();
     listeningScore_.reset();
+    sequenceMixAudition_.reset();
     if (recordTrack_ && project_) {
         const auto count = static_cast<int>(recorded.size());
         bool added = false;
@@ -6709,7 +6716,11 @@ void MainComponent::showToolMenu(std::size_t track) {
             auto* slot=slotAt(i);
             if (!slot) return;
             auto& m=*current();
-            if (slot->enabled) m.cellPlayers_.erase({id,slot->auditionId});
+            if (slot->enabled) {
+                const CellKey key{id,slot->auditionId};
+                m.cellPlayers_.erase(key);
+                if (m.sequenceMixAudition_ && m.sequenceMixAudition_->owner==key) m.stopTransport();
+            }
             if (slot->enabled && slot->plugin) {
                 if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
                 juce::MemoryBlock state;
@@ -6725,7 +6736,9 @@ void MainComponent::showToolMenu(std::size_t track) {
             if (!slot) return;
             auto& m=*current();
             if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
-            m.cellPlayers_.erase({id,slot->auditionId});
+            const CellKey key{id,slot->auditionId};
+            m.cellPlayers_.erase(key);
+            if (m.sequenceMixAudition_ && m.sequenceMixAudition_->owner==key) m.stopTransport();
             auto& row=m.toolChain(track);
             row.toolSlots.erase(row.toolSlots.begin()+i);
             row.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
@@ -7217,7 +7230,10 @@ void MainComponent::openToolWindow(std::size_t index,ToolSlot& slot) {
         window->attachEditor(std::move(editor));
         window->centreWithSize(window->getWidth(),window->getHeight());
         if (slot.preview) window->onClosed=[this] { if (!transportActive_) stopTransport(); };
-        else if (index!=globalToolOwner) window->onClosed=[this,key=CellKey{toolOwnerId(index),slot.auditionId}] { cellPlayers_.erase(key); };
+        else if (index!=globalToolOwner) window->onClosed=[this,key=CellKey{toolOwnerId(index),slot.auditionId}] {
+            cellPlayers_.erase(key);
+            if (sequenceMixAudition_ && sequenceMixAudition_->owner==key) stopTransport();
+        };
         slot.editor=std::move(window);
     }
     showStudioWindow(*slot.editor,*this);
@@ -9147,7 +9163,7 @@ void MainComponent::setWorkspaceMode(WorkspaceMode mode) {
 }
 
 void MainComponent::updateDrumLoop() {
-    if (listeningTake_) return;
+    if (listeningTake_ || sequenceMixAudition_) return;
     if (livePerformanceActive_ || workspaceMode_==WorkspaceMode::live || !transportActive_ || recordTrack_ || !transport_.isRunning()) return;
     const auto range = drumSteps_.looping() ? drumSteps_.loopRange() : cycleButton_.getToggleState() && !drumSteps_.isVisible()
         ? editorCycle_ : juce::Range<juce::int64>{};

@@ -53,5 +53,18 @@ int main() {
     auto ending=phrase;
     editPhrase(ending,chords,settings,PhraseEdit::ending,42);
     if (ending[0]!=phrase[0] || ending[1]!=phrase[1] || ending[2]!=Note{720,960,72,91}) return 14;
+    const std::vector<Note> timing{{240,360,60,85},{240,368,64,79},{480,610,60,91},
+                                    {2160,2280,65,80},{2640,2760,65,80}};
+    auto scattered=timing;
+    scatterTiming(scattered,chords,3840,120,60,17);
+    auto repeat=timing;
+    scatterTiming(repeat,chords,3840,120,60,17);
+    if (scattered==timing || scattered!=repeat || scattered[0].start!=scattered[1].start) return 15;
+    for (size_t i=0;i<timing.size();++i) {
+        if (scattered[i].pitch!=timing[i].pitch || scattered[i].velocity!=timing[i].velocity
+            || scattered[i].end-scattered[i].start!=timing[i].end-timing[i].start
+            || std::abs(scattered[i].start-timing[i].start)>36) return 16;
+    }
+    if (scattered[0].end>scattered[2].start || scattered[3].end>scattered[4].start) return 17;
     std::cout << "Sequence patterns, harmony, gaps, timing, candidate seeds and edit bounds passed\n";
 }

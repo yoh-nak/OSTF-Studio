@@ -169,6 +169,18 @@ juce::Result PreviewTransport::start(juce::AudioDeviceManager &devices, const os
     }
     const auto result = preparePlayback(project, tracks, inserts, device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples(), semitones, tempoRate, monitorOnly, options ? std::span<const ostfstudio::TakeSelection>(options->auditions) : std::span<const ostfstudio::TakeSelection>{});
     if (result.failed()) return result;
+    if (options && !record && !monitorOnly && !options->playbackRange.isEmpty()) {
+        const auto range=options->playbackRange;
+        if (range.getStart()<0 || range.getEnd()>scoreTicks_) {
+            stop();
+            return juce::Result::fail("Playback range is outside the project.");
+        }
+        if (range.getEnd()<scoreTicks_) {
+            scoreTicks_=range.getEnd();
+            lastSample_=std::llround(clock_.secondsAt(scoreTicks_)*sampleRate_);
+        }
+        startTick=range.getStart();
+    }
     if (startTick > 0 && !monitorOnly) seekToTick(startTick);
     if (monitorOnly && inputTrack && *inputTrack < tracks.size()) {
         sample_ = juce::roundToInt(clock_.secondsAt(startTick) * sampleRate_);

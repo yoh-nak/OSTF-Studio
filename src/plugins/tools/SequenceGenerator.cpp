@@ -98,8 +98,8 @@ public:
 class Editor final : public ostfstudio::StudioToolEditor, private Timer {
 public:
     explicit Editor(Sequence& processor):StudioToolEditor(processor),proc(processor),shapeEditor(face) {
-        for (auto* component:std::initializer_list<Component*>{&title,&instrument,&sections,&takeHeading,&banks,&drafts,&views,&shapes,
-            &shapeHeading,&shapeEditor,&message,&resolve,&lockSeed,&loop,&follow,&genrePreset})
+        for (auto* component:std::initializer_list<Component*>{&title,&instrument,&sections,&takeHeading,&banks,&views,&shapes,
+            &shapeHeading,&shapeEditor,&message,&resolve,&lockSeed,&loop,&follow,&mix,&genrePreset})
             addAndMakeVisible(component);
         title.setText("Sequence Generator",dontSendNotification);
         title.setFont(FontOptions(23.f,Font::bold));
@@ -111,11 +111,6 @@ public:
         banks.setTitle(toolText("Section takes","構成のテイク"));
         banks.setComponentID("sequence-bank");
         banks.changed=[this](int i){if (isPositiveAndBelow(i,bankIds.size())) run("bank",bankIds[i]);};
-        drafts.setTitle(toolText("Sequence ideas","シーケンス候補"));
-        drafts.setComponentID("sequence-draft");
-        sections.changed=[this](int i){if (isPositiveAndBelow(i,sectionIds.size())) run("section",sectionIds[i]);};
-        drafts.changed=[this](int id){run("draft",{},id);};
-
         views.setItems({{0,toolText("Shape","形状"),TabGlyph::rise},{1,toolText("Musical","音楽設定"),TabGlyph::notes},
                         {2,toolText("Advanced","詳細"),TabGlyph::offset}});
         views.setTitle(toolText("Generator controls","生成設定"));
@@ -149,6 +144,7 @@ public:
         addSlider(ratchet,11,"Ratchet","ラチェット",1,4,options.ratchet);
         addSlider(chance,12,"Chance %","発音確率 %",0,100,options.chance);
         addSlider(humanize,13,"Velocity variation","ベロシティの揺れ",0,30,options.humanize);
+        addSlider(scatterAmount,15,"Timing scatter %","タイミングの揺れ %",0,100,int(saved.getProperty("scatter",35)));
         addSlider(seed,14,"Seed","シード",1,999999,std::clamp(int(saved.getProperty("seed",1)),1,999999));
         seed.setEnabled(bool(saved["seedLock"]));
         toggle(lockSeed,"Lock seed","シード固定",bool(saved["seedLock"]));
@@ -156,6 +152,8 @@ public:
         toggle(resolve,"Resolve final note","最後の音をルートへ",options.resolve);
         toggle(loop,"Loop","ループ",bool(saved.getProperty("loop",false)));
         toggle(follow,"Follow playhead","再生位置に追従",bool(saved.getProperty("follow",true)));
+        toggle(mix,"Play with DAW","DAW全体で再生",bool(saved["mix"]));
+        mix.onClick=[this]{persist();updatePlayButtons();};
         loop.setTooltip(toolText("Use this loop setting on the next playback.","次の再生からこの設定を使います。"));
         genrePreset.setButtonText(toolText("Use project genre","曲のジャンルから設定"));
         genrePreset.onClick=[this]{loadGenre();};
@@ -167,15 +165,29 @@ public:
         addButton(listen,"Play section","構成を再生","listen");
         addButton(listenSong,"Play whole song","全体を再生","listenSong");
         addButton(stop,"Stop","停止","stop");
-        addButton(apply,"Save & use new take","新規テイクで保存して反映","apply");
         addButton(newTake,"Empty take","空のテイク","newTake");
         addButton(copyTake,"Duplicate take","テイクを複製","copyTake");
-        addButton(saveBank,"Save idea as take","候補をテイクに保存","saveBank");
-        addButton(useBank,"Use this take","このテイクを反映","useBank");
+        addButton(adoptTake,"Choose production take","本番採用","adoptTake");
+        addButton(deleteTake,"Delete unused take","未採用を削除","deleteTake");
+        deleteTake.onClick=[this] {
+            const auto selected=state;
+            Component::SafePointer<Editor> safe(this);
+            AlertWindow::showAsync(MessageBoxOptions().withIconType(MessageBoxIconType::WarningIcon)
+                .withTitle(toolText("Delete take?","テイクを削除しますか？"))
+                .withMessage(toolText("This removes the selected unused take from the track. You can undo this in Studio.",
+                    "選択した未採用テイクをトラックから削除します。Studioで取り消せます。"))
+                .withButton(MessageBoxButtonOptions(toolText("Delete","削除"),1).withRole(MessageBoxButtonRole::destroy))
+                .withButton(MessageBoxButtonOptions(toolText("Cancel","キャンセル"),0)
+                    .withRole(MessageBoxButtonRole::cancel).withPreferredAction(true))
+                .withAssociatedComponent(this),[safe,selected](int result) {
+                    if (safe && result==1 && safe->samePhrase(selected)) safe->run("deleteTake");
+                });
+        };
         addButton(vary,"Variation","変奏","variation");
+        addButton(scatter,"Scatter timing","タイミングを散らす","scatter");
         addButton(revoice,"Octave voicing","音域を調整","revoice");
         addButton(ending,"Resolve ending","終止音を調整","ending");
-        for (auto* button:{&generate,&apply})
+        for (auto* button:{&generate,&adoptTake})
             button->setColour(TextButton::buttonColourId,findColour(TextButton::buttonOnColourId));
         setResizable(true,true);
         setResizeLimits(770,640,INT_MAX,INT_MAX);
@@ -198,21 +210,21 @@ public:
         stop.setBounds(row.removeFromLeft(69).reduced(2,3));
         loop.setBounds(row.removeFromLeft(86).reduced(4,1));
         follow.setBounds(row.removeFromLeft(150).reduced(4,1));
+        mix.setBounds(row.removeFromLeft(144).reduced(4,1));
         songStrip=area.removeFromTop(20).reduced(2,2);
         area.removeFromTop(5);
         row=area.removeFromTop(32);
-        useBank.setBounds(row.removeFromRight(147).reduced(2,1));
+        adoptTake.setBounds(row.removeFromRight(114).reduced(2,1));
+        deleteTake.setBounds(row.removeFromRight(113).reduced(2,1));
         copyTake.setBounds(row.removeFromRight(117).reduced(2,1));
         newTake.setBounds(row.removeFromRight(98).reduced(2,1));
         takeHeading.setBounds(row.removeFromLeft(58));
         banks.setBounds(row.reduced(1,0));
         row=area.removeFromTop(32);
-        apply.setBounds(row.removeFromRight(187).reduced(2,1));
-        saveBank.setBounds(row.removeFromRight(133).reduced(2,1));
         ending.setBounds(row.removeFromRight(104).reduced(2,1));
         revoice.setBounds(row.removeFromRight(104).reduced(2,1));
         vary.setBounds(row.removeFromRight(86).reduced(2,1));
-        drafts.setBounds(row.reduced(1,0));
+        scatter.setBounds(row.removeFromRight(147).reduced(2,1));
 
         message.setBounds(area.removeFromBottom(26).reduced(4,1));
         const auto controlsHeight=page==0?std::clamp(area.getHeight()/2,212,300):194;
@@ -245,7 +257,7 @@ public:
             shapeEditor.setBounds(lower.reduced(2,2));
         } else {
             static constexpr std::array<int,5> musical{3,4,5,7,8};
-            static constexpr std::array<int,7> advanced{6,9,10,11,12,13,14};
+            static constexpr std::array<int,8> advanced{6,9,10,11,12,13,14,15};
             const auto settings=page==1?std::span<const int>(musical):std::span<const int>(advanced);
             const auto width=lower.getWidth()/4;
             for (size_t i=0;i<settings.size();++i) {
@@ -400,26 +412,32 @@ private:
 
     bool samePhrase(const var& other) const {
         return state["section"]==other["section"] && state["bank"]==other["bank"]
-            && state["draft"]==other["draft"] && state["notes"]==other["notes"];
+            && state["revision"]==other["revision"] && state["notes"]==other["notes"];
+    }
+
+    void updatePlayButtons() {
+        const bool withDaw=mix.getToggleState() && !state.isVoid();
+        listen.setEnabled(withDaw || (bool(state["ready"]) && state["notes"].size()>0));
+        listenSong.setEnabled(withDaw || (bool(state["ready"]) && bool(state["anyNotes"])));
     }
 
     void sendRollEdit(String action,int note,int64 at,int pitch,int64 length) {
         const auto response=send(toolObject({{"action",action},{"section",state["section"]},{"bank",state["bank"]},
-            {"draft",state["draft"]},{"note",note},{"at",at},{"pitch",pitch},{"length",length}}));
+            {"revision",state["revision"]},{"note",note},{"at",at},{"pitch",pitch},{"length",length}}));
         if (response.hasProperty("error")) message.setText(response["error"].toString(),dontSendNotification);
         else run("status");
     }
 
     Sequence& proc;
     Label title,instrument,message,shapeHeading,takeHeading;
-    ToolTabs sections,banks,drafts,views,shapes;
+    ToolTabs sections,banks,views,shapes;
     ShapeEditor shapeEditor;
     ComboBox mode,pitch,rhythm;
-    Slider rate,motif,octave,inversion,density,gate,swing,complexity,ratchet,chance,humanize,seed;
-    ToggleButton resolve,lockSeed,loop,follow;
-    TextButton cursor,generate,generateSong,compare,listen,listenSong,stop,apply,saveBank,useBank,newTake,copyTake,vary,revoice,ending,genrePreset;
-    std::array<Label,15> captions;
-    std::array<Component*,15> controls{};
+    Slider rate,motif,octave,inversion,density,gate,swing,complexity,ratchet,chance,humanize,seed,scatterAmount;
+    ToggleButton resolve,lockSeed,loop,follow,mix;
+    TextButton cursor,generate,generateSong,compare,listen,listenSong,stop,adoptTake,deleteTake,newTake,copyTake,vary,scatter,revoice,ending,genrePreset;
+    std::array<Label,16> captions;
+    std::array<Component*,16> controls{};
     var state;
     StringArray sectionIds,bankIds;
     Rectangle<int> roll,songStrip;
@@ -494,8 +512,8 @@ private:
             {"motif",int(motif.getValue())},{"octave",int(octave.getValue())},{"inversion",int(inversion.getValue())},
             {"density",int(density.getValue())},{"gate",int(gate.getValue())},{"swing",int(swing.getValue())},
             {"complexity",int(complexity.getValue())},{"ratchet",int(ratchet.getValue())},{"chance",int(chance.getValue())},
-            {"humanize",int(humanize.getValue())},{"seed",int(seed.getValue())},{"seedLock",lockSeed.getToggleState()},
-            {"resolve",resolve.getToggleState()},{"loop",loop.getToggleState()},{"follow",follow.getToggleState()}});
+            {"humanize",int(humanize.getValue())},{"scatter",int(scatterAmount.getValue())},{"seed",int(seed.getValue())},{"seedLock",lockSeed.getToggleState()},
+            {"resolve",resolve.getToggleState()},{"loop",loop.getToggleState()},{"follow",follow.getToggleState()},{"mix",mix.getToggleState()}});
         if (s.customShape) {
             Array<var> points;
             for (const auto point:s.shapePoints) points.add(point);
@@ -535,12 +553,13 @@ private:
         playhead=current.getProperty("tick",-1);
         repaint();
     }
-    void run(String action,const String& section={},int draft=-1) {
+    void run(String action,const String& section={}) {
         const bool comparison=action=="compare";
         if (comparison) action="generate";
-        auto query=toolObject({{"action",action},{"section",section},{"draft",draft},{"loop",loop.getToggleState()}});
-        if (action=="bank") query.getDynamicObject()->setProperty("bank",section);
-        if (action=="generate" || action=="generateSong" || action=="variation" || action=="revoice" || action=="ending") {
+        auto query=toolObject({{"action",action},{"section",action=="section"?var(section):state["section"]},
+            {"bank",action=="bank"?var(section):state["bank"]},{"revision",state["revision"]},
+            {"loop",loop.getToggleState()},{"mix",mix.getToggleState()}});
+        if (action=="generate" || action=="generateSong" || action=="variation" || action=="revoice" || action=="ending" || action=="scatter") {
             auto* fields=query.getDynamicObject();
             fields->setProperty("options",options());
             fields->setProperty("compare",comparison);
@@ -551,7 +570,7 @@ private:
             message.setText(response.getProperty("error",toolText("Open on a pitched MIDI track.","音程のあるMIDIトラックで開いてください。")).toString(),dontSendNotification);
             if (action=="status") {
                 playing=false;playhead=-1;
-                for (auto* button:{&generate,&generateSong,&compare,&listen,&listenSong,&apply,&saveBank,&useBank,&newTake,&copyTake,&vary,&revoice,&ending,&stop}) button->setEnabled(false);
+                for (auto* button:{&generate,&generateSong,&compare,&listen,&listenSong,&adoptTake,&deleteTake,&newTake,&copyTake,&vary,&scatter,&revoice,&ending,&stop}) button->setEnabled(false);
                 repaint();
             }
             return;
@@ -577,23 +596,14 @@ private:
             bankIds.clear();
             for (const auto& item:*list) {
                 const auto label=(item["id"].toString().isEmpty()?toolText("Arrangement","現在の演奏"):
-                    toolText("Take ","テイク ")+item["label"].toString())
-                    +(bool(item["active"])?toolText("  In use","  使用中"):String{});
+                    (item["label"].toString().startsWith("Take ")
+                         ?toolText("Take ","テイク ")+item["label"].toString().substring(5):item["label"].toString()))
+                    +(bool(item["active"])?toolText("  Production","  本番"):String{});
                 items.push_back({bankIds.size(),label,bool(item["active"])?TabGlyph::notes:TabGlyph::none});
                 bankIds.add(item["id"].toString());
             }
             banks.setItems(std::move(items));
-            banks.select(int(state["draft"])<0?bankIds.indexOf(state["bank"].toString()):-1);
-        }
-        if (const auto* list=state["drafts"].getArray()) {
-            std::vector<ToolTabs::Item> items;
-            for (const auto& item:*list) {
-                const auto label=toolText("Idea ","候補 ")+item["id"].toString()+"  ·  "+item["size"].toString()
-                    +(bool(item["committed"])?toolText("  Saved","  追加済み"):String{});
-                items.push_back({int(item["id"]),label,TabGlyph::none});
-            }
-            drafts.setItems(std::move(items));
-            drafts.select(int(state["draft"]));
+            banks.select(bankIds.indexOf(state["bank"].toString()));
         }
         const bool hasIdea=state["notes"].size()>0;
         const bool ready=bool(state["ready"]);
@@ -601,15 +611,13 @@ private:
         genrePreset.setTooltip(state["genre"].toString());
         generate.setEnabled(bool(state["allowed"]));compare.setEnabled(generate.isEnabled());
         generateSong.setEnabled(bool(state["songAllowed"]));
-        listen.setEnabled(hasIdea && ready);
-        listenSong.setEnabled(bool(state["anyDraft"]) && ready);
+        updatePlayButtons();
         stop.setEnabled(playing);
-        apply.setEnabled(bool(state["canApply"]));
-        saveBank.setEnabled(apply.isEnabled());
-        useBank.setEnabled(bool(state["canUseBank"]));
+        adoptTake.setEnabled(bool(state["canAdopt"]));
+        deleteTake.setEnabled(bool(state["canDelete"]));
         newTake.setEnabled(bool(state["canCreateTake"]));
         copyTake.setEnabled(bool(state["canCopyTake"]));
-        for (auto* button:{&vary,&revoice,&ending}) button->setEnabled(bool(state["canVary"]));
+        for (auto* button:{&vary,&scatter,&revoice,&ending}) button->setEnabled(bool(state["canVary"]));
         instrument.setText(ready?state["instrument"].toString():
             toolText("Assign a track instrument to audition","試聴するにはトラックに音源を設定"),dontSendNotification);
         auto details=state["message"].toString();
@@ -619,7 +627,7 @@ private:
             message.setText(details.isNotEmpty()?details:state["chords"].size()==0
                 ?toolText("Add chords to this section in Studio.","Studioでこの構成にコードを追加してください。")
                 :hasIdea?toolText("Double-click to add, drag to move, right-click to delete.","ダブルクリックで追加・ドラッグで移動・右クリックで削除")
-                :toolText("Choose a section and generate a phrase.","構成タブを選び、フレーズを生成します。"),dontSendNotification);
+                :toolText("Generate takes or add notes to an empty take.","テイクを生成するか、空のテイクにノートを追加します。"),dontSendNotification);
         repaint();
     }
 };

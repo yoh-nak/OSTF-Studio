@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Sequence Generator production takes and DAW audition
+
+Continued from 1f41d46 on codex/sequence-arranger-workspace. In the original AMXD, Bank deletion and selecting the OSTF Bank are separate operations. The Studio port now writes every generated candidate as a native per-section take during generation and records the full batch as one undoable edit. The production button changes the existing active comp; creating, auditioning, or deleting an inactive take does not change that comp. Deletion is confirmed and limited to a private source/output pair without surviving score references. Choose another production take before deleting the active one.
+
+Section and whole-song audition support both the sequence alone and the full Studio mixer. The latter uses a temporary comp projection and the normal DAW transport with an exact source-tick playback range. Both scopes can loop. The source score and production choices are unchanged by playback. The AMXD-inspired Timing Scatter creates an additional take, with a separate strength control and seeded shifts that preserve onset groups and existing gates. The reference AMXD's Live transfer and performance controller lanes are outside this work.
+
+Reviewed the SDK 0.12.0 (3c4a1cd) developer guide, take validator, and source note-window contract. The released APIs inspect and validate saved Core 5.4/6.0 data. Studio uses its existing editable Core 5.1/5.2 path with schema validation for committed comp changes. There are no new OSTF fields or SDK dependencies.
+
+The Windows x64 Release preview is build-tools/sequence-production-preview/OSTF Studio.exe. Four staged application smokes and 15 targeted CTests passed on the final build. The native tool smoke verifies batch take creation, production adoption, inactive deletion and undo, reopening the score, preserving the original with Timing Scatter, sequence-only section/song playback, DAW mix section/song playback, and section stop/loop boundaries. The screenshot is build-tools/sequence-production-preview/sequence-generator.png. macOS and package builds were not verified.
+
 ## Sequence Generator explicit takes and piano-roll edits
 
 Continued from 8ea0ab6 on codex/sequence-arranger-workspace. The original AMXD makes slot selection and official OSTF adoption separate, and supports piano-roll draw, drag and delete. Studio now exposes creating a blank take, duplicating an existing performance, previewing, and adopting from a dedicated take row. Empty and duplicate takes start inactive. Double-click draws, dragging moves with the current subdivision, and right-click deletes. The saved take is edited in place with undo, while editing the arrangement view or a candidate creates a draft. Whole-section take ownership and existing clip boundaries still govern native edits. Performance CC, bend and aftertouch lanes and the original genre-specific strategy engines remain outside this change.

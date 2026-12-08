@@ -126,6 +126,54 @@ inline void editPhrase(std::vector<Note>& notes,const std::vector<Chord>& chords
     if (target>=0) tail->pitch=target;
 }
 
+inline void scatterTiming(std::vector<Note>& notes,const std::vector<Chord>& chords,Tick duration,
+                          Tick grid,int amount,std::uint32_t seed) {
+    const auto shiftLimit=std::max<Tick>(1,grid)*std::clamp(amount,0,100)/200;
+    if (notes.empty() || shiftLimit<=0) return;
+    std::stable_sort(notes.begin(),notes.end(),[](const auto& a,const auto& b){return a.start<b.start;});
+    std::vector<Tick> nextAttack(notes.size(),duration);
+    std::array<Tick,128> next{};
+    next.fill(duration);
+    for (size_t i=notes.size();i-- > 0;) {
+        const auto pitch=std::clamp(notes[i].pitch,0,127);
+        nextAttack[i]=next[size_t(pitch)];
+        next[size_t(pitch)]=notes[i].start;
+    }
+
+    std::mt19937 rng(seed);
+    std::array<Tick,128> previousEnd{};
+    Tick previousAttack=-1;
+    for (size_t first=0;first<notes.size();) {
+        const auto attack=notes[first].start;
+        size_t last=first+1;
+        while (last<notes.size() && notes[last].start==attack) ++last;
+        auto low=std::max<Tick>(0,previousAttack+1);
+        auto high=last<notes.size()?notes[last].start-1:duration-1;
+        if (const auto chord=std::find_if(chords.begin(),chords.end(),[&](const auto& c) {
+            return c.start<=attack && attack<c.end;
+        });chord!=chords.end()) {
+            low=std::max(low,chord->start);
+            high=std::min(high,chord->end-1);
+        }
+        for (size_t i=first;i<last;++i) {
+            const auto pitch=std::clamp(notes[i].pitch,0,127);
+            low=std::max(low,previousEnd[size_t(pitch)]);
+            high=std::min(high,nextAttack[i]-(notes[i].end-attack));
+        }
+        const auto jitter=Tick(rng()%std::uint64_t(2*shiftLimit+1))-shiftLimit;
+        const auto shifted=low<=attack && attack<=high?std::clamp(attack+jitter,low,high):attack;
+        for (size_t i=first;i<last;++i) {
+            auto& note=notes[i];
+            note.end+=shifted-attack;
+            note.start=shifted;
+            const auto pitch=std::clamp(note.pitch,0,127);
+            previousEnd[size_t(pitch)]=std::max(previousEnd[size_t(pitch)],note.end);
+        }
+        previousAttack=shifted;
+        first=last;
+    }
+}
+
 inline double contour(Shape shape,double position) {
     switch (shape) {
         case Shape::rise: return 2*position-1;

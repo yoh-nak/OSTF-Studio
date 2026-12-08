@@ -3310,7 +3310,10 @@ void appendWholeTake(juce::var group, juce::var clips, juce::Range<juce::int64> 
         cursor = first + duration;
     }
     addSilence(ticks.getEnd());
-    const int ordinal=group["takes"].size();
+    juce::int64 ordinal=0;
+    if (const auto* existing=group["takes"].getArray())
+        for (const auto& take:*existing)
+            ordinal=std::max(ordinal,integer(take.getProperty("laneOrder",0))+1);
     arrayProperty(group,"takes").getArray()->add(object({{"id",takeId},{"kind","take"},{"laneOrder",ordinal},{"clipIds",sourceIds}}));
     auto comp=object({{"id",compId},{"name","Take "+juce::String(ordinal+1)},{"noteBoundary","authored"},{"compRegions",regions},
                       {"outputClipIds",outputIds}});
@@ -3446,6 +3449,58 @@ juce::Result OstfpPreview::compPlayback(const std::vector<ScoreCompChoice>& choi
 juce::Result OstfpPreview::selectScoreComp(const ScoreCompChoice& choice, juce::MemoryBlock& before) {
     return selectScoreComps({choice}, before);
 }
+
+juce::Result OstfpPreview::removeUnusedScoreTake(const ScoreCompChoice& choice, juce::MemoryBlock& before) try {
+    require(supportsScoreTakes() && choice.comp.isNotEmpty(),"Select an unused MIDI take.");
+    const auto base=savedScore(*this);
+    auto score=parseObject(base);
+    juce::var group,comp,track,take;
+    for (const auto& item:array(score["takeGroups"]))
+        if (item["id"]==choice.group && item["trackId"]==choice.track) group=item;
+    require(group.isObject(),"The take group no longer exists.");
+    require(group["activeCompId"]!=juce::var(choice.comp),"Choose another production take before deleting this take.");
+    for (const auto& item:array(group["comps"])) if (item["id"]==choice.comp) comp=item;
+    require(comp.isObject() && group["comps"].size()>1,"Keep at least one take in the section.");
+    juce::String takeId;
+    for (const auto& region:array(comp["compRegions"])) if (region["kind"]=="source") {
+        const auto id=region["takeId"].toString();
+        require(id.isNotEmpty() && (takeId.isEmpty() || takeId==id),"This comp uses more than one source take.");
+        takeId=id;
+    }
+    for (const auto& item:array(group["takes"])) if (item["id"]==takeId) take=item;
+    require(take.isObject(),"This comp has no dedicated source take.");
+    for (const auto& item:array(score["tracks"])) if (item["id"]==choice.track) track=item;
+    require(track.isObject(),"The take's track no longer exists.");
+
+    std::set<juce::String> removed{choice.comp,takeId};
+    std::set<juce::String> clipIds;
+    for (const auto& id:array(take["clipIds"])) clipIds.insert(id.toString());
+    for (const auto& id:array(comp["outputClipIds"])) clipIds.insert(id.toString());
+    for (const auto& region:array(comp["compRegions"])) removed.insert(region["id"].toString());
+    auto clips=track["clips"];
+    for (int i=clips.size();--i>=0;) {
+        const auto clip=clips[i];
+        const auto id=clip["id"].toString();
+        if (!clipIds.contains(id)) continue;
+        removed.insert(id);
+        for (const auto* field:{"notes","midiEvents"})
+            if (const auto* events=clip[field].getArray())
+                for (const auto& event:*events) removed.insert(event["id"].toString());
+        clips.getArray()->remove(i);
+    }
+    auto comps=group["comps"];
+    auto takes=group["takes"];
+    comps.getArray()->removeFirstMatchingValue(comp);
+    takes.getArray()->removeFirstMatchingValue(take);
+    removed.erase(juce::String{});
+    require(!referencesNote(score,removed),"This take or its MIDI data is still referenced by the project.");
+    reviseDocument(score,base,"remove-take-"+juce::Uuid().toString());
+    const auto bytes=editedScoreBytes(base,score,{"tracks","takeGroups","document"});
+    validateVersion(score["version"].toString(),bytes);
+    const auto result=restoreNoteScore(bytes);
+    if (result.wasOk()) before=base;
+    return result;
+} catch(const std::exception& error) {return juce::Result::fail(error.what());}
 
 juce::Result OstfpPreview::selectScoreComps(const std::vector<ScoreCompChoice>& choices, juce::MemoryBlock& before) try {
     const auto base = savedScore(*this, true);
