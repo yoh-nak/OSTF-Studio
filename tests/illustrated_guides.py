@@ -46,14 +46,20 @@ def verify():
                   "Visual Noise Cancel": "Ovn1", "Visual Rider": "Ovr2"}
     devices.update(prototypes)
     generator = "New Project Generator"
-    devices.add(generator)
+    learning_tools = {
+        "Scale Guide": "scale-guide",
+        "CAGED Guitar Chord Scale Guide": "caged-guide",
+        "Chord Voicing Guide": "chord-voicing-guide",
+    }
+    devices.update({generator, *learning_tools})
     released_codes = {p["code"] for p in release}
     workstation_categories = {
         "instruments": {renamed.get(p["code"], (display_name(p),))[0] for p in release
                                   if p["group"] == "instruments" and p["code"] != "Skp1"} | {"OSTF Studio"},
-        "ostf-tools": {p["name"] for p in release if p.get("requiresStudio")} | {generator},
+        "ostf-tools": {p["name"] for p in release if p.get("requiresStudio")} | {generator, *learning_tools},
     }
     screenshot_slugs = dict(renamed.values())
+    screenshot_slugs.update(learning_tools)
     screenshot_slugs["GM Sound Module"] = "gm-sound-module-mixer"
     screenshot_slugs["OSTF Formant Singer"] = "ostf-formant-singer-monitor"
     # Language buttons always lead to the corresponding page, including pages with device details.
@@ -85,7 +91,12 @@ def verify():
         for group in GROUPS:
             page = GALLERY / (group + suffix)
             detail = page.read_text(encoding="utf-8")
-            sections = re.split(r"^## ([^\n]+)\n", detail, flags=re.MULTILINE)
+            headings = r"^## ([^\n]+)\n"
+            if group == "ostf-tools":
+                # Learning Tools groups three devices under a navigation heading.
+                names = "|".join(map(re.escape, learning_tools))
+                headings = rf"^(?:## (?!Learning Tools$)|### (?=(?:{names})$))([^\n]+)\n"
+            sections = re.split(headings, detail, flags=re.MULTILINE)
             count = re.search(rf"^## \[.*?\((\d+)\)\]\({re.escape(page.name)}\)$", overview, re.MULTILINE)
             assert count and int(count[1]) == len(sections[1::2]), (index, group, "device count")
             if group == "ostf-tools":

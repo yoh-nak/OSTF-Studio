@@ -28,6 +28,9 @@ Abre la guía de cada grupo o el enlace directo al plug-in.
 ## [OSTF Tools](ostf-tools.es.md)
 
 - <a name="new-project-generator"></a>[New Project Generator](ostf-tools.es.md#new-project-generator) · <a name="ostf-scale-editor"></a>[OSTF Scale Editor](ostf-tools.es.md#ostf-scale-editor)
+- <a name="scale-guide"></a>[Scale Guide](ostf-tools.es.md#scale-guide)
+- <a name="caged-guitar-chord-scale-guide"></a>[CAGED Guitar Chord Scale Guide](ostf-tools.es.md#caged-guitar-chord-scale-guide)
+- <a name="chord-voicing-guide"></a>[Chord Voicing Guide](ostf-tools.es.md#chord-voicing-guide)
 - <a name="ostf-velocity-shaper"></a>[OSTF Velocity Shaper](ostf-tools.es.md#ostf-velocity-shaper)
 - <a name="ostf-guitar-voicer"></a>[OSTF Guitar Voicer](ostf-tools.es.md#ostf-guitar-voicer)
 - <a name="ostf-motif-expander"></a>[OSTF Motif Expander](ostf-tools.es.md#ostf-motif-expander)

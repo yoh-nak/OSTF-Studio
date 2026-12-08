@@ -133,7 +133,7 @@ On Apply, the development host checks that the preview still belongs to the sele
 
 On a sustained guitar or keyboard note, listen to the attack of each subdivision through the track instrument.
 
-![A three-note selection with a bar-gradient split preview](../images/plugins/ostf-note-split.png)
+![A nine-note selection with the bar-gradient split preview](../images/plugins/ostf-note-split.png)
 
 ## OSTF Chord Trigger
 

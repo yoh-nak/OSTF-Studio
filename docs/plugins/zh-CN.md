@@ -4,15 +4,15 @@
 
 [Studio 操作手册](../manual/zh-CN.md)
 
-本目录介绍开发版的 63 个条目，其中包括可选的原生工具 New Project Generator。公开 Alpha 3 安装包包含该版本的 58 个 VST3。开发版原型在对应条目中注明。
+本目录介绍开发版的 66 个条目，其中包括可选的原生工具 New Project Generator。公开 Alpha 3 安装包包含该版本的 58 个 VST3。开发版原型在对应条目中注明。
 
 在其他 DAW 中，将乐器放到乐器轨道，将效果器放到音频效果插槽。若要编辑 Studio 项目的音符和录制版本，请加载 OSTF Studio (VST3) 乐器。
 
-## [OSTF Tools (14)](ostf-tools.zh-CN.md)
+## [OSTF Tools (17)](ostf-tools.zh-CN.md)
 
 [<img src="../images/new-project-generator.png" alt="New Project Generator" width="360">](ostf-tools.zh-CN.md#new-project-generator)
 
-[New Project Generator](ostf-tools.zh-CN.md#new-project-generator) · [OSTF Scale Editor](ostf-tools.zh-CN.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.zh-CN.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.zh-CN.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.zh-CN.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.zh-CN.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.zh-CN.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.zh-CN.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.zh-CN.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.zh-CN.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.zh-CN.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.zh-CN.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.zh-CN.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.zh-CN.md#ostf-transpose)
+[New Project Generator](ostf-tools.zh-CN.md#new-project-generator) · [Scale Guide](ostf-tools.zh-CN.md#scale-guide) · [CAGED Guitar Chord Scale Guide](ostf-tools.zh-CN.md#caged-guitar-chord-scale-guide) · [Chord Voicing Guide](ostf-tools.zh-CN.md#chord-voicing-guide) · [OSTF Scale Editor](ostf-tools.zh-CN.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.zh-CN.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.zh-CN.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.zh-CN.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.zh-CN.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.zh-CN.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.zh-CN.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.zh-CN.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.zh-CN.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.zh-CN.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.zh-CN.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.zh-CN.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.zh-CN.md#ostf-transpose)
 
 [了解开发版的三款学习工具](ostf-tools.zh-CN.md#learning-tools)。
 

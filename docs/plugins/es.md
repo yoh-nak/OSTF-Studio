@@ -4,15 +4,15 @@
 
 [Manual de Studio](../manual/es.md)
 
-El catálogo reúne 63 entradas de la versión de desarrollo, incluida la herramienta nativa opcional New Project Generator. Los instaladores de Alpha 3 pública incluyen los 58 VST3 de aquella versión. Los prototipos tienen una indicación en su ficha.
+El catálogo reúne 66 entradas de la versión de desarrollo, incluida la herramienta nativa opcional New Project Generator. Los instaladores de Alpha 3 pública incluyen los 58 VST3 de aquella versión. Los prototipos tienen una indicación en su ficha.
 
 En otra DAW, coloca los instrumentos en pistas de instrumento y los efectos en ranuras de audio. Para editar notas y tomas de un proyecto de Studio, abre OSTF Studio (VST3) como instrumento.
 
-## [OSTF Tools (14)](ostf-tools.es.md)
+## [OSTF Tools (17)](ostf-tools.es.md)
 
 [<img src="../images/new-project-generator.png" alt="New Project Generator" width="360">](ostf-tools.es.md#new-project-generator)
 
-[New Project Generator](ostf-tools.es.md#new-project-generator) · [OSTF Scale Editor](ostf-tools.es.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.es.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.es.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.es.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.es.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.es.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.es.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.es.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.es.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.es.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.es.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.es.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.es.md#ostf-transpose)
+[New Project Generator](ostf-tools.es.md#new-project-generator) · [Scale Guide](ostf-tools.es.md#scale-guide) · [CAGED Guitar Chord Scale Guide](ostf-tools.es.md#caged-guitar-chord-scale-guide) · [Chord Voicing Guide](ostf-tools.es.md#chord-voicing-guide) · [OSTF Scale Editor](ostf-tools.es.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.es.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.es.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.es.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.es.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.es.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.es.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.es.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.es.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.es.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.es.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.es.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.es.md#ostf-transpose)
 
 [Explorar las herramientas de aprendizaje de la versión de desarrollo](ostf-tools.es.md#learning-tools).
 

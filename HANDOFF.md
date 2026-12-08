@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Public OSTF Tools screenshots
+
+The four catalogue editions share the refreshed OSTF Tools images. Native panels, all three New Project Generator steps and the plug-in browser were captured from the Windows x64 development UI with the shared control theme introduced in 5bbe00e. Scale Editor and the three learning guides were rendered from the current embedded pages with the same shared stylesheet and demonstration material. The catalogue indexes now include the three learning guides and count 17 OSTF Tools. The illustrated-guide check verified 66 development entries per language and relative links across 58 guides. The published installer inventory remains 58 VST3s. This work is outside the OSTF SDK boundary.
+
 ## Public instrument and OSTF Tools catalogue categories
 
 The four illustrated catalogue editions use dedicated instruments and OSTF Tools pages, each with separate thumbnails and index links. The former combined pages provide links at the original device anchors. OSTF Studio is listed with the instruments because its VST3 loads in a host instrument slot. Existing device anchors and screenshots are retained. The catalogue check verifies classification against the installer inventory and the Studio requirement for the tools. This documentation change does not cross an OSTF SDK boundary.

@@ -6,7 +6,7 @@
 
 [See the development build · DAW / OSTF Tools / plug-ins](../manual/development-preview.en.md)
 
-This catalogue covers 63 development entries, including the optional native New Project Generator. The development build combines the Lead and Pad banks in Asterism. The published Alpha 3 still contains its original 58 VST3s.
+This catalogue covers 66 development entries, including the optional native New Project Generator. The development build combines the Lead and Pad banks in Asterism. The published Alpha 3 still contains its original 58 VST3s.
 
 In another DAW, load an instrument on an instrument track or put a reverb or tuner in an audio effect slot. To edit a Studio project’s notes and takes, load **OSTF Studio (VST3)** in your DAW and open its tools inside the workstation. [Set up Studio in another DAW](../manual/en.md#studio-vst3)
 
@@ -14,11 +14,11 @@ To try the new MIDI tools, start with [Velocity Range](ostf-tools.en.md#ostf-vel
 
 To rehearse a part with your own drum sound, use [Practice Drummer](ostf-tools.en.md#ostf-practice-drummer). To move an existing phrase into another register, use [Transpose](ostf-tools.en.md#ostf-transpose). For a playable electric guitar sound with CC11 wah, load [PM Synth Guitar](instruments.en.md#pm-synth-guitar) as the instrument.
 
-## [OSTF Tools (14)](ostf-tools.en.md)
+## [OSTF Tools (17)](ostf-tools.en.md)
 
 [<img src="../images/new-project-generator.png" alt="New Project Generator" width="360">](ostf-tools.en.md#new-project-generator)
 
-[New Project Generator](ostf-tools.en.md#new-project-generator) · [OSTF Scale Editor](ostf-tools.en.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.en.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.en.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.en.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.en.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.en.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.en.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.en.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.en.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.en.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.en.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.en.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.en.md#ostf-transpose)
+[New Project Generator](ostf-tools.en.md#new-project-generator) · [Scale Guide](ostf-tools.en.md#scale-guide) · [CAGED Guitar Chord Scale Guide](ostf-tools.en.md#caged-guitar-chord-scale-guide) · [Chord Voicing Guide](ostf-tools.en.md#chord-voicing-guide) · [OSTF Scale Editor](ostf-tools.en.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.en.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.en.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.en.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.en.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.en.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.en.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.en.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.en.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.en.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.en.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.en.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.en.md#ostf-transpose)
 
 [Explore the development build’s learning tools](ostf-tools.en.md#learning-tools).
 

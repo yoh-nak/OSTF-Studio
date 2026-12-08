@@ -135,7 +135,7 @@ MIDIトラックの **Tools → OSTF Note Split** を開き、ピアノロール
 
 適用時には、プレビューしたノートが現在も選択されているかを確認します。選択を変えた場合は、プレビューを更新してから適用してください。各ノートの最初の発音には元のノートIDが残ります。
 
-![3音を異なる密度で分割するプレビュー](../images/plugins/ostf-note-split.png)
+![選択した9音を分割するプレビュー](../images/plugins/ostf-note-split.png)
 
 ## OSTF Chord Trigger
 
