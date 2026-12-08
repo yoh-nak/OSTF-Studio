@@ -34,13 +34,19 @@ Asigna un instrumento a una pista MIDI melódica. Arrastra una guía desde **Plu
 
 Consulta las notas y los grados de una escala en el piano, la guitarra o el bajo. En las escalas compatibles de siete notas puedes estudiar las tríadas y los acordes de séptima de cada grado. Compara do mayor con re dórico para escuchar cómo cambia el carácter de las mismas notas con otra tónica.
 
+[![Teclado, modos relacionados y acordes de séptima de cada grado en Scale Guide](../images/plugins/scale-guide.png)](../images/plugins/scale-guide.png)
+
 ### CAGED Guitar Chord Scale Guide
 
 Sigue las formas C, A, G, E y D por el diapasón y consulta las escalas superpuestas en posiciones bajas y altas. En do mayor, compara la forma abierta C con la forma A vecina. La guía indica las notas que comparten cuerda y traste, y las que suenan a la misma altura en cuerdas diferentes.
 
+[![Diapasón y comparación de las formas C y A en la guía CAGED](../images/plugins/caged-guide.png)](../images/plugins/caged-guide.png)
+
 ### Chord Voicing Guide
 
 Elige un acorde, un instrumento de estudio, un género, el número de intérpretes y una técnica para ver la distribución por manos y partes. En Cmaj7, selecciona **Drop 2** para ver la nota que baja una octava y escuchar las dos disposiciones. Para instrumentos transpositores, puedes ver la altura real y la escrita, y elegir la grafía enarmónica.
+
+[![Comparación Drop 2, teclado y distribución por manos en Chord Voicing Guide](../images/plugins/chord-voicing-guide.png)](../images/plugins/chord-voicing-guide.png)
 
 ## OSTF Scale Editor
 

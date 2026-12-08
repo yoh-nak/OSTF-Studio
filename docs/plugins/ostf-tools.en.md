@@ -34,13 +34,19 @@ Assign an instrument to a pitched MIDI track. Drag a guide from **Plug-ins → O
 
 Study scale tones and degrees on piano, guitar and bass. For supported seven-note scales, explore the triads and seventh chords on each degree. Switch from C major to D Dorian to hear how the same pitch collection sounds with a different tonic.
 
+[![Scale Guide keyboard, related modes and scale-degree seventh chords](../images/plugins/scale-guide.png)](../images/plugins/scale-guide.png)
+
 ### CAGED Guitar Chord Scale Guide
 
 Trace the C, A, G, E and D forms across the fretboard and inspect scale overlays in low and high positions. For C major, open **Connect forms along the neck** and compare the open C form with the neighboring A form. See which notes share a string and fret and which sound at the same pitch on different strings.
 
+[![CAGED guide fretboard with a comparison of the C and A forms](../images/plugins/caged-guide.png)](../images/plugins/caged-guide.png)
+
 ### Chord Voicing Guide
 
 Choose a chord, study instrument, genre, performer count and technique, then inspect the hand and player assignments. Select a Cmaj7 **Drop 2** candidate to see the note that moves down an octave and hear the close and open voicings. Transposing instruments show concert and written notes, with an enharmonic spelling choice.
+
+[![Chord Voicing Guide with the Drop 2 comparison, keyboard and hand assignments](../images/plugins/chord-voicing-guide.png)](../images/plugins/chord-voicing-guide.png)
 
 ## OSTF Scale Editor
 

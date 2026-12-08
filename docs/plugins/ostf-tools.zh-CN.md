@@ -34,13 +34,19 @@
 
 在钢琴、吉他和贝斯视图中查看音阶音与音级。对于支持的七声音阶，可以学习各级的三和弦及七和弦。试着从 C 大调切换到 D 多利亚，比较相同音集在主音改变后的听感。
 
+[![Scale Guide 中的键盘、同音集调式和各级七和弦](../images/plugins/scale-guide.png)](../images/plugins/scale-guide.png)
+
 ### CAGED Guitar Chord Scale Guide
 
 沿指板查看 C、A、G、E、D 五种指型，以及高低把位的音阶叠加。在 C 大调中试听开放 C 指型和相邻 A 指型，可看出哪些音留在相同的弦和品位，哪些音在不同弦上保持相同音高。
 
+[![CAGED 指板以及 C 和 A 指型对比](../images/plugins/caged-guide.png)](../images/plugins/caged-guide.png)
+
 ### Chord Voicing Guide
 
 选择和弦、学习用乐器、风格、演奏者人数和技巧，查看各只手或各声部的分配。选择 Cmaj7 的 **Drop 2**，查看降低八度的音，并试听密集排列与开放排列。移调乐器同时显示实际音高和记谱音高，也可以切换等音拼写。
+
+[![Chord Voicing Guide 的 Drop 2 对比、键盘和双手分配](../images/plugins/chord-voicing-guide.png)](../images/plugins/chord-voicing-guide.png)
 
 ## OSTF Scale Editor
 

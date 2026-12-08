@@ -34,13 +34,19 @@ OSTF Toolsブラウザから **New Project Generator** をアレンジ画面ま�
 
 スケールの構成音と度数をピアノ、ギター、ベースで確認できます。7音の対応スケールでは各度数上の三和音・七の和音も調べられます。たとえば CメジャーからDドリアンへ切り替え、同じ音の集まりでも主音が変わる響きを聴き比べます。
 
+[![Scale Guideの鍵盤、同じ構成音を持つモードの比較、スケール上の七の和音](../images/plugins/scale-guide.png)](../images/plugins/scale-guide.png)
+
 ### CAGED Guitar Chord Scale Guide
 
 C・A・G・E・Dのフォームを指板上でつなぎ、低・高ポジションとスケールの重なりを確認できます。Cメジャーで **同じコードを指板上でつなぐ** を開き、開放Cフォームと隣のAフォームをA/Bで試聴します。同じ弦・フレットに残る音と、別の弦で鳴る同じ高さの音を見分けられます。
 
+[![CAGED Guitar Chord Scale Guideの指板とC・Aフォーム比較](../images/plugins/caged-guide.png)](../images/plugins/caged-guide.png)
+
 ### Chord Voicing Guide
 
 コード、学習用の楽器、ジャンル、奏者数や奏法を選び、手やパートごとの割り振りを確認できます。たとえば Cmaj7の **Drop 2** を選ぶと、密集配置から1オクターブ下がる音を確認し、両方を試聴できます。移調楽器は実音と記譜音を表示し、異名同音の表記も切り替えられます。
+
+[![Chord Voicing GuideのDrop 2比較、鍵盤、左右のパート](../images/plugins/chord-voicing-guide.png)](../images/plugins/chord-voicing-guide.png)
 
 ## OSTF Scale Editor
 
