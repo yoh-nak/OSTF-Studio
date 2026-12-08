@@ -18,6 +18,7 @@ public:
     }
 };
 std::unique_ptr<NativeTool> makeScaleEditor();
+std::unique_ptr<NativeTool> makeSequenceGenerator();
 std::unique_ptr<NativeTool> makeNoteSplit();
 std::unique_ptr<NativeTool> makeGuitarVoicer();
 std::unique_ptr<NativeTool> makeMotifExpander();
@@ -47,6 +48,7 @@ inline constexpr NativeToolEntry nativeTools[] {
     {"Guitar Voicer", "guitar-voicer", true, makeGuitarVoicer},
     {"Motif Expander", "motif-expander", true, makeMotifExpander},
     {"Practice Drummer", "practice-drummer", false, makePracticeDrummer},
+    {"Sequence Generator", "sequence-generator", true, makeSequenceGenerator},
     {"Transpose", "transpose", true, makeTranspose},
     {"Chord Trigger", "chord-trigger", true, makeChordTrigger},
     {"Rhythm Generator", "rhythm-generator", false, makeRhythmGenerator},

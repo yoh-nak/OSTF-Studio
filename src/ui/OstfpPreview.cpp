@@ -3321,7 +3321,7 @@ void appendWholeTake(juce::var group, juce::var clips, juce::Range<juce::int64> 
 }
 }
 
-juce::Result OstfpPreview::addScoreTake(size_t trackIndex, juce::Range<juce::int64> ticks, juce::MemoryBlock& before,TakeCopy* copy) try {
+juce::Result OstfpPreview::addScoreTake(size_t trackIndex, juce::Range<juce::int64> ticks, juce::MemoryBlock& before,TakeCopy* copy,juce::String* newComp) try {
     require(trackIndex<sourceTrackCount() && trackKinds[trackIndex]!=TrackKind::audio && !ticks.isEmpty(),"Select a MIDI track and section.");
     const auto base=savedScore(*this,true);
     auto score=parseObject(base);
@@ -3395,11 +3395,16 @@ juce::Result OstfpPreview::addScoreTake(size_t trackIndex, juce::Range<juce::int
     if (newOutputs.empty()) newOutputs.push_back(blank());
     for (auto c:newOutputs) clips.getArray()->add(c);
     appendWholeTake(group,clips,ticks,newOutputs,false);
-    if (copy) copy->newComp=group["comps"][group["comps"].size()-1]["id"].toString();
+    const auto appendedComp=group["comps"][group["comps"].size()-1]["id"].toString();
+    if (copy) copy->newComp=appendedComp;
     reviseDocument(score,base,"take-"+juce::Uuid().toString());
     const auto bytes=editedScoreBytes(base,score,{"takeGroups","tracks","document"});
     validateVersion(score["version"].toString(),bytes);
-    const auto r=restoreNoteScore(bytes); if(r.wasOk()) before=base;
+    const auto r=restoreNoteScore(bytes);
+    if (r.wasOk()) {
+        before=base;
+        if (newComp) *newComp=appendedComp;
+    }
     return r;
 } catch(const std::exception& e){return juce::Result::fail(e.what());}
 

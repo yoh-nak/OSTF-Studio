@@ -3205,6 +3205,59 @@ int checkNativeTools() {
     voicing.editor->closeButtonPressed();
     if (!studio->cellPlayers_.empty() || studio->project_->sourceScore != original
         || studio->cursorTick_ != cursor || studio->historyRevision_ != revision) return 34;
+    juce::MemoryInputStream source(BinaryData::neonplatforms_ostfp,BinaryData::neonplatforms_ostfpSize,false);
+    std::unique_ptr<ostfstudio::OstfpPreview> demo;
+    if (ostfstudio::readOstfpPreview(source,demo).failed()) return 38;
+    auto auditionInstrument=std::move(track.instance);
+    demo->savedMix.reset();
+    demo->lyricTrackIds.clear();
+    studio->adoptProject(std::move(demo), "Neon Platforms",false,{});
+    const auto keys=studio->project_->trackIds.indexOf("keys");
+    if (keys<0) return 39;
+    const auto target=size_t(keys);
+    studio->selectTrack(target);
+    studio->trackControls_[target]->instance=std::move(auditionInstrument);
+    studio->trackControls_[target]->playableInstrument=true;
+    const auto* sequenceType=findNativeTool("sequence-generator");
+    if (!sequenceType) return 40;
+    const auto listed=studio->ensurePluginBrowser().find(nativeToolDescription(*sequenceType).createIdentifierString());
+    if (!listed) return 40;
+    studio->addTool(target,*listed);
+    const auto& sequence=studio->toolChain(target).toolSlots.back();
+    if (!sequence || !sequence->editor || !sequence->sectionRequest) return 41;
+    auto& sequenceEditor=*sequence->editor->getContentComponent();
+    auto* compareButton=dynamic_cast<juce::TextButton*>(sequenceEditor.findChildWithID("sequence-compare"));
+    auto* choices=dynamic_cast<juce::ComboBox*>(sequenceEditor.findChildWithID("sequence-draft"));
+    if (!compareButton || !compareButton->isEnabled() || !choices) return 51;
+    compareButton->onClick();
+    if (choices->getNumItems()<2) return 52;
+    const auto seed=toolObject({{"density",100},{"chance",100}});
+    const auto sequenceRequest=[&](const juce::String& action,int draft=-1) {
+        return sequence->sectionRequest(toolObject({{"action",action},{"section","part-1"},{"draft",draft},
+            {"seed",42},{"compare",true},{"options",seed}}));
+    };
+    const auto beforeSequence=studio->project_->sourceScore;
+    const auto selected=sequenceRequest("section");
+    if (selected["chords"].size()==0 || !bool(selected["ready"]) || !bool(selected["canApply"])) return 42;
+    const auto ideas=sequenceRequest("generate");
+    const int draft=ideas["draft"];
+    if (ideas["drafts"].size()<2 || ideas["notes"].size()==0 || studio->project_->sourceScore!=beforeSequence) return 43;
+    const auto playing=sequenceRequest("listen",draft);
+    if (playing.hasProperty("error") || studio->cellPlayers_.size()!=1
+        || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()!=size_t(ideas["notes"].size())) return 44;
+    audio.render(preview,{},audio.rate);
+    if (preview.getMagnitude(0,preview.getNumSamples())<=1.e-6f || !bool(sequenceRequest("stop")["ok"])) return 45;
+    const auto applied=sequenceRequest("apply",draft);
+    if (applied.hasProperty("error")) { std::cerr << applied["error"].toString(); return 46; }
+    if (studio->project_->sourceScore==beforeSequence || !studio->cellPlayers_.empty()) return 47;
+    const auto candidate=std::find_if(studio->project_->compChoices.begin(),studio->project_->compChoices.end(),
+        [&](const auto& c){return c.track=="keys" && !c.active && c.ticks.getStart()==0;});
+    if (candidate==studio->project_->compChoices.end()) return 48;
+    if (candidate->outputClipIds.size()!=1) return 49;
+    const auto playback=studio->project_->compOutputNotes.find(candidate->outputClipIds[0]);
+    if (playback==studio->project_->compOutputNotes.end() || playback->second.size()!=size_t(ideas["notes"].size())) return 49;
+    studio->undoPianoEdit(false);
+    if (studio->project_->sourceScore!=beforeSequence || !sequenceRequest("apply",draft).hasProperty("error")) return 50;
     return 0;
 }
 
@@ -3232,7 +3285,7 @@ int checkBundledToolsBrowser() {
     const auto names = displayedTools();
     for (const auto* name : {"Arpeggiator", "Chord Trigger", "Guitar Voicer", "Legato", "Motif Expander", "Note Split",
                              "Practice Drummer", "Quantize", "Rhythm Generator", "Scale Editor", "Scale Guide", "Transpose",
-                             "Velocity Range", "Velocity Shaper", "CAGED Guitar Chord Scale Guide", "Chord Voicing Guide"}) {
+                             "Velocity Range", "Velocity Shaper", "CAGED Guitar Chord Scale Guide", "Chord Voicing Guide", "Sequence Generator"}) {
         if (std::count(names.begin(), names.end(), juce::String(name)) != 1) {
             std::cerr << "Missing or duplicate bundled tool: " << name << '\n';
             return 3;

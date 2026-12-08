@@ -235,7 +235,8 @@ struct OstfpPreview {
         juce::String sourceComp, newComp;
         std::map<juce::String,juce::String> noteIds;
     };
-    juce::Result addScoreTake(size_t track,juce::Range<juce::int64>,juce::MemoryBlock& before,TakeCopy* copy=nullptr);
+    juce::Result addScoreTake(size_t track,juce::Range<juce::int64>,juce::MemoryBlock& before,TakeCopy* copy=nullptr,
+                             juce::String* newComp=nullptr);
     juce::Result compPlayback(const std::vector<ScoreCompChoice>&, std::unique_ptr<OstfpPreview>&) const;
     juce::Result selectScoreComps(const std::vector<ScoreCompChoice>&, juce::MemoryBlock& before);
     juce::Result selectScoreComp(const ScoreCompChoice& choice, juce::MemoryBlock& before);

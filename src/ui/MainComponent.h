@@ -46,7 +46,7 @@ namespace Steinberg::Vst { class IComponent; }
 
 
 struct MotifSession;
-namespace ostfstudio { struct SdkClipDestination; }
+namespace ostfstudio { struct SdkClipDestination; struct SequenceSession; }
 
 class MainComponent final : public juce::Component, public juce::TooltipClient, public juce::DragAndDropContainer,
                             public juce::FileDragAndDropTarget, public juce::DragAndDropTarget, private juce::MenuBarModel, private juce::MidiInputCallback, private juce::Timer, private juce::ScrollBar::Listener {
@@ -341,6 +341,7 @@ private:
     juce::var learningGuideRequest(const juce::String& trackId,const juce::String& auditionId,const juce::var&);
     juce::var sectionToolRequest(const juce::String& track,const juce::String& auditionId,unsigned flags,const juce::var&,
                                  std::vector<ostfstudio::NoteEdit>* boundaryEdits=nullptr);
+    juce::var sequenceToolRequest(const juce::String&,const juce::String&,ostfstudio::SequenceSession&,const juce::var&);
     juce::var motifToolRequest(const juce::String&,const juce::String&,const std::shared_ptr<MotifSession>&,const juce::var&);
     void openToolWindow(std::size_t,ToolSlot&);
     int nextSharedChannel(std::size_t owner) const;

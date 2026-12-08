@@ -29,6 +29,10 @@ add_executable(ostf_studio_core_tests tests/timeline_model_tests.cpp)
 target_link_libraries(ostf_studio_core_tests PRIVATE ostf_studio_core)
 add_test(NAME ostf_studio_core_tests COMMAND ostf_studio_core_tests)
 
+add_executable(ostf_sequence_plan_tests tests/sequence_plan_tests.cpp)
+target_include_directories(ostf_sequence_plan_tests PRIVATE src)
+add_test(NAME ostf_sequence_plan_tests COMMAND ostf_sequence_plan_tests)
+
 add_executable(ostf_analyzer_meter_tests tests/analyzer_meter_tests.cpp)
 target_include_directories(ostf_analyzer_meter_tests PRIVATE src/plugins/effects)
 add_test(NAME ostf_analyzer_meter_tests COMMAND ostf_analyzer_meter_tests)
@@ -182,7 +186,7 @@ if (OSTF_STUDIO_BUILD_GUI)
         tests/notation_smoke.cpp tests/transport_smoke.cpp tests/piano_edit_smoke.cpp tests/theory_guide_smoke.cpp)
     set_property(SOURCE src/ui/PluginBrowser.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
         "$<TARGET_PROPERTY:jsoncons,INTERFACE_INCLUDE_DIRECTORIES>")
-    set_property(SOURCE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SectionToolEdits.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${ostf_vst_sdk}")
+    set_property(SOURCE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SequenceTool.cpp src/ui/SectionToolEdits.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${ostf_vst_sdk}")
     if (WIN32)
         target_compile_definitions(OSTFStudio PRIVATE JUCE_ASIO=$<BOOL:${OSTF_STUDIO_ENABLE_ASIO}>)
     elseif (APPLE)
@@ -229,7 +233,7 @@ if (OSTF_STUDIO_BUILD_GUI)
         target_include_directories(${studio_target} PRIVATE "${ostf_vst_sdk}")
         target_link_libraries(${studio_target} PRIVATE ostf_scale_document OSTFScaleAdviser juce::juce_javascript)
         juce_generate_juce_header(${studio_target})
-        target_sources(${studio_target} PRIVATE src/ui/MainComponent.cpp src/ui/NewProjectGenerator.cpp src/ui/ProjectNotes.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SectionToolEdits.cpp src/ui/SystemUsageMeter.cpp src/ui/AudioNoteEditing.cpp src/ui/ArrangementClipEdits.cpp src/ui/ChordReview.cpp src/ui/OstfpPreview.cpp
+        target_sources(${studio_target} PRIVATE src/ui/MainComponent.cpp src/ui/NewProjectGenerator.cpp src/ui/ProjectNotes.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SequenceTool.cpp src/ui/SectionToolEdits.cpp src/ui/SystemUsageMeter.cpp src/ui/AudioNoteEditing.cpp src/ui/ArrangementClipEdits.cpp src/ui/ChordReview.cpp src/ui/OstfpPreview.cpp
             src/ui/DeviceSettingsWindow.cpp src/ui/MasterAnalyzer.cpp src/ui/MixerPanel.cpp src/ui/PluginBrowser.cpp src/ui/PreviewTransport.cpp
             src/ui/SongMidi.cpp src/ui/StudioLanguage.cpp src/ui/Notation.cpp src/ui/ScoreView.cpp src/ui/ScorePdfPages.cpp src/ui/MediaImport.cpp src/ui/ScoreImportData.cpp src/ui/DawProject.cpp src/ui/StemTranscription.cpp src/ui/MusicXmlImport.cpp
             src/ui/TheoryGuide.cpp src/ui/SynthVExport.cpp src/ui/AudioExport.cpp src/ui/RenderAudio.cpp)
@@ -291,7 +295,7 @@ if (OSTF_STUDIO_BUILD_GUI)
                 src/plugins/tools/chord-voicing-guide/ChordVoicingGuide.html
                 src/plugins/tools/chord-voicing-guide/VoicingEngine.js)
     set(ostf_native_tool_sources src/plugins/tools/NoteSplit.cpp src/plugins/tools/GuitarVoicer.cpp
-        src/plugins/tools/MotifExpander.cpp src/plugins/tools/PracticeDrummer.cpp src/plugins/tools/ScaleGuide.cpp src/plugins/tools/MidiPatternTool.cpp
+        src/plugins/tools/MotifExpander.cpp src/plugins/tools/SequenceGenerator.cpp src/plugins/tools/PracticeDrummer.cpp src/plugins/tools/ScaleGuide.cpp src/plugins/tools/MidiPatternTool.cpp
         src/plugins/tools/VelocityRange.cpp src/plugins/tools/VelocityShaper.cpp)
     set_source_files_properties(${ostf_native_tool_sources} PROPERTIES
         COMPILE_DEFINITIONS OSTF_NATIVE_TOOL=1 COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")

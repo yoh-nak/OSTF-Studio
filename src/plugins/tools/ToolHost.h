@@ -8,6 +8,7 @@ inline constexpr unsigned splitNotes=8, globalScope=16, audioScope=32, motifNote
 inline constexpr unsigned chordNotes=256, rhythmNotes=512, quantizeNotes=1024;
 inline constexpr unsigned arpeggioNotes=2048, legatoNotes=4096;
 inline constexpr unsigned practiceNotes=8192, transposeNotes=16384, learningGuideNotes=32768;
+inline constexpr unsigned sequenceNotes=65536;
 inline constexpr unsigned patternTools=transposeNotes|chordNotes|rhythmNotes|quantizeNotes|arpeggioNotes|legatoNotes;
 
 using MapVelocity = int (*)(const void*, double, int, int, int);

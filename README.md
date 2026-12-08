@@ -516,9 +516,11 @@ Track headers show mute in yellow, solo in blue and record arm in red. The headp
 
 The Track menu offers initial and cursor-position MIDI patches. Select Program Change, CC 0 or CC 32 below the piano roll to edit changes over time. ChatGPT import analysis has Arrangement, Lyric and Vocal focus modes and a model-list refresh in the connected account menu.
 
-The development build exports lead and backing vocals to SVP, VSQX and USTX. The 16 bundled OSTF Tools open natively in Studio, and independent tool packages can be discovered through their installation descriptors. [Vocal export](docs/manual/en.md#vocal-project-export) · [OSTF Tools discovery](docs/manual/en.md#installed-ostf-tools)
+The development build exports lead and backing vocals to SVP, VSQX and USTX. The 17 bundled OSTF Tools open natively in Studio, and independent tool packages can be discovered through their installation descriptors. [Vocal export](docs/manual/en.md#vocal-project-export) · [OSTF Tools discovery](docs/manual/en.md#installed-ostf-tools)
 
 Bundled OSTF Tools and the plug-in browser use the Studio theme for buttons, menus and text fields. The learning diagrams keep their own colors for pitches, scale degrees and parts.
+
+**Sequence Generator** creates MIDI phrase ideas from the owning track and the timed chords in a Studio section. Choose a pitch and rhythm pattern, generate alternatives and audition them through the track instrument. Add the selected idea as an inactive take for the section, then use the arrangement take lane to adopt it. The development implementation supports native score take authoring in OSTF 5.1 and 5.2.
 
 The development build includes **Scale Guide**, a learning tool with 114 searchable scale entries, keyboard and fretboard diagrams, custom tunings and scale comparison. It also provides playable triads and seventh chords for supported Western scales. Drop it on a pitched MIDI track to audition through its instrument. [Scale Guide](docs/manual/en.md#scale-guide)
 

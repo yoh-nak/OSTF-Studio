@@ -2,6 +2,7 @@
 #include "ui/MainComponent.h"
 #include "ui/PluginRoles.h"
 #include "ui/MotifSession.h"
+#include "ui/SequenceSession.h"
 #include "ui/ScaleProposal.h"
 #include "ui/NoteSplitProposal.h"
 #include "ui/SdkCopyTool.h"
@@ -343,7 +344,7 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     auto connection=Steinberg::owned(static_cast<TrackTool*>(raw));
     const auto flags=native ? native->capabilities() : connection->capabilities();
     if (global ? !(flags & globalScope) : project_->chordVoicingTrack==track ? !(flags & voicingScope) : audio ? !(flags & audioScope) :
-        !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes|motifNotes|practiceNotes|patternTools|learningGuideNotes)) || ((flags & (guitarNotes|motifNotes|transposeNotes|chordNotes|arpeggioNotes|legatoNotes|learningGuideNotes)) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
+        !(flags & (scaleAudition|selectedVelocity|guitarNotes|splitNotes|motifNotes|practiceNotes|patternTools|learningGuideNotes|sequenceNotes)) || ((flags & (guitarNotes|motifNotes|transposeNotes|chordNotes|arpeggioNotes|legatoNotes|learningGuideNotes|sequenceNotes)) && project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) {
         statusLabel_.setText(TRANS("This tool does not support this target."),juce::dontSendNotification);
         return;
     }
@@ -383,11 +384,19 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     } else connection->attach(&host);
     if (scoped || native) {
         auto motif=(flags & motifNotes)?std::make_shared<MotifSession>():nullptr;
-        slot.sectionRequest=[component,native = native.get(),motif,velocityReply=std::shared_ptr<MotifAiReply>{},safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,slotPtr=&slot,flags](const juce::var& request) mutable {
+        auto sequence=(flags & sequenceNotes)?std::make_shared<ostfstudio::SequenceSession>():nullptr;
+        slot.sectionRequest=[component,native = native.get(),motif,sequence,velocityReply=std::shared_ptr<MotifAiReply>{},safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,slotPtr=&slot,flags](const juce::var& request) mutable {
             if (safe && (flags & learningGuideNotes)) {
                 if (!slotPtr->enabled && request["action"] != "stop" && request["action"] != "settingsChanged")
                     return toolObject({{"ready",false},{"error",TRANS("Enable this guide to audition.")}});
                 return safe->learningGuideRequest(id,audition,request);
+            }
+            if (safe && sequence) {
+                if (!slotPtr->enabled && request["action"]!="stop" && request["action"]!="settingsChanged") {
+                    safe->cellPlayers_.erase({id,audition});
+                    return toolObject({{"error",TRANS("Enable Sequence Generator to use it.")}});
+                }
+                return safe->sequenceToolRequest(id,audition,*sequence,request);
             }
             if (safe && motif) return safe->motifToolRequest(id,audition,motif,request);
             if (safe && (flags & selectedVelocity) && (request["action"]=="previewVelocityProposal" || request["action"]=="applyVelocityProposal"))

@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Sequence Generator
+
+This built-in pitched-track tool is the first Studio port of the generation side of OSTF Sequence Arranger v1.1. The supplied AMXD embeds a compressed HTML editor. Its PITCH_DNA and RHYTHM_DNA tables and generic pattern generator informed the thirteen pitch patterns, ten rhythms, five modes, phrase shapes and local comparison. Studio owns section and chord context, audition, candidate lifetime and take insertion. The original per-genre strategy engines, editable shape-point graph and performance CC, bend and aftertouch lanes are outside this first implementation. The original Live device transfer and document editor are outside the Studio design.
+
+Reviewed SDK 0.12.0 (3c4a1cd) scope, developer guide and candidate MIDI Take Group validation examples. This branch edits OSTF 5.1/5.2 on a copy using its existing versioned take and note validators. The public scoped proposal examples do not provide Studio's inactive-take insertion plus local instrument audition as one operation over that baseline. No new OSTF format fields or SDK dependency were introduced.
+
+The Windows x64 Release preview is build-tools/sequence-generator-preview/OSTF Studio.exe. Four staged application smokes and twelve CTests passed. The native tool smoke opens the editor in an untitled score with no genre, loads Neon Platforms, clicks Generate 4 ideas, renders the draft via the staged FM Synth, commits an inactive take and checks its note count, undoes the edit byte-for-byte and rejects a stale candidate. The standalone generation check covers deterministic seeds, chord boundaries, gaps, MIDI bounds, variation and overlapping same-pitch notes. All ten rhythm masks match the supplied AMXD. macOS and installers have not been verified.
+
 ## OSTF Tools shared control appearance
 
 Continued from 4731ff4 on codex/visual-mic-prototype. Native tools and the plug-in browser share Studio finish colors for buttons, drop-down menus and input fields. Scale Editor and the three learning guides use those colors in their embedded WebViews. The CAGED selector exposes its expanded state to assistive technology and the common stylesheet.
