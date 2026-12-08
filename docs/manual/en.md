@@ -692,6 +692,8 @@ On a pitched MIDI track, add **CAGED Guitar Chord Scale Guide** from **Plug-ins 
 
 Open **Connect forms along the neck** to follow the reference root anchors in fret order. For C major the path begins C–A–G–E–D. A different root can start on another shape and continues in the same order. Each button selects its form and position. [Fender Play CAGED lesson](https://www.youtube.com/watch?v=BblaQ-GjVlQ)
 
+Compare the current form with its neighbor in the same panel. Teal rings mark shared string and fret positions on the fretboard, and the pitch list also includes unisons played on different strings. **Listen A/B** starts the second grip one beat after the first at the preview tempo.
+
 When the scale source is **Chord Root**, **Auto** checks the pitches of the selected chord and any slash bass. If the overlay leaves pitches out, the guide lists them. The degree labels on scale-only notes are relative to that scale’s tonic. The chord list uses ø7 for half-diminished sevenths.
 
 Assign a local track instrument and choose **Play chord**, **Arpeggio** or **Play scale**. Play each position from its own diagram or click a fret marker to hear a single note. The BPM control sets the arpeggio and scale pace. The diagrams describe standard guitar tuning and the preview uses the track's instrument. Scale, voicing and display preferences save with the tool slot in an OSTFP project.

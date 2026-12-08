@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## CAGED fingering and adjacent voicing comparison
+
+Continued from d4da1b6 on codex/visual-mic-prototype. Re-ran `python tests/caged_guide_catalogue.py --reference` against CAGED_Guitar_Chord_Scale_Cheat_Sheet_v1.0 (2).amxd and verified the 75 chord definitions, 77 scales, 16 grips and retained controls. Barre preferences now apply to reference grips and searched or published candidates. Compact forms retain the chord formula. A single-position scale overlay stays within the selected octave region. The form path compares the two grips by exact MIDI pitch and by identical string and fret placement. Its A/B button auditions the grips one beat apart through the current track instrument.
+
+Reviewed OSTF SDK 0.12.0 (3c4a1cd), SCOPE.json and the official developer guide. The SDK exposes score exchange and tool proposal contracts. This guide compares local teaching grips and uses bounded host audition without a score request. The existing SDK pin and score contracts still apply.
+
+Run `node tests/caged_guide_fingering.cjs` to verify compact chord tones for 1,620 combinations of reference form, tonic and barre preference, plus the barre, adjacent form and position overlay rules.
+
+Windows x64 Release preview is build-tools/caged-guide-voicing-preview/OSTF Studio.exe. Built OSTFStudioGeneratorPreview in the existing sdk-native tree. Four staged app smokes and fourteen selected CTests passed. Hidden Chromium verified the five reference shapes across twelve roots, barre settings, selected-octave overlay, and an open C to A-form C comparison with four shared sounding pitches and one shared string and fret. It checked the two onset groups at 120 BPM and the unchanged form selection. The native learning-tool smoke exercises audio in a test DAW with the staged FM Synth. macOS and physical audio output remain unverified.
+
 ## CAGED source audit and fretboard theory
 
 Continued from a8ada14 on codex/visual-mic-prototype. The optional AMXD audit checks the original 77 interval formulas, 75 chord definitions, 16 reference grips and retained control IDs. The CAGED catalogue test now verifies the pitch classes for each of the 45 reference forms in twelve keys and checks the modal rotations of five parent scale families. Catalogue group labels come from the raw family indices without counting the aggregate All Scales and Jazz / Fusion entries as families.
