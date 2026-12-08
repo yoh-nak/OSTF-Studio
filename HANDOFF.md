@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Chord Voicing Guide written pitch and solo allocation
+
+Continued from 50d5d7a on codex/visual-mic-prototype. Re-audited the original AMXD catalogue, categories, role and technique menus, instrument ranges, plucked profiles and semitone transpositions. The tool shows the full chord formula above the candidate and reports the valid candidate count from the 24 source recipes. The note label derives its diatonic letter from the chord formula. Concert-to-written spelling then moves both the letter and the pitch, including octave-only transpositions. The enharmonic root preference and a pinned comparison's spelling persist in the tool slot. The generated notes and audition MIDI use concert pitch.
+
+A monophonic solo was assigned to the second part by a retained Max convention. Studio's validator and one-player view expect it in the first part. The primary and fallback generators now agree with the Studio part model. The regression check verifies auditionable candidates for every profile in one- and two-performer settings.
+
+Reviewed the official SDK 0.12.0 release (3c4a1cd), scope and developer guide. Written pitch belongs to the local education view. The existing learning host accepts concert MIDI and does not enter the SDK score-proposal flow. No additional SDK component is needed for this change.
+
+The Windows x64 Release preview is build-tools/chord-voicing-notation-preview/OSTF Studio.exe. The staged executable matched the built OSTFStudioGeneratorPreview artifact and contains both final guide resources byte for byte. The direct AMXD comparison, 18,973 piano candidates, 79,056 written pitch checks, all 58 instrument profiles in one- and two-performer settings, and the headless browser audition checks passed. Four staged application smokes and eight CTests passed. The native test rendered through FM Synth on the test DAW and checked score, history and cursor isolation. macOS and physical audio output remain unverified.
+
 ## Chord Voicing Guide theory audit
 
 Continued from a8428b6 on codex/visual-mic-prototype. Re-ran the original AMXD audit for the 79 chord formulas, 58 instrument profiles, 38 genres, category mappings, 24 variation recipes, instrument ranges, fingerboard profiles, performance roles, technique options and written transpositions. The Studio version scopes the technique options to the selected performer setup and keeps the original catalogue.

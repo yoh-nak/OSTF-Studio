@@ -404,7 +404,6 @@ const catalogue = {
     "4 voices"
   ]
 };
-var currentSelection=[0,0,0,0,0];
 
 // Check that each displayed string group admits a real, distinct-course assignment.
 // This validates the grouping after later candidate/range transformations.
@@ -1287,35 +1286,33 @@ var instrumentWrittenSemitones={
 };
 // A single authoritative index-to-name map avoids silent mistakes when categories
 // filter the menu or additional instruments are introduced.
-var writtenInstrumentNames=catalogue.instruments;
-var writtenOffsets={};
-for(var wi=0;wi<writtenInstrumentNames.length;wi++){
- var wname=writtenInstrumentNames[wi];
- if(Object.prototype.hasOwnProperty.call(instrumentWrittenSemitones,wname))
-  writtenOffsets[wi]=instrumentWrittenSemitones[wname];
+const pitchNamesSharp=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const pitchNamesFlat=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const letterNames=['C','D','E','F','G','A','B'];
+const letterPC=[0,2,4,5,7,9,11];
+const flatRoots=new Set([1,3,5,6,8,10]);
+const chordSpellLabels=catalogue.chords;
+// Diatonic movement from concert to written pitch for the catalogue's
+// non-octave transpositions. Octave instruments retain the original letter.
+const writtenLetterSteps={2:1,7:4,9:5,14:8,21:12};
+function writtenOffset(inst){
+ return instrumentWrittenSemitones[catalogue.instruments[inst]]??0;
 }
-function writtenOffset(inst){return Object.prototype.hasOwnProperty.call(writtenOffsets,inst)?writtenOffsets[inst]:0;}
-var pitchNamesSharp=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-var pitchNamesFlat=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
-var flatKeyNames={1:1,3:1,5:1,6:1,8:1,10:1};
-function formatPitch(midi,offset){
- var n=Math.round(midi)+offset, pc=((n%12)+12)%12;
- var names=flatKeyNames[((currentSelection[0]||0)%12+12)%12]?pitchNamesFlat:pitchNamesSharp;
- return names[pc]+(Math.floor(n/12)-1);
+function pitchNames(settings){
+ return settings.spelling==='sharp'||(settings.spelling!=='flat'&&!flatRoots.has(settings.root))
+  ?pitchNamesSharp:pitchNamesFlat;
 }
-var rootSpellings=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
-var letterNames=['C','D','E','F','G','A','B'];
-var letterPC=[0,2,4,5,7,9,11];
-var chordSpellLabels=catalogue.chords;
-// Spell chord tones by harmonic degree, independently from MIDI pitch-class display.
-// Ambiguous collections (clusters/quartal) retain chromatic names rather than a false analysis.
-// Harmonic pitch spelling is a presentation concern. MIDI remains concert pitch.
-// Chord-specific harmonic intervals supersede enharmonic pitch-class guesses.
-// This makes diminished sevenths (Bbb in Cdim7), altered ninths and fifths explicit.
-// Chord spellings use harmonic degrees, not merely pitch-class names.
-// MIDI and keyboard highlights always remain in concert pitch.
-// Spell chord tones from their musical interval labels rather than a global sharp/flat table.
-// This layer changes presentation ONLY. Sounding MIDI notes and keyboard colors stay untouched.
+function formatPitch(settings,midi){
+ return pitchNames(settings)[mod(midi,12)]+(Math.floor(midi/12)-1);
+}
+function namedPitch(letterIndex,pitch){
+ const letter=mod(letterIndex,7);
+ const octave=Math.floor(letterIndex/7)-1;
+ const alteration=pitch-12*(octave+1)-letterPC[letter];
+ const accidental=alteration===2?'x':alteration>0?'#'.repeat(alteration):'b'.repeat(-alteration);
+ return letterNames[letter]+accidental+octave;
+}
+// Derive a diatonic letter from the selected chord and the actual interval.
 function degreeForTone(interval,label){
  var pc=((interval%12)+12)%12;
  if(pc===0)return 0;
@@ -1342,34 +1339,32 @@ function spellToneDegree(q,interval){
  return degreeForTone(interval,label);
 }
 
-function spellChordPitch(midi){
- var root=((currentSelection[0]||0)%12+12)%12;
- var qi=Math.max(0,Math.min(chordSpellLabels.length-1,currentSelection[3]||0));
- var rootStr=rootSpellings[root],li=letterNames.indexOf(rootStr.charAt(0));
- if(li<0)return null;
- var rootAlter=rootStr.length>1?(rootStr.charAt(1)==='b'?-1:1):0;
- var rootPc=(letterPC[li]+rootAlter+12)%12;
- var diff=((Math.round(midi)-rootPc)%12+12)%12;
- var tones=quality[qi]||[],matching=[];
- for(var t=0;t<tones.length;t++)if(((tones[t]%12)+12)%12===diff)matching.push(tones[t]);
- if(!matching.length)return null;
- // An ambiguous pitch may be a chordal minor third or an altered ninth.
- // Explicit altered tones take priority only when the chord label demands it.
- var degree=spellToneDegree(qi,matching[0]);if(degree==null)return null;
- var idx=(li+degree)%7,natural=letterPC[idx],target=((Math.round(midi)%12)+12)%12;
- var alter=((target-natural+18)%12)-6;
- if(Math.abs(alter)>2)return null;
- var baseOct=Math.floor(Math.round(midi)/12)-1,spelledOct=null;
- for(var shift=-2;shift<=2;shift++){
-  var o=baseOct+shift;
-  if(12*(o+1)+natural+alter===Math.round(midi)){spelledOct=o;break;}
+function concertLetter(settings,pitch){
+ const rootName=pitchNames(settings)[settings.root];
+ const rootLetter=letterNames.indexOf(rootName[0]);
+ const intervalClass=mod(pitch-settings.root,12);
+ const interval=quality[settings.chord].find(step=>mod(step,12)===intervalClass);
+ const degree=interval===undefined?null:spellToneDegree(settings.chord,interval);
+ if(degree==null){
+  const ordinary=formatPitch(settings,pitch);
+  return 7*Math.floor(pitch/12)+letterNames.indexOf(ordinary[0]);
  }
- if(spelledOct===null)return null;
- var sign=alter===-2?'bb':alter===-1?'b':alter===1?'#':alter===2?'x':'';
- return letterNames[idx]+sign+spelledOct;
+ const index=mod(rootLetter+degree,7);
+ const alteration=mod(pitch-letterPC[index]+6,12)-6;
+ const octave=Math.floor((pitch-letterPC[index]-alteration)/12);
+ return 7*octave+index;
 }
 
-function noteFull(midi){var v=spellChordPitch(Math.round(midi));return v===null?formatPitch(midi,0):v;}
+function note(settings,pitch){
+ return namedPitch(concertLetter(settings,pitch),pitch);
+}
+
+function writtenNote(settings,pitch){
+ const offset=writtenOffset(settings.instrument);
+ const steps=writtenLetterSteps[offset]??(offset/12)*7;
+ return namedPitch(concertLetter(settings,pitch)+steps,pitch+offset);
+}
+
 function rangeBounds(inst){
  if(inst===0)return {lo:21,hi:108};
  var lo=-1,hi=-1;
@@ -1674,7 +1669,6 @@ function refinedEnsemble(root,inst,genre,q,variant,count){
  }
  var chosen=states[0].notes,out=[[],[],[],[]];
  for(var t=0;t<num;t++)out[t]=[chosen[t]];
- if(num===1&&profile(inst)==='mono'){out[1]=out[0];out[0]=[];}
  return out;
 }
 function buildEnsemble(root,inst,genre,q,variant,count){
@@ -1732,7 +1726,6 @@ function buildEnsemble(root,inst,genre,q,variant,count){
  notes.sort(function(a,b){return a-b;});
  for(var t=0;t<notes.length&&t<4;t++)out[t]=[notes[t]];
  // Display lone players in the upper lane for backward UI compatibility.
- if(n===1&&profile(inst)==='mono'){out[1]=out[0];out[0]=[];}
  return out;
 }
 function valid(a,inst,players){var lo=bounds[inst][0],hi=bounds[inst][1],used=[];
@@ -1853,7 +1846,6 @@ function generate(root,inst,genre,q,variant,playersN){var p=profile(inst),out;
 
 function study(settings) {
   const {root, instrument, genre, chord, players, role, voices, technique} = settings;
-  currentSelection = [root, instrument, genre, chord];
   performanceRole = role;
   voiceTarget = voices;
   techniqueMode = applicableTech(instrument,players)[technique]===undefined?0:technique;
@@ -1876,11 +1868,6 @@ function describe(settings,item) {
     rolled:isBowed(instrument)&&technique===3,label:candidateLabel(item),info:item.info};
 }
 
-function note(settings,midi) {
-  currentSelection = [settings.root,settings.instrument,settings.genre,settings.chord];
-  return noteFull(midi);
-}
-
 function toneForPitch(settings,pc) {
   return note(settings,60+mod(pc,12)).replace(/-?[0-9]+$/,'');
 }
@@ -1901,6 +1888,6 @@ function audition(parts,bpm,mode,rolled) {
 }
 
 return {catalogue,quality,bounds,study,describe,candidateLabel,applicableTech,roleNames,
-  note,toneForPitch,formatPitch,cvPlayableNote,rangeBounds,practicalBounds,auditChordDefinitions,audition};
+  note,writtenNote,toneForPitch,formatPitch,cvPlayableNote,rangeBounds,practicalBounds,auditChordDefinitions,audition};
 })();
 if(typeof module==='object')module.exports=VoicingGuide;

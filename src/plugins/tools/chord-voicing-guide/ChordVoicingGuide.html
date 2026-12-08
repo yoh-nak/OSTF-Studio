@@ -47,6 +47,7 @@ label select,label input{width:100%}
 <h2 id="study-heading" data-label="study"></h2>
 <div class="controls">
 <label><span data-label="root"></span><select id="root"></select></label>
+<label><span data-label="spelling"></span><select id="spelling"></select></label>
 <label><span data-label="chordCategory"></span><select id="chordCategory"></select></label>
 <label><span data-label="chord"></span><select id="chord"></select></label>
 <label><span data-label="genre"></span><select id="genre"></select></label>
@@ -100,7 +101,7 @@ const t=(english,japanese)=>ja?japanese:english;
 const labels={
   subtitle:t('Study voicing, register and part allocation. Audition with the track instrument.','ボイシング、音域、パートの割り振りを学び、トラックの音源で試聴します。'),
   zoom:t('View scale','表示倍率'),study:t('Chord and performance','コードと演奏条件'),
-  root:t('Root','ルート'),chordCategory:t('Chord category','コード分類'),chord:t('Chord quality','コードタイプ'),
+  root:t('Root','ルート'),spelling:t('Root spelling','ルートの異名同音'),chordCategory:t('Chord category','コード分類'),chord:t('Chord quality','コードタイプ'),
   genre:t('Genre','ジャンル'),instrumentCategory:t('Instrument family','楽器分類'),
   instrument:t('Study instrument','学習用の楽器'),players:t('Performers','奏者数'),role:t('Performance role','演奏の役割'),
   voices:t('Independent voices','独立声部'),technique:t('Technique','奏法'),voicing:t('Voicing','ボイシング'),
@@ -117,7 +118,8 @@ function normalize(saved={}){
   const state={root:integer(saved.root,0,11,0),chord:integer(saved.chord,0,catalogue.chords.length-1,0),
     genre:integer(saved.genre,0,catalogue.genres.length-1,0),instrument:integer(saved.instrument,0,catalogue.instruments.length-1,0),
     players:integer(saved.players,1,4,1),role:integer(saved.role,0,5,0),voices:integer(saved.voices,0,4,0),
-    bpm:integer(saved.bpm,45,240,120),zoom:[100,125,150].includes(saved.zoom)?saved.zoom:100};
+    bpm:integer(saved.bpm,45,240,120),zoom:[100,125,150].includes(saved.zoom)?saved.zoom:100,
+    spelling:['auto','sharp','flat'].includes(saved.spelling)?saved.spelling:'auto'};
   state.technique=integer(saved.technique,0,engine.applicableTech(state.instrument,state.players).length-1,0);
   return state;
 }
@@ -141,8 +143,9 @@ function setOptions(id,entries,value){
 const indexed=(values,offset=0)=>values.map((label,index)=>[index+offset,label]);
 const groupOf=(groups,index)=>groups.findIndex(group=>group.includes(index));
 for(const [id,values] of Object.entries(controls))setOptions(id,indexed(values,id==='players'?1:0),state[id]);
+setOptions('spelling',[['auto',t('Automatic','自動')],['sharp',t('Prefer sharps ♯','♯系')],['flat',t('Prefer flats ♭','♭系')]],state.spelling);
 function syncControls(){
-  for(const id of ['root','genre','role','voices','players','zoom','bpm'])$(id).value=state[id];
+  for(const id of ['root','genre','role','voices','players','zoom','bpm','spelling'])$(id).value=state[id];
   const ig=groupOf(catalogue.instrumentGroups,state.instrument),cg=groupOf(catalogue.chordGroups,state.chord);
   $('instrumentCategory').value=ig;
   $('chordCategory').value=cg;
@@ -177,7 +180,10 @@ function regenerate(candidateId){
   setOptions('candidate',candidates.length?candidates.map((item,i)=>[i,(i+1)+'. '+engine.candidateLabel(item)])
     : [[0,t('No candidate found','候補が見つかりません')]],0);
   $('candidate').disabled=!candidates.length;
-  $('count').textContent=t(candidates.length+' distinct candidates',candidates.length+' 件の候補');
+  const total=candidates.length+result.duplicates+result.invalid;
+  $('count').textContent=t(candidates.length+' candidates / '+total+' recipes',candidates.length+' 件の候補 ／ '+total+' 方式');
+  $('count').title=t(result.duplicates+' duplicates · '+result.invalid+' filtered',
+    '重複 '+result.duplicates+' 件・条件外 '+result.invalid+' 件');
   selectCandidate(Math.max(0,candidates.findIndex(item=>item.id===candidateId)));
 }
 const partName=(kind,i)=>{
@@ -216,7 +222,7 @@ function drawKeyboard(){
     }
     if(owners.length||pitch%12===0){
       const caption=document.createElement('span');
-      caption.textContent=owners.length?name:engine.formatPitch(pitch,0);
+      caption.textContent=owners.length?name:engine.formatPitch(state,pitch);
       key.append(caption);
     }
     key.addEventListener('click',()=>play([[pitch,0,420]]));
@@ -231,6 +237,11 @@ function addLine(container,text,className=''){
 function drawResult(){
   const summary=$('summary'), parts=$('parts');
   summary.replaceChildren();parts.replaceChildren();
+  const formula=engine.quality[state.chord].map(interval=>60+state.root+interval);
+  const concertFormula=formula.map(pitch=>engine.note(state,pitch).replace(/-?[0-9]+$/,'')).join(' · ');
+  const writtenFormula=formula.map(pitch=>engine.writtenNote(state,pitch).replace(/-?[0-9]+$/,'')).join(' · ');
+  addLine(summary,t('Chord tones · ','コード構成音 · ')+concertFormula+
+    (writtenFormula!==concertFormula?t('  /  Written · ','  /  記譜音 · ')+writtenFormula:''),'muted');
   const drop=preview?.drop;
   $('drop-study').hidden=!drop;
   if(drop){
@@ -264,7 +275,7 @@ function drawResult(){
       const pills=document.createElement('div');pills.className='pills';
       for(const pitch of notes){
         const pill=document.createElement('span');pill.className='pill';
-        pill.textContent=engine.note(state,pitch)+(preview.offset?' / '+engine.formatPitch(pitch,preview.offset):'');
+        pill.textContent=engine.note(state,pitch)+(preview.offset?' / '+engine.writtenNote(state,pitch):'');
         pill.title='MIDI '+pitch;
         pills.append(pill);
       }
@@ -280,9 +291,10 @@ function drawResult(){
   }
   drawKeyboard();
   const {lo,hi}=preview?.range??engine.rangeBounds(state.instrument);
-  $('range').textContent=t('Range guide ','音域の目安 ')+engine.formatPitch(lo,0)+' – '+engine.formatPitch(hi,0)+
+  $('range').textContent=t('Range guide ','音域の目安 ')+engine.formatPitch(state,lo)+' – '+engine.formatPitch(state,hi)+
     (preview?.offset?t(' · Part labels show concert / written',' · パート表示は実音 / 記譜音'):'');
-  $('reference').textContent=pinned?'A · '+catalogue.roots[pinned.settings.root]+' '+catalogue.chords[pinned.settings.chord]+' · '+pinned.view.label:'';
+  $('reference').textContent=pinned?'A · '+engine.toneForPitch(pinned.settings,pinned.settings.root)+' '+
+    catalogue.chords[pinned.settings.chord]+' · '+pinned.view.label:'';
   syncAudition();
 }
 function syncAudition(){
@@ -309,6 +321,7 @@ for(const id of ['root','chord','genre','instrument','players','role','voices','
     regenerate(pick?.id);
   });
 }
+$('spelling').addEventListener('change',()=>{state.spelling=$('spelling').value;drawResult();persist();});
 $('bpm').addEventListener('change',()=>{state.bpm=integer(Number($('bpm').value),45,240,state.bpm);$('bpm').value=state.bpm;persist();});
 $('zoom').addEventListener('change',()=>{state.zoom=Number($('zoom').value);syncControls();persist();});
 $('candidate').addEventListener('change',()=>selectCandidate(Number($('candidate').value)));

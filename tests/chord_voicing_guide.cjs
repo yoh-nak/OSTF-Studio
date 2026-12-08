@@ -6,6 +6,25 @@ const candidates = overrides => guide.study({...base, ...overrides}).items;
 assert.deepEqual(guide.auditChordDefinitions(), []);
 assert.equal(guide.note({...base, chord: 8}, 69), 'Bbb4');
 assert.equal(guide.note({...base, chord: 22}, 63), 'D#4');
+const trumpet = guide.catalogue.instruments.indexOf('Trumpet');
+const alto = guide.catalogue.instruments.indexOf('Alto Sax');
+const glockenspiel = guide.catalogue.instruments.indexOf('Glockenspiel');
+const piccolo = guide.catalogue.instruments.indexOf('Piccolo');
+assert.equal(guide.writtenNote({...base, chord:22, instrument:trumpet},63),'E#4');
+assert.equal(guide.writtenNote({...base, chord:8, instrument:trumpet},69),'Cb5');
+assert.equal(guide.writtenNote({...base, root:6, spelling:'sharp', instrument:alto},65),'Cx5');
+assert.equal(guide.writtenNote({...base, instrument:alto},60),'A4');
+assert.equal(guide.writtenNote({...base, instrument:glockenspiel},84),'C4');
+assert.equal(guide.writtenNote({...base, instrument:piccolo},72),'C4');
+assert.equal(guide.note({...base, root:1, spelling:'sharp'},61),'C#4');
+assert.equal(guide.note({...base, root:1, spelling:'flat'},61),'Db4');
+assert.deepEqual(candidates({root:1,spelling:'sharp'}),candidates({root:1,spelling:'flat'}));
+const writtenCandidate = candidates({instrument:trumpet})[0];
+assert.ok(writtenCandidate,'a solo trumpet has a single-note study candidate');
+const writtenView = guide.describe({...base,instrument:trumpet},writtenCandidate);
+assert.equal(writtenView.offset,2);
+assert.deepEqual(guide.audition(writtenView.parts,120,'chord',false).map(event=>event[0]),
+                 writtenCandidate.out.flat());
 const quartal = catalogueIndex('Quartal 4-note');
 assert.equal(guide.note({...base, chord: quartal}, 70), 'Bb4');
 assert.equal(guide.note({...base, chord: quartal}, 75), 'Eb5');
@@ -75,6 +94,35 @@ assert.deepEqual(guide.audition([[60,64],[67]],120,'down',false).map(event=>even
 
 const catalogue = guide.catalogue;
 function catalogueIndex(label){return guide.catalogue.chords.indexOf(label);}
+function parsePitch(text){
+  const match=/^([A-G])([#bx]*)(-?\d+)$/.exec(text);
+  assert.ok(match,text);
+  const [,letter,accidental,octave]=match;
+  const alteration=Array.from(accidental).reduce((sum,sign)=>sum+({b:-1,'#':1,x:2}[sign]),0);
+  return (Number(octave)+1)*12+({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[letter])+alteration;
+}
+let checkedSpellings=0;
+const transpositions = [
+  ['Acoustic Piano',0],['Trumpet',2],['French Horn',7],['Alto Sax',9],
+  ['Double Bass',12],['Tenor Sax',14],['Baritone Sax',21],['Piccolo',-12],['Glockenspiel',-24],
+];
+for(const [name,offset] of transpositions){
+  const instrument=catalogue.instruments.indexOf(name);
+  assert.ok(instrument>=0,name);
+  for(let root=0;root<12;root++){
+    for(let chord=0;chord<catalogue.chords.length;chord++){
+      for(const spelling of ['sharp','flat']){
+        const settings={...base,root,chord,spelling,instrument};
+        for(const interval of guide.quality[chord]){
+          const pitch=60+root+interval;
+          assert.equal(parsePitch(guide.note(settings,pitch)),pitch);
+          assert.equal(parsePitch(guide.writtenNote(settings,pitch)),pitch+offset);
+          checkedSpellings++;
+        }
+      }
+    }
+  }
+}
 let count = 0;
 for (let index = 0; index < catalogue.chords.length; ++index) {
   for(let root=0;root<12;root++){
@@ -92,12 +140,15 @@ for (let index = 0; index < catalogue.chords.length; ++index) {
   }
 }
 for (let instrument = 0; instrument < catalogue.instruments.length; ++instrument) {
-  const items = candidates({instrument,players:2});
-  assert.ok(items.length, catalogue.instruments[instrument]);
-  for (const item of items) {
-    const view=guide.describe({...base,instrument,players:2},item);
-    assert.deepEqual(view.parts.flat(),item.out.flat());
-    assert.ok(item.out.flat().every(note => guide.cvPlayableNote(instrument,note)));
+  for(const players of [1,2]){
+    const items = candidates({instrument,players});
+    assert.ok(items.length, catalogue.instruments[instrument]+' with '+players+' performer(s)');
+    for (const item of items) {
+      const view=guide.describe({...base,instrument,players},item);
+      const byPitch=(a,b)=>a-b;
+      assert.deepEqual(view.parts.flat().sort(byPitch),item.out.flat().sort(byPitch));
+      assert.ok(item.out.flat().every(note => guide.cvPlayableNote(instrument,note)));
+    }
   }
 }
-console.log('Validated '+count+' piano candidates, and every instrument profile.');
+console.log('Validated '+count+' piano candidates, every instrument profile, and '+checkedSpellings+' written pitches.');
