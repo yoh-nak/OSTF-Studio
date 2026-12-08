@@ -14,7 +14,7 @@
 
 在安装程序中启用可选组件，然后从 OSTF Tools 浏览器中将 **New Project Generator** 拖到编曲区或全局工具区。
 
-可只创建模板，也可继续编辑和弦。比较三个本地方案、调整试听速度，并参考右侧的提示词示例。既可单独应用和弦，也可根据当前和弦进行生成完整的 MIDI 编曲。
+可只创建模板，也可继续编辑和弦。比较三个本地方案、调整试听速度，并参考右侧的提示词示例。可以应用和弦后关闭工具，也可以继续到歌曲草稿页设定编曲方向，再根据选定的和弦进行生成 MIDI。
 
 [![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 

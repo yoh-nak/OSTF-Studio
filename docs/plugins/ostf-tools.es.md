@@ -14,7 +14,7 @@ Abre cada herramienta desde la llave correspondiente a su ámbito.
 
 Activa el componente opcional en el instalador y arrastra **New Project Generator** desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
 
-Crea solo la plantilla o continúa a la planificación de acordes. Compara tres propuestas locales, escucha a otro tempo y consulta ejemplos de prompts en el panel derecho. Aplica los acordes o genera un arreglo MIDI completo a partir de la progresión actual.
+Crea solo la plantilla o continúa a la planificación de acordes. Compara tres propuestas locales, escucha a otro tempo y consulta ejemplos de prompts en el panel derecho. Aplica los acordes y cierra, o continúa al borrador de la canción para definir el arreglo antes de generar MIDI a partir de la progresión elegida.
 
 [![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 

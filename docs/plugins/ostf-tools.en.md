@@ -14,7 +14,7 @@ Open a tool from the wrench for its scope.
 
 Select **New Project Generator** in the OSTF Tools browser, then drag it onto the arrangement or Global Tools. Enable the optional component in the installer to make it available.
 
-Choose whether to finish after creating the template or continue to chord planning. Compare three local drafts, listen at a separate tempo, and browse editable AI prompts in the right pane. Apply chords on their own or generate the full MIDI arrangement from the current progression.
+Choose whether to finish after creating the template or continue to chord planning. Compare three local drafts, listen at a separate tempo, and browse editable AI prompts in the right pane. Apply chords and close, or continue to the song draft page to set the arrangement direction before generating MIDI from the chosen progression.
 
 [![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
 

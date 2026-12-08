@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Timed chord proposals and the song draft page
+
+Continued from `30a4293`. Reviewed the supplied Producer 1.0 plan preview, section-aware prompt and prompt examples, and Composer 3.0 profile-based generation and voicing workflow. The chord workspace has a wider and more legible guide. Applying just the progression closes the tool after the Studio revision check and successful apply. A rejected apply leaves the draft open. The song draft page captures the selected harmony and shows the track roster. It collects arrangement direction, part density and optional instructions before an explicit generation request. Back restores chord editing.
+
+AI chord responses use explicit sixteenth-note spans, validated against the exact template section length. The chord map shows changes inside a bar and audition preserves actual event timing. Manual editing accepts explicit spans and existing chord cycles. Studio writes the existing Core 5.2 chord timing fields.
+
+Reviewed SDK 0.12.0 (`3c4a1cd9a973aa1b2eecec45c55f1f2418516e14`) and upstream develop (`c21e8da56b17631d0a9d9a5b5718e734f5493f22`). The documented `generateHarmony` and `generate_harmony` operations require prepared Core 6.0 input and emit one chord per bar over four bars. This workflow uses Studio's existing validated Core 5.2 writer and score-revision check for arbitrary spans.
+
+Windows x64 Release built in the persistent `sdk-native` tree with target `OSTFStudioGeneratorPreview`. The staged executable passed the Generator, stock browser and bundled tools smoke tests. The Generator smoke verifies exact 3/4 tick spans, a chord change within a bar, a hold across bars, rejection of incomplete sections, arrangement settings reaching a mock provider, and retention of the chosen progression. It also drives Apply in a JUCE window and checks that a failed apply keeps it open and a successful chord-only apply hides it. Seven selected CTests passed. The chord and song draft screenshots were checked. Live AI, physical audio output and macOS were not exercised.
+
+The Windows verification executable is `build-tools/generator-song-draft-preview/OSTF Studio.exe`. Keep the adjacent native tool module and stock bundles in the same folder.
+
 ## Chord-to-song wizard, variable harmony and AI workspace
 
 Continued from `4773ba8`. Rechecked Producer's section-aware plan prompt and prompt examples, and Composer's harmonic-profile and song-voicing workflows. Studio now offers two template actions. Chord planning precedes full-song generation. A whole-song request uses the current chord draft, including unapplied changes, and retains the original score revision for an explicit final apply. Back returns to the chord draft. The right-hand pane has 18 localized examples covering genre, harmonic style, pacing, section roles and resolutions. Clicking examples appends them to the existing brief.
