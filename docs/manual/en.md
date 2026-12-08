@@ -46,7 +46,7 @@ The search reads the saved Core 6.0 score, including the verified score inside a
 
 ### Check a generation provider's offers (development build)
 
-1. Open **File → Generation providers**. Select Python 3.11 or later if prompted.
+1. Open **Settings → Generation providers**. Select Python 3.11 or later if prompted.
 2. Download the [discovery request](../../examples/score-interchange/discovery-request.json) and its [reply](../../examples/score-interchange/discovery-reply.json). Select them in that order and click **Inspect files**. This official example advertises the `transform` operation with `symbolic` output under `structured-transform-offer`. A filtered catalogue covers only the capabilities returned for that query.
 3. Click **Check a saved Submit**. Select the [original parent project](../../tests/fixtures/sdk/10-generative-portable-project.ostfp) and the [Submit message](../../tests/fixtures/sdk/11-generation-submit.json). Enter the request document's path inside the archive, `resources/request.json` for this example. Click **Check offer**. The result is **Unconfirmed** at `/prompt/language` because the offer leaves support for the requested language unspecified.
 4. To query a service, enter its discovery URL and click **Query provider**. Studio posts a fresh discovery message to a compatible JSON-over-HTTPS endpoint. Local providers can also use HTTP on loopback. The project and saved Submit are checked locally.
@@ -55,7 +55,7 @@ The search reads the saved Core 6.0 score, including the verified score inside a
 
 ### Send a generation request and verify its candidate (development build)
 
-1. Open **File → Generation providers → Check a saved Submit**. Select the [parent project](../../tests/fixtures/sdk/10-generative-portable-project.ostfp) and [saved Submit](../../tests/fixtures/sdk/11-generation-submit.json), enter `resources/request.json`, then select **Open generation job**. You can open this dialog before querying a catalogue.
+1. Open **Settings → Generation providers → Check a saved Submit**. Select the [parent project](../../tests/fixtures/sdk/10-generative-portable-project.ostfp) and [saved Submit](../../tests/fixtures/sdk/11-generation-submit.json), enter `resources/request.json`, then select **Open generation job**. You can open this dialog before querying a catalogue.
 2. To try the workflow offline, leave the endpoint blank. Select **Import submission receipt**, choose the [sample receipt](../../examples/score-interchange/job-receipt.json) and click the button with the same name. Job `job-structured54` is queued. Choose **Import job state** and load the [completion notice](../../examples/score-interchange/job-finished.json) to see `succeeded` at sequence 3.
 3. Select **Verify candidate project** and choose the [publication message](../../examples/score-interchange/job-candidate.json) and the [candidate OSTFP](../../tests/fixtures/sdk/12-generation-candidate.ostfp). The result shows the archive hash, SDK findings and whether the job lists this candidate. If you verify before its publication sequence reaches Studio, the result reads `awaiting-job-state`. Update the state and check again to see `listed`. Verification leaves the current song open.
 4. To work online, enter the provider's endpoint, select **Send saved Submit** and click the send button. The Submit includes your prompt and request data. Arrange access to the parent archive with the provider separately. Click **Refresh job status** for a new state report.
@@ -466,6 +466,8 @@ Review the change count, then press **Apply**. One Undo restores the original va
 
 ### Arrangement and mixer
 
+Use **File** to create, open and save OSTF and OSTFP documents, or open a bundled demo. Use **Convert** for DAWproject, media transcription, MIDI, audio, score formats and printing. **Edit** contains song information, transposition and tempo. **Settings** contains generation services and AI connections.
+
 Use **Go to global timeline** in the global lanes menu to return to the top of the arrangement. Turning a global lane back on brings it into view. **Clip memo buttons** next to the chord and scale fit controls shows or hides MIDI and audio clip memo icons.
 
 The section, chord, key and scale lanes apply across tracks. Select a MIDI clip to open the piano roll below the arrangement. Drag a note to change its pitch or start time. For audio clips, the lower editor shows the waveform and detected pitches.
@@ -570,7 +572,7 @@ Notes, takes and audio clips stay in the project. Freeze lasts for the open sess
 
 ## Export audio and bounce a track (Public Alpha 2)
 
-Choose **File → Export mix as audio** to render the arrangement from its beginning. Choose a format, sample rate and bit depth or encoding rate. **Effect tail after song end** keeps up to 30 seconds of reverb and delay. The stereo file includes track inserts, buses, returns and the master. Record an external MIDI instrument to an audio track before exporting its sound.
+Choose **Convert → Export mix as audio** to render the arrangement from its beginning. Choose a format, sample rate and bit depth or encoding rate. **Effect tail after song end** keeps up to 30 seconds of reverb and delay. The stereo file includes track inserts, buses, returns and the master. Record an external MIDI instrument to an audio track before exporting its sound.
 
 WAV supports 16/24-bit PCM and 32-bit float. AIFF and FLAC offer 16/24-bit PCM. Ogg Vorbis and Opus offer encoding quality choices. Windows uses Media Foundation for MP3 and AAC (.m4a). macOS uses the system AAC converter and offers MP3 when LAME is installed in a standard Homebrew location.
 
@@ -592,15 +594,15 @@ Open **Details** beside the song information strip to edit the song and its cred
 
 ![Song information and credit settings](../images/song-settings.png)
 
-Use the **Mode** menu to choose arrangement, lyric or vocal work. The toolbar shows the ChatGPT connection status. When working with an external AI, choose the OSTF material to share and review the result before importing it.
+The toolbar shows the ChatGPT connection status. When working with an external AI, choose the OSTF material to share and review the result before importing it.
 
 [ChatGPT prompt examples](https://github.com/yoh-nak/OSTF-Studio/blob/main/docs/manual/chatgpt-prompts.en.md)
 
 ## DAWproject exchange
 
-In Public Alpha 3, choose **File → Import DAWproject** or drop a `.dawproject` file onto Studio. Embed the audio when exporting from the source DAW. Studio reads WAV, AIFF and FLAC and converts the latter two to WAV. Studio opens a new editable arrangement. Use **Save as OSTFP** to keep the converted song and its audio together.
+Choose **Convert → Import DAWproject** or drop a `.dawproject` file onto Studio. Embed the audio when exporting from the source DAW. Studio reads WAV, AIFF and FLAC and converts the latter two to WAV. Studio opens a new editable arrangement. Use **Save as OSTFP** to keep the converted song and its audio together.
 
-Choose **File → Export DAWproject** to send the arrangement to another DAW. MIDI parts retain their clip positions, note lengths, channels and velocities. The exchange also carries track names and colours, volume, pan, mute and solo, section markers, meter and stepped tempo changes. Pan automation supports both linear transitions and held values. Imported loops and linked clips become editable clip instances. Audio with Studio pitch, warp or loop edits is rendered into an embedded WAV so the recipient hears those edits.
+Choose **Convert → Export DAWproject** to send the arrangement to another DAW. MIDI parts retain their clip positions, note lengths, channels and velocities. The exchange also carries track names and colours, volume, pan, mute and solo, section markers, meter and stepped tempo changes. Pan automation supports both linear transitions and held values. Imported loops and linked clips become editable clip instances. Audio with Studio pitch, warp or loop edits is rendered into an embedded WAV so the recipient hears those edits.
 
 Assign an instrument to each MIDI track in the receiving DAW. Keep the native project for device states, bus routing, take selection, lyrics and chord/scale editing. The conversion report identifies omitted features. Studio accepts up to 15 source tracks and mono or stereo embedded WAV files up to 16 MiB each and 64 MiB combined. Split hybrid note/audio tracks in the source DAW. [DAWproject 1.0 specification](https://github.com/bitwig/dawproject)
 
@@ -628,7 +630,7 @@ If the instruments are on separate tracks, select the stem you want to edit. To 
 
 ## Vocal project export
 
-Use **File → Export Synthesizer V (.svp)**, **Export VOCALOID (.vsqx)** or **Export OpenUtau (.ustx)**, then choose the lead, chorus, or both. The current comp supplies enabled vocal notes and aligned lyric text. The output includes tempo and meter changes. Overlapping notes are placed on separate vocal tracks.
+Use **Convert → Export Synthesizer V (.svp)**, **Export VOCALOID (.vsqx)** or **Export OpenUtau (.ustx)**, then choose the lead, chorus, or both. The current comp supplies enabled vocal notes and aligned lyric text. The output includes tempo and meter changes. Overlapping notes are placed on separate vocal tracks.
 
 In VOCALOID, import the VSQX and select an installed voice. Regenerate or check pronunciation from the imported lyrics. In OpenUtau, open the USTX and choose a singer and phonemizer for each track. These exports carry score data. Voice libraries and detailed OSTF vocal expression remain in their original environments.
 

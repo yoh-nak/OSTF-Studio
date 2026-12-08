@@ -653,13 +653,9 @@ private:
     void displayAiState(const juce::String&, juce::uint32);
     juce::String aiModel_;
     ProjectNotesPane projectNotes_;
-    int studioModeIndex_ = 0;
     juce::ComboBox modelPicker_;
     juce::TextButton fetchModels_{TRANS("Refresh models")};
     void showModelChoices();
-    ostfstudio::AiStudioMode aiMode() const {
-        return static_cast<ostfstudio::AiStudioMode>(studioModeIndex_);
-    }
     void applyAiSelection();
     void refreshAiModels();
     bool refreshingModels_ = false;

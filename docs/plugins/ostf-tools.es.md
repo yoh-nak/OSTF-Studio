@@ -10,13 +10,19 @@ Abre cada herramienta desde la llave correspondiente a su ámbito.
 
 ## New Project Generator
 
-**Versión de desarrollo**
+**Versión de desarrollo** · [Código fuente y manual](../../docs/manual/en.md#generate-a-new-project)
 
-Activa el componente opcional en el instalador y arrastra **New Project Generator** desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
+Activa el componente opcional **New Project Generator** en la instalación de desarrollo y arrastra la herramienta desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
 
-Crea solo la plantilla o continúa a la planificación de acordes. Compara tres propuestas locales, escucha a otro tempo y consulta ejemplos de prompts en el panel derecho. Aplica los acordes y cierra, o continúa al borrador de la canción para definir el arreglo antes de generar MIDI a partir de la progresión elegida.
+1. Busca entre **196 estructuras de 28 géneros**, incluidos City Pop, K-Pop, neo soul y góspel. Define el tempo y el compás y ajusta las secciones y las pistas.
+2. Escucha tres propuestas locales y edita los acordes por sección. La guía de instrucciones permite buscar ejemplos para el género de la canción. Compara y recupera las versiones locales, editadas o generadas con IA.
+3. Crea arreglos MIDI locales o con IA a partir de los acordes elegidos. Escucha con el instrumento GM interno a un tempo independiente y sigue la reproducción con el cursor. Amplía la vista de las pistas para revisar el arreglo y asigna instrumentos a las pistas MIDI después de aplicarlo.
 
-[![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
+[![Estructura y pistas](../images/new-project-generator-start.png)](../images/new-project-generator.png)
+
+[![Propuestas de acordes y guía](../images/new-project-generator-music.png)](../images/new-project-generator-music.png)
+
+[![Borrador y pistas de escucha](../images/new-project-generator-song.png)](../images/new-project-generator-song.png)
 
 ## OSTF Scale Editor
 

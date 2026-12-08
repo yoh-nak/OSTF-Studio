@@ -220,10 +220,9 @@ juce::File codexExecutable() {
 class ChatGpt final : public AnalysisProvider {
     const juce::File executable, home;
     const juce::String model;
-    const AiStudioMode mode;
 public:
-    ChatGpt(juce::File cli, juce::File profile, juce::String selected, AiStudioMode studioMode)
-        : executable(std::move(cli)), home(std::move(profile)), model(std::move(selected)), mode(studioMode) {}
+    ChatGpt(juce::File cli, juce::File profile, juce::String selected)
+        : executable(std::move(cli)), home(std::move(profile)), model(std::move(selected)) {}
     juce::StringArray availableModels(bool refresh, juce::StringArray* labels) const override {
         auto visible = [labels](const juce::var& catalog) {
             if (labels) labels->clear();
@@ -280,12 +279,7 @@ public:
         if (model.isNotEmpty()) { args.add("--model"); args.add(model); }
         if (image.existsAsFile()) { args.add("--image"); args.add(image.getFullPathName()); }
         args.add("--");
-        const juce::String focus = mode == AiStudioMode::lyric
-            ? "AI Lyric Studio: prioritize sung text, syllabic rhythm and phrase boundaries where the supplied material supports them. "
-            : mode == AiStudioMode::vocal
-                ? "AI Vocal Studio: prioritize the vocal melody, register, timing and performance phrasing evident in the input. "
-                : "AI Arrangement Studio: prioritize structure, harmony, instrumentation and the roles of musical parts. ";
-        args.add(focus + "Follow the requested output schema. " + prompt);
+        args.add("Follow the requested output schema. " + prompt);
         if (auto r = studioCodex(home,args, 300000); r.failed()) return r;
         if (!reply.existsAsFile() || reply.getSize() > 2 * 1024 * 1024 || juce::JSON::parse(reply.loadFileAsString(), response).failed())
             return juce::Result::fail(TRANS("Invalid musical proposal from AI."));
@@ -293,10 +287,10 @@ public:
     }
 };
 } // namespace
-AnalysisConnection chatGptProvider(juce::File executable, juce::File profile, juce::String model, AiStudioMode mode) {
+AnalysisConnection chatGptProvider(juce::File executable, juce::File profile, juce::String model) {
     if (executable == juce::File{}) executable = codexExecutable();
     if (profile == juce::File{}) profile = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
         .getChildFile("OSTF Studio/ChatGPT");
-    return std::make_shared<ChatGpt>(std::move(executable), std::move(profile), std::move(model), mode);
+    return std::make_shared<ChatGpt>(std::move(executable), std::move(profile), std::move(model));
 }
 }

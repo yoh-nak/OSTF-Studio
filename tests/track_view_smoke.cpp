@@ -3506,23 +3506,6 @@ int checkTrackView(const juce::File& fixture) {
     auto* connection = main.findChildWithID("chatgpt-connection");
     if (!projectNotes || !connection || !connection->isVisible()
         || findControl<juce::TextEditor>(main, TRANS("Example prompts"))) return 122;
-    const auto beforeModeChange = projectNotes->markdown();
-    const juce::StringArray modeNames{"AI Arrangement Studio", "AI Lyric Studio", "AI Vocal Studio"};
-    const auto modes = model.getMenuForIndex(4, {});
-    if (modes.getNumItems() != modeNames.size()) return 122;
-    int previousMode = 0;
-    for (juce::PopupMenu::MenuItemIterator it(modes); it.next();) {
-        const auto& mode = it.getItem();
-        if (!modeNames.contains(mode.text) || !mode.isEnabled) return 122;
-        if (mode.isTicked) previousMode = mode.itemID;
-        model.menuItemSelected(mode.itemID, 3);
-        const auto selectedMenu = model.getMenuForIndex(4, {});
-        for (juce::PopupMenu::MenuItemIterator selected(selectedMenu); selected.next();)
-            if (selected.getItem().isTicked != (selected.getItem().itemID == mode.itemID)) return 122;
-        if (projectNotes->markdown() != beforeModeChange) return 162;
-    }
-    if (!previousMode) return 122;
-    model.menuItemSelected(previousMode, 3);
     if (!findControl<EditorClipLane>(main, TRANS("Clips"))) return 123;
     EditorClipLane exampleLane;
     exampleLane.clips = {{{1, 2}, "A"}, {{3, 5}, "B"}};

@@ -10,13 +10,19 @@
 
 ## New Project Generator
 
-**開発版**
+**開発版** · [ソースと操作マニュアル](../../docs/manual/README.md#generate-a-new-project)
 
-インストーラーでオプションを有効にし、OSTF Toolsブラウザの **New Project Generator** をアレンジ画面またはグローバルツールへドラッグします。
+OSTF Toolsブラウザから **New Project Generator** をアレンジ画面またはグローバルツールへドラッグします。開発版のセットアップではオプションの **New Project Generator** を有効にします。
 
-テンプレートだけ作成するか、コード進行へ進むかを選びます。ローカル案を聴き比べ、右側のプロンプト例を使ってAIに依頼できます。進行を反映して終了するか、曲の草案に進み、ローカルとAIで作ったMIDI案をピアノロールで比較できます。
+1. **テンプレートを探す** で、シティポップ、K-POP、ネオソウル、ゴスペルなど **28ジャンル・196種類** の構成を横断検索します。拍子とテンポを決め、構成と作成するトラックを調整します。
+2. コード進行画面では3つのローカル案を試聴できます。構成ごとにコードを編集し、現在のジャンルに合うプロンプト例を検索してAIに別案を依頼できます。ローカル案・AI案・手編集の案は切り替えて比較できます。
+3. 曲の草案に進むと、選んだ進行からローカルまたはAIでMIDI編曲を作れます。曲全体の一覧は表示幅を変えられます。試聴時は内蔵GM音源の再生位置にカーソルが追従し、試聴用BPMを変更できます。反映後は必要なトラックに音源を割り当てます。
 
-[![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
+[![曲構成と作成トラック](../images/new-project-generator-start.png)](../images/new-project-generator.png)
+
+[![コード進行とプロンプトガイド](../images/new-project-generator-music.png)](../images/new-project-generator-music.png)
+
+[![曲の草案と試聴トラック](../images/new-project-generator-song.png)](../images/new-project-generator-song.png)
 
 ## OSTF Scale Editor
 

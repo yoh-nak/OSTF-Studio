@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Format conversion menu and Generator guide publication
+
+Continued from 025d609 on codex/visual-mic-prototype. File now handles creation, opening, bundled demos and OSTF or OSTFP saves. Convert groups DAWproject and media import, audio and MIDI export, notation and vocal exchange, and printing. Song information and transpose/tempo are in Edit. The SDK generation-provider exchange is in Settings. The former global Studio Mode and its ChatGPT prompt prefix are removed. Individual tools supply their own request intent.
+
+Reviewed SDK 0.12.0 and official develop a23c7fe53181a4413791fe950c695cad4aeb6438. Provider discovery and saved proposal comparisons continue to use the existing SDK worker and fixtures. The new menu points to the existing conversion handlers. The upstream native Portable DSP gain work targets clip rendering, separate from these menu routes.
+
+The public Generator guide uses screenshots from the 28-genre and 196-form development build in four languages. The guide branch starts from the current public main. The application snapshot is published on a development branch with its existing dependencies.
+
+The Windows development preview is build-tools/conversion-menu-preview/OSTF Studio.exe. Build with OSTFStudioGeneratorPreview, then run the Generator, stock browser and bundled-tools smokes. The Generator smoke checks File, Convert, Edit and Settings routing. The native provider UI smoke launches the moved service entry. The ChatGPT test verifies that the operation prompt and output schema reach the mocked CLI. The four-language guide was audited in the public checkout and passed Studio development checks run 47977521912 for PR 13.
+
 ## Generator legibility, audition cursor and clip memo controls
 
 Continued from 0005d96 on codex/visual-mic-prototype. The Generator has larger controls and labels, a compact two-column track roster and a horizontal fit/200–400% preview setting. Both audition views use the output sample position mapped through the score tempo map and audition speed. The arrangement toolbar and View menu share a saved switch for MIDI and audio clip memo buttons. Hidden icons release their hit areas and retain the memo data.

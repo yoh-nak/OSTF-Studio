@@ -2448,6 +2448,24 @@ int checkProjectGenerator(bool expectInstalled) {
     studio.setVisible(true);
     studio.newProject();
     studio.setWorkspaceMode(MainComponent::WorkspaceMode::arrangement);
+    const auto menuNames = studio.getMenuBarNames();
+    const auto menuLabels = [&](const String& name) {
+        StringArray labels;
+        const auto menu = studio.getMenuForIndex(menuNames.indexOf(name),{});
+        for (PopupMenu::MenuItemIterator it(menu,true); it.next();) labels.add(it.getItem().text);
+        return labels;
+    };
+    if (menuNames.contains(TRANS("Mode")) || !menuNames.contains(TRANS("Convert"))) return 147;
+    const auto files = menuLabels(TRANS("File")), conversions = menuLabels(TRANS("Convert"));
+    for (auto* label : {"New project","Open project...","Save as OSTF...","Save as OSTFP..."})
+        if (!files.contains(translate(label)) || conversions.contains(translate(label))) return 148;
+    for (auto* label : {"Import DAWproject...","Import and transcription","Export DAWproject...",
+                        "Export mix as audio...","Save as MIDI (SMF)","Export MusicXML...","Export ChordPro...",
+                        "Export Synthesizer V (.svp)","Export VOCALOID (.vsqx)","Export OpenUtau (.ustx)","Print"})
+        if (files.contains(translate(label)) || !conversions.contains(translate(label))) return 149;
+    if (!menuLabels(TRANS("Edit")).contains(TRANS("Song information..."))
+        || !menuLabels(TRANS("Settings")).contains(TRANS("Generation providers..."))
+        || files.contains(TRANS("Generation providers..."))) return 150;
     auto& browser = studio.ensurePluginBrowser();
     const auto description = generatorDescription();
     const auto advertised = browser.find(description.createIdentifierString());

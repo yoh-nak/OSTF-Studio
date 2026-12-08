@@ -416,10 +416,10 @@ void checkSdkProvider(juce::Component& studio, const juce::File& root, std::func
     const auto owner = juce::Component::SafePointer(&studio);
     for (auto* child : studio.getChildren())
         if (auto* menu = dynamic_cast<juce::MenuBarComponent*>(child)) {
-            auto file = menu->getModel()->getMenuForIndex(0, {});
-            for (juce::PopupMenu::MenuItemIterator it(file); it.next();)
+            const auto settings = menu->getModel()->getMenuForIndex(5, {});
+            for (juce::PopupMenu::MenuItemIterator it(settings); it.next();)
                 if (it.getItem().text == TRANS("Generation providers...")) {
-                    menu->getModel()->menuItemSelected(it.getItem().itemID, 0);
+                    menu->getModel()->menuItemSelected(it.getItem().itemID, 5);
                     break;
                 }
         }

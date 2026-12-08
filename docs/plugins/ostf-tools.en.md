@@ -10,13 +10,19 @@ Open a tool from the wrench for its scope.
 
 ## New Project Generator
 
-**Current development build**
+**Development build** · [Source and manual](../../docs/manual/en.md#generate-a-new-project)
 
-Select **New Project Generator** in the OSTF Tools browser, then drag it onto the arrangement or Global Tools. Enable the optional component in the installer to make it available.
+Enable the optional **New Project Generator** component in a development setup. Drag the tool from the OSTF Tools browser onto the arrangement or Global Tools.
 
-Choose whether to finish after creating the template or continue to chord planning. Compare three local drafts, listen at a separate tempo, and browse editable AI prompts in the right pane. Apply chords and close, or continue to the song page to generate and compare local and AI-assisted MIDI drafts in the overview.
+1. Search **196 song forms across 28 genres**, including City Pop, K-Pop, Neo Soul and Gospel. Set the tempo and meter, then edit sections and the tracks to create.
+2. Audition three local chord drafts and edit individual sections. The searchable prompt guide starts with the song’s genre. Compare and recall local, edited and AI-generated chord drafts.
+3. Use the chosen progression to generate local or AI-assisted MIDI arrangements. Audition through the built-in GM sounds at a separate tempo. The playback cursor follows the music, and the track overview can be widened for closer inspection. Assign instruments to the MIDI tracks after applying the draft.
 
-[![New Project Generator](../images/new-project-generator-start.png)](../images/new-project-generator.png)
+[![Song form and tracks](../images/new-project-generator-start.png)](../images/new-project-generator.png)
+
+[![Chord drafts and prompt guide](../images/new-project-generator-music.png)](../images/new-project-generator-music.png)
+
+[![Song draft and audition tracks](../images/new-project-generator-song.png)](../images/new-project-generator-song.png)
 
 ## OSTF Scale Editor
 

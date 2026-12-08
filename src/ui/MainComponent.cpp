@@ -129,10 +129,8 @@ bool stackTimelineNavigation(int innerWidth, int workspaceHeight) {
 
 enum MenuCommand { openFile = 1, createProject, showPiano, showMixer, showDevices, showAbout, showPlugins,
                    saveScore, saveProject, showOutputs, addPitched, addDrums, addAudio, removeTrack,
-                   exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, studioArrangement, studioLyric, studioVocal, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
+                   exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
                    printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportVsqxLead, exportVsqxChorus, exportVsqxAll, exportUstxLead, exportUstxChorus, exportUstxAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, freezeTrackItem, unfreezeTrackItem, freezeAllItem, unfreezeAllItem, scanPluginsSetting, scanFoldersSetting };
-constexpr const char* studioModes[] {"AI Arrangement Studio", "AI Lyric Studio", "AI Vocal Studio"};
-static_assert(std::size(studioModes) == studioVocal - studioArrangement + 1);
 constexpr int historyLimits[]{16, 32, 64, 128}, historyMemoryOptions[]{8, 16, 32, 64}, meterRates[]{6, 12, 24};
 constexpr int historyCountMenu = 600, historyMemoryMenu = 610, meterRateMenu = 620;
 constexpr int chooseSdkPython = 635;
@@ -1291,7 +1289,6 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     globalTools_.tools.onClick=[this]{showToolMenu(globalToolOwner);};
     projectNotes_.setToolButton(globalTools_.tools);
     globalTools_.tools.setTooltip(TRANS("Global Tools"));
-    studioModeIndex_ = std::clamp(viewPreferences_.getUserSettings()->getIntValue("aiStudioMode", 1), 1, int(std::size(studioModes))) - 1;
     addAndMakeVisible(aiButton_);
     aiButton_.setComponentID("chatgpt-connection");
     addChildComponent(modelPicker_);
@@ -1412,7 +1409,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     newProject();
 }
 
-juce::StringArray MainComponent::getMenuBarNames() { return {TRANS("File"), TRANS("View"), TRANS("Edit"), TRANS("Track"), TRANS("Mode"), TRANS("Settings"), TRANS("Help")}; }
+juce::StringArray MainComponent::getMenuBarNames() { return {TRANS("File"), TRANS("View"), TRANS("Edit"), TRANS("Track"), TRANS("Convert"), TRANS("Settings"), TRANS("Help")}; }
 
 juce::PopupMenu MainComponent::timelineMenu() const {
     juce::PopupMenu lanes;
@@ -1588,17 +1585,48 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
         case 0: {
             menu.addItem(createProject, TRANS("New project"));
             menu.addItem(openFile, TRANS("Open project..."));
-            menu.addItem(generationProviders, TRANS("Generation providers..."));
-            menu.addItem(importDawProject, TRANS("Import DAWproject..."), !recordTrack_);
             juce::PopupMenu demos;
             for (std::size_t i = 0; i < std::size(gallery); ++i)
                 demos.addItem(demoMenuBase + static_cast<int>(i), juce::translate(gallery[i].title));
             menu.addSubMenu(TRANS("Demo songs"), demos);
-            menu.addItem(showSongInformation, TRANS("Song information..."), project_ != nullptr);
-            menu.addSubMenu(TRANS("Transpose and tempo"), musicMenu(), project_ != nullptr);
             menu.addSeparator();
             menu.addItem(saveScore, TRANS("Save as OSTF..."), canEditTracks());
             menu.addItem(saveProject, TRANS("Save as OSTFP..."), canEditTracks());
+            break;
+        }
+        case 1: {
+            menu.addItem(showArrangement, TRANS("Arrangement"), true, workspaceMode_ == WorkspaceMode::arrangement);
+            menu.addItem(showPiano, TRANS("Piano Roll"), project_ != nullptr, pianoButton_.getToggleState());
+            menu.addItem(showMixer, TRANS("Mixer"), project_ != nullptr, mixer_.isVisible());
+            menu.addItem(showSamplesPane, TRANS("Media library"), true, sampleBrowserButton_.getToggleState());
+            menu.addItem(showPlugins, TRANS("Plug-in Browser"), true, pluginBrowserButton_.getToggleState());
+            menu.addItem(toggleTakeLanes, TRANS("Show take lanes"), project_ != nullptr, showTakeLanes_);
+            menu.addItem(showOutputs, TRANS("Output Tracks"), outputButton_.isEnabled(), outputButton_.getToggleState());
+            menu.addSubMenu(TRANS("Global Timeline Lanes"), timelineMenu(), lanesButton_.isEnabled());
+            menu.addSubMenu(TRANS("Theory Guide"), theoryMenu(), lanesButton_.isEnabled());
+            menu.addItem(showChordFit, TRANS("Chord fit"), project_ != nullptr, chordFitVisible_);
+            menu.addItem(showScaleFit, TRANS("Scale fit"), project_ != nullptr, scaleFitVisible_);
+            menu.addItem(showClipMemos, TRANS("Clip memo buttons"), project_ != nullptr, clipMemoVisible_);
+            menu.addSeparator();
+            menu.addItem(openLiveSession,TRANS("Live session"),project_!=nullptr,workspaceMode_==WorkspaceMode::live);
+            menu.addItem(showLeadSheet, TRANS("Lead sheet"), project_ != nullptr, leadButton_.getToggleState());
+            menu.addItem(showPartScore, TRANS("Score"), project_ != nullptr, scoreButton_.getToggleState());
+            break;
+        }
+        case 2:
+            menu.addItem(showSongInformation, TRANS("Song information..."), project_ != nullptr);
+            menu.addSubMenu(TRANS("Transpose and tempo"), musicMenu(), project_ != nullptr);
+            menu.addSeparator();
+            menu.addItem(undoScore, TRANS("Undo"), project_ && !recordTrack_ && noteHistoryCursor_ > 0);
+            menu.addItem(redoScore, TRANS("Redo"), project_ && !recordTrack_ && noteHistoryCursor_ < noteHistory_.size());
+            menu.addSubMenu(TRANS("Edit history"), editHistoryMenu(), project_ && !recordTrack_ && !noteHistory_.empty());
+            if (juce::SystemClipboard::getTextFromClipboard().startsWith(ostfstudio::scale::clipboardReturnPrefix))
+                menu.addItem(pasteScaleReturn, TRANS("Paste scales from Scale Editor"), canEditTracks() && !recordTrack_);
+            break;
+        case 4: {
+            menu.addItem(importDawProject, TRANS("Import DAWproject..."), !recordTrack_);
+            menu.addItem(importMedia, TRANS("Import and transcription"));
+            menu.addSeparator();
             menu.addItem(exportDawProject, TRANS("Export DAWproject..."), project_ && !recordTrack_);
             menu.addItem(exportMixAudio, TRANS("Export mix as audio..."), canEditTracks() && !recordTrack_ && !rendering_);
             juce::PopupMenu midi;
@@ -1622,44 +1650,13 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             addVocalMenu(TRANS("Export Synthesizer V (.svp)"), exportSvpLead, exportSvpChorus, exportSvpAll);
             addVocalMenu(TRANS("Export VOCALOID (.vsqx)"), exportVsqxLead, exportVsqxChorus, exportVsqxAll);
             addVocalMenu(TRANS("Export OpenUtau (.ustx)"), exportUstxLead, exportUstxChorus, exportUstxAll);
-            menu.addSeparator();
-            menu.addItem(importMedia, TRANS("Import and transcription"));
             break;
         }
-        case 1: {
-            menu.addItem(showArrangement, TRANS("Arrangement"), true, workspaceMode_ == WorkspaceMode::arrangement);
-            menu.addItem(showPiano, TRANS("Piano Roll"), project_ != nullptr, pianoButton_.getToggleState());
-            menu.addItem(showMixer, TRANS("Mixer"), project_ != nullptr, mixer_.isVisible());
-            menu.addItem(showSamplesPane, TRANS("Media library"), true, sampleBrowserButton_.getToggleState());
-            menu.addItem(showPlugins, TRANS("Plug-in Browser"), true, pluginBrowserButton_.getToggleState());
-            menu.addItem(toggleTakeLanes, TRANS("Show take lanes"), project_ != nullptr, showTakeLanes_);
-            menu.addItem(showOutputs, TRANS("Output Tracks"), outputButton_.isEnabled(), outputButton_.getToggleState());
-            menu.addSubMenu(TRANS("Global Timeline Lanes"), timelineMenu(), lanesButton_.isEnabled());
-            menu.addSubMenu(TRANS("Theory Guide"), theoryMenu(), lanesButton_.isEnabled());
-            menu.addItem(showChordFit, TRANS("Chord fit"), project_ != nullptr, chordFitVisible_);
-            menu.addItem(showScaleFit, TRANS("Scale fit"), project_ != nullptr, scaleFitVisible_);
-            menu.addItem(showClipMemos, TRANS("Clip memo buttons"), project_ != nullptr, clipMemoVisible_);
-            menu.addSeparator();
-            menu.addItem(openLiveSession,TRANS("Live session"),project_!=nullptr,workspaceMode_==WorkspaceMode::live);
-            menu.addItem(showLeadSheet, TRANS("Lead sheet"), project_ != nullptr, leadButton_.getToggleState());
-            menu.addItem(showPartScore, TRANS("Score"), project_ != nullptr, scoreButton_.getToggleState());
-            break;
-        }
-        case 2:
-            menu.addItem(undoScore, TRANS("Undo"), project_ && !recordTrack_ && noteHistoryCursor_ > 0);
-            menu.addItem(redoScore, TRANS("Redo"), project_ && !recordTrack_ && noteHistoryCursor_ < noteHistory_.size());
-            menu.addSubMenu(TRANS("Edit history"), editHistoryMenu(), project_ && !recordTrack_ && !noteHistory_.empty());
-            if (juce::SystemClipboard::getTextFromClipboard().startsWith(ostfstudio::scale::clipboardReturnPrefix))
-                menu.addItem(pasteScaleReturn, TRANS("Paste scales from Scale Editor"), canEditTracks() && !recordTrack_);
-            break;
-        case 4:
-            for (int i = 0; i < int(std::size(studioModes)); ++i)
-                menu.addItem(studioArrangement + i, studioModes[i], true, i == studioModeIndex_);
-            break;
         case 5: {
             menu.addItem(showDevices, TRANS("Audio / MIDI Devices..."));
             menu.addItem(chooseSdkPython, TRANS("SDK writer Python..."));
             menu.addItem(aiConnections, TRANS("AI connections..."));
+            menu.addItem(generationProviders, TRANS("Generation providers..."));
             menu.addItem(controllerSettings, "Mackie Control / XT...", !hostAudio_);
             juce::PopupMenu plugins;
             plugins.addItem(scanPluginsSetting, TRANS("Scan plug-ins"));
@@ -1767,13 +1764,6 @@ ostfstudio::SdkClipDestination MainComponent::sdkClipDestination() {
 }
 
 void MainComponent::menuItemSelected(int item, int) {
-    if (item >= studioArrangement && item <= studioVocal) {
-        studioModeIndex_ = item - studioArrangement;
-        viewPreferences_.getUserSettings()->setValue("aiStudioMode", studioModeIndex_ + 1);
-        applyAiSelection();
-        menuItemsChanged();
-        return;
-    }
     if (juce::isPositiveAndBelow(item - historyCountMenu, int(std::size(historyLimits)))) {
         historyLimit_ = historyLimits[item - historyCountMenu];
         viewPreferences_.getUserSettings()->setValue("historyLimit", historyLimit_);
@@ -3792,7 +3782,7 @@ void MainComponent::newProject() {
 
 void MainComponent::inspectOSTF(bool dawprojectOnly) {
     chooser_ = std::make_unique<juce::FileChooser>(dawprojectOnly ? TRANS("Import DAWproject...") : TRANS("Open project..."), juce::File{},
-                                                   dawprojectOnly ? "*.dawproject" : "*.ostfp;*.ostf;*.json;*.dawproject");
+                                                   dawprojectOnly ? "*.dawproject" : "*.ostfp;*.ostf;*.json");
     chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
         [self = juce::Component::SafePointer<MainComponent>(this)](const juce::FileChooser& chooser) {
             if (self == nullptr) return;
@@ -7026,7 +7016,7 @@ void MainComponent::updateAiConnection(AccountAction action) {
     aiButton_.setEnabled(false);
     signInPending_ = action == AccountAction::login;
     displayAiState(TRANS("ChatGPT connecting"), 0xff805510);
-    const auto provider = ostfstudio::chatGptProvider({}, {}, aiModel_, aiMode());
+    const auto provider = ostfstudio::chatGptProvider({}, {}, aiModel_);
     const auto safe = juce::Component::SafePointer<MainComponent>(this);
     activeAi_.reset();
     if (importWindow_) setImportConnections(*importWindow_, {});
@@ -7079,7 +7069,7 @@ void MainComponent::updateAiConnection(AccountAction action) {
 
 void MainComponent::applyAiSelection() {
     if (!activeAi_) return;
-    activeAi_ = ostfstudio::chatGptProvider({}, {}, aiModel_, aiMode());
+    activeAi_ = ostfstudio::chatGptProvider({}, {}, aiModel_);
     if (importWindow_) setImportConnections(*importWindow_, {activeAi_});
 }
 

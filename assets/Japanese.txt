@@ -2747,3 +2747,4 @@ countries: jp
 "Call-and-response hook" = "フックの掛け合い"
 "Drumless bridge" = "ドラムを抜いたブリッジ"
 "Closing 808 variation" = "終盤の808の変化"
+"Convert" = "変換"
