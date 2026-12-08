@@ -1,5 +1,17 @@
 # OSTF Studio development handoff
 
+## Local arrangement drafts and comparison workspace
+
+Continued from `312f1b1`. Producer 1.0 reports when the prompt reaches its worker and waits for AI. Composer 3.0 keeps its generated variations selectable and builds from established chord blocks. The Generator overlay now checks the provider connection, waits for the relevant response and validates the result. Its shared heading is provider-neutral. The patch dialog identifies the track and MIDI channel separately and fits near the pointer on the active display.
+
+The template explains each part's arranging function. Wizard navigation and finish actions share the footer. The song page has its own arranging prompt examples and a whole-song preview with section boundaries, chord spans and per-track note lanes. Local mode uses selected harmony, role, focus, density, meter and a deterministic variation number to draft editable MIDI without an AI provider. Free-text arranging instructions go to AI. Both paths validate the candidate score. Drafts remain selectable in the tool for the active template, and applying a successful draft closes the editor after the existing revision check.
+
+Reviewed SDK 0.12.0 (`3c4a1cd9a973aa1b2eecec45c55f1f2418516e14`) and official develop (`5f3460d6d0d8fa2284e00c86ab16f4e2ec36b235`). The published offline melody API requires a prepared Core 6.0 track and empty clip with a single triad across one bar. The offline harmony API is limited to four Core 6.0 bars. Studio continues to use its validated Core 5.2 writing path for multi-track drafts under variable chord spans. The in-memory draft list does not introduce a new package or generation exchange writer.
+
+Windows x64 Release built with `OSTFStudioGeneratorPreview` in the persistent `sdk-native` tree. The regression test selects distinct local drafts, returns to a previously generated AI proposal, verifies exact retained harmony, and applies the selected proposal before the window closes. It covers the arrangement guide, mock connection and reply states, rejected chord apply and numeric MIDI patch fields. The stock and bundled-tools browser smokes and all seven selected CTests passed. The rendered template, chords and song screens were reviewed, and 66 guide links were audited. Live AI, macOS, physical audio and multi-monitor dialog positioning were not exercised.
+
+Windows verification executable: `build-tools/generator-comparison-preview/OSTF Studio.exe`. Keep the adjacent native tool module and stock bundles in the same folder.
+
 ## Timed chord proposals and the song draft page
 
 Continued from `30a4293`. Reviewed the supplied Producer 1.0 plan preview, section-aware prompt and prompt examples, and Composer 3.0 profile-based generation and voicing workflow. The chord workspace has a wider and more legible guide. Applying just the progression closes the tool after the Studio revision check and successful apply. A rejected apply leaves the draft open. The song draft page captures the selected harmony and shows the track roster. It collects arrangement direction, part density and optional instructions before an explicit generation request. Back restores chord editing.

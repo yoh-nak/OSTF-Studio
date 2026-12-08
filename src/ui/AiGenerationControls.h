@@ -45,7 +45,7 @@ public:
         addAndMakeVisible(indicator);
     }
 
-    void show(const juce::String& operation, const juce::String& providerCaption = TRANS("Studio AI")) {
+    void show(const juce::String& operation, const juce::String& providerCaption = TRANS("AI generation")) {
         action = operation;
         provider = providerCaption;
         setTitle(action);

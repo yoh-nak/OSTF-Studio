@@ -4818,7 +4818,8 @@ void MainComponent::showPatch(std::size_t track, juce::int64 tick) {
     if (!project_ || recordTrack_ || track >= project_->sourceTrackCount()) return;
     tick = std::clamp<juce::int64>(tick, 0, project_->playbackEndTick() - 1);
     auto dialog = std::make_unique<juce::AlertWindow>(tick == 0 ? TRANS("Initial MIDI patch") : TRANS("MIDI patch at cursor"),
-                                                      juce::String::fromUTF8(project_->trackLanes[track].label) + " / Ch " + juce::String(trackControls_[track]->midiChannel)
+                                                      TRANS("Track") + "  " + juce::String::fromUTF8(project_->trackLanes[track].label) + "\n"
+                                                          + TRANS("MIDI channel") + "  " + juce::String(trackControls_[track]->midiChannel)
                                                           + "\n" + TRANS("Enter 0-127. Leave a field blank to send no message."),
                                                       juce::MessageBoxIconType::NoIcon, this);
     const int channel = trackControls_[track]->midiChannel;
@@ -4867,6 +4868,14 @@ void MainComponent::showPatch(std::size_t track, juce::int64 tick) {
             else safe->statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification);
             safe->finishNoteEdit(playing);
         }), true);
+    const auto position = juce::Desktop::getMousePosition();
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
+    if (const auto* screen = displays.getDisplayForPoint(position)) {
+        auto bounds = w->getScreenBounds().withPosition(position.translated(8, 8));
+        if (bounds.getRight() > screen->userArea.getRight()) bounds.setX(position.x - w->getWidth() - 8);
+        if (bounds.getBottom() > screen->userArea.getBottom()) bounds.setY(position.y - w->getHeight() - 8);
+        w->setTopLeftPosition(bounds.constrainedWithin(screen->userArea).getPosition());
+    }
     w->getTextEditor(names[2])->grabKeyboardFocus();
 }
 
