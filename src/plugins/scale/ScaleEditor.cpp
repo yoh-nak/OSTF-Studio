@@ -1,4 +1,5 @@
-#include "../StudioPluginEditor.h"
+#include "../StudioToolEditor.h"
+#include "../ToolBrowserStyles.h"
 #include "ScaleDocument.h"
 #include "FlowView.h"
 #include "ScoreExchange.h"
@@ -351,9 +352,9 @@ public:
     void selectedRowsChanged(int i) override { if (i>=0 && choose) choose(i); }
 };
 
-class Editor final : public ostfstudio::StudioPluginEditor, private juce::ChangeListener, private juce::Timer {
+class Editor final : public ostfstudio::StudioToolEditor, private juce::ChangeListener, private juce::Timer {
 public:
-    explicit Editor(Processor& p) : StudioPluginEditor(p), proc(p) {
+    explicit Editor(Processor& p) : StudioToolEditor(p), proc(p) {
         language.setComponentID("scale-language");
         addAndMakeVisible(language);
         languageChoice = proc.languageFile.loadFileAsString().trim();
@@ -984,13 +985,7 @@ private:
             resized(); return;
         }
         auto html=juce::String::fromUTF8(ScaleAssets::ScaleWorkspace_html,ScaleAssets::ScaleWorkspace_htmlSize)
-            .replace("<!--STUDIO_THEME-->", "<style>:root{--bg:#"+juce::Colour(face.background).toDisplayString(false)
-                +";--raised:#"+juce::Colour(face.panel).toDisplayString(false)
-                +";--panel:#"+juce::Colour(face.background).interpolatedWith(juce::Colour(face.panel),.5f).toDisplayString(false)
-                +";--line:#"+juce::Colour(face.panel).brighter(.16f).toDisplayString(false)
-                +";--control-text:#"+findColour(juce::ComboBox::textColourId).toDisplayString(false)
-                +";--menu-selection:#"+findColour(juce::PopupMenu::highlightedBackgroundColourId).toDisplayString(false)
-                +";--accent:#"+juce::Colour(face.accent).toDisplayString(false)+"}</style>")
+            .replace("<!--STUDIO_THEME-->",ostfstudio::toolBrowserStyles(face))
             .replace("<html lang=\"en\">",japanese ? "<html lang=\"ja\">" : "<html lang=\"en\">")
             .replace("<!--STUDIO_SCORE-->",juce::Base64::toBase64(snapshot));
         using Browser = juce::WebBrowserComponent;

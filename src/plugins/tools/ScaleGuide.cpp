@@ -1,5 +1,6 @@
 #include "SelectionToolProcessor.h"
-#include "../StudioPluginEditor.h"
+#include "../StudioToolEditor.h"
+#include "../ToolBrowserStyles.h"
 #include <ScaleGuideData.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 
@@ -40,10 +41,10 @@ public:
     void newWindowAttemptingToLoad(const String&) override {}
 };
 
-class LearningGuideEditor final : public ostfstudio::StudioPluginEditor, private Timer {
+class LearningGuideEditor final : public ostfstudio::StudioToolEditor, private Timer {
 public:
     explicit LearningGuideEditor(LearningGuideProcessor& processor)
-        : StudioPluginEditor(processor), proc(processor) {
+        : StudioToolEditor(processor), proc(processor) {
         fallback.setText(TRANS("This guide needs the system web view."), dontSendNotification);
         fallback.setJustificationType(Justification::centred);
         addAndMakeVisible(fallback);
@@ -59,15 +60,8 @@ public:
                 File::getSpecialLocation(File::tempDirectory).getChildFile("OSTF Learning Guides WebView")));
        #endif
         if (!Browser::areOptionsSupported(options)) return;
-        const auto colour = [](Colour c) { return "#" + c.toDisplayString(false); };
-        const Colour background(face.background), panel(face.panel), accent(face.accent);
-        const auto theme = "<style>:root{--bg:" + colour(background)
-                         + ";--sidebar:" + colour(background.interpolatedWith(panel, .25f))
-                         + ";--panel:" + colour(background.interpolatedWith(panel, .65f))
-                         + ";--panel2:" + colour(panel) + ";--border:" + colour(panel.brighter(.2f))
-                         + ";--mint:" + colour(accent) + ";--line:" + colour(panel.brighter(.2f)) + "}</style>";
         auto html = String::fromUTF8(proc.page.html, proc.page.byteCount)
-            .replace("<!--STUDIO_THEME-->", theme);
+            .replace("<!--STUDIO_THEME-->", ostfstudio::toolBrowserStyles(face));
         if (proc.page.engine != nullptr)
             html = html.replace("<!--VOICING_ENGINE-->",
                 "<script>" + String::fromUTF8(proc.page.engine, proc.page.engineBytes) + "</script>");

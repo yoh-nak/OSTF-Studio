@@ -2,7 +2,7 @@
 #include "NoteSplitPlan.h"
 #include "SectionToolPanel.h"
 #include "ToolTabs.h"
-#include "../StudioPluginEditor.h"
+#include "../StudioToolEditor.h"
 #include "ui/SdkToolProposals.h"
 #if !defined(OSTF_NATIVE_TOOL)
 #include "SharedToolProposal.h"
@@ -128,9 +128,9 @@ public:
 #endif
     juce::AudioProcessorEditor* createEditor() override;
 };
-class SplitEditor final : public ostfstudio::StudioPluginEditor,private juce::Timer {
+class SplitEditor final : public ostfstudio::StudioToolEditor,private juce::Timer {
 public:
-    explicit SplitEditor(Splitter& p):StudioPluginEditor(p),proc(p) {
+    explicit SplitEditor(Splitter& p):StudioToolEditor(p),proc(p) {
         settings.decode(p.settings.read());
         title.setText("OSTF Note Split",juce::dontSendNotification);title.setFont(juce::FontOptions(22.f,juce::Font::bold));
         for(auto* c:std::initializer_list<juce::Component*>{&title,&modes,&lock,&status,&apply}) addAndMakeVisible(c);
@@ -180,7 +180,7 @@ public:
         }
     }
     void paint(juce::Graphics& g) override {
-        StudioPluginEditor::paint(g);g.setColour(juce::Colour(0xff162630));g.fillRoundedRectangle(graph.toFloat(),5);
+        StudioToolEditor::paint(g);g.setColour(ostfstudio::console::ToolPalette(face).surface);g.fillRoundedRectangle(graph.toFloat(),5);
         if(plan.groups.empty()) return;
         const int shown=std::min(6,int(plan.groups.size())); auto area=graph.reduced(8,6);
         const int h=std::max(2,area.getHeight()/shown);

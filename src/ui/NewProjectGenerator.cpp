@@ -2,6 +2,7 @@
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/ScoreDrumSlot.h"
 #include "ui/AiGenerationControls.h"
+#include "ui/ToolControlLookAndFeel.h"
 #include "ui/GeneratorAudition.h"
 #include "plugins/studio/HostAudio.h"
 #include "BinaryData.h"
@@ -1167,9 +1168,9 @@ private:
     String contextGenre, contextMood, selectedSection;
 };
 
-class GeneratorLookAndFeel final : public ostfstudio::console::LookAndFeel {
+class GeneratorLookAndFeel final : public ostfstudio::console::ToolControlLookAndFeel {
 public:
-    using LookAndFeel::LookAndFeel;
+    using ToolControlLookAndFeel::ToolControlLookAndFeel;
     Font getTextButtonFont(TextButton&,int height) override { return FontOptions(jmin(16.f,height*.72f)); }
     Font getComboBoxFont(ComboBox&) override { return FontOptions(16.f); }
     Font getPopupMenuFont() override { return FontOptions(16.f); }
@@ -1303,7 +1304,7 @@ public:
             const bool hasChords = score["harmony"]["chords"].size() > 0;
             showComposition(hasChords ? Destination::song : Destination::chords,source.before,std::move(source.scope));
         };
-        createChords.setColour(TextButton::buttonColourId, surface.interpolatedWith(accent, .32f));
+        createChords.setColour(TextButton::buttonColourId, style.findColour(TextButton::buttonOnColourId));
         previewForm.setComponentID("template-preview");
         previewForm.onClick = [this] { regenerate(); };
         findForm.setComponentID("find-template");

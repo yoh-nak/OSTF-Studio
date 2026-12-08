@@ -1,7 +1,7 @@
 #include "BeatVelocity.h"
 #include "VelocityProposal.h"
 #include "SectionToolPanel.h"
-#include "../StudioPluginEditor.h"
+#include "../StudioToolEditor.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #if defined(OSTF_NATIVE_TOOL)
 #include "NativeTool.h"
@@ -130,9 +130,9 @@ public:
         }
     }
 };
-class Editor final : public ostfstudio::StudioPluginEditor, private juce::Timer {
+class Editor final : public ostfstudio::StudioToolEditor, private juce::Timer {
 public:
-    explicit Editor(Processor& p) : StudioPluginEditor(p), proc(p) {
+    explicit Editor(Processor& p) : StudioToolEditor(p), proc(p) {
         title.setText("OSTF Velocity Shaper",juce::dontSendNotification);
         title.setFont(juce::FontOptions(20.f,juce::Font::bold));
         for (auto* label:{&title,&status}) addAndMakeVisible(*label);

@@ -3,7 +3,7 @@
 #if !defined(OSTF_NATIVE_TOOL)
 #include "MotifDiscovery.h"
 #endif
-#include "../StudioPluginEditor.h"
+#include "../StudioToolEditor.h"
 
 namespace {
 using namespace ostfstudio::tools;
@@ -21,9 +21,9 @@ public:
 #endif
     juce::AudioProcessorEditor* createEditor() override;
 };
-class Editor final : public ostfstudio::StudioPluginEditor,private juce::Timer {
+class Editor final : public ostfstudio::StudioToolEditor,private juce::Timer {
 public:
-    explicit Editor(Motif& processor):StudioPluginEditor(processor),proc(processor) {
+    explicit Editor(Motif& processor):StudioToolEditor(processor),proc(processor) {
         auto button=[&](juce::TextButton& b,const char* en,const char* ja,const char* action) {
             b.setButtonText(toolText(en,ja));b.setTitle(b.getButtonText());b.onClick=[this,action]{run(action);};addAndMakeVisible(b);
         };
@@ -35,7 +35,7 @@ public:
         button(place,"Place at cursor","カーソルの空きへ","place");
         ai.setTooltip(toolText("Send the captured notes and variation settings to the connected AI.","取得した音符と変奏設定を接続中のAIへ送ります。"));
         place.setTooltip(toolText("Select a MIDI track and place the cursor in a gap.","配置先のMIDIトラックを選び、空き区間にカーソルを置きます。"));
-        fork.setColour(juce::TextButton::buttonColourId,juce::Colour(0xff286353));
+        fork.setColour(juce::TextButton::buttonColourId,findColour(juce::TextButton::buttonOnColourId));
         for (auto* c:std::initializer_list<juce::Component*>{&title,&target,&destination,&style,&similarity,&amount,&message}) addAndMakeVisible(c);
         title.setText("OSTF Motif Expander",juce::dontSendNotification);title.setFont(juce::FontOptions(23,juce::Font::bold));
         style.setItems({{0,toolText("Auto","自動"),TabGlyph::blend},{1,toolText("Ending","語尾"),TabGlyph::fall},
@@ -65,13 +65,13 @@ public:
         chart=a.reduced(2,6);
     }
     void paint(juce::Graphics& g) override {
-        StudioPluginEditor::paint(g);
+        StudioToolEditor::paint(g);
         if (chart.getWidth()<40 || chart.getHeight()<60) return;
         auto a=chart;auto upper=a.removeFromTop(a.getHeight()/2);
         int low=127,high=0;
         for (auto key:{"source","idea"}) if (auto* notes=state[key].getArray()) for (auto& n:*notes){low=std::min(low,int(n["pitch"]));high=std::max(high,int(n["pitch"]));}
         auto lane=[&](juce::Rectangle<int> area,const char* key,const juce::String& label,juce::Colour colour) {
-            g.setColour(juce::Colour(0xff192b35));g.fillRoundedRectangle(area.reduced(0,1).toFloat(),5);
+            g.setColour(ostfstudio::console::ToolPalette(face).surface);g.fillRoundedRectangle(area.reduced(0,1).toFloat(),5);
             area.reduce(12,7);g.setColour(colour);g.setFont(14.f);g.drawText(label,area.removeFromTop(19),juce::Justification::centredLeft);
             const float h=float(area.getHeight())/float(std::max(5,high-low+3));
             const double px=double(area.getWidth())/std::max<juce::int64>(1,juce::int64(state["span"]));

@@ -1,4 +1,4 @@
-#include "../StudioPluginEditor.h"
+#include "../StudioToolEditor.h"
 #include "MidiPattern.h"
 #include "SectionToolPanel.h"
 #include "SelectionToolProcessor.h"
@@ -54,10 +54,10 @@ private:
     const unsigned flags;
 };
 
-class Editor final : public ostfstudio::StudioPluginEditor {
+class Editor final : public ostfstudio::StudioToolEditor {
 public:
   explicit Editor(PatternProcessor &processor)
-      : StudioPluginEditor(processor), proc(processor), kind(processor.kind) {
+      : StudioToolEditor(processor), proc(processor), kind(processor.kind) {
     title.setText(proc.name, dontSendNotification);
     title.setFont(FontOptions(22.f, Font::bold));
     for (auto *c : std::initializer_list<Component *>{&title, &choices, &status,
@@ -177,8 +177,8 @@ public:
     graph = area.reduced(1, 7);
   }
   void paint(Graphics &g) override {
-    StudioPluginEditor::paint(g);
-    g.setColour(Colour(0xff192a34));
+    StudioToolEditor::paint(g);
+    g.setColour(ostfstudio::console::ToolPalette(face).surface);
     g.fillRoundedRectangle(graph.toFloat(), 5);
     auto area = graph.reduced(10);
     if (const auto *notes = snapshot["preview"].getArray();

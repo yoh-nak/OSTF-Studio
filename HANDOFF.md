@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## OSTF Tools shared control appearance
+
+Continued from 4731ff4 on codex/visual-mic-prototype. Native tools and the plug-in browser share Studio finish colors for buttons, drop-down menus and input fields. Scale Editor and the three learning guides use those colors in their embedded WebViews. The CAGED selector exposes its expanded state to assistive technology and the common stylesheet.
+
+Reviewed SDK 0.12.0 (3c4a1cd), its scope and developer guide. The change is local to presentation and does not require a new SDK API, score proposal or format revision.
+
+Chromium checks passed for the three learning guides and Scale Editor workspace. They verify shared button, selector and input states, theme token changes, and preservation of diagram styling. The staged Windows x64 Release preview is build-tools/ostf-tools-design-preview/OSTF Studio.exe. The executable matches the build artifact and embeds the current stylesheet. Four staged application smokes and eleven targeted CTests passed. The standalone Scale Editor VST3 embeds the same stylesheet, ships in the preview folder and passed the hosted resize test. macOS and installers were not verified.
+
 ## Learning guides audit and public catalogue
 
 Continued from 9c4bed8 on codex/visual-mic-prototype. Re-ran the three original AMXD comparisons for Scale Guide, CAGED Guitar Chord Scale Guide and Chord Voicing Guide. The shared native editor now marks the session after a real study-preference change. Initial page hydration and repeated identical state do not issue an edit notification. The learning host cancels the owning slot’s audition when its track or instrument becomes unavailable, including an instrument bypass. The settings notification affects neither the score edit history nor the frozen-track status.

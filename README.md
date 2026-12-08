@@ -518,6 +518,8 @@ The Track menu offers initial and cursor-position MIDI patches. Select Program C
 
 The development build exports lead and backing vocals to SVP, VSQX and USTX. The 16 bundled OSTF Tools open natively in Studio, and independent tool packages can be discovered through their installation descriptors. [Vocal export](docs/manual/en.md#vocal-project-export) · [OSTF Tools discovery](docs/manual/en.md#installed-ostf-tools)
 
+Bundled OSTF Tools and the plug-in browser use the Studio theme for buttons, menus and text fields. The learning diagrams keep their own colors for pitches, scale degrees and parts.
+
 The development build includes **Scale Guide**, a learning tool with 114 searchable scale entries, keyboard and fretboard diagrams, custom tunings and scale comparison. It also provides playable triads and seventh chords for supported Western scales. Drop it on a pitched MIDI track to audition through its instrument. [Scale Guide](docs/manual/en.md#scale-guide)
 
 **CAGED Guitar Chord Scale Guide** brings the five guitar forms, low/high position diagrams, chord and scale overlays, and alternate voicing practice into the learning tools. Follow one chord through its positions and compare neighboring voicings by shared finger positions and sounding pitches. Audition either form, both forms in sequence, an arpeggio, a scale or a fret through the track's instrument. [CAGED guide](docs/manual/en.md#caged-guitar-chord-scale-guide)

@@ -1,4 +1,4 @@
-#include "../StudioPluginEditor.h"
+#include "../StudioToolEditor.h"
 #include "SelectionToolProcessor.h"
 #include "SectionToolPanel.h"
 #include "VelocityProposal.h"
@@ -50,9 +50,9 @@ public:
     }
 };
 
-class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
+class Editor final : public ostfstudio::StudioToolEditor, private Timer {
 public:
-    explicit Editor(Processor& p) : StudioPluginEditor(p),proc(p) {
+    explicit Editor(Processor& p) : StudioToolEditor(p),proc(p) {
         for (int i=0;i<2;++i) {
             auto& slider=sliders[i];
             labels[i].setText(i ? toolText("Ceiling","上限") : toolText("Floor","下限"),dontSendNotification);
@@ -96,10 +96,10 @@ public:
         graph=r.reduced(2,8);
     }
     void paint(Graphics& g) override {
-        StudioPluginEditor::paint(g);
+        StudioToolEditor::paint(g);
         g.setColour(Colour(0xffe6ece9)); g.setFont(FontOptions(21.f,Font::bold));
         g.drawText(proc.name,16,12,getWidth()-180,39,Justification::centredLeft);
-        g.setColour(Colour(0xff172630)); g.fillRoundedRectangle(graph.toFloat(),4);
+        g.setColour(ostfstudio::console::ToolPalette(face).surface); g.fillRoundedRectangle(graph.toFloat(),4);
         auto r=graph.toFloat().reduced(14,9);
         auto box=r.withTrimmedTop(16);
         g.setColour(Colour(0xffa9bdc8)); g.setFont(12.f);

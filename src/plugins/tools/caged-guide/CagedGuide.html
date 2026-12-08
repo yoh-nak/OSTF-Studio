@@ -1011,7 +1011,7 @@ function testTemplates(){let errors=[];Object.keys(TPL).forEach(q=>Object.entrie
 
 
 function syncPicks(){for(let [s,b] of pickers){b.textContent=(s.options[s.selectedIndex]?.textContent||'Select');b.disabled=s.disabled||!s.length}}
-function closePick(){if(openPick){openPick.m.remove();openPick=null}}
+function closePick(){if(openPick){openPick.b.setAttribute('aria-expanded','false');openPick.m.remove();openPick=null}}
 function showPick(s,b){if(openPick){let same=openPick.s===s;closePick();if(same)return}let m=document.createElement('div');m.className='pickmenu';m.setAttribute('role','listbox');m.style.fontSize=Math.round(13*uiZoom)+'px';
 for(let o of s.options){let x=document.createElement('button');x.type='button';x.className='pickitem';x.disabled=o.disabled;x.setAttribute('aria-selected',String(o.selected));x.textContent=o.textContent;
 if(s.id==='scale-type'&&SCALE_TYPES[o.value]){let a=SCALE_TYPES[o.value].aliases.split(';').filter(Boolean);if(a.length){let h=document.createElement('small');h.className='picksub';h.textContent='Also: '+a.slice(0,2).join(' / ');x.append(h)}}
@@ -1019,8 +1019,8 @@ x.onclick=e=>{e.stopPropagation();s.value=o.value;closePick();s.dispatchEvent(ne
 document.body.append(m);let r=b.getBoundingClientRect();m.style.width=Math.min(innerWidth-16,Math.max(r.width,Math.min((s.id==='scale-type'?405:235)*uiZoom,innerWidth-16)))+'px';
 m.style.maxHeight=Math.min(innerHeight*.62,450*uiZoom)+'px';let up=innerHeight-r.bottom<Math.min(230,m.scrollHeight)&&r.top>innerHeight-r.bottom;
 m.style.maxHeight=Math.min(parseFloat(m.style.maxHeight),Math.max(90,up?r.top-8:innerHeight-r.bottom-8))+'px';m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=(up?r.top-m.offsetHeight-3:r.bottom+3)+'px';
-openPick={s,b,m};m.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})}
-function initPicks(){document.querySelectorAll('select').forEach(s=>{let b=document.createElement('button');b.type='button';b.className='pick';b.setAttribute('aria-label',s.getAttribute('aria-label')||s.id.replaceAll('-',' '));s.after(b);s.dataset.picker='1';pickers.push([s,b]);b.onclick=e=>{e.stopPropagation();showPick(s,b)}});syncPicks()}
+openPick={s,b,m};b.setAttribute('aria-expanded','true');m.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})}
+function initPicks(){document.querySelectorAll('select').forEach(s=>{let b=document.createElement('button');b.type='button';b.className='pick';b.setAttribute('aria-label',s.getAttribute('aria-label')||s.id.replaceAll('-',' '));b.setAttribute('aria-haspopup','listbox');b.setAttribute('aria-expanded','false');s.after(b);s.dataset.picker='1';pickers.push([s,b]);b.onclick=e=>{e.stopPropagation();showPick(s,b)}});syncPicks()}
 document.addEventListener('pointerdown',e=>{if(openPick&&!openPick.m.contains(e.target)&&e.target!==openPick.b)closePick()});
 document.addEventListener('keydown',e=>{if(!openPick)return;if(e.key==='Escape'){closePick();e.preventDefault()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){let a=[...openPick.m.querySelectorAll('.pickitem:not(:disabled)')],i=a.indexOf(document.activeElement);e.preventDefault();a[Math.max(0,Math.min(a.length-1,i+(e.key==='ArrowDown'?1:-1)))]?.focus()}});
 window.addEventListener('resize',closePick);startStudy();initPicks();

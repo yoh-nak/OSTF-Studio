@@ -12,7 +12,7 @@ endif()
 target_include_directories(OSTFSynthScaleEditor PRIVATE "${ostf_vst_sdk}" "${CMAKE_SOURCE_DIR}/src" "${CMAKE_BINARY_DIR}/generated")
 target_compile_definitions(OSTFSynthScaleEditor PUBLIC JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=1 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0
     $<$<PLATFORM_ID:Windows>:JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1>)
-target_link_libraries(OSTFSynthScaleEditor PRIVATE ostf_scale_document OSTFScaleAdviser juce::juce_audio_processors
+target_link_libraries(OSTFSynthScaleEditor PRIVATE ostf_scale_document OSTFScaleAdviser OSTFToolAppearance juce::juce_audio_processors
     juce::juce_javascript juce::juce_recommended_config_flags)
 ostf_attach_notices(OSTFSynthScaleEditor_VST3)
 if(WIN32)

@@ -1,4 +1,4 @@
-#include "../StudioPluginEditor.h"
+#include "../StudioToolEditor.h"
 #include "SelectionToolProcessor.h"
 #if !defined(OSTF_NATIVE_TOOL)
 #include "StudioToolDiscovery.h"
@@ -29,9 +29,9 @@ public:
     AudioProcessorEditor* createEditor() override;
 };
 
-class PracticeEditor final : public ostfstudio::StudioPluginEditor, private Timer {
+class PracticeEditor final : public ostfstudio::StudioToolEditor, private Timer {
 public:
-    explicit PracticeEditor(PracticeProcessor& p) : StudioPluginEditor(p), proc(p) {
+    explicit PracticeEditor(PracticeProcessor& p) : StudioToolEditor(p), proc(p) {
         const auto saved=proc.settings.read();
         title.setText("OSTF Practice Drummer",dontSendNotification);
         title.setFont(FontOptions(23.f,Font::bold));
@@ -123,8 +123,8 @@ public:
         monitor=a.reduced(2,8);
     }
     void paint(Graphics& g) override {
-        StudioPluginEditor::paint(g);
-        g.setColour(Colour(0xff16282f)); g.fillRoundedRectangle(monitor.toFloat(),7);
+        StudioToolEditor::paint(g);
+        g.setColour(ostfstudio::console::ToolPalette(face).surface); g.fillRoundedRectangle(monitor.toFloat(),7);
         const auto bars=context["bars"];
         if (!bars.size()) return;
         auto area=monitor.reduced(13,8);

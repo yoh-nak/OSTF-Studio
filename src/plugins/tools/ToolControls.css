@@ -1,0 +1,90 @@
+/* Studio tool chrome. Note keys, fret markers and musical lanes retain their semantic colours. */
+:root {
+  color-scheme: dark;
+  --bg: var(--tool-background);
+  --sidebar: var(--tool-sidebar);
+  --panel: var(--tool-surface);
+  --panel2: var(--tool-control);
+  --raised: var(--tool-control);
+  --border: var(--tool-outline);
+  --line: var(--tool-outline);
+  --text: var(--tool-text);
+  --muted: var(--tool-muted);
+  --dim: var(--tool-muted);
+  --accent: var(--tool-accent);
+  --mint: var(--tool-accent);
+  --control-text: var(--tool-text);
+  --selected: var(--tool-active);
+  --menu-selection: var(--tool-active);
+  --tool-round: 5px;
+  --tool-fill: linear-gradient(180deg,var(--tool-top),var(--tool-bottom));
+  --tool-highlight: linear-gradient(180deg,var(--tool-active-top),var(--tool-active));
+  --tool-depth: inset 0 1px 0 #ffffff12, 0 1px 2px #0006;
+}
+
+body :is(button, select, input, textarea) { font-family: inherit; }
+
+body button:not(:where(.key,.whitekey,.blackkey,.fret-note,.pitch-token,.note-chip,.degree-chip,
+  .scope-cell,.compat-event,.flow-event,.scope-clip,[data-note],[data-pc],[data-map-bar],.pickitem)),
+body select,
+body input:is([type="button"],[type="submit"]) {
+  color: var(--tool-text) !important;
+  border: 1px solid var(--tool-button-edge,var(--tool-outline)) !important;
+  border-radius: var(--tool-round) !important;
+  background: var(--tool-button-face,var(--tool-fill)) !important;
+  box-shadow: var(--tool-depth) !important;
+}
+
+body button:is(.active,.selected,.primary,.on,.playing,[aria-pressed="true"],[aria-selected="true"],[aria-expanded="true"]) {
+  --tool-button-face: var(--tool-highlight);
+  --tool-button-edge: var(--tool-accent);
+}
+
+body :is(button,select,input,textarea):focus-visible {
+  outline: 2px solid var(--tool-accent);
+  outline-offset: 1px;
+}
+
+body :is(button,select):hover:not(:disabled) { --tool-button-edge: var(--tool-accent); }
+
+body :is(button,select,input,textarea):disabled:not(:where(.key,.whitekey,.blackkey,.fret-note,[data-pc],[data-note])) {
+  opacity: .48;
+  cursor: default;
+}
+
+body :is(input:not([type]),input[type="text"],input[type="search"],input[type="number"],textarea) {
+  color: var(--tool-text) !important;
+  background: var(--tool-input) !important;
+  border: 1px solid var(--tool-outline) !important;
+  border-radius: var(--tool-round) !important;
+  box-shadow: inset 0 1px 3px #0005;
+}
+
+body :is(input:not([type]),input[type="text"],input[type="search"],input[type="number"],textarea):focus {
+  border-color: var(--tool-accent) !important;
+}
+
+body :is(input,textarea)::placeholder { color: var(--tool-muted); opacity: 1; }
+body input:is([type="checkbox"],[type="radio"],[type="range"]) { accent-color: var(--tool-accent); }
+body select {
+  appearance: none;
+  padding-inline-end: 23px !important;
+  background: linear-gradient(45deg,transparent 36%,var(--tool-accent) 38% 62%,transparent 64%) right 13px center / 4px 4px no-repeat,
+              linear-gradient(135deg,transparent 36%,var(--tool-accent) 38% 62%,transparent 64%) right 9px center / 4px 4px no-repeat,
+              var(--tool-fill) !important;
+}
+body select option { background: var(--tool-surface); color: var(--tool-text); }
+
+body .pickmenu {
+  background: var(--tool-surface);
+  border-color: var(--tool-outline);
+  border-radius: var(--tool-round);
+}
+body .pickmenu .pickitem { color: var(--tool-text); }
+body .pickmenu .pickitem:is(:hover,:focus-visible,[aria-selected="true"]) { background: var(--tool-active); }
+body .pickmenu .picksub { color: var(--tool-muted); }
+body .pick::after { color: var(--tool-accent); }
+
+@media (forced-colors: active) {
+  body select { appearance: auto; }
+}

@@ -3,6 +3,7 @@
 #include "ui/ClapDiscovery.h"
 #include "ui/PluginLibrary.h"
 #include "ui/PluginRoles.h"
+#include "ui/ToolControlLookAndFeel.h"
 #include "StockEffects.h"
 #include <algorithm>
 #include <cstring>
@@ -51,58 +52,7 @@ void writeStatus(const juce::File& file, const juce::String& message, double pro
     writeXml(file, state);
 }
 
-class BrowserStyle final : public juce::LookAndFeel_V4 {
-public:
-    void setFinish(const ostfstudio::console::Finish& finish) {
-        panel = juce::Colour(finish.panel);
-        accent = juce::Colour(finish.accent);
-        background = juce::Colour(finish.background);
-        setColour(juce::PopupMenu::backgroundColourId, background);
-        setColour(juce::PopupMenu::textColourId, ostfstudio::console::controlText);
-        setColour(juce::PopupMenu::highlightedBackgroundColourId, panel.interpolatedWith(accent, .25f));
-        setColour(juce::ComboBox::textColourId, ostfstudio::console::controlText);
-        setColour(juce::TextButton::textColourOffId, ostfstudio::console::controlText);
-        setColour(juce::TextButton::textColourOnId, ostfstudio::console::controlText);
-        setColour(juce::TextEditor::backgroundColourId, background.brighter(.08f));
-        setColour(juce::TextEditor::outlineColourId, panel.brighter(.32f));
-        setColour(juce::TextEditor::focusedOutlineColourId, accent);
-    }
-    void drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour&,
-                              bool hover, bool down) override {
-        surface(g, button.getLocalBounds().toFloat(), button.getToggleState(), hover, down,
-                button.hasKeyboardFocus(false), button.isEnabled());
-    }
-    void drawComboBox(juce::Graphics& g, int width, int height, bool down,
-                      int, int, int, int, juce::ComboBox& box) override {
-        surface(g, {0.f, 0.f, float(width), float(height)}, box.isPopupActive(), box.isMouseOver(),
-                down, box.hasKeyboardFocus(true), box.isEnabled());
-        const float x = width - 15.f, y = height * .5f;
-        g.setColour(accent.withMultipliedAlpha(box.isEnabled() ? 1.f : .4f));
-        juce::Path chevron;
-        chevron.startNewSubPath(x - 4.f, y - 2.f);
-        chevron.lineTo(x, y + 2.f);
-        chevron.lineTo(x + 4.f, y - 2.f);
-        g.strokePath(chevron, juce::PathStrokeType(1.4f));
-    }
-private:
-    void surface(juce::Graphics& g, juce::Rectangle<float> frame, bool active, bool hover, bool down,
-                 bool focus, bool enabled) const {
-        const auto body = frame.reduced(1.f);
-        const auto tint = background.interpolatedWith(active ? accent : panel, active ? .28f : hover ? .65f : .42f);
-        if (!enabled) g.beginTransparencyLayer(.45f);
-        g.setColour(juce::Colours::black.withAlpha(.55f));
-        g.fillRoundedRectangle(body.translated(0.f, 1.f), 5.f);
-        g.setGradientFill({tint.brighter(down ? .02f : .11f), 0.f, body.getY(),
-                           tint.darker(down ? .09f : .12f), 0.f, body.getBottom(), false});
-        g.fillRoundedRectangle(body, 5.f);
-        g.setColour(focus || active ? accent.withAlpha(.85f) : tint.brighter(.44f));
-        g.drawRoundedRectangle(body.reduced(.4f), 5.f, .9f);
-        g.setColour(juce::Colours::white.withAlpha(.14f));
-        g.drawHorizontalLine(int(body.getY()) + 2, body.getX() + 6.f, body.getRight() - 6.f);
-        if (!enabled) g.endTransparencyLayer();
-    }
-    juce::Colour panel, accent, background;
-};
+using BrowserStyle = ostfstudio::console::ToolControlLookAndFeel;
 
 class Item final : public juce::TreeViewItem {
 public:
