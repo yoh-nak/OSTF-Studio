@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## Learning guides audit and public catalogue
+
+Continued from 9c4bed8 on codex/visual-mic-prototype. Re-ran the three original AMXD comparisons for Scale Guide, CAGED Guitar Chord Scale Guide and Chord Voicing Guide. The shared native editor now marks the session after a real study-preference change. Initial page hydration and repeated identical state do not issue an edit notification. The learning host cancels the owning slot’s audition when its track or instrument becomes unavailable, including an instrument bypass. The settings notification affects neither the score edit history nor the frozen-track status.
+
+Reviewed SDK 0.12.0 (3c4a1cd), SCOPE.json and the upstream developer guide. The local study controls use per-slot UI state and a bounded, transient audition transport. Negotiated SDK proposals apply to score operations and have no role in these fixes. No new SDK dependency or format change was required.
+
+Published the Japanese, English, Spanish and Simplified Chinese guide and catalogue changes from a worktree based on public main. GitHub main commit d688092 contains only the eight catalogue pages. Verified the three guide sections from GitHub after publication. The pages identify the guides as development features and preserve the published Alpha catalogue inventory.
+
+The Windows x64 Release preview is build-tools/learning-guides-preview/OSTF Studio.exe. The staged executable matches the SDK native build artifact. All three direct AMXD comparisons passed, as did the CAGED and Chord Voicing Guide domain checks. Four staged application smokes and eight targeted CTests passed. The native test verifies the session-save notification for all three guides, isolated audition cleanup on bypass, and FM Synth audio through the test DAW. macOS and physical audio output remain unverified.
+
 ## Chord Voicing Guide written pitch and solo allocation
 
 Continued from 50d5d7a on codex/visual-mic-prototype. Re-audited the original AMXD catalogue, categories, role and technique menus, instrument ranges, plucked profiles and semitone transpositions. The tool shows the full chord formula above the candidate and reports the valid candidate count from the 24 source recipes. The note label derives its diatonic letter from the chord formula. Concert-to-written spelling then moves both the letter and the pitch, including octave-only transpositions. The enharmonic root preference and a pinned comparison's spelling persist in the tool slot. The generated notes and audition MIDI use concert pitch.

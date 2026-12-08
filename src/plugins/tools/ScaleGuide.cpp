@@ -117,8 +117,16 @@ private:
         const auto operation = request["action"].toString();
         if (operation == "guideSettings") {
             const auto state = request["state"];
-            if (state.isObject() && JSON::toString(state, true).getNumBytesAsUTF8() <= 8192)
+            if (!state.isObject()) return;
+            const auto encoded = JSON::toString(state, true);
+            if (encoded.getNumBytesAsUTF8() > 8192) return;
+            const bool changed = encoded != JSON::toString(proc.settings.read(), true);
+            if (changed) {
                 proc.settings.replace(state);
+                if (receivedInitialSettings)
+                    call(toolObject({{"action", "settingsChanged"}}));
+            }
+            receivedInitialSettings = true;
             return;
         }
         if (operation == "guideContext") {
@@ -151,6 +159,7 @@ private:
     Label fallback;
     std::unique_ptr<LearningGuideBrowser> browser;
     String lastContext;
+    bool receivedInitialSettings = false;
 };
 
 AudioProcessorEditor* LearningGuideProcessor::createEditor() { return new LearningGuideEditor(*this); }

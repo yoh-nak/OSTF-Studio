@@ -47,22 +47,36 @@ juce::var MainComponent::learningGuideRequest(const juce::String& trackId,const 
         cellPlayers_.erase(playerKey);
         return fields({{"ok",true}});
     }
+    if (action == "settingsChanged") {
+        markSessionEdited(false);
+        return fields({{"ok",true}});
+    }
     const int index = project_ ? project_->trackIds.indexOf(trackId) : -1;
     if (index < 0 || size_t(index) >= project_->sourceTrackCount()
-        || size_t(index) >= trackControls_.size() || project_->trackKinds[size_t(index)] != TrackKind::pitched)
+        || size_t(index) >= trackControls_.size() || project_->trackKinds[size_t(index)] != TrackKind::pitched) {
+        cellPlayers_.erase(playerKey);
         return fields({{"ready",false},{"instrument",""},{"error",TRANS("Open this guide on a pitched track.")}});
+    }
 
     const auto track = size_t(index);
     const auto& owner = *trackControls_[track];
     const auto destination = owner.outputTrack.value_or(track);
-    if (destination >= trackControls_.size()) return failure(TRANS("Track not found."));
+    if (destination >= trackControls_.size()) {
+        cellPlayers_.erase(playerKey);
+        return fields({{"ready",false},{"instrument",""},{"error",TRANS("Track not found.")}});
+    }
     const auto& instrument = *trackControls_[destination];
     const bool ready = instrument.instance && instrument.playableInstrument && instrument.instance->acceptsMidi()
         && !instrument.instrumentPower.bypassed->load() && !midiOutputs_.contains(trackId) && !recordTrack_;
-    if (action == "guideContext")
+    if (action == "guideContext") {
+        if (!ready) cellPlayers_.erase(playerKey);
         return fields({{"ready",ready},{"instrument",ready ? instrument.instance->getName() : juce::String{}}});
+    }
     if (action != "guideListen") return failure(TRANS("Unknown tool action."));
-    if (!ready) return failure(TRANS("Assign an active local instrument to audition this guide."));
+    if (!ready) {
+        cellPlayers_.erase(playerKey);
+        return fields({{"ready",false},{"instrument",""},{"error",TRANS("Assign an active local instrument to audition this guide.")}});
+    }
 
     // A chromatic octave and back takes 25 notes. An A/B preview can play two.
     constexpr int maxAuditionNotes = 50;

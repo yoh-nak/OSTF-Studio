@@ -385,7 +385,7 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
         auto motif=(flags & motifNotes)?std::make_shared<MotifSession>():nullptr;
         slot.sectionRequest=[component,native = native.get(),motif,velocityReply=std::shared_ptr<MotifAiReply>{},safe=juce::Component::SafePointer<MainComponent>(this),id=owner,audition=slot.auditionId,slotPtr=&slot,flags](const juce::var& request) mutable {
             if (safe && (flags & learningGuideNotes)) {
-                if (!slotPtr->enabled && request["action"] != "stop")
+                if (!slotPtr->enabled && request["action"] != "stop" && request["action"] != "settingsChanged")
                     return toolObject({{"ready",false},{"error",TRANS("Enable this guide to audition.")}});
                 return safe->learningGuideRequest(id,audition,request);
             }

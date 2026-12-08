@@ -3147,6 +3147,13 @@ int checkNativeTools() {
     const auto editRejected = guide.sectionRequest(toolObject({{"action","read"}}));
     if (!audioUnavailable.hasProperty("error") || !editRejected.hasProperty("error")
         || studio->project_->sourceScore != original) return 14;
+    for (const auto* learning : {&guide, &caged, &voicing}) {
+        studio->sessionEdited_ = false;
+        const auto revision = studio->historyRevision_;
+        if (!bool(learning->sectionRequest(toolObject({{"action","settingsChanged"}}))["ok"])
+            || !studio->sessionEdited_ || studio->historyRevision_ != revision
+            || studio->project_->sourceScore != original) return 35;
+    }
 
     const auto executable = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
     const auto synth = executable.getSiblingFile("OSTF Studio Effects").getChildFile("OSTF FM Synth.vst3");
@@ -3174,6 +3181,9 @@ int checkNativeTools() {
     juce::AudioBuffer<float> preview(2,8192);
     audio.render(preview,{},audio.rate);
     if (preview.getMagnitude(0,preview.getNumSamples()) <= 1.e-6f) return 20;
+    track.instrumentPower.toggle();
+    if (bool(listen(R"({"action":"guideContext"})")["ready"]) || !studio->cellPlayers_.empty()) return 36;
+    track.instrumentPower.toggle();
     if (!bool(listen(R"({"action":"stop"})")["ok"]) || !studio->cellPlayers_.empty()
         || studio->project_->sourceScore != original || studio->cursorTick_ != cursor
         || studio->historyRevision_ != revision) return 21;
