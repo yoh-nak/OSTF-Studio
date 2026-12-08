@@ -27,7 +27,8 @@ struct Settings {
     int pitchPattern=0, rhythmPattern=0, subdivision=4;
     int density=86, gate=68, swing=0, complexity=35, ratchet=1, octave=4;
     int humanize=8, chance=100, inversion=0, motifBeats=4;
-    bool resolve=true;
+    bool resolve=true, customShape=false;
+    std::array<int,5> shapePoints{};
 };
 inline constexpr int maxNotes=8192;
 inline constexpr std::array<const char*,13> pitchNames{"Motion","Relative motif","Chord up","Chord down",
@@ -75,6 +76,7 @@ inline Settings bounded(Settings s) {
     s.complexity=std::clamp(s.complexity,0,100); s.ratchet=std::clamp(s.ratchet,1,4);
     s.octave=std::clamp(s.octave,1,7); s.humanize=std::clamp(s.humanize,0,30);
     s.inversion=std::clamp(s.inversion,0,3); s.motifBeats=std::clamp(s.motifBeats,1,8);
+    for (auto& point:s.shapePoints) point=std::clamp(point,-100,100);
     return s;
 }
 
@@ -86,6 +88,13 @@ inline double contour(Shape shape,double position) {
         case Shape::wave: return std::sin(position*6.283185307179586);
         default: return 0.;
     }
+}
+
+inline double contour(const Settings& s,double position) {
+    if (!s.customShape) return contour(s.shape,position);
+    const auto x=std::clamp(position,0.,1.)*(s.shapePoints.size()-1);
+    const auto left=std::min(s.shapePoints.size()-2,std::size_t(x));
+    return std::lerp(s.shapePoints[left]/100.,s.shapePoints[left+1]/100.,x-left);
 }
 
 inline std::vector<Note> generate(const std::vector<Chord>& chords,Tick length,int ppq,Settings settings,
@@ -123,7 +132,7 @@ inline std::vector<Note> generate(const std::vector<Chord>& chords,Tick length,i
                 std::sort(voices.begin(),voices.end());
             }
         }
-        const auto curve=contour(s.shape,double(tick)/length);
+        const auto curve=contour(s,double(tick)/length);
         const int beatStep=i%(s.motifBeats*s.subdivision);
         const int rhythmStep=beatStep%rhythm.cycle;
         const bool atChord=tick>=chord.start && double(tick-chord.start)<step;

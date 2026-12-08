@@ -520,7 +520,7 @@ The development build exports lead and backing vocals to SVP, VSQX and USTX. The
 
 Bundled OSTF Tools and the plug-in browser use the Studio theme for buttons, menus and text fields. The learning diagrams keep their own colors for pitches, scale degrees and parts.
 
-**Sequence Generator** creates MIDI phrase ideas from the owning track and the timed chords in a Studio section. Choose a pitch and rhythm pattern, generate alternatives and audition them through the track instrument. Add the selected idea as an inactive take for the section, then use the arrangement take lane to adopt it. The development implementation supports native score take authoring in OSTF 5.1 and 5.2.
+**Sequence Generator** creates MIDI phrase ideas from the owning track and the timed chords in a Studio section. Choose a section tab, set pitch and rhythm patterns, and generate alternatives. Preview the selected ideas through the track instrument for one section or the whole song. The Shape view lets you edit five contour points for density and velocity. Add the selected idea as an inactive take for the section, then use the arrangement take lane to adopt it. The development implementation supports native score take authoring in OSTF 5.1 and 5.2.
 
 The development build includes **Scale Guide**, a learning tool with 114 searchable scale entries, keyboard and fretboard diagrams, custom tunings and scale comparison. It also provides playable triads and seventh chords for supported Western scales. Drop it on a pitched MIDI track to audition through its instrument. [Scale Guide](docs/manual/en.md#scale-guide)
 

@@ -29,5 +29,12 @@ int main() {
     settings.chance=0;
     if (!generate(chords,3840,480,settings,1).empty() || !generate({},3840,480,settings,1).empty()) return 7;
     if (!generate(chords,5000000,480,Settings{},1).empty()) return 8;
+    Settings shape;
+    shape.density=100;
+    shape.shapePoints={-100,0,100,0,-100};
+    shape.customShape=true;
+    if (contour(shape,0.)!=-1. || contour(shape,.375)!=.5 || contour(shape,1.)!=-1.) return 9;
+    const auto custom=generate(chords,3840,480,shape,1);
+    if (custom.empty() || custom==basic || custom!=generate(chords,3840,480,shape,1)) return 10;
     std::cout << "Sequence patterns, harmony, gaps, timing, candidate seeds and edit bounds passed\n";
 }

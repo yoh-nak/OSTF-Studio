@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## Sequence Generator arrangement workspace
+
+Reworked the original AMXD generation-side layout around section tabs, transport, candidates, a piano roll above the generator, and Shape, Musical, and Advanced pages. Each section retains its own active idea. Whole-song preview schedules selected ideas at their original source ticks through the owning track instrument. Loop and follow apply to private audition. The Shape page provides editable five-point contours for density and velocity.
+
+Reviewed the SDK 0.12.0 (3c4a1cd) scope and Core Visit Note Window example. That operation reads saved visit data. This preview plays in-memory candidates against the editable Studio timeline using the existing tempo and audition APIs. Validated OSTF 5.1/5.2 take creation continues through the existing transaction. No format or pin change was required.
+
+The Windows x64 Release preview is build-tools/sequence-workspace-preview/OSTF Studio.exe (source worktree baseline b1a47aa). Four staged application smokes and twelve targeted CTests passed. The native tool smoke covers candidate retention across section tabs, whole-song audition through the staged FM Synth, switching sections during playback, whole-song generation, and inactive take insertion with undo. The editor snapshot is build-tools/sequence-workspace-preview/sequence-generator.png. macOS and installers were not verified.
+
 ## Sequence Generator
 
 This built-in pitched-track tool is the first Studio port of the generation side of OSTF Sequence Arranger v1.1. The supplied AMXD embeds a compressed HTML editor. Its PITCH_DNA and RHYTHM_DNA tables and generic pattern generator informed the thirteen pitch patterns, ten rhythms, five modes, phrase shapes and local comparison. Studio owns section and chord context, audition, candidate lifetime and take insertion. The original per-genre strategy engines, editable shape-point graph and performance CC, bend and aftertouch lanes are outside this first implementation. The original Live device transfer and document editor are outside the Studio design.

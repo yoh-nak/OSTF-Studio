@@ -2,11 +2,91 @@
 #include "SectionToolPanel.h"
 #include "SequenceOptions.h"
 #include "../StudioToolEditor.h"
+#include <span>
 
 namespace {
 using namespace juce;
 using namespace ostfstudio::tools;
 namespace seq=ostfstudio::tools::sequence;
+using Theme=ostfstudio::console::ToolPalette;
+
+class ShapeEditor final : public Component, public SettableTooltipClient {
+public:
+    explicit ShapeEditor(const ostfstudio::console::Finish& finish):palette(finish) {
+        setTitle(toolText("Phrase contour","フレーズの形状"));
+    }
+
+    void load(const seq::Settings& source) {
+        config=source;
+        setTooltip(toolText("Drag the five points to shape density and velocity.",
+                            "5つの点をドラッグして発音密度と強弱を調整します。"));
+        repaint();
+    }
+
+    void select(seq::Shape shape) {
+        config.shape=shape;
+        config.customShape=false;
+        repaint();
+    }
+
+    const seq::Settings& settings() const {return config;}
+    std::function<void()> changed;
+
+    void paint(Graphics& g) override {
+        g.setColour(palette.surface);
+        g.fillRoundedRectangle(getLocalBounds().toFloat(),5.f);
+        const auto frame=plot();
+        if (frame.isEmpty()) return;
+        g.setColour(palette.outline.withAlpha(.48f));
+        g.drawHorizontalLine(roundToInt(frame.getCentreY()),frame.getX(),frame.getRight());
+        Path path;
+        for (int i=0;i<=64;++i) {
+            const auto unit=i/64.;
+            const auto p=Point<float>{frame.getX()+float(unit)*frame.getWidth(),
+                frame.getCentreY()-float(seq::contour(config,unit))*frame.getHeight()*.5f};
+            if (i==0) path.startNewSubPath(p); else path.lineTo(p);
+        }
+        g.setColour(palette.accent);
+        g.strokePath(path,PathStrokeType(2.f));
+        for (size_t i=0;i<config.shapePoints.size();++i) {
+            const auto t=double(i)/(config.shapePoints.size()-1);
+            const auto x=frame.getX()+float(t)*frame.getWidth();
+            const auto y=frame.getCentreY()-float(seq::contour(config,t))*frame.getHeight()*.5f;
+            g.fillEllipse(x-4,y-4,8,8);
+        }
+    }
+
+    void mouseDown(const MouseEvent& event) override {
+        const auto frame=plot();
+        if (frame.isEmpty()) return;
+        if (!config.customShape)
+            for (size_t i=0;i<config.shapePoints.size();++i)
+                config.shapePoints[i]=roundToInt(100.*seq::contour(config.shape,double(i)/(config.shapePoints.size()-1)));
+        config.customShape=true;
+        const auto width=frame.getWidth()/float(config.shapePoints.size()-1);
+        dragged=std::clamp(roundToInt((event.position.x-frame.getX())/width),0,int(config.shapePoints.size())-1);
+        mouseDrag(event);
+    }
+
+    void mouseDrag(const MouseEvent& event) override {
+        const auto frame=plot();
+        if (dragged<0 || frame.isEmpty()) return;
+        config.shapePoints[size_t(dragged)]=std::clamp(roundToInt(200*(frame.getCentreY()-event.position.y)/frame.getHeight()),-100,100);
+        repaint();
+    }
+
+    void mouseUp(const MouseEvent&) override {
+        if (dragged<0) return;
+        dragged=-1;
+        if (changed) changed();
+    }
+
+private:
+    Rectangle<float> plot() const {return getLocalBounds().toFloat().reduced(16,12);}
+    Theme palette;
+    seq::Settings config;
+    int dragged=-1;
+};
 
 class Sequence final : public SelectionToolProcessor<sequenceNotes> {
 public:
@@ -16,155 +96,256 @@ public:
 
 class Editor final : public ostfstudio::StudioToolEditor, private Timer {
 public:
-    explicit Editor(Sequence& processor):StudioToolEditor(processor),proc(processor) {
-        title.setText("Sequence Generator",dontSendNotification);
-        title.setFont(FontOptions(24.f,Font::bold));
-        for (auto* component:std::initializer_list<Component*>{&title,&target,&section,&instrument,&drafts,&message,&resolve,&lockSeed})
+    explicit Editor(Sequence& processor):StudioToolEditor(processor),proc(processor),shapeEditor(face) {
+        for (auto* component:std::initializer_list<Component*>{&title,&instrument,&sections,&drafts,&views,&shapes,
+            &shapeHeading,&shapeEditor,&message,&resolve,&lockSeed,&loop,&follow,&genrePreset})
             addAndMakeVisible(component);
-        target.setText(toolText("Section","構成"),dontSendNotification);
-        section.setTitle(target.getText());
-        section.setComponentID("sequence-section");
+        title.setText("Sequence Generator",dontSendNotification);
+        title.setFont(FontOptions(23.f,Font::bold));
+        instrument.setJustificationType(Justification::centredRight);
+        sections.setTitle(toolText("Song sections","曲の構成"));
+        sections.setComponentID("sequence-section");
         drafts.setTitle(toolText("Sequence ideas","シーケンス候補"));
         drafts.setComponentID("sequence-draft");
-        section.onChange=[this]{run("section");};
-        drafts.onChange=[this]{run("draft");};
+        sections.changed=[this](int i){if (isPositiveAndBelow(i,sectionIds.size())) run("section",sectionIds[i]);};
+        drafts.changed=[this](int id){run("draft",{},id);};
+
+        views.setItems({{0,toolText("Shape","形状"),TabGlyph::rise},{1,toolText("Musical","音楽設定"),TabGlyph::notes},
+                        {2,toolText("Advanced","詳細"),TabGlyph::offset}});
+        views.setTitle(toolText("Generator controls","生成設定"));
+        views.setComponentID("sequence-view");
+        views.select(0);
+        views.changed=[this](int i){page=i;views.select(i);resized();};
+        shapes.setItems({{0,toolText("Level","一定"),TabGlyph::even},{1,toolText("Rise","上昇"),TabGlyph::rise},
+            {2,toolText("Fall","下降"),TabGlyph::fall},{3,toolText("Arch","山型"),TabGlyph::blend},
+            {4,toolText("Wave","波型"),TabGlyph::pulse}});
+        shapes.setTitle(toolText("Shape presets","形状プリセット"));
+        shapes.changed=[this](int i){shapeEditor.select(seq::Shape(i));updateShape();persist();};
+        shapeEditor.changed=[this]{updateShape();persist();};
+
         const auto saved=proc.settings.read();
         const auto options=seq::fromOptions(saved);
+        shapeEditor.load(options);
+        updateShape();
         addChoices(mode,0,"Mode","生成方式",{"Arpeggio","Step","Chord pulse","Motif","Hybrid"},int(options.mode));
         addChoices(pitch,1,"Pitch pattern","音高パターン",StringArray(seq::pitchNames.data(),int(seq::pitchNames.size())),options.pitchPattern);
         StringArray patterns;
-        for (auto& entry:seq::rhythms) patterns.add(entry.name);
+        for (const auto& entry:seq::rhythms) patterns.add(entry.name);
         addChoices(rhythm,2,"Rhythm pattern","リズムパターン",patterns,options.rhythmPattern);
-        addChoices(shape,3,"Phrase shape","フレーズの起伏",{
-            toolText("Level","一定"),toolText("Rise","上昇"),toolText("Fall","下降"),
-            toolText("Arch","山型"),toolText("Wave","波型")},int(options.shape));
-        addKnob(rate,4,"Steps / quarter","4分音符あたりのステップ",1,12,options.subdivision);
-        addKnob(motif,5,"Motif beats","モチーフの拍数",1,8,options.motifBeats);
-        addKnob(octave,6,"Octave","オクターブ",1,7,options.octave);
-        addKnob(inversion,7,"Inversion","転回",0,3,options.inversion);
-        addKnob(density,8,"Density %","密度 %",0,100,options.density);
-        addKnob(gate,9,"Gate %","ゲート %",5,100,options.gate);
-        addKnob(swing,10,"Swing %","スウィング %",0,50,options.swing);
-        addKnob(complexity,11,"Complexity %","複雑さ %",0,100,options.complexity);
-        addKnob(ratchet,12,"Ratchet","ラチェット",1,4,options.ratchet);
-        addKnob(chance,13,"Chance %","発音確率 %",0,100,options.chance);
-        addKnob(humanize,14,"Velocity variation","ベロシティの揺れ",0,30,options.humanize);
-        addKnob(seed,15,"Seed","シード",1,999999,std::clamp(int(saved.getProperty("seed",1)),1,999999));
+        addSlider(rate,3,"Steps / quarter","4分音符あたりのステップ",1,12,options.subdivision);
+        addSlider(motif,4,"Motif beats","モチーフの拍数",1,8,options.motifBeats);
+        addSlider(octave,5,"Octave","オクターブ",1,7,options.octave);
+        addSlider(inversion,6,"Inversion","転回",0,3,options.inversion);
+        addSlider(density,7,"Density %","密度 %",0,100,options.density);
+        addSlider(gate,8,"Gate %","ゲート %",5,100,options.gate);
+        addSlider(swing,9,"Swing %","スウィング %",0,50,options.swing);
+        addSlider(complexity,10,"Complexity %","複雑さ %",0,100,options.complexity);
+        addSlider(ratchet,11,"Ratchet","ラチェット",1,4,options.ratchet);
+        addSlider(chance,12,"Chance %","発音確率 %",0,100,options.chance);
+        addSlider(humanize,13,"Velocity variation","ベロシティの揺れ",0,30,options.humanize);
+        addSlider(seed,14,"Seed","シード",1,999999,std::clamp(int(saved.getProperty("seed",1)),1,999999));
         seed.setEnabled(bool(saved["seedLock"]));
-        lockSeed.setButtonText(toolText("Lock seed","シード固定"));
-        lockSeed.setToggleState(bool(saved["seedLock"]),dontSendNotification);
+        toggle(lockSeed,"Lock seed","シード固定",bool(saved["seedLock"]));
         lockSeed.onClick=[this]{seed.setEnabled(lockSeed.getToggleState());persist();};
-        resolve.setButtonText(toolText("Resolve final note","最後の音をルートへ"));
-        resolve.setToggleState(options.resolve,dontSendNotification);
-        resolve.onClick=[this]{persist();};
-        addAndMakeVisible(genrePreset);
+        toggle(resolve,"Resolve final note","最後の音をルートへ",options.resolve);
+        toggle(loop,"Loop","ループ",bool(saved.getProperty("loop",false)));
+        toggle(follow,"Follow playhead","再生位置に追従",bool(saved.getProperty("follow",true)));
+        loop.setTooltip(toolText("Use this loop setting on the next playback.","次の再生からこの設定を使います。"));
         genrePreset.setButtonText(toolText("Use project genre","曲のジャンルから設定"));
         genrePreset.onClick=[this]{loadGenre();};
-        addButton(cursor,"Use cursor section","再生位置の構成","cursor");
-        addButton(generate,"Generate","生成","generate");
+
+        addButton(cursor,"Cursor section","現在位置の構成","cursor");
+        addButton(generate,"Generate section","構成を生成","generate");
+        addButton(generateSong,"Generate whole song","全体を生成","generateSong");
         addButton(compare,"Generate 4 ideas","4案を生成","compare");
-        addButton(listen,"Audition","試聴","listen");
+        addButton(listen,"Play section","構成を再生","listen");
+        addButton(listenSong,"Play whole song","全体を再生","listenSong");
         addButton(stop,"Stop","停止","stop");
         addButton(apply,"Add as new take","新規テイクに追加","apply");
-        apply.setColour(TextButton::buttonColourId,findColour(TextButton::buttonOnColourId));
+        for (auto* button:{&generate,&apply})
+            button->setColour(TextButton::buttonColourId,findColour(TextButton::buttonOnColourId));
         setResizable(true,true);
-        setResizeLimits(760,640,INT_MAX,INT_MAX);
-        setSize(930,690);
+        setResizeLimits(770,640,INT_MAX,INT_MAX);
+        setSize(1040,755);
         run("status");
-        startTimerHz(1);
+        startTimerHz(15);
     }
 
     void resized() override {
-        auto area=getLocalBounds().reduced(16,12);
-        auto row=area.removeFromTop(36);
+        auto area=getLocalBounds().reduced(15,10);
+        auto row=area.removeFromTop(32);
         instrument.setBounds(row.removeFromRight(row.getWidth()/2));
         title.setBounds(row);
-        row=area.removeFromTop(34);
-        target.setBounds(row.removeFromLeft(95));
-        cursor.setBounds(row.removeFromRight(160).reduced(2));
-        section.setBounds(row.reduced(2));
-        area.removeFromTop(7);
-        const auto column=area.getWidth()/4;
-        for (int i=0;i<int(controls.size());++i) {
-            if (i%4==0) row=area.removeFromTop(48);
-            auto cell=row.removeFromLeft(column).reduced(4,2);
-            captions[size_t(i)].setBounds(cell.removeFromTop(18));
-            controls[size_t(i)]->setBounds(cell);
-        }
-        row=area.removeFromTop(30);
-        resolve.setBounds(row.removeFromLeft(190));
-        lockSeed.setBounds(row.removeFromLeft(130));
-        genrePreset.setBounds(row.removeFromLeft(172).reduced(3,1));
         row=area.removeFromTop(36);
-        generate.setBounds(row.removeFromLeft(108).reduced(2));
-        compare.setBounds(row.removeFromLeft(135).reduced(2));
-        drafts.setBounds(row.reduced(2));
-        row=area.removeFromBottom(33);
-        apply.setBounds(row.removeFromRight(175).reduced(2));
-        listen.setBounds(row.removeFromLeft(100).reduced(2));
-        stop.setBounds(row.removeFromLeft(75).reduced(2));
-        message.setBounds(area.removeFromBottom(40).reduced(4));
-        roll=area.reduced(2,5);
+        cursor.setBounds(row.removeFromRight(130).reduced(2,4));
+        sections.setBounds(row);
+        row=area.removeFromTop(36);
+        listen.setBounds(row.removeFromLeft(119).reduced(2,3));
+        listenSong.setBounds(row.removeFromLeft(126).reduced(2,3));
+        stop.setBounds(row.removeFromLeft(69).reduced(2,3));
+        loop.setBounds(row.removeFromLeft(86).reduced(4,1));
+        follow.setBounds(row.removeFromLeft(150).reduced(4,1));
+        songStrip=area.removeFromTop(20).reduced(2,2);
+        area.removeFromTop(5);
+        row=area.removeFromTop(30);
+        apply.setBounds(row.removeFromRight(153).reduced(2,1));
+        drafts.setBounds(row.reduced(1,0));
+
+        message.setBounds(area.removeFromBottom(26).reduced(4,1));
+        const auto controlsHeight=page==0?std::clamp(area.getHeight()/2,212,300):194;
+        auto lower=area.removeFromBottom(controlsHeight);
+        roll=area.reduced(2,6);
+        row=lower.removeFromTop(34);
+        generateSong.setBounds(row.removeFromRight(140).reduced(2,2));
+        compare.setBounds(row.removeFromRight(125).reduced(2,2));
+        generate.setBounds(row.removeFromRight(132).reduced(2,2));
+        views.setBounds(row.reduced(1,1));
+
+        for (size_t i=0;i<controls.size();++i) {
+            captions[i].setVisible(false);
+            controls[i]->setVisible(false);
+        }
+        const auto commonWidth=lower.getWidth()/3;
+        auto common=lower.removeFromTop(44);
+        for (size_t i=0;i<3;++i) {
+            auto cell=common.removeFromLeft(commonWidth).reduced(4,2);
+            captions[i].setBounds(cell.removeFromTop(17));controls[i]->setBounds(cell);
+            captions[i].setVisible(true);controls[i]->setVisible(true);
+        }
+        for (auto* c:std::initializer_list<Component*>{&shapeHeading,&shapes,&shapeEditor,&genrePreset}) c->setVisible(page==0);
+        resolve.setVisible(page==1);lockSeed.setVisible(page==2);
+        if (page==0) {
+            auto shapeBar=lower.removeFromTop(35);
+            genrePreset.setBounds(shapeBar.removeFromRight(155).reduced(2,3));
+            shapes.setBounds(shapeBar);
+            shapeHeading.setBounds(lower.removeFromTop(23).reduced(3,0));
+            shapeEditor.setBounds(lower.reduced(2,2));
+        } else {
+            static constexpr std::array<int,5> musical{3,4,5,7,8};
+            static constexpr std::array<int,7> advanced{6,9,10,11,12,13,14};
+            const auto settings=page==1?std::span<const int>(musical):std::span<const int>(advanced);
+            const auto width=lower.getWidth()/4;
+            for (size_t i=0;i<settings.size();++i) {
+                if (i%4==0) row=lower.removeFromTop(44);
+                const auto j=size_t(settings[i]);
+                auto box=row.removeFromLeft(width).reduced(4,2);
+                captions[j].setVisible(true);controls[j]->setVisible(true);
+                captions[j].setBounds(box.removeFromTop(17));
+                controls[j]->setBounds(box);
+            }
+            (page==1?resolve:lockSeed).setBounds(lower.removeFromTop(28).removeFromLeft(190));
+        }
     }
 
     void paint(Graphics& g) override {
         StudioToolEditor::paint(g);
+        const Theme palette(face);
+        paintSong(g,palette);
         if (roll.isEmpty()) return;
-        const auto palette=ostfstudio::console::ToolPalette(face);
         g.setColour(palette.surface);
         g.fillRoundedRectangle(roll.toFloat(),5.f);
         auto area=roll.reduced(6);
-        auto chordLane=area.removeFromTop(24);
+        auto numbers=area.removeFromTop(18);
+        auto ruler=area.removeFromTop(24);
+        const auto keys=area.removeFromLeft(46);
+        numbers.removeFromLeft(46);
+        ruler.removeFromLeft(46);
         const auto span=std::max<int64>(1,state["span"]);
-        const auto x=[&](const var& tick) {return float(area.getX()+area.getWidth()*double(tick)/double(span));};
+        const auto x=[&](int64 tick){return float(area.getX()+area.getWidth()*double(tick)/double(span));};
+        const auto* notes=state["notes"].getArray();
+        int low=55,high=74;
+        if (notes) for (const auto& note:*notes) {low=std::min(low,int(note[2])-1);high=std::max(high,int(note[2])+1);}
+        const float row=float(area.getHeight())/std::max(1,high-low+1);
+        static constexpr const char* pitches[]{"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+        g.setFont(12.f);
+        for (int midi=std::max(0,low);midi<=std::min(127,high);++midi) {
+            const auto y=area.getY()+(high-midi)*row;
+            const auto pc=midi%12;
+            const bool black=pc==1 || pc==3 || pc==6 || pc==8 || pc==10;
+            g.setColour(black?palette.background.withAlpha(.56f):palette.control.withAlpha(.42f));
+            g.fillRect(Rectangle<float>{float(keys.getX()),y,float(keys.getWidth()+area.getWidth()),std::max(1.f,row-1.f)});
+            if ((pc==0 || pc==5) && row>9.f) {
+                g.setColour(ostfstudio::console::controlText.withAlpha(.82f));
+                g.drawText(String(pitches[pc])+String(midi/12-1),Rectangle<float>{float(keys.getX()+4),y,float(keys.getWidth()-4),row},
+                           Justification::centredLeft);
+            }
+        }
+        if (const auto* bars=state["measures"].getArray()) for (const auto& bar:*bars) {
+            const auto start=x(bar["at"]);
+            g.setColour(palette.outline.withAlpha(.64f));
+            g.drawVerticalLine(roundToInt(start),float(numbers.getY()),float(area.getBottom()));
+            g.setColour(ostfstudio::console::controlText);
+            g.drawText(bar["number"].toString(),Rectangle<float>{start+4,float(numbers.getY()),24.f,float(numbers.getHeight())},
+                       Justification::centredLeft);
+        }
         if (const auto* chords=state["chords"].getArray()) for (const auto& chord:*chords) {
             const auto start=x(chord["at"]),end=x(chord["end"]);
             g.setColour(palette.selected);
-            g.fillRoundedRectangle(start,chordLane.getY(),std::max(0.f,end-start-1),float(chordLane.getHeight()),3);
+            g.fillRoundedRectangle(start,float(ruler.getY()),std::max(0.f,end-start-1),float(ruler.getHeight()),3.f);
             g.setColour(ostfstudio::console::controlText);
-            g.setFont(13.f);
-            g.drawFittedText(chord["label"].toString(),Rectangle<float>{start+4,float(chordLane.getY()),
-                             std::max(0.f,end-start-8),float(chordLane.getHeight())}.toNearestInt(),Justification::centredLeft,1);
-            g.setColour(palette.outline.withAlpha(.45f));
-            g.drawVerticalLine(int(start),float(area.getY()),float(area.getBottom()));
+            g.drawFittedText(chord["label"].toString(),Rectangle<float>{start+4,float(ruler.getY()),
+                             std::max(0.f,end-start-8),float(ruler.getHeight())}.toNearestInt(),Justification::centredLeft,1);
         }
-        const auto* notes=state["notes"].getArray();
         if (!notes || notes->isEmpty()) {
-            g.setColour(ostfstudio::console::controlText.withAlpha(.75f));
-            g.drawText(toolText("Generate a sequence to preview it here.","生成したシーケンスをここに表示します。"),
+            g.setColour(ostfstudio::console::controlText.withAlpha(.81f));
+            g.drawText(toolText("Generate this section to see its notes.","構成を生成すると、ここにノートが表示されます。"),
                        area,Justification::centred);
-            return;
-        }
-        area.reduce(0,5);
-        int low=127,high=0;
-        for (const auto& note:*notes) {low=std::min(low,int(note[2]));high=std::max(high,int(note[2]));}
-        const float row=float(area.getHeight())/std::max(5,high-low+3);
-        for (const auto& note:*notes) {
+        } else for (const auto& note:*notes) {
             const auto start=x(note[0]),end=x(note[1]);
-            const auto y=float(area.getY())+row*(high-int(note[2])+1);
-            g.setColour(palette.accent.withMultipliedAlpha(.4f+.6f*float(int(note[3]))/127.f));
-            g.fillRoundedRectangle(start,y,std::max(1.f,end-start-1.f),std::clamp(row-1.f,2.f,8.f),1.f);
+            const auto y=area.getY()+row*(high-int(note[2]));
+            g.setColour(palette.accent.withMultipliedAlpha(.42f+.58f*float(int(note[3]))/127.f));
+            g.fillRoundedRectangle(start,y+1.f,std::max(1.f,end-start-1.f),std::clamp(row-2.f,1.f,13.f),1.f);
         }
-        const int64 playhead=state.getProperty("playhead",-1);
-        if (playhead>=0 && playhead<span) {
-            g.setColour(palette.accent);
-            g.drawVerticalLine(int(x(var(playhead))),float(chordLane.getY()),float(area.getBottom()));
+        const auto local=playhead-int64(state["start"]);
+        if (playhead>=0 && local>=0 && local<span) {
+            g.setColour(Colours::wheat);
+            g.drawVerticalLine(roundToInt(x(local)),float(numbers.getY()),float(area.getBottom()));
         }
     }
 
 private:
     Sequence& proc;
-    Label title,target,instrument,message;
-    ComboBox section,drafts,mode,pitch,rhythm,shape;
+    Label title,instrument,message,shapeHeading;
+    ToolTabs sections,drafts,views,shapes;
+    ShapeEditor shapeEditor;
+    ComboBox mode,pitch,rhythm;
     Slider rate,motif,octave,inversion,density,gate,swing,complexity,ratchet,chance,humanize,seed;
-    ToggleButton resolve,lockSeed;
-    TextButton cursor,generate,compare,listen,stop,apply,genrePreset;
-    std::array<Label,16> captions;
-    std::array<Component*,16> controls{};
+    ToggleButton resolve,lockSeed,loop,follow;
+    TextButton cursor,generate,generateSong,compare,listen,listenSong,stop,apply,genrePreset;
+    std::array<Label,15> captions;
+    std::array<Component*,15> controls{};
     var state;
-    StringArray ids;
-    Array<int> draftIds;
-    Rectangle<int> roll;
+    StringArray sectionIds;
+    Rectangle<int> roll,songStrip;
+    int page=0, timerCount=0;
+    int64 playhead=-1;
+    bool playing=false;
+
+    void paintSong(Graphics& g,const Theme& palette) {
+        const auto* items=state["sections"].getArray();
+        if (!items || items->isEmpty() || songStrip.isEmpty()) return;
+        int64 length=1;
+        for (const auto& item:*items) length=std::max(length,int64(item["end"]));
+        const auto x=[&](int64 tick){return float(songStrip.getX()+songStrip.getWidth()*double(tick)/length);};
+        for (const auto& item:*items) {
+            auto colour=bool(item["populated"])?palette.selected:palette.control;
+            if (item["id"]==state["section"]) colour=colour.interpolatedWith(palette.accent,.25f);
+            const auto start=x(item["at"]),end=x(item["end"]);
+            g.setColour(colour);
+            g.fillRoundedRectangle(start,float(songStrip.getY()),std::max(1.f,end-start-1.f),float(songStrip.getHeight()),2.f);
+        }
+        if (playhead>=0) {
+            g.setColour(Colours::wheat);
+            g.drawVerticalLine(roundToInt(x(playhead)),float(songStrip.getY()),float(songStrip.getBottom()));
+        }
+    }
+
+    void updateShape() {
+        const auto& s=shapeEditor.settings();
+        shapes.select(s.customShape?-1:int(s.shape));
+        shapeHeading.setText(s.customShape?toolText("Custom contour","カスタム形状"):
+                                           toolText("Phrase contour","フレーズの形状"),dontSendNotification);
+    }
 
     void addButton(TextButton& button,const char* en,const char* ja,const char* action) {
         button.setButtonText(toolText(en,ja));
@@ -172,16 +353,21 @@ private:
         button.onClick=[this,action]{run(action);};
         addAndMakeVisible(button);
     }
+    void toggle(ToggleButton& button,const char* en,const char* ja,bool checked) {
+        button.setButtonText(toolText(en,ja));
+        button.setToggleState(checked,dontSendNotification);
+        button.onClick=[this]{persist();};
+    }
     void addChoices(ComboBox& box,size_t index,const char* en,const char* ja,const StringArray& labels,int selected) {
         addControl(box,index,en,ja);
         box.addItemList(labels,1);
         box.setSelectedId(selected+1,dontSendNotification);
         box.onChange=[this]{persist();};
     }
-    void addKnob(Slider& slider,size_t index,const char* en,const char* ja,int low,int high,int value) {
+    void addSlider(Slider& slider,size_t index,const char* en,const char* ja,int low,int high,int value) {
         addControl(slider,index,en,ja);
         slider.setSliderStyle(Slider::LinearHorizontal);
-        slider.setTextBoxStyle(Slider::TextBoxRight,false,55,22);
+        slider.setTextBoxStyle(Slider::TextBoxRight,false,54,22);
         slider.setRange(low,high,1);
         slider.setValue(value,dontSendNotification);
         slider.onValueChange=[this]{persist();};
@@ -194,13 +380,20 @@ private:
         addAndMakeVisible(control);
     }
     var options() const {
-        return toolObject({{"mode",mode.getSelectedId()-1},{"pitch",pitch.getSelectedId()-1},
-            {"rhythm",rhythm.getSelectedId()-1},{"shape",shape.getSelectedId()-1},{"rate",int(rate.getValue())},
+        const auto& s=shapeEditor.settings();
+        auto result=toolObject({{"mode",mode.getSelectedId()-1},{"pitch",pitch.getSelectedId()-1},
+            {"rhythm",rhythm.getSelectedId()-1},{"shape",int(s.shape)},{"rate",int(rate.getValue())},
             {"motif",int(motif.getValue())},{"octave",int(octave.getValue())},{"inversion",int(inversion.getValue())},
             {"density",int(density.getValue())},{"gate",int(gate.getValue())},{"swing",int(swing.getValue())},
             {"complexity",int(complexity.getValue())},{"ratchet",int(ratchet.getValue())},{"chance",int(chance.getValue())},
             {"humanize",int(humanize.getValue())},{"seed",int(seed.getValue())},{"seedLock",lockSeed.getToggleState()},
-            {"resolve",resolve.getToggleState()}});
+            {"resolve",resolve.getToggleState()},{"loop",loop.getToggleState()},{"follow",follow.getToggleState()}});
+        if (s.customShape) {
+            Array<var> points;
+            for (const auto point:s.shapePoints) points.add(point);
+            result.getDynamicObject()->setProperty("shapePoints",points);
+        }
+        return result;
     }
     var send(const var& request) {
         var response;
@@ -211,11 +404,12 @@ private:
     }
     void loadGenre() {
         const auto s=seq::genreDefaults(state["genre"].toString());
-        mode.setSelectedId(int(s.mode)+1,dontSendNotification); shape.setSelectedId(int(s.shape)+1,dontSendNotification);
-        pitch.setSelectedId(s.pitchPattern+1,dontSendNotification); rhythm.setSelectedId(s.rhythmPattern+1,dontSendNotification);
-        rate.setValue(s.subdivision,dontSendNotification); motif.setValue(s.motifBeats,dontSendNotification);
-        octave.setValue(s.octave,dontSendNotification); gate.setValue(s.gate,dontSendNotification);
-        density.setValue(s.density,dontSendNotification); swing.setValue(s.swing,dontSendNotification);
+        mode.setSelectedId(int(s.mode)+1,dontSendNotification);
+        shapeEditor.select(s.shape);updateShape();
+        pitch.setSelectedId(s.pitchPattern+1,dontSendNotification);rhythm.setSelectedId(s.rhythmPattern+1,dontSendNotification);
+        rate.setValue(s.subdivision,dontSendNotification);motif.setValue(s.motifBeats,dontSendNotification);
+        octave.setValue(s.octave,dontSendNotification);gate.setValue(s.gate,dontSendNotification);
+        density.setValue(s.density,dontSendNotification);swing.setValue(s.swing,dontSendNotification);
         ratchet.setValue(s.ratchet,dontSendNotification);
         persist();
     }
@@ -223,14 +417,21 @@ private:
         proc.settings.replace(options());
         send(toolObject({{"action","settingsChanged"}}));
     }
-    void timerCallback() override {run("status");}
-    void run(String action) {
+    void timerCallback() override {
+        if (++timerCount==15) {timerCount=0;run("status");}
+        if (!playing) return;
+        const auto current=send(toolObject({{"action","position"}}));
+        if (bool(current["refresh"]) || !bool(current["playing"])) {run("status");return;}
+        if (follow.getToggleState() && bool(current["whole"]) && bool(current["inSection"]) && current["section"]!=state["section"])
+            run("section",current["section"].toString());
+        playhead=current.getProperty("tick",-1);
+        repaint();
+    }
+    void run(String action,const String& section={},int draft=-1) {
         const bool comparison=action=="compare";
         if (comparison) action="generate";
-        const int draftIndex=drafts.getSelectedId()-1;
-        auto query=toolObject({{"action",action},{"section",ids[section.getSelectedId()-1]},
-                               {"draft",isPositiveAndBelow(draftIndex,draftIds.size())?draftIds[draftIndex]:-1}});
-        if (action=="generate") {
+        auto query=toolObject({{"action",action},{"section",section},{"draft",draft},{"loop",loop.getToggleState()}});
+        if (action=="generate" || action=="generateSong") {
             auto* fields=query.getDynamicObject();
             fields->setProperty("options",options());
             fields->setProperty("compare",comparison);
@@ -239,56 +440,58 @@ private:
         const auto response=send(query);
         if (response.hasProperty("error") || response.isVoid()) {
             message.setText(response.getProperty("error",toolText("Open on a pitched MIDI track.","音程のあるMIDIトラックで開いてください。")).toString(),dontSendNotification);
-            generate.setEnabled(false);compare.setEnabled(false);
-            listen.setEnabled(false);apply.setEnabled(false);
+            if (action=="status") {
+                playing=false;playhead=-1;
+                for (auto* button:{&generate,&generateSong,&compare,&listen,&listenSong,&apply,&stop}) button->setEnabled(false);
+                repaint();
+            }
             return;
         }
-        if (action=="stop") return;
+        if (action=="stop") {run("status");return;}
         state=response;
-        if (const auto list=state["sections"]; const auto* values=list.getArray()) {
-            StringArray next;
-            StringArray labels;
-            for (const auto& item:*values) {
-                next.add(item["id"].toString());
-                labels.add(item["label"].toString()+"  /  "+toolText("Bar ","小節 ")+item["bar"].toString());
+        playhead=state.getProperty("tick",-1);
+        const bool wasPlaying=playing;
+        playing=bool(state["playing"]);
+        if (const auto* list=state["sections"].getArray()) {
+            std::vector<ToolTabs::Item> items;
+            sectionIds.clear();
+            for (const auto& item:*list) {
+                const auto name=item["label"].toString()+ "  ·  " + item["bar"].toString();
+                items.push_back({sectionIds.size(),name,bool(item["populated"])?TabGlyph::notes:TabGlyph::none});
+                sectionIds.add(item["id"].toString());
             }
-            if (ids!=next || section.getNumItems()!=labels.size()
-                || [&]{for(int i=0;i<labels.size();++i) if(section.getItemText(i)!=labels[i]) return true; return false;}()) {
-                ids=next;
-                section.clear(dontSendNotification);
-                section.addItemList(labels,1);
-            }
-            section.setSelectedId(ids.indexOf(state["section"].toString())+1,dontSendNotification);
+            sections.setItems(std::move(items));
+            sections.select(sectionIds.indexOf(state["section"].toString()));
         }
-        if (const auto list=state["drafts"]; const auto* values=list.getArray()) {
-            Array<int> next;
-            for (const auto& item:*values) next.add(int(item["id"]));
-            if (next!=draftIds) {
-                draftIds=next;
-                drafts.clear(dontSendNotification);
-                for (int i=0;i<values->size();++i) {
-                    const auto& item=values->getReference(i);
-                    drafts.addItem(toolText("Idea ","候補 ")+item["id"].toString()+"  /  "+item["size"].toString()
-                                   +toolText(" notes"," 音"),i+1);
-                }
+        if (const auto* list=state["drafts"].getArray()) {
+            std::vector<ToolTabs::Item> items;
+            for (const auto& item:*list) {
+                const auto label=toolText("Idea ","候補 ")+item["id"].toString()+"  ·  "+item["size"].toString()
+                    +(bool(item["committed"])?toolText("  Saved","  追加済み"):String{});
+                items.push_back({int(item["id"]),label,TabGlyph::none});
             }
-            drafts.setSelectedId(draftIds.indexOf(int(state["draft"]))+1,dontSendNotification);
+            drafts.setItems(std::move(items));
+            drafts.select(int(state["draft"]));
         }
         const bool hasIdea=state["notes"].size()>0;
         const bool ready=bool(state["ready"]);
         genrePreset.setEnabled(state["genre"].toString().isNotEmpty());
         genrePreset.setTooltip(state["genre"].toString());
-        generate.setEnabled(bool(state["allowed"])); compare.setEnabled(generate.isEnabled());
+        generate.setEnabled(bool(state["allowed"]));compare.setEnabled(generate.isEnabled());
+        generateSong.setEnabled(bool(state["songAllowed"]));
         listen.setEnabled(hasIdea && ready);
-        apply.setEnabled(hasIdea && bool(state["canApply"]));
-        instrument.setJustificationType(Justification::centredRight);
+        listenSong.setEnabled(bool(state["anyDraft"]) && ready);
+        stop.setEnabled(playing);
+        apply.setEnabled(bool(state["canApply"]));
         instrument.setText(ready?state["instrument"].toString():
             toolText("Assign a track instrument to audition","試聴するにはトラックに音源を設定"),dontSendNotification);
-        const auto details=state["message"].toString();
+        auto details=state["message"].toString();
+        if (action=="status" && wasPlaying && !playing)
+            details=toolText("Playback stopped.","再生を停止しました。");
         if (action!="status" || message.getText().isEmpty() || details.isNotEmpty())
             message.setText(details.isNotEmpty()?details:state["chords"].size()==0
-                ?toolText("Add chords in Studio to generate a sequence.","Studioのコードレーンにコードを追加してください。")
-                :toolText("Choose a section and generate a phrase.","構成を選び、フレーズを生成します。"),dontSendNotification);
+                ?toolText("Add chords to this section in Studio.","Studioでこの構成にコードを追加してください。")
+                :toolText("Choose a section and generate a phrase.","構成タブを選び、フレーズを生成します。"),dontSendNotification);
         repaint();
     }
 };

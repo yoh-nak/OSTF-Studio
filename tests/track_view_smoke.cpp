@@ -3227,18 +3227,25 @@ int checkNativeTools() {
     if (!sequence || !sequence->editor || !sequence->sectionRequest) return 41;
     auto& sequenceEditor=*sequence->editor->getContentComponent();
     auto* compareButton=dynamic_cast<juce::TextButton*>(sequenceEditor.findChildWithID("sequence-compare"));
-    auto* choices=dynamic_cast<juce::ComboBox*>(sequenceEditor.findChildWithID("sequence-draft"));
-    if (!compareButton || !compareButton->isEnabled() || !choices) return 51;
+    if (!compareButton || !compareButton->isEnabled()
+        || !sequenceEditor.findChildWithID("sequence-draft") || !sequenceEditor.findChildWithID("sequence-section")
+        || !sequenceEditor.findChildWithID("sequence-listenSong")) return 51;
     compareButton->onClick();
-    if (choices->getNumItems()<2) return 52;
+    if (const auto image=juce::SystemStats::getEnvironmentVariable("OSTF_SEQUENCE_WORKSPACE_PNG",{});image.isNotEmpty()) {
+        juce::FileOutputStream out{juce::File(image)};
+        const auto capture=sequenceEditor.createComponentSnapshot(sequenceEditor.getLocalBounds(),true,1.25f);
+        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+            || !juce::PNGImageFormat{}.writeImageToStream(capture,out)) return 60;
+    }
     const auto seed=toolObject({{"density",100},{"chance",100}});
-    const auto sequenceRequest=[&](const juce::String& action,int draft=-1) {
-        return sequence->sectionRequest(toolObject({{"action",action},{"section","part-1"},{"draft",draft},
+    const auto sequenceRequest=[&](const juce::String& action,int draft=-1,const juce::String& section="part-1") {
+        return sequence->sectionRequest(toolObject({{"action",action},{"section",section},{"draft",draft},
             {"seed",42},{"compare",true},{"options",seed}}));
     };
     const auto beforeSequence=studio->project_->sourceScore;
     const auto selected=sequenceRequest("section");
-    if (selected["chords"].size()==0 || !bool(selected["ready"]) || !bool(selected["canApply"])) return 42;
+    if (selected["chords"].size()==0 || !bool(selected["ready"]) || !bool(selected["canApply"])
+        || selected["drafts"].size()<2) return 42;
     const auto ideas=sequenceRequest("generate");
     const int draft=ideas["draft"];
     if (ideas["drafts"].size()<2 || ideas["notes"].size()==0 || studio->project_->sourceScore!=beforeSequence) return 43;
@@ -3247,6 +3254,24 @@ int checkNativeTools() {
         || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()!=size_t(ideas["notes"].size())) return 44;
     audio.render(preview,{},audio.rate);
     if (preview.getMagnitude(0,preview.getNumSamples())<=1.e-6f || !bool(sequenceRequest("stop")["ok"])) return 45;
+    const auto next=sequenceRequest("section",-1,"part-2");
+    if (next["section"]!="part-2" || next["drafts"].size()!=0) return 52;
+    const auto second=sequenceRequest("generate");
+    if (second["section"]!="part-2" || second["notes"].size()==0) return 53;
+    const auto back=sequenceRequest("section");
+    if (int(back["draft"])!=draft || back["notes"]!=ideas["notes"]) return 54;
+    const auto whole=sequenceRequest("listenSong");
+    if (whole.hasProperty("error") || studio->cellPlayers_.size()!=1
+        || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()
+            !=size_t(ideas["notes"].size()+second["notes"].size())) return 55;
+    const auto during=sequenceRequest("section",-1,"part-2");
+    if (during["section"]!="part-2" || studio->cellPlayers_.size()!=1) return 56;
+    if (!bool(sequenceRequest("stop")["ok"]) || !studio->cellPlayers_.empty()) return 57;
+    const auto generatedSong=sequenceRequest("generateSong");
+    if (generatedSong.hasProperty("error") || generatedSong["sections"].size()<3
+        || !bool(generatedSong["sections"][2]["populated"])) return 58;
+    if (studio->project_->sourceScore!=beforeSequence) return 59;
+    sequenceRequest("section");
     const auto applied=sequenceRequest("apply",draft);
     if (applied.hasProperty("error")) { std::cerr << applied["error"].toString(); return 46; }
     if (studio->project_->sourceScore==beforeSequence || !studio->cellPlayers_.empty()) return 47;

@@ -42,6 +42,10 @@ inline Settings fromOptions(const juce::var& v) {
     s.humanize=int(v.getProperty("humanize",s.humanize)); s.chance=int(v.getProperty("chance",s.chance));
     s.inversion=int(v.getProperty("inversion",s.inversion)); s.motifBeats=int(v.getProperty("motif",s.motifBeats));
     s.resolve=bool(v.getProperty("resolve",s.resolve));
+    if (const auto* points=v["shapePoints"].getArray(); points && points->size()==int(s.shapePoints.size())) {
+        s.customShape=true;
+        for (size_t i=0;i<s.shapePoints.size();++i) s.shapePoints[i]=int(points->getReference(int(i)));
+    }
     return bounded(s);
 }
 }

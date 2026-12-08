@@ -69,7 +69,11 @@ juce::var MainComponent::sequenceToolRequest(const juce::String& owner,const juc
     const auto action=request["action"].toString();
     const CellKey player{owner,audition};
     const auto fail=[](const juce::String& message){return toolObject({{"error",message}});};
-    if (action=="stop") { cellPlayers_.erase(player); return toolObject({{"ok",true}}); }
+    if (action=="stop") {
+        cellPlayers_.erase(player);
+        s.message.clear();
+        return toolObject({{"ok",true}});
+    }
     if (action=="settingsChanged") { markSessionEdited(false); return toolObject({{"ok",true}}); }
     const auto index=project_?project_->trackIds.indexOf(owner):-1;
     if (index<0 || size_t(index)>=project_->sourceTrackCount() || size_t(index)>=trackControls_.size()
@@ -85,129 +89,186 @@ juce::var MainComponent::sequenceToolRequest(const juce::String& owner,const juc
     const bool canEdit=canEditTracks() && !recordTrack_ && !frozenTracks_.contains(track);
     const bool canApply=canEdit && project_->supportsScoreTakes() && project_->takes(track).count==1
         && project_->addedClips.empty();
-    if (!s.loaded || s.generation!=projectGeneration_ || s.revision!=historyRevision_ || s.historyCursor!=noteHistoryCursor_) {
-        const bool hadIdeas=!s.drafts.empty();
+    const bool revisionChanged=!s.loaded || s.generation!=projectGeneration_
+        || s.revision!=historyRevision_ || s.historyCursor!=noteHistoryCursor_;
+    auto sectionAt=[&](juce::int64 tick) {
+        return std::find_if(s.sections.begin(),s.sections.end(),[&](const auto& item){return item.ticks.contains(tick);});
+    };
+    auto position=[&]{
+        const auto playback=cellPlayers_.find(player);
+        return playback!=cellPlayers_.end() && playback->second->transport.isRunning()
+            ? playback->second->transport.positionTick() : juce::int64(-1);
+    };
+    if (action=="position") {
+        if (revisionChanged) return toolObject({{"refresh",true}});
+        const auto tick=position();
+        const auto current=sectionAt(tick);
+        return toolObject({{"tick",tick},{"playing",tick>=0},{"whole",s.wholePlayback && tick>=0},
+            {"inSection",current!=s.sections.end()},{"section",current==s.sections.end()?juce::String{}:current->id}});
+    }
+    if (revisionChanged) {
+        const bool hadIdeas=std::any_of(s.sections.begin(),s.sections.end(),[](const auto& item){return !item.drafts.empty();});
         s.score=juce::JSON::parse(project_->sourceScore.toString());
         s.sections.clear();
-        s.drafts.clear();
-        s.nextNumber=1;
         s.generation=projectGeneration_; s.revision=historyRevision_; s.historyCursor=noteHistoryCursor_; s.loaded=true;
         s.message=hadIdeas?TRANS("The project changed. Generate new sequence ideas."):juce::String{};
+        const auto addSection=[&](const juce::String& id,const juce::String& name,juce::Range<juce::int64> ticks) {
+            auto harmony=sequenceHarmony(s.score,ticks);
+            s.sections.push_back({id,name,ticks,std::move(harmony.chords),std::move(harmony.labels)});
+        };
         const auto sections=s.score["timeline"]["sections"];
         if (auto* values=sections.getArray()) for (const auto& item:*values) {
             const juce::int64 start=item["start"], length=item["duration"];
             if (start<0 || length<=0 || start>=project_->durationTicks || length>project_->durationTicks-start) continue;
             const auto id=item["id"].toString();
-            if (id.isNotEmpty()) s.sections.push_back({id,item.getProperty("label",item.getProperty("name",id)).toString(),{start,start+length}});
+            if (id.isNotEmpty()) addSection(id,item.getProperty("label",item.getProperty("name",id)).toString(),{start,start+length});
         }
         if (s.sections.empty() && project_->durationTicks>0)
-            s.sections.push_back({"",TRANS("Whole song"),{0,project_->durationTicks}});
+            addSection({},TRANS("Whole song"),{0,project_->durationTicks});
+        std::stable_sort(s.sections.begin(),s.sections.end(),[](const auto& a,const auto& b){return a.ticks.getStart()<b.ticks.getStart();});
         cellPlayers_.erase(player);
     }
-    auto select=[&](const juce::String& id) {
-        return std::find_if(s.sections.begin(),s.sections.end(),[&](const auto& section){return section.id==id;});
-    };
-    const bool chooseSection=action=="section" || action=="cursor";
-    auto section=chooseSection && action=="section"?select(request["section"].toString()):select(s.section);
+    const auto sectionId=action=="section"?request["section"].toString():s.section;
+    auto section=std::find_if(s.sections.begin(),s.sections.end(),[&](const auto& item){return item.id==sectionId;});
     if (action=="cursor" || section==s.sections.end()) {
-        section=std::find_if(s.sections.begin(),s.sections.end(),[&](const auto& item){return item.ticks.contains(cursorTick_);});
+        section=sectionAt(cursorTick_);
         if (section==s.sections.end()) section=s.sections.begin();
     }
     if (section==s.sections.end()) return fail(TRANS("Create a song section and chord progression first."));
     if (section->id!=s.section) {
         s.section=section->id;
-        s.drafts.clear();
-        s.nextNumber=1;
-        s.message.clear();
-        cellPlayers_.erase(player);
+        if (position()<0) s.message.clear();
     }
     const auto range=section->ticks;
-    const auto harmony=sequenceHarmony(s.score,range);
-    int selected=request.getProperty("draft",-1);
-    auto findDraft=[&]{
-        return std::find_if(s.drafts.begin(),s.drafts.end(),[&](const auto& draft){return draft.number==selected;});
-    };
-    if (action=="generate") {
+    const int requested=request.getProperty("draft",-1);
+    if (action!="section" && action!="cursor" && action!="status" && requested>=0) {
+        const auto found=std::find_if(section->drafts.begin(),section->drafts.end(),[&](const auto& draft){return draft.number==requested;});
+        if (found==section->drafts.end()) return fail(TRANS("Generate a current sequence idea first."));
+        section->selected=requested;
+    }
+    const bool anyHarmony=std::any_of(s.sections.begin(),s.sections.end(),[](const auto& item){return !item.chords.empty();});
+    if (action=="generate" || action=="generateSong") {
         if (!canEdit) return fail(TRANS("Stop recording or unfreeze the track to generate a sequence."));
-        if (harmony.chords.empty()) return fail(TRANS("Add timed chords to this section first."));
+        const bool song=action=="generateSong";
+        if (song?!anyHarmony:section->chords.empty()) return fail(TRANS("Add timed chords before generating a sequence."));
         const auto settings=tools::sequence::fromOptions(request["options"]);
         const int newCount=bool(request["compare"])?4:1;
         const auto seed=std::uint32_t(int(request["seed"]));
-        for (int i=0;i<newCount;++i) {
-            const auto choiceSeed=seed+std::uint32_t(131*i);
-            auto notes=tools::sequence::generate(harmony.chords,range.getLength(),int(project_->ppq),settings,choiceSeed);
-            if (notes.empty() || std::any_of(s.drafts.begin(),s.drafts.end(),[&](const auto& old){return old.notes==notes;})) continue;
-            if (s.drafts.size()>=16) s.drafts.erase(s.drafts.begin());
-            s.drafts.push_back({s.nextNumber++,std::move(notes)});
-            selected=s.drafts.back().number;
-        }
-        if (s.drafts.empty()) return fail(TRANS("No notes generated. Check density, rhythm, and section length."));
-        s.message=TRANS("Choose an idea to audition or add as a new take.");
+        const auto generate=[&](SequenceSession::Section& item,std::uint32_t baseSeed) {
+            bool success=false;
+            for (int i=0;i<newCount;++i) {
+                auto notes=tools::sequence::generate(item.chords,item.ticks.getLength(),int(project_->ppq),
+                                                     settings,baseSeed+std::uint32_t(131*i));
+                if (notes.empty()) continue;
+                const auto old=std::find_if(item.drafts.begin(),item.drafts.end(),[&](const auto& draft){return draft.notes==notes;});
+                if (old!=item.drafts.end()) item.selected=old->number;
+                else {
+                    if (item.drafts.size()>=16) item.drafts.erase(item.drafts.begin());
+                    item.selected=item.nextNumber++;
+                    item.drafts.push_back({item.selected,std::move(notes)});
+                }
+                success=true;
+            }
+            return success;
+        };
+        int generated=0;
+        if (song) {
+            for (size_t i=0;i<s.sections.size();++i)
+                if (generate(s.sections[i],seed+std::uint32_t(31*i))) ++generated;
+        } else generated=generate(*section,seed)?1:0;
+        if (!generated) return fail(TRANS("No notes generated. Check density, rhythm, and section length."));
+        s.message=song?TRANS("Generated sections: ")+juce::String(generated)
+                      :TRANS("Choose an idea to audition or add as a new take.");
         cellPlayers_.erase(player);
-    } else if (action=="apply" || action=="listen") {
-        const auto draft=findDraft();
-        if (action=="apply" && draft!=s.drafts.end() && draft->committed)
-            return fail(TRANS("This idea already has a take."));
-        if (draft==s.drafts.end()) return fail(TRANS("Generate a current sequence idea first."));
+    } else if (action=="listen" || action=="listenSong") {
         if (!canEdit) return fail(TRANS("Finish recording or loading before editing notes."));
-        if (action=="listen" && !ready) return fail(TRANS("Assign an active local instrument to this track to audition."));
-        if (action=="apply" && !canApply)
-            return fail(TRANS("Creating a take requires an OSTF 5.1 or 5.2 score with no unsaved recordings or legacy takes."));
+        if (!ready) return fail(TRANS("Assign an active local instrument to this track to audition."));
+        const bool whole=action=="listenSong";
+        const auto window=whole?juce::Range<juce::int64>{0,project_->durationTicks}:range;
         std::unique_ptr<OstfpPreview> trial;
         if (auto r=project_->compPlayback({},trial);r.failed()) return fail(r.getErrorMessage());
-        if (action=="listen") {
-            auto& notes=trial->pitchedNotes[track];
-            notes.clear();
-            for (auto& edit:sequenceEdits(*draft,range.getStart())) notes.push_back(std::move(edit.note));
-            cellPlayers_.erase(player);
-            const auto r=startCellPlayer(track,{audition,section->label,range,1},player,std::move(trial),0,false,false);
-            if (r.failed()) return fail(r.getErrorMessage());
-            s.message=TRANS("Auditioning through the track instrument.");
-        } else {
-            juce::MemoryBlock intermediate;
-            juce::String comp;
-            if (auto r=trial->addScoreTake(track,range,intermediate,nullptr,&comp);r.failed()) return fail(r.getErrorMessage());
-            const auto choice=std::find_if(trial->compChoices.begin(),trial->compChoices.end(),
-                [&](const auto& entry){return entry.track==owner && entry.comp==comp;});
-            if (choice==trial->compChoices.end() || choice->outputClipIds.size()!=1)
-                return fail(TRANS("Could not open the new take for editing."));
-            const auto clip=choice->outputClipIds[0];
-            juce::StringArray ids;
-            if (auto r=trial->editNotes(track,sequenceEdits(*draft,range.getStart(),clip),intermediate,ids,range,0,comp);r.failed())
-                return fail(r.getErrorMessage());
-            auto before=project_->sourceScore;
-            if (auto r=project_->restoreNoteScore(trial->sourceScore);r.failed()) return fail(r.getErrorMessage());
-            cellPlayers_.erase(player);
-            rememberScoreEdit(std::move(before),"Create sequence take");
-            refreshTrackTheory(track);
-            const bool restart=transportActive_ && !livePerformanceActive_;
-            if (restart) stopTransport(); else if (transportActive_) publishLiveNotes();
-            finishNoteEdit(restart);
-            s.revision=historyRevision_;
-            s.historyCursor=noteHistoryCursor_;
-            draft->committed=true;
-            s.message=TRANS("Added as a new take. Select it in the arrangement to adopt it.");
-        }
-    } else if (action!="status" && action!="draft" && !chooseSection) return fail(TRANS("Unknown tool action."));
-    juce::Array<juce::var> sections, drafts, notes;
-    for (const auto& item:s.sections)
-        sections.add(toolObject({{"id",item.id},{"label",item.label},{"bar",project_->measureNumber(item.ticks.getStart())}}));
-    for (const auto& draft:s.drafts)
-        drafts.add(toolObject({{"id",draft.number},{"size",int(draft.notes.size())}}));
-    auto chosen=findDraft();
-    if (chosen==s.drafts.end() && !s.drafts.empty()) chosen=std::prev(s.drafts.end());
-    if (chosen!=s.drafts.end()) for (const auto& note:chosen->notes)
+        auto& notes=trial->pitchedNotes[track];
+        notes.clear();
+        const auto addNotes=[&](const SequenceSession::Section& item) {
+            if (const auto* draft=item.activeDraft())
+                for (auto& edit:sequenceEdits(*draft,item.ticks.getStart())) notes.push_back(std::move(edit.note));
+        };
+        if (whole) for (const auto& item:s.sections) addNotes(item);
+        else addNotes(*section);
+        if (notes.empty()) return fail(TRANS("Generate a current sequence idea first."));
+        std::stable_sort(notes.begin(),notes.end(),[](const auto& a,const auto& b){return a.startTick<b.startTick;});
+        cellPlayers_.erase(player);
+        const auto r=startCellPlayer(track,{audition,whole?TRANS("Whole song"):section->label,window,1},
+                                     player,std::move(trial),0,bool(request["loop"]),false);
+        if (r.failed()) return fail(r.getErrorMessage());
+        s.wholePlayback=whole;
+        s.message.clear();
+    } else if (action=="apply") {
+        const auto* draft=section->activeDraft();
+        if (!draft) return fail(TRANS("Generate a current sequence idea first."));
+        if (draft->committed) return fail(TRANS("This idea already has a take."));
+        if (!canApply) return fail(TRANS("Creating a take requires an OSTF 5.1 or 5.2 score with no unsaved recordings or legacy takes."));
+        std::unique_ptr<OstfpPreview> trial;
+        if (auto r=project_->compPlayback({},trial);r.failed()) return fail(r.getErrorMessage());
+        juce::MemoryBlock intermediate;
+        juce::String comp;
+        if (auto r=trial->addScoreTake(track,range,intermediate,nullptr,&comp);r.failed()) return fail(r.getErrorMessage());
+        const auto choice=std::find_if(trial->compChoices.begin(),trial->compChoices.end(),
+            [&](const auto& entry){return entry.track==owner && entry.comp==comp;});
+        if (choice==trial->compChoices.end() || choice->outputClipIds.size()!=1)
+            return fail(TRANS("Could not open the new take for editing."));
+        juce::StringArray ids;
+        if (auto r=trial->editNotes(track,sequenceEdits(*draft,range.getStart(),choice->outputClipIds[0]),
+                                   intermediate,ids,range,0,comp);r.failed()) return fail(r.getErrorMessage());
+        auto before=project_->sourceScore;
+        if (auto r=project_->restoreNoteScore(trial->sourceScore);r.failed()) return fail(r.getErrorMessage());
+        cellPlayers_.erase(player);
+        rememberScoreEdit(std::move(before),"Create sequence take");
+        refreshTrackTheory(track);
+        const bool restart=transportActive_ && !livePerformanceActive_;
+        if (restart) stopTransport(); else if (transportActive_) publishLiveNotes();
+        finishNoteEdit(restart);
+        s.revision=historyRevision_;
+        s.historyCursor=noteHistoryCursor_;
+        for (auto& item:section->drafts) if (item.number==section->selected) item.committed=true;
+        s.message=TRANS("Added as a new take. Select it in the arrangement to adopt it.");
+    } else if (action=="draft") {
+        cellPlayers_.erase(player);
+        s.message.clear();
+    } else if (action!="status" && action!="section" && action!="cursor") return fail(TRANS("Unknown tool action."));
+
+    juce::Array<juce::var> sections, drafts, notes, measures;
+    bool anyDraft=false;
+    for (const auto& item:s.sections) {
+        const bool populated=item.activeDraft()!=nullptr;
+        anyDraft|=populated;
+        sections.add(toolObject({{"id",item.id},{"label",item.label},{"bar",project_->measureNumber(item.ticks.getStart())},
+            {"at",item.ticks.getStart()},{"end",item.ticks.getEnd()},{"populated",populated}}));
+    }
+    for (const auto& draft:section->drafts)
+        drafts.add(toolObject({{"id",draft.number},{"size",int(draft.notes.size())},{"committed",draft.committed}}));
+    const auto* chosen=section->activeDraft();
+    if (chosen) for (const auto& note:chosen->notes)
         notes.add(juce::Array<juce::var>{juce::int64(note.start),juce::int64(note.end),note.pitch,note.velocity});
+    const auto firstBar=project_->measureNumber(range.getStart());
+    const auto lastBar=project_->measureNumber(range.getEnd()-1);
+    const auto stride=std::max<juce::int64>(1,(lastBar-firstBar+128)/128);
+    for (auto bar=firstBar;bar<=lastBar;bar+=stride) {
+        const auto at=project_->measureStart(bar);
+        if (at>=range.getStart() && at<range.getEnd())
+            measures.add(toolObject({{"at",at-range.getStart()},{"number",bar}}));
+    }
     const auto genres=s.score["song"]["genres"];
     const auto* genreList=genres.getArray();
     const auto firstGenre=genreList && !genreList->isEmpty()?genreList->getFirst():juce::var{};
     const auto genre=firstGenre.getProperty("name",firstGenre).toString();
-    const auto playback=cellPlayers_.find(player);
-    const juce::int64 playhead=playback!=cellPlayers_.end() && playback->second->transport.isRunning()
-        ? playback->second->transport.positionTick()-range.getStart() : -1;
-    return toolObject({{"sections",sections},{"section",s.section},{"span",range.getLength()},{"chords",harmony.labels},
-        {"genre",genre},{"playhead",playhead},
-        {"drafts",drafts},{"draft",chosen==s.drafts.end()?-1:chosen->number},{"notes",notes},
-        {"ready",ready},{"canApply",canApply && (chosen==s.drafts.end() || !chosen->committed)},{"allowed",canEdit && !harmony.chords.empty()},
-        {"instrument",ready?instrument->instance->getName():juce::String{}},{"message",s.message}});
+    const auto tick=position();
+    const auto message=tick<0?s.message:s.wholePlayback?TRANS("Playing all selected ideas. Sections without ideas are silent.")
+        :TRANS("Playing this section through the track instrument.");
+    return toolObject({{"sections",sections},{"section",s.section},{"start",range.getStart()},{"span",range.getLength()},
+        {"chords",section->chordLabels},{"measures",measures},{"genre",genre},{"tick",tick},{"playing",tick>=0},
+        {"drafts",drafts},{"draft",section->selected},{"notes",notes},{"ready",ready},{"anyDraft",anyDraft},
+        {"canApply",canApply && chosen && !chosen->committed},{"allowed",canEdit && !section->chords.empty()},
+        {"songAllowed",canEdit && anyHarmony},{"instrument",ready?instrument->instance->getName():juce::String{}},
+        {"message",message}});
 }
