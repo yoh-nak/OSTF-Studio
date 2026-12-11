@@ -1873,7 +1873,8 @@ int main(int argc, char** argv) {
     const bool visitWindow = argc == 7 && std::string_view(argv[1]) == "--sdk-visit-notes";
     const bool noteWindow = liteWindow || coreWindow || visitWindow;
     const bool durationCheck = argc >= 8 && argc <= 10 && std::string_view(argv[1]) == "--sdk-duration";
-    if (scoreCopy || noteWindow || durationCheck || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
+    const bool musicXmlCopy = (argc == 6 || argc == 7) && std::string_view(argv[1]) == "--sdk-musicxml-copy";
+    if (scoreCopy || musicXmlCopy || noteWindow || durationCheck || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
         const juce::File source(argv[2]), python(argv[3]);
         try {
             juce::FileInputStream input(source);
@@ -1914,6 +1915,18 @@ int main(int argc, char** argv) {
                 return 0;
             }
             const juce::File destination(argv[4]);
+            if (musicXmlCopy) {
+                const juce::File xml(argv[5]);
+                const auto mapping = argc == 7 ? juce::File(argv[6]) : juce::File{};
+                ostfstudio::SdkMusicXmlCopy copy;
+                auto status = ostfstudio::prepareSdkMusicXmlCopy(doc, python, xml, mapping, copy);
+                juce::Array<juce::File> originals{source, xml};
+                if (argc == 7) originals.add(mapping);
+                if (status.wasOk()) status = ostfstudio::saveSdkMusicXmlCopy(destination, originals, copy);
+                if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+                std::cout << copy.summary.toRawUTF8();
+                return 0;
+            }
             if (scoreCopy) {
                 using Format = ostfstudio::SdkScoreCopyFormat;
                 const std::string_view version(argv[5]);

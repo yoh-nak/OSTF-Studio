@@ -566,6 +566,46 @@ def visit_entry_midi(events, source_tick, visit_tick):
             "unsupportedTracks": len(events.unsupported_track_ids), "buses": result}
 
 
+def musicxml_playback_copy(folder, source, packaged, limits, repeat):
+    from hashlib import sha256
+    from uuid import uuid4
+    from ostf_sdk import (preview_musicxml_initial_tempo, preview_musicxml_ostfp_repeat,
+                          preview_musicxml_repeat, stage_musicxml_initial_tempo,
+                          stage_musicxml_ostfp_repeat, stage_musicxml_repeat)
+
+    opened = open_review_source(source, limits, packaged, True)
+    if not packaged and json.loads(source)["resources"]:
+        raise ValueError("SDK.UNSUPPORTED_FORMAT: the standalone score declares resources.")
+    xml = (folder / "message-0").read_bytes()
+    if repeat:
+        mapping = (folder / "message-1").read_bytes()
+        plan_id = "musicxml-repeat-" + sha256(xml).hexdigest()[:12] + "-" + sha256(mapping).hexdigest()[:12]
+        preview = preview_musicxml_ostfp_repeat if packaged else preview_musicxml_repeat
+        stage = stage_musicxml_ostfp_repeat if packaged else stage_musicxml_repeat
+        plan = preview(xml, source, mapping, plan_id=plan_id)
+        outcome = stage(xml, source, mapping, plan_id=plan_id, accepted=plan)
+        visits = plan["plan"]["visits"]
+        summary = {"action": plan["action"], "visits": len(visits), "ticks": plan["performanceDurationTicks"],
+                   "firstVisits": [v["sourceRange"]["start"] for v in visits[:16]],
+                   "members": plan.get("changedMembers", [])[:16]}
+    else:
+        if packaged:
+            raise ValueError("SDK.UNSUPPORTED_FORMAT: opening tempo requires a standalone score.")
+        notation = json.loads(opened.original.copy_bytes()).get("notation", {})
+        opening = [m["id"] for m in notation.get("measures", []) if m["order"] == 0]
+        placement = {"measure_id": opening[0] if len(opening) == 1 else None, "mark_id": "tempo-" + uuid4().hex}
+        plan = preview_musicxml_initial_tempo(xml, source, **placement)
+        outcome = stage_musicxml_initial_tempo(xml, source, expected_source_sha256=plan["sourceSha256"],
+                                               expected_base_sha256=plan["baseSha256"], **placement)
+        summary = {"bpm": plan["playback"]["bpmDecimal"], "action": plan["playback"]["action"],
+                   "notation": plan["notation"]["action"]}
+    if outcome.status != "complete" or outcome.candidate is None:
+        losses = ", ".join(str(loss.get("code", loss)) for loss in outcome.report.get("losses", [])[:8])
+        raise ValueError("SDK.UNSUPPORTED_FORMAT: MusicXML omissions require review. " + losses)
+    (folder / "output").write_bytes(outcome.candidate.copy_bytes())
+    (folder / "report.json").write_text(json.dumps({**summary, "output": outcome.report["output"]}), encoding="utf-8")
+
+
 def compatible_score_copy(data, candidate, target, relocating):
     from urllib.parse import urlsplit
     from ostf_sdk import inspect_core, migrate_core_with_supplied_resources, project_candidate_core_to_baseline
@@ -1555,6 +1595,9 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
+    if request.get("operation") == "musicxml-playback-copy":
+        musicxml_playback_copy(folder, original.copy_bytes(), packaged, limits, request["repeat"])
+        return
     if request.get("operation") in ("performance-catalog", "sample-expression", "render-serial-dsp",
                                      "equality-catalog", "interpret-velocity", "verify-equality", "pcm-evidence", "check-external-asset",
                                      "extract-dsp-fallback", "compare-dsp-fallback", "prepared-session-parts"):

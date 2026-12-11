@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.0.0 MusicXML playback copies
+
+Continued on `codex/sdk-1-compatibility` from `0317cf0`. The score overview can stage a MusicXML opening tempo in a standalone Core 6.0 score and finite repeat plans in Core 6.0 or OSTFP 2.0. Repeat import takes the official JSON measure map. The worker uses strict SDK staging, then Studio checks the returned bytes and reopens the candidate before showing the copy confirmation. The existing MusicXML import still creates editable Studio arrangements. Standalone scores declaring resources and package recordings requiring a separate review remain outside the copy workflow.
+
+The Windows x64 Release preview is `build-tools/sdk-1-musicxml-preview/OSTF Studio.exe`. Its native tool, project generator and two browser smoke checks passed. The vendor manifest verified 44 upstream files and three generated files. All 18 targeted CTests passed. The MusicXML native regression exercises tempo insertion alongside a later tempo, repeat plans in both file formats, strict refusal, and source and destination preservation. macOS, installer packages and physical audio hardware were outside this run.
+
 ## OSTF SDK 1.0.0 score copies and source-frame positions
 
 Continued on `codex/sdk-1-compatibility` from `20a83e5` with the official SDK 1.0.0 pin unchanged. A standalone Core 5.4 score with no resources can be saved as a Core 6.0 exchange copy from the existing overview. The SDK migration runs after any staged edits. Resource-bearing scores require a separate binding workflow. The note timeline uses the SDK’s decimal clock on the background song worker, with a debounced selection and the existing overview calculation as the immediate display and fallback.

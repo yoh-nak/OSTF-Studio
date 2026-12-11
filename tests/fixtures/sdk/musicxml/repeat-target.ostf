@@ -1,0 +1,258 @@
+{
+  "format": "OSTF",
+  "version": "6.0.0",
+  "ppq": 480,
+  "song": {
+    "title": "Existing score with lead-in"
+  },
+  "timeline": {
+    "sections": [
+      {
+        "id": "source-intro",
+        "name": "Intro",
+        "start": 0,
+        "duration": 480
+      },
+      {
+        "id": "source-0",
+        "name": "Bar 0",
+        "start": 480,
+        "duration": 480
+      },
+      {
+        "id": "source-1",
+        "name": "Bar 1",
+        "start": 960,
+        "duration": 480
+      },
+      {
+        "id": "source-2",
+        "name": "Bar 2",
+        "start": 1440,
+        "duration": 480
+      },
+      {
+        "id": "source-3",
+        "name": "Bar 3",
+        "start": 1920,
+        "duration": 480
+      },
+      {
+        "id": "source-4",
+        "name": "Bar 4",
+        "start": 2400,
+        "duration": 480
+      },
+      {
+        "id": "source-5",
+        "name": "Bar 5",
+        "start": 2880,
+        "duration": 480
+      },
+      {
+        "id": "source-6",
+        "name": "Bar 6",
+        "start": 3360,
+        "duration": 480
+      }
+    ],
+    "tempoChanges": [
+      {
+        "at": 0,
+        "bpm": 120
+      }
+    ],
+    "meterChanges": [
+      {
+        "at": 0,
+        "numerator": 1,
+        "denominator": 4
+      }
+    ],
+    "duration": 3840
+  },
+  "harmony": {
+    "chords": [],
+    "scales": []
+  },
+  "tracks": [
+    {
+      "id": "piano",
+      "name": "Piano",
+      "trackType": "melodic",
+      "clips": [
+        {
+          "id": "piano-clip",
+          "start": 0,
+          "duration": 3840,
+          "notes": [
+            {
+              "id": "note-0",
+              "start": 480,
+              "duration": 480,
+              "pitch": 60
+            },
+            {
+              "id": "note-1",
+              "start": 960,
+              "duration": 480,
+              "pitch": 61
+            },
+            {
+              "id": "note-2",
+              "start": 1440,
+              "duration": 480,
+              "pitch": 62
+            },
+            {
+              "id": "note-3",
+              "start": 1920,
+              "duration": 480,
+              "pitch": 63
+            },
+            {
+              "id": "note-4",
+              "start": 2400,
+              "duration": 480,
+              "pitch": 64
+            },
+            {
+              "id": "note-5",
+              "start": 2880,
+              "duration": 480,
+              "pitch": 65
+            },
+            {
+              "id": "note-6",
+              "start": 3360,
+              "duration": 480,
+              "pitch": 66
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "soundSlots": [],
+  "lyrics": {
+    "documents": [],
+    "phrases": [],
+    "units": [],
+    "alignments": []
+  },
+  "resources": [],
+  "notation": {
+    "profileVersion": "1.0.0",
+    "id": "repeat-notation",
+    "parts": [
+      {
+        "id": "score-piano",
+        "name": "Piano",
+        "order": 0
+      }
+    ],
+    "staves": [],
+    "voices": [],
+    "measures": [
+      {
+        "id": "written-intro",
+        "partId": "score-piano",
+        "order": 0,
+        "label": "Intro",
+        "durationQuarter": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      {
+        "id": "written-0",
+        "partId": "score-piano",
+        "order": 1,
+        "label": "B1",
+        "durationQuarter": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      {
+        "id": "written-1",
+        "partId": "score-piano",
+        "order": 2,
+        "label": "B2",
+        "durationQuarter": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      {
+        "id": "written-2",
+        "partId": "score-piano",
+        "order": 3,
+        "label": "B3",
+        "durationQuarter": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      {
+        "id": "written-3",
+        "partId": "score-piano",
+        "order": 4,
+        "label": "B4",
+        "durationQuarter": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      {
+        "id": "written-4",
+        "partId": "score-piano",
+        "order": 5,
+        "label": "B5",
+        "durationQuarter": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      {
+        "id": "written-5",
+        "partId": "score-piano",
+        "order": 6,
+        "label": "B6",
+        "durationQuarter": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      {
+        "id": "written-6",
+        "partId": "score-piano",
+        "order": 7,
+        "label": "B7",
+        "durationQuarter": {
+          "numerator": 1,
+          "denominator": 1
+        }
+      }
+    ],
+    "events": []
+  },
+  "performancePlans": [
+    {
+      "id": "lead-in-plan",
+      "mode": "orderedFinite",
+      "defaultRealization": "fixed",
+      "visits": [
+        {
+          "id": "lead-in",
+          "ordinal": 0,
+          "sourceRange": {
+            "start": 0,
+            "duration": 480
+          },
+          "parts": []
+        }
+      ]
+    }
+  ]
+}

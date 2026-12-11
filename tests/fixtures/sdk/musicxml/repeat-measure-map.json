@@ -1,0 +1,40 @@
+{
+  "notationPartId": "score-piano",
+  "measures": [
+    {
+      "musicXmlMeasure": "0",
+      "notationMeasureId": "written-0",
+      "coreSectionId": "source-0"
+    },
+    {
+      "musicXmlMeasure": "1",
+      "notationMeasureId": "written-1",
+      "coreSectionId": "source-1"
+    },
+    {
+      "musicXmlMeasure": "2",
+      "notationMeasureId": "written-2",
+      "coreSectionId": "source-2"
+    },
+    {
+      "musicXmlMeasure": "3",
+      "notationMeasureId": "written-3",
+      "coreSectionId": "source-3"
+    },
+    {
+      "musicXmlMeasure": "4",
+      "notationMeasureId": "written-4",
+      "coreSectionId": "source-4"
+    },
+    {
+      "musicXmlMeasure": "5",
+      "notationMeasureId": "written-5",
+      "coreSectionId": "source-5"
+    },
+    {
+      "musicXmlMeasure": "6",
+      "notationMeasureId": "written-6",
+      "coreSectionId": "source-6"
+    }
+  ]
+}

@@ -196,6 +196,31 @@
       "upstream": "sdk/fixtures/tool-note-split-cases.json",
       "path": "third_party/ostf-sdk/fixtures/tool-note-split-cases.json",
       "sha256": "24a1a385fba6914e9b28ac9b049b1e7ce7922c55bfd33a9e219d027f8076b840"
+    },
+    {
+      "upstream": "examples/sdk/musicxml-playback/tempo-placement.ostf",
+      "path": "tests/fixtures/sdk/musicxml/tempo-placement.ostf",
+      "sha256": "f2d33e6a67a6b8535189f4968b0a6b600721c0d603da3417c2bc2e7833737772"
+    },
+    {
+      "upstream": "examples/sdk/musicxml-playback/two-endings.musicxml",
+      "path": "tests/fixtures/sdk/musicxml/two-endings.musicxml",
+      "sha256": "dde30018c635e9921c2606eadb174b6c58a0c5af557556f00aa2f8437fd2d2f1"
+    },
+    {
+      "upstream": "examples/sdk/musicxml-playback/repeat-target.ostf",
+      "path": "tests/fixtures/sdk/musicxml/repeat-target.ostf",
+      "sha256": "fdf21ec543d4d3a8559e7a4e9b2ede8e62b9a6a176ed6d25e34988ce4aa87981"
+    },
+    {
+      "upstream": "examples/sdk/musicxml-playback/repeat-order.musicxml",
+      "path": "tests/fixtures/sdk/musicxml/repeat-order.musicxml",
+      "sha256": "40a7f5ef4978dc76aa0e0229af889cc9913b62caca37e89ddd1c17fd402edcca"
+    },
+    {
+      "upstream": "examples/sdk/musicxml-playback/repeat-measure-map.json",
+      "path": "tests/fixtures/sdk/musicxml/repeat-measure-map.json",
+      "sha256": "a558468f2e9a003577e217207c1707db5d4fdfffb64400e9d34781a445a53570"
     }
   ],
   "generated": [
