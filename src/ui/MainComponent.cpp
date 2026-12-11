@@ -3905,6 +3905,12 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                             [inspected, sourceFile, track, clip](const juce::File& destination) {
                                 return ostfstudio::saveSdkClipCopy(destination, sourceFile, *inspected, track, clip);
                             }, &owner);
+                    }, [safe, inspected](std::uint64_t start, std::uint64_t end, std::uint32_t hz, std::function<void(juce::String)> finished) {
+                        if (!safe) return;
+                        safe->songReader_.addJob([inspected, start, end, hz, finished = std::move(finished)] {
+                            auto frames = ostfstudio::sdkExactFrameRange(*inspected, start, end, hz);
+                            juce::MessageManager::callAsync([finished, frames = std::move(frames)] { finished(frames); });
+                        });
                     });
                 dialog->getProperties().set("scoreOverview", inspected->description);
                 const auto suggested = filename.endsWithIgnoreCase(".ostfl.json")
@@ -3912,8 +3918,17 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     : sourceFile.withFileExtension("ostf").getNonexistentSibling();
                 dialog->addTextEditor("copyTitle", ostfstudio::sdkScoreTitle(*inspected), TRANS("Song title for score copy"));
                 dialog->addTextEditor("copySubtitle", inspected->subtitle, TRANS("Song subtitle for copy (clear to remove)"));
+                using ScoreCopyFormat = ostfstudio::SdkScoreCopyFormat;
                 juce::StringArray formats{ TRANS("Original score version"), TRANS("Editable arrangement (Core 5.2)") };
-                if (ostfstudio::isSdkCandidateScore(*inspected)) formats.add(TRANS("Exchange score (Core 5.4)"));
+                std::vector<ScoreCopyFormat> copyFormats{ ScoreCopyFormat::original, ScoreCopyFormat::editable52 };
+                if (ostfstudio::isSdkCandidateScore(*inspected)) {
+                    formats.add(TRANS("Exchange score (Core 5.4)"));
+                    copyFormats.push_back(ScoreCopyFormat::baseline54);
+                }
+                if (ostfstudio::supportsSdkCore60Copy(*inspected)) {
+                    formats.add(TRANS("Exchange score (Core 6.0)"));
+                    copyFormats.push_back(ScoreCopyFormat::core60);
+                }
                 dialog->addComboBox("scoreCopyFormat", formats, TRANS("Score copy format"));
                 dialog->getComboBoxComponent("scoreCopyFormat")->setSelectedItemIndex(0, juce::dontSendNotification);
                 dialog->addButton(TRANS("Save score copy..."), 3);
@@ -3976,7 +3991,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 }
                 dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
                 auto* window = dialog.release();
-                const auto action = [safe, sourceFile, suggested, inspected, edits, window, liteOmissions](int choice) {
+                const auto action = [safe, sourceFile, suggested, inspected, edits, window, liteOmissions, copyFormats](int choice) {
                     if (!safe) return;
                     juce::Component::SafePointer<juce::AlertWindow> owner(window);
                     const auto withPython = [safe](bool needed, std::function<void(juce::File)> run) {
@@ -4035,12 +4050,14 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         const auto newSubtitle = window->getTextEditorContents("copySubtitle");
                         const bool package = choice == 4;
                         using CopyFormat = ostfstudio::SdkScoreCopyFormat;
-                        const auto format = package ? CopyFormat::original
-                            : static_cast<CopyFormat>(window->getComboBoxComponent("scoreCopyFormat")->getSelectedId());
+                        const auto index = window->getComboBoxComponent("scoreCopyFormat")->getSelectedItemIndex();
+                        if (!package && !juce::isPositiveAndBelow(index, int(copyFormats.size()))) return;
+                        const auto format = package ? CopyFormat::original : copyFormats[size_t(index)];
                         juce::String suffix = "-edited.ostf";
                         if (package) suffix = inspected->package ? "-edited.ostfp" : ".ostfp";
                         else if (format == CopyFormat::editable52) suffix = "-editable.ostf";
                         else if (format == CopyFormat::baseline54) suffix = "-5.4.ostf";
+                        else if (format == CopyFormat::core60) suffix = "-6.0.ostf";
                         auto stem = sourceFile.getFileNameWithoutExtension();
                         if (sourceFile.getFileName().endsWithIgnoreCase(".ostfl.json")) stem = stem.dropLastCharacters(6);
                         const auto copy = sourceFile.getSiblingFile(stem + suffix).getNonexistentSibling();

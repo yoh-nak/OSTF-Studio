@@ -57,6 +57,10 @@ with TemporaryDirectory() as directory:
     assert arranged["tracks"][0]["clips"][0]["notes"][0]["pitch"] == edited["tracks"][0]["clips"][0]["notes"][0]["pitch"] + 1
     assert arranged["tracks"][1] == duet["tracks"][1] and arranged["lyrics"] == duet["lyrics"]
     assert json.loads(out.read_bytes()) == edited and source.read_bytes() == raw
+    migrated = folder / "exchange.ostf"
+    assert copy(source, migrated, "6.0.0") == raw.replace(encoded_version, b'"ver\\u0073ion": "6.0.0"', 1)
+    edited_migration = json.loads(copy(source, migrated, "6.0.0", title="Exchange"))
+    assert edited_migration == {**duet, "version": "6.0.0", "song": {**duet["song"], "title": "Exchange"}}
     copy(source, source, refusal="different file")
     link = folder / "alias.ostf"
     os.link(source, link)
@@ -82,10 +86,13 @@ with TemporaryDirectory() as directory:
     other = folder / "other"
     other.mkdir()
     copy(source, other / "arrangement.ostf", refusal="relative resource URI")
+    copy(source, migrated, "6.0.0", refusal="SDK.UNSUPPORTED_FORMAT")
+    copy(candidate, migrated, "6.0.0", refusal="SDK.UNSUPPORTED_FORMAT")
     archive = fixtures / "audio-comps.ostfp"
     with ZipFile(archive) as package:
         score = json.loads(package.read("score.ostf"))
     assert json.loads(copy(archive, out)) == {**score, "version": "5.2.0"}
+    copy(archive, migrated, "6.0.0", refusal="SDK.UNSUPPORTED_FORMAT")
 
     # Bind a score resource to an actual embedded asset, retaining the production document's own binding.
     bound = folder / "bound.ostfp"

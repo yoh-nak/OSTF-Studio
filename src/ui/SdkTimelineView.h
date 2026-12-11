@@ -13,6 +13,7 @@ void showSdkNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreIns
                        std::function<void(std::function<void()>)> schedule);
 using SdkCopyTool = std::function<juce::Result(SdkCopyProposal&, juce::String& preview)>;
 using SdkClipSaver = std::function<void(size_t, size_t, juce::AlertWindow&)>;
+using SdkFrameReader = std::function<void(std::uint64_t, std::uint64_t, std::uint32_t, std::function<void(juce::String)>)>;
 using SdkCompReviewCallback = std::function<void(juce::Result, juce::var)>;
 enum class SdkAudioQuery { savedComp, visit };
 using SdkAudioInspector = std::function<void(SdkAudioQuery, juce::String, juce::var, SdkCompReviewCallback)>;
@@ -25,5 +26,5 @@ void showSdkAudioReport(juce::AlertWindow& owner, const juce::String& report,
                        const SdkScoreInspection&, juce::Array<juce::var> groups, std::shared_ptr<SdkCopyEdits>, SdkAudioInspector, SdkEntryOutput);
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
     const SdkScoreInspection& inspection, juce::Component& owner,
-    std::shared_ptr<SdkCopyEdits>, SdkCopyTool, SdkClipSaver = {});
+    std::shared_ptr<SdkCopyEdits>, SdkCopyTool, SdkClipSaver = {}, SdkFrameReader = {});
 }

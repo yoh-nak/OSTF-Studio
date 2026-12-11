@@ -36,12 +36,12 @@ struct VelocityRange {
     std::uint64_t start, end;
 };
 
-class Timeline final : public juce::Component, private juce::ListBoxModel {
+class Timeline final : public juce::Component, private juce::ListBoxModel, private juce::Timer {
 public:
     Timeline(std::shared_ptr<const ostf::OstfScoreOverview> s, juce::var groups, std::shared_ptr<SdkCopyEdits> pending,
-             SdkCopyTool tool, std::function<void(size_t, size_t)> save, std::function<void()> onEdit)
+             SdkCopyTool tool, std::function<void(size_t, size_t)> save, std::function<void()> onEdit, SdkFrameReader readFrames)
         : score(std::move(s)), takeGroups(std::move(groups)), edits(std::move(pending)), propose(std::move(tool)),
-          saveClip(std::move(save)), changed(std::move(onEdit)) {
+          saveClip(std::move(save)), changed(std::move(onEdit)), readExactFrames(std::move(readFrames)) {
         for (auto* box : {&tracks, &clips, &rate, &velocityTarget}) addAndMakeVisible(*box);
         velocityTarget.setName(TRANS("Velocity target"));
         velocityTarget.setComponentID("velocityTarget");
@@ -131,7 +131,7 @@ public:
         setSize(720, 420);
     }
 
-    ~Timeline() override { list.setModel(nullptr); }
+    ~Timeline() override { stopTimer(); list.setModel(nullptr); }
     void paint(juce::Graphics& g) override { g.fillAll(juce::Colour(0xff222c34)); }
     void resized() override {
         auto area = getLocalBounds().reduced(12);
@@ -359,9 +359,30 @@ private:
                     safe->changed();
                 }));
     }
+    using FrameSelection = std::tuple<std::uint64_t, std::uint64_t, std::uint32_t>;
+
+    void timerCallback() override {
+        stopTimer();
+        if (!frameSelection || readingExactFrames) return;
+        readingExactFrames = true;
+        const auto selection = *frameSelection;
+        const auto [start, end, hz] = selection;
+        readExactFrames(start, end, hz, [safe = juce::Component::SafePointer<Timeline>(this), selection](juce::String result) {
+            if (!safe) return;
+            safe->readingExactFrames = false;
+            if (safe->frameSelection != selection) {
+                if (safe->frameSelection) safe->startTimer(150);
+            } else if (result.isNotEmpty()) {
+                safe->exactFrames = std::move(result);
+                safe->updateSelection();
+            }
+        });
+    }
+
     void updateSelection() {
         copyClip.setEnabled(saveClip && canCopySdkClip(*score, size_t(tracks.getSelectedItemIndex()), size_t(clips.getSelectedId() - 2)));
         juce::String info, positions;
+        std::optional<FrameSelection> nextFrameSelection;
         const auto* range = selectedRange();
         setVelocity.setButtonText(range ? TRANS("Apply offset") : TRANS("Set note velocity"));
         resetVelocity.setButtonText(range ? TRANS("Restore range") : TRANS("Restore note velocity"));
@@ -405,7 +426,10 @@ private:
             }
             if (!row.enabled()) info += "    " + TRANS("Disabled");
             const auto hz = static_cast<std::uint32_t>(rate.getSelectedId());
-            positions = TRANS("Sample frames") + "   " + sdkFramePosition(*score, row.start(), hz) + " - " + sdkFramePosition(*score, row.end(), hz);
+            if (readExactFrames && !range) nextFrameSelection.emplace(row.start(), row.end(), hz);
+            const auto values = nextFrameSelection && frameSelection == nextFrameSelection && exactFrames.isNotEmpty()
+                ? exactFrames : sdkFramePosition(*score, row.start(), hz) + " - " + sdkFramePosition(*score, row.end(), hz);
+            positions = TRANS("Sample frames") + "   " + values;
             const auto key = sdkEffectiveScale(*score, row.start());
             if (key.isNotEmpty()) positions += "    " + TRANS("Key scale") + "   " + key;
         }
@@ -427,6 +451,12 @@ private:
             else positions += "   /   " + TRANS("Velocity offset") + "  (-126 ... +126)";
         }
         details.setText(info, juce::dontSendNotification);
+        if (frameSelection != nextFrameSelection) {
+            stopTimer();
+            frameSelection = nextFrameSelection;
+            exactFrames.clear();
+            if (frameSelection) startTimer(150);
+        }
         frames.setText(positions, juce::dontSendNotification);
         details.setTooltip(info);
         frames.setTooltip(positions);
@@ -448,6 +478,10 @@ private:
     std::vector<EventRow> rows;
     std::uint64_t firstTick = 0, lastTick = 0;
     juce::ComboBox tracks, clips, rate;
+    SdkFrameReader readExactFrames;
+    bool readingExactFrames = false;
+    std::optional<FrameSelection> frameSelection;
+    juce::String exactFrames;
     juce::Label axis, details, frames, empty;
     juce::ListBox list;
 };
@@ -797,11 +831,11 @@ private:
 class OverviewWindow final : public juce::AlertWindow {
 public:
     OverviewWindow(const juce::String& title, const SdkScoreInspection& inspection, juce::Component& owner,
-                   std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool propose, SdkClipSaver saveClip)
+                   std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool propose, SdkClipSaver saveClip, SdkFrameReader readFrames)
         : AlertWindow(title, inspection.description, juce::MessageBoxIconType::InfoIcon, &owner) {
         timeline.setButtonText(TRANS("Clip and note timeline"));
         timeline.setSize(320, 28);
-        timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, edits, propose, saveClip] {
+        timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, edits, propose, saveClip, readFrames = std::move(readFrames)] {
             if (timelineWindow) { timelineWindow->toFront(true); return; }
             juce::DialogWindow::LaunchOptions options;
             options.dialogTitle = TRANS("Clip and note timeline") + " / " + displayText(score->title);
@@ -816,7 +850,7 @@ public:
                 if (!edits->velocities.empty()) text += "  /  " + TRANS("Edited notes") + " " + juce::String(edits->velocities.size());
                 if (!edits->proposals.empty()) text += "  /  " + TRANS("Tool proposals") + " " + juce::String(edits->proposals.size());
                 if (safe) safe->timeline.setButtonText(text);
-            }));
+            }, readFrames));
             options.componentToCentreAround = this;
             options.associatedComponent = this;
             options.useNativeTitleBar = true;
@@ -877,8 +911,9 @@ void showSdkSessionParts(juce::AlertWindow& owner, std::shared_ptr<const SdkScor
 }
 
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
-    const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool tool, SdkClipSaver saveClip) {
-    return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool), std::move(saveClip));
+    const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool tool,
+    SdkClipSaver saveClip, SdkFrameReader readFrames) {
+    return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool), std::move(saveClip), std::move(readFrames));
 }
 
 void showSdkDurationWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,

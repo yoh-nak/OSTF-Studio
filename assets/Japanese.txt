@@ -1750,6 +1750,7 @@ countries: jp
 "Original score version" = "元の楽譜と同じ版"
 "Editable arrangement (Core 5.2)" = "アレンジ編集用（Core 5.2）"
 "Exchange score (Core 5.4)" = "楽譜の交換用（Core 5.4）"
+"Exchange score (Core 6.0)" = "楽譜の交換用（Core 6.0）"
 "Score copy format" = "楽譜コピーの形式"
 "SDK capability declaration" = "SDKが宣言する対応機能"
 "Project history..." = "プロジェクト履歴…"

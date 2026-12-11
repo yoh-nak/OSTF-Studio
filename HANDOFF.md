@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.0.0 score copies and source-frame positions
+
+Continued on `codex/sdk-1-compatibility` from `20a83e5` with the official SDK 1.0.0 pin unchanged. A standalone Core 5.4 score with no resources can be saved as a Core 6.0 exchange copy from the existing overview. The SDK migration runs after any staged edits. Resource-bearing scores require a separate binding workflow. The note timeline uses the SDK’s decimal clock on the background song worker, with a debounced selection and the existing overview calculation as the immediate display and fallback.
+
+The Windows x64 Release preview is `build-tools/sdk-1-score-copy-preview/OSTF Studio.exe`. Its native tool, project generator and both browser smoke checks passed. All 20 targeted CTests passed, covering Core 6.0 copy, resource and source-preservation checks, fractional sample positions, legacy readers, SDK writer paths and timeline UI. The vendor manifest verified 39 upstream files and three generated files. macOS, installer packages and physical audio hardware were outside this run.
+
 ## OSTF SDK 1.0.0
 
 Branch `codex/sdk-1-compatibility` updates the committed SDK sources and generated bundles to the `sdk-v1.0.0` tag at `0d7d58bb822507a17709f91014c26ff0ed403e3e`. Package diagnostics run the edition-specific SDK validator. Lite export now reads the candidate and report from the SDK result API and honors existing loss approvals. The [SDK audit](docs/SDK_REPLACEMENT_AUDIT.md#sdk-100-review) records all nine stable operation groups and their integration boundaries.

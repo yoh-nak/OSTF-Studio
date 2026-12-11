@@ -23,6 +23,7 @@ struct SdkScoreInspection {
     std::shared_ptr<const ostf::OstfScoreOverview> score;
     std::shared_ptr<const ostf::OstfpStoredZipInspection> package;
     bool scoreUsesPackageAssets = false;
+    bool scoreHasNoResources = false;
     bool hasExternalAssets = false;
     struct PreparedVisit { juce::String planId, visitId; };
     std::optional<PreparedVisit> preparedVisit;
@@ -71,7 +72,8 @@ struct SdkCopyEdits {
     bool hasScoreEdits() const { return !velocities.empty() || !proposals.empty(); }
     bool empty() const { return !hasScoreEdits() && audioComps.isEmpty(); }
 };
-enum class SdkScoreCopyFormat { original = 1, editable52, baseline54 };
+enum class SdkScoreCopyFormat { original = 1, editable52, baseline54, core60 };
+bool supportsSdkCore60Copy(const SdkScoreInspection&);
 bool canCreateSdkProject(const SdkScoreInspection&);
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
     const SdkScoreInspection&, const juce::String& title, const std::vector<SdkVelocityEdit>&,
@@ -111,4 +113,5 @@ juce::Result readSdkNoteWindow(const SdkScoreInspection&, const juce::File& pyth
                               const juce::String& end, const juce::String& track, const juce::String& clip, juce::var& result,
                               const juce::String& performancePlan = {});
 juce::String sdkFramePosition(const ostf::OstfScoreOverview&, std::uint64_t tick, std::uint32_t sampleRate);
+juce::String sdkExactFrameRange(const SdkScoreInspection&, std::uint64_t start, std::uint64_t end, std::uint32_t sampleRate);
 }

@@ -568,7 +568,13 @@ def visit_entry_midi(events, source_tick, visit_tick):
 
 def compatible_score_copy(data, candidate, target, relocating):
     from urllib.parse import urlsplit
-    from ostf_sdk import inspect_core, project_candidate_core_to_baseline
+    from ostf_sdk import inspect_core, migrate_core_with_supplied_resources, project_candidate_core_to_baseline
+
+    if target == "6.0.0":
+        if candidate:
+            raise ValueError("Expected a standalone Core 5.4 score for migration.")
+        result = migrate_core_with_supplied_resources(data, {}, 4 << 20, 0, 0)
+        return result["migration"].output.copy_bytes()
 
     if candidate:
         # The SDK also bounds its intermediate 6.0.0-draft.1 migration and replay.

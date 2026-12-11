@@ -219,6 +219,7 @@ SdkScoreInspection inspectScore(const ostf::ByteSequence& bytes, bool packaged =
     harmony->setProperty("harmony", data["harmony"]);
     result.harmonyContext = juce::var(harmony.release());
     result.takeGroups = data["takeGroups"];
+    if (const auto* resources = data["resources"].getArray()) result.scoreHasNoResources = resources->isEmpty();
     result.subtitle = data["song"]["subtitle"].toString();
     if (packaged && result.score->version == "5.4.0") {
         if (const auto* sources = data["interchange"]["sources"].getArray()) {
@@ -257,14 +258,28 @@ juce::String sdkScoreTitle(const SdkScoreInspection& inspection) {
     return juce::String::fromUTF8(display.c_str());
 }
 
+static juce::String framePositionLabel(const ostf::OstfSampleFrameFraction& frame) {
+    auto text = juce::String(frame.numerator);
+    if (frame.denominator != 1) text += "/" + juce::String(frame.denominator);
+    return text;
+}
+
 juce::String sdkFramePosition(const ostf::OstfScoreOverview& score, std::uint64_t tick, std::uint32_t sampleRate) {
     try {
-        const auto frame = ostf::ostfElapsedSampleFrames(score, 0, tick, sampleRate);
-        auto text = juce::String(frame.numerator);
-        if (frame.denominator != 1) text += "/" + juce::String(frame.denominator);
-        return text;
+        return framePositionLabel(ostf::ostfElapsedSampleFrames(score, 0, tick, sampleRate));
     } catch (const ostf::ByteError&) {
         return TRANS("Unavailable");
+    }
+}
+
+juce::String sdkExactFrameRange(const SdkScoreInspection& inspection, std::uint64_t start, std::uint64_t end, std::uint32_t sampleRate) {
+    try {
+        const auto bytes = ostf::ByteSequence::capture(inspection.scoreBytes, 4 * mib);
+        const auto first = ostf::ostfElapsedSourceSampleFrames(bytes, 0, start, sampleRate);
+        const auto last = ostf::ostfElapsedSourceSampleFrames(bytes, 0, end, sampleRate);
+        return framePositionLabel(first) + " - " + framePositionLabel(last);
+    } catch (const ostf::ByteError&) {
+        return {};
     }
 }
 
@@ -1231,12 +1246,19 @@ juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juc
     return juce::Result::ok();
 }
 
+bool supportsSdkCore60Copy(const SdkScoreInspection& inspected) {
+    return inspected.score && inspected.score->version == "5.4.0" && !inspected.package
+        && inspected.originalLite.isEmpty() && inspected.scoreHasNoResources;
+}
+
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
         const SdkScoreInspection& inspected, const juce::String& title, const std::vector<SdkVelocityEdit>& velocities,
         bool savePackage, const juce::File& python, const std::vector<SdkCopyProposal>& proposals,
         const juce::Array<juce::var>& audioComps, SdkScoreCopyFormat format, const std::optional<juce::String>& subtitleEdit) {
     const bool convert = format != SdkScoreCopyFormat::original;
     if (convert && savePackage) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    if (format == SdkScoreCopyFormat::core60 && !supportsSdkCore60Copy(inspected))
+        return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     if (convert && inspected.scoreUsesPackageAssets)
         return juce::Result::fail(TRANS("This score uses assets bound inside the project. Save a project copy to keep them."));
     if (!audioComps.isEmpty() && (!savePackage || !inspected.score
@@ -1264,7 +1286,8 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
     request->setProperty("title", sameTitle ? juce::var{} : juce::var(title));
     if (changeSubtitle) request->setProperty("subtitle", subtitleEdit->isEmpty() ? juce::var{} : juce::var(*subtitleEdit));
     if (convert) {
-        request->setProperty("copyVersion", format == SdkScoreCopyFormat::editable52 ? "5.2.0" : "5.4.0");
+        request->setProperty("copyVersion", format == SdkScoreCopyFormat::editable52 ? "5.2.0"
+            : format == SdkScoreCopyFormat::core60 ? "6.0.0" : "5.4.0");
         request->setProperty("relocating", inspected.package != nullptr || original.getParentDirectory() != destination.getParentDirectory());
     }
     juce::Array<juce::var> changes;
@@ -1322,7 +1345,8 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
                 return juce::Result::fail("SDK.INVALID_STRUCTURE");
         } else {
             const auto reopened = savePackage ? inspectSdkPackage(stream) : inspectSdkScore(data);
-            const auto expected = format == SdkScoreCopyFormat::baseline54 ? "5.4.0" : inspected.score->version;
+            const auto expected = format == SdkScoreCopyFormat::baseline54 ? "5.4.0"
+                : format == SdkScoreCopyFormat::core60 ? "6.0.0" : inspected.score->version;
             if (reopened.score->version != expected || sdkScoreTitle(reopened) != title || (changeSubtitle && reopened.subtitle != *subtitleEdit))
                 return juce::Result::fail("SDK.INVALID_STRUCTURE");
             if (newPackage && sameTitle && !hasEdits && reopened.scoreBytes != inspected.scoreBytes)

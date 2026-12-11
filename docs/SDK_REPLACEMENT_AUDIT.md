@@ -8,15 +8,15 @@ Reviewed `0d7d58bb822507a17709f91014c26ff0ed403e3e` against the Studio file over
 | --- | --- |
 | Open and package supported scores | The shared reader and package-as-copy operation already use `open_project` and `package_score`. The Core 5.1/5.2 editable model keeps its own readers and writers. |
 | Lite expansion and collapse | The overview expands Lite with the SDK and now uses its conversion result for standalone or packaged collapse. Output identity and explicit loss approval are checked by the existing export path. |
-| Core migration | The SDK stage requires a standalone 5.4 score and the caller's bound resource bytes. Studio exposes the migration blockers. Its editable arrangement export targets 5.2, and its overview lacks a resource collection workflow for a standalone 6.0 migration. |
-| MusicXML opening tempo | The SDK stages one tempo against an existing 6.0 Score. Studio's importer creates editable tracks and timing from MusicXML. |
+| Core migration | The SDK stage requires a standalone 5.4 score and the caller's bound resource bytes. The existing score copy workflow now offers an explicit Core 6.0 exchange copy for standalone Core 5.4 with an empty resource list. The source stays intact and ineligible inputs preserve any existing destination. Resource-bearing scores still require a caller workflow for collecting verified bytes. |
+| MusicXML opening tempo | The SDK stages one tempo against an existing 6.0 Score and rejects conflicts with an existing tick-zero tempo. Studio's importer creates editable tracks and timing from MusicXML. |
 | MusicXML finite repeats | The SDK needs an existing 6.0 Score or OSTFP 2.0 and an explicit map from MusicXML measures to score ticks. Studio's importer does not have those inputs. |
 | Package validation | The existing package diagnostics now use the SDK's 1.4 and 2.0 validators. Studio retains its audio diagnostics, including saved renders and audio-comp data, and treats structural findings as read-only review information. |
 | Portable DSP | The saved-project render path already uses `render_portable_dsp_serial` for the supported serial subset. Studio owns live routing, plug-in hosting and the transport. |
 | PCM evidence | Existing fingerprint and saved-resource comparison paths already use SDK PCM evidence. Studio owns interactive audio rendering and capture. |
 | Offline phrase materialization | The SDK works on bounded 6.0 score context and designated empty lead, bass and drum clips. Studio generators author an editable 5.2 arrangement and support section controls, arbitrary tracks, take alternatives and audition. A format-specific phrase adoption workflow needs a 6.0 editing context. |
 
-The 1.0 native binary reader is vendored with its decimal clock source. The new byte-based exact frame query reparses the source JSON for each call. The interactive timeline uses its parsed overview for frequent row selections. The SDK scope still marks independent OSTF Tools host adapters as previews. Studio carries the updated shared VST3 contract with its existing negotiation and operation-specific fallbacks.
+The 1.0 native binary reader is vendored with its decimal clock source. The byte-based exact frame query reparses the source JSON. The timeline requests it on the song worker after the selection settles, with at most one exact request in flight per timeline. Only the current row and sample rate can adopt the returned value. The parsed overview provides the immediate display and the fallback if the exact query cannot represent the range. The SDK scope still marks independent OSTF Tools host adapters as previews. Studio carries the updated shared VST3 contract with its existing negotiation and operation-specific fallbacks.
 
 ## Historical SDK 0.5.0 audit
 

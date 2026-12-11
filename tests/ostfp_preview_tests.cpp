@@ -1235,10 +1235,16 @@ static int checkSdkOverview(const juce::File& root) {
     if (ostfstudio::sdkEffectiveScale(*overview.score, 959) != "A   [0 2 3 5 7 8 10]"
         || ostfstudio::sdkEffectiveScale(*overview.score, 960) != "Bb   [0 2 4 5 7 9 11]") return 47;
     if (!overview.score || ostfstudio::sdkFramePosition(*overview.score, 1920, 48000) != "72000" ||
-        ostfstudio::sdkFramePosition(*overview.score, 1, 44100) != "735/32") return 13;
+        ostfstudio::sdkFramePosition(*overview.score, 1, 44100) != "735/32"
+        || ostfstudio::sdkExactFrameRange(overview, 1, 960, 44100) != "735/32 - 22050") return 13;
+    const std::string rawClock = R"({"format":"OSTF","version":"6.0.0","ppq":480,"timeline":{"tempoChanges":[{"at":0,"bpm":120.123456789}]}})";
+    ostfstudio::SdkScoreInspection exactClock;
+    exactClock.scoreBytes.assign(rawClock.begin(), rawClock.end());
+    if (ostfstudio::sdkExactFrameRange(exactClock, 0, 480, 48000) != "0 - 960000000000000/40041152263") return 13;
     timeline->setProperty("tempoChanges", juce::JSON::parse(R"([{"at":10,"bpm":120}])"));
     if (!summarize() || !overview.description.contains("1920") || overview.description.contains(" s\n")) return 12;
-    if (ostfstudio::sdkFramePosition(*overview.score, 1920, 48000) != "Unavailable") return 14;
+    if (ostfstudio::sdkFramePosition(*overview.score, 1920, 48000) != "Unavailable"
+        || ostfstudio::sdkExactFrameRange(overview, 0, 1920, 48000).isNotEmpty()) return 14;
 
     // A correct ZIP checksum cannot substitute for the Manifest digest of the score or a companion.
     juce::ZipFile baseline(fixtures.getChildFile("03-musical-expression.ostfp"));
@@ -1910,7 +1916,10 @@ int main(int argc, char** argv) {
             const juce::File destination(argv[4]);
             if (scoreCopy) {
                 using Format = ostfstudio::SdkScoreCopyFormat;
-                const auto format = std::string_view(argv[5]) == "5.2.0" ? Format::editable52 : Format::baseline54;
+                const std::string_view version(argv[5]);
+                if (version != "5.2.0" && version != "5.4.0" && version != "6.0.0") return 1;
+                const auto format = version == "5.2.0" ? Format::editable52
+                    : version == "6.0.0" ? Format::core60 : Format::baseline54;
                 const auto title = argc == 7 ? juce::String::fromUTF8(argv[6]) : ostfstudio::sdkScoreTitle(doc);
                 const auto saved = ostfstudio::saveSdkEditedCopy(destination, source, doc, title, {}, false, python, {}, {}, format);
                 if (saved.failed()) { std::cerr << saved.getErrorMessage(); return 1; }
