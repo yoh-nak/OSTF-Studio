@@ -1251,7 +1251,7 @@ bool supportsSdkMusicXmlCopy(const SdkScoreInspection& inspection, bool repeat) 
 }
 
 bool supportsSdkPhraseCopy(const SdkScoreInspection& inspection) {
-    return isSdkCandidateScore(inspection) && !inspection.package && inspection.scoreHasNoResources;
+    return isSdkCandidateScore(inspection) && (inspection.package != nullptr || inspection.scoreHasNoResources);
 }
 
 static juce::Result stageSdkCandidateScore(const SdkScoreInspection& inspection, const juce::File& python,
@@ -1290,7 +1290,8 @@ juce::Result prepareSdkPhraseCopy(const SdkScoreInspection& inspection, const ju
         return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "offline-phrase-copy");
-    request->setProperty("package", false);
+    const bool packaged = inspection.package != nullptr;
+    request->setProperty("package", packaged);
     request->setProperty("version", "6.0.0");
     juce::var report;
     juce::MemoryBlock candidate;
@@ -1305,7 +1306,7 @@ juce::Result prepareSdkPhraseCopy(const SdkScoreInspection& inspection, const ju
         summary.add(roles[i] + "   " + part["track"].toString() + " / " + part["clip"].toString()
                     + "   " + TRANS("Notes") + "  " + part["notes"].toString());
     }
-    result = {std::move(candidate), summary.joinIntoString("\n"), false};
+    result = {std::move(candidate), summary.joinIntoString("\n"), packaged, {}};
     return juce::Result::ok();
 }
 
@@ -1350,7 +1351,34 @@ juce::Result prepareSdkMusicXmlCopy(const SdkScoreInspection& inspection, const 
         summary.add(TRANS("First tempo") + "  " + report["bpm"].toString() + " BPM   /   " + action(report["action"]));
         summary.add(TRANS("Printed tempo mark") + "   " + action(report["notation"]));
     }
-    result = {std::move(candidate), summary.joinIntoString("\n"), packaged};
+    const auto recording = report["recordingReview"];
+    juce::String details;
+    if (const auto* rows = recording["recordings"].getArray(); rows && !rows->isEmpty()) {
+        summary.add(TRANS("Recorded audio regions verified") + "  " + juce::String(rows->size()));
+        const auto interval = [](const juce::var& value) { return value[0].toString() + " - " + value[1].toString(); };
+        juce::StringArray lines;
+        for (const auto& row : *rows) {
+            lines.add(row["regionId"].toString() + " / " + row["sampleRateHz"].toString() + " Hz");
+            lines.add(TRANS("Source ticks") + "  " + interval(row["sourceTicks"]) + "   /   "
+                      + TRANS("Source frames") + "  " + interval(row["sourceWindow"]));
+            lines.add("SHA-256  " + row["wavSha256"].toString());
+        }
+        if (const auto* visits = recording["visits"].getArray()) {
+            for (const auto& visit : *visits) {
+                lines.add({});
+                lines.add(TRANS("Visit") + "  " + visit["visitId"].toString());
+                if (const auto* slices = visit["slices"].getArray()) {
+                    for (const auto& row : *slices)
+                        lines.add(row["regionId"].toString() + "   /   " + TRANS("Performance ticks") + "  "
+                                  + interval(row["performanceTicks"]) + "   /   " + TRANS("Source frames") + "  "
+                                  + interval(row["idealSourceFrames"]) + "   /   " + juce::translate(row["exhaustion"].toString()));
+                    if (slices->isEmpty()) lines.add(TRANS("No recorded audio in this visit"));
+                }
+            }
+        }
+        details = lines.joinIntoString("\n");
+    }
+    result = {std::move(candidate), summary.joinIntoString("\n"), packaged, std::move(details)};
     return juce::Result::ok();
 }
 

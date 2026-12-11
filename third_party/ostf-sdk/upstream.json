@@ -231,6 +231,16 @@
       "upstream": "sdk/fixtures/phrase-generation.json",
       "path": "tests/fixtures/sdk/phrase-generation.json",
       "sha256": "fe3b42df9180415a05ef1b3162c829fa0d535f8099e216fccf37b68171347eaa"
+    },
+    {
+      "upstream": "examples/sdk/phrase-routing.ostfp",
+      "path": "tests/fixtures/sdk/phrase-routing.ostfp",
+      "sha256": "9b5ff67921ccc4766336f0f5c473b493b9e58f162224e48076497471833e562c"
+    },
+    {
+      "upstream": "sdk/fixtures/phrase-companion-review.ostfp",
+      "path": "tests/fixtures/sdk/phrase-companion-review.ostfp",
+      "sha256": "b7c5217d3ad62cd5590e14e1f3f5935518b92258627046f8710fb73c2fb7da0a"
     }
   ],
   "generated": [

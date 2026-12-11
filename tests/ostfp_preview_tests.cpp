@@ -1927,6 +1927,7 @@ int main(int argc, char** argv) {
                 if (status.wasOk()) status = ostfstudio::saveSdkStagedScoreCopy(destination, originals, copy);
                 if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
                 std::cout << copy.summary.toRawUTF8();
+                if (copy.details.isNotEmpty()) std::cout << "\n" << copy.details.toRawUTF8();
                 return 0;
             }
             if (scoreCopy) {

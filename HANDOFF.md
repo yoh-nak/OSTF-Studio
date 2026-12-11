@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.0.0 project phrase copies and recording review
+
+Continued on `codex/sdk-1-compatibility` from `17dfd42` at SDK pin `0d7d58bb822507a17709f91014c26ff0ed403e3e`. The overview now uses `materialize_ostfp_phrase_candidate` for Core 6.0 inside OSTFP 2.0, using the archive identity and the explicitly selected clip request. SDK companion-review refusals leave the destination intact. MusicXML repeats with supported bound native PCM recordings show the SDK review of recording identities, visit ticks and exact source frames before saving. The SDK still refuses unsupported recording modes or project bindings for new edits. Matching repeat plans retain byte-identical copies.
+
+The Windows x64 Release preview is `build-tools/sdk-1-ostfp-preview/OSTF Studio.exe`. The native-tool, project-generator and both browser smoke checks passed. All 19 targeted CTests passed. The SDK manifest verified 48 upstream files and three generated files. The targeted native tests verified the official routed phrase package identity, refusal of a companion requiring separate review, exact recorded-source review, preserved WAV bytes, and byte-identical reuse. macOS, installer packages and physical audio hardware were outside this run.
+
 ## OSTF SDK 1.0.0 offline phrases and pinned score resources
 
 Continued on `codex/sdk-1-compatibility` from `b85ae48` at SDK pin `0d7d58bb822507a17709f91014c26ff0ed403e3e`. The overview stages an offline phrase for three explicitly selected, SDK-eligible clips in a standalone resource-free Core 6.0 score. The staged result is reviewed before saving and the editable Sequence Generator retains its own takes and playback. Core 5.4 exchange copies can now reuse pinned local relative resources under the score directory. The worker checks the bytes through the SDK. A separate output beside the source preserves relative URI resolution. An output that names or aliases a resource is refused.

@@ -79,6 +79,7 @@ struct SdkStagedScoreCopy {
     juce::MemoryBlock bytes;
     juce::String summary;
     bool packaged = false;
+    juce::String details;
 };
 bool supportsSdkMusicXmlCopy(const SdkScoreInspection&, bool repeat);
 bool supportsSdkPhraseCopy(const SdkScoreInspection&);

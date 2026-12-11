@@ -566,12 +566,14 @@ def visit_entry_midi(events, source_tick, visit_tick):
             "unsupportedTracks": len(events.unsupported_track_ids), "buses": result}
 
 
-def offline_phrase_copy(folder, source, limits):
+def offline_phrase_copy(folder, source, packaged, limits):
     from ostf_sdk import (BassGenerationRequest, MelodyGenerationRequest, PhraseGenerationRequest,
-                          RhythmGenerationRequest, generate_phrase, materialize_phrase_candidate)
+                          RhythmGenerationRequest, generate_phrase, materialize_ostfp_phrase_candidate,
+                          materialize_phrase_candidate)
 
-    open_review_source(source, limits, False, True)
-    if json.loads(source)["resources"]:
+    opened = open_review_source(source, limits, packaged, True)
+    core = opened.score.original.copy_bytes() if packaged else source
+    if not packaged and json.loads(core)["resources"]:
         raise ValueError("SDK.UNSUPPORTED_FORMAT: the standalone score declares resources.")
     def unique_fields(pairs):
         fields = dict(pairs)
@@ -600,10 +602,13 @@ def offline_phrase_copy(folder, source, limits):
         part("bass", common | {"rootPitch": "root_pitch"}, BassGenerationRequest),
         part("rhythm", common | {"kitId": "kit_id", "kickSlotId": "kick_slot_id",
                                "snareSlotId": "snare_slot_id", "hatSlotId": "hat_slot_id"}, RhythmGenerationRequest))
-    candidate = generate_phrase(source, request, 4 << 20)
-    staged = materialize_phrase_candidate(source, request, candidate, 4 << 20)
-    (folder / "output").write_bytes(staged.output.copy_bytes())
-    (folder / "report.json").write_text(json.dumps({"output": staged.output.identify().as_dict(),
+    candidate = generate_phrase(core, request, 4 << 20)
+    if packaged:
+        output = materialize_ostfp_phrase_candidate(source, opened.original.identify(), limits, request, candidate)
+    else:
+        output = materialize_phrase_candidate(core, request, candidate, 4 << 20).output
+    (folder / "output").write_bytes(output.copy_bytes())
+    (folder / "report.json").write_text(json.dumps({"output": output.identify().as_dict(),
         "startTick": request.melody.start_tick,
         "parts": [{"track": part.track_id, "clip": part.clip_id, "notes": len(output.notes)} for part, output in
                   ((request.melody, candidate.melody), (request.bass, candidate.bass), (request.rhythm, candidate.rhythm))]}),
@@ -616,6 +621,7 @@ def musicxml_playback_copy(folder, source, packaged, limits, repeat):
     from ostf_sdk import (preview_musicxml_initial_tempo, preview_musicxml_ostfp_repeat,
                           preview_musicxml_repeat, stage_musicxml_initial_tempo,
                           stage_musicxml_ostfp_repeat, stage_musicxml_repeat)
+    from ostf_sdk.conversion import MusicXmlTempoError
 
     opened = open_review_source(source, limits, packaged, True)
     if not packaged and json.loads(source)["resources"]:
@@ -626,12 +632,25 @@ def musicxml_playback_copy(folder, source, packaged, limits, repeat):
         plan_id = "musicxml-repeat-" + sha256(xml).hexdigest()[:12] + "-" + sha256(mapping).hexdigest()[:12]
         preview = preview_musicxml_ostfp_repeat if packaged else preview_musicxml_repeat
         stage = stage_musicxml_ostfp_repeat if packaged else stage_musicxml_repeat
-        plan = preview(xml, source, mapping, plan_id=plan_id)
-        outcome = stage(xml, source, mapping, plan_id=plan_id, accepted=plan)
+        options = {"plan_id": plan_id}
+        try:
+            plan = preview(xml, source, mapping, **options)
+        except MusicXmlTempoError as error:
+            if not packaged or error.code != "companion-review":
+                raise
+            manifest = json.loads(opened.read_member("manifest.json").copy_bytes())
+            if not any(json.loads(opened.read_member(doc["path"]).copy_bytes()).get("audioRegions")
+                       for doc in manifest["documents"] if doc["role"] == "productionSession"):
+                raise
+            options["review_recordings"] = True
+            plan = preview(xml, source, mapping, **options)
+        outcome = stage(xml, source, mapping, accepted=plan, **options)
         visits = plan["plan"]["visits"]
         summary = {"action": plan["action"], "visits": len(visits), "ticks": plan["performanceDurationTicks"],
                    "firstVisits": [v["sourceRange"]["start"] for v in visits[:16]],
                    "members": plan.get("changedMembers", [])[:16]}
+        if "recordingReview" in plan:
+            summary["recordingReview"] = plan["recordingReview"]
     else:
         if packaged:
             raise ValueError("SDK.UNSUPPORTED_FORMAT: opening tempo requires a standalone score.")
@@ -1680,8 +1699,8 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
-    if request.get("operation") == "offline-phrase-copy" and candidate and not packaged:
-        offline_phrase_copy(folder, original.copy_bytes(), limits)
+    if request.get("operation") == "offline-phrase-copy" and candidate:
+        offline_phrase_copy(folder, original.copy_bytes(), packaged, limits)
         return
     if request.get("operation") == "musicxml-playback-copy":
         musicxml_playback_copy(folder, original.copy_bytes(), packaged, limits, request["repeat"])

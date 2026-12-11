@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 fixtures = Path(__file__).resolve().parent / "fixtures/sdk"
 host = Path(sys.argv[1]).resolve()
@@ -42,6 +43,21 @@ with TemporaryDirectory() as temp:
         track["clips"][0]["notes"] = []
     assert data == before
     invoke(source, request, source, "different file")
+    archive = fixtures / "phrase-routing.ostfp"
+    packaged = folder / "phrase.ostfp"
+    invoke(archive, request, packaged)
+    assert sha256(packaged.read_bytes()).hexdigest() == sample["materializedProject"]["sha256"]
+    with ZipFile(archive) as old, ZipFile(packaged) as new:
+        assert set(old.namelist()) == set(new.namelist())
+        manifest = json.loads(old.read("manifest.json"))
+        for doc in manifest["documents"]:
+            original = json.loads(old.read(doc["path"]))
+            rebound = json.loads(new.read(doc["path"]))
+            assert original["score"]["sha256"] != rebound["score"]["sha256"]
+            rebound["score"] = original["score"]
+            assert rebound == original
+    invoke(archive, request, archive, "different file")
+    invoke(fixtures / "phrase-companion-review.ostfp", request, packaged, "separate companion review")
     occupied = folder / "occupied.ostf"
     occupied.write_bytes(copy.read_bytes())
     invoke(occupied, request, copy, "SDK.")

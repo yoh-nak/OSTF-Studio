@@ -4287,21 +4287,41 @@ void MainComponent::reviewSdkSourceCopy(juce::Component::SafePointer<juce::Alert
                     owner->setMessage(initial + "\n" + status.getErrorMessage());
                     return;
                 }
-                juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::InfoIcon, title, candidate->summary,
-                    TRANS("Save copy..."), TRANS("Cancel"), owner.getComponent(), juce::ModalCallbackFunction::create(
-                        [safe, owner, source, phrase, repeat, input, mapping, candidate](int accepted) {
-                            if (!accepted || !safe || !owner) return;
-                            const auto suffix = phrase ? "-phrase" : repeat ? "-repeat" : "-tempo";
-                            const auto extension = candidate->packaged ? ".ostfp" : ".ostf";
-                            const auto suggested = source.getSiblingFile(source.getFileNameWithoutExtension() + suffix + extension).getNonexistentSibling();
-                            safe->chooseExtraction(suggested, TRANS("Save copy..."), phrase ? TRANS("Saved offline phrase copy")
-                                    : TRANS("Saved MusicXML playback copy"),
-                                [source, input, mapping, candidate](const juce::File& destination) {
-                                    juce::Array<juce::File> originals{source, input};
-                                    if (mapping != juce::File{}) originals.add(mapping);
-                                    return ostfstudio::saveSdkStagedScoreCopy(destination, originals, *candidate);
-                                }, owner);
-                        }));
+                const auto accept = [safe, owner, source, phrase, repeat, input, mapping, candidate](int accepted) {
+                    if (!accepted || !safe || !owner) return;
+                    const auto suffix = phrase ? "-phrase" : repeat ? "-repeat" : "-tempo";
+                    const auto extension = candidate->packaged ? ".ostfp" : ".ostf";
+                    const auto suggested = source.getSiblingFile(source.getFileNameWithoutExtension() + suffix + extension).getNonexistentSibling();
+                    safe->chooseExtraction(suggested, TRANS("Save copy..."), phrase ? TRANS("Saved offline phrase copy")
+                            : TRANS("Saved MusicXML playback copy"),
+                        [source, input, mapping, candidate](const juce::File& destination) {
+                            juce::Array<juce::File> originals{source, input};
+                            if (mapping != juce::File{}) originals.add(mapping);
+                            return ostfstudio::saveSdkStagedScoreCopy(destination, originals, *candidate);
+                        }, owner);
+                };
+                if (candidate->details.isEmpty()) {
+                    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::InfoIcon, title, candidate->summary,
+                        TRANS("Save copy..."), TRANS("Cancel"), owner.getComponent(), juce::ModalCallbackFunction::create(accept));
+                    return;
+                }
+                struct RecordingReviewWindow final : juce::AlertWindow {
+                    RecordingReviewWindow(const juce::String& caption, const juce::String& summary,
+                                          const juce::String& text, juce::Component& parent)
+                        : AlertWindow(caption, summary, juce::MessageBoxIconType::InfoIcon, &parent) {
+                        details.setMultiLine(true);
+                        details.setReadOnly(true);
+                        details.setSize(620, 320);
+                        details.setText(text, false);
+                        details.setCaretPosition(0);
+                        addCustomComponent(&details);
+                    }
+                    juce::TextEditor details;
+                };
+                auto* review = new RecordingReviewWindow(title, candidate->summary, candidate->details, *owner.getComponent());
+                review->addButton(TRANS("Save copy..."), 1);
+                review->addButton(TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+                review->enterModalState(true, juce::ModalCallbackFunction::create(accept), true);
             });
         });
     };
