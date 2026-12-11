@@ -1250,30 +1250,22 @@ bool supportsSdkMusicXmlCopy(const SdkScoreInspection& inspection, bool repeat) 
     return isSdkCandidateScore(inspection) && (inspection.package ? repeat : inspection.scoreHasNoResources);
 }
 
-juce::Result prepareSdkMusicXmlCopy(const SdkScoreInspection& inspection, const juce::File& python,
-                                  const juce::File& musicXml, const juce::File& mapping, SdkMusicXmlCopy& result) {
-    result = {};
-    const bool repeat = mapping != juce::File{};
-    if (!supportsSdkMusicXmlCopy(inspection, repeat)
-        || !musicXml.hasFileExtension("musicxml;xml") || (repeat && !mapping.hasFileExtension("json")))
-        return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
-    juce::Array<juce::File> inputs{musicXml};
-    if (repeat) inputs.add(mapping);
-    auto request = std::make_unique<juce::DynamicObject>();
-    const bool packaged = inspection.package != nullptr;
-    request->setProperty("operation", "musicxml-playback-copy");
-    request->setProperty("package", packaged);
-    request->setProperty("version", "6.0.0");
-    request->setProperty("repeat", repeat);
+bool supportsSdkPhraseCopy(const SdkScoreInspection& inspection) {
+    return isSdkCandidateScore(inspection) && !inspection.package && inspection.scoreHasNoResources;
+}
+
+static juce::Result stageSdkCandidateScore(const SdkScoreInspection& inspection, const juce::File& python,
+        std::unique_ptr<juce::DynamicObject> request, const juce::Array<juce::File>& inputs,
+        juce::var& report, juce::MemoryBlock& candidate) {
     AnalysisWorkspace workspace;
+    const bool packaged = inspection.package != nullptr;
     const auto bytes = packaged ? inspection.package->original.copyBytes() : std::vector<std::uint8_t>{};
     const auto status = runSdkWorker(packaged ? bytes : inspection.scoreBytes, python, juce::var(request.release()), workspace, inputs);
     if (status.failed()) return status;
-    const auto report = juce::JSON::parse(workspace.dir.getChildFile("report.json"));
+    report = juce::JSON::parse(workspace.dir.getChildFile("report.json"));
     const auto identity = report["output"];
     const auto output = workspace.dir.getChildFile("output");
     const auto size = output.getSize();
-    juce::MemoryBlock candidate;
     if (size <= 0 || size > static_cast<juce::int64>(packaged ? limits.archiveBytes : 4 * mib)
         || size != juce::int64(identity["byteLength"]))
         return juce::Result::fail("SDK.IDENTITY_MISMATCH");
@@ -1288,6 +1280,54 @@ juce::Result prepareSdkMusicXmlCopy(const SdkScoreInspection& inspection, const 
     } catch (const std::exception& error) {
         return juce::Result::fail(juce::String::fromUTF8(error.what()));
     }
+    return juce::Result::ok();
+}
+
+juce::Result prepareSdkPhraseCopy(const SdkScoreInspection& inspection, const juce::File& python, const juce::File& input,
+                                SdkStagedScoreCopy& result) {
+    result = {};
+    if (!supportsSdkPhraseCopy(inspection) || !input.hasFileExtension("json"))
+        return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "offline-phrase-copy");
+    request->setProperty("package", false);
+    request->setProperty("version", "6.0.0");
+    juce::var report;
+    juce::MemoryBlock candidate;
+    const auto status = stageSdkCandidateScore(inspection, python, std::move(request), {input}, report, candidate);
+    if (status.failed()) return status;
+    const auto* parts = report["parts"].getArray();
+    if (!parts || parts->size() != 3) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    juce::StringArray summary{TRANS("Source ticks") + "  " + report["startTick"].toString()};
+    const juce::StringArray roles{TRANS("Lead"), TRANS("Bass"), TRANS("Drums")};
+    for (int i = 0; i < parts->size(); ++i) {
+        const auto& part = parts->getReference(i);
+        summary.add(roles[i] + "   " + part["track"].toString() + " / " + part["clip"].toString()
+                    + "   " + TRANS("Notes") + "  " + part["notes"].toString());
+    }
+    result = {std::move(candidate), summary.joinIntoString("\n"), false};
+    return juce::Result::ok();
+}
+
+juce::Result prepareSdkMusicXmlCopy(const SdkScoreInspection& inspection, const juce::File& python,
+                                  const juce::File& musicXml, const juce::File& mapping, SdkStagedScoreCopy& result) {
+    result = {};
+    const bool repeat = mapping != juce::File{};
+    if (!supportsSdkMusicXmlCopy(inspection, repeat)
+        || !musicXml.hasFileExtension("musicxml;xml") || (repeat && !mapping.hasFileExtension("json")))
+        return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    juce::Array<juce::File> inputs{musicXml};
+    if (repeat) inputs.add(mapping);
+    auto request = std::make_unique<juce::DynamicObject>();
+    const bool packaged = inspection.package != nullptr;
+    request->setProperty("operation", "musicxml-playback-copy");
+    request->setProperty("package", packaged);
+    request->setProperty("version", "6.0.0");
+    request->setProperty("repeat", repeat);
+    juce::var report;
+    juce::MemoryBlock candidate;
+    const auto status = stageSdkCandidateScore(inspection, python, std::move(request), inputs, report, candidate);
+    if (status.failed()) return status;
     juce::StringArray summary;
     const auto action = [](const juce::var& value) {
         return value.toString() == "reuse" ? TRANS("Already matches")
@@ -1314,8 +1354,8 @@ juce::Result prepareSdkMusicXmlCopy(const SdkScoreInspection& inspection, const 
     return juce::Result::ok();
 }
 
-juce::Result saveSdkMusicXmlCopy(const juce::File& destination, const juce::Array<juce::File>& originals,
-                               const SdkMusicXmlCopy& copy) {
+juce::Result saveSdkStagedScoreCopy(const juce::File& destination, const juce::Array<juce::File>& originals,
+                               const SdkStagedScoreCopy& copy) {
     for (const auto& source : originals)
         if (auto status = checkSdkCopyDestination(destination, source); status.failed()) return status;
     if (!destination.hasFileExtension(copy.packaged ? "ostfp" : "ostf") || copy.bytes.isEmpty())
@@ -1325,7 +1365,7 @@ juce::Result saveSdkMusicXmlCopy(const juce::File& destination, const juce::Arra
 
 bool supportsSdkCore60Copy(const SdkScoreInspection& inspected) {
     return inspected.score && inspected.score->version == "5.4.0" && !inspected.package
-        && inspected.originalLite.isEmpty() && inspected.scoreHasNoResources;
+        && inspected.originalLite.isEmpty();
 }
 
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
@@ -1365,7 +1405,12 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
     if (convert) {
         request->setProperty("copyVersion", format == SdkScoreCopyFormat::editable52 ? "5.2.0"
             : format == SdkScoreCopyFormat::core60 ? "6.0.0" : "5.4.0");
-        request->setProperty("relocating", inspected.package != nullptr || original.getParentDirectory() != destination.getParentDirectory());
+        const bool relocating = inspected.package != nullptr || original.getParentDirectory() != destination.getParentDirectory();
+        request->setProperty("relocating", relocating);
+        if (format == SdkScoreCopyFormat::core60 && !relocating) {
+            request->setProperty("resourceDirectory", original.getParentDirectory().getFullPathName());
+            request->setProperty("destinationName", destination.getFileName());
+        }
     }
     juce::Array<juce::var> changes;
     for (const auto& edit : velocities) {

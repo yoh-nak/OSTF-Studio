@@ -86,7 +86,24 @@ with TemporaryDirectory() as directory:
     other = folder / "other"
     other.mkdir()
     copy(source, other / "arrangement.ostf", refusal="relative resource URI")
-    copy(source, migrated, "6.0.0", refusal="SDK.UNSUPPORTED_FORMAT")
+    copy(source, migrated, "6.0.0", refusal="SDK.UNRESOLVED_RESOURCE")
+    notes = folder / "notes"
+    notes.mkdir()
+    resource = notes / "guide.txt"
+    resource.write_bytes(b"Verified local guide")
+    relative["resources"][0]["sha256"] = hashlib.sha256(resource.read_bytes()).hexdigest()
+    source.write_text(json.dumps(relative), encoding="utf-8")
+    assert json.loads(copy(source, migrated, "6.0.0"))["resources"] == relative["resources"]
+    copy(source, other / "exchange.ostf", "6.0.0", refusal="SDK.UNRESOLVED_RESOURCE")
+    alias = folder / "asset-alias.ostf"
+    os.link(resource, alias)
+    copy(source, alias, "6.0.0", refusal="different file")
+    assert resource.read_bytes() == b"Verified local guide"
+    resource.write_bytes(b"Changed local guide")
+    copy(source, migrated, "6.0.0", refusal="SDK.STALE_ARTIFACT")
+    relative["resources"][0]["uri"] = "../guide.txt"
+    source.write_text(json.dumps(relative), encoding="utf-8")
+    copy(source, migrated, "6.0.0", refusal="SDK.UNRESOLVED_RESOURCE")
     copy(candidate, migrated, "6.0.0", refusal="SDK.UNSUPPORTED_FORMAT")
     archive = fixtures / "audio-comps.ostfp"
     with ZipFile(archive) as package:

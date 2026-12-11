@@ -75,15 +75,17 @@ struct SdkCopyEdits {
 enum class SdkScoreCopyFormat { original = 1, editable52, baseline54, core60 };
 bool supportsSdkCore60Copy(const SdkScoreInspection&);
 
-struct SdkMusicXmlCopy {
+struct SdkStagedScoreCopy {
     juce::MemoryBlock bytes;
     juce::String summary;
     bool packaged = false;
 };
 bool supportsSdkMusicXmlCopy(const SdkScoreInspection&, bool repeat);
+bool supportsSdkPhraseCopy(const SdkScoreInspection&);
+juce::Result prepareSdkPhraseCopy(const SdkScoreInspection&, const juce::File& python, const juce::File& request, SdkStagedScoreCopy&);
 juce::Result prepareSdkMusicXmlCopy(const SdkScoreInspection&, const juce::File& python, const juce::File& musicXml,
-                                  const juce::File& mapping, SdkMusicXmlCopy&);
-juce::Result saveSdkMusicXmlCopy(const juce::File& destination, const juce::Array<juce::File>& originals, const SdkMusicXmlCopy&);
+                                  const juce::File& mapping, SdkStagedScoreCopy&);
+juce::Result saveSdkStagedScoreCopy(const juce::File& destination, const juce::Array<juce::File>& originals, const SdkStagedScoreCopy&);
 bool canCreateSdkProject(const SdkScoreInspection&);
 juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& original,
     const SdkScoreInspection&, const juce::String& title, const std::vector<SdkVelocityEdit>&,

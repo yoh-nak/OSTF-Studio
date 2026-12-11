@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.0.0 offline phrases and pinned score resources
+
+Continued on `codex/sdk-1-compatibility` from `b85ae48` at SDK pin `0d7d58bb822507a17709f91014c26ff0ed403e3e`. The overview stages an offline phrase for three explicitly selected, SDK-eligible clips in a standalone resource-free Core 6.0 score. The staged result is reviewed before saving and the editable Sequence Generator retains its own takes and playback. Core 5.4 exchange copies can now reuse pinned local relative resources under the score directory. The worker checks the bytes through the SDK. A separate output beside the source preserves relative URI resolution. An output that names or aliases a resource is refused.
+
+The Windows x64 Release preview is `build-tools/sdk-1-phrase-preview/OSTF Studio.exe`. Its native tool, project generator and two browser smoke checks passed. All 20 targeted CTests passed, including the official phrase output identity, selected clip isolation, duplicate request rejection, pinned resource hash mismatch, path escape and destination alias refusal, and existing MusicXML and writer workflows. The SDK manifest verified 46 upstream files and three generated files. macOS, installer packages and physical audio hardware were outside this run.
+
 ## OSTF SDK 1.0.0 MusicXML playback copies
 
 Continued on `codex/sdk-1-compatibility` from `0317cf0`. The score overview can stage a MusicXML opening tempo in a standalone Core 6.0 score and finite repeat plans in Core 6.0 or OSTFP 2.0. Repeat import takes the official JSON measure map. The worker uses strict SDK staging, then Studio checks the returned bytes and reopens the candidate before showing the copy confirmation. The existing MusicXML import still creates editable Studio arrangements. Standalone scores declaring resources and package recordings requiring a separate review remain outside the copy workflow.

@@ -10,6 +10,7 @@ tests/fixtures/sdk/11-generation-submit.json text eol=lf
 tests/fixtures/sdk/13-generation-exchange.json text eol=lf
 tests/fixtures/sdk/musical-snapshot-projection.json text eol=lf
 tests/fixtures/sdk/musicxml/** text eol=lf
+tests/fixtures/sdk/phrase-generation.json text eol=lf
 third_party/ostf-schemas/*.json text eol=lf
 *.ostfp binary
 third_party/ostf-sdk/** text eol=lf

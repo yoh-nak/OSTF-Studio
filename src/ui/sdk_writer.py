@@ -566,6 +566,50 @@ def visit_entry_midi(events, source_tick, visit_tick):
             "unsupportedTracks": len(events.unsupported_track_ids), "buses": result}
 
 
+def offline_phrase_copy(folder, source, limits):
+    from ostf_sdk import (BassGenerationRequest, MelodyGenerationRequest, PhraseGenerationRequest,
+                          RhythmGenerationRequest, generate_phrase, materialize_phrase_candidate)
+
+    open_review_source(source, limits, False, True)
+    if json.loads(source)["resources"]:
+        raise ValueError("SDK.UNSUPPORTED_FORMAT: the standalone score declares resources.")
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("Offline phrase requests cannot contain duplicate fields.")
+        return fields
+
+    incoming = json.loads((folder / "message-0").read_bytes(), object_pairs_hook=unique_fields)
+    if not isinstance(incoming, dict) or set(incoming) != {"id", "melody", "bass", "rhythm"}:
+        raise ValueError("Specify the Phrase ID and the melody, bass and rhythm requests.")
+    common = {"id": "id", "trackId": "track_id", "clipId": "clip_id", "startTick": "start_tick"}
+
+    def part(role, fields, constructor):
+        row = incoming[role]
+        if not isinstance(row, dict) or not fields.keys() <= row.keys() or row.keys() - fields.keys() - {"velocity", "protectedRanges"}:
+            raise ValueError(f"Invalid {role} request fields.")
+        kwargs = {field: row[name] for name, field in fields.items()}
+        if "velocity" in row:
+            kwargs["velocity"] = row["velocity"]
+        if "protectedRanges" in row:
+            kwargs["protected_ranges"] = row["protectedRanges"]
+        return constructor(**kwargs)
+
+    request = PhraseGenerationRequest(incoming["id"],
+        part("melody", common | {"rootPitch": "root_pitch"}, MelodyGenerationRequest),
+        part("bass", common | {"rootPitch": "root_pitch"}, BassGenerationRequest),
+        part("rhythm", common | {"kitId": "kit_id", "kickSlotId": "kick_slot_id",
+                               "snareSlotId": "snare_slot_id", "hatSlotId": "hat_slot_id"}, RhythmGenerationRequest))
+    candidate = generate_phrase(source, request, 4 << 20)
+    staged = materialize_phrase_candidate(source, request, candidate, 4 << 20)
+    (folder / "output").write_bytes(staged.output.copy_bytes())
+    (folder / "report.json").write_text(json.dumps({"output": staged.output.identify().as_dict(),
+        "startTick": request.melody.start_tick,
+        "parts": [{"track": part.track_id, "clip": part.clip_id, "notes": len(output.notes)} for part, output in
+                  ((request.melody, candidate.melody), (request.bass, candidate.bass), (request.rhythm, candidate.rhythm))]}),
+        encoding="utf-8")
+
+
 def musicxml_playback_copy(folder, source, packaged, limits, repeat):
     from hashlib import sha256
     from uuid import uuid4
@@ -606,14 +650,55 @@ def musicxml_playback_copy(folder, source, packaged, limits, repeat):
     (folder / "report.json").write_text(json.dumps({**summary, "output": outcome.report["output"]}), encoding="utf-8")
 
 
-def compatible_score_copy(data, candidate, target, relocating):
+def capture_migration_resources(data, directory, destination_name):
+    from pathlib import Path, PureWindowsPath
+    from ostf_sdk import SdkError
+
+    resources = json.loads(data)["resources"]
+    if not resources:
+        return {}
+    if not directory:
+        raise SdkError("SDK.UNRESOLVED_RESOURCE", "Resource-bearing copies must stay beside the original score.")
+    if len(resources) > 256:
+        raise SdkError("SDK.RESOURCE_LIMIT", "Too many local score resources for this copy.")
+    root = Path(directory).resolve(strict=True)
+    destination = root / destination_name if destination_name else None
+    supplied = {}
+    remaining = 64 << 20
+    for row in resources:
+        uri = row.get("uri", "")
+        parts = uri.split("/") if isinstance(uri, str) else []
+        if (not row.get("sha256") or not parts or any(c in uri for c in ':\\%?#')
+                or any(p in ("", ".", "..") or p.endswith((".", " ")) or PureWindowsPath(p).is_reserved() for p in parts)):
+            raise SdkError("SDK.UNRESOLVED_RESOURCE", "Use pinned local relative resource URIs for this copy.")
+        try:
+            resolved = root.joinpath(*parts).resolve(strict=True)
+            if not resolved.is_relative_to(root) or not resolved.is_file():
+                raise OSError("Resource is outside the score directory or is not a file.")
+            if destination and destination.exists() and destination.samefile(resolved):
+                raise SdkError("SDK.INVALID_ARGUMENT", "Choose a different file from the score resources.")
+            with resolved.open("rb") as stream:
+                bound = stream.read(min(remaining, 16 << 20) + 1)
+        except SdkError:
+            raise
+        except (OSError, ValueError, RuntimeError) as error:
+            raise SdkError("SDK.UNRESOLVED_RESOURCE", f"Cannot read Core resource {row['id']}.") from error
+        if len(bound) > min(remaining, 16 << 20):
+            raise SdkError("SDK.RESOURCE_LIMIT", "The local score resources exceed the copy limit.")
+        supplied[row["id"]] = bound
+        remaining -= len(bound)
+    return supplied
+
+
+def compatible_score_copy(data, candidate, target, relocating, resource_directory=None, destination_name=None):
     from urllib.parse import urlsplit
     from ostf_sdk import inspect_core, migrate_core_with_supplied_resources, project_candidate_core_to_baseline
 
     if target == "6.0.0":
         if candidate:
             raise ValueError("Expected a standalone Core 5.4 score for migration.")
-        result = migrate_core_with_supplied_resources(data, {}, 4 << 20, 0, 0)
+        supplied = capture_migration_resources(data, None if relocating else resource_directory, destination_name)
+        result = migrate_core_with_supplied_resources(data, supplied, 4 << 20, 16 << 20, 64 << 20)
         return result["migration"].output.copy_bytes()
 
     if candidate:
@@ -1595,6 +1680,9 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
+    if request.get("operation") == "offline-phrase-copy" and candidate and not packaged:
+        offline_phrase_copy(folder, original.copy_bytes(), limits)
+        return
     if request.get("operation") == "musicxml-playback-copy":
         musicxml_playback_copy(folder, original.copy_bytes(), packaged, limits, request["repeat"])
         return
@@ -1827,7 +1915,8 @@ def main():
     if target := request.get("copyVersion"):
         if packaged:
             raise ValueError("Choose a standalone score destination for a compatible copy.")
-        data = compatible_score_copy(data, candidate, target, request["relocating"])
+        data = compatible_score_copy(data, candidate, target, request["relocating"],
+                                     request.get("resourceDirectory"), request.get("destinationName"))
     if "newProjectTitle" in request:
         from uuid import uuid4
         from ostf_sdk import package_score

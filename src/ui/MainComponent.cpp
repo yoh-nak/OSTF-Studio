@@ -3926,7 +3926,8 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     copyFormats.push_back(ScoreCopyFormat::baseline54);
                 }
                 if (ostfstudio::supportsSdkCore60Copy(*inspected)) {
-                    formats.add(TRANS("Exchange score (Core 6.0)"));
+                    formats.add(inspected->scoreHasNoResources ? TRANS("Exchange score (Core 6.0)")
+                        : TRANS("Core 6.0 copy beside the score with verified resources"));
                     copyFormats.push_back(ScoreCopyFormat::core60);
                 }
                 dialog->addComboBox("scoreCopyFormat", formats, TRANS("Score copy format"));
@@ -3934,6 +3935,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 dialog->addButton(TRANS("Save score copy..."), 3);
                 if (ostfstudio::supportsSdkMusicXmlCopy(*inspected, false)) dialog->addButton(TRANS("MusicXML opening tempo..."), 14);
                 if (ostfstudio::supportsSdkMusicXmlCopy(*inspected, true)) dialog->addButton(TRANS("MusicXML repeat plan..."), 15);
+                if (ostfstudio::supportsSdkPhraseCopy(*inspected)) dialog->addButton(TRANS("Offline phrase..."), 16);
                 std::vector<juce::StringArray> liteOmissions(1);
                 if (!inspected->originalLite.isEmpty()) dialog->addButton(TRANS("Find Lite notes"), 11);
                 else if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Find Core notes"), 11);
@@ -4140,9 +4142,10 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                 });
                             });
                         });
-                    } else if (choice == 14 || choice == 15) {
-                        withPython(true, [safe, owner, inspected, sourceFile, repeat = choice == 15](juce::File runtime) {
-                            if (safe && owner) safe->reviewMusicXmlPlayback(owner, inspected, sourceFile, runtime, repeat);
+                    } else if (choice >= 14 && choice <= 16) {
+                        const auto mode = choice == 14 ? SdkSourceCopy::tempo : choice == 15 ? SdkSourceCopy::repeat : SdkSourceCopy::phrase;
+                        withPython(true, [safe, owner, inspected, sourceFile, mode](juce::File runtime) {
+                            if (safe && owner) safe->reviewSdkSourceCopy(owner, inspected, sourceFile, runtime, mode);
                         });
                     } else if (choice == 13) {
                         withPython(true, [safe, owner, inspected](juce::File runtime) {
@@ -4264,18 +4267,21 @@ void MainComponent::sendVisitSetup(const juce::MidiBuffer& messages, juce::Alert
         });
 }
 
-void MainComponent::reviewMusicXmlPlayback(juce::Component::SafePointer<juce::AlertWindow> owner,
+void MainComponent::reviewSdkSourceCopy(juce::Component::SafePointer<juce::AlertWindow> owner,
         std::shared_ptr<const ostfstudio::SdkScoreInspection> inspected, const juce::File& source,
-        const juce::File& python, bool repeat) {
-    const auto title = repeat ? TRANS("MusicXML repeat plan...") : TRANS("MusicXML opening tempo...");
+        const juce::File& python, SdkSourceCopy mode) {
+    const bool phrase = mode == SdkSourceCopy::phrase, repeat = mode == SdkSourceCopy::repeat;
+    const auto title = phrase ? TRANS("Choose an offline phrase request JSON")
+        : repeat ? TRANS("MusicXML repeat plan...") : TRANS("MusicXML opening tempo...");
     const auto initial = owner->getProperties()["scoreOverview"].toString();
-    const auto prepare = [safe = juce::Component::SafePointer<MainComponent>(this), owner, inspected, source, python, repeat, title, initial]
-        (const juce::File& xml, const juce::File& mapping) {
+    const auto prepare = [safe = juce::Component::SafePointer<MainComponent>(this), owner, inspected, source, python, phrase, repeat, title, initial]
+        (const juce::File& input, const juce::File& mapping) {
         if (!safe || !owner) return;
-        safe->songReader_.addJob([safe, owner, inspected, source, python, repeat, title, initial, xml, mapping] {
-            auto candidate = std::make_shared<ostfstudio::SdkMusicXmlCopy>();
-            const auto status = ostfstudio::prepareSdkMusicXmlCopy(*inspected, python, xml, mapping, *candidate);
-            juce::MessageManager::callAsync([safe, owner, source, repeat, title, initial, xml, mapping, candidate, status] {
+        safe->songReader_.addJob([safe, owner, inspected, source, python, phrase, repeat, title, initial, input, mapping] {
+            auto candidate = std::make_shared<ostfstudio::SdkStagedScoreCopy>();
+            const auto status = phrase ? ostfstudio::prepareSdkPhraseCopy(*inspected, python, input, *candidate)
+                : ostfstudio::prepareSdkMusicXmlCopy(*inspected, python, input, mapping, *candidate);
+            juce::MessageManager::callAsync([safe, owner, source, phrase, repeat, title, initial, input, mapping, candidate, status] {
                 if (!safe || !owner) return;
                 if (status.failed()) {
                     owner->setMessage(initial + "\n" + status.getErrorMessage());
@@ -4283,23 +4289,24 @@ void MainComponent::reviewMusicXmlPlayback(juce::Component::SafePointer<juce::Al
                 }
                 juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::InfoIcon, title, candidate->summary,
                     TRANS("Save copy..."), TRANS("Cancel"), owner.getComponent(), juce::ModalCallbackFunction::create(
-                        [safe, owner, source, repeat, xml, mapping, candidate](int accepted) {
+                        [safe, owner, source, phrase, repeat, input, mapping, candidate](int accepted) {
                             if (!accepted || !safe || !owner) return;
-                            const auto suffix = repeat ? "-repeat" : "-tempo";
+                            const auto suffix = phrase ? "-phrase" : repeat ? "-repeat" : "-tempo";
                             const auto extension = candidate->packaged ? ".ostfp" : ".ostf";
                             const auto suggested = source.getSiblingFile(source.getFileNameWithoutExtension() + suffix + extension).getNonexistentSibling();
-                            safe->chooseExtraction(suggested, TRANS("Save copy..."), TRANS("Saved MusicXML playback copy"),
-                                [source, xml, mapping, candidate](const juce::File& destination) {
-                                    juce::Array<juce::File> originals{source, xml};
+                            safe->chooseExtraction(suggested, TRANS("Save copy..."), phrase ? TRANS("Saved offline phrase copy")
+                                    : TRANS("Saved MusicXML playback copy"),
+                                [source, input, mapping, candidate](const juce::File& destination) {
+                                    juce::Array<juce::File> originals{source, input};
                                     if (mapping != juce::File{}) originals.add(mapping);
-                                    return ostfstudio::saveSdkMusicXmlCopy(destination, originals, *candidate);
+                                    return ostfstudio::saveSdkStagedScoreCopy(destination, originals, *candidate);
                                 }, owner);
                         }));
             });
         });
     };
     const auto openFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
-    chooser_ = std::make_unique<juce::FileChooser>(title, source.getParentDirectory(), "*.musicxml;*.xml");
+    chooser_ = std::make_unique<juce::FileChooser>(title, source.getParentDirectory(), phrase ? "*.json" : "*.musicxml;*.xml");
     chooser_->launchAsync(openFlags, [safe = juce::Component::SafePointer<MainComponent>(this), owner, repeat, prepare, openFlags]
         (const juce::FileChooser& choice) {
         const auto xml = choice.getResult();

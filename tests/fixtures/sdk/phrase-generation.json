@@ -1,0 +1,18 @@
+{
+  "score": "examples/sdk/phrase-clips.ostf",
+  "project": "examples/sdk/phrase-routing.ostfp",
+  "waltzProject": "examples/sdk/phrase-routing-waltz.ostfp",
+  "waltzMaterializedProject": {"byteLength": 6219, "sha256": "30fd0e3e2b745e7db36f71d4fa803f37d7af7bd1d140203f9ee24069f1a3b34a"},
+  "companionReviewProject": "sdk/fixtures/phrase-companion-review.ostfp",
+  "materializedProject": {"byteLength": 5975, "sha256": "6582936b50d2f08565b13bacab03d012a23b90637368a86a1c488edc8916a1be"},
+  "request": {
+    "id": "one-bar-band",
+    "melody": {"id": "phrase-lead", "trackId": "lead", "clipId": "lead-clip", "startTick": 1920, "rootPitch": 60},
+    "bass": {"id": "phrase-bass", "trackId": "bass", "clipId": "bass-clip", "startTick": 1920, "rootPitch": 36},
+    "rhythm": {"id": "phrase-beat", "trackId": "drums", "clipId": "drum-clip", "startTick": 1920, "kitId": "band-kit", "kickSlotId": "bd", "snareSlotId": "sd", "hatSlotId": "hh"}
+  },
+  "clipStarts": [240, 480, 480],
+  "counts": [4, 3, 12],
+  "materializedCore": {"byteLength": 2891, "sha256": "1930f1fe123c8a313c1d3736e0cede17888b5530036dc9894ef3edbe8226127a"},
+  "compound": {"startTick": 1440, "beatTicks": 720, "counts": [2, 2, 8]}
+}

@@ -220,9 +220,10 @@ private:
     enum class SaveFormat { dawproject, score, package, midi0, midi1, musicXml, chordPro, svpLead, svpChorus, svpAll, vsqxLead, vsqxChorus, vsqxAll, ustxLead, ustxChorus, ustxAll };
     void saveDocument(SaveFormat);
     void sendVisitSetup(const juce::MidiBuffer&, juce::AlertWindow&);
-    void reviewMusicXmlPlayback(juce::Component::SafePointer<juce::AlertWindow>,
-                               std::shared_ptr<const ostfstudio::SdkScoreInspection>, const juce::File& source,
-                               const juce::File& python, bool repeat);
+    enum class SdkSourceCopy { tempo, repeat, phrase };
+    void reviewSdkSourceCopy(juce::Component::SafePointer<juce::AlertWindow>,
+                            std::shared_ptr<const ostfstudio::SdkScoreInspection>, const juce::File& source,
+                            const juce::File& python, SdkSourceCopy);
     void chooseExtraction(const juce::File&, const juce::String& title, const juce::String& successMessage,
                           std::function<juce::Result(const juce::File&)> save, juce::Component::SafePointer<juce::AlertWindow>);
     juce::PopupMenu timelineMenu() const;

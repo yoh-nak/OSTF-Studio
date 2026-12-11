@@ -221,6 +221,16 @@
       "upstream": "examples/sdk/musicxml-playback/repeat-measure-map.json",
       "path": "tests/fixtures/sdk/musicxml/repeat-measure-map.json",
       "sha256": "a558468f2e9a003577e217207c1707db5d4fdfffb64400e9d34781a445a53570"
+    },
+    {
+      "upstream": "examples/sdk/phrase-clips.ostf",
+      "path": "tests/fixtures/sdk/phrase-clips.ostf",
+      "sha256": "6f24b681687f86f5dd02ad3e90fc62117177f7d3ea927b96379fe2a47d37cf33"
+    },
+    {
+      "upstream": "sdk/fixtures/phrase-generation.json",
+      "path": "tests/fixtures/sdk/phrase-generation.json",
+      "sha256": "fe3b42df9180415a05ef1b3162c829fa0d535f8099e216fccf37b68171347eaa"
     }
   ],
   "generated": [
