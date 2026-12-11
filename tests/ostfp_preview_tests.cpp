@@ -1562,7 +1562,8 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
         juce::String report;
         const auto status = inspectSdkAudioModel(doc, python, report);
         if (status.failed() || !report.contains(file.getFileName().contains("candidate") ? "candidate-audio-model" : "ostfp-5.4-audio-model")
-            || !report.contains("Diagnostics  0") || !report.contains("source   #1   fx   effect")
+            || !report.contains("Diagnostics  0") || !report.contains("Package validation diagnostics   0")
+            || !report.contains("source   #1   fx   effect")
             || juce::SHA256(file) != before) {
             std::cerr << status.getErrorMessage() << " / " << report << "\n";
             return 44;

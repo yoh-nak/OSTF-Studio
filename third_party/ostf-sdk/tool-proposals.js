@@ -97,7 +97,7 @@ function inspectNumber(token) {
     }
 }
 function parseDraftNoteSplits(source, selectedNotes) {
-    if (source.byteLength > 65536)
+    if (source.byteLength > draftToolProposalByteLimit)
         throw new SdkError("SDK.RESOURCE_LIMIT", "Note split proposal exceeds 65536 bytes.");
     const selected = new Map();
     for (const note of selectedNotes) {
@@ -159,6 +159,7 @@ function stageDraftNoteSplits(source, selectedNotes, expectedRevision, currentRe
         throw new SdkError("SDK.STALE_ARTIFACT", "Note split selection revision changed.");
     return planNoteSplits(source, selectedNotes, reservedIds, newNoteIds);
 }
+const draftToolProposalByteLimit = 65536;
 function parseDraftToolDescription(source) {
     if (source.byteLength > 65536)
         throw new SdkError("SDK.RESOURCE_LIMIT", "OSTF Tools descriptor exceeds 65536 bytes.");
@@ -227,7 +228,7 @@ function parseDraftScaleAdditions(source, startTick, endTick) {
     if (!Number.isSafeInteger(startTick) || !Number.isSafeInteger(endTick) || startTick < 0 || endTick <= startTick) {
         throw new SdkError("SDK.INVALID_ARGUMENT", "Expected a nonempty score tick range.");
     }
-    if (source.byteLength > 65536)
+    if (source.byteLength > draftToolProposalByteLimit)
         throw new SdkError("SDK.RESOURCE_LIMIT", "Scale proposal exceeds 65536 bytes.");
     const rows = parseJson(source, "round-trip");
     if (!Array.isArray(rows) || !rows.length)

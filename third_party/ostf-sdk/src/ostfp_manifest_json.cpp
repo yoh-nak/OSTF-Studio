@@ -1,6 +1,7 @@
 #include "ostf/ostfp_manifest_json.hpp"
 
 #include <jsoncons/json.hpp>
+#include "score_decimal_clock.hpp"
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
@@ -108,18 +109,18 @@ void decodeBindings(const Json& root, OstfpManifestProjection& manifest) {
     }
 }
 
-Json parseDocument(const ByteSequence& document) {
+Json parseDocument(const ByteSequence& document, bool losslessNumbers = false) {
     const auto bytes = document.copyBytes();
     const std::string source(bytes.begin(), bytes.end());
-    const auto options = jsoncons::json_options{}.allow_comments(false).max_nesting_depth(64);
+    const auto options = jsoncons::json_options{}.allow_comments(false).max_nesting_depth(64).lossless_number(losslessNumbers);
     rejectDuplicateKeys(source, options);
     return Json::parse(source, options);
 }
 
 template<class Read>
-auto readManifestJson(const ByteSequence& bytes, Read read) {
+auto readManifestJson(const ByteSequence& bytes, Read read, bool losslessNumbers = false) {
     try {
-        return read(parseDocument(bytes));
+        return read(parseDocument(bytes, losslessNumbers));
     } catch (const jsoncons::ser_error& error) {
         if (error.code() == jsoncons::json_errc::max_nesting_depth_exceeded) throw ByteError("SDK.RESOURCE_LIMIT");
         invalid();
@@ -1416,6 +1417,44 @@ OstfSampleFrameFraction ostfElapsedSampleFrames(const OstfScoreOverview& score,
     return result;
 }
 
+OstfSampleFrameFraction ostfElapsedSourceSampleFrames(const ByteSequence& score,
+    std::uint64_t startTick, std::uint64_t endTick, std::uint32_t sampleRateHz) {
+    if (startTick > endTick || endTick > static_cast<std::uint64_t>(maxScoreTick) ||
+        sampleRateHz == 0 || sampleRateHz > 768000) throw ByteError("SDK.INVALID_ARGUMENT");
+    try {
+        return readManifestJson(score, [&](const Json& root) {
+            const auto version = text(root, "version");
+            if (text(root, "format") != "OSTF" || (version != "5.4.0" && version != "6.0.0"))
+                throw ByteError("SDK.UNSUPPORTED_FORMAT");
+            const auto ppq = clock_detail::count(required(root, "ppq"), 960000);
+            const auto& changes = required(required(root, "timeline"), "tempoChanges");
+            if (ppq == 0 || !changes.is_array() || changes.empty()) invalid();
+
+            std::uint64_t at = 0;
+            std::optional<clock_detail::Decimal> active;
+            OstfSampleFrameFraction total{0, 1};
+            const auto includeUntil = [&](std::uint64_t nextTick) {
+                const auto first = std::max(at, startTick);
+                const auto last = std::min(nextTick, endTick);
+                if (first < last)
+                    total = clock_detail::add(total, clock_detail::segment(last - first, ppq, sampleRateHz, *active));
+            };
+            for (const auto& row : changes.array_range()) {
+                const auto next = clock_detail::count(required(row, "at"), maxScoreTick);
+                if (active ? next <= at : next != 0) invalid();
+                if (active) includeUntil(next);
+                active = clock_detail::tempo(required(row, "bpm"));
+                at = next;
+            }
+            includeUntil(endTick);
+            return total;
+        }, true);
+    } catch (const ByteError& error) {
+        if (std::string_view(error.code()) == "SDK.INVALID_MANIFEST") throw ByteError("SDK.INVALID_STRUCTURE");
+        throw;
+    }
+}
+
 OstfpReadOnlyScore prepareOstfpReadOnlyScore(const OstfpStoredZipInspection& archive,
     std::uint64_t maxManifestBytes, std::uint64_t maxMemberBytes) {
     OstfpDeclaredVersions versions;
@@ -1600,6 +1639,81 @@ ByteSequence readOstfpDeclaredResource(const OstfpStoredZipInspection& archive, 
         }
         return binding->assetId;
     }, maxManifestBytes, maxMemberBytes);
+}
+
+namespace {
+bool resourceIdCharacter(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+}
+
+void checkStandaloneScore(const Json& root) {
+    if (!root.is_object()) invalid();
+    if (!root.contains("version") || !root.at("version").is_string())
+        throw ByteError("SDK.UNSUPPORTED_FORMAT");
+    const auto version = text(root, "version");
+    if ((version != "5.4.0" && version != "6.0.0") || text(root, "format") != "OSTF")
+        throw ByteError("SDK.UNSUPPORTED_FORMAT");
+    static const std::unordered_set<std::string> allowed{
+        "format", "version", "ppq", "song", "timeline", "harmony", "tracks", "soundSlots", "lyrics",
+        "resources", "extensions", "drumKits", "contributors", "document", "relativePhrases", "generation",
+        "presentation", "phraseLibrary", "clipChoices", "localization", "provenance", "midi",
+        "ensembleInteractions", "performancePlans", "takeGroups", "musicalModel", "notation",
+        "interchange", "specialTracks",
+    };
+    for (const auto& field : root.object_range())
+        if (!allowed.count(field.key())) invalid();
+    integerField(root, "ppq", 1, 960000);
+    text(required(root, "song"), "title");
+    const auto arrays = [](const Json& owner, std::initializer_list<const char*> keys) {
+        for (const auto key : keys) if (!required(owner, key).is_array()) invalid();
+    };
+    arrays(root, {"resources", "tracks", "soundSlots"});
+    arrays(required(root, "timeline"), {"sections", "tempoChanges", "meterChanges"});
+    arrays(required(root, "harmony"), {"chords", "scales"});
+    arrays(required(root, "lyrics"), {"documents", "phrases", "units", "alignments"});
+}
+} // namespace
+
+SuppliedCoreResource inspectSuppliedCoreResource(const ByteSequence& score, std::string_view resourceId,
+    const ByteSequence& supplied) {
+    try {
+        auto result = readManifestJson(score, [&](const Json& root) {
+            checkStandaloneScore(root);
+            SuppliedCoreResource found{};
+            std::unordered_set<std::string> ids;
+            for (const auto& row : root.at("resources").array_range()) {
+                const auto id = text(row, "id");
+                const auto kind = text(row, "kind");
+                const auto uri = text(row, "uri");
+                const auto pin = optionalString(row, "sha256");
+                if (row.contains("name")) text(row, "name");
+                if (row.size() != 3u + row.contains("name") + pin.has_value() || id.empty() || id.size() > 128 ||
+                    !resourceIdCharacter(id.front()) || !std::all_of(id.begin(), id.end(), [](char c) {
+                        return resourceIdCharacter(c) || c == '.' || c == '_' || c == ':' || c == '-';
+                    }) || !ids.insert(id).second || uri.empty() ||
+                    (kind != "audio" && kind != "midi" && kind != "text" && kind != "other")) invalid();
+                if (pin && (pin->size() != 64 || !std::all_of(pin->begin(), pin->end(), [](char c) {
+                    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+                }))) invalid();
+                if (id == resourceId) {
+                    found.resourceId = id;
+                    found.kind = kind;
+                    found.uri = uri;
+                    found.declaredSha256 = pin;
+                }
+            }
+            if (found.resourceId.empty()) throw ByteError("SDK.UNRESOLVED_RESOURCE");
+            return found;
+        });
+        result.identity = supplied.identify();
+        if (result.declaredSha256 && *result.declaredSha256 != result.identity.sha256)
+            throw ByteError("SDK.STALE_ARTIFACT");
+        result.scoreIdentity = score.identify();
+        return result;
+    } catch (const ByteError& error) {
+        if (std::string_view(error.code()) == "SDK.INVALID_MANIFEST") throw ByteError("SDK.INVALID_STRUCTURE");
+        throw;
+    }
 }
 
 } // namespace ostf

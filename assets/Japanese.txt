@@ -1674,6 +1674,7 @@ countries: jp
 "Conditional" = "条件付き"
 "Audio model" = "オーディオモデル"
 "Diagnostics" = "診断件数"
+"Package validation diagnostics" = "プロジェクトパッケージの検証結果"
 "Deferred renders" = "保留中のレンダー"
 "Audio take and comp diagnostics" = "オーディオテイク・コンプの診断件数"
 "No production document in this package." = "このパッケージには制作ドキュメントが含まれていません。"

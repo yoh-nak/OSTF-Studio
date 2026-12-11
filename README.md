@@ -39,6 +39,8 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
+The development build uses OSTF SDK 1.0.0 for score and package exchange. Package diagnostics run the SDK validator for OSTFP 1.4 or 2.0, and Lite export uses the SDK conversion result. [SDK coverage and compatibility boundaries](third_party/ostf-sdk/README.md)
+
 **Asterism** combines the Lead and Pad banks in one 376-preset instrument. Drag an oscillator trace to morph its sound or follow the FM routing while playing. The instrument browser uses **AN Synth**, **WT Synth**, **FM Synth**, and **PM Synth Guitar / Organ / Piano**. [Asterism guide](docs/plugins/super-knobber-lead.en.md) · [Instrument models](docs/plugins/instruments.en.md#pm-synth-organ)
 
 **Visual Reverb** opens the premium Visual effects series. Watch the tail across time and frequency, compare wet and input levels by band, or listen to two seconds of dry input for a space suggestion. **Core Reverb** and **Core Delay** are the standard spatial effects. [Visual Reverb guide](docs/plugins/super-knobber-reverb.en.md)

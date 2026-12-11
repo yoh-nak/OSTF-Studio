@@ -1,5 +1,25 @@
 # Existing Studio operations and the OSTF SDK
 
+## SDK 1.0.0 review
+
+Reviewed `0d7d58bb822507a17709f91014c26ff0ed403e3e` against the Studio file overview, interchange, offline generators, playback and tool host. [Release](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.0.0/docs/releases/SDK-1.0.0.md) · [Measured scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.0.0/sdk/SCOPE.json) · [Developer guide](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.0.0/sdk/DEVELOPER_GUIDE.ja.md)
+
+| Stable operation group | Studio entry or compatibility boundary |
+| --- | --- |
+| Open and package supported scores | The shared reader and package-as-copy operation already use `open_project` and `package_score`. The Core 5.1/5.2 editable model keeps its own readers and writers. |
+| Lite expansion and collapse | The overview expands Lite with the SDK and now uses its conversion result for standalone or packaged collapse. Output identity and explicit loss approval are checked by the existing export path. |
+| Core migration | The SDK stage requires a standalone 5.4 score and the caller's bound resource bytes. Studio exposes the migration blockers. Its editable arrangement export targets 5.2, and its overview lacks a resource collection workflow for a standalone 6.0 migration. |
+| MusicXML opening tempo | The SDK stages one tempo against an existing 6.0 Score. Studio's importer creates editable tracks and timing from MusicXML. |
+| MusicXML finite repeats | The SDK needs an existing 6.0 Score or OSTFP 2.0 and an explicit map from MusicXML measures to score ticks. Studio's importer does not have those inputs. |
+| Package validation | The existing package diagnostics now use the SDK's 1.4 and 2.0 validators. Studio retains its audio diagnostics, including saved renders and audio-comp data, and treats structural findings as read-only review information. |
+| Portable DSP | The saved-project render path already uses `render_portable_dsp_serial` for the supported serial subset. Studio owns live routing, plug-in hosting and the transport. |
+| PCM evidence | Existing fingerprint and saved-resource comparison paths already use SDK PCM evidence. Studio owns interactive audio rendering and capture. |
+| Offline phrase materialization | The SDK works on bounded 6.0 score context and designated empty lead, bass and drum clips. Studio generators author an editable 5.2 arrangement and support section controls, arbitrary tracks, take alternatives and audition. A format-specific phrase adoption workflow needs a 6.0 editing context. |
+
+The 1.0 native binary reader is vendored with its decimal clock source. The new byte-based exact frame query reparses the source JSON for each call. The interactive timeline uses its parsed overview for frequent row selections. The SDK scope still marks independent OSTF Tools host adapters as previews. Studio carries the updated shared VST3 contract with its existing negotiation and operation-specific fallbacks.
+
+## Historical SDK 0.5.0 audit
+
 This audit covers the Studio feature branch at `d32f07e` and SDK 0.5.0 at `706fd8395183b200f1551cae15e13e27e636ff02`. The integration uses the committed C++ reader, JavaScript tool and metadata bundles, and Python worker bundle. The native reader and tool headers at this pin are byte-identical to their published 0.1.0 sources. The pin manifest identifies the imported files and fixtures. [Pin manifest](../third_party/ostf-sdk/upstream.json) · [SDK scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/706fd8395183b200f1551cae15e13e27e636ff02/sdk/SCOPE.json) · [Developer guide](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/706fd8395183b200f1551cae15e13e27e636ff02/sdk/DEVELOPER_GUIDE.ja.md) · [Public API and examples](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/706fd8395183b200f1551cae15e13e27e636ff02/sdk/API_REFERENCE.md)
 
 ## Replacements

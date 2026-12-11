@@ -257,8 +257,12 @@ struct OstfSampleFrameFraction final {
     std::uint64_t denominator;
 };
 
-/// Return elapsed sample frames as a reduced exact fraction, subject to uint64 arithmetic limits.
+/// Return the exact frame fraction for the BPM values already stored as double in the overview.
 OstfSampleFrameFraction ostfElapsedSampleFrames(const OstfScoreOverview& score,
+    std::uint64_t startTick, std::uint64_t endTick, std::uint32_t sampleRateHz);
+
+/// Measure a half-open source tick selection from the original Core decimal tempos at the given sample rate.
+OstfSampleFrameFraction ostfElapsedSourceSampleFrames(const ByteSequence& score,
     std::uint64_t startTick, std::uint64_t endTick, std::uint32_t sampleRateHz);
 
 struct OstfpPreparedSessionRoute final {
@@ -294,6 +298,20 @@ ByteSequence readOstfpBoundResource(const OstfpStoredZipInspection& archive, std
 ByteSequence readOstfpDeclaredResource(const OstfpStoredZipInspection& archive, std::string_view documentPath,
     std::string_view resourceKind, std::string_view resourceId,
     std::uint64_t maxManifestBytes, std::uint64_t maxMemberBytes);
+
+/// Measured identities for the standalone score and the file selected by its host.
+struct SuppliedCoreResource final {
+    std::string resourceId;
+    std::string kind;
+    std::string uri;
+    std::optional<std::string> declaredSha256;
+    ArtifactIdentity scoreIdentity;
+    ArtifactIdentity identity;
+};
+
+/// Match host-supplied bytes to one standalone Core resource without opening its URI.
+SuppliedCoreResource inspectSuppliedCoreResource(const ByteSequence& score, std::string_view resourceId,
+    const ByteSequence& supplied);
 
 } // namespace ostf
 

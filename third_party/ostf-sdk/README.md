@@ -1,8 +1,6 @@
 # Official OSTF SDK in Studio
 
-Studio pins the released SDK 0.5.0 source at `706fd8395183b200f1551cae15e13e27e636ff02`. The copy editor uses its common `open_project` reader for both supported editions. File exchange uses the product-neutral fixed-profile APIs for OSTFP 1.4 and Core 5.4. [SDK 0.5.0 release](https://github.com/yoh-nak/Open-Song-Timeline-Format/releases/tag/sdk-v0.5.0) · [SDK scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/706fd8395183b200f1551cae15e13e27e636ff02/sdk/SCOPE.json) · [OSTF 6.0.0 specification release](https://github.com/yoh-nak/Open-Song-Timeline-Format/releases/tag/ostf-v6.0.0)
-
-The pinned C++ reader, VST3 tool interfaces and JUCE stream example remain byte-identical to their published SDK 0.1.0 sources. The pin manifest records each file’s upstream path, destination and SHA-256. [Pin manifest](upstream.json) · [Official SDK developer guide](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/706fd8395183b200f1551cae15e13e27e636ff02/sdk/DEVELOPER_GUIDE.ja.md)
+Studio pins SDK 1.0.0 at `0d7d58bb822507a17709f91014c26ff0ed403e3e`. The C++ reader and VST3 tool headers come from that release. The UI uses the bundled Python and JavaScript modules generated from the same revision. The pin manifest records upstream paths, destinations and SHA-256 hashes. [Release scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.0.0/sdk/SCOPE.json) · [Developer guide](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.0.0/sdk/DEVELOPER_GUIDE.ja.md) · [Pin manifest](upstream.json)
 
 | Studio operation | Where the SDK applies |
 | --- | --- |
@@ -26,7 +24,7 @@ The pinned C++ reader, VST3 tool interfaces and JUCE stream example remain byte-
 | Share a musical snapshot | `project_ostfp_musical_snapshot` derives the fixed OSTFP 1.4 archive and lists omitted members. `make_musical_snapshot_inventory` binds the projected manifest and assets for individual file requests. |
 | Author and review an edit proposal | `make_efficient_proposal` authors the standard envelope with an explicit intent. `inspect_efficient_proposal` reads the received envelope. Studio matches the ordered local snapshots to the two inventory identities and calls `check_efficient_proposal_resources` before offering to save the verified result. |
 | Remember a local proposal decision | `EfficientTransactionStore` retains, refreshes and accepts or ends a review. Its checkpoint and restore methods preserve identities and terminal decisions. Studio uses the SQLite adapter's revision-checked storage under a dedicated local namespace. Approval is renewed after reopening and checking both files. |
-| Open or share a Lite score | `convert_lite_to_core` expands Lite 1.0 to Core 5.4. `convert_core_to_lite` and `convert_ostfp_to_lite` provide strict export. For standalone Core 5.4, `project_core_to_lite` omits explicitly selected Song metadata. Studio checks the reported losses and saves the Lite file and SDK report in one ZIP. |
+| Open or share a Lite score | `convert_lite_to_core` expands Lite 1.0 to Core 5.4. `convert_core_to_lite_result` and `convert_ostfp_to_lite_result` return the candidate and its report, or a refusal report. Standalone Core 5.4 supports explicitly approved Song metadata omissions. Studio checks the reported losses and saves the Lite file and SDK report in one ZIP. |
 | Inspect MIDI events at a visit tick | `inspect_visit_playback` supplies event identities, optional note targets and target status in `fixed_events.midi_events`. |
 | Check saved MIDI takes and clip choices | Standalone and packaged scores use the corresponding fixed or candidate take validator. The fixed-version migration inventory and the package migration plan supply blockers, member paths and field pointers. Studio displays these findings without running a migration. |
 | Extract a pitched clip for arrangement editing | The native score overview identifies the selected track, clip and notes. Studio copies their saved MIDI data into a separate 5.2 score and checks it through the normal editable reader. |
@@ -68,7 +66,7 @@ Studio bundles the MIT-licensed Python SDK source in `writer-sdk.zip`. Select Py
 
 ## Remaining integration points
 
-See the [replacement audit](../../docs/SDK_REPLACEMENT_AUDIT.md) for the call paths checked against SDK 0.5.0, tested substitutions and deferred comparisons.
+See the [replacement audit](../../docs/SDK_REPLACEMENT_AUDIT.md#sdk-100-review) for the SDK 1.0.0 operation review and earlier substitutions.
 
 The overview covers harmony, directions, vocal references, finite routes, prepared-session anchors, package audio diagnostics and effective audio selections per visit. Both fixed 1.4 and candidate 2.0 project copies support selecting and clearing an existing Audio Comp. The candidate writer also supports reviewed render retirement. The overview uses `inspect_visit_playback` for tick-level track realization and fixed note gates. The real-time transport and full editable arrangement still use the Core 5.2 model. Studio uses the SDK’s MIDI entry order, state, bank/program resolution and earlier-event warnings to review one logical bus at a time. At a run entry, the user can write an SMF or choose a standalone MIDI output. Automatic chase at arbitrary transport positions in these package versions remains open. [Public SDK interfaces](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/d64393976ac76e5874f2ac4789f5e077de8994b3/sdk/API_REFERENCE.md)
 

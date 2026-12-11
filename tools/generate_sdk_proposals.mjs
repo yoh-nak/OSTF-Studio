@@ -15,7 +15,7 @@ const sources = {
     "errors.ts": ["SdkError"],
     "json.ts": ["parseJson", "tokenPattern", "decimalIdentity", "inspectJsonTokens", "inspectNumber"],
     "tool-note-split.ts": ["parseDraftNoteSplits", "planNoteSplits", "stageDraftNoteSplits"],
-    "tool-negotiation.ts": ["parseDraftToolDescription", "negotiateDraftTool", "parseDraftToolProposalRequest", "encodeDraftToolProposalRequest"],
+    "tool-negotiation.ts": ["draftToolProposalByteLimit", "parseDraftToolDescription", "negotiateDraftTool", "parseDraftToolProposalRequest", "encodeDraftToolProposalRequest"],
     "tool-scale.ts": ["parseDraftScaleAdditions", "checkScalePlacements", "stageDraftScaleAdditions"],
     "tool-velocity-host.ts": ["validVelocity", "parseDraftVelocityChanges"],
 };

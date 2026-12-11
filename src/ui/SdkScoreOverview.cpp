@@ -1218,6 +1218,7 @@ juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juc
         if (int(alternatives["count"]) > rows->size())
             lines.add(TRANS("Additional rows") + "  " + juce::String(int(alternatives["count"]) - rows->size()));
     }
+    lines.add(formatSdkFindings(TRANS("Package validation diagnostics"), data["packageChecks"]));
     lines.add(formatScoreChecks(data));
     const auto scope = data["velocityScope"];
     if (scope.hasProperty("error")) lines.add(TRANS("MIDI velocity edit check") + "  " + scope["error"].toString());

@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.0.0
+
+Branch `codex/sdk-1-compatibility` updates the committed SDK sources and generated bundles to the `sdk-v1.0.0` tag at `0d7d58bb822507a17709f91014c26ff0ed403e3e`. Package diagnostics run the edition-specific SDK validator. Lite export now reads the candidate and report from the SDK result API and honors existing loss approvals. The [SDK audit](docs/SDK_REPLACEMENT_AUDIT.md#sdk-100-review) records all nine stable operation groups and their integration boundaries.
+
+The Windows x64 Release preview is `build-tools/sdk-1-preview/OSTF Studio.exe`. The staged app passed the native-tool, project-generator, bundled-tool browser and stock browser smoke checks. The first Windows regression run passed 37 of 39 CTests. It identified a Lite worker import and an embedded proposal byte-limit dependency. The final rebuild passed 11 targeted CTests, including both corrected tests, earlier OSTF readers, DAWproject exchange and localization. Across the runs 47 distinct CTests passed. The upstream manifest verified 39 files and three generated bundles. The build used the persistent `build-tools/sdk-native` tree. Verify the vendor manifest, Python ZIP and JavaScript modules using the checks in the [SDK integration guide](third_party/ostf-sdk/README.md). macOS, installer packages and physical audio hardware were outside this run.
+
 ## Sequence Generator phrase controls and one initial take
 
 Continued from d0c93cb on codex/sequence-arranger-workspace. The AMXD right-hand editor's section role, phrase contour transforms, density above 100%, register limits, voicing, passing tones, phase reset, independent cycles, ending logic and candidate comparison now have Studio implementations. The standalone generator uses Studio's section labels and meter-aware source-tick bar starts. It has a bounded deterministic candidate search and retains its existing chord and timing validation. Some exact genre strategy engines, controller lanes, and the original editor's additional advanced lock rules remain unported.

@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "706fd8395183b200f1551cae15e13e27e636ff02",
+  "revision": "0d7d58bb822507a17709f91014c26ff0ed403e3e",
   "files": [
     {
       "upstream": "examples/sdk/visit-note-window/repeat.ostf",
@@ -55,10 +55,10 @@
     {
       "upstream": "sdk/fixtures/lite-note-window.json",
       "path": "tests/fixtures/sdk/lite-note-window.json",
-      "sha256": "3388e17235f2b525014e45c8093259863a54cda82d69ddd5e0ffff99cdda8db6"
+      "sha256": "cc051ed2faafc374bb714da687856e9b63308773b78daac18d596ac8ef73694b"
     },
     {
-      "upstream": "examples/sdk/note-window/phrase.ostfl.json",
+      "upstream": "examples/sdk/note-window/phrase.ostfl",
       "path": "examples/score-interchange/across-the-bar.ostfl.json",
       "sha256": "441aa61e3401167cd571720e6fd73465e05b073fb82b44117a10f897f4798e6f"
     },
@@ -110,7 +110,7 @@
     {
       "upstream": "sdk/cpp/include/ostf/ostfp_manifest_json.hpp",
       "path": "third_party/ostf-sdk/include/ostf/ostfp_manifest_json.hpp",
-      "sha256": "f6c7451ec9d617564de77aec3108e7b81d8da0ec433b995cfb638072071b860c"
+      "sha256": "986617cb885ee1dd461ce6b363be17af5d3b4ab643df9320d3221ca735e4fb4b"
     },
     {
       "upstream": "sdk/cpp/include/ostf/ostfp_manifest_members.hpp",
@@ -140,7 +140,7 @@
     {
       "upstream": "sdk/cpp/include/ostf/tools_vst3_draft.hpp",
       "path": "third_party/ostf-tools-sdk/tools_vst3_draft.hpp",
-      "sha256": "c22790ec0bc457c7fa2cdf7a0f1c99ad25f990331223ac0f50d59222bb0d0270"
+      "sha256": "46b71b3d803cc41b8a416bfd5041416d3ee89167fb19f54768d43428eff19e9c"
     },
     {
       "upstream": "sdk/cpp/src/byte_identity_win.cpp",
@@ -155,7 +155,12 @@
     {
       "upstream": "sdk/cpp/src/ostfp_manifest_json.cpp",
       "path": "third_party/ostf-sdk/src/ostfp_manifest_json.cpp",
-      "sha256": "3eb39b401445b41d1b18899500c8d5f87fd91c040848da559a72dd68cb996946"
+      "sha256": "4d3bb97fd8406fb7906dc7b22027c64f0c4060d22d43cd65231d1d08c8e1eb1e"
+    },
+    {
+      "upstream": "sdk/cpp/src/score_decimal_clock.hpp",
+      "path": "third_party/ostf-sdk/src/score_decimal_clock.hpp",
+      "sha256": "8eae4d062b5eddb695eebfef9493cda98eb4fb8e6360ce542c216f45a97993ef"
     },
     {
       "upstream": "sdk/cpp/src/ostfp_manifest_members.cpp",
@@ -196,12 +201,16 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "3e76c7998f38e06a0d621e95cc801f805cbc74c481a7943ec38d28b519ee41ef",
-      "sources": ["sdk/python/src/ostf_sdk", "LICENSE-CODE", "sdk/cpp/UNICODE-LICENSE"]
+      "sha256": "35ab125b64ea3c0c4f4a1d221a9e642fff91cc0b3ad684bd597bc5dd856df81a",
+      "sources": [
+        "sdk/python/src/ostf_sdk",
+        "LICENSE-CODE",
+        "sdk/cpp/UNICODE-LICENSE"
+      ]
     },
     {
       "path": "third_party/ostf-sdk/tool-proposals.js",
-      "sha256": "8bb5f4072e286fb9a24fe6d0a61cdaa661dcb212bbbe36dc8133d2b0657d0067",
+      "sha256": "1ab9aa29927d0f48747a294a63d5580c43e5eb97bfb4a6f6dfecf8ab9a742fc1",
       "sources": [
         "sdk/typescript/src/errors.ts",
         "sdk/typescript/src/json.ts",

@@ -458,6 +458,21 @@ def open_review_source(source, limits, packaged, candidate):
     return opened
 
 
+def package_checks(source, limits, edition_6):
+    from ostf_sdk import SdkError, validate_edition_ostfp, validate_ostfp
+
+    try:
+        report = (validate_edition_ostfp if edition_6 else validate_ostfp)(source, limits)
+    except SdkError as exc:
+        return {"error": str(exc)}
+    rows = [{"code": row.code, "path": row.document_path, "pointer": row.pointer} for row in report.diagnostics]
+    if report.error is not None:
+        rows.insert(0, {"code": report.error.code,
+                        "path": report.error_member_path if edition_6 else report.stage,
+                        "pointer": report.error_pointer if edition_6 else None})
+    return {"count": len(rows), "rows": rows[:64]}
+
+
 def score_checks(source, candidate, package_limits=None):
     from ostf_sdk import (SdkError,
                           inspect_core_migration_source, inspect_ostfp_migration_source, plan_native_ostfp_migration)
@@ -657,9 +672,9 @@ def score_note_window(source, request, byte_limit):
 
 def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id, omit_song_fields):
     from base64 import urlsafe_b64encode
-    from ostf_sdk import (LiteCollapseError, LiteConversionLocations, convert_core_to_lite,
-                          convert_ostfp_to_lite, describe_capabilities, inspect_implementation_profile, inspect_ostfp,
-                          project_core_to_lite, select_offer)
+    from ostf_sdk import (LiteCollapseError, LiteConversionLocations, convert_core_to_lite_result,
+                          convert_ostfp_to_lite_result, describe_capabilities, inspect_implementation_profile,
+                          inspect_ostfp, select_offer)
 
     source = original.copy_bytes()
     locations = LiteConversionLocations("source.ostfp" if packaged else "source.ostf", "copy.ostfl.json")
@@ -670,16 +685,18 @@ def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id, omit_s
                 raise ValueError("Song metadata omissions require a standalone Core 5.4 score.")
             digest = urlsafe_b64encode(bytes.fromhex(original.identify().sha256)).rstrip(b"=").decode("ascii")
             locations = LiteConversionLocations("ni:///sha-256;" + digest, "score.ostfl.json")
-            conversion = project_core_to_lite(source, len(source), 4 << 20, 100000, omit_song_fields, locations)
+            conversion = convert_core_to_lite_result(source, len(source), 4 << 20, 100000, locations,
+                                                     omit_song_fields=omit_song_fields)
         elif packaged:
             if omit_wrapper_id:
                 manifest = inspect_ostfp(source, limits).read_member("manifest.json").copy_bytes()
                 wrapper_id = json.loads(manifest)["projectId"]
-            conversion = convert_ostfp_to_lite(source, limits, wrapper_id, 4 << 20, 100000, locations=locations)
+            conversion = convert_ostfp_to_lite_result(source, limits, wrapper_id, 4 << 20, 100000, locations)
         else:
-            conversion = convert_core_to_lite(source, len(source), 4 << 20, 100000, locations=locations)
+            conversion = convert_core_to_lite_result(source, len(source), 4 << 20, 100000, locations)
         report = conversion.report
-        (folder / "output").write_bytes(conversion.output.copy_bytes())
+        if conversion.candidate is not None:
+            (folder / "output").write_bytes(conversion.candidate.copy_bytes())
     except LiteCollapseError as error:
         if error.report is None:
             # The projection stops at the strict boundary; these are diagnostics, not a conversion report.
@@ -1659,6 +1676,7 @@ def main():
             "deferred": len(report.deferred_renders), "messages": messages,
             "production": groups.production_present, "takeIssues": len(groups.diagnostics),
             "groups": choices, "velocityScope": velocity, "renderAlternatives": alternatives, "deviceChains": chains,
+            "packageChecks": package_checks(source, limits, candidate),
             **score_checks(source, candidate, limits),
         }, ensure_ascii=False), encoding="utf-8")
         return
