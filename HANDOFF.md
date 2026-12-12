@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## SDK interoperability proposal and Portable DSP verification
+
+Reviewed the official SDK 1.0.0 scope and documented host-neutral changes for SDK maintainers in [OSTF SDK development proposal](docs/OSTF_SDK_INTEROPERABILITY_PROPOSAL.ja.md). The existing workflow renders supported embedded graphs to WAV using the SDK worker. Windows x64 `ostf_studio_sdk_performance_tools` passed on the `d671068` Release build. No code changes were required for the proposal.
+
 ## OSTF SDK 1.0.0 project phrase copies and recording review
 
 Continued on `codex/sdk-1-compatibility` from `17dfd42` at SDK pin `0d7d58bb822507a17709f91014c26ff0ed403e3e`. The overview now uses `materialize_ostfp_phrase_candidate` for Core 6.0 inside OSTFP 2.0, using the archive identity and the explicitly selected clip request. SDK companion-review refusals leave the destination intact. MusicXML repeats with supported bound native PCM recordings show the SDK review of recording identities, visit ticks and exact source frames before saving. The SDK still refuses unsupported recording modes or project bindings for new edits. Matching repeat plans retain byte-identical copies.
