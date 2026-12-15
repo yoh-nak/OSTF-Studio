@@ -626,6 +626,23 @@ def offline_phrase_copy(folder, source, packaged, limits):
         encoding="utf-8")
 
 
+def audio_note_copy(folder, source, request):
+    from ostf_audio_note_alignment import preview_audio_note_alignment, stage_audio_note_alignment
+    from ostf_sdk import ByteSequence
+
+    if json.loads(source).get("resources") != []:
+        raise ValueError("SDK.UNSUPPORTED_FORMAT: the standalone score declares resources.")
+    origin, grid = request["origin"], request["grid"]
+    if not all(isinstance(value, str) and re.fullmatch(r"[0-9]{1,16}", value) for value in (origin, grid)):
+        raise ValueError("SDK.INVALID_ARGUMENT: enter a whole source tick and grid spacing.")
+    analysis = (folder / "message-0").read_bytes()
+    alignment = preview_audio_note_alignment(source, analysis, wav_origin_tick=int(origin), snap_ticks=int(grid))
+    raw = stage_audio_note_alignment(source, analysis, json.dumps(alignment).encode(), track_id=request["track"], clip_id=request["clip"])
+    output = ByteSequence.capture(raw, 4 << 20)
+    (folder / "output").write_bytes(output.copy_bytes())
+    (folder / "report.json").write_text(json.dumps({"output": output.identify().as_dict(), "alignment": alignment}), encoding="utf-8")
+
+
 def musicxml_playback_copy(folder, source, packaged, limits, repeat):
     from hashlib import sha256
     from uuid import uuid4
@@ -1712,6 +1729,11 @@ def main():
         raise ValueError("Unsupported score version")
     if request.get("operation") == "offline-phrase-copy" and candidate:
         offline_phrase_copy(folder, original.copy_bytes(), packaged, limits)
+        return
+    if request.get("operation") == "audio-note-copy":
+        if packaged or not candidate:
+            raise ValueError("SDK.UNSUPPORTED_FORMAT: open a standalone Core 6.0 score.")
+        audio_note_copy(folder, original.copy_bytes(), request)
         return
     if request.get("operation") == "musicxml-playback-copy":
         musicxml_playback_copy(folder, original.copy_bytes(), packaged, limits, request["repeat"])

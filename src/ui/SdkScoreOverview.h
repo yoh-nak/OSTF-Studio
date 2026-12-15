@@ -25,6 +25,8 @@ struct SdkScoreInspection {
     bool scoreUsesPackageAssets = false;
     bool scoreHasNoResources = false;
     bool hasExternalAssets = false;
+    struct AudioNoteTarget { juce::String track, clip; juce::int64 start; };
+    std::vector<AudioNoteTarget> audioNoteTargets;
     struct ExternalAsset { juce::String id, purpose, sha256; };
     std::vector<ExternalAsset> externalAssets;
     struct PreparedVisit { juce::String planId, visitId; };
@@ -86,6 +88,9 @@ struct SdkStagedScoreCopy {
 bool supportsSdkMusicXmlCopy(const SdkScoreInspection&, bool repeat);
 bool supportsSdkPhraseCopy(const SdkScoreInspection&);
 juce::Result prepareSdkPhraseCopy(const SdkScoreInspection&, const juce::File& python, const juce::File& request, SdkStagedScoreCopy&);
+struct SdkAudioNotePlacement { juce::String track, clip, origin, grid; };
+juce::Result prepareSdkAudioNoteCopy(const SdkScoreInspection&, const juce::File& python, const juce::File& analysis,
+                                    const SdkAudioNotePlacement&, SdkStagedScoreCopy&);
 juce::Result prepareSdkMusicXmlCopy(const SdkScoreInspection&, const juce::File& python, const juce::File& musicXml,
                                   const juce::File& mapping, SdkStagedScoreCopy&);
 juce::Result saveSdkStagedScoreCopy(const juce::File& destination, const juce::Array<juce::File>& originals, const SdkStagedScoreCopy&);

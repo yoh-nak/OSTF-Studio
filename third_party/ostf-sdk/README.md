@@ -69,6 +69,10 @@ The timeline stages direct-note velocities for multiple clips. Each edit records
 
 Studio bundles the MIT-licensed Python SDK source in `writer-sdk.zip`. Select Python 3.11+ under **Settings → SDK writer Python…** to override discovery, or set `OSTF_SDK_PYTHON` to an absolute interpreter path. Each write runs in a separate process with isolated imports and its own temporary files. No package installation is needed. An unchanged OSTFP copy and a title-only standalone score copy work without Python. Reproduce the bundled ZIP with `python tools/bundle_sdk_python.py ../Open-Song-Timeline-Format --check`.
 
+## WAV note alignment
+
+Open a resource-free standalone Core 6.0 score and choose **Align WAV note candidates…**. Supply a version 1 WAV note-candidate analysis report and choose an enabled empty melodic clip, the source tick for WAV frame zero and a snap grid. Studio shows exact Source Tick fractions and the staged grid positions before saving a copy. The bundled MIT-licensed upstream example uses the published source-tick conversion and note placement APIs. [SDK alignment example](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.1.0/examples/sdk/preview-audio-note-alignment.py) · [SDK WAV analyzer](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.1.0/sdk/portable-dsp/examples/c-api/portable_dsp_pitch_wav.py) · [Test inputs](../../tests/fixtures/sdk/README.md)
+
 ## Remaining integration points
 
 See the [replacement audit](../../docs/SDK_REPLACEMENT_AUDIT.md#sdk-100-review) for the SDK 1.0.0 operation review and earlier substitutions.

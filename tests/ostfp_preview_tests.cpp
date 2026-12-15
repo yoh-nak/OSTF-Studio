@@ -1930,7 +1930,8 @@ int main(int argc, char** argv) {
     const bool durationCheck = argc >= 8 && argc <= 10 && std::string_view(argv[1]) == "--sdk-duration";
     const bool musicXmlCopy = (argc == 6 || argc == 7) && std::string_view(argv[1]) == "--sdk-musicxml-copy";
     const bool phraseCopy = argc == 6 && std::string_view(argv[1]) == "--sdk-phrase-copy";
-    if (scoreCopy || phraseCopy || musicXmlCopy || noteWindow || durationCheck || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
+    const bool audioNoteCopy = argc == 10 && std::string_view(argv[1]) == "--sdk-audio-note-copy";
+    if (scoreCopy || phraseCopy || audioNoteCopy || musicXmlCopy || noteWindow || durationCheck || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
         const juce::File source(argv[2]), python(argv[3]);
         try {
             juce::FileInputStream input(source);
@@ -1971,6 +1972,16 @@ int main(int argc, char** argv) {
                 return 0;
             }
             const juce::File destination(argv[4]);
+            if (audioNoteCopy) {
+                const juce::File analysis(argv[5]);
+                ostfstudio::SdkStagedScoreCopy copy;
+                auto status = ostfstudio::prepareSdkAudioNoteCopy(doc, python, analysis,
+                    {argv[6], argv[7], argv[8], argv[9]}, copy);
+                if (status.wasOk()) status = ostfstudio::saveSdkStagedScoreCopy(destination, {source, analysis}, copy);
+                if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+                std::cout << copy.summary.toRawUTF8() << "\n" << copy.details.toRawUTF8();
+                return 0;
+            }
             if (musicXmlCopy || phraseCopy) {
                 const juce::File xml(argv[5]);
                 const auto mapping = argc == 7 ? juce::File(argv[6]) : juce::File{};

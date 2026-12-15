@@ -220,6 +220,25 @@ SdkScoreInspection inspectScore(const ostf::ByteSequence& bytes, bool packaged =
     result.harmonyContext = juce::var(harmony.release());
     result.takeGroups = data["takeGroups"];
     if (const auto* resources = data["resources"].getArray()) result.scoreHasNoResources = resources->isEmpty();
+    // The SDK reference alignment operates on an independent standalone Core score.
+    if (!packaged && result.score->version == "6.0.0" && result.scoreHasNoResources && result.scoreBytes.size() <= 1000000) {
+        juce::StringArray groupedTracks;
+        if (const auto* groups = result.takeGroups.getArray())
+            for (const auto& group : *groups) groupedTracks.addIfNotAlreadyThere(group["trackId"].toString());
+        if (const auto* tracks = data["tracks"].getArray())
+            for (const auto& track : *tracks) {
+                const auto trackId = track["id"].toString();
+                const auto enabled = track["enabled"];
+                if (track["trackType"].toString() != "melodic" || (enabled.isBool() && !bool(enabled))
+                    || groupedTracks.contains(trackId)) continue;
+                if (const auto* clips = track["clips"].getArray())
+                    for (const auto& clip : *clips) {
+                        const auto clipEnabled = clip["enabled"];
+                        if (clip["notes"].isArray() && clip["notes"].size() == 0 && (!clipEnabled.isBool() || bool(clipEnabled)))
+                            result.audioNoteTargets.push_back({trackId, clip["id"].toString(), juce::int64(clip["start"])});
+                    }
+            }
+    }
     result.subtitle = data["song"]["subtitle"].toString();
     if (packaged && result.score->version == "5.4.0") {
         if (const auto* sources = data["interchange"]["sources"].getArray()) {
@@ -1424,6 +1443,46 @@ juce::Result prepareSdkPhraseCopy(const SdkScoreInspection& inspection, const ju
                     + "   " + TRANS("Notes") + "  " + part["notes"].toString());
     }
     result = {std::move(candidate), summary.joinIntoString("\n"), packaged, {}};
+    return juce::Result::ok();
+}
+
+juce::Result prepareSdkAudioNoteCopy(const SdkScoreInspection& inspection, const juce::File& python,
+        const juce::File& analysis, const SdkAudioNotePlacement& placement, SdkStagedScoreCopy& result) {
+    result = {};
+    if (inspection.package || !isSdkCandidateScore(inspection) || !analysis.hasFileExtension("json"))
+        return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    if (std::none_of(inspection.audioNoteTargets.begin(), inspection.audioNoteTargets.end(), [&](const auto& target) {
+        return target.track == placement.track && target.clip == placement.clip;
+    })) return juce::Result::fail(TRANS("Choose an enabled, empty melodic clip without take groups."));
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "audio-note-copy");
+    request->setProperty("package", false);
+    request->setProperty("version", "6.0.0");
+    request->setProperty("track", placement.track);
+    request->setProperty("clip", placement.clip);
+    request->setProperty("origin", placement.origin.trim());
+    request->setProperty("grid", placement.grid.trim());
+    juce::var report;
+    juce::MemoryBlock candidate;
+    const auto status = stageSdkCandidateScore(inspection, python, std::move(request), {analysis}, report, candidate);
+    if (status.failed()) return status;
+    const auto* notes = report["alignment"]["noteCandidates"].getArray();
+    if (notes == nullptr || notes->isEmpty() || notes->size() > 64) return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    const auto tick = [](const juce::var& value) {
+        const auto denominator = value["denominator"].toString();
+        return value["numerator"].toString() + (denominator == "1" ? juce::String{} : "/" + denominator);
+    };
+    juce::StringArray lines;
+    for (const auto& note : *notes) {
+        const auto grid = note["gridPreview"];
+        lines.add(TRANS("MIDI pitch") + " " + note["midiPitch"].toString()
+            + "   /   " + TRANS("Audio frames") + " [" + note["startFrame"].toString() + ", "
+            + note["endFrameExclusive"].toString() + ")   /   " + TRANS("Source ticks") + " ["
+            + tick(note["startSourceTick"]) + ", " + tick(note["endSourceTickExclusive"]) + ")"
+            + "   ->   [" + grid["startTick"].toString() + ", " + grid["endTickExclusive"].toString() + ")");
+    }
+    result = {std::move(candidate), placement.track + " / " + placement.clip + "   /   "
+        + TRANS("Notes") + " " + juce::String(notes->size()), false, lines.joinIntoString("\n")};
     return juce::Result::ok();
 }
 

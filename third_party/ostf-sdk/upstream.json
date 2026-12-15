@@ -246,16 +246,22 @@
       "upstream": "sdk/fixtures/phrase-companion-review.ostfp",
       "path": "tests/fixtures/sdk/phrase-companion-review.ostfp",
       "sha256": "b7c5217d3ad62cd5590e14e1f3f5935518b92258627046f8710fb73c2fb7da0a"
+    },
+    {
+      "upstream": "examples/sdk/composition-with-intro.ostf",
+      "path": "tests/fixtures/sdk/note-alignment-core.ostf",
+      "sha256": "0fedbddeb18561026c93d6a37149d634f9ba6590046c58d6e21bc1cf63fc3010"
     }
   ],
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "9ce97414d41dd67c39659d87ee770d301485a9e4f2a3e4df998fcef81ca85f21",
+      "sha256": "61d8b9c915cfcbfdd1523ccb460ca4d17f09a131a20d954228c55e3c2e20d90f",
       "sources": [
         "sdk/python/src/ostf_sdk",
         "LICENSE-CODE",
-        "sdk/cpp/UNICODE-LICENSE"
+        "sdk/cpp/UNICODE-LICENSE",
+        "examples/sdk/preview-audio-note-alignment.py"
       ]
     },
     {

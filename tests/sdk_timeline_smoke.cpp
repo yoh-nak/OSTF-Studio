@@ -527,6 +527,10 @@ void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> f
         }, TRANS("Session parts"));
         return;
     }
+    if (screenshot == "--audio-note-copy") {
+        finished(overview && overview->getButton(TRANS("Align WAV note candidates...")) ? 0 : 101);
+        return;
+    }
     if (screenshot == "--dsp-sidechain") {
         auto* open = overview ? overview->getButton(TRANS("Expression and Portable DSP")) : nullptr;
         if (!open) { finished(98); return; }

@@ -1,0 +1,51 @@
+{
+  "format": "OSTF",
+  "version": "6.0.0",
+  "ppq": 480,
+  "song": { "title": "Intro and four bars to compose", "primaryMelodyTrackId": "lead" },
+  "timeline": {
+    "sections": [
+      { "id": "intro", "name": "Intro", "start": 0, "duration": 1440 },
+      { "id": "a", "name": "A", "start": 1440, "duration": 5760 }
+    ],
+    "tempoChanges": [{ "at": 0, "bpm": 112 }],
+    "meterChanges": [{ "at": 0, "numerator": 3, "denominator": 4 }],
+    "duration": 7200,
+    "barOrigin": 1
+  },
+  "harmony": { "chords": [
+    { "id": "intro-chord", "label": "G", "start": 0, "duration": 1440,
+      "root": { "step": "G", "alter": 0 }, "intervals": [0, 4, 7] }
+  ], "scales": [] },
+  "tracks": [
+    { "id": "lead", "name": "Lead", "trackType": "melodic", "clips": [
+      { "id": "intro-lead", "start": 0, "duration": 1440, "notes": [
+        { "id": "intro-note", "start": 0, "duration": 960, "pitch": 67, "velocity": 80 }
+      ] },
+      { "id": "lead-1", "start": 1440, "duration": 1440, "notes": [] },
+      { "id": "lead-2", "start": 2880, "duration": 1440, "notes": [] },
+      { "id": "lead-3", "start": 4320, "duration": 1440, "notes": [] },
+      { "id": "lead-4", "start": 5760, "duration": 1440, "notes": [] }
+    ] },
+    { "id": "bass", "name": "Bass", "trackType": "melodic", "clips": [
+      { "id": "bass-1", "start": 1440, "duration": 1440, "notes": [] },
+      { "id": "bass-2", "start": 2880, "duration": 1440, "notes": [] },
+      { "id": "bass-3", "start": 4320, "duration": 1440, "notes": [] },
+      { "id": "bass-4", "start": 5760, "duration": 1440, "notes": [] }
+    ] },
+    { "id": "drums", "name": "Drums", "trackType": "drum", "drumKitId": "band-kit", "clips": [
+      { "id": "drums-1", "start": 1440, "duration": 1440, "notes": [] },
+      { "id": "drums-2", "start": 2880, "duration": 1440, "notes": [] },
+      { "id": "drums-3", "start": 4320, "duration": 1440, "notes": [] },
+      { "id": "drums-4", "start": 5760, "duration": 1440, "notes": [] }
+    ] }
+  ],
+  "soundSlots": [
+    { "id": "bd", "name": "Kick", "role": "kick" },
+    { "id": "sd", "name": "Snare", "role": "snare" },
+    { "id": "hh", "name": "Closed hat", "role": "closed-hat" }
+  ],
+  "drumKits": [{ "id": "band-kit", "name": "Band kit", "soundSlotIds": ["bd", "sd", "hh"] }],
+  "lyrics": { "documents": [], "phrases": [], "units": [], "alignments": [] },
+  "resources": []
+}

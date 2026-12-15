@@ -3936,6 +3936,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 if (ostfstudio::supportsSdkMusicXmlCopy(*inspected, false)) dialog->addButton(TRANS("MusicXML opening tempo..."), 14);
                 if (ostfstudio::supportsSdkMusicXmlCopy(*inspected, true)) dialog->addButton(TRANS("MusicXML repeat plan..."), 15);
                 if (ostfstudio::supportsSdkPhraseCopy(*inspected)) dialog->addButton(TRANS("Offline phrase..."), 16);
+                if (!inspected->audioNoteTargets.empty()) dialog->addButton(TRANS("Align WAV note candidates..."), 17);
                 std::vector<juce::StringArray> liteOmissions(1);
                 if (!inspected->originalLite.isEmpty()) dialog->addButton(TRANS("Find Lite notes"), 11);
                 else if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Find Core notes"), 11);
@@ -4142,8 +4143,9 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                 });
                             });
                         });
-                    } else if (choice >= 14 && choice <= 16) {
-                        const auto mode = choice == 14 ? SdkSourceCopy::tempo : choice == 15 ? SdkSourceCopy::repeat : SdkSourceCopy::phrase;
+                    } else if (choice >= 14 && choice <= 17) {
+                        const auto mode = choice == 14 ? SdkSourceCopy::tempo : choice == 15 ? SdkSourceCopy::repeat
+                            : choice == 16 ? SdkSourceCopy::phrase : SdkSourceCopy::audioNotes;
                         withPython(true, [safe, owner, inspected, sourceFile, mode](juce::File runtime) {
                             if (safe && owner) safe->reviewSdkSourceCopy(owner, inspected, sourceFile, runtime, mode);
                         });
@@ -4271,28 +4273,31 @@ void MainComponent::reviewSdkSourceCopy(juce::Component::SafePointer<juce::Alert
         std::shared_ptr<const ostfstudio::SdkScoreInspection> inspected, const juce::File& source,
         const juce::File& python, SdkSourceCopy mode) {
     const bool phrase = mode == SdkSourceCopy::phrase, repeat = mode == SdkSourceCopy::repeat;
-    const auto title = phrase ? TRANS("Choose an offline phrase request JSON")
+    const bool audioNotes = mode == SdkSourceCopy::audioNotes;
+    const auto title = audioNotes ? TRANS("Choose a WAV note-candidate report JSON") : phrase ? TRANS("Choose an offline phrase request JSON")
         : repeat ? TRANS("MusicXML repeat plan...") : TRANS("MusicXML opening tempo...");
     const auto initial = owner->getProperties()["scoreOverview"].toString();
-    const auto prepare = [safe = juce::Component::SafePointer<MainComponent>(this), owner, inspected, source, python, phrase, repeat, title, initial]
-        (const juce::File& input, const juce::File& mapping) {
+    const auto prepare = [safe = juce::Component::SafePointer<MainComponent>(this), owner, inspected, source, python, phrase, repeat, audioNotes, title, initial]
+        (const juce::File& input, const juce::File& mapping, std::optional<ostfstudio::SdkAudioNotePlacement> placement = std::nullopt) {
         if (!safe || !owner) return;
-        safe->songReader_.addJob([safe, owner, inspected, source, python, phrase, repeat, title, initial, input, mapping] {
+        safe->songReader_.addJob([safe, owner, inspected, source, python, phrase, repeat, audioNotes, title, initial, input, mapping, placement] {
             auto candidate = std::make_shared<ostfstudio::SdkStagedScoreCopy>();
-            const auto status = phrase ? ostfstudio::prepareSdkPhraseCopy(*inspected, python, input, *candidate)
+            const auto status = placement ? ostfstudio::prepareSdkAudioNoteCopy(*inspected, python, input, *placement, *candidate)
+                : phrase ? ostfstudio::prepareSdkPhraseCopy(*inspected, python, input, *candidate)
                 : ostfstudio::prepareSdkMusicXmlCopy(*inspected, python, input, mapping, *candidate);
-            juce::MessageManager::callAsync([safe, owner, source, phrase, repeat, title, initial, input, mapping, candidate, status] {
+            juce::MessageManager::callAsync([safe, owner, source, phrase, repeat, audioNotes, title, initial, input, mapping, candidate, status] {
                 if (!safe || !owner) return;
                 if (status.failed()) {
                     owner->setMessage(initial + "\n" + status.getErrorMessage());
                     return;
                 }
-                const auto accept = [safe, owner, source, phrase, repeat, input, mapping, candidate](int accepted) {
+                const auto accept = [safe, owner, source, phrase, repeat, audioNotes, input, mapping, candidate](int accepted) {
                     if (!accepted || !safe || !owner) return;
-                    const auto suffix = phrase ? "-phrase" : repeat ? "-repeat" : "-tempo";
+                    const auto suffix = audioNotes ? "-aligned-notes" : phrase ? "-phrase" : repeat ? "-repeat" : "-tempo";
                     const auto extension = candidate->packaged ? ".ostfp" : ".ostf";
                     const auto suggested = source.getSiblingFile(source.getFileNameWithoutExtension() + suffix + extension).getNonexistentSibling();
-                    safe->chooseExtraction(suggested, TRANS("Save copy..."), phrase ? TRANS("Saved offline phrase copy")
+                    safe->chooseExtraction(suggested, TRANS("Save copy..."), audioNotes ? TRANS("Saved aligned note copy")
+                            : phrase ? TRANS("Saved offline phrase copy")
                             : TRANS("Saved MusicXML playback copy"),
                         [source, input, mapping, candidate](const juce::File& destination) {
                             juce::Array<juce::File> originals{source, input};
@@ -4326,11 +4331,45 @@ void MainComponent::reviewSdkSourceCopy(juce::Component::SafePointer<juce::Alert
         });
     };
     const auto openFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
-    chooser_ = std::make_unique<juce::FileChooser>(title, source.getParentDirectory(), phrase ? "*.json" : "*.musicxml;*.xml");
-    chooser_->launchAsync(openFlags, [safe = juce::Component::SafePointer<MainComponent>(this), owner, repeat, prepare, openFlags]
+    chooser_ = std::make_unique<juce::FileChooser>(title, source.getParentDirectory(), (phrase || audioNotes) ? "*.json" : "*.musicxml;*.xml");
+    chooser_->launchAsync(openFlags, [safe = juce::Component::SafePointer<MainComponent>(this), owner, repeat, audioNotes, inspected, prepare, openFlags]
         (const juce::FileChooser& choice) {
         const auto xml = choice.getResult();
         if (!safe || !owner || xml == juce::File{}) return;
+        if (audioNotes) {
+            auto* settings = new juce::AlertWindow(TRANS("Align WAV note candidates..."),
+                TRANS("Set the source tick corresponding to frame zero in the analysis WAV."),
+                juce::MessageBoxIconType::NoIcon, owner.getComponent());
+            juce::StringArray labels;
+            for (const auto& target : inspected->audioNoteTargets)
+                labels.add(target.track + " / " + target.clip + "   /   " + TRANS("Source tick") + " " + juce::String(target.start));
+            settings->addComboBox("clip", labels, TRANS("Target clip"));
+            settings->getComboBoxComponent("clip")->setSelectedItemIndex(0, juce::dontSendNotification);
+            settings->addTextEditor("origin", juce::String(inspected->audioNoteTargets.front().start), TRANS("WAV frame zero (source tick)"));
+            settings->addTextEditor("grid", "1", TRANS("Snap grid (ticks)"));
+            for (const auto* key : {"origin", "grid"}) settings->getTextEditor(key)->setInputRestrictions(16, "0123456789");
+            auto* selector = settings->getComboBoxComponent("clip");
+            selector->onChange = [settings, selector, inspected, previous = inspected->audioNoteTargets.front().start]() mutable {
+                const auto index = selector->getSelectedItemIndex();
+                if (!juce::isPositiveAndBelow(index, int(inspected->audioNoteTargets.size()))) return;
+                const auto start = inspected->audioNoteTargets[size_t(index)].start;
+                if (settings->getTextEditorContents("origin") == juce::String(previous))
+                    settings->getTextEditor("origin")->setText(juce::String(start));
+                previous = start;
+            };
+            settings->addButton(TRANS("Preview alignment"), 1, juce::KeyPress(juce::KeyPress::returnKey));
+            settings->addButton(TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+            settings->enterModalState(true, juce::ModalCallbackFunction::create(
+                [settings = juce::Component::SafePointer(settings), inspected, prepare, xml](int accepted) {
+                if (!settings || accepted != 1) return;
+                const auto index = settings->getComboBoxComponent("clip")->getSelectedItemIndex();
+                if (!juce::isPositiveAndBelow(index, int(inspected->audioNoteTargets.size()))) return;
+                const auto& target = inspected->audioNoteTargets[size_t(index)];
+                prepare(xml, {}, ostfstudio::SdkAudioNotePlacement{target.track, target.clip,
+                    settings->getTextEditorContents("origin"), settings->getTextEditorContents("grid")});
+            }), true);
+            return;
+        }
         if (!repeat) { prepare(xml, {}); return; }
         juce::MessageManager::callAsync([safe, owner, xml, prepare, openFlags] {
             if (!safe || !owner) return;
