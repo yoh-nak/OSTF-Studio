@@ -325,6 +325,7 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
     const auto* manifestObject = manifestJson.getDynamicObject();
     if (manifestObject != nullptr && manifestObject->hasProperty("externalAssets")) {
         const auto externalAssets = manifestJson["externalAssets"];
+        inspection.hasExternalAssets = externalAssets.size() > 0;
         if (!externalAssets.isArray() || externalAssets.size() > 0) {
             DetailPage external;
             try {
@@ -335,6 +336,9 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
                                  + "   " + shortLabel(finding.code) + "   " + shortLabel(finding.pointer));
                 for (const auto& id : readiness.unresolvedOptionalAssetIds)
                     external.add(TRANS("Optional asset not supplied") + "   " + shortLabel(id));
+                if (const auto* rows = externalAssets.getArray(); rows != nullptr && rows->size() <= 4096)
+                    for (const auto& row : *rows)
+                        inspection.externalAssets.push_back({row["id"].toString(), row["purpose"].toString(), row["sha256"].toString()});
             } catch (const ostf::ByteError& error) {
                 external.add(TRANS("Could not check external assets.") + "   " + juce::String(error.what()));
             }
@@ -975,7 +979,29 @@ static juce::Result saveSdkVerifiedMember(const juce::File& destination, const S
 juce::Result sdkPerformanceCatalog(const SdkScoreInspection& inspected, const juce::File& python, juce::var& catalog, bool equalityOnly) {
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", equalityOnly ? "equality-catalog" : "performance-catalog");
-    return readSdkReport(inspected, python, std::move(request), catalog);
+    if (!equalityOnly || inspected.externalAssets.empty())
+        return readSdkReport(inspected, python, std::move(request), catalog);
+
+    // A strict project open can refuse unresolved required assets. The native
+    // preflight has already validated these declarations against the snapshot.
+    catalog = juce::var{};
+    juce::String inspectionError;
+    if (python.existsAsFile())
+        inspectionError = readSdkReport(inspected, python, std::move(request), catalog).getErrorMessage();
+    if (!catalog.isObject()) {
+        catalog = new juce::DynamicObject();
+        catalog.getDynamicObject()->setProperty("claims", juce::Array<juce::var>{});
+    }
+    juce::Array<juce::var> externalRows;
+    for (const auto& asset : inspected.externalAssets) {
+        juce::var row(new juce::DynamicObject());
+        row.getDynamicObject()->setProperty("id", asset.id);
+        row.getDynamicObject()->setProperty("label", asset.id + "  /  " + asset.purpose);
+        externalRows.add(row);
+    }
+    catalog.getDynamicObject()->setProperty("external", externalRows);
+    if (inspectionError.isNotEmpty()) catalog.getDynamicObject()->setProperty("catalogWarning", inspectionError);
+    return juce::Result::ok();
 }
 
 juce::Result compareSdkFallbackWave(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& id,
@@ -1001,6 +1027,47 @@ juce::Result saveSdkFallbackWave(const SdkScoreInspection& inspected, const juce
 
 juce::Result checkSdkExternalAsset(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& id,
                                    const juce::File& supplied, juce::var& report) {
+    if (inspected.package && !inspected.externalAssets.empty()) {
+        const auto selected = std::find_if(inspected.externalAssets.begin(), inspected.externalAssets.end(),
+            [&](const auto& asset) { return asset.id == id; });
+        if (selected == inspected.externalAssets.end()) return juce::Result::fail("SDK.UNRESOLVED_RESOURCE");
+        juce::FileInputStream stream(supplied);
+        const auto size = stream.getTotalLength();
+        if (!stream.openedOk() || size < 0) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+        if (size > static_cast<juce::int64>(limits.memberBytes)) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+        ostf::ByteSequence::Bytes input(static_cast<size_t>(size));
+        if ((size > 0 && stream.read(input.data(), static_cast<int>(size)) != size) || !stream.isExhausted())
+            return juce::Result::fail("SDK.INPUT_READ_FAILED");
+
+        try {
+            std::vector<ostf::OstfpSuppliedExternalAsset> snapshot;
+            snapshot.push_back({id.toStdString(), ostf::ByteSequence::capture(input, limits.memberBytes)});
+            const auto readiness = ostf::preflightOstfpExternalAssets(*inspected.package, snapshot,
+                limits.manifestBytes, limits.memberBytes, limits.memberBytes);
+            for (const auto& finding : readiness.findings) {
+                if (finding.targetId != snapshot.front().id) continue;
+                // Keep reporting a local digest when the project has no reference hash.
+                if (selected->sha256.isEmpty() && finding.code == "SDK.UNRESOLVED_RESOURCE"
+                    && finding.pointer.ends_with("/sha256")) continue;
+                return juce::Result::fail(juce::String(finding.code));
+            }
+            const auto identityJson = [](const ostf::ArtifactIdentity& identity) {
+                juce::var value(new juce::DynamicObject());
+                value.getDynamicObject()->setProperty("byteLength", static_cast<juce::int64>(identity.byteLength));
+                value.getDynamicObject()->setProperty("sha256", juce::String(identity.sha256));
+                return value;
+            };
+            report = new juce::DynamicObject();
+            auto* result = report.getDynamicObject();
+            result->setProperty("assetId", id);
+            result->setProperty("archiveIdentity", identityJson(readiness.originalIdentity));
+            result->setProperty("identity", identityJson(snapshot.front().bytes.identify()));
+            result->setProperty("declaredSha256", selected->sha256.isEmpty() ? juce::var{} : juce::var(selected->sha256));
+            return juce::Result::ok();
+        } catch (const ostf::ByteError& error) {
+            return juce::Result::fail(juce::String(error.what()));
+        }
+    }
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "check-external-asset");
     request->setProperty("id", id);

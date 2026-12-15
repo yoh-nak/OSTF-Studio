@@ -67,7 +67,8 @@ public:
             addButton(TRANS("Compare WAV evidence..."), 5);
             getButton(TRANS("Compare WAV evidence..."))->onClick = [this] { showSdkPcmEvidence(*this, project_, python_, source_, schedule_); };
         }
-        if (getNumButtons() == 0) setMessage(catalog.hasProperty("claims") ? TRANS("No supported comparisons in this project.")
+        if (catalog.hasProperty("catalogWarning")) setMessage(catalog["catalogWarning"].toString());
+        else if (getNumButtons() == 0) setMessage(catalog.hasProperty("claims") ? TRANS("No supported comparisons in this project.")
             : TRANS("This project has no Expression lanes or Portable DSP graphs."));
         addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
     }

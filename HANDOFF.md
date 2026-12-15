@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.1.0 local external asset verification
+
+The SDK-compatibility worktree retains the verified SDK 1.1.0 pin at `55fd568e7f1d0cad7e1584598174624601565656`. **Verify project resources…** can list validated external asset declarations and verify a selected local file through the C++ preflight. This path works independently of the Python process and can verify one asset while other required assets are unresolved. The verification operates on the opened archive snapshot and selected bytes only. Existing comparison reports remain available with Python. Windows x64 Release built the standalone application, Studio VST3, and reader tests. All five targeted CTests passed, covering the native overview, older score and package compatibility, SDK pin, and existing performance tools. macOS and audio hardware were not tested. Two Windows UI smoke tests covered the external asset menu with an available Python and a required external asset with no configured Python. [Scope and regression inputs](docs/SDK_REPLACEMENT_AUDIT.md#sdk-110-review)
+
 ## OSTF SDK 1.1.0
 
 The `codex/sdk-1-compatibility` worktree advances the SDK pin to the verified release tag `sdk-v1.1.0` at `55fd568e7f1d0cad7e1584598174624601565656`. The OSTFP overview reports the SDK's unresolved required and optional external assets against the opened archive. Audio model and comps reports use the new shared scope for velocity, scale and note split companion review. Opening the overview only reads local archive bytes. The existing explicit file verification and copy workflows remain available. [Operation review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-110-review)

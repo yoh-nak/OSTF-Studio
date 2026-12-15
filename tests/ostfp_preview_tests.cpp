@@ -1128,6 +1128,9 @@ static int checkSdkOverview(const juce::File& root) {
                 auto manifest = juce::JSON::parse(stream->readEntireStreamAsString());
                 const auto assets = juce::JSON::parse(R"([
                     {"id":"required-preset","uri":"https://example.invalid/preset","purpose":"pluginPreset",
+                     "authorizationRequired":true,"onMissing":"fail",
+                     "sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},
+                    {"id":"other-required-preset","uri":"https://example.invalid/other","purpose":"pluginPreset",
                      "authorizationRequired":true,"onMissing":"fail"},
                     {"id":"optional-preset","uri":"https://example.invalid/optional","purpose":"pluginPreset",
                      "authorizationRequired":true,"onMissing":"warn"}
@@ -1147,6 +1150,24 @@ static int checkSdkOverview(const juce::File& root) {
             || !readiness.contains("Optional asset not supplied   optional-preset")
             || readiness.contains("https://") || withExternal.scoreBytes != route.scoreBytes
             || input.getPosition() != 0) return 93;
+        juce::var catalog;
+        if (ostfstudio::sdkPerformanceCatalog(withExternal, {}, catalog, true).failed()
+            || catalog["external"].size() != 3 || catalog["external"][0]["id"] != juce::var("required-preset")
+            || !catalog.hasProperty("claims")) return 94;
+        juce::TemporaryFile local;
+        juce::var report;
+        if (!local.getFile().replaceWithText("abc")
+            || ostfstudio::checkSdkExternalAsset(withExternal, {}, "required-preset", local.getFile(), report).failed()
+            || report["identity"]["byteLength"] != juce::var(juce::int64(3))
+            || report["declaredSha256"] != report["identity"]["sha256"]
+            || report["archiveIdentity"]["sha256"] != juce::var(juce::SHA256(packed.getMemoryBlock()).toHexString())) return 95;
+        if (ostfstudio::checkSdkExternalAsset(withExternal, {}, "optional-preset", local.getFile(), report).failed()
+            || !report["declaredSha256"].isVoid()) return 96;
+        if (!local.getFile().replaceWithText("different")
+            || ostfstudio::checkSdkExternalAsset(withExternal, {}, "required-preset", local.getFile(), report).getErrorMessage()
+               != "SDK.STALE_ARTIFACT"
+            || ostfstudio::checkSdkExternalAsset(withExternal, {}, "absent", local.getFile(), report).getErrorMessage()
+               != "SDK.UNRESOLVED_RESOURCE") return 97;
     }
     auto stale = changedSdkCompanion(fixtures.getChildFile("prepared-route.candidate.ostfp"), "session.json",
         R"("visitId":"visit")", R"("visitId":"other")");

@@ -25,6 +25,8 @@ struct SdkScoreInspection {
     bool scoreUsesPackageAssets = false;
     bool scoreHasNoResources = false;
     bool hasExternalAssets = false;
+    struct ExternalAsset { juce::String id, purpose, sha256; };
+    std::vector<ExternalAsset> externalAssets;
     struct PreparedVisit { juce::String planId, visitId; };
     std::optional<PreparedVisit> preparedVisit;
     juce::var harmonyContext, takeGroups;

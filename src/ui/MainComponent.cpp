@@ -4159,7 +4159,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                 [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
                         });
                     } else if (choice == 9 || choice == 10) {
-                        withPython(true, [safe, owner, inspected, sourceFile, choice](juce::File runtime) {
+                        withPython(choice != 10 || inspected->externalAssets.empty(), [safe, owner, inspected, sourceFile, choice](juce::File runtime) {
                             if (safe && owner) ostfstudio::showSdkPerformanceTools(*owner.getComponent(), inspected, runtime, sourceFile,
                                 [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); }, choice == 10,
                                 safe->sdkClipDestination());
