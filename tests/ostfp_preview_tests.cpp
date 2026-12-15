@@ -1116,6 +1116,38 @@ static int checkSdkOverview(const juce::File& root) {
         || !page(route, "Performance plans").contains("Source ticks 480   /   Performance tick 0")
         || !page(route, "Performance directions").contains("playingRole   solo")
         || !page(route, "Melody and lyrics").contains("lyric-doc")) return 42;
+    if (page(route, "External asset readiness").isNotEmpty()) return 91;
+    {
+        // Match the required/warn declarations in the SDK 1.1 handoff example.
+        juce::ZipFile zip(fixtures.getChildFile("prepared-route.candidate.ostfp"));
+        juce::ZipFile::Builder builder;
+        for (int i = 0; i < zip.getNumEntries(); ++i) {
+            const auto name = zip.getEntry(i)->filename;
+            std::unique_ptr<juce::InputStream> stream(zip.createStreamForEntry(i));
+            if (name == "manifest.json") {
+                auto manifest = juce::JSON::parse(stream->readEntireStreamAsString());
+                const auto assets = juce::JSON::parse(R"([
+                    {"id":"required-preset","uri":"https://example.invalid/preset","purpose":"pluginPreset",
+                     "authorizationRequired":true,"onMissing":"fail"},
+                    {"id":"optional-preset","uri":"https://example.invalid/optional","purpose":"pluginPreset",
+                     "authorizationRequired":true,"onMissing":"warn"}
+                ])");
+                manifest.getDynamicObject()->setProperty("externalAssets", assets);
+                const auto json = juce::JSON::toString(manifest);
+                stream = std::make_unique<juce::MemoryInputStream>(json.toRawUTF8(), json.getNumBytesAsUTF8(), true);
+            }
+            builder.addEntry(std::move(stream), 0, name, {});
+        }
+        juce::MemoryOutputStream packed;
+        if (!builder.writeToStream(packed, nullptr)) return 92;
+        juce::MemoryInputStream input(packed.getData(), packed.getDataSize(), false);
+        const auto withExternal = ostfstudio::inspectSdkPackage(input);
+        const auto readiness = page(withExternal, "External asset readiness");
+        if (!readiness.contains("required-preset   SDK.UNRESOLVED_RESOURCE   /externalAssets/0")
+            || !readiness.contains("Optional asset not supplied   optional-preset")
+            || readiness.contains("https://") || withExternal.scoreBytes != route.scoreBytes
+            || input.getPosition() != 0) return 93;
+    }
     auto stale = changedSdkCompanion(fixtures.getChildFile("prepared-route.candidate.ostfp"), "session.json",
         R"("visitId":"visit")", R"("visitId":"other")");
     juce::MemoryInputStream staleStream(stale, false);
@@ -1546,7 +1578,8 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     juce::FileInputStream scoreOnly(fixtures.getChildFile("direct-clips.ostfp"));
     juce::String noProduction;
     if (inspectSdkAudioModel(inspectSdkPackage(scoreOnly), python, noProduction).failed()
-        || !noProduction.contains("No production document") || !noProduction.contains("No companion review required")) return 48;
+        || !noProduction.contains("No production document")
+        || !noProduction.contains("OSTF Tools edit scope  No companion review required")) return 48;
     juce::String expressionReview;
     if (inspectSdkAudioModel(protectedPackage, python, expressionReview).failed()
         || !expressionReview.contains("expression.json  (expression)  expression-state")) return 71;

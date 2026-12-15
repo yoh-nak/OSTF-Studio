@@ -285,6 +285,31 @@ OstfpReadOnlyScore prepareOstfpReadOnlyScore(const OstfpStoredZipInspection& arc
 /// Decode local Manifest declarations using the optional jsoncons backend.
 OstfpManifestProjection decodeOstfpManifestJson(const ByteSequence& manifest);
 
+struct OstfpSuppliedExternalAsset final {
+    std::string id;
+    ByteSequence bytes;
+};
+
+struct OstfpExternalAssetFinding final {
+    std::string code;
+    std::string targetId;
+    std::string pointer;
+    std::string cause;
+};
+
+struct OstfpExternalAssetAssessment final {
+    ArtifactIdentity originalIdentity;
+    std::vector<OstfpExternalAssetFinding> findings;
+    std::vector<std::string> unresolvedOptionalAssetIds;
+};
+
+/// Check external asset readiness against a verified local Manifest without opening its URIs.
+/// The caller authorizes and supplies immutable bytes. Findings block use of the external assets.
+/// Archive, Manifest and argument failures use ByteError. This check does not resolve document bindings.
+OstfpExternalAssetAssessment preflightOstfpExternalAssets(const OstfpStoredZipInspection& archive,
+    const std::vector<OstfpSuppliedExternalAsset>& supplied, std::uint64_t maxManifestBytes,
+    std::uint64_t maxMemberBytes, std::uint64_t maxSuppliedBytes);
+
 /// Read an embedded asset by its Manifest ID after verifying all local member claims.
 ByteSequence readOstfpEmbeddedAsset(const OstfpStoredZipInspection& archive, std::string_view assetId,
     std::uint64_t maxManifestBytes, std::uint64_t maxMemberBytes);

@@ -1787,7 +1787,7 @@ def main():
         (folder / "report.json").write_text(json.dumps(info), encoding="utf-8")
         return
     if request.get("operation") == "inspect-audio-model":
-        from ostf_sdk import (SdkError, inspect_ostfp_velocity_edit_scope, validate_candidate_audio_model, validate_ostfp_audio_model,
+        from ostf_sdk import (SdkError, inspect_ostfp_tools_edit_scope, validate_candidate_audio_model, validate_ostfp_audio_model,
                               validate_candidate_audio_take_groups, validate_ostfp_audio_take_groups)
 
         validate = validate_candidate_audio_model if candidate else validate_ostfp_audio_model
@@ -1820,18 +1820,18 @@ def main():
                 chains = production_device_chain_report(package, production)
             except (SdkError, ValueError) as exc:
                 messages.append(str(exc))
-        # An unreadable companion can block velocity edits while audio diagnostics are still usable.
+        # An unreadable companion can block Tools edits while audio diagnostics are still usable.
         try:
-            scope = inspect_ostfp_velocity_edit_scope(source, limits, candidate=candidate)
-            velocity = {"packageReview": scope.package_review_required,
-                        "reviews": companion_review_lines(scope.reviews)}
+            scope = inspect_ostfp_tools_edit_scope(source, limits, candidate=candidate)
+            tool_edits = {"packageReview": scope.package_review_required,
+                          "reviews": companion_review_lines(scope.reviews)}
         except SdkError as exc:
-            velocity = {"error": str(exc)}
+            tool_edits = {"error": str(exc)}
         (folder / "report.json").write_text(json.dumps({
             "scope": report.scope, "diagnostics": len(report.diagnostics),
             "deferred": len(report.deferred_renders), "messages": messages,
             "production": groups.production_present, "takeIssues": len(groups.diagnostics),
-            "groups": choices, "velocityScope": velocity, "renderAlternatives": alternatives, "deviceChains": chains,
+            "groups": choices, "toolEditScope": tool_edits, "renderAlternatives": alternatives, "deviceChains": chains,
             "packageChecks": package_checks(source, limits, candidate),
             **score_checks(source, candidate, limits),
         }, ensure_ascii=False), encoding="utf-8")

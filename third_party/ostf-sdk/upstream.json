@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "0d7d58bb822507a17709f91014c26ff0ed403e3e",
+  "revision": "55fd568e7f1d0cad7e1584598174624601565656",
   "files": [
     {
       "upstream": "examples/sdk/visit-note-window/repeat.ostf",
@@ -110,7 +110,7 @@
     {
       "upstream": "sdk/cpp/include/ostf/ostfp_manifest_json.hpp",
       "path": "third_party/ostf-sdk/include/ostf/ostfp_manifest_json.hpp",
-      "sha256": "986617cb885ee1dd461ce6b363be17af5d3b4ab643df9320d3221ca735e4fb4b"
+      "sha256": "446a2ee1704413d4003c81b85ea1fffab0bee8c127d988824f2ac854f847e7d4"
     },
     {
       "upstream": "sdk/cpp/include/ostf/ostfp_manifest_members.hpp",
@@ -155,7 +155,7 @@
     {
       "upstream": "sdk/cpp/src/ostfp_manifest_json.cpp",
       "path": "third_party/ostf-sdk/src/ostfp_manifest_json.cpp",
-      "sha256": "4d3bb97fd8406fb7906dc7b22027c64f0c4060d22d43cd65231d1d08c8e1eb1e"
+      "sha256": "a6cd601efbf31dde409fc56aaf9d95a98c6a257599ab2d55e9349b21123ad036"
     },
     {
       "upstream": "sdk/cpp/src/score_decimal_clock.hpp",
@@ -246,7 +246,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "35ab125b64ea3c0c4f4a1d221a9e642fff91cc0b3ad684bd597bc5dd856df81a",
+      "sha256": "9ce97414d41dd67c39659d87ee770d301485a9e4f2a3e4df998fcef81ca85f21",
       "sources": [
         "sdk/python/src/ostf_sdk",
         "LICENSE-CODE",
@@ -267,7 +267,7 @@
     },
     {
       "path": "third_party/ostf-sdk/score-metadata.js",
-      "sha256": "c7bb19bf9bf701a0f6ea5eb62c158c76b6bfb7f45835183008d5492d49505b28",
+      "sha256": "5b6be1532f7699857d6486eb94b51936d1c479fa275611dfc2d1782d543a5cd2",
       "sources": [
         "sdk/typescript/src/errors.ts",
         "sdk/typescript/src/index.ts",

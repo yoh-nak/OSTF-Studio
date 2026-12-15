@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.1.0
+
+The `codex/sdk-1-compatibility` worktree advances the SDK pin to the verified release tag `sdk-v1.1.0` at `55fd568e7f1d0cad7e1584598174624601565656`. The OSTFP overview reports the SDK's unresolved required and optional external assets against the opened archive. Audio model and comps reports use the new shared scope for velocity, scale and note split companion review. Opening the overview only reads local archive bytes. The existing explicit file verification and copy workflows remain available. [Operation review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-110-review)
+
+The Windows x64 Release standalone, Studio VST3 and reader test targets built successfully in the existing `build-tools/sdk-native` CMake tree. The standalone application is `build-tools/sdk-native/OSTFStudio_artefacts/Release/OSTF Studio.exe`. The upstream check verified 48 source and fixture files and reproduced all three generated SDK bundles. All 13 targeted CTests passed, covering the SDK pin, native overview, Core 5.2 and OSTFP compatibility, SDK proposals, saved copies, project exchange, PCM comparison and offline Portable DSP. The final reader also passed the overview regression and the shared Tools scope checks for score-only, Expression and Core 6.0 packages. The standalone SDK timeline, external asset and retained DSP fallback UI smoke tests passed on Windows. macOS, installers and physical audio hardware were outside this run.
+
 ## SDK interoperability proposal and Portable DSP verification
 
 Reviewed the official SDK 1.0.0 scope and documented host-neutral changes for SDK maintainers in [OSTF SDK development proposal](docs/OSTF_SDK_INTEROPERABILITY_PROPOSAL.ja.md). The existing workflow renders supported embedded graphs to WAV using the SDK worker. Windows x64 `ostf_studio_sdk_performance_tools` passed on the `d671068` Release build. No code changes were required for the proposal.

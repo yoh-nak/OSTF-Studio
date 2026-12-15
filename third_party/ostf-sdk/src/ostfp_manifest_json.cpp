@@ -261,6 +261,84 @@ OstfpManifestProjection decodeOstfpManifestJson(const ByteSequence& manifest) {
     return readManifestJson(manifest, projectManifest);
 }
 
+OstfpExternalAssetAssessment preflightOstfpExternalAssets(const OstfpStoredZipInspection& archive,
+    const std::vector<OstfpSuppliedExternalAsset>& supplied, std::uint64_t maxManifestBytes,
+    std::uint64_t maxMemberBytes, std::uint64_t maxSuppliedBytes) {
+    if (maxSuppliedBytes > 9'007'199'254'740'991ULL) throw ByteError("SDK.INVALID_ARGUMENT");
+    std::unordered_map<std::string_view, const ByteSequence*> suppliedById;
+    auto remainingBytes = maxSuppliedBytes;
+    for (const auto& asset : supplied) {
+        if (!suppliedById.emplace(asset.id, &asset.bytes).second) throw ByteError("SDK.INVALID_ARGUMENT");
+        if (asset.bytes.byteLength() > remainingBytes) throw ByteError("SDK.RESOURCE_LIMIT");
+        remainingBytes -= asset.bytes.byteLength();
+    }
+
+    struct Declaration {
+        std::string id;
+        std::string sha256;
+        bool required;
+    };
+    std::vector<Declaration> declarations;
+    std::unordered_set<std::string> declaredIds;
+    verifyOstfpManifestMembers(archive, [&](const ByteSequence& manifest) {
+        return readManifestJson(manifest, [&](const Json& root) {
+            auto local = projectManifest(root);
+            if (!root.contains("externalAssets")) return local;
+            const auto& rows = required(root, "externalAssets");
+            if (!rows.is_array()) invalid();
+            std::unordered_set<std::string_view> localIds;
+            for (const auto& asset : local.assets) localIds.insert(asset.assetId);
+            constexpr std::string_view alnum = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+            for (const auto& row : rows.array_range()) {
+                auto id = text(row, "id");
+                const auto uri = text(row, "uri");
+                const auto onMissing = text(row, "onMissing");
+                const auto& authorization = required(row, "authorizationRequired");
+                const bool hasDigest = row.contains("sha256");
+                auto digest = optionalText(row, "sha256");
+                if (row.size() != (hasDigest ? 6 : 5) || !authorization.is_bool() || !authorization.as<bool>() ||
+                    id.empty() || id.size() > 128 || alnum.find(id.front()) == std::string_view::npos ||
+                    id.find_first_not_of("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz._:-") !=
+                        std::string::npos ||
+                    localIds.count(id) || !declaredIds.insert(id).second || uri.compare(0, 8, "https://") != 0 ||
+                    text(row, "purpose").empty() || (onMissing != "warn" && onMissing != "fail") ||
+                    (hasDigest && (digest.size() != 64 || digest.find_first_not_of("0123456789abcdef") !=
+                        std::string::npos))) invalid();
+                declarations.push_back({std::move(id), std::move(digest), onMissing == "fail"});
+            }
+            return local;
+        });
+    }, maxManifestBytes, maxMemberBytes);
+
+    OstfpExternalAssetAssessment result{archive.original.identify(), {}, {}};
+    for (std::size_t index = 0; index < declarations.size(); ++index) {
+        const auto& asset = declarations[index];
+        const auto pointer = "/externalAssets/" + std::to_string(index);
+        const auto selected = suppliedById.find(asset.id);
+        if (selected == suppliedById.end()) {
+            if (asset.required) {
+                result.findings.push_back({"SDK.UNRESOLVED_RESOURCE", asset.id, pointer,
+                    "Required external asset was not supplied."});
+            } else {
+                result.unresolvedOptionalAssetIds.push_back(asset.id);
+            }
+        } else if (asset.sha256.empty()) {
+            result.findings.push_back({"SDK.UNRESOLVED_RESOURCE", asset.id, pointer + "/sha256",
+                "External asset lacks a declared SHA-256."});
+        } else if (selected->second->identify().sha256 != asset.sha256) {
+            result.findings.push_back({"SDK.STALE_ARTIFACT", asset.id, pointer + "/sha256",
+                "Supplied external asset does not match its declared SHA-256."});
+        }
+    }
+    for (const auto& asset : supplied) {
+        if (!declaredIds.count(asset.id)) {
+            result.findings.push_back({"SDK.UNRESOLVED_RESOURCE", asset.id, "/externalAssets",
+                "Expected a declared external asset ID."});
+        }
+    }
+    return result;
+}
+
 OstfpDeclaredVersions identifyOstfpDeclaredVersions(const OstfpStoredZipInspection& archive,
     std::uint64_t maxManifestBytes) {
     return readManifestJson(archive.readMember("manifest.json", maxManifestBytes), declaredVersions);

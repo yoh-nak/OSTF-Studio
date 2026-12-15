@@ -317,7 +317,30 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
         throw ostf::ByteError("SDK.UNSUPPORTED_VERSION");
     const auto verified = ostf::prepareOstfpReadOnlyScore(archive, limits.manifestBytes, limits.memberBytes);
     auto inspection = inspectScore(verified.score, true);
-    const auto manifest = ostf::decodeOstfpManifestJson(archive.readMember("manifest.json", limits.manifestBytes));
+    const auto manifestBytes = archive.readMember("manifest.json", limits.manifestBytes);
+    const auto manifest = ostf::decodeOstfpManifestJson(manifestBytes);
+    const auto manifestText = manifestBytes.copyBytes();
+    const auto manifestJson = juce::JSON::parse(juce::String::fromUTF8(
+        reinterpret_cast<const char*>(manifestText.data()), static_cast<int>(manifestText.size())));
+    const auto* manifestObject = manifestJson.getDynamicObject();
+    if (manifestObject != nullptr && manifestObject->hasProperty("externalAssets")) {
+        const auto externalAssets = manifestJson["externalAssets"];
+        if (!externalAssets.isArray() || externalAssets.size() > 0) {
+            DetailPage external;
+            try {
+                const auto readiness = ostf::preflightOstfpExternalAssets(archive, {},
+                    limits.manifestBytes, limits.memberBytes, 0);
+                for (const auto& finding : readiness.findings)
+                    external.add(TRANS("Required asset not supplied") + "   " + shortLabel(finding.targetId)
+                                 + "   " + shortLabel(finding.code) + "   " + shortLabel(finding.pointer));
+                for (const auto& id : readiness.unresolvedOptionalAssetIds)
+                    external.add(TRANS("Optional asset not supplied") + "   " + shortLabel(id));
+            } catch (const ostf::ByteError& error) {
+                external.add(TRANS("Could not check external assets.") + "   " + juce::String(error.what()));
+            }
+            external.finish(inspection, TRANS("External asset readiness"));
+        }
+    }
     inspection.scoreUsesPackageAssets = std::any_of(manifest.bindings.begin(), manifest.bindings.end(),
         [&](const auto& binding) { return binding.documentPath == manifest.score.path; });
     if (verified.family == ostf::OstfpVersionFamily::candidate60 &&
@@ -1235,10 +1258,11 @@ juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juc
     }
     lines.add(formatSdkFindings(TRANS("Package validation diagnostics"), data["packageChecks"]));
     lines.add(formatScoreChecks(data));
-    const auto scope = data["velocityScope"];
-    if (scope.hasProperty("error")) lines.add(TRANS("MIDI velocity edit check") + "  " + scope["error"].toString());
+    const auto scope = data["toolEditScope"];
+    const auto editScopeLabel = TRANS("OSTF Tools edit scope");
+    if (scope.hasProperty("error")) lines.add(editScopeLabel + "  " + scope["error"].toString());
     else if (const auto* reviews = scope["reviews"].getArray()) {
-        lines.add(TRANS("MIDI velocity edit check") + "  " + (bool(scope["packageReview"]) ? TRANS("Package review required")
+        lines.add(editScopeLabel + "  " + (bool(scope["packageReview"]) ? TRANS("Package review required")
             : reviews->isEmpty() ? TRANS("No companion review required") : TRANS("Companion review required")));
         for (const auto& review : *reviews) lines.add(review.toString());
     }
