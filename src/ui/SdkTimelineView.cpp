@@ -928,6 +928,34 @@ void showSdkNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreIns
     dialog->getButton(TRANS("Find notes"))->onClick();
 }
 
+void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                             std::function<void(std::function<void()>)> schedule) {
+    struct ReadinessWindow final : juce::AlertWindow {
+        explicit ReadinessWindow(juce::Component& parent)
+            : AlertWindow(TRANS("OSTFP readiness"), {}, juce::MessageBoxIconType::NoIcon, &parent) {
+            result.setMultiLine(true);
+            result.setReadOnly(true);
+            result.setSize(640, 360);
+            result.setText(TRANS("Checking OSTFP package..."), false);
+            addCustomComponent(&result);
+            addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        }
+        ~ReadinessWindow() override { removeCustomComponent(0); }
+        juce::TextEditor result;
+    };
+    auto* dialog = new ReadinessWindow(owner);
+    dialog->enterModalState(true, nullptr, true);
+    schedule([safe = juce::Component::SafePointer(dialog), song, python] {
+        juce::var data;
+        const auto status = inspectSdkPackageReadiness(*song, python, data);
+        juce::MessageManager::callAsync([safe, status, data] {
+            if (!safe) return;
+            safe->result.setText(status.failed() ? status.getErrorMessage() : formatSdkPackageReadiness(data), false);
+            safe->result.setCaretPosition(0);
+        });
+    });
+}
+
 void showSdkProjectHistory(juce::Component& owner, const juce::Result& status, const juce::var& report, SdkHistorySave save) {
     auto* dialog = new juce::AlertWindow(TRANS("Project history"), {}, juce::MessageBoxIconType::NoIcon, &owner);
     if (status.failed()) dialog->addTextBlock(status.getErrorMessage());

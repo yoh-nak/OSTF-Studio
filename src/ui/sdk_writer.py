@@ -1727,6 +1727,17 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
+    if request.get("operation") == "package-readiness":
+        from ostf_sdk import preflight_edition_ostfp
+
+        if not packaged or not candidate:
+            raise ValueError("SDK.UNSUPPORTED_FORMAT: open an OSTFP 2.0 package.")
+        preflight = preflight_edition_ostfp(original.copy_bytes(), limits)
+        findings = preflight["findings"]
+        report = {"originalIdentity": preflight["originalIdentity"], "operations": preflight["operations"],
+                  "findingCount": len(findings), "findings": findings[:64]}
+        (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+        return
     if request.get("operation") == "offline-phrase-copy" and candidate:
         offline_phrase_copy(folder, original.copy_bytes(), packaged, limits)
         return

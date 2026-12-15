@@ -3978,6 +3978,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         dialog->addButton(inspected->interchangeOriginals.empty() ? TRANS("Extract document...") : TRANS("Extract selected item..."), 1);
                     }
                     dialog->addButton(TRANS("Audio model and comps..."), 5);
+                    if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Check OSTFP readiness..."), 18);
                     if (inspected->preparedVisit) dialog->addButton(TRANS("Session parts"), 13);
                     if (std::any_of(inspected->companions.begin(), inspected->companions.end(), [](const auto& doc) {
                             return doc.role == "expression" || doc.role == "dsp";
@@ -4154,9 +4155,10 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                             if (safe && owner) ostfstudio::showSdkSessionParts(*owner.getComponent(), inspected, runtime,
                                 [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
                         });
-                    } else if (choice == 11 || choice == 12) {
+                    } else if (choice == 11 || choice == 12 || choice == 18) {
                         withPython(true, [safe, owner, inspected, choice](juce::File runtime) {
-                            const auto show = choice == 11 ? ostfstudio::showSdkNoteWindow : ostfstudio::showSdkDurationWindow;
+                            const auto show = choice == 18 ? ostfstudio::showSdkPackageReadiness
+                                : choice == 11 ? ostfstudio::showSdkNoteWindow : ostfstudio::showSdkDurationWindow;
                             if (safe && owner) show(*owner.getComponent(), inspected, runtime,
                                 [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
                         });

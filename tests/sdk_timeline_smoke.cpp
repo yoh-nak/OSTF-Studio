@@ -297,6 +297,22 @@ static void awaitModalButton(juce::String name, int retries, std::function<void(
     juce::Timer::callAfterDelay(100, [=] { awaitModalButton(name, retries - 1, ready, title); });
 }
 
+static void awaitPackageReadiness(juce::Component::SafePointer<juce::AlertWindow> dialog, int retries,
+                                  std::function<void(int)> finished) {
+    auto* text = dialog ? dynamic_cast<juce::TextEditor*>(dialog->getCustomComponent(0)) : nullptr;
+    if (!text || !text->isReadOnly()) { finished(103); return; }
+    const auto report = text->getText();
+    if (retries > 0 && report == TRANS("Checking OSTFP package...")) {
+        juce::Timer::callAfterDelay(100, [=] { awaitPackageReadiness(dialog, retries - 1, finished); });
+        return;
+    }
+    const bool ready = report.contains(TRANS("Read with SDK") + "  /  " + TRANS("Ready"))
+        && report.contains(TRANS("Real-time processing") + "  /  " + TRANS("Further checks required"));
+    if (!ready) std::cerr << "Package readiness: " << report << "\n";
+    dialog->exitModalState(0);
+    finished(ready ? 0 : 104);
+}
+
 static void chooseCandidateParameter(juce::AlertWindow* job, int index, std::function<void(int)> finished) {
     auto* dialog = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
     const auto label = index == 0 ? TRANS("Saved value") + "  0.15" : TRANS("Candidate value") + "  0.8";
@@ -529,6 +545,15 @@ void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> f
     }
     if (screenshot == "--audio-note-copy") {
         finished(overview && overview->getButton(TRANS("Align WAV note candidates...")) ? 0 : 101);
+        return;
+    }
+    if (screenshot == "--package-readiness") {
+        auto* open = overview ? overview->getButton(TRANS("Check OSTFP readiness...")) : nullptr;
+        if (!open) { finished(102); return; }
+        open->onClick();
+        awaitModalButton(TRANS("Close"), 300, [finished](juce::AlertWindow* dialog) {
+            awaitPackageReadiness(dialog, 300, finished);
+        }, TRANS("OSTFP readiness"));
         return;
     }
     if (screenshot == "--dsp-sidechain") {

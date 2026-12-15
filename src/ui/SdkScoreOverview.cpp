@@ -1278,6 +1278,65 @@ static juce::String formatScoreChecks(const juce::var& data) {
     return text;
 }
 
+juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, const juce::File& python, juce::var& report) {
+    if (!inspected.package || !isSdkCandidateScore(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "package-readiness");
+    if (auto status = readSdkReport(inspected, python, std::move(request), report); status.failed()) return status;
+    const auto identity = inspected.package->original.identify();
+    const auto reported = report["originalIdentity"];
+    if (juce::int64(reported["byteLength"]) != static_cast<juce::int64>(identity.byteLength)
+        || reported["sha256"].toString() != juce::String(identity.sha256))
+        return juce::Result::fail("SDK.IDENTITY_MISMATCH");
+    if (!report["operations"].isObject() || !report["findings"].isArray()
+        || !report["findingCount"].isInt() || int(report["findingCount"]) < report["findings"].size())
+        return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    return juce::Result::ok();
+}
+
+juce::String formatSdkPackageReadiness(const juce::var& report) {
+    const std::pair<const char*, juce::String> operations[]{
+        {"read", TRANS("Read with SDK")}, {"preserve", TRANS("Preserve original bytes")},
+        {"edit", TRANS("Edit package")}, {"preview", TRANS("Preview retained audio")},
+        {"offlineRender", TRANS("Render offline")}, {"realTime", TRANS("Real-time processing")},
+    };
+    const std::pair<const char*, juce::String> reasons[]{
+        {"bounded-edition-read", TRANS("Passed bounded SDK reading checks")},
+        {"edition-unreadable", TRANS("The SDK could not open the package")},
+        {"exact-original-bytes", TRANS("The original bytes are available")},
+        {"input-not-captured", TRANS("The SDK could not capture the input")},
+        {"edit-scope-and-dependencies-required", TRANS("Check edit scope and dependencies")},
+        {"retained-audio-subjects-and-decoder-required", TRANS("Check retained audio and decoder")},
+        {"no-bound-retained-audio-candidate", TRANS("No bound retained audio candidate")},
+        {"render-invocation-and-resources-required", TRANS("Check render settings and resources")},
+        {"runtime-abi-and-host-evidence-required", TRANS("Check the runtime ABI and host evidence")},
+    };
+    juce::StringArray lines;
+    for (const auto& [key, label] : operations) {
+        const auto operation = report["operations"][key];
+        const auto state = operation["status"].toString();
+        const auto status = state == "ready" ? TRANS("Ready") : state == "blocked" ? TRANS("Blocked")
+            : state == "requires-check" ? TRANS("Further checks required") : TRANS("Unavailable");
+        const auto reason = operation["reason"].toString();
+        const auto labelForReason = std::find_if(std::begin(reasons), std::end(reasons),
+            [&](const auto& entry) { return reason == entry.first; });
+        lines.add(label + "  /  " + status + "   " + (labelForReason == std::end(reasons) ? reason : labelForReason->second));
+    }
+    lines.add({});
+    lines.add(TRANS("Package validation diagnostics") + "   " + report["findingCount"].toString());
+    if (const auto* findings = report["findings"].getArray()) {
+        for (const auto& finding : *findings) {
+            lines.add((finding["code"].toString() + "   " + finding["targetId"].toString() + "   "
+                + finding["memberPath"].toString() + finding["pointer"].toString()).trimEnd());
+            if (const auto cause = finding["cause"].toString(); cause.isNotEmpty())
+                lines.add("  " + cause.substring(0, 800));
+        }
+        if (const int omitted = int(report["findingCount"]) - findings->size(); omitted > 0)
+            lines.add(TRANS("Additional rows") + "  " + juce::String(omitted));
+    }
+    return lines.joinIntoString("\n");
+}
+
 juce::Result inspectSdkMidiTakes(const SdkScoreInspection& inspected, const juce::File& python, juce::String& report) {
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "inspect-midi-takes");

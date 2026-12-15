@@ -50,6 +50,8 @@ juce::Result inspectSdkMidiTakes(const SdkScoreInspection&, const juce::File& py
 juce::Result readSdkSessionParts(const SdkScoreInspection&, const juce::File& python, juce::var& report);
 juce::Result inspectSdkAudioModel(const SdkScoreInspection&, const juce::File& python, juce::String& report,
                                  juce::Array<juce::var>* groups = nullptr);
+juce::Result inspectSdkPackageReadiness(const SdkScoreInspection&, const juce::File& python, juce::var& report);
+juce::String formatSdkPackageReadiness(const juce::var& report);
 juce::Result inspectSdkAudioComp(const SdkScoreInspection&, const juce::File& python,
                                 const juce::String& group, const juce::var& comp, juce::var& review);
 juce::Result inspectSdkAudioVisit(const SdkScoreInspection&, const juce::File& python,

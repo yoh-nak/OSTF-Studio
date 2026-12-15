@@ -1747,6 +1747,10 @@ int main(int argc, char** argv) {
             if (action == "catalog" && argc == 5) status = sdkPerformanceCatalog(project, python, report);
             if (action == "session-parts" && argc == 5) status = readSdkSessionParts(project, python, report);
             if (action == "claims" && argc == 5) status = sdkPerformanceCatalog(project, python, report, true);
+            if (action == "package-readiness" && argc == 5) {
+                status = inspectSdkPackageReadiness(project, python, report);
+                if (status.wasOk()) report.getDynamicObject()->setProperty("summary", formatSdkPackageReadiness(report));
+            }
             if (action == "audio-model" && argc == 5) {
                 juce::String model;
                 status = inspectSdkAudioModel(project, python, model);
