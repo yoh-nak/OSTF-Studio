@@ -2,6 +2,7 @@
 #include "ui/SdkExchangeView.h"
 #include "ui/SdkScoreOverview.h"
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <algorithm>
 
 namespace ostfstudio {
 namespace {
@@ -24,6 +25,12 @@ public:
         if (addChoices("dsp", TRANS("Portable DSP graph"))) {
             addComboBox("tail", {TRANS("Include the graph tail"), TRANS("Input duration only")}, TRANS("Render duration"));
             getComboBoxComponent("tail")->setSelectedItemIndex(0, juce::dontSendNotification);
+            const auto& graphs = *catalog_["dsp"].getArray();
+            if (std::any_of(graphs.begin(), graphs.end(), [](const auto& graph) { return graph.hasProperty("sidechain"); })) {
+                addComboBox("detector", {TRANS("Use main WAV only"), TRANS("Choose a sidechain WAV")}, TRANS("Sidechain input"));
+                getComboBoxComponent("dsp")->onChange = [this] { updateDetectorChoice(false, true); };
+                updateDetectorChoice(false, true);
+            }
             addButton(TRANS("Render a WAV..."), 2);
             getButton(TRANS("Render a WAV..."))->onClick = [this] { render(); };
         }
@@ -86,6 +93,17 @@ private:
     juce::String selected(const char* key) {
         return catalog_[key][getComboBoxComponent(key)->getSelectedItemIndex()]["id"].toString();
     }
+    juce::var selectedDetector() {
+        return catalog_["dsp"][getComboBoxComponent("dsp")->getSelectedItemIndex()]["sidechain"];
+    }
+    void updateDetectorChoice(bool busy, bool reset = false) {
+        if (auto* choice = getComboBoxComponent("detector")) {
+            const auto port = selectedDetector();
+            const auto required = bool(port["required"]);
+            if (reset) choice->setSelectedItemIndex(required ? 1 : 0, juce::dontSendNotification);
+            choice->setEnabled(!busy && port.isObject() && !required);
+        }
+    }
     void setBusy(bool busy) {
         for (int i = 0; i < getNumButtons(); ++i) {
             auto* button = getButton(i);
@@ -94,6 +112,9 @@ private:
         if (auto* choice = getComboBoxComponent("velocity")) choice->setEnabled(!busy);
         if (auto* choice = getComboBoxComponent("external")) choice->setEnabled(!busy);
         if (auto* choice = getComboBoxComponent("fallback")) choice->setEnabled(!busy);
+        if (auto* choice = getComboBoxComponent("dsp")) choice->setEnabled(!busy);
+        if (auto* choice = getComboBoxComponent("tail")) choice->setEnabled(!busy);
+        updateDetectorChoice(busy);
     }
     void chooseFallbackFile(bool save) {
         setBusy(true);
@@ -229,29 +250,44 @@ private:
     }
     void render() {
         setBusy(true);
+        const auto* choice = getComboBoxComponent("detector");
+        const auto port = choice && choice->getSelectedItemIndex() == 1 ? selectedDetector()["id"].toString() : juce::String{};
         chooser_ = std::make_unique<juce::FileChooser>(TRANS("Choose input WAV"), source_.getParentDirectory(), "*.wav");
         chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-            [self = juce::Component::SafePointer(this), graph = selected("dsp"),
+            [self = juce::Component::SafePointer(this), graph = selected("dsp"), port,
              tail = getComboBoxComponent("tail")->getSelectedItemIndex() == 0](const juce::FileChooser& chooser) {
-                juce::MessageManager::callAsync([self, wave = chooser.getResult(), graph, tail] {
+                juce::MessageManager::callAsync([self, wave = chooser.getResult(), graph, tail, port] {
                     if (!self) return;
                     if (wave == juce::File{}) self->setBusy(false);
+                    else if (port.isNotEmpty()) self->chooseDetector(wave, graph, tail, port);
                     else self->chooseOutput(wave, graph, tail);
                 });
             });
     }
-    void chooseOutput(juce::File wave, juce::String graph, bool tail) {
+    void chooseDetector(juce::File wave, juce::String graph, bool tail, juce::String port) {
+        chooser_ = std::make_unique<juce::FileChooser>(TRANS("Choose a sidechain WAV") + "  /  " + port,
+                                                      wave.getParentDirectory(), "*.wav");
+        chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [self = juce::Component::SafePointer(this), wave, graph, tail, port](const juce::FileChooser& chooser) {
+                juce::MessageManager::callAsync([self, wave, graph, tail, port, detector = chooser.getResult()] {
+                    if (!self) return;
+                    if (detector == juce::File{}) self->setBusy(false);
+                    else self->chooseOutput(wave, graph, tail, {port, detector});
+                });
+            });
+    }
+    void chooseOutput(juce::File wave, juce::String graph, bool tail, SdkDspSidechain sidechain = {}) {
         auto target = wave.getSiblingFile(wave.getFileNameWithoutExtension() + "-render.wav").getNonexistentSibling();
         chooser_ = std::make_unique<juce::FileChooser>(TRANS("Save rendered WAV"), target, "*.wav");
         chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-            | juce::FileBrowserComponent::warnAboutOverwriting, [self = juce::Component::SafePointer(this), wave, graph, tail]
+            | juce::FileBrowserComponent::warnAboutOverwriting, [self = juce::Component::SafePointer(this), wave, graph, tail, sidechain]
             (const juce::FileChooser& chooser) {
                 if (!self) return;
                 const auto output = chooser.getResult();
                 if (output == juce::File{}) { self->setBusy(false); return; }
                 self->setMessage(TRANS("Rendering WAV..."));
-                self->schedule_([self, project = self->project_, python = self->python_, source = self->source_, wave, graph, tail, output] {
-                    const auto result = renderSdkDspWave(*project, python, graph, source, wave, output, tail);
+                self->schedule_([self, project = self->project_, python = self->python_, source = self->source_, wave, graph, tail, output, sidechain] {
+                    const auto result = renderSdkDspWave(*project, python, graph, source, wave, output, tail, sidechain);
                     juce::MessageManager::callAsync([self, result, output] {
                         if (!self) return;
                         self->setBusy(false);

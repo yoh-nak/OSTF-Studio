@@ -360,4 +360,50 @@ with TemporaryDirectory() as temp:
     audio.write_bytes(bad)
     invoke(project, "render", "delayed-inversion", audio, output, "tail", error=b"DSP stopped at frame")
     assert output.read_bytes() == saved
+
+    def detector_project(source_project, destination):
+        # The SDK 1.1 serial subset accepts an explicit mono-to-stereo unity
+        # matrix on the detector branch of the pinned compressor example.
+        with ZipFile(source_project) as package:
+            members = {name: package.read(name) for name in package.namelist()}
+        manifest = json.loads(members["manifest.json"])
+        descriptor = next(row for row in manifest["documents"] if row["role"] == "dsp")
+        path = descriptor["path"]
+        document = json.loads(members[path])
+        graph = document["graphs"][0]
+        graph["inputs"].append(dict(id="key", binding="sidechain", channels=1, required=True))
+        graph["nodes"].append(dict(id="duplicate", kind="matrix", channels=2, inputChannels=1, coefficients=[[1], [1]]))
+        graph["connections"].extend((
+            {"from": dict(kind="input", id="key"), "to": dict(kind="node", id="duplicate", port="in")},
+            {"from": dict(kind="node", id="duplicate"), "to": dict(kind="node", id="shape", port="detector")},
+        ))
+        members[path] = json.dumps(document).encode()
+        descriptor["sha256"] = sha256(members[path]).hexdigest()
+        members["manifest.json"] = json.dumps(manifest).encode()
+        with ZipFile(destination, "w") as package:
+            for name, data in members.items():
+                package.writestr(name, data)
+
+    main_wav, detector_wav = folder / "main.wav", folder / "detector.wav"
+    wrong_clock_wav = folder / "wrong-clock.wav"
+    pcm(main_wav, 48000)
+    pcm(wrong_clock_wav, 44100)
+    detector_pcm = struct.pack("<2f", 4, 0)
+    detector_wav.write_bytes(struct.pack("<4sI4s4sIHHIIHHH4sII4sI", b"RIFF", 50 + len(detector_pcm), b"WAVE",
+        b"fmt ", 18, 3, 1, 48000, 48000 * 4, 4, 32, 0, b"fact", 4, 2, b"data", len(detector_pcm)) + detector_pcm)
+    for index, project in enumerate(editions("serial-compressor.ostfp")):
+        keyed = folder / f"keyed-{index}.ostfp"
+        detector_project(project, keyed)
+        original = keyed.read_bytes()
+        assert invoke(keyed, "catalog")["dsp"][0]["sidechain"] == {"id": "key", "required": True}
+        invoke(keyed, "render", "compress", main_wav, output, "trim", "key", detector_wav)
+        assert float_samples(output) == (-0.5, 0.25, 0.25, -0.5)
+        saved = output.read_bytes()
+        invoke(keyed, "render", "compress", main_wav, output, "trim", error=b"SDK.UNRESOLVED_RESOURCE")
+        invoke(keyed, "render", "compress", main_wav, output, "trim", "wrong", detector_wav, error=b"SDK.INVALID_ARGUMENT")
+        invoke(keyed, "render", "compress", main_wav, output, "trim", "key", main_wav, error=b"SDK.INVALID_ARGUMENT")
+        invoke(keyed, "render", "compress", wrong_clock_wav, output, "trim", "key", detector_wav, error=b"sample rate and frame count")
+        detector_bytes = detector_wav.read_bytes()
+        invoke(keyed, "render", "compress", main_wav, detector_wav, "trim", "key", detector_wav, error=b"different file")
+        assert output.read_bytes() == saved and detector_wav.read_bytes() == detector_bytes and keyed.read_bytes() == original
 print("Verified Expression sampling and interpretation, Reproducibility observations and serial DSP output.")

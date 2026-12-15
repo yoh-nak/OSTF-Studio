@@ -68,6 +68,11 @@
       "sha256": "fc776630a96ee1ba5f2a80848a0b62521e2c586a204d4ea85bcd3878dbdd0bf1"
     },
     {
+      "upstream": "examples/sdk/serial-compressor.ostfp",
+      "path": "tests/fixtures/sdk/serial-compressor.ostfp",
+      "sha256": "1666705c0308e43f161c631c0ee9bab1bdca2bacf42d685e794c804fa31c6c4c"
+    },
+    {
       "upstream": "sdk/fixtures/musical-snapshot-projection.json",
       "path": "tests/fixtures/sdk/musical-snapshot-projection.json",
       "sha256": "5eaa154fa9a30dfc730664a421c49744302dee029fa59bc1642b75d56f8cdf42"

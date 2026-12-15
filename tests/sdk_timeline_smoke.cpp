@@ -527,6 +527,24 @@ void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> f
         }, TRANS("Session parts"));
         return;
     }
+    if (screenshot == "--dsp-sidechain") {
+        auto* open = overview ? overview->getButton(TRANS("Expression and Portable DSP")) : nullptr;
+        if (!open) { finished(98); return; }
+        open->onClick();
+        awaitModalButton(TRANS("Render a WAV..."), 300, [finished](juce::AlertWindow* dialog) {
+            auto* graph = dialog ? dialog->getComboBoxComponent("dsp") : nullptr;
+            auto* detector = dialog ? dialog->getComboBoxComponent("detector") : nullptr;
+            if (!graph || graph->getNumItems() != 3 || !detector) { finished(99); return; }
+            const bool required = !detector->isEnabled() && detector->getSelectedItemIndex() == 1;
+            graph->setSelectedItemIndex(1, juce::sendNotificationSync);
+            const bool optional = detector->isEnabled() && detector->getSelectedItemIndex() == 0;
+            graph->setSelectedItemIndex(2, juce::sendNotificationSync);
+            const bool plain = !detector->isEnabled() && detector->getSelectedItemIndex() == 0;
+            dialog->exitModalState(0);
+            finished(required && optional && plain ? 0 : 100);
+        });
+        return;
+    }
     if (screenshot == "--dsp-fallback") {
         auto* open = overview ? overview->getButton(TRANS("Expression and Portable DSP")) : nullptr;
         if (!open) { finished(80); return; }

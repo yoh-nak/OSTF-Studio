@@ -110,7 +110,16 @@ def performance_catalog(project, equality_only=False):
                     if criterion not in ("bytes-equal", "json-value-equal"):
                         continue
                     label = f"{identifier}  /  {criterion}"
-                catalog[key].append({"id": identifier, "label": label})
+                entry = {"id": identifier, "label": label}
+                if key == "dsp" and isinstance(row.get("inputs"), list):
+                    detectors = [port for port in row["inputs"]
+                                 if isinstance(port, dict) and port.get("binding") == "sidechain"]
+                    if len(detectors) == 1:
+                        port = detectors[0]
+                        if (isinstance(port.get("id"), str) and port["id"] and "\0" not in port["id"]
+                                and type(port.get("required")) is bool):
+                            entry["sidechain"] = {"id": port["id"], "required": port["required"]}
+                catalog[key].append(entry)
     return catalog
 
 
@@ -331,9 +340,11 @@ def performance_operation(folder, project, request, limits, candidate):
         import struct
 
         rate, channels = request["rate"], request["channels"]
-        result = render_portable_dsp_serial(project, request["id"], (folder / "render-input").read_bytes(),
-            dict(sampleRateHz=rate, channels=channels, includeTail=request["tail"], maxFrames=4194304,
-                 maxNodeSamples=32000000, maxDelaySamples=4194304))
+        options = dict(sampleRateHz=rate, channels=channels, includeTail=request["tail"], maxFrames=4194304,
+                       maxNodeSamples=32000000, maxDelaySamples=4194304)
+        if "sidechainPort" in request:
+            options["sidechain"] = dict(portId=request["sidechainPort"], inputF64le=(folder / "render-detector").read_bytes())
+        result = render_portable_dsp_serial(project, request["id"], (folder / "render-input").read_bytes(), options)
         if result["status"] != "complete":
             failure = result["failure"]
             raise ValueError(f'DSP stopped at frame {failure["frame"]}, channel {failure["channel"] + 1}.')

@@ -474,9 +474,11 @@ function editScoreTitle(text, version, title, budget, keepTitle) {
     return saveInspectedScore(destination, {begin, begin + text.getNumBytesAsUTF8()});
 }
 
+struct SdkDspInputs { juce::MemoryBlock main, detector; };
+
 static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce::File& python,
         const juce::var& request, AnalysisWorkspace& workspace, const juce::Array<juce::File>& messages = {},
-        int projectAttachments = 0, const juce::MemoryBlock* renderInput = nullptr) {
+        int projectAttachments = 0, const SdkDspInputs* renderInput = nullptr) {
     const auto needPython = TRANS("Select Python 3.11 or later in Settings > SDK writer Python.");
     if (!python.existsAsFile()) return juce::Result::fail(needPython);
     const auto& dir = workspace.dir;
@@ -488,8 +490,12 @@ static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce
     if (ec) return juce::Result::fail(TRANS("Could not prepare the SDK writer."));
 #endif
     const auto input = dir.getChildFile("input");
-    if (renderInput && !dir.getChildFile("render-input").replaceWithData(renderInput->getData(), renderInput->getSize()))
-        return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    if (renderInput) {
+        const auto& [main, detector] = *renderInput;
+        if (!dir.getChildFile("render-input").replaceWithData(main.getData(), main.getSize())
+            || (!detector.isEmpty() && !dir.getChildFile("render-detector").replaceWithData(detector.getData(), detector.getSize())))
+            return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    }
     if (messages.size() > 256) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     const bool pcmEvidence = request["operation"].toString() == "pcm-evidence";
     const bool externalAsset = request["operation"].toString() == "check-external-asset";
@@ -955,7 +961,7 @@ juce::Result inspectSdkProjectHistory(const SdkScoreInspection& inspected, const
 
 static juce::Result saveSdkVerifiedMember(const juce::File& destination, const SdkScoreInspection& inspected,
                                          const juce::File& python, std::unique_ptr<juce::DynamicObject> request,
-                                         const juce::MemoryBlock* renderInput = nullptr, juce::var* receipt = nullptr) {
+                                         const SdkDspInputs* renderInput = nullptr, juce::var* receipt = nullptr) {
     const bool allowEmpty = request->getProperty("operation").toString() == "extract-interchange-original";
     request->setProperty("package", true);
     request->setProperty("version", juce::String(inspected.score->version));
@@ -1132,12 +1138,10 @@ juce::Result sampleSdkExpression(const SdkScoreInspection& inspected, const juce
     return readSdkReport(inspected, python, std::move(request), sample);
 }
 
-juce::Result renderSdkDspWave(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& graph,
-                              const juce::File& project, const juce::File& wave, const juce::File& destination, bool tail) {
-    if (!inspected.package || !inspected.score) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
-    if (!destination.hasFileExtension("wav")) return juce::Result::fail(TRANS("Choose a .") + juce::String("wav") + TRANS(" filename"));
-    for (const auto& source : {project, wave})
-        if (auto status = checkSdkCopyDestination(destination, source); status.failed()) return status;
+struct DspWaveFormat { double rate = 0; unsigned channels = 0; juce::int64 frames = 0; };
+
+static juce::Result readDspWave(const juce::File& wave, juce::MemoryBlock& raw, DspWaveFormat& format,
+                                const DspWaveFormat* main = nullptr) {
     auto stream = wave.createInputStream();
     if (!stream) return juce::Result::fail("SDK.INPUT_READ_FAILED");
     std::unique_ptr<juce::AudioFormatReader> audio(juce::WavAudioFormat{}.createReaderFor(stream.release(), true));
@@ -1145,7 +1149,9 @@ juce::Result renderSdkDspWave(const SdkScoreInspection& inspected, const juce::F
         return juce::Result::fail(TRANS("Select a mono or stereo WAV containing audio."));
     if (audio->lengthInSamples > 4194304 || audio->sampleRate < 1 || audio->sampleRate > 768000)
         return juce::Result::fail("SDK.RESOURCE_LIMIT");
-    juce::MemoryBlock raw;
+    format = {audio->sampleRate, audio->numChannels, audio->lengthInSamples};
+    if (main && (format.rate != main->rate || format.frames != main->frames))
+        return juce::Result::fail(TRANS("The sidechain WAV must match the main WAV's sample rate and frame count."));
     juce::MemoryOutputStream out(raw, false);
     out.preallocate(size_t(audio->lengthInSamples) * audio->numChannels * sizeof(double));
     constexpr int block = 4096;
@@ -1161,12 +1167,32 @@ juce::Result renderSdkDspWave(const SdkScoreInspection& inspected, const juce::F
             }
     }
     out.flush();
+    return juce::Result::ok();
+}
+
+juce::Result renderSdkDspWave(const SdkScoreInspection& inspected, const juce::File& python, const juce::String& graph,
+                              const juce::File& project, const juce::File& wave, const juce::File& destination, bool tail,
+                              const SdkDspSidechain& sidechain) {
+    if (!inspected.package || !inspected.score) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    if (!destination.hasFileExtension("wav")) return juce::Result::fail(TRANS("Choose a .") + juce::String("wav") + TRANS(" filename"));
+    for (const auto& source : {project, wave})
+        if (auto status = checkSdkCopyDestination(destination, source); status.failed()) return status;
+    if (sidechain.portId.isEmpty() != (sidechain.wave == juce::File{})) return juce::Result::fail("SDK.INVALID_ARGUMENT");
+    SdkDspInputs raw;
+    DspWaveFormat main;
+    if (auto status = readDspWave(wave, raw.main, main); status.failed()) return status;
+    if (sidechain.portId.isNotEmpty()) {
+        if (auto status = checkSdkCopyDestination(destination, sidechain.wave); status.failed()) return status;
+        DspWaveFormat detector;
+        if (auto status = readDspWave(sidechain.wave, raw.detector, detector, &main); status.failed()) return status;
+    }
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "render-serial-dsp");
     request->setProperty("id", graph);
-    request->setProperty("rate", int(audio->sampleRate));
-    request->setProperty("channels", int(audio->numChannels));
+    request->setProperty("rate", int(main.rate));
+    request->setProperty("channels", int(main.channels));
     request->setProperty("tail", tail);
+    if (sidechain.portId.isNotEmpty()) request->setProperty("sidechainPort", sidechain.portId);
     return saveSdkVerifiedMember(destination, inspected, python, std::move(request), &raw);
 }
 

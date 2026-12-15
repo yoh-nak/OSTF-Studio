@@ -1799,8 +1799,9 @@ int main(int argc, char** argv) {
             }
             if (action == "verify" && argc == 7) status = saveSdkEqualityReport(project, python, argv[5], source, juce::File(argv[6]), report);
             if (action == "sample" && argc == 7) status = sampleSdkExpression(project, python, argv[5], argv[6], report);
-            if (action == "render" && argc == 9) status = renderSdkDspWave(project, python, argv[5], source,
-                juce::File(argv[6]), juce::File(argv[7]), std::string_view(argv[8]) == "tail");
+            if (action == "render" && (argc == 9 || argc == 11)) status = renderSdkDspWave(project, python, argv[5], source,
+                juce::File(argv[6]), juce::File(argv[7]), std::string_view(argv[8]) == "tail",
+                argc == 11 ? SdkDspSidechain{juce::String(argv[9]), juce::File(argv[10])} : SdkDspSidechain{});
             if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
             if (report.isObject()) std::cout << juce::JSON::toString(report);
             return 0;
