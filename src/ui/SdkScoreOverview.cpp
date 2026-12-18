@@ -307,7 +307,8 @@ bool hasSdkPackageOverview(const juce::var& manifest) {
                                        manifest["score"]["version"].toString().toStdString()) != ostf::OstfpVersionFamily::unsupported;
 }
 
-SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
+SdkScoreInspection inspectSdkPackage(juce::InputStream& input,
+                                    std::shared_ptr<const ostf::OstfpStoredZipInspection>* rejected) {
     // Read once. The displayed metadata and the extractable bytes come from the same verified member.
     auto archive = [&] {
         const auto initial = input.getPosition();
@@ -332,9 +333,19 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
                                      ostf::inflateOstfpWithZlib, ostf::ostfpUnicode15PathKey);
     }();
     const auto versions = ostf::identifyOstfpDeclaredVersions(archive, limits.manifestBytes);
-    if (ostf::classifyOstfpVersions(versions.packageVersion, versions.scoreVersion) == ostf::OstfpVersionFamily::unsupported)
+    const auto family = ostf::classifyOstfpVersions(versions.packageVersion, versions.scoreVersion);
+    if (family == ostf::OstfpVersionFamily::unsupported)
         throw ostf::ByteError("SDK.UNSUPPORTED_VERSION");
-    const auto verified = ostf::prepareOstfpReadOnlyScore(archive, limits.manifestBytes, limits.memberBytes);
+    const auto verified = [&] {
+        try {
+            return ostf::prepareOstfpReadOnlyScore(archive, limits.manifestBytes, limits.memberBytes);
+        } catch (const ostf::ByteError& error) {
+            if (rejected && family == ostf::OstfpVersionFamily::candidate60
+                && std::string_view(error.code()) == "SDK.INVALID_MANIFEST")
+                *rejected = std::make_shared<const ostf::OstfpStoredZipInspection>(std::move(archive));
+            throw;
+        }
+    }();
     auto inspection = inspectScore(verified.score, true);
     const auto manifestBytes = archive.readMember("manifest.json", limits.manifestBytes);
     const auto manifest = ostf::decodeOstfpManifestJson(manifestBytes);
@@ -929,6 +940,13 @@ juce::Result saveSdkLiteCopy(const juce::File& destination, const juce::File& so
     return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(copy.bytes.getData()), copy.bytes.getSize()});
 }
 
+static juce::Result readSdkReportFile(const AnalysisWorkspace& workspace, juce::var& data) {
+    const auto output = workspace.dir.getChildFile("report.json");
+    if (output.getSize() <= 0 || output.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    data = juce::JSON::parse(output);
+    return data.isObject() ? juce::Result::ok() : juce::Result::fail("SDK.INVALID_STRUCTURE");
+}
+
 static juce::Result runSdkReport(AnalysisWorkspace& workspace, const SdkScoreInspection& inspected, const juce::File& python,
                                 std::unique_ptr<juce::DynamicObject> request, juce::var& data, bool packaged,
                                 const juce::Array<juce::File>& inputs, int projectAttachments = 0) {
@@ -937,11 +955,7 @@ static juce::Result runSdkReport(AnalysisWorkspace& workspace, const SdkScoreIns
     request->setProperty("version", juce::String(inspected.score->version));
     auto result = packaged ? runSdkWorker(inspected.package->original.copyBytes(), python, juce::var(request.release()), workspace, inputs, projectAttachments)
                            : runSdkWorker(inspected, python, false, juce::var(request.release()), workspace);
-    if (result.failed()) return result;
-    const auto output = workspace.dir.getChildFile("report.json");
-    if (output.getSize() <= 0 || output.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
-    data = juce::JSON::parse(output);
-    return data.isObject() ? juce::Result::ok() : juce::Result::fail("SDK.INVALID_STRUCTURE");
+    return result.failed() ? result : readSdkReportFile(workspace, data);
 }
 
 static juce::Result readSdkReport(const SdkScoreInspection& inspected, const juce::File& python,
@@ -1339,6 +1353,27 @@ juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, con
             || score["sha256"].toString() != juce::SHA256(inspected.scoreBytes.data(), inspected.scoreBytes.size()).toHexString())
             return juce::Result::fail("SDK.IDENTITY_MISMATCH");
     }
+    return juce::Result::ok();
+}
+
+juce::Result inspectRejectedSdkPackage(const SdkScoreInspection& inspection, const juce::File& python, juce::var& report) {
+    if (!inspection.rejectedPackage) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    const auto& original = inspection.rejectedPackage->original;
+    const auto identity = original.identify();
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("package", true);
+    request->setProperty("version", "6.0.0");
+    request->setProperty("operation", "package-readiness");
+    request->setProperty("archiveSha256", juce::String(identity.sha256));
+    request->setProperty("externalAssetIds", juce::Array<juce::var>{});
+    AnalysisWorkspace workspace;
+    if (auto status = runSdkWorker(original.copyBytes(), python, juce::var(request.release()), workspace); status.failed())
+        return status;
+    if (auto status = readSdkReportFile(workspace, report); status.failed()) return status;
+    const auto reported = report["originalIdentity"];
+    if (juce::int64(reported["byteLength"]) != static_cast<juce::int64>(identity.byteLength)
+        || reported["sha256"].toString() != juce::String(identity.sha256))
+        return juce::Result::fail("SDK.IDENTITY_MISMATCH");
     return juce::Result::ok();
 }
 

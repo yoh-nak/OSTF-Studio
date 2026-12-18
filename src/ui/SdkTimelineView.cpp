@@ -1046,20 +1046,22 @@ void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkSc
         }
 
         void refresh() {
-            setMessage({});
+            setMessage(song->rejectedPackage ? TRANS("Studio could not open this project. Review the SDK diagnostics below.")
+                                             : juce::String{});
             busy = true;
             updateControls();
             result.setText(TRANS("Checking OSTFP package..."), false);
             schedule([safe = juce::Component::SafePointer(this), project = song, runtime = python,
                       supplied = suppliedFiles()] {
                 juce::var data;
-                const auto status = inspectSdkPackageReadiness(*project, runtime, data, supplied);
+                const auto status = project->rejectedPackage ? inspectRejectedSdkPackage(*project, runtime, data)
+                                                             : inspectSdkPackageReadiness(*project, runtime, data, supplied);
                 juce::MessageManager::callAsync([safe, status, data] {
                     if (!safe) return;
                     safe->result.setText(status.failed() ? status.getErrorMessage() : formatSdkPackageReadiness(data), false);
                     safe->result.setCaretPosition(0);
                     safe->waveIds.clear();
-                    if (const auto waves = data["retainedWaves"]; status.wasOk() && waves.isArray())
+                    if (const auto waves = data["retainedWaves"]; !safe->song->rejectedPackage && status.wasOk() && waves.isArray())
                         for (const auto& wave : *waves.getArray()) safe->waveIds.add(wave.toString());
                     if (!safe->waveIds.isEmpty() && !safe->getButton(TRANS("Save stored WAV..."))) {
                         safe->addButton(TRANS("Save stored WAV..."), 3);

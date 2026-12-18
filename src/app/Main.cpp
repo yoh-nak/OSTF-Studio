@@ -429,7 +429,8 @@ public:
                     if (startupSmoke) {
                         const auto finish = [this](int result) { setApplicationReturnValue(result); quit(); };
                         const bool ready = mainWindow_ && mainWindow_->isShowing() && opened;
-                        if (ready && timelineSmoke) checkSdkTimeline(screenshot, finish);
+                        if (timelineSmoke && (ready || (!opened && mainWindow_ && screenshot == "--rejected-ostfp")))
+                            checkSdkTimeline(screenshot, finish);
                         else finish(ready ? 0 : 1);
                     }
                 });

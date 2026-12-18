@@ -22,6 +22,7 @@ struct SdkScoreInspection {
     juce::StringArray productionPcmIds;
     std::shared_ptr<const ostf::OstfScoreOverview> score;
     std::shared_ptr<const ostf::OstfpStoredZipInspection> package;
+    std::shared_ptr<const ostf::OstfpStoredZipInspection> rejectedPackage;
     bool scoreUsesPackageAssets = false;
     bool scoreHasNoResources = false;
     bool hasExternalAssets = false;
@@ -56,6 +57,7 @@ juce::Result inspectSdkPackageReadiness(const SdkScoreInspection&, const juce::F
 juce::Result saveSdkReviewedFallbackWave(const SdkScoreInspection&, const juce::File& python, const juce::String& id,
     const juce::File& source, const juce::File& destination, const SdkReadinessFiles& supplied);
 juce::String formatSdkPackageReadiness(const juce::var& report);
+juce::Result inspectRejectedSdkPackage(const SdkScoreInspection&, const juce::File& python, juce::var& report);
 juce::Result inspectSdkAudioComp(const SdkScoreInspection&, const juce::File& python,
                                 const juce::String& group, const juce::var& comp, juce::var& review);
 juce::Result inspectSdkAudioVisit(const SdkScoreInspection&, const juce::File& python,
@@ -112,7 +114,8 @@ juce::Result saveSdkEditedCopy(const juce::File& destination, const juce::File& 
 juce::Result readOstfPreview(juce::InputStream&, std::unique_ptr<OstfpPreview>&, SdkScoreInspection* inspection);
 juce::Result readOstfpPreview(juce::InputStream&, std::unique_ptr<OstfpPreview>&, SdkScoreInspection* inspection);
 bool hasSdkPackageOverview(const juce::var& manifest);
-SdkScoreInspection inspectSdkPackage(juce::InputStream&);
+SdkScoreInspection inspectSdkPackage(juce::InputStream&,
+    std::shared_ptr<const ostf::OstfpStoredZipInspection>* rejected = nullptr);
 juce::Result saveInspectedScore(const juce::File& destination, const std::vector<std::uint8_t>& bytes);
 juce::Result checkSdkCopyDestination(const juce::File& destination, const juce::File& source);
 bool canCopySdkClip(const ostf::OstfScoreOverview&, size_t track, size_t clip);

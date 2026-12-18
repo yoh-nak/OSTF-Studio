@@ -1740,9 +1740,21 @@ int main(int argc, char** argv) {
         try {
             const juce::File source(argv[2]), python(argv[3]);
             juce::FileInputStream input(source);
-            const auto project = inspectSdkPackage(input);
             const std::string_view action(argv[4]);
             juce::var report;
+            if (action == "diagnose-rejected" && argc == 5) {
+                SdkScoreInspection rejected;
+                std::unique_ptr<OstfpPreview> loaded;
+                const auto opening = readOstfpPreview(input, loaded, &rejected);
+                if (opening.getErrorMessage() != "SDK.INVALID_MANIFEST" || loaded || rejected.package || rejected.score)
+                    return 1;
+                const auto diagnosis = inspectRejectedSdkPackage(rejected, python, report);
+                if (diagnosis.failed()) { std::cerr << diagnosis.getErrorMessage(); return 1; }
+                report.getDynamicObject()->setProperty("summary", formatSdkPackageReadiness(report));
+                std::cout << juce::JSON::toString(report);
+                return 0;
+            }
+            const auto project = inspectSdkPackage(input);
             auto status = juce::Result::fail("Invalid arguments");
             if (action == "catalog" && argc == 5) status = sdkPerformanceCatalog(project, python, report);
             if (action == "session-parts" && argc == 5) status = readSdkSessionParts(project, python, report);

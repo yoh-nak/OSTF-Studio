@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.1.25 rejected OSTFP diagnostics
+
+When native OSTFP 2.0 loading rejects an invalid Manifest, Studio retains that exact bounded archive for diagnostic review. If the SDK Python runtime is configured, the readiness window shows the SDK opening findings without loading the project or offering save and audition actions. The regression checks an undeclared binding target, the rejected archive identity and the independently verified Score result. [Integration review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1125-review)
+
+Windows x64 Release built the standalone application and VST3. Seven targeted CTests passed. Windows standalone smoke passed for an invalid Manifest that triggers the read-only report and for both existing overview paths. macOS, external VST3 hosting and physical audio output were outside the verification.
+
 ## OSTF SDK 1.1.25 retained WAV extraction
 
 The OSTFP 2.0 readiness dialog offers **Save stored WAV** for alternatives with an SDK-verified WAV binding. Saving uses `validate_edition_ostfp` with the user-selected assets, then the same SDK resource resolution and checked output writer as the existing fallback tool. The regression compares the extracted WAV with the official retained-preset fixture byte for byte and covers missing and mismatched assets and a destination that aliases a supplied file. [Integration review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1125-review)

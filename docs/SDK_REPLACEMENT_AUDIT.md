@@ -20,6 +20,8 @@ The same report now displays `retainedAudioCandidates` with the SDK's declared b
 
 The readiness dialog also uses `validate_edition_ostfp(external_assets=…)` to open the exact reviewed archive and resolve stored WAV bindings. The save action reruns validation with the explicitly supplied bytes before writing. It rejects a destination that aliases the source archive or any supplied asset. The regression compares the output to the embedded WAV and verifies that missing or mismatched presets preserve the existing destination.
 
+If native OSTFP 2.0 verification refuses an invalid Manifest, the SDK preflight can report details from the same bounded archive. The regression checks an undeclared binding ID that is refused by the normal reader and independently reports the affected Manifest row and the verified Score. This window inherits the loader's rejection and has no write or playback entry points.
+
 ## SDK 1.1.0 review
 
 The upstream publication record at `d96d49ec09da47a6f4ab964f80bf239185218886` confirms release 1.1.0 at the pinned revision. The local pin check verified the bundled files against that release and the SDK sources have no intervening changes on the reviewed upstream default branch. [Publication receipt](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/d96d49ec09da47a6f4ab964f80bf239185218886/docs/releases/receipts/SDK-1.1.0.json)

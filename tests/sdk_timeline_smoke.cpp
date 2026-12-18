@@ -297,13 +297,14 @@ static void awaitModalButton(juce::String name, int retries, std::function<void(
     juce::Timer::callAfterDelay(100, [=] { awaitModalButton(name, retries - 1, ready, title); });
 }
 
-static void awaitPackageReadiness(juce::Component::SafePointer<juce::AlertWindow> dialog, int retries, bool external, bool storedWave,
+static void awaitPackageReadiness(juce::Component::SafePointer<juce::AlertWindow> dialog, int retries, bool external,
+                                  bool storedWave, bool rejected,
                                   std::function<void(int)> finished) {
     auto* text = dialog ? dynamic_cast<juce::TextEditor*>(dialog->getCustomComponent(0)) : nullptr;
     if (!text || !text->isReadOnly()) { finished(103); return; }
     const auto report = text->getText();
     if (retries > 0 && report == TRANS("Checking OSTFP package...")) {
-        juce::Timer::callAfterDelay(100, [=] { awaitPackageReadiness(dialog, retries - 1, external, storedWave, finished); });
+        juce::Timer::callAfterDelay(100, [=] { awaitPackageReadiness(dialog, retries - 1, external, storedWave, rejected, finished); });
         return;
     }
     const auto* selection = dialog->getComboBoxComponent("external");
@@ -311,7 +312,11 @@ static void awaitPackageReadiness(juce::Component::SafePointer<juce::AlertWindow
     const auto* remove = dialog->getButton(TRANS("Remove supplied file"));
     const auto* saveWave = dialog->getButton(TRANS("Save stored WAV..."));
     const bool validWaveAction = storedWave ? saveWave && saveWave->isEnabled() : !saveWave || !saveWave->isEnabled();
-    const bool ready = validWaveAction && (external
+    const bool ready = validWaveAction && (rejected
+        ? !selection && !supply && report.contains(TRANS("Read with SDK") + "  /  " + TRANS("Blocked"))
+            && report.contains(TRANS("Read score overview") + "  /  " + TRANS("Ready"))
+            && report.contains("manifest.json/bindings/1")
+        : external
         ? selection && selection->getNumItems() == 2 && supply && supply->isEnabled()
             && remove && !remove->isEnabled()
             && report.contains(TRANS("Read with SDK") + "  /  " + TRANS("Blocked"))
@@ -516,6 +521,12 @@ void checkSdkProvider(juce::Component& studio, const juce::File& root, std::func
 
 void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> finished) {
     auto* overview = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+    if (screenshot == "--rejected-ostfp") {
+        awaitModalButton(TRANS("Close"), 300, [finished](juce::AlertWindow* dialog) {
+            awaitPackageReadiness(dialog, 300, false, false, true, finished);
+        }, TRANS("OSTFP readiness"));
+        return;
+    }
     if (screenshot == "--session-parts") {
         auto* open = overview ? overview->getButton(TRANS("Session parts")) : nullptr;
         if (!open) { finished(82); return; }
@@ -563,7 +574,7 @@ void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> f
         open->onClick();
         awaitModalButton(TRANS("Close"), 300, [finished, screenshot](juce::AlertWindow* dialog) {
             awaitPackageReadiness(dialog, 300, screenshot == "--readiness-external-assets",
-                                  screenshot == "--readiness-stored-wave", finished);
+                                  screenshot == "--readiness-stored-wave", false, finished);
         }, TRANS("OSTFP readiness"));
         return;
     }

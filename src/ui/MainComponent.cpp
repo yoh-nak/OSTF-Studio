@@ -4242,6 +4242,13 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
             else {
                 safe->statusLabel_.setText(juce::translate(result.getErrorMessage()), juce::dontSendNotification);
                 safe->loadingOverlay_.dismiss();
+                if (overview.rejectedPackage) {
+                    const auto runtime = configuredSdkPython(*safe->viewPreferences_.getUserSettings());
+                    if (runtime.existsAsFile())
+                        ostfstudio::showSdkPackageReadiness(*safe.getComponent(),
+                            std::make_shared<const ostfstudio::SdkScoreInspection>(std::move(overview)), runtime,
+                            {}, schedule);
+                }
             }
             if (finished) finished(result.wasOk());
         });

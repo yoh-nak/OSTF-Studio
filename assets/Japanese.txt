@@ -1669,6 +1669,7 @@ countries: jp
 "OSTFP readiness" = "OSTFPの利用条件"
 "Checking OSTFP package..." = "OSTFPパッケージを確認中..."
 "Read with SDK" = "SDKで読み込む"
+"Studio could not open this project. Review the SDK diagnostics below." = "Studioでプロジェクトを開けませんでした。下のSDK診断をご確認ください。"
 "Read score overview" = "スコア概要を読み込む"
 "Supply local file…" = "ローカルファイルを指定…"
 "Remove supplied file" = "指定したファイルを外す"

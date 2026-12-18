@@ -103,6 +103,17 @@ def main():
         invalid = subprocess.run([executable, "--sdk-performance", str(candidate), sys.executable, "package-readiness"],
                                  capture_output=True, encoding="utf-8")
         assert invalid.returncode != 0 and "SDK.INVALID_MANIFEST" in invalid.stderr, invalid
+        original = candidate.read_bytes()
+        diagnosis = subprocess.run([executable, "--sdk-performance", str(candidate), sys.executable, "diagnose-rejected"],
+                                   check=True, capture_output=True, encoding="utf-8")
+        report = json.loads(diagnosis.stdout)
+        assert report["operations"]["read"]["status"] == "blocked"
+        assert report["operations"]["readScore"]["status"] == "ready"
+        assert any(item["code"] == "SDK.INVALID_MANIFEST" and item["targetId"] == "two-tap-coefficients"
+                   and item["pointer"] == "/bindings/1" for item in report["findings"]), report
+        assert "manifest.json/bindings/1" in report["summary"]
+        assert report["originalIdentity"]["sha256"] == hashlib.sha256(original).hexdigest()
+        assert candidate.read_bytes() == original
 
     baseline = subprocess.run([executable, "--sdk-performance", str(fixtures / "03-musical-expression.ostfp"),
                                sys.executable, "package-readiness"], capture_output=True, encoding="utf-8")

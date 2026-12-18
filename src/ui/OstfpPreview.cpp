@@ -3902,7 +3902,7 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
                                       && zip.getEntry(1)->filename == "manifest.json";
         // The SDK can also read ZIP64 and archives with a reordered central directory.
         if (inspection && !standardDirectory) {
-            *inspection = inspectSdkPackage(input);
+            *inspection = inspectSdkPackage(input, &inspection->rejectedPackage);
             return juce::Result::ok();
         }
         require(standardDirectory,
@@ -3913,7 +3913,7 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
         const auto manifestBytes = readMember(zip, 1);
         const auto manifest = parseObject(manifestBytes);
         if (inspection && hasSdkPackageOverview(manifest)) {
-            *inspection = inspectSdkPackage(input);
+            *inspection = inspectSdkPackage(input, &inspection->rejectedPackage);
             return juce::Result::ok();
         }
         require(zip.getNumEntries() <= 19 + static_cast<int>(OstfpPreview::maxAudioRegions), "Too many OSTFP members for editing");
