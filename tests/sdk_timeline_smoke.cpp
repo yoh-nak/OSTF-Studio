@@ -297,17 +297,25 @@ static void awaitModalButton(juce::String name, int retries, std::function<void(
     juce::Timer::callAfterDelay(100, [=] { awaitModalButton(name, retries - 1, ready, title); });
 }
 
-static void awaitPackageReadiness(juce::Component::SafePointer<juce::AlertWindow> dialog, int retries,
+static void awaitPackageReadiness(juce::Component::SafePointer<juce::AlertWindow> dialog, int retries, bool external,
                                   std::function<void(int)> finished) {
     auto* text = dialog ? dynamic_cast<juce::TextEditor*>(dialog->getCustomComponent(0)) : nullptr;
     if (!text || !text->isReadOnly()) { finished(103); return; }
     const auto report = text->getText();
     if (retries > 0 && report == TRANS("Checking OSTFP package...")) {
-        juce::Timer::callAfterDelay(100, [=] { awaitPackageReadiness(dialog, retries - 1, finished); });
+        juce::Timer::callAfterDelay(100, [=] { awaitPackageReadiness(dialog, retries - 1, external, finished); });
         return;
     }
-    const bool ready = report.contains(TRANS("Read with SDK") + "  /  " + TRANS("Ready"))
-        && report.contains(TRANS("Real-time processing") + "  /  " + TRANS("Further checks required"));
+    const auto* selection = dialog->getComboBoxComponent("external");
+    const auto* supply = dialog->getButton(TRANS("Supply local file…"));
+    const auto* remove = dialog->getButton(TRANS("Remove supplied file"));
+    const bool ready = external
+        ? selection && selection->getNumItems() == 2 && supply && supply->isEnabled()
+            && remove && !remove->isEnabled()
+            && report.contains(TRANS("Read with SDK") + "  /  " + TRANS("Blocked"))
+            && report.contains("SDK.UNRESOLVED_RESOURCE")
+        : report.contains(TRANS("Read with SDK") + "  /  " + TRANS("Ready"))
+            && report.contains(TRANS("Real-time processing") + "  /  " + TRANS("Further checks required"));
     if (!ready) std::cerr << "Package readiness: " << report << "\n";
     dialog->exitModalState(0);
     finished(ready ? 0 : 104);
@@ -547,12 +555,12 @@ void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> f
         finished(overview && overview->getButton(TRANS("Align WAV note candidates...")) ? 0 : 101);
         return;
     }
-    if (screenshot == "--package-readiness") {
+    if (screenshot == "--package-readiness" || screenshot == "--readiness-external-assets") {
         auto* open = overview ? overview->getButton(TRANS("Check OSTFP readiness...")) : nullptr;
         if (!open) { finished(102); return; }
         open->onClick();
-        awaitModalButton(TRANS("Close"), 300, [finished](juce::AlertWindow* dialog) {
-            awaitPackageReadiness(dialog, 300, finished);
+        awaitModalButton(TRANS("Close"), 300, [finished, external = screenshot == "--readiness-external-assets"](juce::AlertWindow* dialog) {
+            awaitPackageReadiness(dialog, 300, external, finished);
         }, TRANS("OSTFP readiness"));
         return;
     }

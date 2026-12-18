@@ -14,6 +14,8 @@ Studio pins the published SDK at `10504ad28343111a0c282a276f7ffee9c1fba4e1`. The
 
 Upstream also records SDK 1.1.26 as a distribution candidate, source-separation HPSS as an offline preview, and the parallel Portable DSP effect examples as local verification. HPSS supplies harmonic and percussive components, so it has a different output contract from Studio's stem separator. These branches were reviewed against the published 1.1.25 pin. [Upstream status](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/66daf0295/STATUS.json)
 
+Studio also uses the `external_assets` input and `verifiedExternalAssets` results of `preflight_edition_ostfp`. The readiness dialog associates explicitly selected files with declared asset IDs and rechecks the pinned archive on each change. The regression supplies none, one, both and deliberately swapped files for two required assets and checks that the original archive and source files remain intact. The existing native single-file verifier remains available for the individual resource workflow.
+
 ## SDK 1.1.0 review
 
 The upstream publication record at `d96d49ec09da47a6f4ab964f80bf239185218886` confirms release 1.1.0 at the pinned revision. The local pin check verified the bundled files against that release and the SDK sources have no intervening changes on the reviewed upstream default branch. [Publication receipt](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/d96d49ec09da47a6f4ab964f80bf239185218886/docs/releases/receipts/SDK-1.1.0.json)

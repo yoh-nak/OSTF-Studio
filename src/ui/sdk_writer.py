@@ -1746,11 +1746,15 @@ def main():
 
         if not packaged or not candidate:
             raise ValueError("SDK.UNSUPPORTED_FORMAT: open an OSTFP 2.0 package.")
-        preflight = preflight_edition_ostfp(original.copy_bytes(), limits, include_score_overview=True,
+        supplied = {asset_id: (folder / f"message-{index}").read_bytes()
+                    for index, asset_id in enumerate(request["externalAssetIds"])}
+        preflight = preflight_edition_ostfp(original.copy_bytes(), limits, external_assets=supplied,
+                                           include_score_overview=True,
                                            expected_archive_sha256=request["archiveSha256"])
         findings = preflight["findings"]
         report = {"originalIdentity": preflight["originalIdentity"], "operations": preflight["operations"],
                   "scoreOverview": preflight["scoreOverview"],
+                  "verifiedExternalAssets": preflight.get("verifiedExternalAssets", []),
                   "findingCount": len(findings), "findings": findings[:64]}
         (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
         return

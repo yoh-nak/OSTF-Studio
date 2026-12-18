@@ -517,7 +517,8 @@ static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce
     }
     if (messages.size() > 256) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     const bool pcmEvidence = request["operation"].toString() == "pcm-evidence";
-    const bool externalAsset = request["operation"].toString() == "check-external-asset";
+    const auto operation = request["operation"].toString();
+    const bool externalAsset = operation == "check-external-asset" || operation == "package-readiness";
     const int metadataCount = bool(request["audit"]) ? 2 : 1;
     juce::int64 total = 0;
     for (int i = 0; i < messages.size(); ++i) {
@@ -1278,13 +1279,27 @@ static juce::String formatScoreChecks(const juce::var& data) {
     return text;
 }
 
-juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, const juce::File& python, juce::var& report) {
+juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, const juce::File& python, juce::var& report,
+                                       const SdkReadinessFiles& supplied) {
     if (!inspected.package || !isSdkCandidateScore(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "package-readiness");
     const auto identity = inspected.package->original.identify();
     request->setProperty("archiveSha256", juce::String(identity.sha256));
-    if (auto status = readSdkReport(inspected, python, std::move(request), report); status.failed()) return status;
+    juce::StringArray ids;
+    juce::Array<juce::File> files;
+    juce::Array<juce::var> external;
+    for (const auto& [id, file] : supplied) {
+        if (ids.contains(id)) return juce::Result::fail("SDK.INVALID_ARGUMENT");
+        if (std::none_of(inspected.externalAssets.begin(), inspected.externalAssets.end(),
+                        [&](const auto& asset) { return asset.id == id; }))
+            return juce::Result::fail("SDK.UNRESOLVED_RESOURCE");
+        ids.add(id);
+        files.add(file);
+        external.add(id);
+    }
+    request->setProperty("externalAssetIds", external);
+    if (auto status = readSdkReport(inspected, python, std::move(request), report, true, files); status.failed()) return status;
     const auto reported = report["originalIdentity"];
     if (juce::int64(reported["byteLength"]) != static_cast<juce::int64>(identity.byteLength)
         || reported["sha256"].toString() != juce::String(identity.sha256))
@@ -1332,6 +1347,11 @@ juce::String formatSdkPackageReadiness(const juce::var& report) {
         const auto labelForReason = std::find_if(std::begin(reasons), std::end(reasons),
             [&](const auto& entry) { return reason == entry.first; });
         lines.add(label + "  /  " + status + "   " + (labelForReason == std::end(reasons) ? reason : labelForReason->second));
+    }
+    if (const auto verified = report["verifiedExternalAssets"]; verified.size() > 0) {
+        lines.add({});
+        lines.add(TRANS("Verified external assets"));
+        for (const auto& asset : *verified.getArray()) lines.add("  " + asset["id"].toString());
     }
     lines.add({});
     lines.add(TRANS("Package validation diagnostics") + "   " + report["findingCount"].toString());

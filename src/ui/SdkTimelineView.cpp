@@ -931,8 +931,25 @@ void showSdkNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreIns
 void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
                              std::function<void(std::function<void()>)> schedule) {
     struct ReadinessWindow final : juce::AlertWindow {
-        explicit ReadinessWindow(juce::Component& parent)
-            : AlertWindow(TRANS("OSTFP readiness"), {}, juce::MessageBoxIconType::NoIcon, &parent) {
+        ReadinessWindow(juce::Component& parent, std::shared_ptr<const SdkScoreInspection> project, juce::File runtime,
+                        std::function<void(std::function<void()>)> run)
+            : AlertWindow(TRANS("OSTFP readiness"), {}, juce::MessageBoxIconType::NoIcon, &parent),
+              song(std::move(project)), python(std::move(runtime)), schedule(std::move(run)) {
+            if (!song->externalAssets.empty()) {
+                juce::StringArray labels;
+                for (const auto& asset : song->externalAssets) {
+                    labels.add(asset.id + "  /  " + asset.purpose);
+                    files.add(juce::File{});
+                }
+                addComboBox("external", labels, TRANS("External asset"));
+                addButton(TRANS("Supply local file…"), 1);
+                addButton(TRANS("Remove supplied file"), 2);
+                getComboBoxComponent("external")->onChange = [this] { updateControls(); };
+                getButton(TRANS("Supply local file…"))->onClick = [this] { chooseFile(); };
+                getButton(TRANS("Remove supplied file"))->onClick = [this] {
+                    setFile(getComboBoxComponent("external")->getSelectedItemIndex(), {});
+                };
+            }
             result.setMultiLine(true);
             result.setReadOnly(true);
             result.setSize(640, 360);
@@ -941,19 +958,75 @@ void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkSc
             addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
         }
         ~ReadinessWindow() override { removeCustomComponent(0); }
+
+        void updateControls() {
+            if (auto* assets = getComboBoxComponent("external")) {
+                const int index = assets->getSelectedItemIndex();
+                const bool available = !busy && !chooser && juce::isPositiveAndBelow(index, files.size());
+                getButton(TRANS("Supply local file…"))->setEnabled(available);
+                getButton(TRANS("Remove supplied file"))->setEnabled(available && files[index] != juce::File{});
+                assets->setEnabled(!busy && !chooser);
+            }
+        }
+
+        void chooseFile() {
+            const int index = getComboBoxComponent("external")->getSelectedItemIndex();
+            chooser = std::make_shared<juce::FileChooser>(TRANS("Supply local file…"), files[index], "*");
+            updateControls();
+            chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                [safe = juce::Component::SafePointer(this), index](const juce::FileChooser& selected) {
+                    if (!safe) return;
+                    const auto file = selected.getResult();
+                    const auto keepAlive = std::move(safe->chooser);
+                    if (file != juce::File{}) safe->setFile(index, file);
+                    else safe->updateControls();
+                });
+        }
+
+        void setFile(int index, const juce::File& file) {
+            if (!juce::isPositiveAndBelow(index, files.size())) return;
+            files.set(index, file);
+            const auto& asset = song->externalAssets[static_cast<size_t>(index)];
+            auto label = asset.id + "  /  " + asset.purpose;
+            if (file != juce::File{}) label += "  /  " + file.getFileName();
+            getComboBoxComponent("external")->changeItemText(index + 1, label);
+            refresh();
+        }
+
+        void refresh() {
+            SdkReadinessFiles supplied;
+            for (int index = 0; index < files.size(); ++index) {
+                if (files[index] != juce::File{})
+                    supplied.emplace_back(song->externalAssets[static_cast<size_t>(index)].id, files[index]);
+            }
+            busy = true;
+            updateControls();
+            result.setText(TRANS("Checking OSTFP package..."), false);
+            schedule([safe = juce::Component::SafePointer(this), project = song, runtime = python,
+                      supplied = std::move(supplied)] {
+                juce::var data;
+                const auto status = inspectSdkPackageReadiness(*project, runtime, data, supplied);
+                juce::MessageManager::callAsync([safe, status, data] {
+                    if (!safe) return;
+                    safe->result.setText(status.failed() ? status.getErrorMessage() : formatSdkPackageReadiness(data), false);
+                    safe->result.setCaretPosition(0);
+                    safe->busy = false;
+                    safe->updateControls();
+                });
+            });
+        }
+
+        std::shared_ptr<const SdkScoreInspection> song;
+        juce::File python;
+        std::function<void(std::function<void()>)> schedule;
+        juce::Array<juce::File> files;
+        std::shared_ptr<juce::FileChooser> chooser;
         juce::TextEditor result;
+        bool busy = false;
     };
-    auto* dialog = new ReadinessWindow(owner);
+    auto* dialog = new ReadinessWindow(owner, std::move(song), std::move(python), std::move(schedule));
     dialog->enterModalState(true, nullptr, true);
-    schedule([safe = juce::Component::SafePointer(dialog), song, python] {
-        juce::var data;
-        const auto status = inspectSdkPackageReadiness(*song, python, data);
-        juce::MessageManager::callAsync([safe, status, data] {
-            if (!safe) return;
-            safe->result.setText(status.failed() ? status.getErrorMessage() : formatSdkPackageReadiness(data), false);
-            safe->result.setCaretPosition(0);
-        });
-    });
+    dialog->refresh();
 }
 
 void showSdkProjectHistory(juce::Component& owner, const juce::Result& status, const juce::var& report, SdkHistorySave save) {

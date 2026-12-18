@@ -22,15 +22,16 @@ def rewrite_manifest(source, target, update):
 def with_external_assets(source, target, policies):
     assets = [
         {"id": f"asset-{index}", "purpose": "pluginPreset", "uri": f"https://example.invalid/{index}.preset",
-         "authorizationRequired": True, "onMissing": policy, "sha256": f"{index + 1:064x}"}
+         "authorizationRequired": True, "onMissing": policy,
+         "sha256": hashlib.sha256(f"preset-{index}".encode()).hexdigest()}
         for index, policy in enumerate(policies)
     ]
     rewrite_manifest(source, target, lambda manifest: manifest.update(externalAssets=assets))
 
 
-def check(executable, source, expected):
+def check(executable, source, expected, *supplied):
     before = source.read_bytes()
-    response = subprocess.run([executable, "--sdk-performance", str(source), sys.executable, "package-readiness"],
+    response = subprocess.run([executable, "--sdk-performance", str(source), sys.executable, "package-readiness", *supplied],
                               check=True, capture_output=True, encoding="utf-8")
     report = json.loads(response.stdout)
     assert {key: item["status"] for key, item in report["operations"].items()} == expected, report
@@ -73,6 +74,19 @@ def main():
             ("asset-0", "manifest.json", "/externalAssets/0"), ("asset-1", "manifest.json", "/externalAssets/1")
         ], report
         assert "Read with SDK  /  Blocked" in report["summary"]
+        first, second = Path(folder) / "first.preset", Path(folder) / "second.preset"
+        first.write_bytes(b"preset-0")
+        second.write_bytes(b"preset-1")
+        report = check(executable, candidate, blocked, "asset-0", str(first))
+        assert [row["targetId"] for row in report["findings"] if row["code"] == "SDK.UNRESOLVED_RESOURCE"] == ["asset-1"]
+        report = check(executable, candidate, ready, "asset-1", str(second), "asset-0", str(first))
+        assert {row["id"] for row in report["verifiedExternalAssets"]} == {"asset-0", "asset-1"}, report
+        assert "Verified external assets" in report["summary"]
+        report = check(executable, candidate, blocked, "asset-0", str(second), "asset-1", str(first))
+        assert {(row["code"], row["targetId"]) for row in report["findings"]} >= {
+            ("SDK.STALE_ARTIFACT", "asset-0"), ("SDK.STALE_ARTIFACT", "asset-1")
+        }, report
+        assert first.read_bytes() == b"preset-0" and second.read_bytes() == b"preset-1"
         with_external_assets(audio_source, candidate, ["warn"])
         report = check(executable, candidate, ready)
         assert any(item["code"] == "unresolved-external-asset" and item["targetId"] == "asset-0"

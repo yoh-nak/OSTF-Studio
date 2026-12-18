@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.1.25 external asset recovery
+
+The OSTFP 2.0 readiness dialog lets users select a local file for each declared external asset. Each change reruns the SDK check on the already-open archive and the supplied file snapshots. The assignments exist for the life of that dialog. The report lists confirmed assets when the SDK can open the package, and identifies missing or mismatched assets when it cannot. This path uses the SDK worker's bounded local file staging. [Integration review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1125-review)
+
+Seven targeted Windows CTests passed, including the two-asset recovery, pin, legacy reader, project opening and offline DSP regressions. Standalone smoke passed for the missing-asset dialog and its controls, the ordinary readiness dialog and the existing external-file verifier. The chooser itself was outside the automated UI test. macOS, live VST3 hosting, installers and physical audio output were outside this check.
+
 ## OSTF SDK 1.1.25
 
 The SDK compatibility branch pins the released 1.1.25 revision `10504ad28343111a0c282a276f7ffee9c1fba4e1`. The package readiness report shows separate verified-score and full-package results and the Manifest locations of invalid bindings. The offline DSP worker uses the new invocation preflight before reading its staged PCM. The Keys 0.24.0 release and the Notation preview were reviewed for compatibility. [Integration decisions](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1125-review)
