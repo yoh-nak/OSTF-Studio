@@ -1282,8 +1282,9 @@ juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, con
     if (!inspected.package || !isSdkCandidateScore(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "package-readiness");
-    if (auto status = readSdkReport(inspected, python, std::move(request), report); status.failed()) return status;
     const auto identity = inspected.package->original.identify();
+    request->setProperty("archiveSha256", juce::String(identity.sha256));
+    if (auto status = readSdkReport(inspected, python, std::move(request), report); status.failed()) return status;
     const auto reported = report["originalIdentity"];
     if (juce::int64(reported["byteLength"]) != static_cast<juce::int64>(identity.byteLength)
         || reported["sha256"].toString() != juce::String(identity.sha256))
@@ -1291,17 +1292,27 @@ juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, con
     if (!report["operations"].isObject() || !report["findings"].isArray()
         || !report["findingCount"].isInt() || int(report["findingCount"]) < report["findings"].size())
         return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    if (report["operations"]["readScore"]["status"].toString() == "ready") {
+        const auto score = report["scoreOverview"]["identity"];
+        if (juce::int64(score["byteLength"]) != static_cast<juce::int64>(inspected.scoreBytes.size())
+            || score["sha256"].toString() != juce::SHA256(inspected.scoreBytes.data(), inspected.scoreBytes.size()).toHexString())
+            return juce::Result::fail("SDK.IDENTITY_MISMATCH");
+    }
     return juce::Result::ok();
 }
 
 juce::String formatSdkPackageReadiness(const juce::var& report) {
     const std::pair<const char*, juce::String> operations[]{
-        {"read", TRANS("Read with SDK")}, {"preserve", TRANS("Preserve original bytes")},
+        {"read", TRANS("Read with SDK")}, {"readScore", TRANS("Read score overview")},
+        {"preserve", TRANS("Preserve original bytes")},
         {"edit", TRANS("Edit package")}, {"preview", TRANS("Preview retained audio")},
         {"offlineRender", TRANS("Render offline")}, {"realTime", TRANS("Real-time processing")},
     };
     const std::pair<const char*, juce::String> reasons[]{
         {"bounded-edition-read", TRANS("Passed bounded SDK reading checks")},
+        {"bounded-score-overview", TRANS("The score member passed SDK verification")},
+        {"archive-review-required", TRANS("Review the changed archive")},
+        {"required-companion-semantics-required", TRANS("Check support for required companion documents")},
         {"edition-unreadable", TRANS("The SDK could not open the package")},
         {"exact-original-bytes", TRANS("The original bytes are available")},
         {"input-not-captured", TRANS("The SDK could not capture the input")},
@@ -1328,6 +1339,8 @@ juce::String formatSdkPackageReadiness(const juce::var& report) {
         for (const auto& finding : *findings) {
             lines.add((finding["code"].toString() + "   " + finding["targetId"].toString() + "   "
                 + finding["memberPath"].toString() + finding["pointer"].toString()).trimEnd());
+            if (const auto pointer = finding["manifestPointer"].toString(); pointer.isNotEmpty())
+                lines.add("  " + juce::String("manifest.json") + pointer);
             if (const auto cause = finding["cause"].toString(); cause.isNotEmpty())
                 lines.add("  " + cause.substring(0, 800));
         }

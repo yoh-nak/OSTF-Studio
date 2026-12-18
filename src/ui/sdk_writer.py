@@ -295,7 +295,8 @@ def write_equality_report(folder, project, identifier):
 
 
 def performance_operation(folder, project, request, limits, candidate):
-    from ostf_sdk import ByteSequence, render_portable_dsp_serial, sample_expression_source_lane
+    from ostf_sdk import (ByteSequence, preflight_portable_dsp_serial, render_portable_dsp_serial,
+                         sample_expression_source_lane)
 
     operation = request["operation"]
     if operation in ("performance-catalog", "equality-catalog"):
@@ -342,9 +343,22 @@ def performance_operation(folder, project, request, limits, candidate):
         rate, channels = request["rate"], request["channels"]
         options = dict(sampleRateHz=rate, channels=channels, includeTail=request["tail"], maxFrames=4194304,
                        maxNodeSamples=32000000, maxDelaySamples=4194304)
+        main_input = folder / "render-input"
+        frames, trailing = divmod(main_input.stat().st_size, channels * 8)
+        if trailing:
+            raise ValueError("SDK.INVALID_ARGUMENT: Expected complete interleaved Float64 frames.")
+        invocation = dict(options, inputFrames=frames)
+        detector = folder / "render-detector"
         if "sidechainPort" in request:
-            options["sidechain"] = dict(portId=request["sidechainPort"], inputF64le=(folder / "render-detector").read_bytes())
-        result = render_portable_dsp_serial(project, request["id"], (folder / "render-input").read_bytes(), options)
+            detector_size = detector.stat().st_size
+            detector_channels = 1 if detector_size == frames * 8 else channels
+            if detector_size != frames * detector_channels * 8:
+                raise ValueError("SDK.INVALID_ARGUMENT: Detector frame count differs from the main input.")
+            invocation["sidechain"] = dict(portId=request["sidechainPort"], channels=detector_channels)
+        preflight_portable_dsp_serial(project, request["id"], invocation)
+        if "sidechain" in invocation:
+            options["sidechain"] = dict(portId=request["sidechainPort"], inputF64le=detector.read_bytes())
+        result = render_portable_dsp_serial(project, request["id"], main_input.read_bytes(), options)
         if result["status"] != "complete":
             failure = result["failure"]
             raise ValueError(f'DSP stopped at frame {failure["frame"]}, channel {failure["channel"] + 1}.')
@@ -1732,9 +1746,11 @@ def main():
 
         if not packaged or not candidate:
             raise ValueError("SDK.UNSUPPORTED_FORMAT: open an OSTFP 2.0 package.")
-        preflight = preflight_edition_ostfp(original.copy_bytes(), limits)
+        preflight = preflight_edition_ostfp(original.copy_bytes(), limits, include_score_overview=True,
+                                           expected_archive_sha256=request["archiveSha256"])
         findings = preflight["findings"]
         report = {"originalIdentity": preflight["originalIdentity"], "operations": preflight["operations"],
+                  "scoreOverview": preflight["scoreOverview"],
                   "findingCount": len(findings), "findings": findings[:64]}
         (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
         return

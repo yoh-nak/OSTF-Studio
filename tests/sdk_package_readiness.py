@@ -8,20 +8,24 @@ import tempfile
 from zipfile import ZipFile
 
 
-def with_external_assets(source, target, policies):
+def rewrite_manifest(source, target, update):
     with ZipFile(source) as original, ZipFile(target, "w") as result:
         for member in original.infolist():
             data = original.read(member)
             if member.filename == "manifest.json":
                 manifest = json.loads(data)
-                manifest["externalAssets"] = [
-                    {"id": f"asset-{index}", "purpose": "pluginPreset",
-                     "uri": f"https://example.invalid/{index}.preset",
-                     "authorizationRequired": True, "onMissing": policy, "sha256": f"{index + 1:064x}"}
-                    for index, policy in enumerate(policies)
-                ]
+                update(manifest)
                 data = json.dumps(manifest, ensure_ascii=False).encode("utf-8")
             result.writestr(member, data)
+
+
+def with_external_assets(source, target, policies):
+    assets = [
+        {"id": f"asset-{index}", "purpose": "pluginPreset", "uri": f"https://example.invalid/{index}.preset",
+         "authorizationRequired": True, "onMissing": policy, "sha256": f"{index + 1:064x}"}
+        for index, policy in enumerate(policies)
+    ]
+    rewrite_manifest(source, target, lambda manifest: manifest.update(externalAssets=assets))
 
 
 def check(executable, source, expected):
@@ -34,6 +38,14 @@ def check(executable, source, expected):
     assert source.read_bytes() == before
     assert report["findingCount"] == len(report["findings"])
     assert "Preserve original bytes  /  Ready" in report["summary"]
+    if expected["readScore"] == "ready":
+        with ZipFile(source) as archive:
+            overview = report["scoreOverview"]
+            score_bytes = archive.read(overview["memberPath"])
+        assert overview["identity"] == {
+            "byteLength": len(score_bytes), "sha256": hashlib.sha256(score_bytes).hexdigest()
+        }
+        assert "Read score overview  /  Ready" in report["summary"]
     return report
 
 
@@ -41,7 +53,7 @@ def main():
     executable = sys.argv[1]
     fixtures = Path(__file__).resolve().parent / "fixtures" / "sdk"
     source = fixtures / "prepared-route.candidate.ostfp"
-    ready = {"read": "ready", "preserve": "ready", "edit": "requires-check", "preview": "blocked",
+    ready = {"read": "ready", "readScore": "ready", "preserve": "ready", "edit": "requires-check", "preview": "blocked",
              "offlineRender": "requires-check", "realTime": "requires-check"}
     report = check(executable, source, ready)
     assert report["operations"]["preview"]["reason"] == "no-bound-retained-audio-candidate"
@@ -49,6 +61,7 @@ def main():
         candidate = Path(folder) / "external.ostfp"
         blocked = {key: "blocked" for key in ready}
         blocked["preserve"] = "ready"
+        blocked["readScore"] = "ready"
         with_external_assets(source, candidate, ["warn"])
         report = check(executable, candidate, blocked)
         assert any(item["code"] == "SDK.STALE_ARTIFACT" for item in report["findings"]), report
@@ -64,6 +77,17 @@ def main():
         report = check(executable, candidate, ready)
         assert any(item["code"] == "unresolved-external-asset" and item["targetId"] == "asset-0"
                    for item in report["findings"]), report
+        dsp_source = fixtures / "portable-dsp.candidate.ostfp"
+        rewrite_manifest(dsp_source, candidate, lambda manifest: manifest["bindings"][1].update(resourceKind="coreResource"))
+        report = check(executable, candidate, blocked)
+        assert any(item["code"] == "SDK.INVALID_MANIFEST" and item["targetId"] == "two-tap-coefficients"
+                   and item.get("manifestPointer", item.get("pointer")) == "/bindings/1"
+                   for item in report["findings"]), report
+        assert "manifest.json/bindings/1" in report["summary"]
+        rewrite_manifest(dsp_source, candidate, lambda manifest: manifest["bindings"][1].update(assetId="absent-asset"))
+        invalid = subprocess.run([executable, "--sdk-performance", str(candidate), sys.executable, "package-readiness"],
+                                 capture_output=True, encoding="utf-8")
+        assert invalid.returncode != 0 and "SDK.INVALID_MANIFEST" in invalid.stderr, invalid
 
     baseline = subprocess.run([executable, "--sdk-performance", str(fixtures / "03-musical-expression.ostfp"),
                                sys.executable, "package-readiness"], capture_output=True, encoding="utf-8")

@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "55fd568e7f1d0cad7e1584598174624601565656",
+  "revision": "10504ad28343111a0c282a276f7ffee9c1fba4e1",
   "files": [
     {
       "upstream": "examples/sdk/visit-note-window/repeat.ostf",
@@ -160,7 +160,7 @@
     {
       "upstream": "sdk/cpp/src/ostfp_manifest_json.cpp",
       "path": "third_party/ostf-sdk/src/ostfp_manifest_json.cpp",
-      "sha256": "a6cd601efbf31dde409fc56aaf9d95a98c6a257599ab2d55e9349b21123ad036"
+      "sha256": "60d40d8e86785bbb985af83af12b0d63a57ad9b64bcd662f30870a34fdf64094"
     },
     {
       "upstream": "sdk/cpp/src/score_decimal_clock.hpp",
@@ -170,7 +170,7 @@
     {
       "upstream": "sdk/cpp/src/ostfp_manifest_members.cpp",
       "path": "third_party/ostf-sdk/src/ostfp_manifest_members.cpp",
-      "sha256": "971102b0758890d0ca186674bd40916ff3348bb6034bbcd6e9ef1bf7a438924c"
+      "sha256": "ea88524563bc4f02fb3a71af1e008974d1cc1e9caf6b54469b5e310e93c8997d"
     },
     {
       "upstream": "sdk/cpp/src/ostfp_member_identity.cpp",
@@ -251,12 +251,22 @@
       "upstream": "examples/sdk/composition-with-intro.ostf",
       "path": "tests/fixtures/sdk/note-alignment-core.ostf",
       "sha256": "0fedbddeb18561026c93d6a37149d634f9ba6590046c58d6e21bc1cf63fc3010"
+    },
+    {
+      "path": "third_party/ostf-sdk/src/ostfp_external_asset_assessment.hpp",
+      "upstream": "sdk/cpp/src/ostfp_external_asset_assessment.hpp",
+      "sha256": "7adbad08785602809879f878ac6d9c586275fc70ba491f8d281f25fb8f4e2109"
+    },
+    {
+      "path": "third_party/ostf-sdk/src/ostfp_manifest_verification.hpp",
+      "upstream": "sdk/cpp/src/ostfp_manifest_verification.hpp",
+      "sha256": "aac0a65fb0d23e32e2b0f1290335abf0048ed2db3448173e09dac230a3729212"
     }
   ],
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "61d8b9c915cfcbfdd1523ccb460ca4d17f09a131a20d954228c55e3c2e20d90f",
+      "sha256": "e883b916adcf449333bc97d4bbdb0d5559a73f1b9c76dcd87b2478571663e34e",
       "sources": [
         "sdk/python/src/ostf_sdk",
         "LICENSE-CODE",

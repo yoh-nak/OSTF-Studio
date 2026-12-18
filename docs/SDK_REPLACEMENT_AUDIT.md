@@ -1,5 +1,19 @@
 # Existing Studio operations and the OSTF SDK
 
+## SDK 1.1.25 review
+
+Studio pins the published SDK at `10504ad28343111a0c282a276f7ffee9c1fba4e1`. The native reader and the generated Python and JavaScript bundles use this revision. The reviewed release keeps OSTF 6.0.0 and the nine stable SDK 1.0 operations. [Publication receipt](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/66daf0295/docs/releases/receipts/SDK-1.1.25.json)
+
+| SDK surface | Studio integration |
+| --- | --- |
+| `preflight_edition_ostfp` | The OSTFP 2.0 readiness dialog identifies the reviewed archive by SHA-256 and compares the SDK score member identity with the native reader. It displays score-overview availability independently of full package opening and shows the Manifest location of a failed binding. Current tests exercise malformed bindings, unavailable external assets, stale evidence and original-byte preservation. |
+| `preflight_portable_dsp_serial` | The offline WAV worker checks the saved graph, frame count and main and detector layout before loading interleaved PCM into Python. The renderer still validates and executes the invocation, and the existing writer verifies the result before replacing a destination. |
+| Notation previews and experimental IPA singing | The notation staging helpers target Core 6 preview documents. D6-113 remains a draft and the IPA example is experimental. Studio keeps its published-edition writers, editable notation and singing engine. |
+| Native opening ABI and retained playback evidence | The native C facade provides another entry to the packaged inspection and reported host evidence. Studio's existing native reader and Python report cover the current overview. The published CLAP seek results qualify the specified hosts and routes. |
+| Instrument DSP Keys 0.24.0 | Reviewed separately at `7784d056743ea5f94765bd8013eec00fa836824e`. Keys exposes a standalone C++ instrument library with its own setup format. The documented benchmark reports callback-budget overruns in all measured configurations. No compatible replacement for Studio's instrument or track audition entry points was identified. [Release](https://github.com/yoh-nak/Open-Song-Timeline-Format/releases/tag/instrument-dsp-v0.24.0) · [Benchmark](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/instrument-dsp-v0.24.0/sdk/instrument-dsp/BENCHMARK.ja.md) |
+
+Upstream also records SDK 1.1.26 as a distribution candidate, source-separation HPSS as an offline preview, and the parallel Portable DSP effect examples as local verification. HPSS supplies harmonic and percussive components, so it has a different output contract from Studio's stem separator. These branches were reviewed against the published 1.1.25 pin. [Upstream status](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/66daf0295/STATUS.json)
+
 ## SDK 1.1.0 review
 
 The upstream publication record at `d96d49ec09da47a6f4ab964f80bf239185218886` confirms release 1.1.0 at the pinned revision. The local pin check verified the bundled files against that release and the SDK sources have no intervening changes on the reviewed upstream default branch. [Publication receipt](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/d96d49ec09da47a6f4ab964f80bf239185218886/docs/releases/receipts/SDK-1.1.0.json)

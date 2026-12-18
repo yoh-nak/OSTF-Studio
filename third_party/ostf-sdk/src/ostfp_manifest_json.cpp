@@ -1,4 +1,4 @@
-#include "ostf/ostfp_manifest_json.hpp"
+#include "ostfp_external_asset_assessment.hpp"
 
 #include <jsoncons/json.hpp>
 #include "score_decimal_clock.hpp"
@@ -91,7 +91,7 @@ void rejectDuplicateKeys(const std::string& source, const jsoncons::json_options
     }
 }
 
-void decodeBindings(const Json& root, OstfpManifestProjection& manifest) {
+void decodeBindings(const Json& root, OstfpManifestProjection& manifest, detail::OpeningAssetContext* opening) {
     const auto& rows = required(root, "bindings");
     if (!rows.is_array()) invalid();
     std::unordered_set<std::string_view> documents{manifest.score.path};
@@ -102,10 +102,18 @@ void decodeBindings(const Json& root, OstfpManifestProjection& manifest) {
     for (const auto& row : rows.array_range()) {
         OstfpResourceBinding binding{text(row, "documentPath"), text(row, "resourceKind"),
             text(row, "resourceId"), text(row, "assetId")};
-        if (!documents.count(binding.documentPath) || !assets.count(binding.assetId) ||
-            binding.resourceKind.empty() || binding.resourceId.empty() ||
-            !keys.emplace(binding.documentPath, binding.resourceKind, binding.resourceId).second) invalid();
+        if (binding.resourceKind.empty() || binding.resourceId.empty()) invalid();
+        const char* cause = nullptr;
+        if (!assets.count(binding.assetId)) cause = "Binding asset ID is not declared.";
+        else if (!documents.count(binding.documentPath)) cause = "Binding document has no declared resource registry.";
+        else if (!keys.emplace(binding.documentPath, binding.resourceKind, binding.resourceId).second)
+            cause = "Binding resource is declared more than once for this document and kind.";
+        if (cause) {
+            if (!opening) invalid();
+            opening->invalidBinding.emplace(manifest.bindings.size(), cause);
+        }
         manifest.bindings.push_back(std::move(binding));
+        if (cause) break;
     }
 }
 
@@ -169,6 +177,15 @@ void checkDependencies(const Json& rows, const std::unordered_set<std::string>& 
     if (ready.size() != graph.size()) invalid();
 }
 
+bool matchesBindingMetadata(const Json& row, const OstfpMemberDeclaration& asset) {
+    const auto matches = [&](const char* field, const std::string& value) {
+        return !row.contains(field) || (row.at(field).is_string() && row.at(field).as<std::string>() == value);
+    };
+    return matches("sha256", asset.sha256) && matches("mediaType", asset.mediaType) && matches("purpose", asset.purpose) &&
+        (!row.contains("byteLength") ||
+            (row.at("byteLength").is_uint64() && row.at("byteLength").as<std::uint64_t>() == asset.byteLength));
+}
+
 void checkDeclaration(const Json& root, const char* field, std::string_view id,
     std::string_view kind, const OstfpMemberDeclaration& asset) {
     const bool core = kind == "coreResource";
@@ -196,13 +213,7 @@ void checkDeclaration(const Json& root, const char* field, std::string_view id,
             kind == "expressionResource" ? is({"vocabulary", "calibration", "mapping", "evidence", "other"}) :
             kind == "generationResource" ? is({"snapshot-project", "engine-state", "parameters", "evidence", "other"}) :
             is({"source", "reference", "output", "recipe", "state", "environment", "evidence", "document", "other"}))) invalid();
-        if ((row.contains("sha256") && text(row, "sha256") != asset.sha256) ||
-            (row.contains("mediaType") && text(row, "mediaType") != asset.mediaType) ||
-            (row.contains("purpose") && text(row, "purpose") != asset.purpose)) invalid();
-        if (row.contains("byteLength")) {
-            const auto& length = row.at("byteLength");
-            if (!length.is_uint64() || length.as<std::uint64_t>() != asset.byteLength) invalid();
-        }
+        if (!matchesBindingMetadata(row, asset)) invalid();
     }
     if (!found) invalid();
     if (kind == "reproducibilityResource") checkDependencies(rows, ids);
@@ -213,10 +224,16 @@ struct RegistryProfile {
     const char* field;
 };
 
+constexpr RegistryProfile productionProfile{
+    "productionSession", "OSTF-Production-Session", "productionAsset", "0.7.0", "0.8.0", "assets"};
+constexpr RegistryProfile dspProfile{
+    "dsp", "OSTF-Portable-DSP", "dspResource", "1.0.0", "1.1.0", "resources"};
+constexpr RegistryProfile expressionProfile{
+    "expression", "OSTF-Musical-Expression", "expressionResource", "1.0.0", "1.1.0", "resources"};
 constexpr RegistryProfile profiles[] = {
-    {"productionSession", "OSTF-Production-Session", "productionAsset", "0.7.0", "0.8.0", "assets"},
-    {"dsp", "OSTF-Portable-DSP", "dspResource", "1.0.0", "1.1.0", "resources"},
-    {"expression", "OSTF-Musical-Expression", "expressionResource", "1.0.0", "1.1.0", "resources"},
+    productionProfile,
+    dspProfile,
+    expressionProfile,
     {"generation", "OSTF-Generative-Music", "generationResource", "1.1.0", "", "resources"},
     {"reproducibility", "OSTF-Reproducibility", "reproducibilityResource", "1.0.0", "", "resources"},
 };
@@ -239,31 +256,56 @@ ByteSequence readAsset(const OstfpStoredZipInspection& archive, SelectAsset sele
 }
 
 namespace {
-OstfpManifestProjection projectManifest(const Json& root) {
+OstfpManifestProjection projectManifest(const Json& root, detail::OpeningAssetContext* opening = nullptr) {
     const auto& score = required(root, "score");
     OstfpManifestProjection manifest{text(root, "packageFormat"), text(root, "packageVersion"), text(score, "format"),
         text(score, "version"), member(score, nullptr), members(root, "documents", nullptr),
         members(root, "assets", "sizeBytes", false, true), members(root, "history", "byteLength", true)};
-    decodeBindings(root, manifest);
+    decodeBindings(root, manifest, opening);
     return manifest;
 }
 
+detail::OpeningVersionAssessment assessDeclaredVersions(const Json& root) {
+    const auto stringField = [](const Json& object, const char* field) {
+        return object.contains(field) && object.at(field).is_string()
+            ? object.at(field).as<std::string>() : std::string{};
+    };
+    if (!root.is_object()) return {std::nullopt, "", "Expected a Manifest JSON object."};
+    if (stringField(root, "packageFormat") != "OSTFP")
+        return {std::nullopt, "/packageFormat", "Expected the OSTFP package format."};
+    auto package = stringField(root, "packageVersion");
+    if (package.empty()) return {std::nullopt, "/packageVersion", "Expected a nonempty package version."};
+    if (!root.contains("score") || !root.at("score").is_object())
+        return {std::nullopt, "/score", "Expected a Score declaration."};
+    const auto& score = root.at("score");
+    if (stringField(score, "format") != "OSTF")
+        return {std::nullopt, "/score/format", "Expected the OSTF Score format."};
+    auto version = stringField(score, "version");
+    if (version.empty()) return {std::nullopt, "/score/version", "Expected a nonempty Score version."};
+    return {OstfpDeclaredVersions{std::move(package), std::move(version)}, "", ""};
+}
+
 OstfpDeclaredVersions declaredVersions(const Json& root) {
-    const auto& score = required(root, "score");
-    if (text(root, "packageFormat") != "OSTFP" || text(score, "format") != "OSTF") invalid();
-    OstfpDeclaredVersions versions{text(root, "packageVersion"), text(score, "version")};
-    if (versions.packageVersion.empty() || versions.scoreVersion.empty()) invalid();
-    return versions;
+    auto assessment = assessDeclaredVersions(root);
+    if (!assessment.versions) invalid();
+    return std::move(*assessment.versions);
 }
 }
 
 OstfpManifestProjection decodeOstfpManifestJson(const ByteSequence& manifest) {
-    return readManifestJson(manifest, projectManifest);
+    return readManifestJson(manifest, [](const Json& root) { return projectManifest(root); });
 }
 
 OstfpExternalAssetAssessment preflightOstfpExternalAssets(const OstfpStoredZipInspection& archive,
     const std::vector<OstfpSuppliedExternalAsset>& supplied, std::uint64_t maxManifestBytes,
     std::uint64_t maxMemberBytes, std::uint64_t maxSuppliedBytes) {
+    return detail::assessExternalAssets(archive, supplied, maxManifestBytes, maxMemberBytes, maxSuppliedBytes, nullptr);
+}
+
+OstfpExternalAssetAssessment detail::assessExternalAssets(const OstfpStoredZipInspection& archive,
+    const std::vector<OstfpSuppliedExternalAsset>& supplied, std::uint64_t maxManifestBytes,
+    std::uint64_t maxMemberBytes, std::uint64_t maxSuppliedBytes,
+    OpeningAssetContext* opening) {
     if (maxSuppliedBytes > 9'007'199'254'740'991ULL) throw ByteError("SDK.INVALID_ARGUMENT");
     std::unordered_map<std::string_view, const ByteSequence*> suppliedById;
     auto remainingBytes = maxSuppliedBytes;
@@ -277,12 +319,53 @@ OstfpExternalAssetAssessment preflightOstfpExternalAssets(const OstfpStoredZipIn
         std::string id;
         std::string sha256;
         bool required;
+        const char* invalidField;
+        const char* invalidCause;
     };
     std::vector<Declaration> declarations;
+    std::vector<std::string> documentIds;
     std::unordered_set<std::string> declaredIds;
-    verifyOstfpManifestMembers(archive, [&](const ByteSequence& manifest) {
+    auto score = detail::verifyManifestMembers(archive, [&](const ByteSequence& manifest) {
         return readManifestJson(manifest, [&](const Json& root) {
-            auto local = projectManifest(root);
+            auto local = projectManifest(root, opening);
+            if (opening) {
+                opening->scorePath = local.score.path;
+                opening->scoreSha256 = local.score.sha256;
+                opening->bindings = local.bindings;
+                for (const auto& asset : local.assets) opening->localAssets.emplace(asset.assetId, asset);
+                opening->hasProductionAssetBindings = std::any_of(local.bindings.begin(), local.bindings.end(),
+                    [](const auto& binding) { return binding.resourceKind == productionProfile.resourceKind; });
+                const auto& descriptors = root.at("documents");
+                documentIds.reserve(descriptors.size());
+                for (const auto& descriptor : descriptors.array_range()) {
+                    documentIds.push_back(descriptor.contains("id") && descriptor.at("id").is_string()
+                        ? text(descriptor, "id") : std::string{});
+                }
+                if (local.packageVersion != "2.0.0") {
+                    opening->mayHaveRetainedRender = std::any_of(local.documents.begin(), local.documents.end(),
+                        [](const auto& document) { return document.role == dspProfile.role; });
+                } else {
+                    for (std::size_t index = 0; index < local.documents.size(); ++index) {
+                        const auto& document = local.documents[index];
+                        const auto& descriptor = descriptors.at(index);
+                        if ((document.role == "supplement" || document.role == "metadata") &&
+                            descriptor.contains("required") && descriptor.at("required").is_bool() &&
+                            descriptor.at("required").as<bool>()) {
+                            opening->requiredOpaqueCompanions.push_back({document.path, documentIds[index], index});
+                        }
+                        if (document.role == productionProfile.role && !opening->productionSha256)
+                            opening->productionSha256 = document.sha256;
+                        const auto known = [&](const RegistryProfile& profile) {
+                            return document.role == profile.role && document.family == profile.family &&
+                                document.version == profile.candidate;
+                        };
+                        if (document.role == dspProfile.role && !known(dspProfile))
+                            opening->mayHaveRetainedRender = true;
+                        if (!known(productionProfile) && !known(dspProfile) && !known(expressionProfile)) continue;
+                        opening->companionDocuments.push_back({document, documentIds[index]});
+                    }
+                }
+            }
             if (!root.contains("externalAssets")) return local;
             const auto& rows = required(root, "externalAssets");
             if (!rows.is_array()) invalid();
@@ -293,27 +376,53 @@ OstfpExternalAssetAssessment preflightOstfpExternalAssets(const OstfpStoredZipIn
                 auto id = text(row, "id");
                 const auto uri = text(row, "uri");
                 const auto onMissing = text(row, "onMissing");
-                const auto& authorization = required(row, "authorizationRequired");
+                const bool hasAuthorization = row.contains("authorizationRequired");
+                const bool authorizedDeclaration = hasAuthorization && row.at("authorizationRequired").is_bool() &&
+                    row.at("authorizationRequired").as<bool>();
+                if (!opening && !authorizedDeclaration) invalid();
                 const bool hasDigest = row.contains("sha256");
-                auto digest = optionalText(row, "sha256");
-                if (row.size() != (hasDigest ? 6 : 5) || !authorization.is_bool() || !authorization.as<bool>() ||
+                auto digest = hasDigest && row.at("sha256").is_string()
+                    ? row.at("sha256").as<std::string>() : std::string{};
+                const bool invalidDigest = hasDigest && (digest.size() != 64 ||
+                    digest.find_first_not_of("0123456789abcdef") != std::string::npos);
+                if ((!opening && invalidDigest) || row.size() != 4u + hasDigest + hasAuthorization ||
                     id.empty() || id.size() > 128 || alnum.find(id.front()) == std::string_view::npos ||
                     id.find_first_not_of("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz._:-") !=
                         std::string::npos ||
-                    localIds.count(id) || !declaredIds.insert(id).second || uri.compare(0, 8, "https://") != 0 ||
-                    text(row, "purpose").empty() || (onMissing != "warn" && onMissing != "fail") ||
-                    (hasDigest && (digest.size() != 64 || digest.find_first_not_of("0123456789abcdef") !=
-                        std::string::npos))) invalid();
-                declarations.push_back({std::move(id), std::move(digest), onMissing == "fail"});
+                    uri.compare(0, 8, "https://") != 0 ||
+                    text(row, "purpose").empty() || (onMissing != "warn" && onMissing != "fail")) invalid();
+                const bool duplicate = !declaredIds.insert(id).second;
+                const char* invalidField = nullptr;
+                const char* invalidCause = nullptr;
+                if (localIds.count(id)) {
+                    invalidField = "/id";
+                    invalidCause = "External asset ID conflicts with an embedded asset ID.";
+                } else if (duplicate) {
+                    invalidField = "/id";
+                    invalidCause = "External asset ID is declared more than once.";
+                } else if (!authorizedDeclaration) {
+                    invalidField = "/authorizationRequired";
+                    invalidCause = "External asset must require explicit host authorization.";
+                } else if (invalidDigest) {
+                    invalidField = "/sha256";
+                    invalidCause = "External asset SHA-256 must be 64 lowercase hexadecimal characters.";
+                }
+                if (!opening && invalidField) invalid();
+                declarations.push_back({std::move(id), std::move(digest), onMissing == "fail", invalidField, invalidCause});
             }
             return local;
         });
-    }, maxManifestBytes, maxMemberBytes);
+    }, maxManifestBytes, maxMemberBytes, opening ? &opening->memberFailure : nullptr, documentIds);
 
+    if (opening) opening->score.emplace(std::move(score));
     OstfpExternalAssetAssessment result{archive.original.identify(), {}, {}};
     for (std::size_t index = 0; index < declarations.size(); ++index) {
         const auto& asset = declarations[index];
         const auto pointer = "/externalAssets/" + std::to_string(index);
+        if (asset.invalidField) {
+            result.findings.push_back({"SDK.INVALID_MANIFEST", asset.id, pointer + asset.invalidField, asset.invalidCause});
+            continue;
+        }
         const auto selected = suppliedById.find(asset.id);
         if (selected == suppliedById.end()) {
             if (asset.required) {
@@ -321,13 +430,22 @@ OstfpExternalAssetAssessment preflightOstfpExternalAssets(const OstfpStoredZipIn
                     "Required external asset was not supplied."});
             } else {
                 result.unresolvedOptionalAssetIds.push_back(asset.id);
+                if (opening) {
+                    opening->optionalFindings.push_back({"unresolved-external-asset", asset.id, pointer,
+                        "The external asset was not supplied."});
+                }
             }
         } else if (asset.sha256.empty()) {
             result.findings.push_back({"SDK.UNRESOLVED_RESOURCE", asset.id, pointer + "/sha256",
                 "External asset lacks a declared SHA-256."});
-        } else if (selected->second->identify().sha256 != asset.sha256) {
-            result.findings.push_back({"SDK.STALE_ARTIFACT", asset.id, pointer + "/sha256",
-                "Supplied external asset does not match its declared SHA-256."});
+        } else {
+            auto identity = selected->second->identify();
+            if (identity.sha256 != asset.sha256) {
+                result.findings.push_back({"SDK.STALE_ARTIFACT", asset.id, pointer + "/sha256",
+                    "Supplied external asset does not match its declared SHA-256."});
+            } else if (opening) {
+                opening->verifiedExternalAssets.push_back({asset.id, pointer, std::move(identity)});
+            }
         }
     }
     for (const auto& asset : supplied) {
@@ -337,6 +455,477 @@ OstfpExternalAssetAssessment preflightOstfpExternalAssets(const OstfpStoredZipIn
         }
     }
     return result;
+}
+
+namespace {
+using OpeningBindingIndices = std::unordered_map<std::string, std::size_t>;
+
+void recordInvalidOpeningBinding(detail::OpeningAssetContext& opening, std::size_t index, const char* cause) {
+    if (!opening.invalidBinding || index < opening.invalidBinding->first)
+        opening.invalidBinding.emplace(index, cause);
+}
+
+OpeningBindingIndices openingBindingIndices(detail::OpeningAssetContext& opening,
+    std::string_view path, std::string_view kind) {
+    OpeningBindingIndices indices;
+    for (std::size_t index = 0; index < opening.bindings.size(); ++index) {
+        const auto& binding = opening.bindings[index];
+        if (binding.documentPath != path) continue;
+        if (binding.resourceKind == kind) indices.emplace(binding.resourceId, index);
+        else recordInvalidOpeningBinding(opening, index, "Binding resource kind disagrees with the document registry.");
+    }
+    return indices;
+}
+
+void inspectOpeningBindings(detail::OpeningAssetContext& opening, const Json& root,
+    const std::string& path, const char* field, const OpeningBindingIndices& bindings) {
+    if (root.contains(field) && !root.at(field).is_array()) return;
+    std::unordered_map<std::string, const Json*> resources;
+    std::vector<std::string> unbound;
+    if (root.contains(field)) {
+        for (const auto& row : root.at(field).array_range()) {
+            if (!row.is_object() || !row.contains("id") || !row.at("id").is_string()) return;
+            auto id = row.at("id").as<std::string>();
+            if (id.empty() || !resources.emplace(id, &row).second) return;
+            if (!bindings.count(id)) unbound.push_back(std::move(id));
+        }
+    }
+    for (const auto& [id, index] : bindings) {
+        if (opening.invalidBinding && index >= opening.invalidBinding->first) continue;
+        const auto resource = resources.find(id);
+        const auto asset = opening.localAssets.find(opening.bindings[index].assetId);
+        if (resource == resources.end() ||
+            (asset != opening.localAssets.end() && !matchesBindingMetadata(*resource->second, asset->second))) {
+            recordInvalidOpeningBinding(opening, index, "Binding resource disagrees with the packaged asset.");
+        }
+    }
+    for (auto& id : unbound) {
+        opening.unboundResources.push_back({path, {}, "The document resource has no local package binding.",
+            std::move(id), "unbound-resource"});
+    }
+}
+} // namespace
+
+std::optional<detail::OpeningCompanionFinding> detail::inspectOpeningCompanions(
+    const OstfpStoredZipInspection& archive, OpeningAssetContext& opening,
+    const std::string& scoreVersion, std::uint64_t maxMemberBytes) {
+    const auto bindingFinding = [&]() {
+        const auto [index, cause] = *opening.invalidBinding;
+        return OpeningCompanionFinding{"manifest.json", "/bindings/" + std::to_string(index),
+            cause, opening.bindings[index].resourceId};
+    };
+    if (opening.invalidBinding) return bindingFinding();
+    struct RetainedRegionReference {
+        std::string documentPath;
+        std::string pointer;
+        std::string alternativeId;
+        std::string regionId;
+        std::string assetId;
+        bool repeated;
+    };
+    struct RetainedRenderReference {
+        std::string documentPath;
+        std::string pointer;
+        std::string alternativeId;
+        std::string assetId;
+        std::string deviceId;
+        std::string graphId;
+        std::string sourceChannelId;
+        bool completeCandidate;
+        bool missingGraph;
+        bool invalidCoverage;
+        bool authorDeclared;
+        bool approximation;
+    };
+    std::vector<RetainedRegionReference> renderRegions;
+    std::vector<RetainedRenderReference> renderReferences;
+    std::unordered_map<std::string, std::string> productionRegionAssets;
+    std::unordered_set<std::string> mutedProductionRegions;
+    std::unordered_map<std::string, OpeningCompanionFinding> invalidRegionMutes;
+    std::unordered_map<std::string, std::string> productionAssets;
+    std::optional<std::unordered_set<std::string>> productionDevices;
+    std::optional<std::unordered_set<std::string>> productionChannels;
+    std::unordered_set<std::string_view> boundProductionAssets;
+    bool regionsKnown = false;
+    bool assetsKnown = false;
+    bool candidateListKnown = !opening.mayHaveRetainedRender;
+    std::size_t productionCount = 0;
+    std::size_t dspCount = 0;
+    const auto matches = [](const Json& object, const char* field, const std::string& expected) {
+        return object.contains(field) && object.at(field).is_string() &&
+            object.at(field).as<std::string>() == expected;
+    };
+    const auto stringField = [](const Json& object, const char* field) {
+        return object.is_object() && object.contains(field) && object.at(field).is_string()
+            ? object.at(field).as<std::string>() : std::string{};
+    };
+    const auto declaredIds = [&](const Json& object, const char* field)
+        -> std::optional<std::unordered_set<std::string>> {
+        std::unordered_set<std::string> ids;
+        if (!object.contains(field)) return ids;
+        const auto& rows = object.at(field);
+        if (!rows.is_array()) return std::nullopt;
+        for (const auto& row : rows.array_range()) {
+            const auto id = stringField(row, "id");
+            if (id.empty() || !ids.insert(id).second) return std::nullopt;
+        }
+        return ids;
+    };
+    const auto hasInvalidCoverage = [](const Json& coverage) {
+        if (!coverage.is_object() || !coverage.contains("startTick") || !coverage.contains("durationTicks") ||
+            !coverage.at("startTick").is_number() || !coverage.at("durationTicks").is_number()) return false;
+        constexpr double maxSafeTick = 9007199254740991.0;
+        const auto start = coverage.at("startTick").as<double>();
+        const auto duration = coverage.at("durationTicks").as<double>();
+        return !std::isfinite(start) || !std::isfinite(duration) || start < 0 || duration < 1 ||
+            std::floor(start) != start || std::floor(duration) != duration || duration > maxSafeTick - start;
+    };
+    std::optional<Json> scoreDocument;
+    for (const auto& companion : opening.companionDocuments) {
+        const auto& document = companion.declaration;
+        const auto source = archive.readMember(document.path, maxMemberBytes);
+        try {
+            const auto finding = readManifestJson(source, [&](const Json& root)
+                -> std::optional<OpeningCompanionFinding> {
+                if (!matches(root, "profile", document.family))
+                    return OpeningCompanionFinding{document.path, "/profile", "Companion profile disagrees with Manifest.", companion.id};
+                if (!matches(root, "profileVersion", document.version))
+                    return OpeningCompanionFinding{document.path, "/profileVersion", "Companion version disagrees with Manifest.", companion.id};
+                if (document.role == dspProfile.role) ++dspCount;
+                if (document.role == dspProfile.role && root.contains("renderAlternatives")) {
+                    const auto& alternatives = root.at("renderAlternatives");
+                    if (alternatives.is_array() && !alternatives.empty() && !root.contains("productionSha256"))
+                        return OpeningCompanionFinding{document.path, "/productionSha256",
+                            "Draft retained-render association requires separate review.", companion.id,
+                            "SDK.UNRESOLVED_RESOURCE"};
+                    if (!alternatives.is_array()) {
+                        opening.mayHaveRetainedRender = true;
+                        candidateListKnown = false;
+                    }
+                    if (alternatives.is_array() && !alternatives.empty()) {
+                        const auto graphs = declaredIds(root, "graphs");
+                        for (std::size_t index = 0; index < alternatives.size(); ++index) {
+                            const auto& alternative = alternatives.at(index);
+                            const auto* regions = alternative.is_object() && alternative.contains("regionIds") &&
+                                alternative.at("regionIds").is_array() ? &alternative.at("regionIds") : nullptr;
+                            const auto assetId = stringField(alternative, "audioAssetId");
+                            const auto id = stringField(alternative, "id");
+                            if (!regions || ((id.empty() || assetId.empty()) && !regions->empty()))
+                                opening.mayHaveRetainedRender = true;
+                            if (id.empty() || assetId.empty()) {
+                                candidateListKnown = false;
+                                continue;
+                            }
+                            const auto pointer = "/renderAlternatives/" + std::to_string(index);
+                            const auto graph = stringField(alternative, "graphId");
+                            const auto* coverage = alternative.contains("coverage") ? &alternative.at("coverage") : nullptr;
+                            renderReferences.push_back({document.path, pointer, id, assetId,
+                                stringField(alternative, "deviceId"), graph,
+                                coverage ? stringField(*coverage, "sourceChannelId") : std::string{},
+                                regions && graphs && coverage && coverage->is_object() &&
+                                    coverage->contains("startTick") && coverage->at("startTick").is_number() &&
+                                    coverage->contains("durationTicks") && coverage->at("durationTicks").is_number() &&
+                                    stringField(alternative, "relationship") == "unassessed" &&
+                                    stringField(alternative, "basis") == "authored-fixture",
+                                graphs && !graph.empty() && graphs->find(graph) == graphs->end(),
+                                coverage && hasInvalidCoverage(*coverage),
+                                stringField(alternative, "basis") == "author-declaration",
+                                stringField(alternative, "relationship") == "approximation"});
+                            if (!regions) continue;
+                            const auto prefix = pointer + "/regionIds/";
+                            std::unordered_set<std::string> seenRegions;
+                            for (std::size_t regionIndex = 0; regionIndex < regions->size(); ++regionIndex) {
+                                const auto& region = regions->at(regionIndex);
+                                auto regionId = region.is_string() ? region.as<std::string>() : std::string{};
+                                if (regionId.empty()) {
+                                    opening.mayHaveRetainedRender = true;
+                                    candidateListKnown = false;
+                                    continue;
+                                }
+                                const bool repeated = !seenRegions.insert(regionId).second;
+                                renderRegions.push_back({document.path, prefix + std::to_string(regionIndex),
+                                    id, std::move(regionId), assetId, repeated});
+                            }
+                        }
+                    }
+                }
+                if (document.role == productionProfile.role) {
+                    ++productionCount;
+                    const auto documentBindings = openingBindingIndices(opening, document.path, productionProfile.resourceKind);
+                    for (const auto& [id, index] : documentBindings)
+                        boundProductionAssets.insert(opening.bindings[index].resourceId);
+                    if (!root.contains("channels") || !root.at("channels").is_array())
+                        return OpeningCompanionFinding{document.path, "/channels", "Expected an array of objects."};
+                    const auto& channels = root.at("channels");
+                    if (channels.empty())
+                        return OpeningCompanionFinding{document.path, "/channels", "Draft Production requires at least one channel."};
+                    for (std::size_t index = 0; index < channels.size(); ++index) {
+                        if (!channels.at(index).is_object())
+                            return OpeningCompanionFinding{document.path, "/channels/" + std::to_string(index),
+                                "Expected a channel object."};
+                    }
+                    productionDevices = declaredIds(root, "devices");
+                    productionChannels = declaredIds(root, "channels");
+                    assetsKnown = !root.contains("assets") || root.at("assets").is_array();
+                    if (assetsKnown && root.contains("assets")) {
+                        for (const auto& asset : root.at("assets").array_range()) {
+                            const auto id = stringField(asset, "id");
+                            if (id.empty() || !productionAssets.emplace(id, stringField(asset, "purpose")).second) {
+                                assetsKnown = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (assetsKnown)
+                        inspectOpeningBindings(opening, root, document.path, productionProfile.field, documentBindings);
+                    regionsKnown = !root.contains("audioRegions") || root.at("audioRegions").is_array();
+                    if (regionsKnown && root.contains("audioRegions")) {
+                        const auto& regions = root.at("audioRegions");
+                        for (std::size_t index = 0; index < regions.size(); ++index) {
+                            const auto& region = regions.at(index);
+                            const auto id = stringField(region, "id");
+                            const auto assetId = stringField(region, "sourceAssetId");
+                            if (id.empty() || assetId.empty() || !productionRegionAssets.emplace(id, assetId).second) {
+                                regionsKnown = false;
+                                break;
+                            }
+                            if (!region.contains("mute") || !region.at("mute").is_bool()) {
+                                candidateListKnown = false;
+                                invalidRegionMutes.emplace(id, OpeningCompanionFinding{
+                                    document.path, "/audioRegions/" + std::to_string(index) + "/mute",
+                                    "Saved audio Region requires a boolean mute flag.", id});
+                            } else if (region.at("mute").as<bool>()) {
+                                mutedProductionRegions.insert(id);
+                            }
+                        }
+                    }
+                    if (candidateListKnown && regionsKnown && root.contains("audioTakeGroups")) {
+                        const auto& groups = root.at("audioTakeGroups");
+                        const auto checkSavedMembership = [&]() {
+                            if (!groups.is_array()) return false;
+                            if (groups.empty()) return true;
+                            if (!root.contains("audioRegions")) return false;
+                            const auto& regions = root.at("audioRegions");
+                            std::unordered_map<std::string, std::size_t> regionIndices;
+                            for (std::size_t index = 0; index < regions.size(); ++index)
+                                regionIndices.emplace(stringField(regions.at(index), "id"), index);
+                            std::unordered_set<std::string> trackChannels;
+                            for (const auto& channel : channels.array_range()) {
+                                const auto kind = stringField(channel, "kind");
+                                if (kind == "track" || kind == "audioTrack")
+                                    trackChannels.insert(stringField(channel, "id"));
+                            }
+                            std::unordered_set<std::string> groupIds;
+                            std::unordered_set<std::string> members;
+                            const auto reportMembershipFinding = [&](std::string pointer, const std::string& target,
+                                                                      const char* code, const char* cause) {
+                                opening.retainedMembershipFinding = OpeningCompanionFinding{
+                                    document.path, std::move(pointer), cause, target, code};
+                                return false;
+                            };
+                            const auto checkMembers = [&](const Json& item, const char* field,
+                                                          const std::string& channel, bool muted,
+                                                          const std::string& itemPointer) {
+                                if (!item.contains(field) || !item.at(field).is_array()) return false;
+                                const auto& rows = item.at(field);
+                                for (std::size_t index = 0; index < rows.size(); ++index) {
+                                    const auto& itemId = rows.at(index);
+                                    if (!itemId.is_string()) return false;
+                                    const auto id = itemId.as<std::string>();
+                                    const auto region = regionIndices.find(id);
+                                    if (region == regionIndices.end())
+                                        return reportMembershipFinding(itemPointer + "/" + field + "/" + std::to_string(index),
+                                            id, "missing-region", "Saved Take or Comp refers to a missing Production audio Region.");
+                                    if (stringField(regions.at(region->second), "channelId") != channel)
+                                        return reportMembershipFinding(itemPointer + "/" + field + "/" + std::to_string(index),
+                                            id, "conflicting-region", "Saved Take or Comp Region belongs to a different channel.");
+                                    if (!members.insert(id).second)
+                                        return reportMembershipFinding(itemPointer + "/" + field + "/" + std::to_string(index),
+                                            id, "conflicting-region",
+                                            "Production audio Region belongs to more than one saved Take or Comp entry.");
+                                    if ((mutedProductionRegions.count(id) != 0) != muted)
+                                        return reportMembershipFinding("/audioRegions/" + std::to_string(region->second) + "/mute",
+                                            id, "conflicting-region", "Saved Region mute flag disagrees with Take or Comp selection.");
+                                }
+                                return true;
+                            };
+                            for (std::size_t groupIndex = 0; groupIndex < groups.size(); ++groupIndex) {
+                                const auto& group = groups.at(groupIndex);
+                                const auto id = stringField(group, "id");
+                                const auto channel = stringField(group, "channelId");
+                                if (id.empty() || !groupIds.insert(id).second || channel.empty() ||
+                                    !group.contains("takes") || !group.at("takes").is_array() ||
+                                    !group.contains("comps") || !group.at("comps").is_array() ||
+                                    !group.contains("activeCompId"))
+                                    return false;
+                                const auto groupPointer = "/audioTakeGroups/" + std::to_string(groupIndex);
+                                if (!trackChannels.count(channel))
+                                    return reportMembershipFinding(groupPointer + "/channelId", id,
+                                        "invalid-take-group-channel", "Saved audio Take Group requires a Track or Audio Track channel.");
+                                if (!group.at("activeCompId").is_null() && stringField(group, "activeCompId").empty())
+                                    return false;
+                                const auto active = stringField(group, "activeCompId");
+                                const auto takeIds = declaredIds(group, "takes");
+                                const auto compIds = declaredIds(group, "comps");
+                                if (!takeIds || !compIds) return false;
+                                if (!active.empty() && !compIds->count(active))
+                                    return reportMembershipFinding(groupPointer + "/activeCompId", id,
+                                        "missing-active-comp", "Saved active Comp is missing from the audio Take Group.");
+                                const auto& takes = group.at("takes");
+                                const auto& comps = group.at("comps");
+                                for (std::size_t index = 0; index < takes.size(); ++index) {
+                                    if (!checkMembers(takes.at(index), "audioRegionIds", channel, true,
+                                                      groupPointer + "/takes/" + std::to_string(index))) return false;
+                                }
+                                for (std::size_t index = 0; index < comps.size(); ++index) {
+                                    const auto& comp = comps.at(index);
+                                    if (!checkMembers(comp, "outputAudioRegionIds", channel,
+                                                      stringField(comp, "id") != active,
+                                                      groupPointer + "/comps/" + std::to_string(index))) return false;
+                                }
+                            }
+                            return true;
+                        };
+                        // Saved membership is enough to report identities. Timed Comp maps and
+                        // Visit overrides still require the edition reader before rendering.
+                        candidateListKnown = checkSavedMembership();
+                    }
+                }
+                if (document.role == dspProfile.role || document.role == expressionProfile.role) {
+                    const auto& profile = document.role == dspProfile.role ? dspProfile : expressionProfile;
+                    inspectOpeningBindings(opening, root, document.path, profile.field,
+                        openingBindingIndices(opening, document.path, profile.resourceKind));
+                }
+                if (!root.contains("score") || !root.at("score").is_object())
+                    return OpeningCompanionFinding{document.path, "/score", "Expected an object.", companion.id};
+                const auto& pin = root.at("score");
+                if (!matches(pin, "formatVersion", scoreVersion))
+                    return OpeningCompanionFinding{document.path, "/score/formatVersion",
+                        "Companion Score pin version disagrees with actual Score.", companion.id};
+                if (!matches(pin, "sha256", opening.scoreSha256))
+                    return OpeningCompanionFinding{document.path, "/score/sha256",
+                        "Companion version or Score pin disagrees with actual Score.", companion.id};
+                if (pin.contains("documentId") || pin.contains("revisionId")) {
+                    if (!scoreDocument) {
+                        scoreDocument = readManifestJson(opening.score.value(), [](const Json& score) {
+                            return score.contains("document") && score.at("document").is_object()
+                                ? score.at("document") : Json(jsoncons::json_object_arg);
+                        });
+                    }
+                    for (const auto& [field, scoreField, pointer] : {
+                            std::tuple{"documentId", "id", "/score/documentId"},
+                            std::tuple{"revisionId", "revisionId", "/score/revisionId"}}) {
+                        if (!pin.contains(field)) continue;
+                        const auto& value = pin.at(field);
+                        if (!value.is_string() || value.as<std::string>().empty())
+                            return OpeningCompanionFinding{document.path, pointer, "Expected a nonempty string.", companion.id};
+                        if (!matches(*scoreDocument, scoreField, value.as<std::string>()))
+                            return OpeningCompanionFinding{document.path, pointer,
+                                "Companion Score identity disagrees with actual Score.", companion.id};
+                    }
+                }
+                if (document.role != productionProfile.role && root.contains("productionSha256") &&
+                    (!opening.productionSha256 || !matches(root, "productionSha256", *opening.productionSha256)))
+                    return OpeningCompanionFinding{document.path, "/productionSha256",
+                        "Companion Production pin disagrees with actual Production bytes.", companion.id};
+                return std::nullopt;
+            });
+            if (finding) return finding;
+        } catch (const ByteError& error) {
+            if (std::string_view(error.code()) != "SDK.INVALID_MANIFEST") throw;
+            return OpeningCompanionFinding{document.path, {}, "Expected a companion JSON object."};
+        }
+    }
+    if (opening.invalidBinding) return bindingFinding();
+    for (const auto& binding : renderRegions) {
+        const auto unresolved = [&](const char* cause) {
+            return OpeningCompanionFinding{binding.documentPath, binding.pointer,
+                cause, binding.alternativeId, "SDK.UNRESOLVED_RESOURCE"};
+        };
+        if (binding.repeated)
+            return unresolved("Retained render lists the same Production audio Region more than once.");
+        if (!regionsKnown) {
+            opening.mayHaveRetainedRender = true;
+            continue;
+        }
+        const auto region = productionRegionAssets.find(binding.regionId);
+        if (region == productionRegionAssets.end())
+            return unresolved("Retained render references a missing Production audio Region.");
+        if (region->second != binding.assetId)
+            return unresolved("Retained render Region refers to a different audio asset.");
+        if (const auto mute = invalidRegionMutes.find(binding.regionId); mute != invalidRegionMutes.end())
+            return mute->second;
+        // A muted Region cannot be an active Comp output. Unmuted Regions
+        // can still require the edition reader's Take Group selection checks.
+        if (mutedProductionRegions.find(binding.regionId) == mutedProductionRegions.end())
+            opening.mayHaveRetainedRender = true;
+    }
+    for (const auto& reference : renderReferences) {
+        const auto unresolved = [&](const char* field, const char* cause) {
+            return OpeningCompanionFinding{reference.documentPath, reference.pointer + field,
+                cause, reference.alternativeId, "SDK.UNRESOLVED_RESOURCE"};
+        };
+        if (productionDevices && !reference.deviceId.empty() &&
+            productionDevices->find(reference.deviceId) == productionDevices->end())
+            return unresolved("/deviceId", "Retained render references a missing Production device.");
+        if (reference.missingGraph)
+            return unresolved("/graphId", "Retained render references a missing Portable DSP graph.");
+        if (productionChannels && !reference.sourceChannelId.empty() &&
+            productionChannels->find(reference.sourceChannelId) == productionChannels->end())
+            return unresolved("/coverage/sourceChannelId", "Retained render references a missing Production source channel.");
+        if (reference.invalidCoverage)
+            return unresolved("/coverage", "Retained render coverage exceeds the supported Tick range.");
+        if (!assetsKnown) continue;
+        const auto asset = productionAssets.find(reference.assetId);
+        if (asset == productionAssets.end())
+            return unresolved("/audioAssetId", "Retained render audio asset is not declared in Production.");
+        if (!asset->second.empty() && asset->second != "audioSource")
+            return unresolved("/audioAssetId", "Retained render asset is not declared as an audio source.");
+        if (boundProductionAssets.find(reference.assetId) == boundProductionAssets.end())
+            return unresolved("/audioAssetId", "Retained render audio asset has no Manifest binding.");
+    }
+    for (const auto& reference : renderReferences) {
+        if (reference.approximation)
+            return OpeningCompanionFinding{reference.documentPath, reference.pointer + "/relationship",
+                "Retained render approximation requires separate review.", reference.alternativeId,
+                "SDK.UNRESOLVED_RESOURCE"};
+        if (reference.authorDeclared)
+            return OpeningCompanionFinding{reference.documentPath, reference.pointer + "/basis",
+                "Retained render author declaration requires separate review.", reference.alternativeId,
+                "SDK.UNRESOLVED_RESOURCE"};
+    }
+    if (renderReferences.empty()) opening.retainedMembershipFinding.reset();
+    if (candidateListKnown && productionCount == 1 && dspCount == 1 && regionsKnown && assetsKnown &&
+        productionDevices && productionChannels) {
+        std::unordered_map<std::string, std::vector<std::string>> savedRegions;
+        for (const auto& region : renderRegions) {
+            if (mutedProductionRegions.find(region.regionId) == mutedProductionRegions.end())
+                savedRegions[region.alternativeId].push_back(region.regionId);
+        }
+        std::unordered_set<std::string> ids;
+        std::vector<OpeningRetainedAudioCandidate> candidates;
+        for (const auto& reference : renderReferences) {
+            if (!reference.completeCandidate || reference.deviceId.empty() || reference.graphId.empty() ||
+                reference.sourceChannelId.empty() || productionAssets.at(reference.assetId) != "audioSource" ||
+                !ids.insert(reference.alternativeId).second)
+                return std::nullopt;
+            candidates.push_back({reference.alternativeId, reference.deviceId, reference.graphId, reference.assetId,
+                std::move(savedRegions[reference.alternativeId])});
+        }
+        opening.retainedAudioCandidates = std::move(candidates);
+    }
+    return std::nullopt;
+}
+
+detail::OpeningVersionAssessment detail::inspectOpeningVersions(const OstfpStoredZipInspection& archive,
+    std::uint64_t maxManifestBytes) {
+    const auto manifest = archive.readMember("manifest.json", maxManifestBytes);
+    try {
+        return readManifestJson(manifest, assessDeclaredVersions);
+    } catch (const ByteError& error) {
+        if (std::string_view(error.code()) != "SDK.INVALID_MANIFEST") throw;
+        return {std::nullopt, "", "The Manifest could not be read as JSON."};
+    }
 }
 
 OstfpDeclaredVersions identifyOstfpDeclaredVersions(const OstfpStoredZipInspection& archive,
@@ -928,11 +1517,23 @@ std::vector<OstfSpecialTrackOverview> lyricAndSpecialTrackOverview(const Json& r
 }
 
 OstfScoreOverview inspectOstfScoreOverview(const ByteSequence& score) {
+    const char* unsupportedHeaderPointer = nullptr;
+    return detail::inspectOpeningScoreOverview(score, {}, unsupportedHeaderPointer);
+}
+
+OstfScoreOverview detail::inspectOpeningScoreOverview(const ByteSequence& score, std::string_view expectedVersion,
+    const char*& unsupportedHeaderPointer, OpeningAssetContext* opening) {
+    unsupportedHeaderPointer = nullptr;
     try {
-        return readManifestJson(score, [](const Json& root) {
+        return readManifestJson(score, [&](const Json& root) {
             auto version = text(root, "version");
-            if (text(root, "format") != "OSTF" || (version != "5.4.0" && version != "6.0.0"))
+            const bool wrongFormat = text(root, "format") != "OSTF";
+            const bool wrongVersion = expectedVersion.empty()
+                ? version != "5.4.0" && version != "6.0.0" : version != expectedVersion;
+            if (wrongFormat || wrongVersion) {
+                unsupportedHeaderPointer = wrongFormat ? "/format" : "/version";
                 throw ByteError("SDK.UNSUPPORTED_FORMAT");
+            }
             const auto ticks = integerField(root, "ppq", 1, 960000);
             const auto& song = required(root, "song");
             OstfScoreOverview overview{std::move(version), text(song, "title"),
@@ -1369,6 +1970,10 @@ OstfScoreOverview inspectOstfScoreOverview(const ByteSequence& score) {
             if (overview.primaryLyricDocumentId && !documentIds.count(*overview.primaryLyricDocumentId))
                 throw ByteError("SDK.UNRESOLVED_RESOURCE");
             overview.specialTracks = lyricAndSpecialTrackOverview(root, lyrics, documentIds, ids, entityIds, overview.tracks);
+            if (opening) {
+                inspectOpeningBindings(*opening, root, opening->scorePath, "resources",
+                    openingBindingIndices(*opening, opening->scorePath, "coreResource"));
+            }
             return overview;
         });
     } catch (const ByteError& error) {

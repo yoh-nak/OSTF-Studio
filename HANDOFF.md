@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.1.25
+
+The SDK compatibility branch pins the released 1.1.25 revision `10504ad28343111a0c282a276f7ffee9c1fba4e1`. The package readiness report shows separate verified-score and full-package results and the Manifest locations of invalid bindings. The offline DSP worker uses the new invocation preflight before reading its staged PCM. The Keys 0.24.0 release and the Notation preview were reviewed for compatibility. [Integration decisions](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1125-review)
+
+The pin check compared 52 files with upstream and regenerated all three bundles byte for byte. Windows x64 Release built the standalone, VST3 and reader test executable. Eleven targeted CTests passed, including package readiness, legacy readers, score and package writers, Lite exchange, phrase and WAV note placement, and offline DSP with main-only and sidechain WAVs. Standalone smoke passed for package readiness, session parts and external assets. macOS, a VST3 host, physical audio output and installers were outside this check.
+
 ## OSTF SDK 1.1.0 OSTFP readiness
 
 The OSTFP 2.0 overview runs the pinned SDK's `preflight_edition_ostfp` on the already-open archive. It verifies the original byte length and SHA-256, presents six operation statuses and shows required external-asset blockers without fetching them. The read-only report leaves the audio-model inspector and OSTFP 1.4 flow intact. Repeat with `ctest -C Release -R ostf_studio_sdk_package_readiness` and standalone `--sdk-timeline-smoke tests/fixtures/sdk/prepared-route.candidate.ostfp --package-readiness`. [Integration review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-110-review)
