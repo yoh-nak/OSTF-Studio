@@ -58,6 +58,7 @@ def main():
              "offlineRender": "requires-check", "realTime": "requires-check"}
     report = check(executable, source, ready)
     assert report["operations"]["preview"]["reason"] == "no-bound-retained-audio-candidate"
+    assert report["retainedAudioCount"] == 0
     with tempfile.TemporaryDirectory() as folder:
         candidate = Path(folder) / "external.ostfp"
         blocked = {key: "blocked" for key in ready}
@@ -106,6 +107,23 @@ def main():
     baseline = subprocess.run([executable, "--sdk-performance", str(fixtures / "03-musical-expression.ostfp"),
                                sys.executable, "package-readiness"], capture_output=True, encoding="utf-8")
     assert baseline.returncode != 0 and "SDK.UNSUPPORTED_FORMAT" in baseline.stderr, baseline
+
+    retained = fixtures / "retained-preset-recovery.candidate.ostfp"
+    preset = fixtures / "retained-preset-recovery.preset"
+    before = preset.read_bytes()
+    report = check(executable, retained, blocked)
+    assert report["retainedAudioCount"] == 0
+    report = check(executable, retained, dict(ready, preview="requires-check"), "required-preset", str(preset))
+    assert report["operations"]["preview"]["reason"] == "retained-audio-subjects-and-decoder-required"
+    assert report["retainedAudioCount"] == 1
+    assert report["retainedAudioCandidates"] == [{
+        "id": "retained-alternative", "deviceId": "fx", "graphId": "portable-alternative",
+        "assetId": "retained-audio", "assetStatus": "bound", "savedRegionIds": ["retained-region"],
+        "relationship": "unassessed", "issues": [],
+    }], report
+    assert "Retained audio candidates   1" in report["summary"]
+    assert "Saved playback regions  retained-region" in report["summary"]
+    assert preset.read_bytes() == before
 
 
 if __name__ == "__main__":

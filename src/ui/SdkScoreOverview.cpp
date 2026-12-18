@@ -1305,7 +1305,9 @@ juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, con
         || reported["sha256"].toString() != juce::String(identity.sha256))
         return juce::Result::fail("SDK.IDENTITY_MISMATCH");
     if (!report["operations"].isObject() || !report["findings"].isArray()
-        || !report["findingCount"].isInt() || int(report["findingCount"]) < report["findings"].size())
+        || !report["findingCount"].isInt() || int(report["findingCount"]) < report["findings"].size()
+        || !report["retainedAudioCandidates"].isArray() || !report["retainedAudioCount"].isInt()
+        || int(report["retainedAudioCount"]) < report["retainedAudioCandidates"].size())
         return juce::Result::fail("SDK.INVALID_STRUCTURE");
     if (report["operations"]["readScore"]["status"].toString() == "ready") {
         const auto score = report["scoreOverview"]["identity"];
@@ -1352,6 +1354,31 @@ juce::String formatSdkPackageReadiness(const juce::var& report) {
         lines.add({});
         lines.add(TRANS("Verified external assets"));
         for (const auto& asset : *verified.getArray()) lines.add("  " + asset["id"].toString());
+    }
+    if (const auto candidates = report["retainedAudioCandidates"]; candidates.size() > 0) {
+        lines.add({});
+        lines.add(TRANS("Retained audio candidates") + "   " + report["retainedAudioCount"].toString());
+        for (const auto& candidate : *candidates.getArray()) {
+            const auto state = candidate["assetStatus"].toString();
+            const auto status = state == "bound" ? TRANS("Asset bound")
+                : state == "unbound" ? TRANS("Asset unbound")
+                : state == "undeclared" ? TRANS("Asset undeclared")
+                : state == "wrong-kind" ? TRANS("Unexpected asset kind") : state;
+            lines.add(candidate["id"].toString() + "  /  " + TRANS("Audio asset") + "  "
+                      + candidate["assetId"].toString() + "  /  " + status);
+            lines.add("  " + TRANS("Device") + "  " + candidate["deviceId"].toString()
+                      + "  /  " + TRANS("DSP graph") + "  " + candidate["graphId"].toString());
+            if (const auto* regions = candidate["savedRegionIds"].getArray(); regions && !regions->isEmpty()) {
+                juce::StringArray ids;
+                for (const auto& region : *regions) ids.add(region.toString());
+                lines.add("  " + TRANS("Saved playback regions") + "  " + ids.joinIntoString(", ").substring(0, 800));
+            }
+            if (const auto* issues = candidate["issues"].getArray()) {
+                for (const auto& issue : *issues) lines.add("  " + issue.toString().substring(0, 800));
+            }
+        }
+        if (const auto omitted = int(report["retainedAudioCount"]) - candidates.size(); omitted > 0)
+            lines.add(TRANS("Additional rows") + "  " + juce::String(omitted));
     }
     lines.add({});
     lines.add(TRANS("Package validation diagnostics") + "   " + report["findingCount"].toString());

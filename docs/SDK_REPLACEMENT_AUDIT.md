@@ -16,6 +16,8 @@ Upstream also records SDK 1.1.26 as a distribution candidate, source-separation 
 
 Studio also uses the `external_assets` input and `verifiedExternalAssets` results of `preflight_edition_ostfp`. The readiness dialog associates explicitly selected files with declared asset IDs and rechecks the pinned archive on each change. The regression supplies none, one, both and deliberately swapped files for two required assets and checks that the original archive and source files remain intact. The existing native single-file verifier remains available for the individual resource workflow.
 
+The same report now displays `retainedAudioCandidates` with the SDK's declared binding status, saved playback region IDs and diagnostics. In the upstream retained-preset fixture the missing preset blocks package reading and preview. Supplying the matching preset reveals the bound retained alternative and the SDK still returns `requires-check` for preview. The existing WAV extraction and playback workflows continue to run their dedicated validation. [Fixture provenance](../tests/fixtures/sdk/README.md)
+
 ## SDK 1.1.0 review
 
 The upstream publication record at `d96d49ec09da47a6f4ab964f80bf239185218886` confirms release 1.1.0 at the pinned revision. The local pin check verified the bundled files against that release and the SDK sources have no intervening changes on the reviewed upstream default branch. [Publication receipt](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/d96d49ec09da47a6f4ab964f80bf239185218886/docs/releases/receipts/SDK-1.1.0.json)

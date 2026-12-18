@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.1.25 retained audio readiness
+
+The OSTFP 2.0 readiness dialog shows the SDK's retained audio candidates for the reviewed package, including asset binding status, DSP graph, device and saved playback region IDs. The test uses the official 1.1.25 retained-preset fixture before and after supplying its required preset. The SDK continues to require a separate preview check even when it reports a bound candidate. [Integration review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1125-review)
+
+Windows x64 Release built standalone and VST3. Seven targeted CTests passed, including the retained-preset coverage and the existing offline DSP workflow. The Windows standalone readiness and external-asset window smoke checks passed. macOS, live VST3 hosting and physical audio output were outside this verification.
+
 ## OSTF SDK 1.1.25 external asset recovery
 
 The OSTFP 2.0 readiness dialog lets users select a local file for each declared external asset. Each change reruns the SDK check on the already-open archive and the supplied file snapshots. The assignments exist for the life of that dialog. The report lists confirmed assets when the SDK can open the package, and identifies missing or mismatched assets when it cannot. This path uses the SDK worker's bounded local file staging. [Integration review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1125-review)

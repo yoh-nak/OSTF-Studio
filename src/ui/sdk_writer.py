@@ -1752,9 +1752,11 @@ def main():
                                            include_score_overview=True,
                                            expected_archive_sha256=request["archiveSha256"])
         findings = preflight["findings"]
+        retained = preflight["retainedAudioCandidates"]
         report = {"originalIdentity": preflight["originalIdentity"], "operations": preflight["operations"],
                   "scoreOverview": preflight["scoreOverview"],
                   "verifiedExternalAssets": preflight.get("verifiedExternalAssets", []),
+                  "retainedAudioCount": len(retained), "retainedAudioCandidates": retained[:64],
                   "findingCount": len(findings), "findings": findings[:64]}
         (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
         return
