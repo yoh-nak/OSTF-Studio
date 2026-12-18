@@ -53,6 +53,8 @@ juce::Result inspectSdkAudioModel(const SdkScoreInspection&, const juce::File& p
 using SdkReadinessFiles = std::vector<std::pair<juce::String, juce::File>>;
 juce::Result inspectSdkPackageReadiness(const SdkScoreInspection&, const juce::File& python, juce::var& report,
                                        const SdkReadinessFiles& supplied = {});
+juce::Result saveSdkReviewedFallbackWave(const SdkScoreInspection&, const juce::File& python, const juce::String& id,
+    const juce::File& source, const juce::File& destination, const SdkReadinessFiles& supplied);
 juce::String formatSdkPackageReadiness(const juce::var& report);
 juce::Result inspectSdkAudioComp(const SdkScoreInspection&, const juce::File& python,
                                 const juce::String& group, const juce::var& comp, juce::var& review);

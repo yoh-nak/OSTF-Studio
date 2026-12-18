@@ -12,7 +12,7 @@ void showSdkDurationWindow(juce::Component& owner, std::shared_ptr<const SdkScor
 void showSdkNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection>, juce::File python,
                        std::function<void(std::function<void()>)> schedule);
 void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkScoreInspection>, juce::File python,
-                             std::function<void(std::function<void()>)> schedule);
+                             juce::File source, std::function<void(std::function<void()>)> schedule);
 using SdkCopyTool = std::function<juce::Result(SdkCopyProposal&, juce::String& preview)>;
 using SdkClipSaver = std::function<void(size_t, size_t, juce::AlertWindow&)>;
 using SdkFrameReader = std::function<void(std::uint64_t, std::uint64_t, std::uint32_t, std::function<void(juce::String)>)>;

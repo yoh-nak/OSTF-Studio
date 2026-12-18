@@ -1754,6 +1754,13 @@ int main(int argc, char** argv) {
                 status = inspectSdkPackageReadiness(project, python, report, supplied);
                 if (status.wasOk()) report.getDynamicObject()->setProperty("summary", formatSdkPackageReadiness(report));
             }
+            if (action == "save-reviewed-fallback" && argc >= 7 && (argc - 7) % 2 == 0) {
+                SdkReadinessFiles supplied;
+                for (int index = 7; index < argc; index += 2)
+                    supplied.emplace_back(juce::String::fromUTF8(argv[index]), juce::File(argv[index + 1]));
+                status = saveSdkReviewedFallbackWave(project, python, juce::String::fromUTF8(argv[5]), source,
+                                                     juce::File(argv[6]), supplied);
+            }
             if (action == "audio-model" && argc == 5) {
                 juce::String model;
                 status = inspectSdkAudioModel(project, python, model);

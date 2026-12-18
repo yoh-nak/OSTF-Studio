@@ -4155,10 +4155,14 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                             if (safe && owner) ostfstudio::showSdkSessionParts(*owner.getComponent(), inspected, runtime,
                                 [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
                         });
-                    } else if (choice == 11 || choice == 12 || choice == 18) {
+                    } else if (choice == 18) {
+                        withPython(true, [safe, owner, inspected, sourceFile](juce::File runtime) {
+                            if (safe && owner) ostfstudio::showSdkPackageReadiness(*owner.getComponent(), inspected, runtime, sourceFile,
+                                [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
+                        });
+                    } else if (choice == 11 || choice == 12) {
                         withPython(true, [safe, owner, inspected, choice](juce::File runtime) {
-                            const auto show = choice == 18 ? ostfstudio::showSdkPackageReadiness
-                                : choice == 11 ? ostfstudio::showSdkNoteWindow : ostfstudio::showSdkDurationWindow;
+                            const auto show = choice == 11 ? ostfstudio::showSdkNoteWindow : ostfstudio::showSdkDurationWindow;
                             if (safe && owner) show(*owner.getComponent(), inspected, runtime,
                                 [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
                         });

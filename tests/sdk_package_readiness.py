@@ -113,6 +113,7 @@ def main():
     before = preset.read_bytes()
     report = check(executable, retained, blocked)
     assert report["retainedAudioCount"] == 0
+    assert report["retainedWaves"] == []
     report = check(executable, retained, dict(ready, preview="requires-check"), "required-preset", str(preset))
     assert report["operations"]["preview"]["reason"] == "retained-audio-subjects-and-decoder-required"
     assert report["retainedAudioCount"] == 1
@@ -123,6 +124,30 @@ def main():
     }], report
     assert "Retained audio candidates   1" in report["summary"]
     assert "Saved playback regions  retained-region" in report["summary"]
+    assert report["retainedWaves"] == ["retained-alternative"]
+    original = retained.read_bytes()
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder) / "stored.wav"
+        output.write_bytes(b"previous output")
+        args = [executable, "--sdk-performance", str(retained), sys.executable,
+                "save-reviewed-fallback", "retained-alternative"]
+        rejected = subprocess.run([*args, str(output)], capture_output=True, encoding="utf-8")
+        assert rejected.returncode != 0 and "SDK.UNRESOLVED_RESOURCE" in rejected.stderr, rejected
+        incorrect = Path(folder) / "incorrect.preset"
+        incorrect.write_bytes(b"wrong preset")
+        rejected = subprocess.run([*args, str(output), "required-preset", str(incorrect)],
+                                  capture_output=True, encoding="utf-8")
+        assert rejected.returncode != 0 and "SDK.STALE_ARTIFACT" in rejected.stderr, rejected
+        assert output.read_bytes() == b"previous output"
+        alias = Path(folder) / "input.wav"
+        alias.write_bytes(before)
+        rejected = subprocess.run([*args, str(alias), "required-preset", str(alias)],
+                                  capture_output=True, encoding="utf-8")
+        assert rejected.returncode != 0 and alias.read_bytes() == before, rejected
+        subprocess.run([*args, str(output), "required-preset", str(preset)], check=True, capture_output=True)
+        with ZipFile(retained) as archive:
+            assert output.read_bytes() == archive.read("assets/retained.wav")
+    assert retained.read_bytes() == original
     assert preset.read_bytes() == before
 
 

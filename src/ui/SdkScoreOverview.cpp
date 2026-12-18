@@ -518,7 +518,8 @@ static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce
     if (messages.size() > 256) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     const bool pcmEvidence = request["operation"].toString() == "pcm-evidence";
     const auto operation = request["operation"].toString();
-    const bool externalAsset = operation == "check-external-asset" || operation == "package-readiness";
+    const bool externalAsset = operation == "check-external-asset" || operation == "package-readiness"
+        || operation == "extract-reviewed-fallback";
     const int metadataCount = bool(request["audit"]) ? 2 : 1;
     juce::int64 total = 0;
     for (int i = 0; i < messages.size(); ++i) {
@@ -981,12 +982,13 @@ juce::Result inspectSdkProjectHistory(const SdkScoreInspection& inspected, const
 
 static juce::Result saveSdkVerifiedMember(const juce::File& destination, const SdkScoreInspection& inspected,
                                          const juce::File& python, std::unique_ptr<juce::DynamicObject> request,
-                                         const SdkDspInputs* renderInput = nullptr, juce::var* receipt = nullptr) {
+                                         const SdkDspInputs* renderInput = nullptr, juce::var* receipt = nullptr,
+                                         const juce::Array<juce::File>& inputs = {}) {
     const bool allowEmpty = request->getProperty("operation").toString() == "extract-interchange-original";
     request->setProperty("package", true);
     request->setProperty("version", juce::String(inspected.score->version));
     AnalysisWorkspace workspace;
-    auto run = runSdkWorker(inspected.package->original.copyBytes(), python, juce::var(request.release()), workspace, {}, 0, renderInput);
+    auto run = runSdkWorker(inspected.package->original.copyBytes(), python, juce::var(request.release()), workspace, inputs, 0, renderInput);
     if (run.failed()) return run;
     const auto output = workspace.dir.getChildFile("output");
     const auto size = output.getSize();
@@ -1279,15 +1281,10 @@ static juce::String formatScoreChecks(const juce::var& data) {
     return text;
 }
 
-juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, const juce::File& python, juce::var& report,
-                                       const SdkReadinessFiles& supplied) {
-    if (!inspected.package || !isSdkCandidateScore(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
-    auto request = std::make_unique<juce::DynamicObject>();
-    request->setProperty("operation", "package-readiness");
-    const auto identity = inspected.package->original.identify();
-    request->setProperty("archiveSha256", juce::String(identity.sha256));
+static juce::Result stageSdkReadinessRequest(const SdkScoreInspection& inspected,
+    const SdkReadinessFiles& supplied, juce::DynamicObject& request, juce::Array<juce::File>& files) {
+    request.setProperty("archiveSha256", juce::String(inspected.package->original.identify().sha256));
     juce::StringArray ids;
-    juce::Array<juce::File> files;
     juce::Array<juce::var> external;
     for (const auto& [id, file] : supplied) {
         if (ids.contains(id)) return juce::Result::fail("SDK.INVALID_ARGUMENT");
@@ -1298,15 +1295,42 @@ juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, con
         files.add(file);
         external.add(id);
     }
-    request->setProperty("externalAssetIds", external);
+    request.setProperty("externalAssetIds", external);
+    return juce::Result::ok();
+}
+
+juce::Result saveSdkReviewedFallbackWave(const SdkScoreInspection& inspected, const juce::File& python,
+                                        const juce::String& id, const juce::File& source, const juce::File& destination,
+                                        const SdkReadinessFiles& supplied) {
+    if (!inspected.package || !isSdkCandidateScore(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    if (!destination.hasFileExtension("wav")) return juce::Result::fail(TRANS("Choose a .") + juce::String("wav") + TRANS(" filename"));
+    if (auto status = checkSdkCopyDestination(destination, source); status.failed()) return status;
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "extract-reviewed-fallback");
+    request->setProperty("id", id);
+    juce::Array<juce::File> inputs;
+    if (auto status = stageSdkReadinessRequest(inspected, supplied, *request, inputs); status.failed()) return status;
+    for (const auto& input : inputs)
+        if (auto status = checkSdkCopyDestination(destination, input); status.failed()) return status;
+    return saveSdkVerifiedMember(destination, inspected, python, std::move(request), nullptr, nullptr, inputs);
+}
+
+juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, const juce::File& python, juce::var& report,
+                                       const SdkReadinessFiles& supplied) {
+    if (!inspected.package || !isSdkCandidateScore(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "package-readiness");
+    juce::Array<juce::File> files;
+    if (auto status = stageSdkReadinessRequest(inspected, supplied, *request, files); status.failed()) return status;
+    const auto expectedSha = request->getProperty("archiveSha256").toString();
     if (auto status = readSdkReport(inspected, python, std::move(request), report, true, files); status.failed()) return status;
     const auto reported = report["originalIdentity"];
-    if (juce::int64(reported["byteLength"]) != static_cast<juce::int64>(identity.byteLength)
-        || reported["sha256"].toString() != juce::String(identity.sha256))
+    if (juce::int64(reported["byteLength"]) != static_cast<juce::int64>(inspected.package->original.byteLength())
+        || reported["sha256"].toString() != expectedSha)
         return juce::Result::fail("SDK.IDENTITY_MISMATCH");
     if (!report["operations"].isObject() || !report["findings"].isArray()
         || !report["findingCount"].isInt() || int(report["findingCount"]) < report["findings"].size()
-        || !report["retainedAudioCandidates"].isArray() || !report["retainedAudioCount"].isInt()
+        || !report["retainedWaves"].isArray() || !report["retainedAudioCandidates"].isArray() || !report["retainedAudioCount"].isInt()
         || int(report["retainedAudioCount"]) < report["retainedAudioCandidates"].size())
         return juce::Result::fail("SDK.INVALID_STRUCTURE");
     if (report["operations"]["readScore"]["status"].toString() == "ready") {

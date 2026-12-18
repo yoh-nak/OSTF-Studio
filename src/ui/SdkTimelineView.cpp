@@ -929,12 +929,12 @@ void showSdkNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreIns
 }
 
 void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
-                             std::function<void(std::function<void()>)> schedule) {
+                             juce::File source, std::function<void(std::function<void()>)> schedule) {
     struct ReadinessWindow final : juce::AlertWindow {
         ReadinessWindow(juce::Component& parent, std::shared_ptr<const SdkScoreInspection> project, juce::File runtime,
-                        std::function<void(std::function<void()>)> run)
+                        juce::File openedSource, std::function<void(std::function<void()>)> run)
             : AlertWindow(TRANS("OSTFP readiness"), {}, juce::MessageBoxIconType::NoIcon, &parent),
-              song(std::move(project)), python(std::move(runtime)), schedule(std::move(run)) {
+              song(std::move(project)), python(std::move(runtime)), source(std::move(openedSource)), schedule(std::move(run)) {
             if (!song->externalAssets.empty()) {
                 juce::StringArray labels;
                 for (const auto& asset : song->externalAssets) {
@@ -967,6 +967,8 @@ void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkSc
                 getButton(TRANS("Remove supplied file"))->setEnabled(available && files[index] != juce::File{});
                 assets->setEnabled(!busy && !chooser);
             }
+            if (auto* save = getButton(TRANS("Save stored WAV...")))
+                save->setEnabled(!busy && !chooser && !waveIds.isEmpty());
         }
 
         void chooseFile() {
@@ -993,23 +995,76 @@ void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkSc
             refresh();
         }
 
-        void refresh() {
+        SdkReadinessFiles suppliedFiles() const {
             SdkReadinessFiles supplied;
             for (int index = 0; index < files.size(); ++index) {
                 if (files[index] != juce::File{})
                     supplied.emplace_back(song->externalAssets[static_cast<size_t>(index)].id, files[index]);
             }
+            return supplied;
+        }
+
+        void selectWave() {
+            if (busy || chooser || waveIds.isEmpty()) return;
+            if (waveIds.size() == 1) { chooseWaveDestination(waveIds[0]); return; }
+            juce::PopupMenu menu;
+            for (int i = 0; i < waveIds.size(); ++i) menu.addItem(i + 1, waveIds[i]);
+            menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(getButton(TRANS("Save stored WAV..."))),
+                [safe = juce::Component::SafePointer(this), ids = waveIds](int choice) {
+                    if (safe && juce::isPositiveAndBelow(choice - 1, ids.size()))
+                        safe->chooseWaveDestination(ids[choice - 1]);
+                });
+        }
+
+        void chooseWaveDestination(const juce::String& id) {
+            if (busy || chooser || !waveIds.contains(id)) return;
+            const auto folder = source == juce::File{} ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                                                       : source.getParentDirectory();
+            chooser = std::make_shared<juce::FileChooser>(TRANS("Save stored WAV..."),
+                folder.getChildFile(juce::File::createLegalFileName(id) + ".wav"), "*.wav");
+            updateControls();
+            chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                                     | juce::FileBrowserComponent::warnAboutOverwriting,
+                [safe = juce::Component::SafePointer(this), id](const juce::FileChooser& selected) {
+                    if (!safe) return;
+                    const auto output = selected.getResult();
+                    const auto keepAlive = std::move(safe->chooser);
+                    if (output == juce::File{}) { safe->updateControls(); return; }
+                    safe->busy = true;
+                    safe->updateControls();
+                    safe->schedule([safe, project = safe->song, runtime = safe->python, opened = safe->source,
+                                    supplied = safe->suppliedFiles(), id, output] {
+                        const auto status = saveSdkReviewedFallbackWave(*project, runtime, id, opened, output, supplied);
+                        juce::MessageManager::callAsync([safe, status, output] {
+                            if (!safe) return;
+                            safe->busy = false;
+                            safe->updateControls();
+                            safe->setMessage(status.failed() ? status.getErrorMessage() : TRANS("Saved") + "  " + output.getFileName());
+                        });
+                    });
+                });
+        }
+
+        void refresh() {
+            setMessage({});
             busy = true;
             updateControls();
             result.setText(TRANS("Checking OSTFP package..."), false);
             schedule([safe = juce::Component::SafePointer(this), project = song, runtime = python,
-                      supplied = std::move(supplied)] {
+                      supplied = suppliedFiles()] {
                 juce::var data;
                 const auto status = inspectSdkPackageReadiness(*project, runtime, data, supplied);
                 juce::MessageManager::callAsync([safe, status, data] {
                     if (!safe) return;
                     safe->result.setText(status.failed() ? status.getErrorMessage() : formatSdkPackageReadiness(data), false);
                     safe->result.setCaretPosition(0);
+                    safe->waveIds.clear();
+                    if (const auto waves = data["retainedWaves"]; status.wasOk() && waves.isArray())
+                        for (const auto& wave : *waves.getArray()) safe->waveIds.add(wave.toString());
+                    if (!safe->waveIds.isEmpty() && !safe->getButton(TRANS("Save stored WAV..."))) {
+                        safe->addButton(TRANS("Save stored WAV..."), 3);
+                        safe->getButton(TRANS("Save stored WAV..."))->onClick = [safe] { if (safe) safe->selectWave(); };
+                    }
                     safe->busy = false;
                     safe->updateControls();
                 });
@@ -1018,13 +1073,15 @@ void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkSc
 
         std::shared_ptr<const SdkScoreInspection> song;
         juce::File python;
+        juce::File source;
         std::function<void(std::function<void()>)> schedule;
         juce::Array<juce::File> files;
+        juce::StringArray waveIds;
         std::shared_ptr<juce::FileChooser> chooser;
         juce::TextEditor result;
         bool busy = false;
     };
-    auto* dialog = new ReadinessWindow(owner, std::move(song), std::move(python), std::move(schedule));
+    auto* dialog = new ReadinessWindow(owner, std::move(song), std::move(python), std::move(source), std::move(schedule));
     dialog->enterModalState(true, nullptr, true);
     dialog->refresh();
 }

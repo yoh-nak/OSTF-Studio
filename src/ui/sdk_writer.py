@@ -1741,22 +1741,41 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
-    if request.get("operation") == "package-readiness":
-        from ostf_sdk import preflight_edition_ostfp
+    if request.get("operation") in ("package-readiness", "extract-reviewed-fallback"):
+        from ostf_sdk import inspect_ostfp_host_inventory, preflight_edition_ostfp, validate_edition_ostfp
 
         if not packaged or not candidate:
             raise ValueError("SDK.UNSUPPORTED_FORMAT: open an OSTFP 2.0 package.")
         supplied = {asset_id: (folder / f"message-{index}").read_bytes()
                     for index, asset_id in enumerate(request["externalAssetIds"])}
-        preflight = preflight_edition_ostfp(original.copy_bytes(), limits, external_assets=supplied,
+        archive = original.copy_bytes()
+        if request["operation"] == "extract-reviewed-fallback":
+            if original.identify().sha256 != request["archiveSha256"]:
+                raise ValueError("SDK.STALE_ARTIFACT: the reviewed archive changed.")
+            validation = validate_edition_ostfp(archive, limits, external_assets=supplied)
+            if validation.error or validation.project is None:
+                code = validation.error.code if validation.error else "SDK.INVALID_STRUCTURE"
+                raise ValueError(f"{code}: the OSTFP could not be verified for WAV extraction.")
+            _, wave = read_fallback_wave(validation.project, request["id"])
+            (folder / "output").write_bytes(wave.copy_bytes())
+            (folder / "report.json").write_text(json.dumps(wave.identify().as_dict()), encoding="utf-8")
+            return
+        preflight = preflight_edition_ostfp(archive, limits, external_assets=supplied,
                                            include_score_overview=True,
                                            expected_archive_sha256=request["archiveSha256"])
         findings = preflight["findings"]
         retained = preflight["retainedAudioCandidates"]
+        retained_waves = []
+        if retained and preflight["operations"]["read"]["status"] == "ready":
+            validation = validate_edition_ostfp(archive, limits, external_assets=supplied)
+            if not validation.error and validation.project is not None:
+                inventory = inspect_ostfp_host_inventory(validation.project)
+                retained_waves = [row.id for row, _ in bound_fallback_waves(validation.project, inventory)]
         report = {"originalIdentity": preflight["originalIdentity"], "operations": preflight["operations"],
                   "scoreOverview": preflight["scoreOverview"],
                   "verifiedExternalAssets": preflight.get("verifiedExternalAssets", []),
                   "retainedAudioCount": len(retained), "retainedAudioCandidates": retained[:64],
+                  "retainedWaves": retained_waves[:64],
                   "findingCount": len(findings), "findings": findings[:64]}
         (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
         return

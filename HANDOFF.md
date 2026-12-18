@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.1.25 retained WAV extraction
+
+The OSTFP 2.0 readiness dialog offers **Save stored WAV** for alternatives with an SDK-verified WAV binding. Saving uses `validate_edition_ostfp` with the user-selected assets, then the same SDK resource resolution and checked output writer as the existing fallback tool. The regression compares the extracted WAV with the official retained-preset fixture byte for byte and covers missing and mismatched assets and a destination that aliases a supplied file. [Integration review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1125-review)
+
+Windows x64 Release built standalone and VST3. Seven targeted CTests passed, and three standalone dialog smoke tests verified the save action's availability and the existing readiness and external-asset screens. The OS save chooser, external VST3 hosts, physical audio output and macOS were outside these checks.
+
 ## OSTF SDK 1.1.25 retained audio readiness
 
 The OSTFP 2.0 readiness dialog shows the SDK's retained audio candidates for the reviewed package, including asset binding status, DSP graph, device and saved playback region IDs. The test uses the official 1.1.25 retained-preset fixture before and after supplying its required preset. The SDK continues to require a separate preview check even when it reports a bound candidate. [Integration review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1125-review)
