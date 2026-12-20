@@ -931,9 +931,23 @@ void showSdkNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreIns
 static void showSdkNativeRestoreDialog(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> project,
     const juce::File& python, SdkReadinessFiles supplied, juce::Array<juce::var> devices,
     const std::function<void(std::function<void()>)>& schedule) {
-    auto* dialog = new juce::AlertWindow(TRANS("Native plug-in restore check"),
-        TRANS("Enter the renderer reported by the receiving host. This check does not load the plug-in."),
-        juce::MessageBoxIconType::NoIcon, &owner);
+    struct RestoreWindow final : juce::AlertWindow {
+        explicit RestoreWindow(juce::Component& parent)
+            : AlertWindow(TRANS("Native plug-in restore check"),
+                TRANS("Enter the renderer reported by the receiving host. This check does not load the plug-in."),
+                juce::MessageBoxIconType::NoIcon, &parent) {
+            result.setName(TRANS("Restore check result"));
+            result.setMultiLine(true);
+            result.setReadOnly(true);
+            result.setSize(520, 125);
+        }
+
+        ~RestoreWindow() override { removeCustomComponent(0); }
+
+        juce::TextEditor result;
+    };
+
+    auto* dialog = new RestoreWindow(owner);
     juce::StringArray labels;
     for (const auto& device : devices) {
         const auto renderer = device["savedRenderer"];
@@ -945,6 +959,7 @@ static void showSdkNativeRestoreDialog(juce::Component& owner, std::shared_ptr<c
     dialog->addTextEditor("pluginId", {}, TRANS("Reported plug-in ID"));
     dialog->addTextEditor("version", {}, TRANS("Reported version (optional)"));
     dialog->addTextEditor("namespace", {}, TRANS("Reported namespace (optional)"));
+    dialog->addCustomComponent(&dialog->result);
     dialog->addButton(TRANS("Check reported plug-in"), 1);
     dialog->addButton(TRANS("No matching plug-in"), 2);
     dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
@@ -959,7 +974,7 @@ static void showSdkNativeRestoreDialog(juce::Component& owner, std::shared_ptr<c
             const auto format = safe->getTextEditor("format")->getText().trim();
             const auto id = safe->getTextEditor("pluginId")->getText().trim();
             if (format.isEmpty() || id.isEmpty()) {
-                safe->setMessage(TRANS("Enter the reported format and plug-in ID."));
+                safe->result.setText(TRANS("Enter the reported format and plug-in ID."), false);
                 return;
             }
             renderer = new juce::DynamicObject();
@@ -976,7 +991,7 @@ static void showSdkNativeRestoreDialog(juce::Component& owner, std::shared_ptr<c
         selection->setEnabled(false);
         safe->getButton(TRANS("Check reported plug-in"))->setEnabled(false);
         safe->getButton(TRANS("No matching plug-in"))->setEnabled(false);
-        safe->setMessage(TRANS("Checking OSTFP package..."));
+        safe->result.setText(TRANS("Checking OSTFP package..."), false);
         schedule([safe, project, python, supplied, assessment] {
             juce::var report;
             const auto status = assessSdkNativeRestore(*project, python, supplied, assessment, report);
@@ -985,21 +1000,24 @@ static void showSdkNativeRestoreDialog(juce::Component& owner, std::shared_ptr<c
                 safe->getComboBoxComponent("device")->setEnabled(true);
                 safe->getButton(TRANS("Check reported plug-in"))->setEnabled(true);
                 safe->getButton(TRANS("No matching plug-in"))->setEnabled(true);
-                if (status.failed()) { safe->setMessage(status.getErrorMessage()); return; }
+                if (status.failed()) { safe->result.setText(status.getErrorMessage(), false); return; }
                 const auto outcome = report["status"].toString() == "blocked" ? TRANS("Blocked") : TRANS("Further checks required");
                 auto text = outcome + " / " + juce::translate(report["reason"].toString());
+                if (const auto policy = report["onUnavailable"].toString(); policy.isNotEmpty())
+                    text += "\n" + TRANS("Saved policy when the plug-in is unavailable") + "  " + juce::translate(policy);
                 if (const auto state = report["savedState"]["assetId"].toString(); state.isNotEmpty())
                     text += "\n" + TRANS("Verified saved state") + "  " + state;
                 if (const auto* findings = report["findings"].getArray())
                     for (const auto& row : *findings)
                         text += "\n" + row["code"].toString() + "  " + row["pointer"].toString()
                             + "\n" + row["cause"].toString();
-                safe->setMessage(text);
+                safe->result.setText(text, false);
             });
         });
     };
     dialog->getButton(TRANS("Check reported plug-in"))->onClick = [assess] { assess(true); };
     dialog->getButton(TRANS("No matching plug-in"))->onClick = [assess] { assess(false); };
+    dialog->getComboBoxComponent("device")->onChange = [dialog] { dialog->result.clear(); };
     dialog->enterModalState(true, nullptr, true);
 }
 

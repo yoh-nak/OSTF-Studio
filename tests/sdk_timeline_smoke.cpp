@@ -332,9 +332,16 @@ static void awaitPackageReadiness(juce::Component::SafePointer<juce::AlertWindow
             auto* devices = check ? check->getComboBoxComponent("device") : nullptr;
             const bool available = devices && devices->getText().contains("org.ostf.portable-dsp.gain-preview")
                 && check->getTextEditor("format") && check->getTextEditor("pluginId");
-            if (check) check->exitModalState(0);
-            if (dialog) dialog->exitModalState(0);
-            finished(available ? 0 : 106);
+            if (!available) { finished(106); return; }
+            const auto action = TRANS("No matching plug-in");
+            check->getButton(action)->onClick();
+            awaitDialogReport(check, 0, action, TRANS("renderer-unavailable"), 300, [=](bool reported) {
+                auto* result = dynamic_cast<juce::TextEditor*>(check->getCustomComponent(0));
+                const bool policyShown = result && result->getText().contains(TRANS("Saved policy when the plug-in is unavailable"));
+                check->exitModalState(0);
+                dialog->exitModalState(0);
+                finished(reported && policyShown ? 0 : 107);
+            });
         }, TRANS("Native plug-in restore check"));
         return;
     }
