@@ -530,7 +530,7 @@ static juce::Result runSdkWorker(std::span<const std::uint8_t> bytes, const juce
     const bool pcmEvidence = request["operation"].toString() == "pcm-evidence";
     const auto operation = request["operation"].toString();
     const bool externalAsset = operation == "check-external-asset" || operation == "package-readiness"
-        || operation == "extract-reviewed-fallback";
+        || operation == "extract-reviewed-fallback" || operation == "assess-native-restore";
     const int metadataCount = bool(request["audit"]) ? 2 : 1;
     juce::int64 total = 0;
     for (int i = 0; i < messages.size(); ++i) {
@@ -1344,7 +1344,8 @@ juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, con
         return juce::Result::fail("SDK.IDENTITY_MISMATCH");
     if (!report["operations"].isObject() || !report["findings"].isArray()
         || !report["findingCount"].isInt() || int(report["findingCount"]) < report["findings"].size()
-        || !report["retainedWaves"].isArray() || !report["retainedAudioCandidates"].isArray() || !report["retainedAudioCount"].isInt()
+        || !report["nativeDevices"].isArray() || !report["retainedWaves"].isArray()
+        || !report["retainedAudioCandidates"].isArray() || !report["retainedAudioCount"].isInt()
         || int(report["retainedAudioCount"]) < report["retainedAudioCandidates"].size())
         return juce::Result::fail("SDK.INVALID_STRUCTURE");
     if (report["operations"]["readScore"]["status"].toString() == "ready") {
@@ -1353,6 +1354,23 @@ juce::Result inspectSdkPackageReadiness(const SdkScoreInspection& inspected, con
             || score["sha256"].toString() != juce::SHA256(inspected.scoreBytes.data(), inspected.scoreBytes.size()).toHexString())
             return juce::Result::fail("SDK.IDENTITY_MISMATCH");
     }
+    return juce::Result::ok();
+}
+
+juce::Result assessSdkNativeRestore(const SdkScoreInspection& inspected, const juce::File& python,
+                                   const SdkReadinessFiles& supplied, const juce::var& assessment, juce::var& report) {
+    if (!inspected.package || !isSdkCandidateScore(inspected)) return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "assess-native-restore");
+    request->setProperty("assessment", assessment);
+    juce::Array<juce::File> files;
+    if (auto status = stageSdkReadinessRequest(inspected, supplied, *request, files); status.failed()) return status;
+    const auto expected = request->getProperty("archiveSha256").toString();
+    if (auto status = readSdkReport(inspected, python, std::move(request), report, true, files); status.failed()) return status;
+    if (report["channelId"] != assessment["channelId"] || report["deviceId"] != assessment["deviceId"]
+        || report["archiveIdentity"]["sha256"].toString() != expected
+        || juce::int64(report["archiveIdentity"]["byteLength"]) != static_cast<juce::int64>(inspected.package->original.byteLength()))
+        return juce::Result::fail("SDK.IDENTITY_MISMATCH");
     return juce::Result::ok();
 }
 

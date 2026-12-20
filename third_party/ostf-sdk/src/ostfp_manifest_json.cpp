@@ -94,8 +94,8 @@ void rejectDuplicateKeys(const std::string& source, const jsoncons::json_options
 void decodeBindings(const Json& root, OstfpManifestProjection& manifest, detail::OpeningAssetContext* opening) {
     const auto& rows = required(root, "bindings");
     if (!rows.is_array()) invalid();
-    std::unordered_set<std::string_view> documents{manifest.score.path};
-    for (const auto& document : manifest.documents) documents.insert(document.path);
+    std::unordered_map<std::string_view, std::string_view> documentRoles{{manifest.score.path, {}}};
+    for (const auto& document : manifest.documents) documentRoles.emplace(document.path, document.role);
     std::unordered_set<std::string_view> assets;
     for (const auto& asset : manifest.assets) assets.insert(asset.assetId);
     std::set<std::tuple<std::string, std::string, std::string>> keys;
@@ -104,8 +104,12 @@ void decodeBindings(const Json& root, OstfpManifestProjection& manifest, detail:
             text(row, "resourceId"), text(row, "assetId")};
         if (binding.resourceKind.empty() || binding.resourceId.empty()) invalid();
         const char* cause = nullptr;
+        const auto document = documentRoles.find(binding.documentPath);
+        // Opaque supplements and metadata may be carried intact, but provide no standard registry.
         if (!assets.count(binding.assetId)) cause = "Binding asset ID is not declared.";
-        else if (!documents.count(binding.documentPath)) cause = "Binding document has no declared resource registry.";
+        else if (document == documentRoles.end() ||
+                 (opening && (document->second == "supplement" || document->second == "metadata")))
+            cause = "Binding document has no declared resource registry.";
         else if (!keys.emplace(binding.documentPath, binding.resourceKind, binding.resourceId).second)
             cause = "Binding resource is declared more than once for this document and kind.";
         if (cause) {
@@ -572,8 +576,8 @@ std::optional<detail::OpeningCompanionFinding> detail::inspectOpeningCompanions(
         return ids;
     };
     const auto hasInvalidCoverage = [](const Json& coverage) {
-        if (!coverage.is_object() || !coverage.contains("startTick") || !coverage.contains("durationTicks") ||
-            !coverage.at("startTick").is_number() || !coverage.at("durationTicks").is_number()) return false;
+        if (!coverage.contains("startTick") || !coverage.contains("durationTicks") ||
+            !coverage.at("startTick").is_number() || !coverage.at("durationTicks").is_number()) return true;
         constexpr double maxSafeTick = 9007199254740991.0;
         const auto start = coverage.at("startTick").as<double>();
         const auto duration = coverage.at("durationTicks").as<double>();
@@ -594,19 +598,23 @@ std::optional<detail::OpeningCompanionFinding> detail::inspectOpeningCompanions(
                 if (document.role == dspProfile.role) ++dspCount;
                 if (document.role == dspProfile.role && root.contains("renderAlternatives")) {
                     const auto& alternatives = root.at("renderAlternatives");
-                    if (alternatives.is_array() && !alternatives.empty() && !root.contains("productionSha256"))
+                    if (!alternatives.is_array())
+                        return OpeningCompanionFinding{document.path, "/renderAlternatives",
+                            "Expected a retained render alternatives array.", companion.id};
+                    for (std::size_t index = 0; index < alternatives.size(); ++index) {
+                        if (!alternatives.at(index).is_object())
+                            return OpeningCompanionFinding{document.path, "/renderAlternatives/" + std::to_string(index),
+                                "Expected a retained render alternative object.", companion.id};
+                    }
+                    if (!alternatives.empty() && !root.contains("productionSha256"))
                         return OpeningCompanionFinding{document.path, "/productionSha256",
                             "Draft retained-render association requires separate review.", companion.id,
                             "SDK.UNRESOLVED_RESOURCE"};
-                    if (!alternatives.is_array()) {
-                        opening.mayHaveRetainedRender = true;
-                        candidateListKnown = false;
-                    }
-                    if (alternatives.is_array() && !alternatives.empty()) {
+                    if (!alternatives.empty()) {
                         const auto graphs = declaredIds(root, "graphs");
                         for (std::size_t index = 0; index < alternatives.size(); ++index) {
                             const auto& alternative = alternatives.at(index);
-                            const auto* regions = alternative.is_object() && alternative.contains("regionIds") &&
+                            const auto* regions = alternative.contains("regionIds") &&
                                 alternative.at("regionIds").is_array() ? &alternative.at("regionIds") : nullptr;
                             const auto assetId = stringField(alternative, "audioAssetId");
                             const auto id = stringField(alternative, "id");
@@ -618,17 +626,20 @@ std::optional<detail::OpeningCompanionFinding> detail::inspectOpeningCompanions(
                             }
                             const auto pointer = "/renderAlternatives/" + std::to_string(index);
                             const auto graph = stringField(alternative, "graphId");
-                            const auto* coverage = alternative.contains("coverage") ? &alternative.at("coverage") : nullptr;
+                            if (!alternative.contains("coverage") || !alternative.at("coverage").is_object())
+                                return OpeningCompanionFinding{document.path, pointer + "/coverage",
+                                    "Expected a retained render coverage object.", id};
+                            const auto& coverage = alternative.at("coverage");
                             renderReferences.push_back({document.path, pointer, id, assetId,
                                 stringField(alternative, "deviceId"), graph,
-                                coverage ? stringField(*coverage, "sourceChannelId") : std::string{},
-                                regions && graphs && coverage && coverage->is_object() &&
-                                    coverage->contains("startTick") && coverage->at("startTick").is_number() &&
-                                    coverage->contains("durationTicks") && coverage->at("durationTicks").is_number() &&
+                                stringField(coverage, "sourceChannelId"),
+                                regions && graphs &&
+                                    coverage.contains("startTick") && coverage.at("startTick").is_number() &&
+                                    coverage.contains("durationTicks") && coverage.at("durationTicks").is_number() &&
                                     stringField(alternative, "relationship") == "unassessed" &&
                                     stringField(alternative, "basis") == "authored-fixture",
                                 graphs && !graph.empty() && graphs->find(graph) == graphs->end(),
-                                coverage && hasInvalidCoverage(*coverage),
+                                hasInvalidCoverage(coverage),
                                 stringField(alternative, "basis") == "author-declaration",
                                 stringField(alternative, "relationship") == "approximation"});
                             if (!regions) continue;

@@ -1741,7 +1741,7 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
-    if request.get("operation") in ("package-readiness", "extract-reviewed-fallback"):
+    if request.get("operation") in ("package-readiness", "extract-reviewed-fallback", "assess-native-restore"):
         from ostf_sdk import inspect_ostfp_host_inventory, preflight_edition_ostfp, validate_edition_ostfp
 
         if not packaged or not candidate:
@@ -1749,6 +1749,17 @@ def main():
         supplied = {asset_id: (folder / f"message-{index}").read_bytes()
                     for index, asset_id in enumerate(request["externalAssetIds"])}
         archive = original.copy_bytes()
+        if request["operation"] == "assess-native-restore":
+            from ostf_sdk.plugin import assess_ostfp_native_restore
+
+            validation = validate_edition_ostfp(archive, limits, external_assets=supplied)
+            if validation.error or validation.project is None:
+                code = validation.error.code if validation.error else "SDK.INVALID_STRUCTURE"
+                raise ValueError(f"{code}: the OSTFP could not be verified for native restore assessment.")
+            assessment = dict(request["assessment"], expectedArchiveSha256=request["archiveSha256"])
+            report = assess_ostfp_native_restore(validation.project, assessment)
+            (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+            return
         if request["operation"] == "extract-reviewed-fallback":
             if original.identify().sha256 != request["archiveSha256"]:
                 raise ValueError("SDK.STALE_ARTIFACT: the reviewed archive changed.")
@@ -1766,16 +1777,39 @@ def main():
         findings = preflight["findings"]
         retained = preflight["retainedAudioCandidates"]
         retained_waves = []
-        if retained and preflight["operations"]["read"]["status"] == "ready":
+        native_devices = []
+        if preflight["operations"]["read"]["status"] == "ready" and (
+                retained or any(doc["family"] == "OSTF-Production-Session"
+                                for doc in preflight["documentVersions"]["documents"])):
             validation = validate_edition_ostfp(archive, limits, external_assets=supplied)
             if not validation.error and validation.project is not None:
                 inventory = inspect_ostfp_host_inventory(validation.project)
                 retained_waves = [row.id for row, _ in bound_fallback_waves(validation.project, inventory)]
+                production = next((doc["path"] for doc in inventory["documents"]
+                                   if doc["role"] == "productionSession"), None)
+                if production:
+                    from ostf_sdk import SdkError
+
+                    document = json.loads(validation.project.read_member(production).copy_bytes())
+                    for channel in document.get("channels", []):
+                        if len(native_devices) >= 64:
+                            break
+                        try:
+                            slots = validation.project.inspect_production_device_chain(channel["id"])
+                        except SdkError:
+                            continue
+                        for slot in slots:
+                            if slot.plugin:
+                                native_devices.append({"channelId": channel["id"], "deviceId": slot.device_id,
+                                                       "savedRenderer": dict(slot.plugin)})
+                                if len(native_devices) == 64:
+                                    break
         report = {"originalIdentity": preflight["originalIdentity"], "operations": preflight["operations"],
                   "scoreOverview": preflight["scoreOverview"],
                   "verifiedExternalAssets": preflight.get("verifiedExternalAssets", []),
                   "retainedAudioCount": len(retained), "retainedAudioCandidates": retained[:64],
                   "retainedWaves": retained_waves[:64],
+                  "nativeDevices": native_devices,
                   "findingCount": len(findings), "findings": findings[:64]}
         (folder / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
         return

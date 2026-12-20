@@ -324,6 +324,20 @@ static void awaitPackageReadiness(juce::Component::SafePointer<juce::AlertWindow
         : report.contains(TRANS("Read with SDK") + "  /  " + TRANS("Ready"))
             && report.contains(TRANS("Real-time processing") + "  /  " + TRANS("Further checks required")));
     if (!ready) std::cerr << "Package readiness: " << report << "\n";
+    if (ready && storedWave) {
+        auto* restore = dialog->getButton(TRANS("Check native plug-in restore..."));
+        if (!restore || !restore->isEnabled()) { finished(105); return; }
+        restore->onClick();
+        awaitModalButton(TRANS("No matching plug-in"), 300, [dialog, finished](juce::AlertWindow* check) {
+            auto* devices = check ? check->getComboBoxComponent("device") : nullptr;
+            const bool available = devices && devices->getText().contains("org.ostf.portable-dsp.gain-preview")
+                && check->getTextEditor("format") && check->getTextEditor("pluginId");
+            if (check) check->exitModalState(0);
+            if (dialog) dialog->exitModalState(0);
+            finished(available ? 0 : 106);
+        }, TRANS("Native plug-in restore check"));
+        return;
+    }
     dialog->exitModalState(0);
     finished(ready ? 0 : 104);
 }

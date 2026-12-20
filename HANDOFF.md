@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.1.27
+
+The SDK compatibility branch pins SDK 1.1.27 at `3c0c143b745afa5e3158a67bd0100c90a3409611`. The OSTFP 2.0 readiness dialog lists saved native devices after package validation and can assess deliberately supplied receiving-host renderer information. The SDK checks the saved device, bound state and reviewed archive. A match still requires actual state application and verification in the receiving host. The Studio action only reports the assessment. [Integration review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1127-review)
+
+Windows x64 Release built the standalone application, Studio VST3 and reader tests. All 11 targeted CTests passed, including the pin, existing score and package readers, the writer, offline DSP and match, absence and ID mismatch checks using the official retained-preset package. The pin check reproduced three generated artifacts and checked 52 upstream files. Three standalone smoke tests passed for the restore-check dialog, regular readiness and rejected-archive diagnostics. macOS, external VST3 hosts, plug-in state application and physical audio were outside this verification.
+
 ## OSTF SDK 1.1.25 rejected OSTFP diagnostics
 
 When native OSTFP 2.0 loading rejects an invalid Manifest, Studio retains that exact bounded archive for diagnostic review. If the SDK Python runtime is configured, the readiness window shows the SDK opening findings without loading the project or offering save and audition actions. The regression checks an undeclared binding target, the rejected archive identity and the independently verified Score result. [Integration review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1125-review)

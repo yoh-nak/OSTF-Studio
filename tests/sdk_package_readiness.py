@@ -136,6 +136,9 @@ def main():
     assert "Retained audio candidates   1" in report["summary"]
     assert "Saved playback regions  retained-region" in report["summary"]
     assert report["retainedWaves"] == ["retained-alternative"]
+    assert len(report["nativeDevices"]) == 1
+    device = report["nativeDevices"][0]
+    assert (device["channelId"], device["deviceId"]) == ("source", "fx")
     original = retained.read_bytes()
     with tempfile.TemporaryDirectory() as folder:
         output = Path(folder) / "stored.wav"
@@ -158,6 +161,22 @@ def main():
         subprocess.run([*args, str(output), "required-preset", str(preset)], check=True, capture_output=True)
         with ZipFile(retained) as archive:
             assert output.read_bytes() == archive.read("assets/retained.wav")
+        assessment = Path(folder) / "restore.json"
+        command = [executable, "--sdk-performance", str(retained), sys.executable,
+                   "assess-native-restore", str(assessment), "required-preset", str(preset)]
+        renderer = device["savedRenderer"]
+        for observation, status, reason in (
+            (renderer, "requires-check", "apply-and-verify-native-state"),
+            (None, "blocked", "renderer-unavailable"),
+            (dict(renderer, pluginId="different"), "blocked", "renderer-mismatch"),
+        ):
+            assessment.write_text(json.dumps({"channelId": "source", "deviceId": "fx", "renderer": observation}),
+                                  encoding="utf-8")
+            result = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")
+            verdict = json.loads(result.stdout)
+            assert (verdict["status"], verdict["reason"]) == (status, reason), verdict
+            assert verdict["archiveIdentity"]["sha256"] == hashlib.sha256(original).hexdigest()
+            assert verdict["savedState"]["assetId"], verdict
     assert retained.read_bytes() == original
     assert preset.read_bytes() == before
 

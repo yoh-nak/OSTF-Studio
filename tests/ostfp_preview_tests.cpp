@@ -1756,6 +1756,12 @@ int main(int argc, char** argv) {
             }
             const auto project = inspectSdkPackage(input);
             auto status = juce::Result::fail("Invalid arguments");
+            if (action == "assess-native-restore" && argc >= 6 && (argc - 6) % 2 == 0) {
+                SdkReadinessFiles supplied;
+                for (int index = 6; index < argc; index += 2)
+                    supplied.emplace_back(juce::String::fromUTF8(argv[index]), juce::File(argv[index + 1]));
+                status = assessSdkNativeRestore(project, python, supplied, juce::JSON::parse(juce::File(argv[5])), report);
+            }
             if (action == "catalog" && argc == 5) status = sdkPerformanceCatalog(project, python, report);
             if (action == "session-parts" && argc == 5) status = readSdkSessionParts(project, python, report);
             if (action == "claims" && argc == 5) status = sdkPerformanceCatalog(project, python, report, true);

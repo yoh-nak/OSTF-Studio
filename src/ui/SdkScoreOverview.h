@@ -58,6 +58,8 @@ juce::Result saveSdkReviewedFallbackWave(const SdkScoreInspection&, const juce::
     const juce::File& source, const juce::File& destination, const SdkReadinessFiles& supplied);
 juce::String formatSdkPackageReadiness(const juce::var& report);
 juce::Result inspectRejectedSdkPackage(const SdkScoreInspection&, const juce::File& python, juce::var& report);
+juce::Result assessSdkNativeRestore(const SdkScoreInspection&, const juce::File& python,
+    const SdkReadinessFiles& supplied, const juce::var& assessment, juce::var& report);
 juce::Result inspectSdkAudioComp(const SdkScoreInspection&, const juce::File& python,
                                 const juce::String& group, const juce::var& comp, juce::var& review);
 juce::Result inspectSdkAudioVisit(const SdkScoreInspection&, const juce::File& python,

@@ -928,6 +928,81 @@ void showSdkNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreIns
     dialog->getButton(TRANS("Find notes"))->onClick();
 }
 
+static void showSdkNativeRestoreDialog(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> project,
+    const juce::File& python, SdkReadinessFiles supplied, juce::Array<juce::var> devices,
+    const std::function<void(std::function<void()>)>& schedule) {
+    auto* dialog = new juce::AlertWindow(TRANS("Native plug-in restore check"),
+        TRANS("Enter the renderer reported by the receiving host. This check does not load the plug-in."),
+        juce::MessageBoxIconType::NoIcon, &owner);
+    juce::StringArray labels;
+    for (const auto& device : devices) {
+        const auto renderer = device["savedRenderer"];
+        labels.add(device["channelId"].toString() + " / " + device["deviceId"].toString()
+            + " / " + renderer["format"].toString() + " " + renderer["pluginId"].toString());
+    }
+    dialog->addComboBox("device", labels, TRANS("Saved device"));
+    dialog->addTextEditor("format", {}, TRANS("Reported plug-in format"));
+    dialog->addTextEditor("pluginId", {}, TRANS("Reported plug-in ID"));
+    dialog->addTextEditor("version", {}, TRANS("Reported version (optional)"));
+    dialog->addTextEditor("namespace", {}, TRANS("Reported namespace (optional)"));
+    dialog->addButton(TRANS("Check reported plug-in"), 1);
+    dialog->addButton(TRANS("No matching plug-in"), 2);
+    dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    const auto assess = [safe = juce::Component::SafePointer(dialog), project, python,
+                         supplied = std::move(supplied), devices = std::move(devices), schedule](bool found) {
+        if (!safe) return;
+        auto* selection = safe->getComboBoxComponent("device");
+        const int index = selection->getSelectedItemIndex();
+        if (!juce::isPositiveAndBelow(index, devices.size())) return;
+        juce::var renderer;
+        if (found) {
+            const auto format = safe->getTextEditor("format")->getText().trim();
+            const auto id = safe->getTextEditor("pluginId")->getText().trim();
+            if (format.isEmpty() || id.isEmpty()) {
+                safe->setMessage(TRANS("Enter the reported format and plug-in ID."));
+                return;
+            }
+            renderer = new juce::DynamicObject();
+            renderer.getDynamicObject()->setProperty("format", format);
+            renderer.getDynamicObject()->setProperty("pluginId", id);
+            for (const auto* key : {"version", "namespace"})
+                if (const auto value = safe->getTextEditor(key)->getText().trim(); value.isNotEmpty())
+                    renderer.getDynamicObject()->setProperty(key, value);
+        }
+        juce::var assessment(new juce::DynamicObject());
+        assessment.getDynamicObject()->setProperty("channelId", devices[index]["channelId"]);
+        assessment.getDynamicObject()->setProperty("deviceId", devices[index]["deviceId"]);
+        assessment.getDynamicObject()->setProperty("renderer", renderer);
+        selection->setEnabled(false);
+        safe->getButton(TRANS("Check reported plug-in"))->setEnabled(false);
+        safe->getButton(TRANS("No matching plug-in"))->setEnabled(false);
+        safe->setMessage(TRANS("Checking OSTFP package..."));
+        schedule([safe, project, python, supplied, assessment] {
+            juce::var report;
+            const auto status = assessSdkNativeRestore(*project, python, supplied, assessment, report);
+            juce::MessageManager::callAsync([safe, status, report] {
+                if (!safe) return;
+                safe->getComboBoxComponent("device")->setEnabled(true);
+                safe->getButton(TRANS("Check reported plug-in"))->setEnabled(true);
+                safe->getButton(TRANS("No matching plug-in"))->setEnabled(true);
+                if (status.failed()) { safe->setMessage(status.getErrorMessage()); return; }
+                const auto outcome = report["status"].toString() == "blocked" ? TRANS("Blocked") : TRANS("Further checks required");
+                auto text = outcome + " / " + juce::translate(report["reason"].toString());
+                if (const auto state = report["savedState"]["assetId"].toString(); state.isNotEmpty())
+                    text += "\n" + TRANS("Verified saved state") + "  " + state;
+                if (const auto* findings = report["findings"].getArray())
+                    for (const auto& row : *findings)
+                        text += "\n" + row["code"].toString() + "  " + row["pointer"].toString()
+                            + "\n" + row["cause"].toString();
+                safe->setMessage(text);
+            });
+        });
+    };
+    dialog->getButton(TRANS("Check reported plug-in"))->onClick = [assess] { assess(true); };
+    dialog->getButton(TRANS("No matching plug-in"))->onClick = [assess] { assess(false); };
+    dialog->enterModalState(true, nullptr, true);
+}
+
 void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
                              juce::File source, std::function<void(std::function<void()>)> schedule) {
     struct ReadinessWindow final : juce::AlertWindow {
@@ -969,6 +1044,8 @@ void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkSc
             }
             if (auto* save = getButton(TRANS("Save stored WAV...")))
                 save->setEnabled(!busy && !chooser && !waveIds.isEmpty());
+            if (auto* restore = getButton(TRANS("Check native plug-in restore...")))
+                restore->setEnabled(!busy && !chooser && !nativeDevices.isEmpty());
         }
 
         void chooseFile() {
@@ -1067,6 +1144,17 @@ void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkSc
                         safe->addButton(TRANS("Save stored WAV..."), 3);
                         safe->getButton(TRANS("Save stored WAV..."))->onClick = [safe] { if (safe) safe->selectWave(); };
                     }
+                    safe->nativeDevices.clear();
+                    if (const auto devices = data["nativeDevices"]; !safe->song->rejectedPackage && status.wasOk() && devices.isArray())
+                        safe->nativeDevices = *devices.getArray();
+                    if (!safe->nativeDevices.isEmpty() && !safe->getButton(TRANS("Check native plug-in restore..."))) {
+                        safe->addButton(TRANS("Check native plug-in restore..."), 4);
+                        safe->getButton(TRANS("Check native plug-in restore..."))->onClick = [safe] {
+                            if (safe && !safe->busy && !safe->chooser && !safe->nativeDevices.isEmpty())
+                                showSdkNativeRestoreDialog(*safe.getComponent(), safe->song, safe->python,
+                                    safe->suppliedFiles(), safe->nativeDevices, safe->schedule);
+                        };
+                    }
                     safe->busy = false;
                     safe->updateControls();
                 });
@@ -1079,6 +1167,7 @@ void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkSc
         std::function<void(std::function<void()>)> schedule;
         juce::Array<juce::File> files;
         juce::StringArray waveIds;
+        juce::Array<juce::var> nativeDevices;
         std::shared_ptr<juce::FileChooser> chooser;
         juce::TextEditor result;
         bool busy = false;

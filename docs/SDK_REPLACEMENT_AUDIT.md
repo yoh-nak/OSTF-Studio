@@ -1,5 +1,19 @@
 # Existing Studio operations and the OSTF SDK
 
+## SDK 1.1.27 review
+
+The published SDK 1.1.27 pin is `3c0c143b745afa5e3158a67bd0100c90a3409611`. The native archive reader, Python worker and generated JavaScript use the same upstream revision. [Release](https://github.com/yoh-nak/Open-Song-Timeline-Format/releases/tag/sdk-v1.1.27) · [Stable scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.1.27/sdk/SCOPE.json)
+
+| SDK surface | Integration decision |
+| --- | --- |
+| Native OSTFP Manifest opening | The pinned reader uses the upstream rules for retained-render coverage and rejects bindings that point to opaque supplement or metadata documents as resource registries. The existing CTests exercise legacy and current score/package opening, including retained audio. |
+| `assess_ostfp_native_restore` | The readiness dialog compares observed renderer details with a selected saved device. It submits the reviewed archive and explicitly selected local assets to the SDK. The read-only report identifies a matching saved state, unavailable or mismatched renderer, and any further checks. The regression covers a match, absence and wrong ID on the official retained-preset fixture. |
+| `export_notation_multi_measure_rests` and D6-113 | The new export API targets preview notation documents and can report display loss for a published 6.0 target. Studio's existing edited score and MusicXML paths have no D6-113 writing contract. The 1.1.27 tag adds no normative changes under `spec/6.0`. |
+| Portable DSP room, plate and loudness | Room and plate use new offline plan IDs. The bundled live reverb has its own saved parameters and streaming contract. The loudness comparison covers bounded mono/stereo selections at 44.1 and 48 kHz. Studio's live meters retain history across editor openings and prepare at the host sample rate. Neither SDK path covers the full behavior of the live counterpart. |
+| Bundled singing, OCR, pitch audition, grouped generation and DSP examples | Their example and preview contracts were reviewed independently of the SDK distribution. Existing product engines have separate host, file-format and real-time requirements. |
+
+The standalone HPSS candidate has an installable C ABI with harmonic and percussive outputs. Those two estimates cannot replace Studio's instrument-stem output contract. [Standalone release record](https://github.com/yoh-nak/Open-Song-Timeline-Format/releases/tag/source-separation-v2026.12.20-rc.1)
+
 ## SDK 1.1.25 review
 
 Studio pins the published SDK at `10504ad28343111a0c282a276f7ffee9c1fba4e1`. The native reader and the generated Python and JavaScript bundles use this revision. The reviewed release keeps OSTF 6.0.0 and the nine stable SDK 1.0 operations. [Publication receipt](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/66daf0295/docs/releases/receipts/SDK-1.1.25.json)
