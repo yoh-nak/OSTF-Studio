@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Output inspector and individual take velocity
+
+- Branch `codex/track-inspector`. Select output rows for mute, volume and docked FX. Outputs and derived degree/function lanes show an explanation in the lower editor. Each MIDI take reads the peak enabled note onset in its own clips per playhead interval. Memo controls are detached, retaining LaneMemoEditor and stored notes for redesign.
+- Reviewed SDK 1.1.28 scope and developer guide at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. Studio UI uses existing compOutputNotes, routing and session data. No SDK boundary or format changes.
+- Local Windows x64 Release `build-win-plugins/OSTFStudio_artefacts/Release/OSTFStudio-OutputInspector.exe` passed 17 targeted CTests. Track view smoke covers output selection and volume sync, derived lane visibility, take velocities and memo retention. Reviewed output, degree and take snapshots. Physical audio, macOS, CI and packaging unverified.
+
 ## 2026-12-26 — Output strips, key distance and section-specific takes
 
 - Branch `codex/track-inspector`. Output rows default to 100 px with mute, volume, FX and the shared analyzer. Global headers open tools without wrench buttons. The inspector no longer shows the prompt guide.

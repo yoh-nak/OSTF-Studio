@@ -1391,8 +1391,6 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     clipLane_.select = [this](std::optional<double> bar) { selectEditorClip(bar, true); };
     addChildComponent(pianoRuler_);
     rowOverlay_.addAndMakeVisible(ruler_);
-    clipCard_.addChildComponent(takeNotes_);
-    takeNotes_.onTextChange=[this]{saveTakeNote();};
     clipCard_.setComponentID("clip-inspector");
     for (auto* label:{&clipValue_,&clipRange_,&clipDescription_}) {
         clipCard_.addAndMakeVisible(label);
@@ -1550,6 +1548,10 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         for (std::size_t i = 0; i < outputControls_.size(); ++i) {
             outputControls_[i].volume.setValue(mixer_.outputVolume(i), juce::dontSendNotification);
             outputControls_[i].mute.setToggleState(mixer_.routing().outputMuted[i], juce::dontSendNotification);
+            if (displayedOutput_==i) {
+                outputMute_.setToggleState(mixer_.routing().outputMuted[i],juce::dontSendNotification);
+                outputFader_.setValue(mixer_.outputVolume(i),juce::dontSendNotification);
+            }
         }
         updateTransportMix();
     };
@@ -1778,7 +1780,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
         case 1: {
             menu.addItem(showArrangement, TRANS("Arrangement"), true, workspaceMode_ == WorkspaceMode::arrangement);
             menu.addItem(showPiano, TRANS("Piano Roll"), project_ != nullptr, pianoButton_.getToggleState());
-            menu.addItem(toggleInspector, TRANS("Track inspector"), project_ && (selectedTrack_ || inspectedLane_), inspectorVisible());
+            menu.addItem(toggleInspector, TRANS("Track inspector"), project_ && (selectedTrack_ || inspectedLane_ || inspectedOutput_), inspectorVisible());
             menu.addItem(showMixer, TRANS("Mixer"), project_ != nullptr, mixer_.isVisible());
             menu.addItem(showSamplesPane, TRANS("Media library"), true, sampleBrowserButton_.getToggleState());
             menu.addItem(showPlugins, TRANS("Plug-in Browser"), true, pluginBrowserButton_.getToggleState());
@@ -2066,7 +2068,7 @@ void MainComponent::menuItemSelected(int item, int) {
             showTakeLanes_ = !showTakeLanes_;
             viewPreferences_.getUserSettings()->setValue("showTakeLanes", showTakeLanes_);
             resized(); repaint(); break;
-        case showOutputs: showOutputTracks_ = !showOutputTracks_; refreshEditor(); break;
+        case showOutputs: showOutputTracks_ = !showOutputTracks_; if (!showOutputTracks_) inspectedOutput_.reset(); refreshEditor(); break;
         case 11001: if(selectedTrack_) showTrackColourMenu(*selectedTrack_,nullptr); break;
         case showSongInformation: editSongInformation(); break;
         case smallerUI: changeInterfaceScale(-1); break;
@@ -2237,7 +2239,7 @@ juce::Rectangle<int> MainComponent::getWorkspace() const {
 
 bool MainComponent::inspectorVisible() const {
     const bool display = inspectorView_.getProperties().getWithDefault("display", getWidth() >= 920);
-    if (display && project_ && inspectedLane_ && workspaceMode_==WorkspaceMode::arrangement) return true;
+    if (display && project_ && (inspectedLane_ || inspectedOutput_) && workspaceMode_==WorkspaceMode::arrangement) return true;
     return display && project_ && selectedTrack_ && *selectedTrack_ < trackControls_.size()
         && (workspaceMode_ == WorkspaceMode::arrangement || (workspaceMode_ == WorkspaceMode::live && !performerOnly_));
 }
@@ -2274,17 +2276,14 @@ void MainComponent::syncInspectorSwitches() {
 
 void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
     const auto lane = inspectorVisible() && workspaceMode_==WorkspaceMode::arrangement ? inspectedLane_ : std::nullopt;
-    const auto next = inspectorVisible() && !lane ? selectedTrack_ : std::optional<size_t>{};
+    const auto output = inspectorVisible() && workspaceMode_==WorkspaceMode::arrangement ? inspectedOutput_ : std::nullopt;
+    const auto next = inspectorVisible() && !lane && !output ? selectedTrack_ : std::optional<size_t>{};
     const bool child = next && details_ && details_->child && details_->child->first==*next
         && workspaceMode_==WorkspaceMode::arrangement;
-    const bool changed = next != inspectedTrack_ || displayedLane_ != lane || child!=showingChild_;
+    const bool changed = output!=displayedOutput_ || next != inspectedTrack_ || displayedLane_ != lane || child!=showingChild_;
     showingChild_=child;
     displayedLane_ = lane;
-    if (!child && editedTake_) {
-        saveTakeNote();
-        editedTake_.reset();
-        takeNotes_.setVisible(false);
-    }
+    displayedOutput_=output;
     if (changed) {
         if (inspectedTrack_) {
             auto& old = *trackControls_[*inspectedTrack_];
@@ -2295,14 +2294,31 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
         inspectorView_.setViewedComponent(nullptr);
         inspectedTrack_ = next;
     }
-    inspectorView_.setVisible(next || lane);
-    inspectorTitle_.setVisible(next || lane);
+    inspectorView_.setVisible(next || lane || output);
+    inspectorTitle_.setVisible(next || lane || output);
+    outputMute_.setVisible(output.has_value());
+    outputFader_.setVisible(output.has_value());
     inspectorTitle_.setTooltip(next && *next<project_->sourceTrackCount() ? TRANS("Rename track...") : juce::String{});
     const std::array<juce::Button*,5> switches{&inspectorMute_,&inspectorSolo_,&inspectorArm_,&inspectorCue_,&inspectorPolarity_};
     for (auto* button : switches) button->setVisible(next.has_value() && !child);
-    if (!next && !lane) return;
+    if (!next && !lane && !output) return;
     auto area = editor.withX(editor.getX()-264).withWidth(256);
     inspectorTitle_.setBounds(area.removeFromTop(31));
+    if (output) {
+        inspectorTitle_.setText(mixer_.numberedOutputName(*output),juce::dontSendNotification);
+        auto row=area.removeFromTop(32);
+        outputMute_.setBounds(row.removeFromLeft(35).reduced(1,3));
+        outputFader_.setBounds(row.reduced(3,2));
+        outputMute_.setToggleState(mixer_.routing().outputMuted[*output],juce::dontSendNotification);
+        outputFader_.setValue(mixer_.outputVolume(*output),juce::dontSendNotification);
+        inspectorView_.setBounds(area);
+        if (changed) {
+            inspectorView_.setViewedComponent(new InspectorStack());
+            showEffects(true,*output);
+            inspectorView_.setViewPosition(0,0);
+        }
+        return;
+    }
     if (lane || child) {
         inspectorTitle_.setTooltip({});
         inspectorTitle_.setText(child?details_->title:juce::translate(globalRacks[*lane].label),juce::dontSendNotification);
@@ -3549,6 +3565,7 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         return;
     }
     if (monitorOnly) { monitorActive_ = true; startTimerHz(24); return; }
+    firstTakeFrame_=true;
     transportActive_ = true;
     livePerformanceActive_ = !take.sections.empty();
     if(livePerformanceActive_) stagedCues_.clear();
@@ -3830,6 +3847,14 @@ void MainComponent::displayTransportPosition(juce::int64 tick, double seconds, c
         }
     }
     const bool wrapped = tick < cursorTick_;
+    if (transportActive_) {
+        for (auto& [key,strip]:takeStrips_) {
+            if (!strip->velocity.isVisible()) continue;
+            const auto from=wrapped || cursorTick_<0 ? tick : cursorTick_+(firstTakeFrame_?0:1);
+            if (const int peak=takeVelocity(key.first,key.second,from,tick)) strip->velocity.strike(peak);
+        }
+        firstTakeFrame_=false;
+    }
     cursorTick_ = tick;
     if (project_ && !takeStrips_.empty()) refreshTakeTargets();
     if(workspaceMode_==WorkspaceMode::live) {
@@ -4529,7 +4554,6 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     selectedGlobal_.reset();
     clipLane_.selected.reset();
     takeStrips_.clear();
-    editedTake_.reset();
     // A change in inspector width can trigger layout before refreshEditor rebinds the grid.
     drumSteps_.bind(nullptr, 0, 0, 0);
     project_ = std::move(next);
@@ -4718,11 +4742,6 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
 ostfstudio::SessionMix MainComponent::sessionMix() {
     auto mix = mixer_.snapshot();
     mix.memos = laneMemos_;
-    if (editedTake_) {
-        const auto text=takeNotes_.getText();
-        if (text.isEmpty()) mix.memos.takes.erase(*editedTake_);
-        else mix.memos.takes[*editedTake_]=text;
-    }
     mix.trackOrder = arrangementOrder_;
     for (const auto& track : trackControls_) {
         mix.midiRoutes.push_back({track->midiChannel, track->outputTrack});
@@ -5293,6 +5312,7 @@ void MainComponent::editOutput(bool send, std::optional<std::size_t> source, boo
             outputControls_[slot].size.copySize(outputControls_[next].size);
             updateEffectButton(outputControls_[slot].effects);
         }
+        inspectedOutput_.reset();
         routing.removeOutput(*source, mix.tracks);
         const auto last = slotAt(count);
         mix.outputNames[last].clear();
@@ -5772,6 +5792,8 @@ void MainComponent::rebuildTrackControls() {
     inspectorView_.setViewedComponent(nullptr);
     inspectedTrack_.reset();
     inspectedLane_.reset();
+    inspectedOutput_.reset();
+    displayedOutput_.reset();
     displayedLane_.reset();
     takeStrips_.clear();
     childSizes_.clear();
@@ -6804,15 +6826,30 @@ void MainComponent::showTrackMix(std::size_t index) {
 }
 
 void MainComponent::setupOutputTracks() {
+    addChildComponent(outputMute_);
+    addChildComponent(outputFader_);
+    outputMute_.setClickingTogglesState(true);
+    outputMute_.setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xffffce42));
+    outputMute_.setColour(juce::TextButton::textColourOnId,juce::Colour(0xff211f15));
+    outputMute_.onClick=[this] {
+        if (displayedOutput_) mixer_.setOutputMuted(*displayedOutput_,outputMute_.getToggleState());
+    };
+    outputFader_.setSliderStyle(juce::Slider::LinearHorizontal);
+    outputFader_.setTextBoxStyle(juce::Slider::TextBoxRight,false,55,18);
+    outputFader_.setTextValueSuffix(" dB");
+    outputFader_.setRange(-60.,6.,0.1);
+    outputFader_.setDoubleClickReturnValue(true,0.);
+    outputFader_.onValueChange=[this] {
+        if (displayedOutput_) mixer_.setOutputVolume(*displayedOutput_,outputFader_.getValue());
+    };
     for (std::size_t i = 0; i < outputControls_.size(); ++i) {
         auto& control = outputControls_[i];
-        control.effects.button.onClick = [this, i] { showEffects(true, i); };
+        control.effects.button.getProperties().set("inspectorLabel","FX");
         updateEffectButton(control.effects);
         control.size.changed = [this] { refreshGroupHeight(); resized(); repaint(); };
         control.size.setTitle(mixer_.outputName(i) + " " + TRANS("track height"));
         rowOverlay_.addChildComponent(control.size);
         rowOverlay_.addChildComponent(control.meter);
-        rowOverlay_.addChildComponent(control.effects.button);
         auto& volume = control.volume;
         volume.setName(mixer_.outputName(i) + " volume");
         volume.setSliderStyle(juce::Slider::LinearHorizontal);
@@ -6993,7 +7030,7 @@ void MainComponent::showEffects(bool output, std::size_t index) {
         repaint();
     }
     auto& chain = effectChain(output, index);
-    if (output ? chain.loading != 0 : inspectedTrack_ != index) return;
+    if (!output && inspectedTrack_!=index) return;
     if (!output) {
         if (auto* rack = inspectorView_.getViewedComponent()->findChildWithID("inspector-fx")) {
             inspectorView_.setViewPosition(0, rack->getY()-25);
@@ -7114,6 +7151,13 @@ void MainComponent::showEffects(bool output, std::size_t index) {
     if (!output) {
         panel->dock();
         addInspectorSection(InspectorSection::effects, std::move(panel));
+        return;
+    }
+    if (displayedOutput_==index) {
+        panel->dock();
+        panel->setComponentID("inspector-fx");
+        auto& stack=static_cast<InspectorStack&>(*inspectorView_.getViewedComponent());
+        stack.install(static_cast<size_t>(InspectorSection::effects),chain.button,std::move(panel));
         return;
     }
     juce::CallOutBox::launchAsynchronously(std::move(panel), getLocalArea(&chain.button, chain.button.getLocalBounds()), this);
@@ -7571,15 +7615,6 @@ void MainComponent::loadEffect(bool output, std::size_t index, std::size_t posit
 }
 
 void MainComponent::layoutClipCard() {
-    const auto noteKey=details_ && details_->take?std::optional<MemoKey>{{details_->take->track,details_->take->group,details_->take->comp}}:std::nullopt;
-    if (editedTake_!=noteKey) {
-        saveTakeNote();
-        editedTake_=noteKey;
-        const auto it=noteKey?laneMemos_.takes.find(*noteKey):laneMemos_.takes.end();
-        takeNotes_.setText(it==laneMemos_.takes.end()?juce::String{}:it->second,false);
-    }
-    takeNotes_.setVisible(noteKey.has_value());
-    takeNotes_.setReadOnly(!canEditLaneMemos());
     if (!details_) { clipCard_.setSize(246,0); return; }
     const auto& d=*details_;
     clipValue_.setText(d.value,juce::dontSendNotification);
@@ -7608,8 +7643,7 @@ void MainComponent::layoutClipCard() {
     clipAdopt_.setBounds(1,y+28,244,25);
     clipCard_.setEnabled(!recordTrack_);
     const int bottom=y+(clipAdopt_.isVisible()?61:33);
-    takeNotes_.setBounds(2,bottom,242,74);
-    clipCard_.setSize(246,bottom+(noteKey?80:0));
+    clipCard_.setSize(246,bottom);
 }
 
 void MainComponent::selectChildClip(ClipDetails selection) {
@@ -7653,6 +7687,7 @@ void MainComponent::selectGlobalClip(size_t rack,juce::int64 tick) {
             }
         }
     }
+    inspectedOutput_.reset();
     inspectedLane_=rack;
     details_.reset();
     if (!d.ticks.isEmpty()) details_=std::move(d);
@@ -7661,6 +7696,7 @@ void MainComponent::selectGlobalClip(size_t rack,juce::int64 tick) {
 
 void MainComponent::inspectGlobalRack(size_t lane) {
     if (!project_ || recordTrack_ || lane>=laneTools_.size()) return;
+    inspectedOutput_.reset();
     inspectedLane_=lane;
     details_.reset();
     inspectorView_.getProperties().set("display",true);
@@ -8642,6 +8678,22 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
         }
         return;
     }
+    if (event.mods.isLeftButtonDown() && rowOverlay_.getBounds().contains(event.getPosition())) {
+        for (size_t n=0;n<visibleOutputCount();++n) {
+            const auto slot=mixer_.routing().outputAt(n);
+            if (!outputRows_[slot].contains(event.getPosition())) continue;
+            if (recordTrack_ || chordReviewBlocksSwitch()) return;
+            selectedGlobal_.reset();
+            inspectedLane_.reset();
+            details_.reset();
+            inspectedOutput_=slot;
+            inspectorView_.getProperties().set("display",true);
+            refreshEditor();
+            grabKeyboardFocus();
+            repaint();
+            return;
+        }
+    }
     selectedGlobal_.reset();
     if (wasLaneEditor) refreshEditor();
     if (event.mods.isPopupMenu()) {
@@ -8920,6 +8972,7 @@ void MainComponent::selectTrack(std::size_t index, bool keepMixer) {
     if (!project_ || index >= project_->trackLanes.size()) return;
     selectedGlobal_.reset();
     inspectedLane_.reset();
+    inspectedOutput_.reset();
     details_.reset();
     trackEditorOpen_ = true;
     if (selectedTrack_ != index) { clipLane_.selected.reset(); selectedAudioId_.clear(); }
@@ -9507,25 +9560,26 @@ void MainComponent::updateDrumLoop() {
     if (!range.isEmpty() && !range.contains(transport_.positionTick())) transport_.seekToTick(range.getStart());
 }
 
-bool MainComponent::canEditLaneMemos() const {
-    return project_ && (!project_->importedProduction ||
-        (!project_->importedProduction->productionBytes.isEmpty() && project_->sourceManifest["documents"].size() == 1));
-}
-
-void MainComponent::saveTakeNote() {
-    if (!editedTake_ || !canEditLaneMemos()) return;
-    const auto text=takeNotes_.getText();
-    auto& notes=laneMemos_.takes;
-    const auto it=notes.find(*editedTake_);
-    if (it==notes.end()?text.isEmpty():it->second==text) return;
-    if (text.isEmpty()) notes.erase(*editedTake_);
-    else notes[*editedTake_]=text;
-    markSessionEdited();
+int MainComponent::takeVelocity(size_t track,int row,juce::int64 from,juce::int64 to) const {
+    if (!project_ || track>=takeLanes_.size()) return 0;
+    int peak=0;
+    for (const auto& lane:takeLanes_[track].choices) {
+        if (lane.row!=row || lane.choice.ticks.getEnd()<=from || lane.choice.ticks.getStart()>to) continue;
+        for (const auto& id:lane.choice.outputClipIds) {
+            const auto notes=project_->compOutputNotes.find(id);
+            if (notes==project_->compOutputNotes.end()) continue;
+            for (const auto& note:notes->second)
+                if (note.enabled && note.startTick>=from && note.startTick<=to && lane.choice.ticks.contains(note.startTick))
+                    peak=std::max(peak,note.velocity.value_or(96));
+        }
+    }
+    return peak;
 }
 
 void MainComponent::clearTakeMeters() {
     for (auto& [key,strip]:takeStrips_) {
         strip->meter.clear();
+        strip->velocity.clear();
         strip->metering=false;
     }
 }
@@ -9568,6 +9622,7 @@ void MainComponent::refreshTakeTargets() {
 
 void MainComponent::layoutTakeStrips(int width) {
     for (auto& [key,strip]:takeStrips_) {
+        strip->velocity.setVisible(false);
         strip->title.setVisible(false);
         strip->meter.setVisible(false);
         strip->adopt.setVisible(false);
@@ -9592,12 +9647,17 @@ void MainComponent::layoutTakeStrips(int width) {
                     const auto choice=*view->target;
                     changeScoreTake(track,choice.ticks,&choice);
                 };
+                rowOverlay_.addChildComponent(strip->velocity);
                 rowOverlay_.addChildComponent(strip->title);
                 rowOverlay_.addChildComponent(strip->adopt);
                 rowOverlay_.addChildComponent(strip->meter);
             }
             auto header=bounds.removeFromTop(std::min(26,bounds.getHeight()));
-            strip->adopt.setBounds(header.removeFromRight(112).reduced(2,1));
+            if (project_->trackKinds[track]!=ostfstudio::TrackKind::audio) {
+                strip->velocity.setBounds(header.removeFromRight(std::clamp(width-334,78,140)).reduced(2,1));
+                strip->velocity.setVisible(true);
+            }
+            strip->adopt.setBounds(header.removeFromRight(108).reduced(2,1));
             strip->title.setBounds(header.reduced(5,0));
             strip->title.setVisible(true);
             strip->meter.setVisible(bounds.getHeight()>=10 && !externalMidi(track));
@@ -9847,6 +9907,10 @@ void MainComponent::editPerformancePoint(juce::String id, juce::int64 tick, std:
     finishNoteEdit(playing);
 }
 
+bool MainComponent::noNoteEditor() const {
+    return workspaceMode_==WorkspaceMode::arrangement && (inspectedOutput_ || inspectedLane_==degreeRack || inspectedLane_==functionRack);
+}
+
 void MainComponent::refreshEditor() {
     queueMixerPluginRefresh();
     refreshTrackActions();
@@ -9898,7 +9962,7 @@ void MainComponent::refreshEditor() {
     const bool showMixer = (arranging && mixerSelected_) || (matrix && liveShowsMixer_);
     deck_.follow.setEnabled(arranging && project_ != nullptr);
     mixerButton_.setToggleState(showMixer, juce::dontSendNotification);
-    const bool editing = arranging && project_ && trackEditorOpen_ && !showMixer;
+    const bool editing = arranging && project_ && trackEditorOpen_ && !showMixer && !noNoteEditor();
     const bool tempo = editing && selectedGlobal_ == TimelineLane::tempo;
     const bool musical = editing && selectedGlobal_ && GlobalLaneEditor::supports(*selectedGlobal_);
     globalEditor_.setVisible(musical);
@@ -9998,7 +10062,7 @@ void MainComponent::refreshEditor() {
     theoryButton_.setEnabled(arranging && project_ != nullptr);
     theoryButton_.setToggleState(theoryVisible_ && arranging, juce::dontSendNotification);
     lanesButton_.setEnabled(arranging);
-    trackPicker_.setVisible(arranging && project_ && lowerPaneOpen() && !tempo && !musical);
+    trackPicker_.setVisible(!noNoteEditor() && arranging && project_ && lowerPaneOpen() && !tempo && !musical);
     trackPicker_.setEnabled(!recordTrack_ && project_ && !project_->trackLanes.empty());
     performanceLane_.setVisible(piano && selectedTrack_ && !steps);
     const auto previous = performanceLaneNames_[performanceLane_.getSelectedId() - 1];
@@ -10222,7 +10286,6 @@ void MainComponent::resized() {
     for (std::size_t i = 0; i < outputControls_.size(); ++i) {
         outputControls_[i].size.setVisible(outputs && mixer_.routing().hasOutput(i));
         outputControls_[i].meter.setVisible(outputs && mixer_.routing().hasOutput(i));
-        outputControls_[i].effects.button.setVisible(outputs && mixer_.routing().hasOutput(i));
         outputControls_[i].volume.setVisible(outputs && mixer_.routing().hasOutput(i));
         outputControls_[i].mute.setVisible(outputs && mixer_.routing().hasOutput(i));
     }
@@ -10407,7 +10470,6 @@ void MainComponent::resized() {
             const bool compact=strip.size.compact();
             auto top=(compact?header:header.removeFromTop(std::min(26,header.getHeight()/2))).withTrimmedLeft(trackNameWidth);
             strip.mute.setBounds(top.removeFromLeft(29).reduced(2,1));
-            strip.effects.button.setBounds(top.removeFromRight(54).reduced(2,1));
             strip.volume.setVisible(!compact);
             if (!compact) strip.volume.setBounds(top.reduced(4,0));
             strip.meter.setReadout(trackMeterMode_.selected(),TRANS("POST"));
@@ -10533,6 +10595,19 @@ void MainComponent::paint(juce::Graphics& g) {
     g.setGradientFill(juce::ColourGradient(juce::Colour(0xff303840), 0.0f, static_cast<float>(area.getY()),
                                           juce::Colour(panel), 0.0f, static_cast<float>(area.getBottom()), false));
     g.fillRoundedRectangle(area.toFloat(), 10.0f);
+    if (noNoteEditor() && !mixerButton_.getToggleState()) {
+        g.setColour(juce::Colour(0xffade8da));
+        g.setFont(juce::FontOptions(17.f,juce::Font::bold));
+        auto middle=area.withSizeKeepingCentre(area.getWidth()-20,60);
+        g.drawText(inspectedOutput_?mixer_.numberedOutputName(*inspectedOutput_):juce::translate(globalRacks[*inspectedLane_].label),
+                   middle.removeFromTop(28),juce::Justification::centred);
+        g.setColour(juce::Colour(0xffc1ced4));
+        g.setFont(juce::FontOptions(14.f));
+        g.drawFittedText(inspectedOutput_?TRANS("Output channels have no notes to edit."):
+                         TRANS("This lane is calculated from the chords and key. There are no notes to edit."),
+                         middle,juce::Justification::centred,2);
+        return;
+    }
     area.removeFromTop(30);
     if (!mixerButton_.getToggleState() && !audioEditor_.isVisible() && !tempoEditor_.isVisible() && !globalEditor_.isVisible()) {
         drawPianoRoll(g, area);
@@ -11213,7 +11288,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
         for (std::size_t ordinal = 0; ordinal < outputs; ++ordinal) {
             const auto i = mixer_.routing().outputAt(ordinal);
             const auto row = outputRows_[i];
-            g.setColour(juce::Colour(0xff343c46));
+            g.setColour(juce::Colour(inspectedOutput_==i?0xff355450:0xff343c46));
             g.fillRoundedRectangle(row.toFloat(), 4.0f);
             g.setColour(juce::Colour(hardwareAmber));
             g.setFont(juce::FontOptions(15.0f, juce::Font::bold));

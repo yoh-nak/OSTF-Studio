@@ -2526,7 +2526,7 @@ int checkLiveSession(const juce::File& fixture) {
         if (expanded.getHeight()!=degree.getHeight()+38 || main.globalRows_[MainComponent::functionRack].getY()!=expanded.getBottom()) return 80;
         const auto point=juce::Point<float>(float(expanded.getX()+main.trackHeaderWidth+12),float(expanded.getCentreY()));
         main.mouseDown(pointer(main,2).withNewPosition(point));
-        if (!capture("OSTF_EXPANDED_PNG")) return 81;
+        if (main.pianoGrid_.isVisible() || !main.noNoteEditor() || !capture("OSTF_EXPANDED_PNG")) return 81;
         if (!main.details_ || main.details_->ticks.isEmpty()) return 87;
         if (main.displayedLane_!=MainComponent::degreeRack) return 88;
         if (!main.clipCard_.isVisible() || !main.inspectorView_.getViewedComponent()->findChildWithID("inspector-tools")) return 89;
@@ -2537,10 +2537,20 @@ int checkLiveSession(const juce::File& fixture) {
         main.showOutputTracks_=true;
         main.resized();
         main.verticalScroll_.setCurrentRangeStart(main.verticalScroll_.getMaximumRangeLimit(),juce::sendNotificationSync);
-        if (!capture("OSTF_OUTPUT_PNG")) return 86;
+        const auto selectedOutput=main.mixer_.routing().outputAt(main.visibleOutputCount()-1);
+        const auto outputPoint=main.outputRows_[selectedOutput].withWidth(100).getCentre().toFloat();
+        main.mouseDown(pointer(main,2).withNewPosition(outputPoint));
+        if (main.displayedOutput_!=selectedOutput || main.inspectedTrack_ || main.pianoGrid_.isVisible()
+            || !main.outputFader_.isVisible() || !main.inspectorView_.getViewedComponent()->findChildWithID("inspector-fx")
+            || !capture("OSTF_OUTPUT_PNG")) return 86;
+        const auto original=main.outputFader_.getValue();
+        main.outputFader_.setValue(original>-50?original-1:original+1,juce::sendNotificationSync);
+        if (main.outputControls_[selectedOutput].volume.getValue()!=main.outputFader_.getValue()) return 90;
+        main.outputFader_.setValue(original,juce::sendNotificationSync);
+        main.selectTrack(track);
         for (size_t n=0;n<main.visibleOutputCount();++n) {
             auto& strip=main.outputControls_[main.mixer_.routing().outputAt(n)];
-            if (!strip.meter.hasAnalyzerSpace() || strip.meter.getBounds().intersects(strip.volume.getBounds())) return 87;
+            if (strip.effects.button.getParentComponent()==&main.rowOverlay_ || !strip.meter.hasAnalyzerSpace() || strip.meter.getBounds().intersects(strip.volume.getBounds())) return 87;
         }
         main.showOutputTracks_=hadOutputs;
         main.resized();
@@ -2687,13 +2697,21 @@ int checkLiveSession(const juce::File& fixture) {
         main.selectChildClip({TRANS("Takes"),alternative.label,{},alternative.ticks,MainComponent::ChildKey{takeOwner,0},alternative});
         if (!main.showingChild_ || !main.clipEdit_.isVisible() || !main.details_->take) return 83;
         const MainComponent::MemoKey memoKey{alternative.track, alternative.group, alternative.comp};
-        if (main.editedTake_!=memoKey || !main.takeNotes_.isVisible()) return 67;
-        main.takeNotes_.setText("Keep this voicing", false);
+        if (findControl<juce::TextEditor>(main,TRANS("Take notes"))) return 67;
+        main.laneMemos_.takes[memoKey]="Keep this voicing";
+        for (const auto& item:main.takeLanes_[takeOwner].choices) {
+            if (!main.takeStrips_.at({takeOwner,item.row})->velocity.isVisible()) return 91;
+            int peak=0;
+            for (const auto& id:item.choice.outputClipIds)
+                for (const auto& note:main.project_->compOutputNotes.at(id))
+                    if (note.enabled) peak=std::max(peak,note.velocity.value_or(96));
+            if (!peak || main.takeVelocity(takeOwner,item.row,item.choice.ticks.getStart(),item.choice.ticks.getEnd()-1)!=peak) return 92;
+        }
         main.selectTrack(takeOwner);
         main.laneMemos_.song="Chorus arrangement"; // Legacy project note, no longer a timeline editor.
         main.showTakeLanes_ = false;
         main.resized();
-        if (main.takeLanes_[size_t(demoTrack)].rows || main.takeNotes_.isVisible()) return 68;
+        if (main.takeLanes_[size_t(demoTrack)].rows) return 68;
         auto originalMix = main.sessionMix();
         juce::MemoryOutputStream written;
         if (ostfstudio::writeOstfpPreview(*main.project_, originalMix, written).failed()) return 69;

@@ -1847,3 +1847,5 @@ countries: jp
 "Close keys" = "近い"
 "Moderate change" = "中程度"
 "Large change" = "大きい"
+"This lane is calculated from the chords and key. There are no notes to edit." = "コードと調から自動表示するレーンです。編集するノートはありません。"
+"Output channels have no notes to edit." = "出力トラックには編集するノートがありません。"

@@ -502,6 +502,10 @@ private:
     static bool globalOwner(size_t i) { return globalToolOwner-i < std::size(globalRacks); }
     std::array<ToolChain,std::size(globalRacks)> laneTools_;
     std::array<juce::Rectangle<int>,std::size(globalRacks)> globalRows_{};
+    std::optional<size_t> inspectedOutput_, displayedOutput_;
+    juce::Slider outputFader_;
+    juce::TextButton outputMute_{"M"};
+    bool noNoteEditor() const;
     std::optional<size_t> inspectedLane_, displayedLane_, dropLane_;
     std::array<TrackRowSize,std::size(globalRacks)> globalSizes_;
     static size_t rackIndex(ostfstudio::TimelineLane);
@@ -808,17 +812,17 @@ private:
         juce::Label title;
         juce::TextButton adopt;
         LevelMeter meter;
+        MidiVelocityMeter velocity;
         std::optional<ostfstudio::ScoreCompChoice> target;
         bool metering=false;
     };
     std::map<ChildKey,std::unique_ptr<TakeStrip>> takeStrips_;
-    LaneMemoEditor takeNotes_{TRANS("Take notes"), TRANS("Write a listening note for this take...")};
-    std::optional<MemoKey> editedTake_;
+    bool firstTakeFrame_=true;
+    int takeVelocity(size_t track,int row,juce::int64 from,juce::int64 to) const;
     void layoutTakeStrips(int width);
     void refreshTakeTargets();
     void clearTakeMeters();
-    void saveTakeNote();
-    bool canEditLaneMemos() const;
+
     int takeLaneHeight(size_t track) const { return childHeight(track,0); }
     std::optional<ostfstudio::ScoreCompChoice> listeningTake_;
     std::unique_ptr<ostfstudio::OstfpPreview> listeningScore_;
