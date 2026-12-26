@@ -27,7 +27,11 @@ struct SdkScoreInspection {
     std::vector<Detail> details;
     struct Companion { juce::String role, path; };
     std::vector<Companion> companions;
+    struct Original { juce::String id, mediaType, sha256, extension; };
+    std::vector<Original> originals;
 };
+juce::Result saveSdkOriginalCopy(const juce::File& destination, const juce::File& source,
+    const SdkScoreInspection&, const juce::File& python, const juce::String& sourceId);
 juce::Result saveSdkCompanionCopy(const juce::File& destination, const juce::File& source,
     const SdkScoreInspection&, const juce::File& python, const juce::String& path);
 juce::String sdkEffectiveScale(const ostf::OstfScoreOverview&, std::uint64_t tick);

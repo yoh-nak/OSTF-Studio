@@ -220,6 +220,22 @@ SdkScoreInspection inspectScore(const ostf::ByteSequence& bytes) {
     result.harmonyContext = juce::var(harmony.release());
     result.takeGroups = data["takeGroups"];
     result.voices = data["lyrics"]["voices"];
+    if (result.score->version == "5.4.0") {
+        if (const auto* sources = data["interchange"]["sources"].getArray()) {
+            for (const auto& source : *sources) {
+                const auto id = source["id"].toString();
+                const auto media = source["mediaType"].toString();
+                const auto hash = source["sha256"].toString();
+                if (!source["originalPreserved"].isBool() || !bool(source["originalPreserved"])
+                    || !source["id"].isString() || id.isEmpty() || hash.length() != 64) continue;
+                // Never use the filename or URI from the score as an output path.
+                const auto extension = media == "application/xml" ? "xml"
+                    : media == "application/vnd.recordare.musicxml+xml" ? "musicxml"
+                    : media == "audio/midi" ? "mid" : media == "audio/wav" ? "wav" : "bin";
+                result.originals.push_back({id, media, hash, extension});
+            }
+        }
+    }
     if (const auto* resources = data["resources"].getArray())
         for (const auto& resource : *resources)
             if (resource["id"].isString() && resource["id"].toString().isNotEmpty())
@@ -702,7 +718,8 @@ juce::Result inspectSdkProjectHistory(const SdkScoreInspection& inspected, const
 }
 
 static juce::Result saveSdkVerifiedMember(const juce::File& destination, const SdkScoreInspection& inspected,
-                                         const juce::File& python, std::unique_ptr<juce::DynamicObject> request) {
+                                         const juce::File& python, std::unique_ptr<juce::DynamicObject> request,
+                                         const juce::String& originalHash = {}) {
     request->setProperty("package", true);
     request->setProperty("version", juce::String(inspected.score->version));
     AnalysisWorkspace workspace;
@@ -710,13 +727,33 @@ static juce::Result saveSdkVerifiedMember(const juce::File& destination, const S
     if (run.failed()) return run;
     const auto output = workspace.dir.getChildFile("output");
     const auto size = output.getSize();
-    if (size <= 0 || size > static_cast<juce::int64>(limits.archiveBytes)) return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    const bool retained = originalHash.isNotEmpty();
+    if (!output.existsAsFile() || (size == 0 && !retained) || size > static_cast<juce::int64>(limits.archiveBytes))
+        return juce::Result::fail("SDK.RESOURCE_LIMIT");
     const auto identity = juce::JSON::parse(workspace.dir.getChildFile("report.json"));
     juce::MemoryBlock bytes;
-    if (!output.loadFileAsData(bytes) || bytes.getSize() != size_t(size)) return juce::Result::fail("SDK.INPUT_READ_FAILED");
-    if (juce::int64(identity["byteLength"]) != size || juce::SHA256(bytes).toHexString() != identity["sha256"].toString())
+    if ((size > 0 && !output.loadFileAsData(bytes)) || bytes.getSize() != size_t(size)) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    const auto hash = juce::SHA256(bytes).toHexString();
+    if (!identity.hasProperty("byteLength") || juce::int64(identity["byteLength"]) != size
+        || hash != identity["sha256"].toString() || (retained && hash != originalHash))
         return juce::Result::fail("SDK.IDENTITY_MISMATCH");
-    return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(bytes.getData()), bytes.getSize()});
+    return writeExtractedFile(destination, {static_cast<const std::uint8_t*>(bytes.getData()), bytes.getSize()}, retained);
+}
+
+juce::Result saveSdkOriginalCopy(const juce::File& destination, const juce::File& source,
+        const SdkScoreInspection& inspected, const juce::File& python, const juce::String& sourceId) {
+    if (!inspected.package || !inspected.score || inspected.score->version != "5.4.0")
+        return juce::Result::fail("SDK.UNSUPPORTED_FORMAT");
+    if (auto check = checkSdkCopyDestination(destination, source); check.failed()) return check;
+    const auto& rows = inspected.originals;
+    const auto row = std::find_if(rows.begin(), rows.end(), [&](const auto& item) { return item.id == sourceId; });
+    if (row == rows.end() || row->sha256.length() != 64) return juce::Result::fail("SDK.UNRESOLVED_RESOURCE");
+    if (!destination.hasFileExtension(row->extension))
+        return juce::Result::fail(TRANS("Choose a .") + row->extension + TRANS(" filename"));
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "extract-original");
+    request->setProperty("sourceId", sourceId);
+    return saveSdkVerifiedMember(destination, inspected, python, std::move(request), row->sha256);
 }
 
 juce::Result saveSdkHistoryCopy(const juce::File& destination, const juce::File& source, const SdkScoreInspection& inspected,
@@ -763,6 +800,17 @@ static juce::String formatSdkFindings(const juce::String& title, const juce::var
 
 static juce::String formatScoreChecks(const juce::var& data) {
     auto text = formatSdkFindings(TRANS("MIDI take and clip choice diagnostics"), data["midiTakes"]);
+    if (data.hasProperty("baseline")) {
+        const auto& report = data["baseline"];
+        const auto stage = report["stage"].toString();
+        text += "\n" + formatSdkFindings(stage.isEmpty() ? TRANS("Score reference findings")
+                                                         : TRANS("Package findings through stage") + "  " + stage, report);
+        if (const auto* unbound = report["unbound"].getArray(); unbound && !unbound->isEmpty()) {
+            text += "\n" + TRANS("Unbound evidence resources");
+            for (const auto& row : *unbound) text += "\n    " + row.toString();
+            if (bool(report["truncated"])) text += "\n    …";
+        }
+    }
     if (data.hasProperty("migration"))
         text += "\n" + formatSdkFindings(TRANS("Candidate migration blockers"), data["migration"]);
     const auto& map = data["tempoMeter"];

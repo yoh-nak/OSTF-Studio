@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Retained Interchange originals and baseline diagnostics
+
+Follow-up to `b26b2a6` on `codex/sdk-1-1-28`. The SDK stays at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. See the binding example in upstream `sdk/python/tests/test_bytes.py` and the Studio test in `tests/sdk_project_history.py`. In OSTFP 1.4 choose **Document to extract → Retained original**. Extraction requires an explicitly preserved source, a verified resource binding and matching bytes. No URI is opened. Core 5.4 reference checks and OSTFP 1.4 validation are advisory. The 2.0 candidate and historical readers remain unchanged.
+
+Rebuild the Windows Release targets below. Run `python tests/sdk_project_history.py <absolute-test-executable>` for original bytes, empty content, missing or stale resources, output aliases and prior destination preservation. Windows x64 Release compiled locally and all 11 targeted CTests, the SDK writer and the expanded project history regression passed. The local tree includes unrelated UI and singer changes. CI, macOS, packaging and interactive device checks remain unverified.
+
 ## 2026-12-26 — Saved range inspection and local resource checks
 
 Follow-up to `64e050b` on `codex/sdk-1-1-28` uses the same official SDK 1.1.28 pin. Open the clip timeline and choose **Inspect range…**. Source and performance clocks are separate. The 5.4 and 6.0 readers share exact frame positions and Visit segment mapping. The 6.0-only event queries leave the existing editor and 5.4 reader intact. Use **Check local file…** on a standalone resource declaration to compare explicitly selected bytes. No format change.

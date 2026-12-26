@@ -8,6 +8,10 @@ The supported product builds share source for Windows x64 and macOS arm64. Each 
 
 ## SDK integration
 
+For Core 5.4, the SDK worker checks resource structure, song, vocal and special track references and Interchange links. A deferred target indicates a reference requiring package context. OSTFP 1.4 uses the SDK's staged package validator and displays the reached stage, diagnostics and unbound evidence. These checks are advisory and do not gate the historical readers, MIDI diagnostics or migration report.
+
+The document selector appends retained Interchange sources after the existing companions. Python resolves the requested source ID against the immutable OSTFP 1.4 archive. Studio checks the output size and digest against the worker report and the digest against the captured score before atomic replacement. The destination extension comes from a small MIME mapping with a .bin fallback. Studio never interprets the source URI as a local path. OSTFP 2.0 has a different reader and retains its existing extraction behavior.
+
 The saved range inspector passes the verified Core bytes to the existing isolated worker. It reads one half-open interval per request. Source queries cover frame endpoints, a clip's gates, MIDI events and voice-specific phonemes, or a track's lyric alignments. Performance queries use SDK Visit segments to intersect the requested interval or ask for overlapping fixed note occurrences with their full source gates. The report displays up to 64 rows, with bounded labels and up to 16 units and note IDs per alignment. The 6.0 event readers reject unsupported clip choices. These queries never apply pending edits or control playback.
 
 Standalone resource checks run on the reader thread. Studio only supplies the selected file (up to 64 MiB) and the reviewed score to the C++ SDK. No URI resolution, file relocation, automatic binding or package mutation is involved. Packaged WAV extraction keeps its binding-specific verification.

@@ -1706,12 +1706,14 @@ int main(int argc, char** argv) {
         } catch (const std::exception& e) { std::cerr << e.what(); }
         return 1;
     }
-    if (argc == 6 && std::string_view(argv[1]) == "--sdk-document") {
+    if (argc == 6 && (std::string_view(argv[1]) == "--sdk-document" || std::string_view(argv[1]) == "--sdk-original")) {
         const juce::File source(argv[2]);
         try {
             juce::FileInputStream input(source);
             const auto inspected = ostfstudio::inspectSdkPackage(input);
-            auto result = ostfstudio::saveSdkCompanionCopy(juce::File(argv[4]), source, inspected, juce::File(argv[3]), argv[5]);
+            auto save = std::string_view(argv[1]) == "--sdk-original" ? ostfstudio::saveSdkOriginalCopy
+                                                                     : ostfstudio::saveSdkCompanionCopy;
+            auto result = save(juce::File(argv[4]), source, inspected, juce::File(argv[3]), argv[5]);
             if (result.wasOk()) return 0;
             std::cerr << result.getErrorMessage();
         } catch (const std::exception& error) { std::cerr << error.what(); }

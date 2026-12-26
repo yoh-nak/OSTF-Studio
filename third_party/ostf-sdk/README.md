@@ -4,6 +4,8 @@ Studio builds the C++ reader and VST3 tool interfaces and follows the JUCE strea
 
 | Studio operation | Where the SDK applies |
 | --- | --- |
+| Extract a retained Interchange original | `extract_ostfp_interchange_original` resolves the embedded Core resource and checks its declared digest for OSTFP 1.4. The native regression in `tests/sdk_project_history.py` adapts the binding example from `sdk/python/tests/test_bytes.py`. |
+| Review baseline references | `validate_ostfp` reports the stage reached. Standalone Core 5.4 uses `validate_core_resource_structure`, `validate_core_song_references`, `validate_core_special_track_references`, `validate_core_vocal_references` and `validate_core_interchange`. |
 | Inspect a saved range | `read_core_source_frame_positions` and `inspect_score_performance_plan_route` support both Core editions. Core 6 uses `read_core_note_window`, `read_core_midi_event_window`, `read_core_lyric_window`, `read_core_phoneme_window` and `read_core_visit_note_window`. See the pinned `examples/sdk/{core-note,lyric,phoneme,visit-note}-window/read.py` examples. |
 | Check a local resource | `inspectSuppliedCoreResource` follows `examples/sdk/check_recording.cpp`. A declaration without a hash never confirms identity. |
 | Inspect time and dependencies | `ostfElapsedSourceSampleFrames`, `read_core_tempo_meter_map`, `preflightOstfpExternalAssets` and `inspect_ostfp_host_inventory` use the opened snapshot. Studio never follows a resource URI. |

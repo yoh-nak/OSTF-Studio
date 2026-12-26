@@ -3730,10 +3730,12 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 if (!plainScore) {
                     if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Project history..."), 7);
                     else if (inspected->package) dialog->addButton(TRANS("Project exchange..."), 8);
-                    if (inspected->companions.empty()) dialog->addButton(TRANS("Extract score..."), 1);
+                    if (inspected->companions.empty() && inspected->originals.empty()) dialog->addButton(TRANS("Extract score..."), 1);
                     else {
                         juce::StringArray documents{TRANS("Score")};
                         for (const auto& doc : inspected->companions) documents.add(doc.role + "  /  " + doc.path);
+                        for (const auto& item : inspected->originals)
+                            documents.add(TRANS("Retained original") + "  /  " + item.id + "  /  " + item.mediaType);
                         dialog->addComboBox("extractDocument", documents, TRANS("Document to extract"));
                         dialog->getComboBoxComponent("extractDocument")->setSelectedItemIndex(0, juce::dontSendNotification);
                         dialog->addButton(TRANS("Extract document..."), 1);
@@ -3766,6 +3768,19 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                 safe->chooseExtraction(copy, TRANS("Extract document..."), TRANS("Extracted document"),
                                     [inspected, sourceFile, runtime, path](const juce::File& destination) {
                                         return ostfstudio::saveSdkCompanionCopy(destination, sourceFile, *inspected, runtime, path);
+                                    }, owner);
+                            });
+                        } else {
+                            const auto index = selection - 1 - int(inspected->companions.size());
+                            if (!juce::isPositiveAndBelow(index, int(inspected->originals.size()))) return;
+                            const auto item = inspected->originals[size_t(index)];
+                            withPython(true, [safe, owner, inspected, sourceFile, item](juce::File runtime) {
+                                if (!safe || !owner) return;
+                                auto copy = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension()
+                                    + "-original." + item.extension).getNonexistentSibling();
+                                safe->chooseExtraction(copy, TRANS("Extract retained original..."), TRANS("Extracted original"),
+                                    [inspected, sourceFile, runtime, item](const juce::File& destination) {
+                                        return ostfstudio::saveSdkOriginalCopy(destination, sourceFile, *inspected, runtime, item.id);
                                     }, owner);
                             });
                         }

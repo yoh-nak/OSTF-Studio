@@ -180,6 +180,47 @@ def inspect_score_range(core, request):
     raise ValueError("Unknown range query")
 
 
+def baseline_checks(source, limits):
+    """Keep validation findings independent of editing and migration eligibility."""
+    from ostf_sdk import (SdkError, validate_core_interchange, validate_core_resource_structure,
+                          validate_core_song_references, validate_core_special_track_references,
+                          validate_core_vocal_references, validate_ostfp)
+
+    if limits is not None:
+        check = validate_ostfp(source, limits)
+        rows = [{"code": d.keyword, "path": d.member_path[:256], "pointer": d.pointer[:256]}
+                for d in check.diagnostics[:64]]
+        result = {"stage": check.stage, "rows": rows, "count": len(check.diagnostics)}
+        if check.error:
+            result["error"] = f"{check.error.code}  {check.error.message[:512]}"
+        result["unbound"] = [f"{r.document_path[:256]}  {r.resource_id[:128]}" for r in check.unbound_evidence]
+        result["truncated"] = check.unbound_evidence_truncated
+        return result
+
+    rows = []
+    count = 0
+    for stage, validate in (("resources", validate_core_resource_structure),
+                            ("song", validate_core_song_references),
+                            ("special-tracks", validate_core_special_track_references),
+                            ("vocals", validate_core_vocal_references),
+                            ("interchange", validate_core_interchange)):
+        try:
+            check = validate(source, len(source))
+        except SdkError as exc:
+            count += 1
+            if len(rows) < 64:
+                rows.append({"code": exc.diagnostic.code, "path": stage, "pointer": (exc.pointer or str(exc))[:256]})
+            continue
+        if stage == "resources":
+            count += len(check.diagnostics)
+            rows.extend({"code": d.keyword, "pointer": d.pointer[:256]} for d in check.diagnostics[:64])
+        elif stage == "interchange":
+            count += len(check.deferred_targets)
+            rows.extend({"code": "interchange", "pointer": target[:256]}
+                        for target in check.deferred_targets[:64 - len(rows)])
+    return {"rows": rows, "count": count}
+
+
 def score_checks(source, candidate, package_limits=None):
     from ostf_sdk import (SdkError, inspect_ostfp, inspect_native_ostfp_candidate,
                           inspect_core_migration_source, inspect_ostfp_migration_source, plan_native_ostfp_migration)
@@ -206,6 +247,10 @@ def score_checks(source, candidate, package_limits=None):
     except SdkError as exc:
         checks["midiTakes"] = {"error": str(exc)}
     if not candidate:
+        try:
+            checks["baseline"] = baseline_checks(source, package_limits)
+        except SdkError as exc:
+            checks["baseline"] = {"error": str(exc)}
         try:
             if package_limits is None:
                 inventory = inspect_core_migration_source(source, len(source))
@@ -562,6 +607,14 @@ def main():
     candidate = request["version"] == "6.0.0"
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
+    if request.get("operation") == "extract-original":
+        from ostf_sdk import extract_ostfp_interchange_original
+        if not packaged or candidate:
+            raise ValueError("SDK.UNSUPPORTED_FORMAT")
+        retained = extract_ostfp_interchange_original(original.copy_bytes(), limits, request["sourceId"])
+        (folder / "output").write_bytes(retained.output.copy_bytes())
+        (folder / "report.json").write_text(json.dumps(retained.identity.as_dict()), encoding="utf-8")
+        return
     if request.get("operation") == "extract-document":
         from ostf_sdk import read_ostfp_document_bytes
         if not packaged:
