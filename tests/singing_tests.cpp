@@ -245,6 +245,13 @@ static int sdkVoiceTest(const juce::File& score, const juce::File& reference, co
     std::unique_ptr<juce::AudioProcessor> plugin(createPluginFilter());
     plugin->setPlayHead(&head);
     plugin->setStateInformation(expected.getData(),int(expected.getSize()));
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> editor(plugin->createEditorIfNeeded());
+        if (!editor) return 117;
+        auto* engine = dynamic_cast<juce::Label*>(editor->findChildWithID("singer-engine"));
+        auto* back = editor->findChildWithID("sdk-return");
+        if (!engine || !engine->getText().contains("Voice ready") || !back || !back->isEnabled()) return 118;
+    }
     juce::MemoryBlock state;
     plugin->getStateInformation(state);
     auto broken=expected;
@@ -309,12 +316,242 @@ static int sdkVoiceTest(const juce::File& score, const juce::File& reference, co
     return 110;
 }
 
+static bool testSingerMonitor(const juce::File& screenshot = {}) {
+    using namespace ostfstudio::singing;
+    const auto word = juce::String::fromUTF8("\xe5\xa4\x9c\xe6\x98\x8e\xe3\x81\x91");
+    auto packet = singerLyricMessage(1, 60, word);
+    const auto size = packet.getSysExDataSize();
+    if (!isSingerLyric(packet.getSysExData(), size)
+        || juce::String::fromUTF8(readSingerLyric(packet.getSysExData(), size).data()) != word
+        || isSingerLyric(packet.getSysExData(), size - 1))
+        return false;
+    std::unique_ptr<juce::AudioProcessor> singer(createPluginFilter());
+    singer->prepareToPlay(48000., 256);
+    std::unique_ptr<juce::AudioProcessorEditor> editor(singer->createEditorIfNeeded());
+    const auto* lyric = dynamic_cast<juce::Label*>(editor->findChildWithID("singer-monitor-lyric"));
+    const auto* phone = dynamic_cast<juce::Label*>(editor->findChildWithID("singer-monitor-phone"));
+    const auto* caption = dynamic_cast<juce::Label*>(editor->findChildWithID("singer-monitor-status"));
+    if (!lyric || !phone || !caption) return false;
+    for (auto id : {"sdk-render", "sdk-paste", "sdk-return", "singer-engine"}) {
+        const auto* control = editor->findChildWithID(id);
+        if (!control || !control->isVisible() || control->getBounds().isEmpty()
+            || !editor->getLocalBounds().contains(control->getBounds())) return false;
+    }
+
+    juce::MidiBuffer messages;
+    juce::AudioBuffer<float> audio(2, 256);
+    const auto send = [&](int note, const juce::String& label, Phone reading) {
+        messages.addEvent(singerLyricMessage(1, note, label), 0);
+        addSingerPhone(messages, phoneMessage(1, note, reading, .48), 0);
+        messages.addEvent(juce::MidiMessage::noteOn(1, note, juce::uint8(92)), 0);
+        singer->processBlock(audio, messages);
+    };
+    const Phone last{0, vowelOnly, 0, vibrato, 90};
+    send(58, juce::String::fromUTF8("\xe5\xa4\x9c"), {4, y});
+    messages.addEvent(juce::MidiMessage::noteOff(1, 58), 0);
+    send(59, juce::String::fromUTF8("\xe9\xa2\xa8"), {0, velar});
+    messages.addEvent(juce::MidiMessage::noteOff(1, 59), 0);
+    messages.addEvent(juce::MidiMessage::controllerEvent(1, 11, 103), 0);
+    send(60, word, last);
+    auto* manager = juce::MessageManager::getInstance();
+    bool passed = false;
+    juce::Timer::callAfterDelay(110, [&] {
+        passed = lyric->getText() == word && phone->getText().endsWith("a")
+            && caption->getText().contains("C4") && caption->getText().contains("480 ms");
+        if (passed && screenshot != juce::File{}) {
+            juce::FileOutputStream out(screenshot);
+            passed = out.openedOk() && out.setPosition(0) && out.truncate().wasOk()
+                && juce::PNGImageFormat().writeImageToStream(editor->createComponentSnapshot(editor->getLocalBounds()), out);
+        }
+        messages.addEvent(juce::MidiMessage::allNotesOff(1), 0);
+        for (int block = 0; block < 20; ++block) singer->processBlock(audio, messages);
+        juce::Timer::callAfterDelay(90, [&] {
+            passed = passed && lyric->getText() == "Waiting for input";
+            manager->stopDispatchLoop();
+        });
+    });
+    manager->runDispatchLoop();
+    return passed;
+}
+
 int main(int argc, char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     using namespace ostfstudio::singing;
     if ((argc==4 || argc==5) && juce::String(argv[1])=="--sdk-voice")
         return sdkVoiceTest(juce::File(argv[2]),juce::File(argv[3]),argc==5 ? juce::File(argv[4]) : juce::File{});
+    if (argc == 3 && juce::String(argv[1]) == "--capture-monitor")
+        return testSingerMonitor(juce::File(juce::String::fromUTF8(argv[2]))) ? 0 : 201;
+    if (argc == 4 && juce::String(argv[1]) == "--capture-sdk-monitor") {
+        const juce::File file(juce::String::fromUTF8(argv[2]));
+        const auto take = SdkTake::read(file, file.getFileNameWithoutExtension());
+        if (!take) return 202;
+        juce::XmlElement xml("OSTFSinger");
+        xml.setAttribute("sdkLabel", take->label);
+        xml.setAttribute("sdkPcm1", take->state.toBase64Encoding());
+        juce::MemoryBlock state;
+        juce::AudioProcessor::copyXmlToBinary(xml, state);
+        std::unique_ptr<juce::AudioProcessor> singer(createPluginFilter());
+        singer->setStateInformation(state.getData(), int(state.getSize()));
+        std::unique_ptr<juce::AudioProcessorEditor> editor(singer->createEditorIfNeeded());
+        if (!editor) return 203;
+        auto* back = dynamic_cast<juce::TextButton*>(editor->findChildWithID("sdk-return"));
+        if (!back || !back->isEnabled() || !back->onClick) return 204;
+        juce::FileOutputStream out(juce::File(juce::String::fromUTF8(argv[3])));
+        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+            || !juce::PNGImageFormat().writeImageToStream(editor->createComponentSnapshot(editor->getLocalBounds()), out))
+            return 205;
+        back->onClick();
+        return back->isEnabled() ? 206 : 0;
+    }
+    // Dry first-part render from saved plug-in state, driving the host with the score tempo.
+    if ((argc == 4 || argc == 5) && juce::String(argv[1]) == "--render-score") {
+        const auto source = juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[2])).loadFileAsString();
+        const auto song = juce::JSON::parse(source);
+        const auto parts = readParts(song);
+        const auto& tempos = items(song["timeline"]["tempoChanges"]);
+        if (parts.empty() || tempos.isEmpty()) return 1;
+        constexpr int rate = 48000, block = 256;
+        const auto ppq = parts.front().ppq;
+        ostfstudio::TempoMap clock(ppq);
+        struct Segment { juce::int64 sample; double beat, bpm; };
+        std::vector<Segment> segments;
+        for (const auto& event : tempos) {
+            const juce::int64 tick = event["at"];
+            const double bpm = double(event["bpm"]);
+            if (!clock.append(tick, bpm)) return 1;
+            const double sample = clock.secondsAt(tick)*rate;
+            if (sample >= double(std::numeric_limits<juce::int64>::max())) return 1;
+            segments.push_back({std::llround(sample),double(tick)/ppq,bpm});
+        }
+        double end = 0;
+        for (const auto& syllable : parts.front().syllables) end = std::max(end, syllable.end);
+        for (const auto& breath : parts.front().breaths) end = std::max(end, double(breath.end) / parts.front().ppq);
+        Head head;
+        head.position.setBpm(segments.front().bpm);
+        head.position.setIsPlaying(true);
+        juce::XmlElement state("OSTFSinger");
+        state.setAttribute("builtinVoice", "mei");
+        state.setAttribute("pitchExpressionDepth", 100);
+        state.setAttribute("part", 0);
+        state.addTextElement(source);
+        juce::MemoryBlock data;
+        juce::AudioProcessor::copyXmlToBinary(state, data);
+        std::unique_ptr<juce::AudioProcessor> singer(createPluginFilter());
+        singer->setRateAndBufferSizeDetails(rate, block);
+        singer->prepareToPlay(rate, block);
+        singer->setPlayHead(&head);
+        singer->setStateInformation(data.getData(), int(data.getSize()));
+        // Reopen the saved part and its voice/expression settings on a fresh instance.
+        data.reset();
+        singer->getStateInformation(data);
+        singer.reset(createPluginFilter());
+        singer->setRateAndBufferSizeDetails(rate, block);
+        singer->prepareToPlay(rate, block);
+        singer->setPlayHead(&head);
+        singer->setStateInformation(data.getData(), int(data.getSize()));
+        const auto output = juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[3]));
+        if (output.exists()) return 11;
+        juce::TemporaryFile temp(output);
+        auto writer = wavWriter(temp.getFile(), rate);
+        if (!writer) return 11;
+        const double seconds = segments.size()==1 ? end*60/segments.front().bpm
+                                : clock.secondsAt(std::llround(end*ppq));
+        if (!std::isfinite(seconds) || (seconds+.25)*rate >= double(std::numeric_limits<juce::int64>::max())) return 1;
+        const auto samples = juce::int64(std::ceil((seconds+.25)*rate));
+        juce::int64 startSample = 0;
+        if (argc == 5) {
+            const juce::String value(argv[4]);
+            if (value.isEmpty() || !value.containsOnly("0123456789")) return 1;
+            const auto from = value.getLargeIntValue();
+            if (from < 0 || from >= end*ppq) return 1;
+            startSample = std::llround(clock.secondsAt(from)*rate);
+        }
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> audio(2, block);
+        size_t segment = 0;
+        for (juce::int64 offset = startSample; offset < samples;) {
+            while (segment+1 < segments.size() && segments[segment+1].sample <= offset) ++segment;
+            const auto next = segment+1 < segments.size() ? std::min(samples,segments[segment+1].sample) : samples;
+            const auto count = int(std::min<juce::int64>(block,next-offset));
+            const auto& point = segments[segment];
+            head.position.setBpm(point.bpm);
+            head.position.setPpqPosition(point.beat + double(offset-point.sample)*point.bpm/(60*rate));
+            juce::AudioBuffer<float> slice(audio.getArrayOfWritePointers(),2,count);
+            slice.clear();
+            midi.clear();
+            singer->processBlock(slice, midi);
+            if (!writer->writeFromAudioSampleBuffer(slice,0,count)) return 13;
+            offset += count;
+        }
+        writer.reset();
+        return temp.overwriteTargetFileWithTemporary() ? 0 : 13;
+    }
     if (argc < 2 || argc > 4) return 1;
+    {
+        std::unique_ptr<juce::AudioProcessor> instance(createPluginFilter());
+        instance->setRateAndBufferSizeDetails(48000, 1024);
+        instance->prepareToPlay(48000, 1024);
+        juce::MidiBuffer events;
+        juce::AudioBuffer<float> sound(2, 1024);
+        sound.clear();
+        events.addEvent(breathMessage(2, {0, 1, .65, true}, .012), 85);
+        instance->processBlock(sound, events);
+        if (sound.getMagnitude(0,0,85) != 0 || sound.getRMSLevel(0,160,380) < .001
+            || sound.getMagnitude(0,662,362) != 0) return 125;
+        events.clear();
+        events.addEvent(breathMessage(2, {0,1,1.,false}, .15), 0);
+        events.addEvent(juce::MidiMessage::allSoundOff(2), 600);
+        instance->processBlock(sound, events);
+        if (sound.getMagnitude(0,200,400) <= 0 || sound.getMagnitude(0,600,424) != 0) return 125;
+    }
+    {
+        constexpr int rate = 48000, block = 256;
+        std::unique_ptr<juce::AudioProcessor> instance(createPluginFilter());
+        instance->setRateAndBufferSizeDetails(rate, block);
+        instance->prepareToPlay(rate, block);
+        juce::AudioBuffer<float> sound(2, block);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 62, .8f), 0);
+        for (int i = 0; i < 100; ++i) {
+            sound.clear();
+            instance->processBlock(sound, midi);
+            midi.clear();
+        }
+        midi.addEvent(juce::MidiMessage::noteOff(1, 62), 0);
+        int lastAudible = -1;
+        for (int offset = 0; offset < rate / 10; offset += block) {
+            sound.clear();
+            instance->processBlock(sound, midi);
+            midi.clear();
+            for (int i = 0; i < block; ++i)
+                if (std::abs(sound.getSample(0, i)) > 1.f / 32768) lastAudible = offset + i;
+        }
+        if (lastAudible < rate * .03 || lastAudible >= std::ceil(rate * instance->getTailLengthSeconds())) return 124;
+    }
+    {
+        const auto score = juce::JSON::parse(juce::String::fromUTF8(R"({"tracks":[{"clips":[{"start":0,"notes":[{"id":"a","start":0,"duration":10},{"id":"b","start":10,"duration":10}]}]}],
+            "lyrics":{"units":[{"id":"u","text":"っ"},{"id":"v","text":"し"}],"alignments":[{"unitIds":["u"],"noteIds":["a"]},{"unitIds":["v"],"noteIds":["b"]}]}})"));
+        auto second = score["tracks"][0]["clips"][0]["notes"][1];
+        auto following = score["lyrics"]["units"][1];
+        auto closurePhone = [&] { return lyricsFor(score).at("a").front(); };
+        const auto held = closurePhone();
+        if (held.english != 32 || held.onset != closure
+            || articulationPositions({{}, held, {}}, .45) != articulationPositions({{}, {0,closure}, {}}, .45)) return 121;
+        second.getDynamicObject()->setProperty("start", 11);
+        if (closurePhone().english) return 122;
+        second.getDynamicObject()->setProperty("start", 9);
+        if (closurePhone().english) return 122;
+        second.getDynamicObject()->setProperty("start", 10);
+        following.getDynamicObject()->setProperty("text", juce::String::fromUTF8("か"));
+        if (closurePhone().english) return 122;
+    }
+    for (auto pair : {std::pair{U"か\u3099", U"が"}, {U"ハ\u309a", U"パ"}, {U"シ\u3099ャ", U"ジャ"}, {U"ウ\u3099", U"ヴ"}}) {
+        auto makeText = [](const char32_t* raw) { juce::String s; while (*raw) s += juce::String::charToString(*raw++); return s; };
+        const auto input = makeText(pair.first), expected = makeText(pair.second);
+        const auto canonical = sungReading(expected, {}), combined = sungReading(input, {});
+        if (composeKanaMarks(input) != expected || canonical.size() != 1 || combined.size() != 1
+            || canonical.front().sampleKey() != combined.front().sampleKey()) return 120;
+    }
     {
         RecordedMora::Wave a{}, b{};
         for (int i=0; i<RecordedMora::waveSize; ++i) {
@@ -536,6 +773,14 @@ int main(int argc, char** argv) {
     if (sing.size() < 3 || sing.front().vowel != 1) return 38;
     if (!testRecordedVoice()) return 9;
     const auto& factory = VoiceBank::factory();
+    for (auto alias : {"ウィ", "ウェ", "ウォ"}) {
+        const auto phones = pronounce(juce::String::fromUTF8(alias), true);
+        if (phones.size() != 1 || phones.front().onset != w) return 123;
+        const auto phone = phones.front();
+        const auto* recorded = factory.find(phone);
+        if (!recorded || recorded == factory.find({phone.vowel, vowelOnly})
+            || (phone.vowel == 4 && recorded == factory.find({4,w}))) return 123;
+    }
     if (factory.sounds.size() < 90 || !factory.find({0,vowelOnly}) || !factory.find({1,sh})
         || !factory.find({3,m}) || !factory.find({4,n}) || !factory.find({4,velar,1})) return 16;
     bool hasScoop = false, hasVibrato = false, hasClosure = false;
@@ -888,6 +1133,41 @@ int main(int argc, char** argv) {
     if (word.size() != 3 || (word[0].english & 63) != 25 || (word[1].english & 63) != 6
         || (word[2].english & 63) != 33 || !isPhone(phoneMessage(1, 60, word[2]))) return 18;
     const auto timed = phoneMessage(1,60,word[1],.730);
+    {
+        Phone p{0,vowelOnly};
+        p.setDelivery(attackAccent,110);
+        p.windows[attackAccent-scoop] = {80,140,false};
+        const auto packet = phoneMessage(1,60,p,.30);
+        const auto* bytes = packet.getSysExData();
+        if (packet.getSysExDataSize() != windowedPhoneBytes || !isPhoneData(bytes,windowedPhoneBytes)
+            || isPhoneData(bytes,windowedPhoneBytes-1) || isPhoneData(bytes,0)
+            || readSingerTime(bytes+40) != 80 || readSingerTime(bytes+43) != 140) return 131;
+    }
+    {
+        ostfstudio::TempoMap clock(960);
+        clock.append(0, 120.);
+        clock.append(1440, 60.);
+        Phone p{0, vowelOnly};
+        p.delivery = vibrato;
+        const auto planned = noteArticulation({p},"note",960,2400,clock,{},{{{"note",vibrato},{1200,1920,127}}});
+        // The note starts at 0.5 s. The scored gesture spans 0.625–1.25 s.
+        if (planned.phones.size()!=1 || planned.phones[0].vibratoStartMs!=125
+            || planned.phones[0].vibratoEndMs!=750) return 130;
+    }
+    {
+        auto p = word[1];
+        p.vibratoStartMs = 370;
+        p.vibratoEndMs = 600;
+        juce::MidiBuffer events;
+        addSingerPhone(events, phoneMessage(1,60,p,.730), 32);
+        if (events.getNumEvents() != 2) return 129;
+        auto at = events.cbegin();
+        const auto legacy = (*at).getMessage();
+        if ((*at).samplePosition != 32 || !isPhone(legacy) || legacy.getSysExDataSize() != 14
+            || !std::equal(timed.getSysExData(), timed.getSysExData()+14, legacy.getSysExData())) return 129;
+        ++at;
+        if ((*at).samplePosition != 32 || !isPhone((*at).getMessage()) || (*at).getMessage().getSysExDataSize() != 20) return 129;
+    }
     if (!isPhone(timed) || timed.getSysExDataSize()!=14
         || timed.getSysExData()[12] + 128*timed.getSysExData()[13] != 730) return 22;
     // The single-source splice starts at the last rendered sample of the previous phone.
@@ -983,5 +1263,7 @@ int main(int argc, char** argv) {
             if (!writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples())) return 13;
         }
     }
+    // The monitor test stops JUCE's dispatch loop. Run it after the voice picker notifications.
+    if (argc == 2 && !testSingerMonitor()) { std::cerr << "Singer monitor mismatch\n"; return 201; }
     return 0;
 }

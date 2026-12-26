@@ -474,3 +474,5 @@ The Track menu offers initial and cursor-position MIDI patches. Select Program C
 Copy OSTF score for Singer and Paste score transfer an explicit snapshot. Edited UTF-8 input verified in memory, clipboard UI untested.
 
 The Studio VST3 host plays prepared SDK voices when you press Play. The two test voices matched the master output separately at 44.1/48/96 kHz. Render again after timing or score edits.
+
+The Formant Singer editor shows lyrics, phones, expression and recent articulation. After an SDK render it displays the prepared waveform and its position in the song.

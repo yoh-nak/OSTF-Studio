@@ -538,3 +538,5 @@ SUPER KNOBBER GUITAR shares the LEAD MIDI, MPE, oversampling, preset browser and
 Copy OSTF score for Singer and Paste score transfer an explicit snapshot. Edited UTF-8 input verified in memory, clipboard UI untested.
 
 The Studio VST3 host passes its sample position to Formant Singer. Prepared mono PCM follows absolute time, including seeks, without notes or a Python process on the playback thread. The SDK test compares the master bus with each reference separately.
+
+The editor combines the native Singer monitor from `1993d24` with the SDK controls. A single GUI timer polls jobs and reads native monitor snapshots. SDK playback uses an immutable take. The editor computes waveform peaks only on a take change, outside the audio callback.

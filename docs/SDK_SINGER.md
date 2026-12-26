@@ -4,6 +4,12 @@
 
 ## ja
 
+通常の歌唱中は歌詞、音素、CC11、ビブラートなどと直近の発音を表示します。SDK 合成済み音声には個別の MIDI 表情値が含まれないため、音声の波形、長さ、曲中の位置を表示します。Studio 内では単体ホスト用の Load OSTF とパート選択欄が非表示になります。
+
+![歌詞と表情を表示する通常モード](images/plugins/ostf-formant-singer.png)
+
+![SDK の合成済み音声と再生区間](images/plugins/ostf-formant-singer-sdk.png)
+
 ### Studio の再生ボタンで試聴する
 
 この開発環境では `build/Start-SDK-Singer.cmd` で起動できます。今回の Windows 用ローカル設定です。別の環境では下記の起動コマンドを使います。環境変数は起動したプロセスにだけ渡します。
@@ -31,6 +37,8 @@ Windows x64 用の試験機能です。既存の歌唱を残したまま、プ�
 3. **Cancel render** は処理中の要求を取り消し、**Return to original** は従来の音源へ戻します。保存したプラグイン状態には音声が含まれます。Python がなくても準備済みの `.ostfpcm` を直接開けます。音声だけでは再編集・再合成できません。
 
 ## en
+
+The native monitor shows lyric and phone events, expression and articulation history. A prepared SDK voice shows its actual PCM waveform, duration and absolute time span. The screenshots use the Windows processor test host. Studio hides the separate Load OSTF and part selectors. Capture the two views with `ostf_singing_tests --capture-monitor <output.png>` and `ostf_singing_tests --capture-sdk-monitor <stem.ostfpcm> <output.png>` using absolute paths.
 
 Run from the Studio repository, then launch your host from this shell. Use a trusted Python interpreter and the full SDK 1.1.28 source checkout (`79bc4952583accfb0d1d65a9db8c9f11f8637ecc`). The worker is an offline example with its own imports and assets. The embedded writer ZIP alone cannot run it. The two-voice test below uses the SDK branch `codex/studio-singer-128` based on that revision.
 

@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <array>
 #include <string_view>
 #include <optional>
 #include <vector>
@@ -8,6 +9,16 @@ namespace ostfstudio::singing {
 // Values 0–3 are used by the original Studio articulation messages.
 enum Onset { vowelOnly, sibilant, velar, moraN, g, z, t, d, n, h, b, pStop, m, r, y, w, sh, j, ch, ts, f, v, closure, lengthMark, onsetCount };
 enum Delivery { plain, vibrato, scoop, fall, attackAccent };
+struct GestureWindow {
+    int startMs = 0, endMs = 0;
+    bool reachesNoteEnd = false;
+    double gate(double noteMs) const {
+        double edge = startMs ? noteMs-startMs : 20.;
+        if (!reachesNoteEnd) edge = std::min(edge, endMs-noteMs);
+        const double t = std::clamp(edge/20., 0., 1.);
+        return t*t*(3.-2.*t);
+    }
+};
 enum class VowelTiming { regular, offglide, support, stressed };
 struct Phone {
     int vowel = 0, onset = vowelOnly, glide = 0, delivery = plain, intensity = 0;
@@ -15,6 +26,20 @@ struct Phone {
     int durationMs = 0; // Optional playback timing, outside the score format.
     int morae = 1; // Length marks within one lyric unit extend its preceding vowel.
     VowelTiming vowelTiming = VowelTiming::regular; // Used when allocating the lyric unit's time.
+    int vibratoStartMs = 0, vibratoEndMs = 0; // A partial scored interval relative to the note attack.
+    int elapsedAtSeekMs = 0;
+    // The primary delivery also serves hosts using the original articulation message.
+    std::array<juce::uint8,4> additionalStrength{};
+    std::array<GestureWindow,3> windows{}; // Partial scoop, fall and accent, in note-relative time.
+    const GestureWindow& windowFor(Delivery kind) const { return windows[kind-scoop]; }
+    int strengthFor(Delivery kind) const { return kind == plain ? 0 : delivery == kind ? intensity : additionalStrength[kind-1]; }
+    void setDelivery(Delivery kind, int strength) {
+        if (delivery != plain && delivery != kind)
+            additionalStrength[delivery-1] = static_cast<juce::uint8>(intensity);
+        delivery = kind;
+        intensity = strength;
+        additionalStrength[kind-1] = 0;
+    }
     int sampleKey() const { return (onset * 3 + glide) * 5 + vowel; }
 };
 
@@ -63,8 +88,29 @@ inline std::optional<Phone> romanMora(const juce::String& token) {
     return {};
 }
 
+// Compose voiced kana while reading. Keep the user's original score bytes for saving.
+inline juce::String composeKanaMarks(const juce::String& text) {
+    if (!text.containsChar(0x3099) && !text.containsChar(0x309a)) return text;
+    juce::String result;
+    for (auto p = text.getCharPointer(); !p.isEmpty();) {
+        auto c = p.getAndAdvance();
+        const auto mark = *p;
+        if (mark == 0x3099 || mark == 0x309a) {
+            const bool katakana = c >= 0x30a1 && c <= 0x30f6;
+            const auto base = katakana ? c - 0x60 : c;
+            constexpr std::u32string_view voiced = U"かきくけこさしすせそたちつてとはひふへほ";
+            constexpr std::u32string_view plosive = U"はひふへほ";
+            if (mark == 0x3099 && base == U'う') { c = katakana ? 0x30f4 : 0x3094; ++p; }
+            else if (mark == 0x3099 && voiced.find(base) != voiced.npos) { ++c; ++p; }
+            else if (mark == 0x309a && plosive.find(base) != plosive.npos) { c += 2; ++p; }
+        }
+        result += juce::String::charToString(c);
+    }
+    return result;
+}
+
 inline std::vector<Phone> pronounce(const juce::String& text, bool strict = false) {
-    const auto lower = text.trim().toLowerCase();
+    const auto lower = composeKanaMarks(text).trim().toLowerCase();
     if (auto mora = romanMora(lower)) return {*mora};
     std::vector<Phone> phones;
     int latinOnset = vowelOnly;
@@ -79,6 +125,12 @@ inline std::vector<Phone> pronounce(const juce::String& text, bool strict = fals
             const int nucleus = palatal ? (c == U'ゃ' ? 0 : c == U'ゅ' ? 2 : 4) : kanaVowel(c);
             if (adjacentKana && !phones.empty() && phones.back().onset != closure && phones.back().onset != moraN) {
                 auto& last = phones.back();
+                if (!palatal && last.onset == vowelOnly && last.vowel == 2
+                    && (nucleus == 1 || nucleus == 3 || nucleus == 4)) {
+                    last.onset = w;
+                    // The bank has separate recordings for を and the loanword ウォ.
+                    if (nucleus == 4) last.glide = 2;
+                }
                 if (palatal && last.onset != sh && last.onset != ch && last.onset != j) last.glide = 1;
                 if (!palatal && last.vowel == 2 && (last.onset == velar || last.onset == g)) last.glide = 2;
                 last.vowel = nucleus;

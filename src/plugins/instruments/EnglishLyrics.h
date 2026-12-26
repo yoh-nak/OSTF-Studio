@@ -83,7 +83,7 @@ inline std::vector<Phone> lyricPhones(const juce::String& reading) {
 }
 
 inline bool isKatakanaReading(const juce::String& reading) {
-    for (auto c : reading)
+    for (auto c : composeKanaMarks(reading))
         if ((c < 0x30a1 || c > 0x30f6) && c != 0x30fc) return false;
     return reading.isNotEmpty();
 }
@@ -176,7 +176,7 @@ inline std::vector<Phone> sungReading(const juce::String& text, const juce::Stri
     const auto& written = reading.isEmpty() ? text : reading;
     auto kana = lyricPhones(written);
     if (kana.size() < 2 || !isKatakanaReading(written)) return kana;
-    if (text.isEmpty() || text == written) {
+    if (text.isEmpty() || composeKanaMarks(text) == composeKanaMarks(written)) {
         auto supportKana = [](const Phone& p) {
             if (p.glide || p.morae != 1) return false;
             if (p.vowel == 4) return p.onset == t || p.onset == d;
@@ -218,20 +218,21 @@ inline std::vector<double> articulationPositions(const std::vector<Phone>& phone
     const double msPerMora = 1000. * seconds / std::max(1, writtenMorae);
     const double supportWeight = .4 + .6 * std::clamp((msPerMora - 45.) / 70., 0., 1.);
     auto vowelWeight = [supportWeight](const Phone& p) {
+        if (p.onset == closure) return p.morae * .48;
         if (p.english) return (p.english & 64) ? 1.35 : 1.;
         if (p.vowelTiming == VowelTiming::support) return p.morae * supportWeight;
         if (p.vowelTiming == VowelTiming::offglide) return p.morae * .5;
         if (p.vowelTiming == VowelTiming::stressed) return p.morae * 1.35;
-        return p.morae * (p.onset == closure ? .48 : p.onset == moraN ? .72 : 1.);
+        return p.morae * (p.onset == moraN ? .72 : 1.);
     };
     double consonants = 0, nuclei = 0;
     for (const auto& p : phones) {
-        if ((p.english & 63) > 15) consonants += consonantSeconds(p.english);
+        if ((p.english & 63) > 15 && p.onset != closure) consonants += consonantSeconds(p.english);
         else nuclei += vowelWeight(p);
     }
     const double consonantTime = nuclei > 0 ? std::min(.55, consonants / std::max(.001, seconds)) : 1.;
     for (const auto& p : phones) {
-        const double duration = (p.english & 63) > 15 ? consonantTime * consonantSeconds(p.english) / consonants
+        const double duration = (p.english & 63) > 15 && p.onset != closure ? consonantTime * consonantSeconds(p.english) / consonants
             : (1. - consonantTime) * vowelWeight(p) / nuclei;
         edges.push_back(edges.back() + duration);
     }

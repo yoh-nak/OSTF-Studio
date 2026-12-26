@@ -343,3 +343,5 @@ OSTF Studio 本体と同梱プラグインの独自コードは GPL-3.0-only で
 Windows x64 で「Copy OSTF score for Singer」と「Paste score」を追加。編集済みスコアの再合成をメモリ上で検証。画面操作は未検証です。
 
 Studio の再生ボタンで合成済み音声を試聴できます。Windows x64 で Singer VST3 の主声と下声を個別に再生し、44.1／48／96 kHz のマスター出力を照合しました。譜面やテンポの変更後は再合成してください。
+
+Formant Singer は歌詞、音素、歌唱表現、発音履歴を表示します。SDK 合成後は波形と曲中の再生区間を確認できます。
