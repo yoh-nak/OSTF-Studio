@@ -1,5 +1,7 @@
 #include "ui/SongMusic.h"
 #include "ui/PluginPicker.h"
+#include "ui/OptionalToolModule.h"
+#include "ui/PluginLibrary.h"
 #include "plugins/tools/TrackTool.h"
 #include "plugins/tools/SectionPlan.h"
 #include "ui/MainComponent.h"
@@ -14,6 +16,7 @@
 #include "plugins/studio/HostAudio.h"
 #include "ui/SongMidi.h"
 #include "ui/MediaImport.h"
+#include "ui/NoteTextFile.h"
 #include <BinaryData.h>
 #include <iostream>
 #include <cstring>
@@ -432,6 +435,16 @@ private:
             studio.undoPianoEdit(false);
         }
         studio.performanceLane_.setSelectedId(1,juce::sendNotificationSync);
+        MainComponent::InputMonitor monitor;
+        monitor.route.channel = 2;
+        monitor.observe("test", juce::MidiMessage::controllerEvent(2, 7, 100));
+        monitor.observe("test", juce::MidiMessage::noteOn(1, 60, juce::uint8(100)));
+        monitor.observe("test", juce::MidiMessage::noteOn(2, 60, juce::uint8(0)));
+        if (monitor.pendingVelocity) return 105;
+        monitor.observe("test", juce::MidiMessage::noteOn(2, 60, juce::uint8(47)));
+        monitor.observe("test", juce::MidiMessage::noteOff(2, 60));
+        studio.trackControls_[lead]->velocity.strike(monitor.pendingVelocity);
+        if (studio.trackControls_[lead]->velocity.velocity()!=47) return 105;
         const auto previousWidth=studio.preferredHeaderWidth_;
         for (int width : {400,487,760}) {
             studio.preferredHeaderWidth_=width;
@@ -582,6 +595,12 @@ private:
             studio.mixerButton_.onClick();
             studio.setRecordArm(lead,true);
             if (!studio.mixer_.isVisible()) return 45;
+            auto* capture = dynamic_cast<juce::TextButton*>(studio.mixer_.findChildWithID("mixer-capture-midi"));
+            auto* cueOutput = findControl<juce::TextButton>(studio.mixer_, "Cue hardware output");
+            auto* busEffects = findControl<juce::TextButton>(studio.mixer_, MixerPanel::busName(0) + " effects");
+            if (!capture || !capture->isVisible() || capture->isEnabled() || capture->getWidth() < 60) return 41;
+            if (!cueOutput || cueOutput->getY() > 104
+                || (busEffects && cueOutput->getY() > busEffects->getY() + 2)) return 46;
             const auto now = juce::Time::getMillisecondCounterHiRes()*.001;
             {
                 const juce::SpinLock::ScopedLockType lock(studio.surfaceLock_);
@@ -593,8 +612,7 @@ private:
                 studio.rememberMidiInput("test-midi",juce::MidiMessage::noteOff(2,69),now-.25);
             }
             studio.showPadInput();
-            auto* capture = findControl<juce::TextButton>(studio,studio.trackControls_[lead]->arm.getTitle().upToLastOccurrenceOf(" record arm",false,false)+" capture MIDI");
-            if (!capture || !capture->isEnabled()) return 41;
+            if (!capture->isEnabled()) return 41;
             const auto count = project.pitchedNotes[lead].size();
             capture->onClick();
             if (capture->isEnabled() || project.pitchedNotes[lead].size()!=count+1) return 42;
@@ -638,6 +656,7 @@ private:
             studio.verticalScroll_.setCurrentRangeStart(previousScroll + studio.trackGroupBounds(lead).getY()
                 - studio.rowOverlay_.getY() - studio.timelineRowHeight(),juce::sendNotificationSync);
             studio.resized();
+            studio.trackControls_[lead]->velocity.strike(project.pitchedNotes[lead].front().velocity.value_or(80));
             auto crop = studio.trackGroupBounds(lead).withWidth(studio.trackHeaderWidth + 380);
             crop = crop.getIntersection(studio.rowOverlay_.getBounds());
             juce::FileOutputStream stream{juce::File(headerImage)};
@@ -807,6 +826,11 @@ private:
         const auto read = scaleproposal::read(independent, score, range, revision, wire, rows);
         if (independent.unexpectedQuery) return false;
         if (read.failed()) { std::cerr << read.getErrorMessage() << '\n'; return false; }
+        const auto native = ostfstudio::tools::makeScaleEditor();
+        std::string nativeWire;
+        juce::Array<juce::var> nativeRows;
+        if (scaleproposal::read(*native, score, range, revision, nativeWire, nativeRows).failed()
+            || nativeWire != wire || nativeRows.size() != rows.size()) return false;
         PublicToolProbe legacy(*component);
         legacy.legacyOnly = true;
         std::string legacyWire;
@@ -2311,14 +2335,40 @@ int checkSamplePlacement(const juce::File& file) {
 }
 
 int checkLiveSession(const juce::File& fixture) {
+    static_assert(ostfstudio::surfaceBankWidth(true, true) == 16);
+    static_assert(ostfstudio::surfaceBankWidth(false, true) == 8);
+    static_assert(ostfstudio::surfaceChannel(16, 0, 7, true) == 23);
+    static_assert(ostfstudio::surfaceChannel(16, 1, 0, true) == 24);
+    static_assert(ostfstudio::surfaceChannel(0, 1, 0, false) == 0);
     MainComponent main;
     main.setSize(1536,970);
     main.setVisible(true);
     main.setWorkspaceMode(MainComponent::WorkspaceMode::arrangement);
     if (!main.openDocument(fixture)) return 1;
+    const auto* transportSection = main.deck_.findChildWithID("section");
+    const auto* transportChord = main.deck_.findChildWithID("chord");
+    const auto* transportScale = main.deck_.findChildWithID("scale");
+    if (!transportSection || !transportChord || !transportScale
+        || transportSection->getX() >= transportChord->getX() || transportChord->getX() >= transportScale->getX()) return 73;
     const bool guitarDemo = fixture.getFileNameWithoutExtension() == "copper-mile";
     const bool openingDemo = guitarDemo || fixture.getFileNameWithoutExtension() == "paper-lantern-replies";
     const int demoTrack = guitarDemo ? 0 : 1;
+    if (openingDemo) {
+        main.showTakeLanes_ = true;
+        main.resized();
+        std::map<juce::String, int> expected;
+        std::map<juce::String, int> nextNumber;
+        for (const auto& choice : main.project_->compChoices)
+            if (choice.comp.isNotEmpty()) expected.emplace(choice.comp, ++nextNumber[choice.group]);
+        int checked = 0;
+        for (const auto& track : main.takeLanes_)
+            for (const auto& lane : track.choices) {
+                const auto number = expected.find(lane.choice.comp);
+                if (number == expected.end() || number->second != lane.number) return 69;
+                ++checked;
+            }
+        if (checked == 0) return 69;
+    }
     auto capture = [&](const char* variable, juce::Component* subject=nullptr) {
         const auto path = juce::SystemStats::getEnvironmentVariable(variable,{});
         if (path.isEmpty()) return true;
@@ -2327,7 +2377,29 @@ int checkLiveSession(const juce::File& fixture) {
             && juce::PNGImageFormat().writeImageToStream((subject?*subject:main).createComponentSnapshot(subject?subject->getLocalBounds():main.getLocalBounds()),out);
     };
     if (fixture.getFileNameWithoutExtension() == "four-notes-pitch-study") {
+        auto* strips = main.mixer_.findChildWithID("mixer-output-strips");
+        auto* master = main.mixer_.findChildWithID("mixer-master-strip");
+        if (!strips || !master) return 66;
+        const auto masterDb = main.mixer_.outputVolume(0);
+        main.mixer_.setOutputVisibility(0);
+        if (strips->isVisible() || !master->isVisible() || main.mixer_.outputVolume(0) != masterDb) return 67;
+        main.mixer_.setOutputVisibility(7);
+        if (!strips->isVisible()) return 68;
         if (!main.selectedTrack_ || !main.audioEditor_.isVisible()) return 21;
+        const auto selected = *main.selectedTrack_;
+        const auto channelDb = main.mixer_.channel(selected).volumeDb;
+        main.mixer_.setTrackStripVisible(selected, false);
+        if (main.mixer_.trackStripVisible(selected) || main.mixer_.channel(selected).volumeDb != channelDb
+            || !master->isVisible()) return 75;
+        main.mixerSelected_ = true;
+        main.refreshEditor();
+        const auto* trackVisibility = main.mixer_.findChildWithID("mixer-track-visibility");
+        if (!main.mixer_.isVisible() || main.trackPicker_.isVisible()
+            || !trackVisibility || !trackVisibility->isVisible()) return 76;
+        main.mixerSelected_ = false;
+        main.mixer_.resetTrackVisibility();
+        main.refreshEditor();
+        if (!main.mixer_.trackStripVisible(selected) || !main.audioEditor_.isVisible()) return 77;
         const auto* clip=main.clipOn(*main.selectedTrack_);
         if (!clip || clip->regionId!="r-output" || clip->muted || clip->startTick!=1920) return 22;
         const auto deadline=juce::Time::getMillisecondCounterHiRes()+30000;
@@ -2337,6 +2409,44 @@ int checkLiveSession(const juce::File& fixture) {
         // Read live spectra while rendering the same source through a bus, return and Cue.
         // Byte comparison catches changes to either channel, including sample alignment.
         const size_t track = *main.selectedTrack_;
+        const auto waitForFreeze = [&] {
+            const auto deadline = juce::Time::getMillisecondCounterHiRes() + 20000;
+            while (main.rendering_ && juce::Time::getMillisecondCounterHiRes() < deadline) {
+                juce::Thread::sleep(10);
+                juce::Timer::callPendingTimersSynchronously();
+            }
+            return !main.rendering_;
+        };
+        const auto scoreBytes = main.project_->sourceScore;
+        const auto regions = main.project_->audio;
+        auto& freeze = main.trackControls_[track]->freeze;
+        if (!main.canFreeze(track) || !freeze.isEnabled()
+            || !main.freezeAllButton_.isEnabled() || !main.unfreezeAllButton_.isEnabled()) return 58;
+        main.transportActive_ = true;
+        main.freezeAllButton_.onClick();
+        main.transportActive_ = false;
+        if (main.rendering_ || main.statusLabel_.getText() !=
+            TRANS("Stop playback, recording or the Live session before changing track freeze.")) return 58;
+        main.unfreezeAllButton_.onClick();
+        if (main.statusLabel_.getText() != TRANS("There are no frozen tracks.")) return 58;
+        freeze.onClick();
+        if (!waitForFreeze() || !main.trackFrozen(track) || main.frozenTracks_.size() != 1
+            || !freeze.getToggleState() || !main.unfreezeAllButton_.isEnabled()) return 59;
+        const auto frozen = main.frozenTracks_.at(track);
+        if (frozen->stereo.getMagnitude(0, frozen->stereo.getNumSamples()) <= .001f) return 60;
+        if (main.project_->sourceScore != scoreBytes || main.project_->audio != regions) return 61;
+        freeze.onClick();
+        if (main.trackFrozen(track) || freeze.getToggleState()) return 62;
+
+        main.freezeAllButton_.onClick();
+        if (!main.rendering_ || !main.statusLabel_.getText().startsWith(TRANS("Preparing track freeze"))) return 63;
+        if (!waitForFreeze() || !main.trackFrozen(track)) return 63;
+        if (!capture("OSTF_TRACK_FREEZE_PNG")) return 64;
+        main.freezeAllButton_.onClick();
+        if (main.statusLabel_.getText() != TRANS("There are no additional tracks to freeze.")) return 64;
+        main.unfreezeAllButton_.onClick();
+        if (!main.frozenTracks_.empty()) return 65;
+
         const auto bus = PreviewTransport::maxTracks + ostfstudio::busOutput(0);
         const auto send = PreviewTransport::maxTracks + ostfstudio::returnOutput(0);
         const auto cue = PreviewTransport::cueSpectrumSlot;
@@ -2370,6 +2480,33 @@ int checkLiveSession(const juce::File& fixture) {
             }
         }
         if (heard!=mask || measured->takeMeters().rms[track][0]<=0.f) return 52;
+        auto frozenTransport = std::make_unique<PreviewTransport>();
+        auto frozenRoutes = tracks;
+        frozenRoutes[track].playSource = false;
+        frozenRoutes[track].frozen = frozen;
+        const auto freezeRate = frozen->sampleRate;
+        reference->stop();
+        for (auto* transport : {reference.get(), frozenTransport.get()}) {
+            if (transport->preparePlayback(*main.project_, transport == reference.get() ? tracks : frozenRoutes,
+                                           {}, freezeRate, block).failed()) return 66;
+            ostfstudio::ChannelMix mix;
+            mix.volumeDb = -6.0;
+            mix.pan = .31f;
+            for (size_t i = 0; i < tracks.size(); ++i) transport->setChannelMix(i, mix, i == track, 0);
+            transport->setOutputMix({});
+            transport->seekToTick(clip->startTick);
+        }
+        bool audible = false;
+        for (int n = 0; n < 64; ++n) {
+            reference->renderBlock(a.getArrayOfWritePointers(), 2, block);
+            frozenTransport->renderBlock(b.getArrayOfWritePointers(), 2, block);
+            audible |= b.getMagnitude(0, block) > .001f;
+            for (int ch = 0; ch < 2; ++ch)
+                for (int sample = 0; sample < block; ++sample)
+                    if (std::abs(a.getSample(ch, sample) - b.getSample(ch, sample)) > .00002f) return 67;
+        }
+        if (!audible) return 68;
+
         const auto savedMode = main.trackDisplayMode_.getSelectedId();
         main.trackDisplayMode_.setSelectedId(1,juce::dontSendNotification); main.resized();
         auto& strip = *main.trackControls_[track];
@@ -2708,6 +2845,28 @@ int checkLiveSession(const juce::File& fixture) {
             if (!peak || main.takeVelocity(takeOwner,item.row,item.choice.ticks.getStart(),item.choice.ticks.getEnd()-1)!=peak) return 92;
         }
         main.selectTrack(takeOwner);
+        main.clipMemoVisible_=true;
+        const auto shot = main.createComponentSnapshot(main.getLocalBounds());
+        const auto clip = std::find_if(main.objectMemoHits_.begin(), main.objectMemoHits_.end(),
+            [](const auto& hit) { return hit.key[0] == "clip"; });
+        if (!shot.isValid() || clip == main.objectMemoHits_.end()) return 72;
+        const auto clipKey = clip->key;
+        const int clipTrack = main.project_->trackIds.indexOf(clipKey[1]);
+        if (clipTrack < 0 || clip->bounds.getY() > main.trackRows_[size_t(clipTrack)].getY() + 20) return 78;
+        main.openObjectMemo(clipKey, clip->title);
+        main.objectMemoEditor_->setMarkdown("Check the timing.");
+        const auto previousScroll = main.verticalScroll_.getCurrentRangeStart();
+        main.verticalScroll_.setCurrentRangeStart(0, juce::dontSendNotification);
+        main.resized();
+        const auto global = main.createComponentSnapshot(main.getLocalBounds());
+        const auto object = std::find_if(main.objectMemoHits_.begin(), main.objectMemoHits_.end(),
+            [](const auto& hit) { return hit.key[0] == "chord"; });
+        if (!global.isValid() || object == main.objectMemoHits_.end()) return 74;
+        const auto objectKey = object->key;
+        main.openObjectMemo(objectKey, object->title);
+        main.objectMemoEditor_->setMarkdown("**Try** a different voicing.");
+        main.verticalScroll_.setCurrentRangeStart(previousScroll, juce::dontSendNotification);
+        main.resized();
         main.laneMemos_.song="Chorus arrangement"; // Legacy project note, no longer a timeline editor.
         main.showTakeLanes_ = false;
         main.resized();
@@ -2721,7 +2880,9 @@ int checkLiveSession(const juce::File& fixture) {
         if (read.failed()) { std::cerr << "Read take memo project: " << read.getErrorMessage() << '\n'; return 70; }
         if (!reopened->savedMix || reopened->savedMix->memos != originalMix.memos ||
             reopened->savedMix->memos.song != "Chorus arrangement" ||
-            reopened->savedMix->memos.takes[memoKey] != "Keep this voicing") {
+            reopened->savedMix->memos.takes[memoKey] != "Keep this voicing" ||
+            reopened->savedMix->memos.objects[objectKey] != "**Try** a different voicing." ||
+            reopened->savedMix->memos.objects[clipKey] != "Check the timing.") {
             std::cerr << "Memo round trip, saved song: " << originalMix.memos.song
                       << ", take count: " << originalMix.memos.takes.size() << '\n';
             return 70;
@@ -2831,6 +2992,772 @@ int checkLiveSession(const juce::File& fixture) {
     main.performer_.onClick();
     if (!matrix.isVisible() || main.liveGuide_.getHeight()<20) return 7;
     if (!capture("OSTF_LIVE_MATRIX_PNG")) return 8;
+    return 0;
+}
+
+class ProjectNotesProbe final : public juce::Timer {
+public:
+    ProjectNotesProbe(const juce::File& compact, const juce::File& expanded, std::function<void(int)> complete)
+        : compact_(compact), expanded_(expanded), complete_(std::move(complete)), studio_(&audio_) {
+        studio_.setBounds(-10000, -10000, 1440, 900);
+        studio_.newProject();
+        studio_.resized();
+        // Mount the retained notebook component only in its standalone test.
+        studio_.projectNotes_.setBounds(0,0,450,240);
+        studio_.projectNotes_.setVisible(true);
+        startTimer(45);
+    }
+
+private:
+    static bool capture(const juce::File& path, juce::Component& component) {
+        if (path == juce::File{}) return true;
+        juce::MemoryOutputStream bytes;
+        return juce::PNGImageFormat().writeImageToStream(component.createComponentSnapshot(component.getLocalBounds()), bytes)
+            && path.replaceWithData(bytes.getData(), bytes.getDataSize());
+    }
+
+    static void click(juce::ToggleButton& button) {
+        button.setToggleState(!button.getToggleState(), juce::dontSendNotification);
+        button.onClick();
+    }
+
+    juce::ToggleButton* firstTask(juce::Component& component) const {
+        return descendant<juce::ToggleButton>(component);
+    }
+
+    int next() {
+        auto& pane = studio_.projectNotes_;
+        const auto editorId = "project-notes-source";
+        switch (step_++) {
+            case 0: {
+                if (!pane.isVisible() || descendant<juce::TextEditor>(pane)) return 1;
+                using namespace ostfstudio::note_file;
+                const juce::TemporaryFile markdown{".md"}, plain{".txt"};
+                juce::String fileText;
+                const auto japanese = juce::String::fromUTF8("\xe3\x83\xa1\xe3\x83\xa2");
+                if (!write(markdown.getFile(), "# " + japanese + "\n" + original_)
+                    || read(markdown.getFile(), fileText) != ReadResult::ok
+                    || fileText != "# " + japanese + "\n" + original_) return 15;
+                const unsigned char utf16[] = {0xff, 0xfe, 0xe1, 0x30, 0xe2, 0x30};
+                if (!plain.getFile().replaceWithData(utf16, sizeof utf16)
+                    || read(plain.getFile(), fileText) != ReadResult::ok || fileText != japanese) return 16;
+                if (!write(plain.getFile(), {}) || read(plain.getFile(), fileText) != ReadResult::ok
+                    || fileText.isNotEmpty()) return 17;
+                pane.setMarkdown(original_);
+                auto* task = firstTask(pane);
+                auto* open = dynamic_cast<juce::Button*>(pane.findChildWithID("open-project-notes"));
+                if (!task || !open || !task->isEnabled() || task->getToggleState()) return 2;
+                if (!capture(compact_, pane)) return 3;
+                click(*task);
+                return -1;
+            }
+            case 1: {
+                if (pane.markdown() != checked_ || studio_.sessionMix().memos.song != checked_) {
+                    std::cerr << "Compact task source: " << pane.markdown() << "\nSaved memo: "
+                              << studio_.sessionMix().memos.song << '\n';
+                    return 4;
+                }
+                auto* open = dynamic_cast<juce::Button*>(pane.findChildWithID("open-project-notes"));
+                open->onClick();
+                auto& desktop = juce::Desktop::getInstance();
+                for (int i = 0; i < desktop.getNumComponents(); ++i) {
+                    auto* window = dynamic_cast<juce::DocumentWindow*>(desktop.getComponent(i));
+                    if (!window || window->getName() != TRANS("Project notes")) continue;
+                    expandedContent_ = window->getContentComponent();
+                    break;
+                }
+                auto* source = expandedContent_
+                    ? dynamic_cast<juce::TextEditor*>(expandedContent_->findChildWithID(editorId)) : nullptr;
+                if (!source || source->isReadOnly() || source->getText() != checked_) return 5;
+                auto* preview = expandedContent_->findChildWithID("project-notes-expanded-preview");
+                const auto* stats = dynamic_cast<juce::Label*>(expandedContent_->findChildWithID("project-notes-statistics"));
+                if (!stats || !stats->getText().contains(juce::String(source->getText().length()) + " " + TRANS("characters"))
+                    || !expandedContent_->findChildWithID("project-notes-menu")
+                    || !expandedContent_->findChildWithID("project-notes-outline")) return 18;
+                auto* task = preview ? firstTask(*preview) : nullptr;
+                if (!task || !task->getToggleState() || !capture(expanded_, *expandedContent_)) return 6;
+                return -1;
+            }
+            case 2: {
+                auto* preview = expandedContent_->findChildWithID("project-notes-expanded-preview");
+                auto* scroll = descendant<juce::Viewport>(*preview);
+                auto* page = scroll ? scroll->getViewedComponent() : nullptr;
+                if (!page) return 19;
+                juce::Button* jump = nullptr;
+                std::set<juce::String> linkNames;
+                for (auto* component : page->getChildren()) {
+                    if (component->getComponentID() != "project-note-link") continue;
+                    linkNames.insert(component->getTitle());
+                    if (component->getTitle() == "Jump to ending") jump = dynamic_cast<juce::Button*>(component);
+                }
+                if (!jump || !linkNames.contains("Project website") || !linkNames.contains("Reference")
+                    || !linkNames.contains("https://example.com/automatic")) return 20;
+                jump->onClick();
+                if (scroll->getViewPositionY() <= 0) {
+                    std::cerr << "Anchor jump: viewport " << scroll->getHeight() << ", page " << page->getHeight()
+                              << ", " << jump->getTooltip() << '\n';
+                    for (auto* component : page->getChildren())
+                        if (component->getTitle().contains("Ending"))
+                            std::cerr << component->getTitle() << " at " << component->getY() << '\n';
+                    return 25;
+                }
+                return -1;
+            }
+            case 3: {
+                auto* preview = expandedContent_->findChildWithID("project-notes-expanded-preview");
+                auto* source = expandedContent_->findChildWithID(editorId);
+                auto* task = firstTask(*preview);
+                auto* window = dynamic_cast<juce::DocumentWindow*>(expandedContent_->getTopLevelComponent());
+                if (!window || window->getConstrainer()->getMaximumWidth() <= 1800) return 21;
+                auto* previewViewport = descendant<juce::Viewport>(*preview);
+                if (previewViewport->getViewPositionY() <= 0) return 22;
+                auto* sourceViewport = descendant<juce::Viewport>(*source);
+                sourceViewport->setViewPosition(0, 120);
+                sourcePosition_ = sourceViewport->getViewPosition();
+                previewPosition_ = previewViewport->getViewPosition();
+                if (!task || sourcePosition_.y <= 0) return 24;
+                click(*task);
+                return -1;
+            }
+            case 4: {
+                auto* source = dynamic_cast<juce::TextEditor*>(expandedContent_->findChildWithID(editorId));
+                if (source->getText() != original_ || pane.markdown() != original_) return 7;
+                auto* preview = expandedContent_->findChildWithID("project-notes-expanded-preview");
+                if (descendant<juce::Viewport>(*preview)->getViewPosition() != previewPosition_
+                    || descendant<juce::Viewport>(*source)->getViewPosition() != sourcePosition_) return 23;
+                auto findControl = [this](const char* id) { return expandedContent_->findChildWithID(id); };
+                auto* find = dynamic_cast<juce::Button*>(findControl("project-notes-find"));
+                auto* query = dynamic_cast<juce::TextEditor*>(findControl("project-notes-find-text"));
+                auto* replacement = dynamic_cast<juce::TextEditor*>(findControl("project-notes-replacement"));
+                auto* replaceAll = dynamic_cast<juce::Button*>(findControl("project-notes-replace-all"));
+                if (!find || !query || !replacement || !replaceAll) return 13;
+                find->setToggleState(true, juce::dontSendNotification);
+                find->onClick();
+                query->setText("vocal double", false);
+                replacement->setText("lead vocal", false);
+                replaceAll->onClick();
+                if (!source->getText().contains("Check the lead vocal")) return 14;
+                find->setToggleState(false, juce::dontSendNotification);
+                find->onClick();
+                source->setText(edited_, true);
+                return -1;
+            }
+            case 5: {
+                if (pane.markdown() != edited_ || studio_.sessionMix().memos.song != edited_) {
+                    // TextEditor reports source edits on the message queue.
+                    if (++editorWait_ < 20) { --step_; return -1; }
+                    std::cerr << "Edited memo source: " << pane.markdown() << '\n';
+                    return 8;
+                }
+                juce::MemoryOutputStream bytes;
+                if (ostfstudio::writeOstfpPreview(*studio_.project_, studio_.sessionMix(), bytes).failed()) return 9;
+                juce::MemoryInputStream input(bytes.getData(), bytes.getDataSize(), false);
+                std::unique_ptr<ostfstudio::OstfpPreview> reopened;
+                if (ostfstudio::readOstfpPreview(input, reopened).failed() || !reopened->savedMix
+                    || reopened->savedMix->memos.song != edited_) return 10;
+                pane.loadDocument(original_, false);
+                auto* task = firstTask(pane);
+                return task && !task->isEnabled() && !expandedContent_ ? 0 : 11;
+            }
+        }
+        return 12;
+    }
+
+    void timerCallback() override {
+        const auto result = next();
+        if (result < 0) return;
+        stopTimer();
+        complete_(result);
+    }
+
+    const juce::String original_ = R"NOTE(# Chorus TODO
+- [ ] Check the vocal double
+- [x] Print the drum edit
+
+## Arrangement notes
+> Let the piano carry the pickup.
+- Keep the **bass** open in bar 12.
+- Try `Dm9` at the turnaround.
+- [Project website](https://example.com "Website") / [Reference][ref] / [Jump to ending](#ending)
+- https://example.com/automatic
+
+[ref]: https://example.com/reference "Reference title"
+
+| Track | Next edit |
+| --- | --- |
+| Lead \| Double | Balance the chorus |
+| Drums | Print the edit |
+
+```
+- [ ] Example task in a code block
+```)NOTE" + juce::String::repeatedString("\n- Listen through the transition.", 45) + "\n\n## Ending\n- Last chorus";
+    const juce::String checked_ = original_.replaceSection(original_.indexOf("[ ]") + 1, 1, "x");
+    const juce::String edited_ = original_ + R"NOTE(
+
+1. [ ] Compare the final take)NOTE";
+    const juce::File compact_, expanded_;
+    std::function<void(int)> complete_;
+    ostfstudio::HostAudio audio_;
+    MainComponent studio_;
+    juce::Component::SafePointer<juce::Component> expandedContent_;
+    juce::Point<int> previewPosition_, sourcePosition_;
+    int step_ = 0;
+    int editorWait_ = 0;
+};
+
+std::unique_ptr<juce::Timer> startProjectNotesCheck(const juce::File& compact, const juce::File& expanded,
+                                                  std::function<void(int)> complete) {
+    return std::make_unique<ProjectNotesProbe>(compact, expanded, std::move(complete));
+}
+
+int checkClapBrowserScan(const juce::File& fixture) {
+    const auto token = juce::Uuid().toString();
+    const juce::TemporaryFile temporary;
+    const auto directory = temporary.getFile();
+    const juce::ScopeGuard cleanup{[&] { directory.deleteRecursively(); }};
+    if (const auto result = PluginBrowser::runScanWorker(token, fixture.getFullPathName(), directory))
+        return result;
+    juce::KnownPluginList list;
+    const auto saved = juce::XmlDocument::parse(directory.getChildFile("vst3-cache.xml"));
+    if (!saved) return 4;
+    list.recreateFromXml(*saved);
+    const auto types = list.getTypes();
+    if (types.size() != 1 || types[0].pluginFormatName != "CLAP"
+        || types[0].fileOrIdentifier != fixture.getFullPathName()
+        || types[0].name.isEmpty() || types[0].isInstrument) return 5;
+    const auto custom = directory.getChildFile("Custom plug-ins");
+    if (custom.createDirectory().failed()) return 6;
+    const auto copy = custom.getChildFile(fixture.getFileName());
+    if (!(fixture.isDirectory() ? fixture.copyDirectoryTo(copy) : fixture.copyFileTo(copy))) return 6;
+    const auto package = custom.getChildFile("org.example.scan-test/1.2.0");
+    const auto descriptor = package.getChildFile("ostf-tool.json");
+    if (package.createDirectory().failed() || !package.getChildFile("tool.exe").replaceWithText("not a runnable program")
+        || !descriptor.replaceWithText(R"({
+            "manifestVersion":1,"toolId":"org.example.scan-test","version":"1.2.0","displayName":"Scanner test",
+            "capabilities":{"revisions":[1],"operations":[{"operation":"edit-scale","target":"harmony-range","requiredHostFeatures":[]}]},
+            "settingsSchemas":[],"entryPoints":[{"os":"windows","arch":"x86_64","transport":"framed-json-stdio-v1","executable":"tool.exe"}]
+        })")) return 26;
+    const auto invalidPackage = custom.getChildFile("org.example.scan-test/2.0.0");
+    if (invalidPackage.createDirectory().failed()
+        || !descriptor.copyFileTo(invalidPackage.getChildFile(descriptor.getFileName()))) return 27;
+    const auto duplicate = custom.getChildFile("org.example.scan-test/3.0.0");
+    const auto repeatedName = descriptor.loadFileAsString().replace("1.2.0", "3.0.0")
+        .replace("\"displayName\":", "\"displayName\":\"Duplicate\",\"displayName\":");
+    if (duplicate.createDirectory().failed()
+        || !duplicate.getChildFile(descriptor.getFileName()).replaceWithText(repeatedName)) return 29;
+    const auto customCache = directory.getChildFile("custom-scan");
+    if (customCache.createDirectory().failed()) return 7;
+    juce::XmlElement folders("scan-folders");
+    folders.setAttribute("defaults", false);
+    folders.createNewChildElement("folder")->setAttribute("path", custom.getFullPathName());
+    if (!folders.writeTo(customCache.getChildFile("scan-folders.xml"))) return 7;
+    if (const int result = PluginBrowser::runScanWorker(token, {}, customCache)) return 10 + result;
+    const auto customSaved = juce::XmlDocument::parse(customCache.getChildFile("vst3-cache.xml"));
+    if (!customSaved) return 8;
+    juce::KnownPluginList customList;
+    customList.recreateFromXml(*customSaved);
+    if (customList.getTypes().size() != 1 || customList.getTypes()[0].fileOrIdentifier != copy.getFullPathName()) return 9;
+    const auto scopedCache = directory.getChildFile("selected-folder-scan");
+    if (const int result = PluginBrowser::runScanWorker(token, "--folder=" + custom.getFullPathName(), scopedCache))
+        return 20 + result;
+    const auto scopedSaved = juce::XmlDocument::parse(scopedCache.getChildFile("vst3-cache.xml"));
+    if (!scopedSaved) return 24;
+    juce::KnownPluginList scopedList;
+    scopedList.recreateFromXml(*scopedSaved);
+    if (scopedList.getTypes().size() != 1 || scopedList.getTypes()[0].fileOrIdentifier != copy.getFullPathName()) return 25;
+    for (const auto& cache : {customCache, scopedCache}) {
+        const auto inventory = juce::XmlDocument::parse(cache.getChildFile("ostf-tools-discovery.xml"));
+        if (!inventory || inventory->getNumChildElements() != 1
+            || inventory->getFirstChildElement()->getStringAttribute("path") != descriptor.getFullPathName()) return 28;
+    }
+    return 0;
+}
+
+int checkNativeTools() {
+    using namespace ostfstudio::tools;
+    ostfstudio::HostAudio audio;
+    auto studio = std::make_unique<MainComponent>(&audio);
+    studio->setBounds(-10000, -10000, 1440, 900);
+    studio->newProject();
+    studio->editTracks(ostfstudio::TrackKind::pitched);
+    studio->selectTrack(0);
+    auto& browser = studio->ensurePluginBrowser();
+    for (const auto& entry : nativeTools) {
+        const auto description = nativeToolDescription(entry);
+        const auto found = browser.find(description.createIdentifierString());
+        if (!found || found->pluginFormatName != nativeToolFormat) return 1;
+        studio->addTool(0, *found);
+        const auto& slots = studio->toolChain(0).toolSlots;
+        if (slots.empty()) return 2;
+        const auto& slot = slots.back();
+        if (slot->key != "ostf-tool:" + juce::String(entry.id) || !slot->native || slot->plugin || !slot->editor) return 3;
+        slot->editor->setVisible(false);
+    }
+    const auto saved = studio->saveTools(0);
+    if (saved.size() != int(std::size(nativeTools))) return 4;
+    studio->toolChain(0).toolSlots.clear();
+    studio->restoreTools(0, saved);
+    auto& split = *studio->toolChain(0).toolSlots.front();
+    studio->openTool(0, split);
+    if (!split.native || !split.editor || split.plugin || split.key != "ostf-tool:note-split") return 5;
+
+    studio->applyNoteGesture({{ostfstudio::NoteEdit::insert, {0, studio->project_->ppq, 60, 83}}});
+    auto& grid = studio->pianoGrid_;
+    if (grid.notes.size() != 1) return 6;
+    grid.selection = {grid.notes.front().id};
+    const auto original = studio->project_->sourceScore;
+    const auto snapshot = split.sectionRequest(toolObject({{"action","read"},{"section","selected"}}));
+    const auto* notes = snapshot["notes"].getArray();
+    if (!notes || notes->size() != 1) return 7;
+    const auto intervals = ostfstudio::sdkSplitIntervals(*notes);
+    auto& nativeSplit = static_cast<NativeTool&>(*split.native);
+    std::string request, proposal;
+    if (ostfstudio::sdktool::encodeRequest(nativeSplit.descriptor(), "split-notes", "note-selection",
+            juce::JSON::toString(intervals, true).toStdString(), request).failed()
+        || nativeSplit.propose(request, proposal).failed()) return 7;
+    const auto reply = split.sectionRequest(toolObject({{"action","split"},{"section","selected"},
+        {"stamp",snapshot["stamp"]},{"editRevision",snapshot["editRevision"]},
+        {"proposal",juce::String::fromUTF8(proposal.data(), int(proposal.size()))}}));
+    if (!bool(reply["ok"]) || grid.notes.size() < 2) return 8;
+    studio->undoPianoEdit(false);
+    if (studio->project_->sourceScore != original) return 9;
+
+    for (const auto& slot : studio->toolChain(0).toolSlots) {
+        if (!slot->key.startsWith("ostf-tool:velocity-")) continue;
+        studio->openTool(0, *slot);
+        if (!slot->native || slot->plugin || !slot->sectionRequest) return 10;
+        grid.selection = {grid.notes.front().id};
+        const auto velocity = slot->sectionRequest(toolObject({{"action","previewVelocityProposal"}}));
+        if (velocity.hasProperty("error") || !velocity.hasProperty("stamp")
+            || studio->project_->sourceScore != original) return 11;
+    }
+    const auto& guideSlots = studio->toolChain(0).toolSlots;
+    const auto guideSlot = std::find_if(guideSlots.begin(), guideSlots.end(), [](const auto& slot) {
+        return slot->key == "ostf-tool:scale-guide";
+    });
+    const auto cagedSlot = std::find_if(guideSlots.begin(), guideSlots.end(), [](const auto& slot) {
+        return slot->key == "ostf-tool:caged-guide";
+    });
+    const auto voicingSlot = std::find_if(guideSlots.begin(), guideSlots.end(), [](const auto& slot) {
+        return slot->key == "ostf-tool:chord-voicing-guide";
+    });
+    if (guideSlot == guideSlots.end() || cagedSlot == guideSlots.end() || voicingSlot == guideSlots.end()) return 24;
+    auto& guide = **guideSlot;
+    auto& caged = **cagedSlot;
+    auto& voicing = **voicingSlot;
+    studio->openTool(0, voicing);
+    if (!voicing.learning || !voicing.editor || !voicing.sectionRequest) return 30;
+    if (!voicing.sectionRequest(toolObject({{"action","read"}})).hasProperty("error")) return 31;
+    studio->openTool(0, caged);
+    if (!caged.learning || !caged.editor || !caged.sectionRequest) return 25;
+    if (!caged.sectionRequest(toolObject({{"action","read"}})).hasProperty("error")) return 26;
+    studio->openTool(0, guide);
+    if (guide.key != "ostf-tool:scale-guide" || !guide.learning || !guide.sectionRequest) return 12;
+    const auto context = guide.sectionRequest(toolObject({{"action","guideContext"}}));
+    if (!context.hasProperty("ready") || bool(context["ready"])) return 13;
+    const auto audioUnavailable = guide.sectionRequest(toolObject({{"action","guideListen"}}));
+    const auto editRejected = guide.sectionRequest(toolObject({{"action","read"}}));
+    if (!audioUnavailable.hasProperty("error") || !editRejected.hasProperty("error")
+        || studio->project_->sourceScore != original) return 14;
+    for (const auto* learning : {&guide, &caged, &voicing}) {
+        studio->sessionEdited_ = false;
+        const auto revision = studio->historyRevision_;
+        if (!bool(learning->sectionRequest(toolObject({{"action","settingsChanged"}}))["ok"])
+            || !studio->sessionEdited_ || studio->historyRevision_ != revision
+            || studio->project_->sourceScore != original) return 35;
+    }
+
+    const auto executable = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+    const auto synth = executable.getSiblingFile("OSTF Studio Effects").getChildFile("OSTF FM Synth.vst3");
+    if (!synth.exists()) return 0;
+    juce::OwnedArray<juce::PluginDescription> types;
+    studio->pluginFormats_.getFormat(0)->findAllTypesForFile(types,synth.getFullPathName());
+    if (types.size() != 1) return 15;
+    auto& track = *studio->trackControls_[0];
+    juce::String error;
+    track.instance = studio->pluginFormats_.createPluginInstance(*types[0],audio.rate,audio.block,error);
+    if (!track.instance) return 16;
+    track.playableInstrument = true;
+    const auto listen = [&](juce::String json) { return guide.sectionRequest(juce::JSON::parse(json)); };
+    if (!bool(listen(R"({"action":"guideContext"})")["ready"])) return 17;
+    track.instrumentPower.toggle();
+    if (bool(listen(R"({"action":"guideContext"})")["ready"])) return 22;
+    track.instrumentPower.toggle();
+    if (!listen(R"({"action":"guideListen","notes":[[128,0,300]]})").hasProperty("error")) return 18;
+    const auto cursor = studio->cursorTick_;
+    const auto revision = studio->historyRevision_;
+    const auto result = listen(R"({"action":"guideListen","notes":[[60,0,700],[64,0,700],[67,0,700]]})");
+    if (!bool(result["ok"])) { std::cerr << result["error"].toString(); return 19; }
+    if (studio->cellPlayers_.size() != 1
+        || studio->cellPlayers_.begin()->second->score->pitchedNotes[0].size() != 3) return 23;
+    juce::AudioBuffer<float> preview(2,8192);
+    audio.render(preview,{},audio.rate);
+    if (preview.getMagnitude(0,preview.getNumSamples()) <= 1.e-6f) return 20;
+    track.instrumentPower.toggle();
+    if (bool(listen(R"({"action":"guideContext"})")["ready"]) || !studio->cellPlayers_.empty()) return 36;
+    track.instrumentPower.toggle();
+    if (!bool(listen(R"({"action":"stop"})")["ok"]) || !studio->cellPlayers_.empty()
+        || studio->project_->sourceScore != original || studio->cursorTick_ != cursor
+        || studio->historyRevision_ != revision) return 21;
+    const auto chord = caged.sectionRequest(juce::JSON::parse(
+        R"({"action":"guideListen","notes":[[48,0,700],[52,0,700],[55,0,700],[60,0,700],[64,0,700]]})"));
+    if (!bool(chord["ok"]) || studio->cellPlayers_.size() != 1
+        || studio->cellPlayers_.begin()->second->score->pitchedNotes[0].size() != 5) return 27;
+    audio.render(preview,{},audio.rate);
+    if (preview.getMagnitude(0,preview.getNumSamples()) <= 1.e-6f) return 28;
+    caged.editor->closeButtonPressed();
+    if (!studio->cellPlayers_.empty() || studio->project_->sourceScore != original
+        || studio->cursorTick_ != cursor || studio->historyRevision_ != revision) return 29;
+    const auto compare = voicing.sectionRequest(juce::JSON::parse(
+        R"({"action":"guideListen","notes":[[48,0,675],[52,0,675],[55,0,675],[52,925,675],[55,925,675],[60,925,675]]})"));
+    if (!bool(compare["ok"]) || studio->cellPlayers_.size() != 1
+        || studio->cellPlayers_.begin()->second->score->pitchedNotes[0].size() != 6) return 32;
+    audio.render(preview,{},audio.rate);
+    if (preview.getMagnitude(0,preview.getNumSamples()) <= 1.e-6f) return 33;
+    voicing.editor->closeButtonPressed();
+    if (!studio->cellPlayers_.empty() || studio->project_->sourceScore != original
+        || studio->cursorTick_ != cursor || studio->historyRevision_ != revision) return 34;
+    juce::MemoryInputStream source(BinaryData::neonplatforms_ostfp,BinaryData::neonplatforms_ostfpSize,false);
+    std::unique_ptr<ostfstudio::OstfpPreview> demo;
+    if (ostfstudio::readOstfpPreview(source,demo).failed()) return 38;
+    auto auditionInstrument=std::move(track.instance);
+    demo->savedMix.reset();
+    demo->lyricTrackIds.clear();
+    studio->adoptProject(std::move(demo), "Neon Platforms",false,{});
+    const auto keys=studio->project_->trackIds.indexOf("keys");
+    if (keys<0) return 39;
+    const auto target=size_t(keys);
+    studio->selectTrack(target);
+    studio->trackControls_[target]->instance=std::move(auditionInstrument);
+    studio->trackControls_[target]->playableInstrument=true;
+    const auto* sequenceType=findNativeTool("sequence-generator");
+    if (!sequenceType) return 40;
+    const auto listed=studio->ensurePluginBrowser().find(nativeToolDescription(*sequenceType).createIdentifierString());
+    if (!listed) return 40;
+    studio->addTool(target,*listed);
+    const auto& sequence=studio->toolChain(target).toolSlots.back();
+    if (!sequence || !sequence->editor || !sequence->sectionRequest) return 41;
+    auto& sequenceEditor=*sequence->editor->getContentComponent();
+    auto* compareButton=dynamic_cast<juce::TextButton*>(sequenceEditor.findChildWithID("sequence-compare"));
+    if (!compareButton || !compareButton->isEnabled()
+        || !sequenceEditor.findChildWithID("sequence-bank") || !sequenceEditor.findChildWithID("sequence-section")
+        || !sequenceEditor.findChildWithID("sequence-listenSong")) return 51;
+    const auto sequenceRequest=[&](const juce::String& action,const juce::var& context={},bool mix=false,bool loop=false) {
+        return sequence->sectionRequest(toolObject({{"action",action},{"section",context["section"]},{"bank",context["bank"]},
+            {"revision",context["revision"]},{"mix",mix},{"loop",loop},{"seed",42},{"compare",action=="generate"},
+            {"options",toolObject({{"density",100},{"chance",100}})}}));
+    };
+    const auto selectSection=[&](const char* id) {return sequenceRequest("section",toolObject({{"section",id}}));};
+    const auto selectBank=[&](const juce::String& id) {return sequenceRequest("bank",toolObject({{"bank",id}}));};
+    const auto beforeSequence=studio->project_->sourceScore;
+    if (const auto image=juce::SystemStats::getEnvironmentVariable("OSTF_SEQUENCE_WORKSPACE_PNG",{});image.isNotEmpty()) {
+        const auto file=juce::File(image).getSiblingFile("sequence-generator-initial.png");
+        juce::FileOutputStream out{file};
+        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+            || !juce::PNGImageFormat{}.writeImageToStream(
+                sequenceEditor.createComponentSnapshot(sequenceEditor.getLocalBounds(),true,1.25f),out)) return 60;
+    }
+    const auto hasKeyTakes=[&] {
+        const auto& choices=studio->project_->compChoices;
+        return std::any_of(choices.begin(),choices.end(),[](const auto& c){return c.track=="keys";});
+    };
+    const auto originalSection=selectSection("part-1");
+    if (originalSection["notes"].size()==0 || originalSection["banks"].size()!=1 || bool(originalSection["canAdopt"])) return 62;
+    const auto ideas=sequenceRequest("compare");
+    if (ideas.hasProperty("error") || ideas["candidates"].size()!=4 || ideas["banks"].size()!=1
+        || studio->project_->sourceScore!=beforeSequence || !bool(ideas["canUseIdea"])) return 43;
+    if (sequenceRequest("listen").hasProperty("error") || studio->cellPlayers_.size()!=1
+        || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()!=size_t(ideas["notes"].size())) return 45;
+    audio.render(preview,{},audio.rate);
+    if (preview.getMagnitude(0,preview.getNumSamples())<=1.e-6f || !bool(sequenceRequest("stop")["ok"])) return 46;
+    const auto first=sequenceRequest("useIdea");
+    if (first.hasProperty("error")) {std::cerr << first["error"].toString();return 42;}
+    if (first["banks"].size()!=1 || bool(first["canAdopt"]) || hasKeyTakes()
+        || first["notes"]!=ideas["notes"] || studio->project_->sourceScore==beforeSequence) return 44;
+
+    const auto firstScore=studio->project_->sourceScore;
+    const auto empty=sequenceRequest("newTake");
+    if (empty["banks"].size()!=2 || empty["notes"].size()!=0 || bool(empty["canAdopt"])
+        || !bool(empty["canDelete"]) || studio->project_->sourceScore!=firstScore
+        || hasKeyTakes()) return 47;
+    const auto removedEmpty=sequenceRequest("deleteTake",empty);
+    if (removedEmpty.hasProperty("error") || removedEmpty["banks"].size()!=1
+        || studio->project_->sourceScore!=firstScore) return 48;
+    if (sequenceRequest("newTake")["banks"].size()!=2) return 49;
+    const auto alternate=sequenceRequest("generate");
+    if (alternate.hasProperty("error")) {std::cerr << alternate["error"].toString();return 50;}
+    if (alternate["banks"].size()!=2 || !bool(alternate["canAdopt"]) || !bool(alternate["banks"][0]["active"])) return 52;
+    const auto alternateId=alternate["bank"].toString(), firstId=alternate["banks"][0]["id"].toString();
+    if (selectBank(firstId)["notes"]!=first["notes"]) return 53;
+    const auto chosen=selectBank(alternateId);
+    if (sequenceRequest("adoptTake",chosen).hasProperty("error")) return 54;
+    const auto production=selectBank(alternateId);
+    if (bool(production["canDelete"]) || bool(production["canAdopt"]) || !bool(production["banks"][1]["active"])) return 61;
+    const auto back=selectBank(firstId);
+    if (sequenceRequest("adoptTake",back).hasProperty("error")) return 63;
+    const auto dropped=sequenceRequest("deleteTake",selectBank(alternateId));
+    if (dropped.hasProperty("error") || dropped["banks"].size()!=1 || bool(dropped["canAdopt"])
+        || !selectBank(alternateId).hasProperty("error")) return 64;
+    studio->undoPianoEdit(false);
+    if (selectBank(alternateId)["notes"]!=alternate["notes"]) return 65;
+
+    const auto song=sequenceRequest("generateSong");
+    if (song.hasProperty("error")) {std::cerr << song["error"].toString();return 55;}
+    const auto second=selectSection("part-2");
+    if (second["banks"].size()!=1 || second["notes"].size()==0 || bool(second["canAdopt"])) return 56;
+    const auto beforePlayback=studio->project_->sourceScore;
+    if (sequenceRequest("listenSong").hasProperty("error") || studio->cellPlayers_.size()!=1
+        || studio->cellPlayers_.begin()->second->score->pitchedNotes[target].size()<=size_t(second["notes"].size())) return 57;
+    if (selectSection("part-1")["section"]!="part-1" || studio->cellPlayers_.size()!=1) return 58;
+    sequenceRequest("stop");
+    selectSection("part-2");
+    const auto verifyMix=[&](bool songMode,bool loop=false) {
+        const auto mixed=sequenceRequest(songMode?"listenSong":"listen",{},true,loop);
+        if (mixed.hasProperty("error")) {std::cerr << mixed["error"].toString();return false;}
+        const auto mixRange=studio->sequenceMixAudition_?studio->sequenceMixAudition_->range:juce::Range<juce::int64>{};
+        const auto rangeStart=songMode?juce::int64(0):juce::int64(second["start"]);
+        const auto rangeEnd=songMode?studio->project_->playbackEndTick():rangeStart+juce::int64(second["span"]);
+        if (!studio->transportActive_ || !studio->listeningScore_ || !studio->cellPlayers_.empty()
+            || mixRange!=juce::Range<juce::int64>{rangeStart,rangeEnd}
+            || studio->listeningScore_->pitchedNotes.size()!=studio->project_->pitchedNotes.size()
+            || std::abs(studio->transport_.positionTick()-rangeStart)>1) return false;
+        const auto& other=studio->listeningScore_->pitchedNotes;
+        bool hasOtherTrack=false;
+        for (size_t i=0;i<other.size();++i) if (i!=target && !other[i].empty()) hasOtherTrack=true;
+        studio->transport_.seekToTick(rangeEnd-(loop?1:0));
+        audio.render(preview,{},audio.rate);
+        if (!hasOtherTrack || studio->transport_.isRunning()!=loop
+            || (loop && studio->transport_.positionTick()>=rangeEnd-1)) return false;
+        return bool(sequenceRequest("stop")["ok"]) && !studio->sequenceMixAudition_ && studio->project_->sourceScore==beforePlayback;
+    };
+    if (!verifyMix(false) || !verifyMix(false,true) || !verifyMix(true)) return 59;
+
+    selectSection("part-1");
+    const auto unchanged=selectBank(firstId);
+    const auto beforeScatter=selectBank(alternateId);
+    const auto scattered=sequenceRequest("scatter");
+    if (scattered.hasProperty("error") || scattered["bank"]!=beforeScatter["bank"]
+        || scattered["banks"].size()!=2 || scattered["notes"]==beforeScatter["notes"]
+        || selectBank(firstId)["notes"]!=unchanged["notes"]) return 78;
+    const auto blank=sequenceRequest("newTake");
+    if (blank.hasProperty("error") || blank["notes"].size()!=0 || bool(blank["canAdopt"])) return 71;
+    const auto editRoll=[&](const juce::var& state,const juce::String& action,int note,juce::int64 tick,int pitch) {
+        return sequence->sectionRequest(toolObject({{"action",action},{"section",state["section"]},{"revision",state["revision"]},
+            {"bank",state["bank"]},{"note",note},{"at",tick},{"pitch",pitch},{"length",juce::int64(120)}}));
+    };
+    const auto drawn=editRoll(blank,"rollInsert",-1,120,64);
+    if (drawn.hasProperty("error") || drawn["notes"].size()!=1 || int(drawn["notes"][0][2])!=64
+        || drawn["bank"]==blank["bank"]) return 72;
+    const auto moved=editRoll(drawn,"rollMove",0,240,67);
+    if (moved.hasProperty("error") || int(moved["notes"][0][0])!=240 || int(moved["notes"][0][2])!=67) return 73;
+    const auto duplicated=sequenceRequest("copyTake");
+    if (duplicated.hasProperty("error") || duplicated["bank"]==drawn["bank"] || duplicated["notes"]!=moved["notes"]) return 74;
+    const auto reselected=selectBank(drawn["bank"].toString());
+    const auto erased=editRoll(reselected,"rollErase",0,0,0);
+    if (erased.hasProperty("error") || erased["notes"].size()!=0) return 76;
+    if (selectBank(duplicated["bank"].toString())["notes"]!=moved["notes"]) return 77;
+    std::unique_ptr<ostfstudio::OstfpPreview> reopened;
+    juce::MemoryInputStream bankScore(studio->project_->sourceScore,false);
+    if (ostfstudio::readOstfPreview(bankScore,reopened).failed()
+        || std::none_of(reopened->compChoices.begin(),reopened->compChoices.end(),[&](const auto& c) {
+            return c.track=="keys" && c.comp==duplicated["bank"].toString() && !c.active;
+        })) return 67;
+    if (auto* cursorButton=dynamic_cast<juce::TextButton*>(sequenceEditor.findChildWithID("sequence-cursor")))
+        cursorButton->onClick();
+    if (const auto image=juce::SystemStats::getEnvironmentVariable("OSTF_SEQUENCE_WORKSPACE_PNG",{});image.isNotEmpty()) {
+        juce::FileOutputStream out{juce::File(image)};
+        const auto capture=sequenceEditor.createComponentSnapshot(sequenceEditor.getLocalBounds(),true,1.25f);
+        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+            || !juce::PNGImageFormat{}.writeImageToStream(capture,out)) return 60;
+    }
+    const auto hook=studio->project_->trackIds.indexOf("hook");
+    if (hook<0) return 79;
+    studio->addTool(size_t(hook),*listed);
+    const auto& emptyTrackTool=studio->toolChain(size_t(hook)).toolSlots.back();
+    if (!emptyTrackTool || !emptyTrackTool->sectionRequest) return 80;
+    const auto hookPhrase=[&](const char* action) {
+        return emptyTrackTool->sectionRequest(toolObject({{"action",action},{"section","part-1"},{"seed",17}}));
+    };
+    const auto emptyHook=hookPhrase("section");
+    if (emptyHook["banks"].size()!=1 || emptyHook["notes"].size()!=0 || bool(emptyHook["canAdopt"])) return 81;
+    const auto generatedHook=hookPhrase("generate");
+    if (generatedHook.hasProperty("error")) {std::cerr << generatedHook["error"].toString();return 82;}
+    if (generatedHook["banks"].size()!=1 || generatedHook["notes"].size()==0 || bool(generatedHook["canAdopt"])
+        || std::any_of(studio->project_->compChoices.begin(),studio->project_->compChoices.end(),
+                       [](const auto& choice){return choice.track=="hook";})) return 83;
+    return 0;
+}
+
+int checkBundledToolsBrowser() {
+    PluginBrowser browser;
+    browser.setBounds(0, 0, 410, 900);
+    auto* tree = descendant<juce::TreeView>(browser);
+    auto* tools = dynamic_cast<juce::Button*>(browser.findChildWithID("plugin-type-tools"));
+    if (!tree || !tools) return 1;
+    auto displayedTools = [&] {
+        juce::StringArray names;
+        auto* root = tree->getRootItem();
+        for (int i = 0; i < root->getNumSubItems(); ++i) {
+            auto* manufacturer = root->getSubItem(i);
+            for (int j = 0; j < manufacturer->getNumSubItems(); ++j)
+                if (const auto type = browser.find(manufacturer->getSubItem(j)->getUniqueName());
+                    type && type->manufacturerName == "OSTF Studio" && advertisesTrackTool(*type))
+                    names.add(type->name);
+        }
+        return names;
+    };
+    if (!displayedTools().isEmpty()) return 2;
+    tools->setToggleState(true, juce::dontSendNotification);
+    tools->onClick();
+    const auto names = displayedTools();
+    for (const auto* name : {"Arpeggiator", "Chord Trigger", "Guitar Voicer", "Legato", "Motif Expander", "Note Split",
+                             "Practice Drummer", "Quantize", "Rhythm Generator", "Scale Editor", "Scale Guide", "Transpose",
+                             "Velocity Range", "Velocity Shaper", "CAGED Guitar Chord Scale Guide", "Chord Voicing Guide", "Sequence Generator"}) {
+        if (std::count(names.begin(), names.end(), juce::String(name)) != 1) {
+            std::cerr << "Missing or duplicate bundled tool: " << name << '\n';
+            return 3;
+        }
+    }
+    const auto generator = ostfstudio::projectgenerator::generatorDescription();
+    const auto installed = ostfstudio::projectgenerator::generatorModuleFile().existsAsFile();
+    const auto shown = names.contains(generator.name);
+    if (installed != shown) return 4;
+    if (installed) {
+        auto* root = tree->getRootItem();
+        bool draggable = false;
+        for (int i = 0; i < root->getNumSubItems(); ++i) {
+            auto* group = root->getSubItem(i);
+            for (int j = 0; j < group->getNumSubItems(); ++j) {
+                auto* item = group->getSubItem(j);
+                if (item->getUniqueName() == generator.createIdentifierString())
+                    draggable = item->getDragSourceDescription().toString() == "ostf-tool:" + generator.createIdentifierString();
+            }
+        }
+        if (!draggable) return 6;
+    }
+    if (const auto path = juce::SystemStats::getEnvironmentVariable("OSTF_BROWSER_PNG", {}); path.isNotEmpty()) {
+        juce::FileOutputStream image{juce::File(path)};
+        if (!image.openedOk() || !image.setPosition(0) || image.truncate().failed()
+            || !juce::PNGImageFormat().writeImageToStream(browser.createComponentSnapshot(browser.getLocalBounds()), image)) return 5;
+    }
+    return 0;
+}
+
+int checkFlagshipBrowser() {
+    auto legacy = retiredPadDescription();
+    legacy.name = "Legacy Pad";
+    auto reference = juce::var(new juce::DynamicObject);
+    auto* fields = reference.getDynamicObject();
+    fields->setProperty("format", "vst3");
+    fields->setProperty("name", legacy.name);
+    fields->setProperty("vendor", legacy.manufacturerName);
+    fields->setProperty("namespace", "org.juce.vst3.uid");
+    fields->setProperty("pluginId", juce::String::toHexString(legacy.uniqueId));
+    if (!isRetiredPadAssignment(reference) || !pluginCatalog({legacy}, {}).isEmpty()) return 13;
+    ++legacy.uniqueId;
+    fields->setProperty("pluginId", juce::String::toHexString(legacy.uniqueId));
+    if (isRetiredPadAssignment(reference) || pluginCatalog({legacy}, {}).size() != 1) return 14;
+    PluginBrowser browser;
+    browser.setBounds(0, 0, 410, 900);
+    juce::TreeView* tree = nullptr;
+    // Traverse the actual visible browser groups and use the same ID as a drag to a track.
+    for (auto* child : browser.getChildren())
+        if (auto* view = dynamic_cast<juce::TreeView*>(child)) tree = view;
+    if (!tree) return 1;
+    auto* maker = dynamic_cast<juce::ComboBox*>(browser.findChildWithID("plugin-manufacturer"));
+    auto* search = dynamic_cast<juce::TextEditor*>(browser.findChildWithID("plugin-search"));
+    if (!maker || !search) return 1;
+    for (int i=0; i<maker->getNumItems(); ++i)
+        if (maker->getItemText(i)=="OSTF Studio") { maker->setSelectedItemIndex(i,juce::sendNotificationSync); break; }
+    juce::AudioPluginFormatManager formats;
+    formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
+    for (const auto* filter : {"plugin-type-all", "plugin-type-instruments", "plugin-type-effects", "plugin-type-tools"}) {
+        auto* button = dynamic_cast<juce::Button*>(browser.findChildWithID(filter));
+        if (!button) return 2;
+        button->setToggleState(true, juce::dontSendNotification);
+        button->onClick();
+        auto* root = tree->getRootItem();
+        juce::StringArray seen;
+        for (int i=0; i<root->getNumSubItems(); ++i) {
+            auto* group = root->getSubItem(i);
+            if (group->getUniqueName() != "OSTF Studio") continue;
+            for (int j=0; j<group->getNumSubItems(); ++j) {
+                const auto type = browser.find(group->getSubItem(j)->getUniqueName());
+                if (!type) return 3;
+                seen.add(type->name);
+            }
+        }
+        const bool tools = juce::String(filter) == "plugin-type-tools";
+        const bool instruments = !tools && juce::String(filter) != "plugin-type-effects";
+        const bool effects = !tools && juce::String(filter) != "plugin-type-instruments";
+        if (tools && !seen.contains("Note Split")) return 12;
+        for (const auto* name : {"AN Synth", "WT Synth", "Asterism", "PM Synth Piano", "PM Synth Organ",
+                                 "PM Synth Guitar", "Visual Reverb", "Visual Mic", "Visual Pickup", "Visual Noise Gate", "Visual Noise Cancel", "Visual Rider"}) {
+            const bool effect = juce::String(name).startsWith("Visual ");
+            if (std::count(seen.begin(), seen.end(), juce::String(name)) != int(effect ? effects : instruments)) {
+                std::cerr << "Browser filter " << filter << " missing or duplicate: " << name << '\n';
+                return 4;
+            }
+            if (instruments && effects) {
+                const auto& types = browser.types();
+                const auto it = std::find_if(types.begin(), types.end(), [&](const auto& type) {
+                    return type.manufacturerName=="OSTF Studio" && type.name==name;
+                });
+                juce::String error;
+                if (it==types.end() || !formats.createPluginInstance(*it, 44100, 256, error)) return 5;
+                for (const auto& device : ostfstudio::stockInstruments) {
+                    if (!device.label || it->name != device.label) continue;
+                    juce::StringArray legacyNames{device.name, device.originalDisplayName()};
+                    if (it->name.startsWith("PM Synth ")) {
+                        const auto instrument = it->name.substring(9);
+                        legacyNames.add("Physical Modeling Synth - " + instrument);
+                        legacyNames.add("PM " + instrument);
+                    }
+                    for (const auto& legacyName : legacyNames) {
+                        auto legacy = *it;
+                        legacy.name = legacyName;
+                        const auto found = browser.find(legacy.createIdentifierString());
+                        if (!found || !sameVst3Class(*found, *it)) return 9;
+                        auto reference = juce::var(new juce::DynamicObject);
+                        auto* fields = reference.getDynamicObject();
+                        fields->setProperty("format", "vst3");
+                        fields->setProperty("name", legacyName);
+                        fields->setProperty("vendor", it->manufacturerName);
+                        fields->setProperty("namespace", "org.juce.vst3.uid");
+                        fields->setProperty("pluginId", juce::String::toHexString(it->uniqueId));
+                        if (!matchesVst3Instrument(reference, *it)) return 10;
+                        fields->setProperty("pluginId", juce::String::toHexString(it->uniqueId ^ 1));
+                        if (matchesVst3Instrument(reference, *it)) return 11;
+                    }
+                }
+                const auto local = developmentDeviceDirectory(studioBundleDirectory(
+                    juce::File::getSpecialLocation(juce::File::currentExecutableFile)));
+                if (local.isDirectory() && juce::File(it->fileOrIdentifier).getParentDirectory()!=local) return 8;
+            }
+        }
+        const auto capture=juce::SystemStats::getEnvironmentVariable(tools ? "OSTF_TOOLS_BROWSER_PNG" : instruments ? "OSTF_INSTRUMENT_BROWSER_PNG"
+                                                                                : "OSTF_REVERB_BROWSER_PNG",{});
+        if ((!instruments || !effects) && capture.isNotEmpty()) {
+            if (!instruments && !tools) {
+                search->setText("Visual Reverb",false);
+                search->onTextChange();
+            }
+            const auto crop = browser.getLocalBounds().withHeight(instruments || tools ? 450 : 245);
+            juce::Image image(juce::Image::RGB,crop.getWidth(),crop.getHeight(),true);
+            {
+                juce::Graphics graphics(image);
+                graphics.fillAll(juce::Colour(0xff191f24));
+                graphics.drawImageAt(browser.createComponentSnapshot(crop),0,0);
+            }
+            juce::FileOutputStream out{juce::File(capture)};
+            if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+                || !juce::PNGImageFormat().writeImageToStream(image,out)) return 7;
+            search->setText({}, false);
+            search->onTextChange();
+        }
+        for (const auto& name : seen)
+            if (name=="Legacy Pad" || name.startsWith("SUPER KNOBBER ")) return 6;
+    }
     return 0;
 }
 
@@ -3023,12 +3950,13 @@ int checkTrackView(const juce::File& fixture) {
     if (!main.getName().contains(TRANS("Unsaved project"))
         || !tracks || tracks->getNumItems() != 0 || !menus || !menus->getModel()) return 13;
     auto& model = *menus->getModel();
-    const juce::StringArray names {TRANS("File"), TRANS("View"), TRANS("Edit"), TRANS("Track"), TRANS("Mode"), TRANS("Settings"), TRANS("Help")};
+    const juce::StringArray names {TRANS("File"), TRANS("View"), TRANS("Edit"), TRANS("Track"), TRANS("Convert"), TRANS("Settings"), TRANS("Help")};
     if (model.getMenuBarNames() != names) return 38;
     const auto edit = model.getMenuForIndex(2, {});
     juce::StringArray editActions;
-    for (juce::PopupMenu::MenuItemIterator item(edit); item.next();) editActions.add(item.getItem().text);
-    juce::StringArray expectedEdits{TRANS("Undo"),TRANS("Redo"),TRANS("Edit history")};
+    for (juce::PopupMenu::MenuItemIterator item(edit); item.next();)
+        if (!item.getItem().isSeparator) editActions.add(item.getItem().text);
+    juce::StringArray expectedEdits{TRANS("Song information..."),TRANS("Transpose and tempo"),TRANS("Undo"),TRANS("Redo"),TRANS("Edit history")};
     if (juce::SystemClipboard::getTextFromClipboard().startsWith(ostfstudio::scale::clipboardReturnPrefix))
         expectedEdits.add(TRANS("Paste scales from Scale Editor"));
     if (editActions!=expectedEdits) return 246;
@@ -3041,24 +3969,9 @@ int checkTrackView(const juce::File& fixture) {
     juce::StringArray actions;
     for (juce::PopupMenu::MenuItemIterator it(external); it.next();) actions.add(it.getItem().text);
     if (!actions.contains(TRANS("About OSTF Studio"))) return 121;
-    auto* examples = findControl<juce::TextEditor>(main, TRANS("Example prompts"));
     auto* connection = main.findChildWithID("chatgpt-connection");
-    if (examples || !connection || !connection->isVisible()) return 122;
-    const juce::StringArray modeNames{"AI Arrangement Studio", "AI Lyric Studio", "AI Vocal Studio"};
-    const auto modes = model.getMenuForIndex(4, {});
-    if (modes.getNumItems() != modeNames.size()) return 122;
-    int previousMode = 0;
-    for (juce::PopupMenu::MenuItemIterator it(modes); it.next();) {
-        const auto& mode = it.getItem();
-        if (!modeNames.contains(mode.text) || !mode.isEnabled) return 122;
-        if (mode.isTicked) previousMode = mode.itemID;
-        model.menuItemSelected(mode.itemID, 3);
-        const auto selectedMenu = model.getMenuForIndex(4, {});
-        for (juce::PopupMenu::MenuItemIterator selected(selectedMenu); selected.next();)
-            if (selected.getItem().isTicked != (selected.getItem().itemID == mode.itemID)) return 122;
-    }
-    if (!previousMode) return 122;
-    model.menuItemSelected(previousMode, 3);
+    if (!connection || !connection->isVisible()
+        || findControl<juce::TextEditor>(main, TRANS("Example prompts"))) return 122;
     if (!findControl<EditorClipLane>(main, TRANS("Clips"))) return 123;
     EditorClipLane exampleLane;
     exampleLane.clips = {{{1, 2}, "A"}, {{3, 5}, "B"}};
@@ -3069,6 +3982,16 @@ int checkTrackView(const juce::File& fixture) {
         if (it.getItem().text == TRANS("Shortcuts...")) hasShortcuts = it.getItem().isEnabled;
     if (!hasShortcuts) return 39;
     const auto fileMenu = model.getMenuForIndex(0, {});
+    const auto convertMenu = model.getMenuForIndex(4, {});
+    const auto containsCommand=[](const juce::PopupMenu& menu,const juce::String& name) {
+        for (juce::PopupMenu::MenuItemIterator it(menu);it.next();)
+            if (it.getItem().text==name) return true;
+        return false;
+    };
+    for (const auto* command:{"Import DAWproject...", "Export DAWproject...", "Import and transcription",
+                             "Export mix as audio...", "Save as MIDI (SMF)", "Print", "Export MusicXML...",
+                             "Export ChordPro...", "Export Synthesizer V (.svp)", "Export VOCALOID (.vsqx)", "Export OpenUtau (.ustx)"})
+        if (!containsCommand(convertMenu,juce::translate(command)) || containsCommand(fileMenu,juce::translate(command))) return 248;
     bool newEnabled = false, saveScoreEnabled = false, savePackageEnabled = false;
     juce::StringArray songs;
     for (juce::PopupMenu::MenuItemIterator it(fileMenu, true); it.next();) {
@@ -3171,15 +4094,16 @@ int checkTrackView(const juce::File& fixture) {
     arm->onClick();
     if (!arm->getToggleState() || !mixerArm->getToggleState()) return 106;
     auto* mixIn = findControl<juce::TextButton>(main,tracks->getText()+" mixer input");
-    auto* capture = findControl<juce::TextButton>(main,tracks->getText()+" capture MIDI");
-    if (!mixIn || !mixIn->getButtonText().startsWith("IN") || !capture || capture->isEnabled()) return 260;
+    auto* panel = descendant<MixerPanel>(main);
+    auto* capture = panel ? dynamic_cast<juce::TextButton*>(panel->findChildWithID("mixer-capture-midi")) : nullptr;
+    if (!mixIn || !mixIn->getButtonText().startsWith("IN") || !capture || !capture->isVisible() || capture->isEnabled()) return 270;
     auto* mixOut = findControl<juce::ComboBox>(main, tracks->getText() + " output");
     if (!mixOut || mixIn->getWidth() < 200 || mixIn->getHeight() < 26
         || mixOut->getBounds().getX() != mixIn->getX() || mixOut->getWidth() != mixIn->getWidth()
-        || mixOut->getHeight() != mixIn->getHeight() || capture->getY() < mixOut->getBottom()) return 260;
+        || mixOut->getHeight() != mixIn->getHeight() || mixOut->getY() < mixIn->getBottom()) return 271;
     if (const auto path=juce::SystemStats::getEnvironmentVariable("OSTF_MIXER_ROUTE_PNG",{}); path.isNotEmpty()) {
         auto* strip=mixIn->getParentComponent();
-        const auto crop=strip->getLocalBounds().withBottom(capture->getBottom()+4);
+        const auto crop=strip->getLocalBounds().withBottom(mixOut->getBottom()+4);
         juce::FileOutputStream out{juce::File(path)};
         if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
             || !juce::PNGImageFormat().writeImageToStream(strip->createComponentSnapshot(crop,true,1.5f),out)) return 260;
@@ -3291,6 +4215,7 @@ int checkTrackView(const juce::File& fixture) {
     fx.name="OSTF Tool Echo";
     fx.category="Fx|OstfToolbox";
     pane->catalog_.add(fx);
+    pane->discovered_ = pane->catalog_;
     pane->refreshTree();
     const auto makers = tree->getRootItem()->getNumSubItems();
     auto* vendor = dynamic_cast<juce::ComboBox*>(pane->findChildWithID("plugin-manufacturer"));
@@ -3319,7 +4244,7 @@ int checkTrackView(const juce::File& fixture) {
         return ids;
     };
     if (!selectKind("plugin-type-tools") || visibleKinds()!=juce::StringArray{tool.createIdentifierString(),second.createIdentifierString()}) return 518;
-    const auto expectedToolTip = tool.name + " · " + TRANS("OSTF Tools") + "\n" + TRANS("Right-click for OSTF SDK proposals.");
+    const auto expectedToolTip = tool.name + " [" + TRANS("Legacy VST3") + "] · " + TRANS("OSTF Tools") + "\n" + TRANS("Right-click for OSTF SDK proposals.");
     if (tree->getRootItem()->getSubItem(0)->getSubItem(0)->getTooltip() != expectedToolTip) return 513;
     vendor->setSelectedId(2,juce::sendNotificationSync);
     search->setText("mapper",false); search->onTextChange();
@@ -3333,7 +4258,9 @@ int checkTrackView(const juce::File& fixture) {
     if (visibleKinds().size()!=2 || search->getText().isNotEmpty() || vendor->getSelectedId()!=1
         || visibleKinds().contains(fx.createIdentifierString())) return 519;
     if (!selectKind("plugin-type-instruments") || visibleKinds().size()!=2 || visibleKinds().contains(tool.createIdentifierString())) return 516;
-    if (!selectKind("plugin-type-all") || visibleKinds().size()!=5) return 517;
+    // The plug-in list keeps OSTF Tools on their own tab.
+    if (!selectKind("plugin-type-all") || visibleKinds().size()!=3 || !visibleKinds().contains(fx.createIdentifierString())
+        || visibleKinds().contains(tool.createIdentifierString()) || visibleKinds().contains(second.createIdentifierString())) return 517;
     const auto* imported = audioEditor->sourceClip();
     if (!imported || imported->localFile != sample || imported->durationTicks <= 0) return 54;
     auto* loopButton = dynamic_cast<juce::Button*>(audioEditor->findChildWithID("audio-loop"));

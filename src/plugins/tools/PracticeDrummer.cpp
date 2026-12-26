@@ -1,6 +1,8 @@
-#include "../StudioPluginEditor.h"
+#include "../StudioToolEditor.h"
 #include "SelectionToolProcessor.h"
+#if !defined(OSTF_NATIVE_TOOL)
 #include "StudioToolDiscovery.h"
+#endif
 #include "SectionToolPanel.h"
 #include "PracticeBank.h"
 #include <PracticeResources.h>
@@ -12,7 +14,8 @@ using namespace ostfstudio::tools;
 
 class PracticeProcessor final : public SelectionToolProcessor<practiceNotes> {
 public:
-    PracticeProcessor() : SelectionToolProcessor(JucePlugin_Name) {}
+    PracticeProcessor() : SelectionToolProcessor("OSTF Practice Drummer") {}
+#if !defined(OSTF_NATIVE_TOOL)
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
         if (!out) return Steinberg::kInvalidArgument;
         if (!std::memcmp(id,draft::discovery_iid,16)) {
@@ -22,12 +25,13 @@ public:
         }
         return SelectionToolProcessor::queryIAudioProcessor(id,out);
     }
+#endif
     AudioProcessorEditor* createEditor() override;
 };
 
-class PracticeEditor final : public ostfstudio::StudioPluginEditor, private Timer {
+class PracticeEditor final : public ostfstudio::StudioToolEditor, private Timer {
 public:
-    explicit PracticeEditor(PracticeProcessor& p) : StudioPluginEditor(p), proc(p) {
+    explicit PracticeEditor(PracticeProcessor& p) : StudioToolEditor(p), proc(p) {
         const auto saved=proc.settings.read();
         title.setText("OSTF Practice Drummer",dontSendNotification);
         title.setFont(FontOptions(23.f,Font::bold));
@@ -119,8 +123,8 @@ public:
         monitor=a.reduced(2,8);
     }
     void paint(Graphics& g) override {
-        StudioPluginEditor::paint(g);
-        g.setColour(Colour(0xff16282f)); g.fillRoundedRectangle(monitor.toFloat(),7);
+        StudioToolEditor::paint(g);
+        g.setColour(ostfstudio::console::ToolPalette(face).surface); g.fillRoundedRectangle(monitor.toFloat(),7);
         const auto bars=context["bars"];
         if (!bars.size()) return;
         auto area=monitor.reduced(13,8);
@@ -242,4 +246,8 @@ private:
 
 AudioProcessorEditor* PracticeProcessor::createEditor() {return new PracticeEditor(*this);}
 }
+#if defined(OSTF_NATIVE_TOOL)
+std::unique_ptr<NativeTool> ostfstudio::tools::makePracticeDrummer() { return std::make_unique<PracticeProcessor>(); }
+#else
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {return new PracticeProcessor;}
+#endif

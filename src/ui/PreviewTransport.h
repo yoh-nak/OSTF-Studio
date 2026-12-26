@@ -33,6 +33,11 @@ public:
         std::function<void(const juce::MidiBuffer&, double, double)> send;
         std::function<void()> clearPending;
     };
+    struct FrozenAudio {
+        double sampleRate = 0;
+        juce::AudioBuffer<float> stereo;
+    };
+    using FreezeCapture = std::array<juce::AudioBuffer<float>*, maxTracks>;
     struct TrackSetup {
         std::optional<std::size_t> outputTrack;
         juce::AudioProcessor* instrument = nullptr; // Owned and rendered by this track.
@@ -46,6 +51,7 @@ public:
         // Preview sources paired with their MIDI channel on this destination.
         std::vector<std::pair<juce::AudioProcessor*,int>> toolPreviews;
         bool auditionSourcePitch = false;
+        std::shared_ptr<const FrozenAudio> frozen;
     };
     static bool supportsInstrument(const juce::AudioPluginInstance& instrument);
     static bool supportsInsert(const juce::AudioPluginInstance& effect);
@@ -103,13 +109,13 @@ public:
         std::vector<Cue> cues;
         std::vector<LiveSection> sections;
         std::vector<ostfstudio::TakeSelection> auditions;
-        juce::Range<juce::int64> cycle;
+        juce::Range<juce::int64> cycle, playbackRange;
         int inputChannels = 0;
         int firstInputBuffer = 0;
         double inputGainDb = 0;
         int countInBars = 0;
         const std::array<int, 128>* drumMapping = nullptr;
-        juce::String controlPort;
+        std::array<juce::String, 2> controlPorts;
         ostfstudio::MidiInputRoute midiInput;
     };
     void setInputGain(double db) { captureGain_.store(juce::Decibels::decibelsToGain(float(db))); }
@@ -137,6 +143,9 @@ public:
     juce::Result preparePlayback(const ostfstudio::OstfpPreview&, std::span<const TrackSetup>, const Inserts&,
                                  double sampleRate, int blockSize, int semitones = 0, double tempoRate = 1, bool monitorOnly = false, std::span<const ostfstudio::TakeSelection> auditions = {});
     void renderBlock(float* const* output, int channels, int samples, const float* const* input = nullptr, int inputs = 0);
+    // Call on a prepared offline transport. The caller owns the preallocated
+    // stereo destinations until the offline render stops.
+    void setFreezeCapture(FreezeCapture capture) { freezeCapture_ = capture; }
     // Call only on a private, prepared offline transport before its first block.
     juce::int64 setRenderTail(int seconds) {
         lastSample_ += juce::int64(sampleRate_ * seconds);
@@ -177,6 +186,7 @@ private:
     std::atomic<unsigned> soundingRevision_{0};
     bool liveWaiting_ = false, liveEntered_ = false, releaseOnStandby_ = false;
     std::vector<TrackSetup> playbackRoutes_;
+    FreezeCapture freezeCapture_{};
     int playbackShift_ = 0;
     void mixRenderedTrack(size_t track, juce::AudioBuffer<float>&, int count, int first, double timelineStep);
     void renderInstruments(float* const* output, int channels, int count, int first, int end, bool listenToCue);
@@ -276,7 +286,7 @@ private:
     juce::int64 takeStart_ = 0, countLength_ = 0, countBeat_ = 1, countBar_ = 1;
     std::array<int, 128> inputMap_{};
     bool mapInput_ = false;
-    juce::String controlPort_;
+    std::array<juce::String, 2> controlPorts_;
     ostfstudio::MidiInputRoute midiInput_;
     juce::AudioBuffer<float> captured_;
     struct CaptureLane { size_t track; int first, width, offset; float gain; bool read=false; };

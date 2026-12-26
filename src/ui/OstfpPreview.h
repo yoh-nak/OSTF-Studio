@@ -90,8 +90,10 @@ struct PanEnvelope {
 using PanAutomation = std::map<juce::String, PanEnvelope>;
 struct LaneMemos {
     using TakeKey = std::array<juce::String, 3>; // Track, group and comp IDs.
+    using ObjectKey = std::array<juce::String, 3>; // Kind, owner track ID when applicable, and object ID.
     juce::String song;
     std::map<TakeKey, juce::String> takes;
+    std::map<ObjectKey, juce::String> objects;
     bool operator==(const LaneMemos&) const = default;
 };
 struct SessionMix {
@@ -233,10 +235,12 @@ struct OstfpPreview {
         juce::String sourceComp, newComp;
         std::map<juce::String,juce::String> noteIds;
     };
-    juce::Result addScoreTake(size_t track,juce::Range<juce::int64>,juce::MemoryBlock& before,TakeCopy* copy=nullptr);
+    juce::Result addScoreTake(size_t track,juce::Range<juce::int64>,juce::MemoryBlock& before,TakeCopy* copy=nullptr,
+                             juce::String* newComp=nullptr);
     juce::Result compPlayback(const std::vector<ScoreCompChoice>&, std::unique_ptr<OstfpPreview>&) const;
     juce::Result selectScoreComps(const std::vector<ScoreCompChoice>&, juce::MemoryBlock& before);
     juce::Result selectScoreComp(const ScoreCompChoice& choice, juce::MemoryBlock& before);
+    juce::Result removeUnusedScoreTake(const ScoreCompChoice& choice, juce::MemoryBlock& before);
     juce::int64 playbackEndTick() const { return (bars.endBar - 1) * ticksPerBar; }
     static constexpr std::size_t maxTracks = 15; // One transport channel is reserved for global chord voicing.
     juce::String title;

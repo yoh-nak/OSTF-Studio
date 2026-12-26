@@ -6,6 +6,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 
 namespace ostfstudio {
 using StereoPeak = std::array<float, 2>;

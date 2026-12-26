@@ -1,0 +1,30 @@
+{
+  "format": "OSTF",
+  "version": "6.0.0",
+  "ppq": 960,
+  "song": { "title": "Two tempos, reversed Visit", "primaryMelodyTrackId": "melody", "melodyTrackIds": ["melody"] },
+  "timeline": {
+    "duration": 1920,
+    "sections": [
+      { "id": "a", "name": "A", "start": 0, "duration": 960 },
+      { "id": "b", "name": "B", "start": 960, "duration": 960 }
+    ],
+    "tempoChanges": [{ "at": 0, "bpm": 62.5 }, { "at": 960, "bpm": 125 }],
+    "meterChanges": [{ "at": 0, "numerator": 4, "denominator": 4 }]
+  },
+  "performancePlans": [{
+    "id": "reversed", "mode": "orderedFinite", "defaultRealization": "fixed",
+    "visits": [{ "id": "ba", "ordinal": 0, "sourceSectionIds": ["b", "a"], "parts": [] }]
+  }],
+  "harmony": { "chords": [], "scales": [] },
+  "tracks": [{
+    "id": "melody", "name": "Melody", "trackType": "melodic",
+    "clips": [{ "id": "phrase", "start": 0, "duration": 1920, "notes": [
+      { "id": "first", "start": 0, "duration": 480, "pitch": 60 },
+      { "id": "second", "start": 960, "duration": 480, "pitch": 64 }
+    ] }]
+  }],
+  "soundSlots": [],
+  "lyrics": { "documents": [], "phrases": [], "units": [], "alignments": [] },
+  "resources": []
+}

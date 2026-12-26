@@ -16,6 +16,9 @@ enable_testing()
 find_package(Python3 QUIET COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME ostf_sdk_pin COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ostf_sdk.py")
+    add_test(NAME ostf_scale_guide_catalogue COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/scale_guide_catalogue.py")
+    add_test(NAME ostf_caged_guide_catalogue COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/caged_guide_catalogue.py")
+    add_test(NAME ostf_chord_voicing_guide_catalogue COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/chord_voicing_guide_catalogue.py")
 endif()
 add_library(ostf_studio_core STATIC src/core/TimelineModel.cpp src/core/AudioPitchWarp.cpp)
 target_include_directories(ostf_studio_core PRIVATE third_party/signalsmith)
@@ -25,6 +28,10 @@ target_compile_features(ostf_studio_core PUBLIC cxx_std_20)
 add_executable(ostf_studio_core_tests tests/timeline_model_tests.cpp)
 target_link_libraries(ostf_studio_core_tests PRIVATE ostf_studio_core)
 add_test(NAME ostf_studio_core_tests COMMAND ostf_studio_core_tests)
+
+add_executable(ostf_sequence_plan_tests tests/sequence_plan_tests.cpp)
+target_include_directories(ostf_sequence_plan_tests PRIVATE src)
+add_test(NAME ostf_sequence_plan_tests COMMAND ostf_sequence_plan_tests)
 
 add_executable(ostf_analyzer_meter_tests tests/analyzer_meter_tests.cpp)
 target_include_directories(ostf_analyzer_meter_tests PRIVATE src/plugins/effects)
@@ -135,13 +142,22 @@ if (OSTF_STUDIO_BUILD_GUI)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/DocumentTypes.plist")
     file(READ "${CMAKE_CURRENT_SOURCE_DIR}/assets/DocumentTypes.plist" ostf_document_types)
     if(MSVC)
-        set_property(SOURCE tests/track_view_smoke.cpp tests/notation_smoke.cpp tests/ostfp_preview_tests.cpp
+        set_property(SOURCE src/ui/NewProjectGenerator.cpp src/ui/SequenceTool.cpp src/plugins/scale/ScaleEditor.cpp tests/track_view_smoke.cpp tests/notation_smoke.cpp tests/ostfp_preview_tests.cpp
                      APPEND PROPERTY COMPILE_OPTIONS /utf-8)
+    endif()
+    if(WIN32 AND NOT JUCE_WEBVIEW2_PACKAGE_LOCATION)
+        FetchContent_Declare(ostf_webview2
+            URL https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3485.44/microsoft.web.webview2.1.0.3485.44.nupkg
+            URL_HASH SHA256=bc09150b179246ac90189649b13be8e6b11b3ac200e817e18df106e1f3cf489e
+            SOURCE_DIR "${CMAKE_BINARY_DIR}/_deps/Microsoft.Web.WebView2-1.0.3485.44")
+        FetchContent_MakeAvailable(ostf_webview2)
+        get_filename_component(JUCE_WEBVIEW2_PACKAGE_LOCATION "${ostf_webview2_SOURCE_DIR}" DIRECTORY)
     endif()
     juce_add_gui_app(OSTFStudio
         PRODUCT_NAME "OSTF Studio"
         COMPANY_NAME "OSTF"
         BUNDLE_ID "org.ostf.studio"
+        NEEDS_WEBVIEW2 TRUE NEEDS_WEB_BROWSER TRUE
         MICROPHONE_PERMISSION_ENABLED TRUE
         MICROPHONE_PERMISSION_TEXT "OSTF Studio uses the selected audio input to record audio clips and display input levels."
         ICON_BIG "assets/AppIcon.png"
@@ -162,13 +178,15 @@ if (OSTF_STUDIO_BUILD_GUI)
         examples/demo-songs/offset-bridges.ostfp examples/demo-songs/copper-mile.ostfp examples/demo-songs/first-light-vector.ostfp)
     juce_add_plugin(OSTFStudioPlugin COMPANY_NAME "OSTF Studio" BUNDLE_ID org.ostf.studio.plugin
         PLUGIN_MANUFACTURER_CODE Ostf PLUGIN_CODE Osd1 PRODUCT_NAME "OSTF Studio"
-        IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE FORMATS VST3 VST3_CATEGORIES Instrument
+        IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE NEEDS_WEBVIEW2 TRUE NEEDS_WEB_BROWSER TRUE FORMATS VST3 VST3_CATEGORIES Instrument
         VST3_COPY_DIR "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>" COPY_PLUGIN_AFTER_BUILD FALSE)
     target_sources(OSTFStudioPlugin PRIVATE src/plugins/studio/StudioProcessor.cpp)
     target_compile_definitions(OSTFStudioPlugin PRIVATE OSTF_STUDIO_HOSTED=1)
     target_sources(OSTFStudio PRIVATE src/app/Main.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp tests/sdk_timeline_smoke.cpp
         tests/notation_smoke.cpp tests/transport_smoke.cpp tests/piano_edit_smoke.cpp tests/theory_guide_smoke.cpp)
-    set_property(SOURCE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SectionToolEdits.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${ostf_vst_sdk}")
+    set_property(SOURCE src/ui/PluginBrowser.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+        "$<TARGET_PROPERTY:jsoncons,INTERFACE_INCLUDE_DIRECTORIES>")
+    set_property(SOURCE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SequenceTool.cpp src/ui/SectionToolEdits.cpp tests/stock_effects_smoke.cpp tests/track_view_smoke.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${ostf_vst_sdk}")
     if (WIN32)
         target_compile_definitions(OSTFStudio PRIVATE JUCE_ASIO=$<BOOL:${OSTF_STUDIO_ENABLE_ASIO}>)
     elseif (APPLE)
@@ -187,8 +205,8 @@ if (OSTF_STUDIO_BUILD_GUI)
         SOURCES "${ostf_sdk_dir}/tool-proposals.js" "${ostf_sdk_dir}/score-metadata.js")
     juce_add_binary_data(OSTFWriterSdkData HEADER_NAME WriterSdkData.h NAMESPACE WriterSdkData
         SOURCES "${ostf_sdk_dir}/writer-sdk.zip" src/ui/sdk_writer.py)
-    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkClipCopy.cpp src/ui/SdkTimelineView.cpp src/ui/SdkEntryMidi.cpp src/ui/SdkExchangeView.cpp
-        src/ui/SdkToolProposals.cpp "${JUCE_MODULES_DIR}/juce_javascript/juce_javascript.cpp"
+    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkClipCopy.cpp src/ui/SdkTimelineView.cpp src/ui/SdkEntryMidi.cpp src/ui/SdkExchangeView.cpp src/ui/SdkProviderView.cpp
+        src/ui/SdkPerformanceTools.cpp src/ui/SdkPcmEvidence.cpp src/ui/SdkToolProposals.cpp "${JUCE_MODULES_DIR}/juce_javascript/juce_javascript.cpp"
         ${ostf_sdk_dir}/src/ostfp_deflate_zlib.cpp ${ostf_sdk_dir}/src/ostfp_manifest_json.cpp
         ${ostf_sdk_dir}/src/ostfp_manifest_members.cpp ${ostf_sdk_dir}/src/ostfp_member_identity.cpp
         ${ostf_sdk_dir}/src/ostfp_read_only.cpp ${ostf_sdk_dir}/src/ostfp_stored_zip.cpp
@@ -211,15 +229,20 @@ if (OSTF_STUDIO_BUILD_GUI)
     set_target_properties(ostf_studio_version PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
     target_include_directories(ostf_studio_version PRIVATE src)
     foreach(studio_target IN ITEMS OSTFStudio OSTFStudioPlugin)
+        target_sources(${studio_target} PRIVATE src/plugins/scale/ScaleEditor.cpp)
+        target_include_directories(${studio_target} PRIVATE "${ostf_vst_sdk}")
+        target_link_libraries(${studio_target} PRIVATE ostf_scale_document OSTFScaleAdviser juce::juce_javascript)
         juce_generate_juce_header(${studio_target})
-        target_sources(${studio_target} PRIVATE src/ui/MainComponent.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SectionToolEdits.cpp src/ui/SystemUsageMeter.cpp src/ui/AudioNoteEditing.cpp src/ui/ArrangementClipEdits.cpp src/ui/ChordReview.cpp src/ui/OstfpPreview.cpp
+        target_sources(${studio_target} PRIVATE src/ui/MainComponent.cpp src/ui/NewProjectGenerator.cpp src/ui/ProjectNotes.cpp src/ui/TrackTools.cpp src/ui/MotifTool.cpp src/ui/SequenceTool.cpp src/ui/SectionToolEdits.cpp src/ui/SystemUsageMeter.cpp src/ui/AudioNoteEditing.cpp src/ui/ArrangementClipEdits.cpp src/ui/ChordReview.cpp src/ui/OstfpPreview.cpp
             src/ui/DeviceSettingsWindow.cpp src/ui/MasterAnalyzer.cpp src/ui/MixerPanel.cpp src/ui/PluginBrowser.cpp src/ui/PreviewTransport.cpp
             src/ui/SongMidi.cpp src/ui/StudioLanguage.cpp src/ui/Notation.cpp src/ui/ScoreView.cpp src/ui/ScorePdfPages.cpp src/ui/MediaImport.cpp src/ui/ScoreImportData.cpp src/ui/DawProject.cpp src/ui/StemTranscription.cpp src/ui/MusicXmlImport.cpp
             src/ui/TheoryGuide.cpp src/ui/SynthVExport.cpp src/ui/AudioExport.cpp src/ui/RenderAudio.cpp)
         target_sources(${studio_target} PRIVATE src/ui/SdkPitch.cpp)
         target_include_directories(${studio_target} PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}/generated")
         target_link_libraries(${studio_target} PRIVATE ostf_studio_version ostf_analysis_provider ostf_sdk_reader)
-        target_compile_definitions(${studio_target} PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0)
+        target_compile_definitions(${studio_target} PRIVATE OSTF_STUDIO_NATIVE_SCALE=1 JUCE_WEB_BROWSER=1
+            $<$<PLATFORM_ID:Windows>:JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1>
+            JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=$<BOOL:${APPLE}> JUCE_VST3_CAN_REPLACE_VST2=0)
         target_link_libraries(${studio_target} PRIVATE
             OSTFEnglishLexicon
             ostf_studio_core
@@ -262,9 +285,50 @@ if (OSTF_STUDIO_BUILD_GUI)
         "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>/OSTF Studio.vst3"
         "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/paper-lantern-replies.ostfp")
     set_tests_properties(ostf_studio_external_host PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+    juce_add_binary_data(OSTFToolAppearance HEADER_NAME ToolAppearanceData.h NAMESPACE ToolAppearanceData
+        SOURCES src/plugins/tools/ToolControls.css)
     add_subdirectory(src/plugins/scale)
     add_subdirectory(src/plugins/rack)
     add_subdirectory(src/plugins/effects)
+    juce_add_binary_data(OSTFScaleGuideData HEADER_NAME ScaleGuideData.h NAMESPACE ScaleGuideData
+        SOURCES src/plugins/tools/scale-guide/ScaleGuide.html
+                src/plugins/tools/caged-guide/CagedGuide.html
+                src/plugins/tools/chord-voicing-guide/ChordVoicingGuide.html
+                src/plugins/tools/chord-voicing-guide/VoicingEngine.js)
+    set(ostf_native_tool_sources src/plugins/tools/NoteSplit.cpp src/plugins/tools/GuitarVoicer.cpp
+        src/plugins/tools/MotifExpander.cpp src/plugins/tools/SequenceGenerator.cpp src/plugins/tools/PracticeDrummer.cpp src/plugins/tools/ScaleGuide.cpp src/plugins/tools/MidiPatternTool.cpp
+        src/plugins/tools/VelocityRange.cpp src/plugins/tools/VelocityShaper.cpp)
+    set_source_files_properties(${ostf_native_tool_sources} PROPERTIES
+        COMPILE_DEFINITIONS OSTF_NATIVE_TOOL=1 COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
+    foreach(studio_target IN ITEMS OSTFStudio OSTFStudioPlugin)
+        target_sources(${studio_target} PRIVATE ${ostf_native_tool_sources})
+        target_sources(${studio_target} PRIVATE src/ui/GeneratorAudition.cpp)
+        target_include_directories(${studio_target} PRIVATE third_party/tinysoundfont)
+        target_link_libraries(${studio_target} PRIVATE OSTFGMPreviewBank)
+        target_link_libraries(${studio_target} PRIVATE PracticeGroovesData OSTFScaleGuideData OSTFToolAppearance)
+    endforeach()
+    set(generator_package "Tools/org.ostf.new-project-generator/3.2.0")
+    add_library(OSTFNewProjectGenerator MODULE src/plugins/tools/project-generator/Module.cpp)
+    set_target_properties(OSTFNewProjectGenerator PROPERTIES
+        PREFIX "" OUTPUT_NAME "New Project Generator"
+        CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/StudioTools/$<CONFIG>/${generator_package}"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/StudioTools/$<CONFIG>/${generator_package}")
+    target_compile_definitions(OSTFNewProjectGenerator PRIVATE JUCE_USE_CURL=0)
+    target_link_libraries(OSTFNewProjectGenerator PRIVATE juce::juce_core juce::juce_recommended_config_flags)
+    if(MSVC)
+        target_compile_options(OSTFNewProjectGenerator PRIVATE /utf-8)
+    endif()
+    if(APPLE)
+        set(generator_preview "${CMAKE_BINARY_DIR}/OSTFStudio_artefacts/$<CONFIG>/${generator_package}")
+    else()
+        set(generator_preview "$<TARGET_FILE_DIR:OSTFStudio>/${generator_package}")
+    endif()
+    add_custom_target(OSTFStudioGeneratorPreview ALL
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${generator_preview}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:OSTFNewProjectGenerator>" "${generator_preview}"
+        DEPENDS OSTFStudio OSTFNewProjectGenerator VERBATIM)
+    add_custom_target(OSTFStudioWithTools DEPENDS OSTFStudioGeneratorPreview OSTFSynthScaleEditor_VST3 ${ostf_tool_vst3_targets})
     add_dependencies(ostf_scale_instrument_tests OSTFSynthFM_VST3)
     configure_file(src/plugins/effects/StockEffects.h.in generated/StockEffects.h @ONLY)
 
@@ -307,14 +371,45 @@ if (OSTF_STUDIO_BUILD_GUI)
     add_test(NAME ostf_studio_52 COMMAND ostf_studio_ostfp_tests --ostf52 "${CMAKE_SOURCE_DIR}/tests/fixtures/ostf52")
     add_test(NAME ostf_studio_sdk_overview COMMAND ostf_studio_ostfp_tests --sdk-overview "${CMAKE_SOURCE_DIR}")
     if(Python3_Interpreter_FOUND AND Python3_VERSION VERSION_GREATER_EQUAL "3.11")
+        add_test(NAME ostf_studio_sdk_open_project COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_open_project.py")
         add_test(NAME ostf_studio_sdk_writer COMMAND ostf_studio_ostfp_tests --sdk-writer "${CMAKE_SOURCE_DIR}" "${Python3_EXECUTABLE}")
+        add_test(NAME ostf_studio_sdk_performance_tools COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_performance_tools.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_pcm_evidence COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_pcm_evidence.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_subtitles COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_subtitles.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_lite COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_lite.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_lite_window COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_lite_window.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_interchange_original COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_interchange_original.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_core_window COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_core_window.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_visit_window COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_core_window.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>" --visits)
+        add_test(NAME ostf_studio_sdk_duration COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_duration.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_generation_job COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_generation_job.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_provider COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_provider.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_arrangement_copy COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_arrangement_copy.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_musicxml_copy COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_musicxml_copy.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_phrase_copy COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_phrase_copy.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_audio_note_copy COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_audio_note_copy.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_package_readiness COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_package_readiness.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_history COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_project_history.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_exchange COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_exchange.py"
+            "$<TARGET_FILE:ostf_studio_ostfp_tests>")
+        add_test(NAME ostf_studio_sdk_proposals COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_proposal_exchange.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
         add_test(NAME ostf_studio_sdk_entry_midi COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_midi_entry.py"
             "$<TARGET_FILE:ostf_studio_ostfp_tests>")
@@ -340,6 +435,28 @@ if (OSTF_STUDIO_BUILD_GUI)
         add_test(NAME ostf_studio_sdk_timeline COMMAND OSTFStudio --sdk-timeline-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/sdk/02-expanded-song.ostf")
         set_tests_properties(ostf_studio_sdk_timeline PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
+        if(Python3_Interpreter_FOUND AND Python3_VERSION VERSION_GREATER_EQUAL "3.11")
+            add_test(NAME ostf_studio_sdk_lite_window_ui COMMAND OSTFStudio --sdk-timeline-smoke
+                "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/across-the-bar.ostfl.json")
+            add_test(NAME ostf_studio_sdk_core_window_ui COMMAND OSTFStudio --sdk-timeline-smoke
+                "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/two-takes-one-chorus.ostf" --core-note-window)
+            add_test(NAME ostf_studio_sdk_duration_ui COMMAND OSTFStudio --sdk-timeline-smoke
+                "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/two-tempos.ostf"
+                "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/720ms.offer.json")
+            add_test(NAME ostf_studio_sdk_provider_ui COMMAND OSTFStudio --sdk-provider-smoke "${CMAKE_SOURCE_DIR}")
+            add_test(NAME ostf_studio_sdk_external_asset_ui COMMAND OSTFStudio --sdk-timeline-smoke
+                "${CMAKE_SOURCE_DIR}/examples/score-interchange/external-reference.ostfp" --external-asset)
+            add_test(NAME ostf_studio_sdk_dsp_fallback_ui COMMAND OSTFStudio --sdk-timeline-smoke
+                "${CMAKE_SOURCE_DIR}/tests/fixtures/sdk/05-dsp-fallback.ostfp" --dsp-fallback)
+            add_test(NAME ostf_studio_sdk_session_parts_ui COMMAND OSTFStudio --sdk-timeline-smoke
+                "${CMAKE_SOURCE_DIR}/examples/score-interchange/band-rehearsal.ostfp" --session-parts)
+            add_test(NAME ostf_studio_sdk_visit_window_ui COMMAND OSTFStudio --sdk-timeline-smoke
+                "${CMAKE_SOURCE_DIR}/examples/score-interchange/repeated-chorus.ostf" --visit-note-window)
+            add_test(NAME ostf_studio_sdk_visit_parts_ui COMMAND OSTFStudio --sdk-timeline-smoke
+                "${CMAKE_SOURCE_DIR}/examples/score-interchange/rest-on-repeat.ostf" --visit-part-window)
+            set_tests_properties(ostf_studio_sdk_lite_window_ui ostf_studio_sdk_core_window_ui ostf_studio_sdk_duration_ui ostf_studio_sdk_provider_ui ostf_studio_sdk_external_asset_ui ostf_studio_sdk_dsp_fallback_ui ostf_studio_sdk_session_parts_ui ostf_studio_sdk_visit_window_ui ostf_studio_sdk_visit_parts_ui PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE
+                ENVIRONMENT "OSTF_SDK_PYTHON=${Python3_EXECUTABLE}")
+        endif()
         add_test(NAME ostf_studio_open_sdk_candidate COMMAND OSTFStudio --startup-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/sdk/portable-dsp.candidate.ostfp")
         set_tests_properties(ostf_studio_open_sdk_candidate PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
@@ -356,6 +473,7 @@ if (OSTF_STUDIO_BUILD_GUI)
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/blue-hour-waltz-shared-gm.ostfp")
         add_test(NAME ostf_studio_pitch_demo COMMAND OSTFStudio --live-session-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/four-notes-pitch-study.ostfp")
+        add_test(NAME ostf_studio_project_generator COMMAND OSTFStudio --project-generator-smoke)
         add_test(NAME ostf_studio_guitar_takes COMMAND OSTFStudio --live-session-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/copper-mile.ostf")
         add_test(NAME ostf_studio_live_session COMMAND OSTFStudio --live-session-smoke
@@ -383,9 +501,15 @@ if (OSTF_STUDIO_BUILD_GUI)
             "$<TARGET_FILE_DIR:OSTFGMSoundModule_VST3>/../.."
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/tinysoundfont-saw.sf2")
         set_tests_properties(ostf_studio_gm_plugin PROPERTIES TIMEOUT 45)
+        add_test(NAME ostf_studio_flagship_browser COMMAND OSTFStudio --flagship-browser-smoke)
+        set_tests_properties(ostf_studio_flagship_browser PROPERTIES TIMEOUT 120)
         add_test(NAME ostf_studio_instruments COMMAND OSTFStudio --studio-instruments-smoke
             "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/first-light-vector.ostfp")
         set_tests_properties(ostf_studio_instruments PROPERTIES TIMEOUT 90)
+        add_test(NAME ostf_studio_singer_playback COMMAND OSTFStudio --singer-playback-smoke
+            "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>/OSTF Formant Singer.vst3"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/singer-listening/glass.ostf")
+        set_tests_properties(ostf_studio_singer_playback PROPERTIES TIMEOUT 90)
         add_test(NAME ostf_studio_stock_effects COMMAND OSTFStudio --stock-effects-smoke
             "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>" "$<TARGET_FILE_DIR:OSTFGMSoundModule_VST3>/../.."
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/demo-songs/blue-hour-waltz.ostfp")

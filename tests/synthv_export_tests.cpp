@@ -1,5 +1,6 @@
 #include "ui/OstfpPreview.h"
 #include "ui/SynthVExport.h"
+#include <array>
 #include <iostream>
 #include <set>
 
@@ -59,6 +60,40 @@ int checkSynthVExport(const File& root, const File& output) try {
     if (JSON::toString(both["tracks"][0]["mainGroup"]["notes"])!=JSON::toString(notes)
         || JSON::toString(both["tracks"][1]["mainGroup"]["notes"])!=JSON::toString(backing)) return 5;
 
+    for (const auto [format, suffix] : std::array{std::pair{VocalProjectFormat::vsqx,"vsqx"}, std::pair{VocalProjectFormat::ustx,"ustx"}}) {
+        MemoryOutputStream exported;
+        if (auto result = writeVocalProject(*demo,SynthVParts::all,format,exported); result.failed()) {
+            std::cerr << result.getErrorMessage() << '\n';
+            return 16;
+        }
+        if (!output.getChildFile(String("Paper Lantern Replies-vocals.") + suffix)
+                .replaceWithData(exported.getData(),exported.getDataSize())) return 17;
+        if (format == VocalProjectFormat::vsqx) {
+            const auto xml = parseXML(exported.toUTF8());
+            if (!xml || !xml->hasTagName("vsq4")) return 18;
+            const auto* track = xml->getChildByName("vsTrack");
+            const auto* master = xml->getChildByName("masterTrack");
+            if (!track || !master || xml->getNumChildElements() < 8) return 19;
+            const auto* part = track->getChildByName("vsPart");
+            if (!part || part->getChildElementAllSubText("t", {}) != "1920") return 20;
+            const auto* note = part->getChildByName("note");
+            if (!note || note->getChildElementAllSubText("y", {}) != String::charToString(0x3042)
+                || note->getChildElementAllSubText("t", {}) != "7920") return 21;
+        } else {
+            const auto fields = StringArray::fromLines(exported.toUTF8());
+            const auto parseField = [&](const String& key) {
+                for (const auto& line : fields)
+                    if (line.startsWith(key + ": ")) return JSON::fromString(line.fromFirstOccurrenceOf(": ",false,false));
+                return var{};
+            };
+            const auto voices = parseField("voice_parts");
+            if (parseField("ustx_version") != "0.6" || int(parseField("resolution")) != 480
+                || voices.size()!=2 || voices[0]["notes"].size()!=194 || voices[1]["notes"].size()!=10
+                || int(voices[0]["notes"][0]["position"])!=7920 || voices[0]["notes"][0]["lyric"]!=String::charToString(0x3042)
+                || double(parseField("tempos")[0]["bpm"])!=78 || int(parseField("time_signature")[0]["beat_per_bar"])!=4) return 22;
+        }
+    }
+
     const auto fixtures = root.getChildFile("tests/fixtures/ostf52");
     auto comp = open(fixtures.getChildFile("03-midi-take-comp.ostf"));
     comp->primaryMelodyTrack = 0;
@@ -107,6 +142,9 @@ int checkSynthVExport(const File& root, const File& output) try {
         || juce::int64(divided["time"]["tempo"][1]["position"])!=705600000 || int(divided["time"]["tempo"][1]["bpm"])!=93) return 9;
     for (auto& note : harmonyNotes) note.enabled=false;
     MemoryOutputStream empty;
-    if (writeSynthV(*demo,SynthVParts::chorus,empty).wasOk() || empty.getDataSize()!=0) return 10;
+    if (writeSynthV(*demo,SynthVParts::chorus,empty).wasOk()
+        || writeVocalProject(*demo,SynthVParts::chorus,VocalProjectFormat::vsqx,empty).wasOk()
+        || writeVocalProject(*demo,SynthVParts::chorus,VocalProjectFormat::ustx,empty).wasOk()
+        || empty.getDataSize()!=0) return 10;
     return 0;
 } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 11; }

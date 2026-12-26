@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chord Voicing Guide</title>
+<style>
+:root{color-scheme:dark;--bg:#151e24;--panel:#202e35;--panel2:#293940;--line:#435761;--mint:#89d0c3;--text:#e9f1f3;--muted:#b5c7ce;--p1:#83d4db;--p2:#edaa6c;--p3:#c5a6ef;--p4:#a5ca80}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1560px;margin:auto;padding:20px;display:grid;gap:14px}
+header,.line,.keys-head,.audition,.compare{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,3vw,32px);color:var(--mint);letter-spacing:-.02em}h2{font-size:15px;font-weight:650}h3{font-size:14px}small,.muted{color:var(--muted)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:13px}
+.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:9px}
+label{display:grid;gap:3px;color:var(--muted);font-size:.84em;min-width:0}
+select,button,input{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:6px 9px;min-width:0}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--mint)}button:disabled{opacity:.48;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+label select,label input{width:100%}
+.primary{background:#29534e;border-color:#63988f;font-weight:650}
+.result{display:grid;gap:12px}.pick{display:flex;gap:5px;flex:1 1 340px}.pick select{flex:1}.notice{color:#ffd099}.good{color:var(--mint)}
+.keys-head{margin-bottom:8px}.keys-scroll{overflow-x:auto;padding:2px 2px 7px}.keys{position:relative;height:clamp(120px,22vh,215px);min-width:700px;background:#121a20;border-radius:5px}
+.key{position:absolute;top:0;padding:0;overflow:hidden;border:1px solid #17232d;border-radius:0 0 4px 4px;display:flex;align-items:end;justify-content:center;background:#d6e3e8;color:#192731;font-size:11px;font-weight:bold;white-space:nowrap;height:100%}
+.key.black{height:62%;background:#283941;color:#dce5e8;z-index:2}
+.key.outer:not(.owned){background:#9caeb9}.key.black.outer:not(.owned){background:#263037}
+.key.outside:not(.owned){background:#586875;color:#d9e3ea}.key.black.outside:not(.owned){background:#182229}
+.key.owned{background:var(--owners);color:#132329}.key span{background:#e0ebefcc;color:#192731;border-radius:3px;margin:0 1px 5px;padding:0 2px}
+.key:focus-visible{z-index:4;outline-offset:-2px}
+.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
+.part{background:var(--bg);border:1px solid var(--line);border-left:3px solid var(--part-color);padding:8px;border-radius:5px;display:grid;gap:5px;align-content:start}
+.part .line{gap:4px}.part button{font-size:.87em;padding:4px 7px}
+.pills{display:flex;flex-wrap:wrap;gap:4px}.pill{background:var(--panel2);padding:3px 6px;border-radius:4px;font-size:.88em}
+.range{font-size:.86em}.summary{font-size:.92em;display:grid;gap:3px}.audition{justify-content:flex-start}.audition label{display:flex;align-items:center}.audition input{width:72px}
+.compare{justify-content:flex-start;margin-top:3px;padding-top:10px;border-top:1px solid var(--line)}
+.compare #reference{flex:1 1 170px}.status{font-size:.87em;min-height:1.4em}
+.drop-study{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:var(--bg)}
+.drop-voice{color:var(--mint);font-weight:650}.drop-study[hidden]{display:none}
+@media(max-width:920px){.controls{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){main{padding:10px}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<!--STUDIO_THEME-->
+</head>
+<body>
+<main>
+<header><div><h1>Chord Voicing Guide</h1><p class="muted" data-label="subtitle"></p></div><label><span data-label="zoom"></span><select id="zoom"><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select></label></header>
+<section aria-labelledby="study-heading">
+<h2 id="study-heading" data-label="study"></h2>
+<div class="controls">
+<label><span data-label="root"></span><select id="root"></select></label>
+<label><span data-label="spelling"></span><select id="spelling"></select></label>
+<label><span data-label="chordCategory"></span><select id="chordCategory"></select></label>
+<label><span data-label="chord"></span><select id="chord"></select></label>
+<label><span data-label="genre"></span><select id="genre"></select></label>
+<label><span data-label="instrumentCategory"></span><select id="instrumentCategory"></select></label>
+<label><span data-label="instrument"></span><select id="instrument"></select></label>
+<label><span data-label="players"></span><select id="players"></select></label>
+<label><span data-label="role"></span><select id="role"></select></label>
+<label><span data-label="voices"></span><select id="voices"></select></label>
+<label><span data-label="technique"></span><select id="technique"></select></label>
+</div>
+</section>
+<section class="result" aria-labelledby="voicing-heading">
+<div class="line"><h2 id="voicing-heading" data-label="voicing"></h2><div class="pick">
+<button type="button" id="previous" aria-label="Previous voicing">◀</button><select id="candidate" aria-labelledby="voicing-heading"></select><button type="button" id="next" aria-label="Next voicing">▶</button></div><small id="count"></small></div>
+<div id="summary" class="summary" aria-live="polite"></div>
+<div id="drop-study" class="drop-study" hidden>
+<span id="drop-source"></span><span id="drop-move" class="drop-voice"></span>
+<button type="button" id="drop-play" data-label="dropPlay"></button>
+</div>
+<div>
+<div class="keys-head"><h3 data-label="keyboard"></h3><span class="range muted" id="range"></span></div>
+<div class="keys-scroll"><div class="keys" id="keyboard"></div></div>
+</div>
+<div class="parts" id="parts"></div>
+<div class="audition">
+<button type="button" class="primary" id="play" data-label="play"></button>
+<button type="button" id="up" data-label="up"></button>
+<button type="button" id="down" data-label="down"></button>
+<button type="button" id="stop" data-label="stop"></button>
+<label>BPM <input id="bpm" type="number" min="45" max="240" step="1"></label>
+</div>
+<div class="compare">
+<button type="button" id="pin" data-label="pin"></button>
+<button type="button" id="compare" data-label="compare"></button>
+<button type="button" id="clear" data-label="clear"></button>
+<span class="muted" id="reference"></span>
+</div>
+<p class="status" id="status" aria-live="polite"></p>
+</section>
+</main>
+<!--VOICING_ENGINE-->
+<script>
+(() => {
+'use strict';
+const engine=VoicingGuide, {catalogue}=engine;
+const $=id=>document.getElementById(id);
+const bridge=window.__JUCE__;
+const ja=bridge?.initialisationData?.scaleGuideLanguage?.[0]?.startsWith('ja');
+document.documentElement.lang=ja?'ja':'en';
+const t=(english,japanese)=>ja?japanese:english;
+const labels={
+  subtitle:t('Study voicing, register and part allocation. Audition with the track instrument.','ボイシング、音域、パートの割り振りを学び、トラックの音源で試聴します。'),
+  zoom:t('View scale','表示倍率'),study:t('Chord and performance','コードと演奏条件'),
+  root:t('Root','ルート'),spelling:t('Root spelling','ルートの異名同音'),chordCategory:t('Chord category','コード分類'),chord:t('Chord quality','コードタイプ'),
+  genre:t('Genre','ジャンル'),instrumentCategory:t('Instrument family','楽器分類'),
+  instrument:t('Study instrument','学習用の楽器'),players:t('Performers','奏者数'),role:t('Performance role','演奏の役割'),
+  voices:t('Independent voices','独立声部'),technique:t('Technique','奏法'),voicing:t('Voicing','ボイシング'),
+  keyboard:t('Concert-pitch keyboard','実音の鍵盤'),play:t('Play voicing','ボイシングを試聴'),up:t('Arpeggio ↑','アルペジオ ↑'),
+  down:t('Arpeggio ↓','アルペジオ ↓'),stop:t('Stop','停止'),pin:t('Save as A','比較用にAへ保存'),
+  compare:t('Listen A/B','A/Bで試聴'),clear:t('Clear A','Aを解除'),
+  dropPlay:t('Compare close → drop','密集配置 → Dropを試聴'),
+};
+for(const element of document.querySelectorAll('[data-label]'))element.textContent=labels[element.dataset.label];
+$('previous').ariaLabel=t('Previous voicing','前のボイシング');
+$('next').ariaLabel=t('Next voicing','次のボイシング');
+const integer=(value,minimum,maximum,fallback)=>Number.isInteger(value)&&value>=minimum&&value<=maximum?value:fallback;
+function normalize(saved={}){
+  const state={root:integer(saved.root,0,11,0),chord:integer(saved.chord,0,catalogue.chords.length-1,0),
+    genre:integer(saved.genre,0,catalogue.genres.length-1,0),instrument:integer(saved.instrument,0,catalogue.instruments.length-1,0),
+    players:integer(saved.players,1,4,1),role:integer(saved.role,0,5,0),voices:integer(saved.voices,0,4,0),
+    bpm:integer(saved.bpm,45,240,120),zoom:[100,125,150].includes(saved.zoom)?saved.zoom:100,
+    spelling:['auto','sharp','flat'].includes(saved.spelling)?saved.spelling:'auto'};
+  state.technique=integer(saved.technique,0,engine.applicableTech(state.instrument,state.players).length-1,0);
+  return state;
+}
+const saved=bridge?.initialisationData?.scaleGuideSettings?.[0]??{};
+let state=normalize(saved.study??{}), candidates=[], result, pick, preview, ready=false, active=false;
+let pinned=null;
+if(saved.reference?.settings&&typeof saved.reference.id==='string'){
+  const settings=normalize(saved.reference.settings);
+  const item=engine.study(settings).items.find(item=>item.id===saved.reference.id);
+  if(item)pinned={settings,item,view:engine.describe(settings,item)};
+}
+const controls={
+  root:catalogue.roots,genre:catalogue.genres,instrumentCategory:catalogue.instrumentCategories,
+  chordCategory:catalogue.chordCategories,role:engine.roleNames,voices:catalogue.voices,players:catalogue.players,
+};
+function setOptions(id,entries,value){
+  const select=$(id);
+  select.replaceChildren(...entries.map(([index,label])=>new Option(label,index)));
+  select.value=value;
+}
+const indexed=(values,offset=0)=>values.map((label,index)=>[index+offset,label]);
+const groupOf=(groups,index)=>groups.findIndex(group=>group.includes(index));
+for(const [id,values] of Object.entries(controls))setOptions(id,indexed(values,id==='players'?1:0),state[id]);
+setOptions('spelling',[['auto',t('Automatic','自動')],['sharp',t('Prefer sharps ♯','♯系')],['flat',t('Prefer flats ♭','♭系')]],state.spelling);
+function syncControls(){
+  for(const id of ['root','genre','role','voices','players','zoom','bpm','spelling'])$(id).value=state[id];
+  const ig=groupOf(catalogue.instrumentGroups,state.instrument),cg=groupOf(catalogue.chordGroups,state.chord);
+  $('instrumentCategory').value=ig;
+  $('chordCategory').value=cg;
+  setOptions('instrument',catalogue.instrumentGroups[ig].map(index=>[index,catalogue.instruments[index]]),state.instrument);
+  setOptions('chord',catalogue.chordGroups[cg].map(index=>[index,catalogue.chords[index]]),state.chord);
+  setOptions('technique',indexed(engine.applicableTech(state.instrument,state.players)),state.technique);
+  document.querySelector('main').style.zoom=state.zoom/100;
+}
+function send(request){bridge?.backend?.emitEvent('scaleGuideCommand',request);}
+function persist(){
+  send({action:'guideSettings',state:{study:state,candidateId:pick?.id??null,
+    reference:pinned?{settings:pinned.settings,id:pinned.item.id}:null}});
+}
+function stop(){
+  if(active)send({action:'stop'});
+  active=false;
+}
+function selectCandidate(index){
+  stop();
+  pick=candidates[index]??null;
+  preview=pick?engine.describe(state,pick):null;
+  if(pick)$('candidate').value=index;
+  $('previous').disabled=index<=0;
+  $('next').disabled=index+1>=candidates.length;
+  drawResult();
+  persist();
+}
+function regenerate(candidateId){
+  syncControls();
+  result=engine.study(state);
+  candidates=result.items;
+  setOptions('candidate',candidates.length?candidates.map((item,i)=>[i,(i+1)+'. '+engine.candidateLabel(item)])
+    : [[0,t('No candidate found','候補が見つかりません')]],0);
+  $('candidate').disabled=!candidates.length;
+  const total=candidates.length+result.duplicates+result.invalid;
+  $('count').textContent=t(candidates.length+' candidates / '+total+' recipes',candidates.length+' 件の候補 ／ '+total+' 方式');
+  $('count').title=t(result.duplicates+' duplicates · '+result.invalid+' filtered',
+    '重複 '+result.duplicates+' 件・条件外 '+result.invalid+' 件');
+  selectCandidate(Math.max(0,candidates.findIndex(item=>item.id===candidateId)));
+}
+const partName=(kind,i)=>{
+  if(kind==='hands')return [t('Left hand','左手'),t('Right hand','右手')][i];
+  if(kind==='fourhands')return t('Player ','奏者 ')+(i<2?1:2)+' · '+(i%2?t('Right hand','右手'):t('Left hand','左手'));
+  if(kind==='mallets')return [t('Left mallet(s)','左手のマレット'),t('Right mallet(s)','右手のマレット')][i];
+  if(kind==='players')return t('Player ','奏者 ')+(i+1);
+  return t('Player 1','奏者 1');
+};
+function play(events){
+  if(ready&&events.length){active=true;send({action:'guideListen',notes:events});$('stop').disabled=false;}
+}
+function playParts(parts,mode='chord'){play(engine.audition(parts,state.bpm,mode,preview?.rolled));}
+function drawKeyboard(){
+  const selected=preview?.parts??[], {lo,hi}=engine.practicalBounds(state.instrument);
+  const keys=$('keyboard'), fragment=document.createDocumentFragment();
+  const black=pitch=>[1,3,6,8,10].includes(pitch%12);
+  const first=21,last=108,whiteCount=52;
+  let white=0;
+  for(let pitch=first;pitch<=last;pitch++){
+    const isBlack=black(pitch);
+    const owners=selected.flatMap((part,index)=>part.includes(pitch)?[index]:[]);
+    const key=document.createElement('button');
+    key.type='button';key.dataset.pitch=pitch;
+    key.className='key'+(isBlack?' black':'')+(!engine.cvPlayableNote(state.instrument,pitch)?' outside':pitch<lo||pitch>hi?' outer':'');
+    key.style.left=(isBlack?white-.31:white)*100/whiteCount+'%';
+    key.style.width=(isBlack?.62:1)*100/whiteCount+'%';
+    const name=engine.note(state,pitch);
+    const ownerNames=owners.map(i=>partName(preview.keyboard,i));
+    key.title=key.ariaLabel=[name,'MIDI '+pitch,...ownerNames].join(' · ');
+    key.dataset.playable=String(engine.cvPlayableNote(state.instrument,pitch));
+    if(owners.length){
+      key.classList.add('owned');
+      const colors=owners.map((p,i)=>'var(--p'+(p+1)+') '+100*i/owners.length+'% '+100*(i+1)/owners.length+'%');
+      key.style.setProperty('--owners',owners.length===1?'var(--p'+(owners[0]+1)+')':'linear-gradient(90deg,'+colors.join(',')+')');
+    }
+    if(owners.length||pitch%12===0){
+      const caption=document.createElement('span');
+      caption.textContent=owners.length?name:engine.formatPitch(state,pitch);
+      key.append(caption);
+    }
+    key.addEventListener('click',()=>play([[pitch,0,420]]));
+    if(!isBlack)white++;
+    fragment.append(key);
+  }
+  keys.replaceChildren(fragment);
+}
+function addLine(container,text,className=''){
+  const p=document.createElement('p');p.textContent=text;p.className=className;container.append(p);
+}
+function drawResult(){
+  const summary=$('summary'), parts=$('parts');
+  summary.replaceChildren();parts.replaceChildren();
+  const formula=engine.quality[state.chord].map(interval=>60+state.root+interval);
+  const concertFormula=formula.map(pitch=>engine.note(state,pitch).replace(/-?[0-9]+$/,'')).join(' · ');
+  const writtenFormula=formula.map(pitch=>engine.writtenNote(state,pitch).replace(/-?[0-9]+$/,'')).join(' · ');
+  addLine(summary,t('Chord tones · ','コード構成音 · ')+concertFormula+
+    (writtenFormula!==concertFormula?t('  /  Written · ','  /  記譜音 · ')+writtenFormula:''),'muted');
+  const drop=preview?.drop;
+  $('drop-study').hidden=!drop;
+  if(drop){
+    const moved=drop.source[drop.source.length-drop.number];
+    $('drop-source').textContent=t('Close position · ','密集配置 · ')+drop.source.map(pitch=>engine.note(state,pitch)).join(' · ');
+    $('drop-move').textContent='Drop '+drop.number+' · '+engine.note(state,moved)+' ↓ '+engine.note(state,moved-12);
+  }
+  if(preview){
+    const {info}=preview;
+    const missing=values=>values.map(value=>engine.toneForPitch(state,state.root+value)).join(' · ');
+    const bass=engine.note(state,info.bassMidi);
+    const top=engine.note(state,Math.max(...preview.parts.flat()));
+    const placement={root:t('Root position','基本形'),first:t('1st inversion','第1転回形'),
+      second:t('2nd inversion','第2転回形'),third:t('3rd inversion','第3転回形'),
+      member:t('Chord tone in bass','構成音が最低音'),nonChord:t('Non-chord bass','コード外の最低音')}[info.position];
+    addLine(summary,t('Bass ','最低音 ')+bass+'  ·  '+t('Top ','最高音 ')+top+'  ·  '+t('Span ','音域幅 ')+info.span+
+      t(' semitones',' 半音')+'  ·  '+preview.voiceCount+t(' pitch classes',' 種類の音')+'  ·  '+placement, 'good');
+    const overlap=preview.unisons.map(({pitch,owners})=>engine.note(state,pitch)+' ('+
+      owners.map(index=>partName(preview.keyboard,index)).join(' + ')+')');
+    if(overlap.length)addLine(summary,t('Unisons: ','ユニゾン ') +overlap.join(' · '),'muted');
+    if(info.intentional.length)addLine(summary,t('Intentionally omitted: ','意図的な省略 ') +missing(info.intentional));
+    if(info.constrained.length)addLine(summary,t('Tones absent in this voicing: ','この候補に含まれない構成音 ')+missing(info.constrained),'notice');
+    if(!info.missing.length)addLine(summary,t('All chord tones present.','すべてのコード構成音を含みます。'),'muted');
+    if(preview.rolled)addLine(summary,t('Rolled bowing: notes play in sequence for each performer.','分散奏法では、奏者ごとの音を順に鳴らします。'),'muted');
+    for(const [i,notes] of preview.parts.entries()){
+      const card=document.createElement('article');card.className='part';card.style.setProperty('--part-color','var(--p'+(i+1)+')');
+      const header=document.createElement('div');header.className='line';
+      const title=document.createElement('h3');title.textContent=partName(preview.keyboard,i);header.append(title);
+      const partPlay=document.createElement('button');partPlay.type='button';partPlay.className='part-play';partPlay.dataset.hasNotes=String(!!notes.length);
+      partPlay.textContent=t('Listen','試聴');partPlay.addEventListener('click',()=>playParts([notes]));header.append(partPlay);card.append(header);
+      const pills=document.createElement('div');pills.className='pills';
+      for(const pitch of notes){
+        const pill=document.createElement('span');pill.className='pill';
+        pill.textContent=engine.note(state,pitch)+(preview.offset?' / '+engine.writtenNote(state,pitch):'');
+        pill.title='MIDI '+pitch;
+        pills.append(pill);
+      }
+      if(!notes.length)pills.textContent='—';
+      card.append(pills);parts.append(card);
+    }
+  }else{
+    const reason=result.reason;
+    const japanese=reason.startsWith('INVALID CONFIGURATION')?'奏法で出せる独立声部数、または奏者数の上限を超えています。':
+      reason.startsWith('DISPLAY LIMIT')||reason.startsWith('RANGE LIMIT')?'探索した候補は楽器の参照音域外でした。':
+      '現在の条件で有効な候補が見つかりませんでした。奏者数、声部数、または奏法を調整してください。';
+    addLine(summary,t(reason||'Adjust the instrument or performance settings.',japanese),'notice');
+  }
+  drawKeyboard();
+  const {lo,hi}=preview?.range??engine.rangeBounds(state.instrument);
+  $('range').textContent=t('Range guide ','音域の目安 ')+engine.formatPitch(state,lo)+' – '+engine.formatPitch(state,hi)+
+    (preview?.offset?t(' · Part labels show concert / written',' · パート表示は実音 / 記譜音'):'');
+  $('reference').textContent=pinned?'A · '+engine.toneForPitch(pinned.settings,pinned.settings.root)+' '+
+    catalogue.chords[pinned.settings.chord]+' · '+pinned.view.label:'';
+  syncAudition();
+}
+function syncAudition(){
+  for(const id of ['play','up','down'])$(id).disabled=!ready||!preview;
+  $('up').disabled||=!!preview?.rolled;
+  $('down').disabled||=!!preview?.rolled;
+  $('play').textContent=preview?.rolled?t('Play rolled chord','分散奏法を試聴'):labels.play;
+  $('compare').disabled=!ready||!pinned||!preview;
+  $('drop-play').disabled=!ready||!preview?.drop;
+  $('pin').disabled=!preview;
+  $('clear').disabled=!pinned;
+  $('stop').disabled=!ready||!active;
+  for(const button of document.querySelectorAll('.part-play'))button.disabled=!ready||button.dataset.hasNotes!=='true';
+  for(const key of $('keyboard').children)key.disabled=!ready||key.dataset.playable!=='true';
+}
+for(const id of ['root','chord','genre','instrument','players','role','voices','technique','instrumentCategory','chordCategory']){
+  $(id).addEventListener('change',()=>{
+    const value=Number($(id).value);
+    if(id==='instrumentCategory')state.instrument=catalogue.instrumentGroups[value][0];
+    else if(id==='chordCategory')state.chord=catalogue.chordGroups[value][0];
+    else state[id]=value;
+    if(id==='instrument'||id==='instrumentCategory')state.technique=0;
+    state=normalize(state);
+    regenerate(pick?.id);
+  });
+}
+$('spelling').addEventListener('change',()=>{state.spelling=$('spelling').value;drawResult();persist();});
+$('bpm').addEventListener('change',()=>{state.bpm=integer(Number($('bpm').value),45,240,state.bpm);$('bpm').value=state.bpm;persist();});
+$('zoom').addEventListener('change',()=>{state.zoom=Number($('zoom').value);syncControls();persist();});
+$('candidate').addEventListener('change',()=>selectCandidate(Number($('candidate').value)));
+for(const [id,delta] of [['previous',-1],['next',1]])$(id).addEventListener('click',()=>selectCandidate(Number($('candidate').value)+delta));
+for(const id of ['play','up','down'])$(id).addEventListener('click',()=>playParts(preview.parts,id));
+$('stop').addEventListener('click',()=>{stop();syncAudition();});
+$('pin').addEventListener('click',()=>{
+  pinned={settings:{...state},item:pick,view:preview};drawResult();persist();
+});
+$('clear').addEventListener('click',()=>{pinned=null;drawResult();persist();});
+function playComparison(parts,rolled){
+  const first=engine.audition(parts,state.bpm,'chord',rolled);
+  const second=engine.audition(preview.parts,state.bpm,'chord',preview.rolled);
+  const gap=Math.max(...first.map(([,start,length])=>start+length))+Math.round(30000/state.bpm);
+  play(first.concat(second.map(([pitch,start,length])=>[pitch,start+gap,length])));
+}
+$('compare').addEventListener('click',()=>playComparison(pinned.view.parts,pinned.view.rolled));
+$('drop-play').addEventListener('click',()=>playComparison([preview.drop.source],false));
+const missingInstrument=t('Assign an active instrument on this track to enable audition.','試聴するには、このトラックに有効な音源を割り当ててください。');
+$('status').textContent=missingInstrument;
+bridge?.backend?.addEventListener('scaleGuideStatus',message=>{
+  if('ready' in message){ready=!!message.ready;if(!ready)active=false;}
+  $('status').textContent=message.error||(ready?t('Audition through ','試聴音源 ')+message.instrument:missingInstrument);
+  syncAudition();
+});
+regenerate(saved.candidateId);
+send({action:'guideContext'});
+})();
+</script>
+</body>
+</html>

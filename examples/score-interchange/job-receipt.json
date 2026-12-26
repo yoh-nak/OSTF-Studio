@@ -1,0 +1,64 @@
+{
+  "protocol": "OSTF-Generation-Exchange",
+  "protocolVersion": "1.1.0",
+  "messageId": "g54-accepted",
+  "operation": "submission",
+  "payload": {
+    "disposition": "accepted",
+    "job": {
+      "jobId": "job-structured54",
+      "requestId": "request-structured-transform",
+      "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+      "sequence": 0,
+      "state": "queued",
+      "cancellationRequested": false,
+      "candidateIds": []
+    },
+    "engineCapability": {
+      "id": "unexecuted-authoring-capability",
+      "engine": {
+        "id": "org.ostf.examples.illustrative-author",
+        "version": "1.0.0"
+      },
+      "declarationBasis": "authored-fixture",
+      "description": "Illustrative capability snapshot; no deployed engine or executed job is represented.",
+      "offers": [
+        {
+          "id": "structured-transform-offer",
+          "operations": [
+            "transform"
+          ],
+          "outputModes": [
+            "symbolic"
+          ],
+          "materialDomains": [
+            "monophonic",
+            "single-instrument-polyphonic"
+          ],
+          "conditioningKinds": [
+            "score",
+            "expression",
+            "portable-dsp"
+          ],
+          "outputKinds": [
+            "expression",
+            "portable-dsp"
+          ],
+          "granularities": [
+            "project"
+          ],
+          "editSupport": [],
+          "constraintKinds": [],
+          "audioFormats": [],
+          "maxCandidateCount": 1,
+          "limitations": [
+            "Authored fixture only; no model, graph editor or audio renderer was executed.",
+            "This offer supplies structured documents, not completed audio or a proof of acoustic equivalence."
+          ]
+        }
+      ]
+    },
+    "offerId": "structured-transform-offer"
+  },
+  "inReplyTo": "submit-structured54"
+}

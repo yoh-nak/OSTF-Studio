@@ -1,0 +1,268 @@
+{
+  "format": "OSTF",
+  "version": "6.0.0",
+  "ppq": 480,
+  "song": {
+    "title": "Same phrase, second take",
+    "primaryMelodyTrackId": "melody",
+    "melodyTrackIds": [
+      "melody"
+    ]
+  },
+  "timeline": {
+    "sections": [
+      {
+        "id": "a",
+        "name": "Lead-in",
+        "start": 0,
+        "duration": 480
+      },
+      {
+        "id": "b",
+        "name": "Answer",
+        "start": 480,
+        "duration": 240
+      },
+      {
+        "id": "c",
+        "name": "Ending",
+        "start": 840,
+        "duration": 120
+      }
+    ],
+    "tempoChanges": [
+      {
+        "at": 0,
+        "bpm": 120
+      }
+    ],
+    "meterChanges": [
+      {
+        "at": 0,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ],
+    "duration": 960,
+    "barOrigin": 0
+  },
+  "harmony": {
+    "chords": [],
+    "scales": []
+  },
+  "tracks": [
+    {
+      "id": "melody",
+      "name": "Melody",
+      "trackType": "melodic",
+      "clips": [
+        {
+          "id": "first-source",
+          "start": 0,
+          "duration": 960,
+          "enabled": false,
+          "notes": [
+            {
+              "id": "first-source-note",
+              "start": 240,
+              "duration": 480,
+              "pitch": 60
+            }
+          ]
+        },
+        {
+          "id": "first-out",
+          "start": 0,
+          "duration": 960,
+          "enabled": false,
+          "notes": [
+            {
+              "id": "first-out-note",
+              "start": 240,
+              "duration": 480,
+              "pitch": 60
+            }
+          ]
+        },
+        {
+          "id": "second-source",
+          "start": 0,
+          "duration": 960,
+          "enabled": false,
+          "notes": [
+            {
+              "id": "second-source-note",
+              "start": 240,
+              "duration": 480,
+              "pitch": 67
+            }
+          ]
+        },
+        {
+          "id": "second-out",
+          "start": 0,
+          "duration": 960,
+          "enabled": true,
+          "notes": [
+            {
+              "id": "second-out-note",
+              "start": 240,
+              "duration": 480,
+              "pitch": 67
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rhythm",
+      "name": "Rhythm",
+      "trackType": "mixed",
+      "clips": [
+        {
+          "id": "fill",
+          "start": 480,
+          "duration": 480,
+          "notes": [
+            {
+              "id": "pickup",
+              "start": -120,
+              "duration": 120,
+              "pitch": 48,
+              "velocity": 85
+            },
+            {
+              "id": "hit",
+              "start": 0,
+              "duration": 120,
+              "soundSlotId": "brush",
+              "probability": 0.5
+            },
+            {
+              "id": "off",
+              "start": 0,
+              "duration": 120,
+              "pitch": 72,
+              "enabled": false
+            },
+            {
+              "id": "never",
+              "start": 0,
+              "duration": 120,
+              "pitch": 72,
+              "probability": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "soundSlots": [
+    {
+      "id": "brush",
+      "name": "Brush"
+    }
+  ],
+  "lyrics": {
+    "documents": [],
+    "phrases": [],
+    "units": [],
+    "alignments": []
+  },
+  "resources": [],
+  "takeGroups": [
+    {
+      "id": "melody-takes",
+      "trackId": "melody",
+      "startTick": 0,
+      "durationTicks": 960,
+      "takes": [
+        {
+          "id": "first",
+          "kind": "take",
+          "clipIds": [
+            "first-source"
+          ]
+        },
+        {
+          "id": "second",
+          "kind": "take",
+          "clipIds": [
+            "second-source"
+          ]
+        }
+      ],
+      "comps": [
+        {
+          "id": "comp-first",
+          "noteBoundary": "authored",
+          "outputClipIds": [
+            "first-out"
+          ],
+          "compRegions": [
+            {
+              "id": "first-region",
+              "kind": "source",
+              "startTick": 0,
+              "durationTicks": 960,
+              "takeId": "first",
+              "clipId": "first-source"
+            }
+          ]
+        },
+        {
+          "id": "comp-second",
+          "noteBoundary": "authored",
+          "outputClipIds": [
+            "second-out"
+          ],
+          "compRegions": [
+            {
+              "id": "second-region",
+              "kind": "source",
+              "startTick": 0,
+              "durationTicks": 960,
+              "takeId": "second",
+              "clipId": "second-source"
+            }
+          ]
+        }
+      ],
+      "activeCompId": "comp-second",
+      "visitSelections": [
+        {
+          "performancePlanId": "repeat",
+          "visitId": "second",
+          "compId": "comp-first"
+        }
+      ]
+    }
+  ],
+  "performancePlans": [
+    {
+      "id": "repeat",
+      "mode": "orderedFinite",
+      "defaultRealization": "fixed",
+      "visits": [
+        {
+          "id": "second",
+          "ordinal": 1,
+          "sourceRange": {
+            "start": 0,
+            "duration": 480
+          },
+          "parts": []
+        },
+        {
+          "id": "first",
+          "ordinal": 0,
+          "sourceSectionIds": [
+            "a",
+            "b"
+          ],
+          "parts": []
+        }
+      ]
+    }
+  ]
+}

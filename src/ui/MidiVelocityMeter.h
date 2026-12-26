@@ -8,6 +8,8 @@ public:
         setTitle(TRANS("Velocity"));
     }
 
+    int velocity() const noexcept { return value_; }
+
     void strike(int velocity) {
         if (velocity <= 0) return;
         value_ = juce::jmin(127, velocity);

@@ -61,15 +61,15 @@ inline juce::Array<juce::PluginDescription> pluginCatalog(const juce::Array<juce
 inline void registerBundledVst3(juce::KnownPluginList& library, const juce::String& filename) {
     juce::VST3PluginFormat format;
     auto paths = format.getDefaultLocationsToSearch();
-    paths.add(studioBundleDirectory(juce::File::getSpecialLocation(juce::File::currentExecutableFile)), 0);
+    const auto appDirectory = studioBundleDirectory(juce::File::getSpecialLocation(juce::File::currentExecutableFile));
+    paths.add(appDirectory, 0);
 #if JUCE_WINDOWS
     const auto local = juce::SystemStats::getEnvironmentVariable("LOCALAPPDATA", {});
     if (local.isNotEmpty()) paths.add(juce::File(local).getChildFile("Programs/Common/VST3"), 1);
     const auto common = juce::SystemStats::getEnvironmentVariable("CommonProgramFiles", {});
     if (common.isNotEmpty()) paths.add(juce::File(common).getChildFile("VST3/OSTF Studio"), 1);
 #endif
-    const auto development = developmentDeviceDirectory(studioBundleDirectory(
-        juce::File::getSpecialLocation(juce::File::currentExecutableFile)));
+    const auto development = developmentDeviceDirectory(appDirectory);
     if (development.isDirectory()) paths.add(development, 0);
     for (int i = 0; i < paths.getNumPaths(); ++i) {
         auto bundle = paths[i].getChildFile(filename);
@@ -83,7 +83,20 @@ inline void registerBundledVst3(juce::KnownPluginList& library, const juce::Stri
             || (filename == "OSTF Reverb.vst3" && cached->name == "Reverb")
             || (filename == "OSTF Delay.vst3" && cached->name == "Delay"))
             && !advertisesTrackTool(*cached) && cached->name != "OSTF Formant Singer";
-        library.scanAndAddFile(bundle.getFullPathName(), !oldName, found, format);
+        const auto parent = bundle.getParentDirectory();
+        const bool localBundle = parent == appDirectory || parent == appDirectory.getChildFile("OSTF Studio Effects")
+            || (development != juce::File{} && parent == development);
+        // A replaced VST3's inner binary may change without the bundle directory stamp changing.
+        if (localBundle) {
+            format.findAllTypesForFile(found, bundle.getFullPathName());
+            for (const auto& old : library.getTypes())
+                if (old.fileOrIdentifier == bundle.getFullPathName() && old.pluginFormatName == format.getName())
+                    library.removeType(old);
+            for (const auto* description : found) library.addType(*description);
+        } else {
+            library.scanAndAddFile(bundle.getFullPathName(), !oldName, found, format);
+        }
+        if (found.isEmpty()) continue;
 #if JUCE_WINDOWS
         if (!library.getTypeForFile(bundle.getFullPathName())) continue;
         if (local.isNotEmpty()) {

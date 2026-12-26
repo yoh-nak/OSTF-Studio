@@ -3,6 +3,81 @@
   "revision": "79bc4952583accfb0d1d65a9db8c9f11f8637ecc",
   "files": [
     {
+      "upstream": "examples/sdk/visit-note-window/repeat.ostf",
+      "path": "examples/score-interchange/repeated-chorus.ostf",
+      "sha256": "2bd281d6045519887a2068571f6eaa84514b32792984113282b78f26efee41d2"
+    },
+    {
+      "upstream": "examples/sdk/visit-note-window/rest-on-repeat.ostf",
+      "path": "examples/score-interchange/rest-on-repeat.ostf",
+      "sha256": "48fe68f4ba876c194718efbf3245d77f703d1e7cbe5d24abd87f49294320cbf0"
+    },
+    {
+      "upstream": "sdk/fixtures/core-visit-note-window.json",
+      "path": "tests/fixtures/sdk/core-visit-note-window.json",
+      "sha256": "f85cd92eda313cc2de4fd5c2bb2e497d84bd1f5e07b386e6a46f08c7fb4c7c3b"
+    },
+    {
+      "upstream": "examples/5.4/10-generative-portable-project.ostfp",
+      "path": "tests/fixtures/sdk/10-generative-portable-project.ostfp",
+      "sha256": "314929837f4ab1940016f8d1416d0f1395e8f410bbc7064a97aec007f5781873"
+    },
+    {
+      "upstream": "examples/5.4/13-generation-exchange.json",
+      "path": "tests/fixtures/sdk/13-generation-exchange.json",
+      "sha256": "01c60dba19a40805bc9de453ba35decb2973bd8f6ba7570845b02e0e20066d64"
+    },
+    {
+      "upstream": "examples/5.4/11-generation-submit.json",
+      "path": "tests/fixtures/sdk/11-generation-submit.json",
+      "sha256": "b161da273e4a50cadd226c5b5775217b05628d559e681e9a705cb4ca98a6f066"
+    },
+    {
+      "upstream": "examples/sdk/decimal-clocks.candidate.ostf",
+      "path": "examples/score-interchange/two-tempos.ostf",
+      "sha256": "19936d144bebecb45d77bc9092a40dece7efe05ca25d71b108254d4e11ea1d83"
+    },
+    {
+      "upstream": "sdk/fixtures/source-frame-limits.json",
+      "path": "tests/fixtures/sdk/source-frame-limits.json",
+      "sha256": "c433e8ce671dcea3fe37ebabb76851eec7ab578d9186c7109e6dce98f602c830"
+    },
+    {
+      "upstream": "examples/sdk/core-note-window/selection.ostf",
+      "path": "examples/score-interchange/two-takes-one-chorus.ostf",
+      "sha256": "41ae294ebfd5cd9f3f59be26be9faf2fb785541fe2103f07e118d3da6a55297f"
+    },
+    {
+      "upstream": "sdk/fixtures/core-note-window.json",
+      "path": "tests/fixtures/sdk/core-note-window.json",
+      "sha256": "3d0074c88a319e153b8d8af6e33404fcbb610291015b63c3f2e15f3dc7982ffa"
+    },
+    {
+      "upstream": "sdk/fixtures/lite-note-window.json",
+      "path": "tests/fixtures/sdk/lite-note-window.json",
+      "sha256": "104c6f50ec3bc644e621ce095a765728e05cfd4d55dbd82c17e4cd0ef610f098"
+    },
+    {
+      "upstream": "examples/sdk/note-window/phrase.ostfl",
+      "path": "examples/score-interchange/across-the-bar.ostfl.json",
+      "sha256": "441aa61e3401167cd571720e6fd73465e05b073fb82b44117a10f897f4798e6f"
+    },
+    {
+      "upstream": "examples/sdk/serial-delay.ostfp",
+      "path": "tests/fixtures/sdk/serial-delay.ostfp",
+      "sha256": "fc776630a96ee1ba5f2a80848a0b62521e2c586a204d4ea85bcd3878dbdd0bf1"
+    },
+    {
+      "upstream": "examples/sdk/serial-compressor.ostfp",
+      "path": "tests/fixtures/sdk/serial-compressor.ostfp",
+      "sha256": "1666705c0308e43f161c631c0ee9bab1bdca2bacf42d685e794c804fa31c6c4c"
+    },
+    {
+      "upstream": "sdk/fixtures/musical-snapshot-projection.json",
+      "path": "tests/fixtures/sdk/musical-snapshot-projection.json",
+      "sha256": "5eaa154fa9a30dfc730664a421c49744302dee029fa59bc1642b75d56f8cdf42"
+    },
+    {
       "upstream": "sdk/fixtures/lite-collapse-cases.json",
       "path": "tests/fixtures/sdk/lite-collapse-cases.json",
       "sha256": "6d46158144eb13e183878f4231721b9911ac3bcab66b5e04976ca4eec983da26"
@@ -88,6 +163,11 @@
       "sha256": "93fd84eff2fd179c7a6306ec027091625131d7d4084a1cd41d5be8e8ca5e50a7"
     },
     {
+      "upstream": "sdk/cpp/src/score_decimal_clock.hpp",
+      "path": "third_party/ostf-sdk/src/score_decimal_clock.hpp",
+      "sha256": "8eae4d062b5eddb695eebfef9493cda98eb4fb8e6360ce542c216f45a97993ef"
+    },
+    {
       "upstream": "sdk/cpp/src/ostfp_manifest_members.cpp",
       "path": "third_party/ostf-sdk/src/ostfp_manifest_members.cpp",
       "sha256": "ea88524563bc4f02fb3a71af1e008974d1cc1e9caf6b54469b5e310e93c8997d"
@@ -118,24 +198,69 @@
       "sha256": "67517d9a686cea9004d862207b05d13ff0506153f7add2c0fd665353a1e3fe20"
     },
     {
-      "upstream": "sdk/cpp/src/ostfp_external_asset_assessment.hpp",
-      "path": "third_party/ostf-sdk/src/ostfp_external_asset_assessment.hpp",
-      "sha256": "7adbad08785602809879f878ac6d9c586275fc70ba491f8d281f25fb8f4e2109"
-    },
-    {
-      "upstream": "sdk/cpp/src/ostfp_manifest_verification.hpp",
-      "path": "third_party/ostf-sdk/src/ostfp_manifest_verification.hpp",
-      "sha256": "aac0a65fb0d23e32e2b0f1290335abf0048ed2db3448173e09dac230a3729212"
-    },
-    {
-      "upstream": "sdk/cpp/src/score_decimal_clock.hpp",
-      "path": "third_party/ostf-sdk/src/score_decimal_clock.hpp",
-      "sha256": "8eae4d062b5eddb695eebfef9493cda98eb4fb8e6360ce542c216f45a97993ef"
-    },
-    {
       "upstream": "sdk/fixtures/tool-note-split-cases.json",
       "path": "third_party/ostf-sdk/fixtures/tool-note-split-cases.json",
       "sha256": "24a1a385fba6914e9b28ac9b049b1e7ce7922c55bfd33a9e219d027f8076b840"
+    },
+    {
+      "upstream": "examples/sdk/musicxml-playback/tempo-placement.ostf",
+      "path": "tests/fixtures/sdk/musicxml/tempo-placement.ostf",
+      "sha256": "f2d33e6a67a6b8535189f4968b0a6b600721c0d603da3417c2bc2e7833737772"
+    },
+    {
+      "upstream": "examples/sdk/musicxml-playback/two-endings.musicxml",
+      "path": "tests/fixtures/sdk/musicxml/two-endings.musicxml",
+      "sha256": "dde30018c635e9921c2606eadb174b6c58a0c5af557556f00aa2f8437fd2d2f1"
+    },
+    {
+      "upstream": "examples/sdk/musicxml-playback/repeat-target.ostf",
+      "path": "tests/fixtures/sdk/musicxml/repeat-target.ostf",
+      "sha256": "fdf21ec543d4d3a8559e7a4e9b2ede8e62b9a6a176ed6d25e34988ce4aa87981"
+    },
+    {
+      "upstream": "examples/sdk/musicxml-playback/repeat-order.musicxml",
+      "path": "tests/fixtures/sdk/musicxml/repeat-order.musicxml",
+      "sha256": "40a7f5ef4978dc76aa0e0229af889cc9913b62caca37e89ddd1c17fd402edcca"
+    },
+    {
+      "upstream": "examples/sdk/musicxml-playback/repeat-measure-map.json",
+      "path": "tests/fixtures/sdk/musicxml/repeat-measure-map.json",
+      "sha256": "a558468f2e9a003577e217207c1707db5d4fdfffb64400e9d34781a445a53570"
+    },
+    {
+      "upstream": "examples/sdk/phrase-clips.ostf",
+      "path": "tests/fixtures/sdk/phrase-clips.ostf",
+      "sha256": "6f24b681687f86f5dd02ad3e90fc62117177f7d3ea927b96379fe2a47d37cf33"
+    },
+    {
+      "upstream": "sdk/fixtures/phrase-generation.json",
+      "path": "tests/fixtures/sdk/phrase-generation.json",
+      "sha256": "fe3b42df9180415a05ef1b3162c829fa0d535f8099e216fccf37b68171347eaa"
+    },
+    {
+      "upstream": "examples/sdk/phrase-routing.ostfp",
+      "path": "tests/fixtures/sdk/phrase-routing.ostfp",
+      "sha256": "9b5ff67921ccc4766336f0f5c473b493b9e58f162224e48076497471833e562c"
+    },
+    {
+      "upstream": "sdk/fixtures/phrase-companion-review.ostfp",
+      "path": "tests/fixtures/sdk/phrase-companion-review.ostfp",
+      "sha256": "b7c5217d3ad62cd5590e14e1f3f5935518b92258627046f8710fb73c2fb7da0a"
+    },
+    {
+      "upstream": "examples/sdk/composition-with-intro.ostf",
+      "path": "tests/fixtures/sdk/note-alignment-core.ostf",
+      "sha256": "0fedbddeb18561026c93d6a37149d634f9ba6590046c58d6e21bc1cf63fc3010"
+    },
+    {
+      "path": "third_party/ostf-sdk/src/ostfp_external_asset_assessment.hpp",
+      "upstream": "sdk/cpp/src/ostfp_external_asset_assessment.hpp",
+      "sha256": "7adbad08785602809879f878ac6d9c586275fc70ba491f8d281f25fb8f4e2109"
+    },
+    {
+      "path": "third_party/ostf-sdk/src/ostfp_manifest_verification.hpp",
+      "upstream": "sdk/cpp/src/ostfp_manifest_verification.hpp",
+      "sha256": "aac0a65fb0d23e32e2b0f1290335abf0048ed2db3448173e09dac230a3729212"
     },
     {
       "upstream": "sdk/portable-dsp/LICENSE",
@@ -151,16 +276,17 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "ca60e2a54fdc8256cf8fefa7717f4968ba16ab20d14a12256264a65cc32de7ec",
+      "sha256": "7690b5697d8e885c35661b7b7314ed8b325a31e90773b0b941398523ac7e5812",
       "sources": [
         "sdk/python/src/ostf_sdk",
         "LICENSE-CODE",
-        "sdk/cpp/UNICODE-LICENSE"
+        "sdk/cpp/UNICODE-LICENSE",
+        "examples/sdk/preview-audio-note-alignment.py"
       ]
     },
     {
       "path": "third_party/ostf-sdk/tool-proposals.js",
-      "sha256": "ca52a608395af6649d3f11a358939ef250fbaa87ecc90a31f0909343aa28b80e",
+      "sha256": "992420c53ae68acfa8c01c801e15aaafa321b13b1e17fda00126da0ccb10af40",
       "sources": [
         "sdk/typescript/src/errors.ts",
         "sdk/typescript/src/json.ts",

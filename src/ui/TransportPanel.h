@@ -196,8 +196,8 @@ public:
         auto rest = stacked ? r.withTrimmedTop(4) : top.withTrimmedLeft(6);
         const int weights[] = {12, 9, 17, 21, 15, 26};
         const auto width = rest.getWidth();
-        for (int i = 2; i < fieldCount; ++i)
-            fields_[i] = rest.removeFromLeft(i == fieldCount - 1 ? rest.getWidth() : width * weights[i - 2] / 100).reduced(1, 0);
+        for (int i : {2, 3, 4, 7, 6, 5})
+            fields_[i] = rest.removeFromLeft(i == 5 ? rest.getWidth() : width * weights[i - 2] / 100).reduced(1, 0);
         for (int i = 0; i < fieldCount; ++i)
             readouts_[i].setBounds(fields_[i].reduced(7, 2).withTrimmedTop(14));
         if (camelot_.isVisible()) {

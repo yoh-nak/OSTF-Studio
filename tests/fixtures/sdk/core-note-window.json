@@ -1,0 +1,323 @@
+{
+  "source": "examples/sdk/core-note-window/selection.ostf",
+  "rows": [
+    [
+      "melody",
+      "second-out",
+      "second-out-note",
+      240,
+      720,
+      67,
+      null,
+      null,
+      1
+    ],
+    [
+      "rhythm",
+      "fill",
+      "pickup",
+      360,
+      480,
+      48,
+      null,
+      85,
+      1
+    ],
+    [
+      "rhythm",
+      "fill",
+      "hit",
+      480,
+      600,
+      null,
+      "brush",
+      null,
+      0.5
+    ],
+    [
+      "melody",
+      "first-out",
+      "first-out-note",
+      240,
+      720,
+      60,
+      null,
+      null,
+      1
+    ]
+  ],
+  "cases": [
+    {
+      "name": "both tracks",
+      "window": [
+        360,
+        600
+      ],
+      "rows": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "held note",
+      "window": [
+        599,
+        601
+      ],
+      "rows": [
+        0,
+        2
+      ]
+    },
+    {
+      "name": "right edge",
+      "window": [
+        720,
+        960
+      ],
+      "rows": []
+    },
+    {
+      "name": "left overlap",
+      "window": [
+        0,
+        241
+      ],
+      "rows": [
+        0
+      ]
+    },
+    {
+      "name": "pickup before clip",
+      "window": [
+        360,
+        480
+      ],
+      "scope": [
+        "rhythm",
+        "fill"
+      ],
+      "rows": [
+        1
+      ]
+    },
+    {
+      "name": "empty interval",
+      "window": [
+        480,
+        480
+      ],
+      "rows": []
+    },
+    {
+      "name": "active comp",
+      "window": [
+        0,
+        960
+      ],
+      "scope": [
+        "melody"
+      ],
+      "rows": [
+        0
+      ]
+    },
+    {
+      "name": "inactive output",
+      "window": [
+        0,
+        960
+      ],
+      "scope": [
+        "melody",
+        "first-out"
+      ],
+      "rows": []
+    },
+    {
+      "name": "recorded source",
+      "window": [
+        0,
+        960
+      ],
+      "scope": [
+        "melody",
+        "second-source"
+      ],
+      "rows": []
+    },
+    {
+      "name": "wrong owner",
+      "window": [
+        0,
+        960
+      ],
+      "scope": [
+        "rhythm",
+        "second-out"
+      ],
+      "error": "SDK.UNRESOLVED_RESOURCE"
+    },
+    {
+      "name": "missing track",
+      "window": [
+        0,
+        960
+      ],
+      "scope": [
+        "absent"
+      ],
+      "error": "SDK.UNRESOLVED_RESOURCE"
+    },
+    {
+      "name": "clip without track",
+      "window": [
+        0,
+        960
+      ],
+      "scope": [
+        null,
+        "fill"
+      ],
+      "error": "SDK.INVALID_ARGUMENT"
+    },
+    {
+      "name": "invalid window",
+      "window": [
+        3,
+        2
+      ],
+      "error": "SDK.INVALID_ARGUMENT"
+    },
+    {
+      "name": "byte limit",
+      "window": [
+        0,
+        0
+      ],
+      "bytes": 1,
+      "error": "SDK.RESOURCE_LIMIT"
+    },
+    {
+      "name": "work limit",
+      "window": [
+        0,
+        0
+      ],
+      "checks": 1,
+      "error": "SDK.RESOURCE_LIMIT"
+    },
+    {
+      "name": "invalid comp flag",
+      "window": [
+        0,
+        0
+      ],
+      "patch": {
+        "tracks/0/clips/1/enabled": true
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "null selection",
+      "window": [
+        0,
+        960
+      ],
+      "patch": {
+        "takeGroups/0/activeCompId": null,
+        "tracks/0/clips/3/enabled": false
+      },
+      "rows": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "switch comp",
+      "window": [
+        0,
+        960
+      ],
+      "patch": {
+        "takeGroups/0/activeCompId": "comp-first",
+        "tracks/0/clips/3/enabled": false,
+        "tracks/0/clips/1/enabled": true
+      },
+      "rows": [
+        3,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "disabled track",
+      "window": [
+        0,
+        960
+      ],
+      "patch": {
+        "tracks/1/enabled": false
+      },
+      "rows": [
+        0
+      ]
+    },
+    {
+      "name": "bad duration",
+      "window": [
+        0,
+        0
+      ],
+      "patch": {
+        "tracks/1/clips/0/notes/0/duration": null
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "unsafe end",
+      "window": [
+        0,
+        960
+      ],
+      "patch": {
+        "tracks/1/clips/0/notes/0/duration": 9007199254740991
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "ambiguous note",
+      "window": [
+        0,
+        0
+      ],
+      "patch": {
+        "tracks/1/clips/0/notes/1/id": "pickup"
+      },
+      "error": "SDK.INVALID_STRUCTURE"
+    },
+    {
+      "name": "5.4 input",
+      "window": [
+        0,
+        960
+      ],
+      "patch": {
+        "version": "5.4.0"
+      },
+      "error": "SDK.UNSUPPORTED_FORMAT"
+    },
+    {
+      "name": "clip choices",
+      "window": [
+        0,
+        960
+      ],
+      "patch": {
+        "clipChoices": {}
+      },
+      "error": "SDK.UNSUPPORTED_FORMAT"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SdkToolContract.h"
+#include "plugins/tools/NativeTool.h"
 #include <juce_core/juce_core.h>
 #include <set>
 
@@ -38,6 +39,23 @@ inline juce::Result makeContext(const juce::var& score, TickRange range, juce::v
         data->setProperty(key, selected);
     }
     context = juce::var(data.release());
+    return juce::Result::ok();
+}
+
+inline juce::Result read(ostfstudio::tools::NativeTool& tool, const juce::var& score, TickRange range,
+                         juce::int64 revision, std::string& wire, juce::Array<juce::var>& additions) {
+    juce::var context;
+    if (const auto result = makeContext(score, range, context); result.failed()) return result;
+    const auto compact = juce::JSON::FormatOptions{}.withSpacing(juce::JSON::Spacing::none);
+    std::string envelope, bytes;
+    if (auto result = sdktool::encodeRequest(tool.descriptor(), "edit-scale", "harmony-range",
+        juce::JSON::toString(context, compact).toStdString(), envelope); result.failed())
+        return result;
+    if (auto result = tool.propose(envelope, bytes); result.failed()) return result;
+    const auto rows = sdktool::stageScaleAdditions(bytes, range, score["harmony"]["scales"], revision, revision);
+    if (!rows.isArray()) return juce::Result::fail(TRANS("Invalid or conflicting scale proposal."));
+    wire = std::move(bytes);
+    additions = *rows.getArray();
     return juce::Result::ok();
 }
 

@@ -6,7 +6,16 @@ struct SurfaceAction {
     enum Kind { none, fader, relativePan, arm, solo, mute, select, bankLeft, bankRight,
                 channelLeft, channelRight, rewind, forward, stop, play, record } kind = none;
     int index = 0, value = 0;
+    size_t surface = 0;
 };
+
+inline constexpr int surfaceBankWidth(bool mainConnected, bool extenderConnected) {
+    return 8 * (mainConnected && extenderConnected ? 2 : 1);
+}
+
+inline constexpr int surfaceChannel(int bank, size_t surface, int strip, bool mainConnected) {
+    return bank + (surface == 1 && mainConnected ? 8 : 0) + strip;
+}
 
 inline SurfaceAction mackieAction(const juce::MidiMessage& m) {
     using A = SurfaceAction;

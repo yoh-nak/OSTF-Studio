@@ -7,6 +7,12 @@
 #include <cmath>
 #include <iostream>
 
+int checkFlagshipBrowser();
+int checkClapBrowserScan(const juce::File&);
+int checkBundledToolsBrowser();
+int checkPortableStockBrowser();
+int checkNativeTools();
+int checkProjectGenerator(bool expectInstalled);
 int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance>, std::unique_ptr<juce::AudioPluginInstance>);
 
 namespace {
@@ -225,11 +231,14 @@ private:
 
 int checkStockEffects(const juce::StringArray&);
 int checkStudioInstruments(const juce::StringArray&);
+int checkSingerPlayback(const juce::StringArray&);
 int checkTrackView(const juce::File&);
-int checkSdkTimeline(const juce::String& screenshot);
+void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> finished);
+void checkSdkProvider(juce::Component& studio, const juce::File& root, std::function<void(int)> finished);
 int checkSdkCopyTools(const juce::StringArray&);
 int checkLiveSession(const juce::File&);
 std::unique_ptr<juce::Timer> startPluginFocusCheck(const juce::File&, std::function<void(int)>);
+std::unique_ptr<juce::Timer> startProjectNotesCheck(const juce::File&, const juce::File&, std::function<void(int)>);
 std::unique_ptr<juce::Timer> startVocalTrackCheck(const juce::File&, const juce::File&, bool, std::function<void(int)>);
 int checkPianoEdits(const juce::File&);
 int checkNativeComps(const juce::File&);
@@ -264,6 +273,12 @@ public:
                 quit();
             };
             windowCheck_ = startPluginFocusCheck(juce::File(args[1]), finished);
+            return;
+        }
+        if (args[0] == "--project-notes-smoke") {
+            const auto capture = [&](int index) { return args[index].isEmpty() ? juce::File{} : juce::File(args[index]); };
+            windowCheck_ = startProjectNotesCheck(capture(1), capture(2),
+                [this](int result) { setApplicationReturnValue(result); quit(); });
             return;
         }
 #if JUCE_WINDOWS && defined(_MSC_VER)
@@ -305,9 +320,9 @@ public:
             });
             return;
         }
-        if (args.size() == 3 && args[0] == "--studio-instruments-smoke") {
+        if (args.size() == 3 && (args[0] == "--studio-instruments-smoke" || args[0] == "--singer-playback-smoke")) {
             juce::MessageManager::callAsync([this,args] {
-                setApplicationReturnValue(checkStudioInstruments(args));
+                setApplicationReturnValue(args[0] == "--singer-playback-smoke" ? checkSingerPlayback(args) : checkStudioInstruments(args));
                 quit();
             });
             return;
@@ -319,10 +334,22 @@ public:
             });
             return;
         }
+        if (args.size() == 1 && args[0] == "--flagship-browser-smoke") {
+            juce::MessageManager::callAsync([this] { setApplicationReturnValue(checkFlagshipBrowser()); quit(); });
+            return;
+        }
         if (args.size() == 1 && args[0] == "--asio-backend-smoke") {
             std::unique_ptr<juce::AudioIODeviceType> backend(juce::AudioIODeviceType::createAudioIODeviceType_ASIO());
             setApplicationReturnValue(backend && backend->getTypeName() == "ASIO" ? 0 : 1);
             quit();
+            return;
+        }
+        if (args.size() == 2 && args[0] == "--sdk-provider-smoke") {
+            juce::MessageManager::callAsync([this, root = juce::File(args[1])] {
+                mainWindow_ = createStudioWindow();
+                checkSdkProvider(*mainWindow_->getContentComponent(), root,
+                    [this](int code) { setApplicationReturnValue(code); quit(); });
+            });
             return;
         }
         if (args.size() == 3 && args[0] == "--gm-plugin-smoke") {
@@ -332,9 +359,62 @@ public:
             });
             return;
         }
-        if ((args.size() == 2 || args.size() == 3) && args[0] == "--scan-vst3") {
-            juce::MessageManager::callAsync([this, token = args[1], target = args[2]] {
-                setApplicationReturnValue(PluginBrowser::runScanWorker(token, target));
+        if (args.size() == 2 && args[0] == "--clap-browser-smoke") {
+            juce::MessageManager::callAsync([this, args] {
+                setApplicationReturnValue(checkClapBrowserScan(juce::File(args[1])));
+                quit();
+            });
+            return;
+        }
+        if (args[0] == "--portable-stock-browser-smoke") {
+            setApplicationReturnValue(checkPortableStockBrowser());
+            quit();
+            return;
+        }
+        if (args[0] == "--bundled-tools-browser-smoke") {
+            juce::MessageManager::callAsync([this] {
+                setApplicationReturnValue(checkBundledToolsBrowser());
+                quit();
+            });
+            return;
+        }
+        if (args[0] == "--project-generator-smoke" || args[0] == "--project-generator-missing-smoke") {
+            setApplicationReturnValue(checkProjectGenerator(args[0] == "--project-generator-smoke"));
+            quit();
+            return;
+        }
+        if (args[0] == "--native-tools-smoke") {
+            juce::MessageManager::callAsync([this] {
+                setApplicationReturnValue(checkNativeTools());
+                quit();
+            });
+            return;
+        }
+        if ((args.size() == 2 || args.size() == 3) && (args[0] == "--scan-plugins" || args[0] == "--scan-vst3")) {
+            auto scan = [token = args[1], target = args[2]] {
+                return PluginBrowser::runScanWorker(token, target);
+            };
+#if JUCE_INTERNAL_HAS_AU
+            if (args[2].isEmpty() || args[2].startsWith("--") || juce::File(args[2]).hasFileExtension("component;appex")) {
+                // AUv3 creation completes on the message thread. Keep it dispatching
+                // while the scanner waits in the dedicated scan subprocess.
+                if (!juce::Thread::launch([scan = std::move(scan)] {
+                    const auto result = scan();
+                    juce::MessageManager::callAsync([result] {
+                        if (auto* app = juce::JUCEApplicationBase::getInstance()) {
+                            app->setApplicationReturnValue(result);
+                            app->quit();
+                        }
+                    });
+                })) {
+                    setApplicationReturnValue(1);
+                    quit();
+                }
+                return;
+            }
+#endif
+            juce::MessageManager::callAsync([this, scan = std::move(scan)] {
+                setApplicationReturnValue(scan());
                 quit();
             });
             return;
@@ -355,10 +435,11 @@ public:
                 startup_.reset();
                 openQueuedDocument([this, startupSmoke, timelineSmoke, screenshot](bool opened) {
                     if (startupSmoke) {
-                        int result = mainWindow_ && mainWindow_->isShowing() && opened ? 0 : 1;
-                        if (result == 0 && timelineSmoke) result = checkSdkTimeline(screenshot);
-                        setApplicationReturnValue(result);
-                        quit();
+                        const auto finish = [this](int result) { setApplicationReturnValue(result); quit(); };
+                        const bool ready = mainWindow_ && mainWindow_->isShowing() && opened;
+                        if (timelineSmoke && (ready || (!opened && mainWindow_ && screenshot == "--rejected-ostfp")))
+                            checkSdkTimeline(screenshot, finish);
+                        else finish(ready ? 0 : 1);
                     }
                 });
             });

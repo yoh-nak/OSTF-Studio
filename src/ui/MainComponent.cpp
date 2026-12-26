@@ -1,6 +1,7 @@
 #include "ui/PluginPicker.h"
 #include "ui/SongMusic.h"
 #include <deque>
+#include "ui/OptionalToolModule.h"
 #include "app/StudioVersion.h"
 #include "plugins/studio/HostAudio.h"
 #include "ui/Notation.h"
@@ -9,7 +10,9 @@
 #include "plugins/HardwarePanel.h"
 #include "ui/DawProject.h"
 #include "ui/SdkTimelineView.h"
+#include "ui/SdkPerformanceTools.h"
 #include "ui/SdkExchangeView.h"
+#include "ui/SdkScoreOverview.h"
 #include "ui/SdkCopyTool.h"
 #include "ui/SdkLite.h"
 #include "ui/SdkProjectHistory.h"
@@ -37,12 +40,13 @@ constexpr auto muted = 0xffaab6c4;
 constexpr auto accent = 0xff46bdb2;
 constexpr auto hardwareAmber = 0xffe7b46c;
 constexpr int menuHeight = 28;
-int toolbarButtonWidth(int width) { return std::clamp(width / 24, 24, 39); }
+constexpr int toolbarWrapWidth=1410;
+int toolbarButtonWidth(int width) { return std::clamp((width-48) / 23, 24, 39); }
 
 int viewBarHeight(int width) {
-    const bool wrapIcons = width < 1160;
-    const int available = width - (wrapIcons ? 32 : 80) - (wrapIcons ? 9 : 28) * toolbarButtonWidth(width);
-    const int rows = (wrapIcons ? 2 : 1) + (available < 394 ? 1 : 0);
+    const bool wrapIcons = width < toolbarWrapWidth;
+    const int available = width - (wrapIcons ? 40 : 80) - (wrapIcons ? 11 : 34) * toolbarButtonWidth(width);
+    const int rows = (wrapIcons ? 2 : 1) + (available < 335 ? 1 : 0);
     return 32 * rows;
 }
 constexpr int minInterfaceScale = 75;
@@ -129,13 +133,12 @@ bool stackTimelineNavigation(int innerWidth, int workspaceHeight) {
 
 enum MenuCommand { openFile = 1, createProject, showPiano, showMixer, showDevices, showAbout, showPlugins,
                    saveScore, saveProject, showOutputs, addPitched, addDrums, addAudio, removeTrack,
-                   exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, studioArrangement, studioLyric, studioVocal, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
-                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, copySingerScore, toggleInspector };
-constexpr const char* studioModes[]{"AI Arrangement Studio","AI Lyric Studio","AI Vocal Studio"};
-static_assert(std::size(studioModes) == studioVocal - studioArrangement + 1);
+                   exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
+                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportVsqxLead, exportVsqxChorus, exportVsqxAll, exportUstxLead, exportUstxChorus, exportUstxAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, freezeTrackItem, unfreezeTrackItem, freezeAllItem, unfreezeAllItem, scanPluginsSetting, scanFoldersSetting, copySingerScore, toggleInspector, showProjectNotes };
 constexpr int historyLimits[]{16, 32, 64, 128}, historyMemoryOptions[]{8, 16, 32, 64}, meterRates[]{6, 12, 24};
 constexpr int historyCountMenu = 600, historyMemoryMenu = 610, meterRateMenu = 620;
 constexpr int chooseSdkPython = 635;
+constexpr int generationProviders = 636;
 juce::File configuredSdkPython(juce::PropertiesFile& settings) {
     const auto configured = settings.getValue("sdkWriterPython", juce::SystemStats::getEnvironmentVariable("OSTF_SDK_PYTHON", {}));
     if (configured.isNotEmpty()) return juce::File::isAbsolutePath(configured) ? juce::File(configured) : juce::File{};
@@ -159,8 +162,8 @@ void selectSdkPython(std::unique_ptr<juce::FileChooser>& chooser, std::function<
 }
 constexpr int firstThemeId = 89;
 constexpr int themeCount = static_cast<int>(std::size(ostfstudio::console::finishes));
-constexpr int timelineMenuBase = 100;
-constexpr int showTheory = 80, showChordFit = 81, showScaleFit = 82, scaleReferenceBase = 1000;
+constexpr int timelineMenuBase = 100, revealGlobalTimeline = 109;
+constexpr int showTheory = 80, showChordFit = 81, showScaleFit = 82, showClipMemos = 84, scaleReferenceBase = 1000;
 constexpr int musicSettings = 83, musicTransform = 85, musicAudition = 86, undoScore = 87, redoScore = 88;
 constexpr int demoMenuBase = 300;
 constexpr struct { const char* title; const char* resource; bool showOpeningTakes = false; } gallery[] {
@@ -194,9 +197,15 @@ juce::String vocalDepthKind(const juce::String& lane) {
 
 juce::var instrumentReference(const juce::PluginDescription& description) {
     auto ref = std::make_unique<juce::DynamicObject>();
-    ref->setProperty("format", "vst3");
-    ref->setProperty("pluginId", juce::String::toHexString(description.uniqueId));
-    ref->setProperty("namespace", "org.juce.vst3.uid");
+    if (description.pluginFormatName == "AudioUnit") {
+        ref->setProperty("format", "au");
+        ref->setProperty("pluginId", description.fileOrIdentifier);
+        ref->setProperty("namespace", "org.juce.au.identifier");
+    } else {
+        ref->setProperty("format", "vst3");
+        ref->setProperty("pluginId", juce::String::toHexString(description.uniqueId));
+        ref->setProperty("namespace", "org.juce.vst3.uid");
+    }
     ref->setProperty("name", description.name);
     if (description.manufacturerName.isNotEmpty()) ref->setProperty("vendor", description.manufacturerName);
     return juce::var(ref.release());
@@ -599,6 +608,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         theoryVisible_ = config->getBoolValue("theoryGuide", false);
         chordFitVisible_ = config->getBoolValue("showChordFit", true);
         scaleFitVisible_ = config->getBoolValue("showScaleFit", true);
+        clipMemoVisible_ = config->getBoolValue("showClipMemos", true);
     }
     transport_.enableChannelSpectra();
     auto* prefs = viewPreferences_.getUserSettings();
@@ -673,6 +683,10 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     addView(lanesButton_, "Global Timeline Lanes", 0);
     addView(arrangementButton_, "Arrangement", showArrangement);
     addView(liveButton_,"Live session",openLiveSession);
+    addView(freezeAllButton_, "Freeze all tracks", freezeAllItem);
+    addView(unfreezeAllButton_, "Unfreeze all tracks", unfreezeAllItem);
+    freezeAllButton_.setComponentID("freeze-all-tracks");
+    unfreezeAllButton_.setComponentID("unfreeze-all-tracks");
     addChildComponent(live_);
     addChildComponent(liveTracks_);
     addChildComponent(liveMatrix_);
@@ -820,6 +834,9 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     addView(songInfoButton_, "Song information", showSongInformation);
     addView(chordFitButton_, "Chord fit", showChordFit);
     addView(scaleFitButton_, "Scale fit", showScaleFit);
+    addView(clipMemoButton_, "Clip memo buttons", showClipMemos);
+    clipMemoButton_.setComponentID("clip-memo-visibility");
+    clipMemoButton_.setToggleable(true);
     chordFitButton_.setToggleable(true); scaleFitButton_.setToggleable(true);
     addView(theoryButton_, "Show Theory Guide", showTheory);
     theoryButton_.setComponentID("theory-guide");
@@ -1031,6 +1048,10 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     midiDrag_.writeMidi = [this](juce::OutputStream& stream) { return selectedTrack_ && writeTrackMidi(*selectedTrack_, stream); };
     midiDrag_.reportError = [this](const juce::String& error) { statusLabel_.setText(error, juce::dontSendNotification); };
     addChildComponent(mixer_);
+    mixer_.setOutputVisibility(viewPreferences_.getUserSettings()->getIntValue("mixerOutputVisibility", 7));
+    mixer_.outputVisibilityChanged = [this](int mask) {
+        viewPreferences_.getUserSettings()->setValue("mixerOutputVisibility", mask);
+    };
     pianoGrid_.selectionChanged = [this] { pianoInspector_.updateActions(pianoGrid_.grid > 1, pianoGrid_.selection.size()); repaint(); };
     addChildComponent(pianoGrid_);
     addChildComponent(vocalLane_);
@@ -1391,6 +1412,13 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     clipLane_.select = [this](std::optional<double> bar) { selectEditorClip(bar, true); };
     addChildComponent(pianoRuler_);
     rowOverlay_.addAndMakeVisible(ruler_);
+    addChildComponent(projectNotes_);
+    projectNotes_.onChange=[this](const juce::String& text) {
+        if (canEditLaneMemos() && laneMemos_.song!=text) {
+            laneMemos_.song=text;
+            markSessionEdited();
+        }
+    };
     clipCard_.setComponentID("clip-inspector");
     for (auto* label:{&clipValue_,&clipRange_,&clipDescription_}) {
         clipCard_.addAndMakeVisible(label);
@@ -1433,7 +1461,6 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         };
         rowOverlay_.addChildComponent(grip);
     }
-    studioModeIndex_ = std::clamp(viewPreferences_.getUserSettings()->getIntValue("aiStudioMode", 1), 1, int(std::size(studioModes))) - 1;
     addAndMakeVisible(aiButton_);
     aiButton_.setComponentID("chatgpt-connection");
     addChildComponent(modelPicker_);
@@ -1509,6 +1536,9 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     addChildComponent(verticalScroll_);
     setupOutputTracks();
     pluginFormats_.addFormat(std::make_unique<juce::VST3PluginFormat>());
+#if JUCE_INTERNAL_HAS_AU
+    pluginFormats_.addFormat(std::make_unique<juce::AudioUnitPluginFormat>());
+#endif
     trackPicker_.setTitle(TRANS("Arrangement track"));
     trackPicker_.setTextWhenNothingSelected(TRANS("Select track"));
     trackPicker_.onChange = [this] {
@@ -1529,7 +1559,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     mixer_.chooseHardwareOutput = [this](bool cue, juce::Component* anchor) { chooseHardwareOutput(cue,anchor); };
     mixer_.recordArmChanged = [this](size_t track, bool armed) { setRecordArm(track, armed); };
     mixer_.channelChanged = [this](std::size_t index) {
-        markSessionEdited();
+        markSessionEdited(false);
         auto& controls = *trackControls_[index];
         const auto& mix = mixer_.channel(index);
         controls.mute.setToggleState(mix.muted, juce::dontSendNotification);
@@ -1544,7 +1574,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     };
     mixer_.cueMonitorChanged = [this](bool listen) { transport_.setListenToCue(listen); };
     mixer_.routingChanged = [this] {
-        markSessionEdited();
+        markSessionEdited(false);
         for (std::size_t i = 0; i < outputControls_.size(); ++i) {
             outputControls_[i].volume.setValue(mixer_.outputVolume(i), juce::dontSendNotification);
             outputControls_[i].mute.setToggleState(mixer_.routing().outputMuted[i], juce::dontSendNotification);
@@ -1570,10 +1600,12 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     newProject();
 }
 
-juce::StringArray MainComponent::getMenuBarNames() { return {TRANS("File"), TRANS("View"), TRANS("Edit"), TRANS("Track"), TRANS("Mode"), TRANS("Settings"), TRANS("Help")}; }
+juce::StringArray MainComponent::getMenuBarNames() { return {TRANS("File"), TRANS("View"), TRANS("Edit"), TRANS("Track"), TRANS("Convert"), TRANS("Settings"), TRANS("Help")}; }
 
 juce::PopupMenu MainComponent::timelineMenu() const {
     juce::PopupMenu lanes;
+    lanes.addItem(revealGlobalTimeline, TRANS("Go to global timeline"), project_ && rowOverlay_.isVisible());
+    lanes.addSeparator();
     for (std::size_t i = 0; i < std::size(selectableTimelineLanes); ++i)
         lanes.addItem(timelineMenuBase + static_cast<int>(i), juce::translate(timelineMenuLabels[i]), true,
                       (timelineLaneMask_ & laneBit(selectableTimelineLanes[i])) != 0);
@@ -1744,37 +1776,14 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
         case 0: {
             menu.addItem(createProject, TRANS("New project"));
             menu.addItem(openFile, TRANS("Open project..."));
-            menu.addItem(importDawProject, TRANS("Import DAWproject..."), !recordTrack_);
             juce::PopupMenu demos;
             for (std::size_t i = 0; i < std::size(gallery); ++i)
                 demos.addItem(demoMenuBase + static_cast<int>(i), juce::translate(gallery[i].title));
             menu.addSubMenu(TRANS("Demo songs"), demos);
-            menu.addItem(showSongInformation, TRANS("Song information..."), project_ != nullptr);
-            menu.addSubMenu(TRANS("Transpose and tempo"), musicMenu(), project_ != nullptr);
             menu.addSeparator();
             menu.addItem(copySingerScore, TRANS("Copy OSTF score for Singer"), project_ && !project_->sourceScore.isEmpty() && !recordTrack_);
             menu.addItem(saveScore, TRANS("Save as OSTF..."), canEditTracks());
             menu.addItem(saveProject, TRANS("Save as OSTFP..."), canEditTracks());
-            menu.addItem(exportDawProject, TRANS("Export DAWproject..."), project_ && !recordTrack_);
-            menu.addItem(exportMixAudio, TRANS("Export mix as audio..."), canEditTracks() && !recordTrack_ && !rendering_);
-            juce::PopupMenu midi;
-            midi.addItem(exportMidi0, TRANS("Format 0 - single track"));
-            midi.addItem(exportMidi1, TRANS("Format 1 - separate tracks"));
-            menu.addSubMenu(TRANS("Save as MIDI (SMF)"), midi, project_ != nullptr);
-            menu.addSeparator();
-            juce::PopupMenu printing;
-            printing.addItem(printLeadSheet,TRANS("Print lead sheet"));
-            printing.addItem(printPartScore,TRANS("Print score"));
-            menu.addSubMenu(TRANS("Print"),printing,project_!=nullptr);
-            menu.addItem(exportMusicXml, TRANS("Export MusicXML..."), project_ != nullptr);
-            menu.addItem(exportChordPro, TRANS("Export ChordPro..."), project_ != nullptr);
-            juce::PopupMenu svp;
-            svp.addItem(exportSvpLead, TRANS("Lead melody only"));
-            svp.addItem(exportSvpChorus, TRANS("Chorus only"));
-            svp.addItem(exportSvpAll, TRANS("Lead melody and chorus"));
-            menu.addSubMenu(TRANS("Export Synthesizer V (.svp)"), svp, project_ != nullptr);
-            menu.addSeparator();
-            menu.addItem(importMedia, TRANS("Import and transcription"));
             break;
         }
         case 1: {
@@ -1790,6 +1799,8 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             menu.addSubMenu(TRANS("Theory Guide"), theoryMenu(), lanesButton_.isEnabled());
             menu.addItem(showChordFit, TRANS("Chord fit"), project_ != nullptr, chordFitVisible_);
             menu.addItem(showScaleFit, TRANS("Scale fit"), project_ != nullptr, scaleFitVisible_);
+            menu.addItem(showProjectNotes, TRANS("Project notes"), project_ != nullptr);
+            menu.addItem(showClipMemos, TRANS("Clip memo buttons"), project_ != nullptr, clipMemoVisible_);
             menu.addSeparator();
             menu.addItem(openLiveSession,TRANS("Live session"),project_!=nullptr,workspaceMode_==WorkspaceMode::live);
             menu.addItem(showLeadSheet, TRANS("Lead sheet"), project_ != nullptr, leadButton_.getToggleState());
@@ -1797,21 +1808,54 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             break;
         }
         case 2:
+            menu.addItem(showSongInformation, TRANS("Song information..."), project_ != nullptr);
+            menu.addSubMenu(TRANS("Transpose and tempo"), musicMenu(), project_ != nullptr);
+            menu.addSeparator();
             menu.addItem(undoScore, TRANS("Undo"), project_ && !recordTrack_ && noteHistoryCursor_ > 0);
             menu.addItem(redoScore, TRANS("Redo"), project_ && !recordTrack_ && noteHistoryCursor_ < noteHistory_.size());
             menu.addSubMenu(TRANS("Edit history"), editHistoryMenu(), project_ && !recordTrack_ && !noteHistory_.empty());
             if (juce::SystemClipboard::getTextFromClipboard().startsWith(ostfstudio::scale::clipboardReturnPrefix))
                 menu.addItem(pasteScaleReturn, TRANS("Paste scales from Scale Editor"), canEditTracks() && !recordTrack_);
             break;
-        case 4:
-            for (int i = 0; i < int(std::size(studioModes)); ++i)
-                menu.addItem(studioArrangement + i, studioModes[i], true, i == studioModeIndex_);
+        case 4: {
+            menu.addItem(importDawProject, TRANS("Import DAWproject..."), !recordTrack_);
+            menu.addItem(importMedia, TRANS("Import and transcription"));
+            menu.addSeparator();
+            menu.addItem(exportDawProject, TRANS("Export DAWproject..."), project_ && !recordTrack_);
+            menu.addItem(exportMixAudio, TRANS("Export mix as audio..."), canEditTracks() && !recordTrack_ && !rendering_);
+            juce::PopupMenu midi;
+            midi.addItem(exportMidi0, TRANS("Format 0 - single track"));
+            midi.addItem(exportMidi1, TRANS("Format 1 - separate tracks"));
+            menu.addSubMenu(TRANS("Save as MIDI (SMF)"), midi, project_ != nullptr);
+            menu.addSeparator();
+            juce::PopupMenu printing;
+            printing.addItem(printLeadSheet,TRANS("Print lead sheet"));
+            printing.addItem(printPartScore,TRANS("Print score"));
+            menu.addSubMenu(TRANS("Print"),printing,project_!=nullptr);
+            menu.addItem(exportMusicXml, TRANS("Export MusicXML..."), project_ != nullptr);
+            menu.addItem(exportChordPro, TRANS("Export ChordPro..."), project_ != nullptr);
+            const auto addVocalMenu = [&](const juce::String& label, int lead, int chorus, int all) {
+                juce::PopupMenu parts;
+                parts.addItem(lead, TRANS("Lead melody only"));
+                parts.addItem(chorus, TRANS("Chorus only"));
+                parts.addItem(all, TRANS("Lead melody and chorus"));
+                menu.addSubMenu(label, parts, project_ != nullptr);
+            };
+            addVocalMenu(TRANS("Export Synthesizer V (.svp)"), exportSvpLead, exportSvpChorus, exportSvpAll);
+            addVocalMenu(TRANS("Export VOCALOID (.vsqx)"), exportVsqxLead, exportVsqxChorus, exportVsqxAll);
+            addVocalMenu(TRANS("Export OpenUtau (.ustx)"), exportUstxLead, exportUstxChorus, exportUstxAll);
             break;
+        }
         case 5: {
             menu.addItem(showDevices, TRANS("Audio / MIDI Devices..."));
             menu.addItem(chooseSdkPython, TRANS("SDK writer Python..."));
             menu.addItem(aiConnections, TRANS("AI connections..."));
-            menu.addItem(controllerSettings, "Mackie Control...", !hostAudio_);
+            menu.addItem(generationProviders, TRANS("Generation providers..."));
+            menu.addItem(controllerSettings, "Mackie Control / XT...", !hostAudio_);
+            juce::PopupMenu plugins;
+            plugins.addItem(scanPluginsSetting, TRANS("Scan plug-ins"));
+            plugins.addItem(scanFoldersSetting, TRANS("Plug-in scan folders") + "...");
+            menu.addSubMenu(TRANS("Plug-ins"), plugins);
             juce::PopupMenu performance, entries, memory, refresh;
             for (int i = 0; i < int(std::size(historyLimits)); ++i) {
                 entries.addItem(historyCountMenu + i, juce::String(historyLimits[i]), true, historyLimits[i] == historyLimit_);
@@ -1858,6 +1902,14 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             menu.addItem(renameTrackItem, TRANS("Rename track..."), editable && selectedTrack_ && *selectedTrack_ < project_->sourceTrackCount());
             menu.addItem(copyTrack, TRANS("Duplicate track"), add && selectedTrack_ && *selectedTrack_ < project_->sourceTrackCount());
             menu.addItem(bounceTrackAudio, TRANS("Bounce tracks to one audio track") + (selectedTrack_ ? " (" + juce::String(int(bounceSelection(*selectedTrack_).size())) + ")" : juce::String{}), selectedTrack_ && canBounce(*selectedTrack_));
+            const auto selectedFrozen = selectedTrack_ && trackFrozen(*selectedTrack_);
+            menu.addItem(selectedFrozen ? unfreezeTrackItem : freezeTrackItem,
+                         selectedFrozen ? TRANS("Unfreeze track") : TRANS("Freeze track"),
+                         selectedFrozen ? canChangeFreeze() : selectedTrack_ && canFreeze(*selectedTrack_));
+            bool freezable = false;
+            for (size_t i = 0; project_ && i < project_->sourceTrackCount() && !freezable; ++i) freezable = canFreeze(i);
+            menu.addItem(freezeAllItem, TRANS("Freeze all tracks"), freezable);
+            menu.addItem(unfreezeAllItem, TRANS("Unfreeze all tracks"), canChangeFreeze() && !frozenTracks_.empty());
             menu.addItem(removeTrack, TRANS("Delete selected track..."), editable && selectedTrack_ && *selectedTrack_ < project_->sourceTrackCount());
             break;
         }
@@ -1865,14 +1917,47 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
     return menu;
 }
 
-void MainComponent::menuItemSelected(int item, int) {
-    if (item >= studioArrangement && item <= studioVocal) {
-        studioModeIndex_ = item - studioArrangement;
-        viewPreferences_.getUserSettings()->setValue("aiStudioMode", studioModeIndex_ + 1);
-        applyAiSelection();
-        menuItemsChanged();
-        return;
+ostfstudio::SdkClipDestination MainComponent::sdkClipDestination() {
+    auto safe = juce::Component::SafePointer(this);
+    ostfstudio::SdkClipDestination target;
+    juce::StringArray ids;
+    if (safe->project_) for (size_t i = 0; i < safe->project_->sourceTrackCount(); ++i) {
+        if (safe->project_->trackKinds[i] != ostfstudio::TrackKind::pitched) continue;
+        if (safe->selectedTrack_ == i) target.selected = ids.size();
+        const auto id = safe->project_->trackIds[int(i)];
+        ids.add(id);
+        target.tracks.add(juce::String::fromUTF8(safe->project_->trackLanes[i].label) + "  [" + id + "]");
     }
+    target.playheadAndEnd = [safe] {
+        return safe && safe->project_ ? std::make_pair(std::max<juce::int64>(0, safe->cursorTick_), safe->project_->playbackEndTick())
+                                      : std::pair<juce::int64, juce::int64>{};
+    };
+    target.place = [safe, ids, generation = safe->projectGeneration_](const ostfstudio::SdkScoreInspection& source,
+                      size_t track, size_t clip, int index, juce::int64 tick) {
+        if (!safe || safe->projectGeneration_ != generation || !safe->canEditTracks() || safe->recordTrack_
+            || safe->livePerformanceActive_ || safe->chordReviewBlocksSwitch() || !juce::isPositiveAndBelow(index, ids.size()))
+            return juce::Result::fail(TRANS("The arrangement is unavailable for editing."));
+        const auto dest = safe->project_->trackIds.indexOf(ids[index]);
+        if (dest < 0) return juce::Result::fail(TRANS("Choose a matching destination track."));
+        const bool playing = safe->transportActive_;
+        if (playing) safe->stopTransport();
+        juce::MemoryBlock before;
+        auto status = ostfstudio::placeSdkClip(source, track, clip, *safe->project_, size_t(dest), tick, before);
+        if (status.failed()) { if (playing) safe->startTransport(false); return status; }
+        safe->rememberScoreEdit(std::move(before), "Place MIDI clip");
+        safe->theory_.reset();
+        safe->refreshTheory();
+        safe->selectTrack(size_t(dest));
+        safe->selectEditorClip(1. + double(tick) / safe->project_->ticksPerBar, false);
+        safe->clipInsertionTick_ = tick;
+        safe->finishNoteEdit(playing);
+        safe->repaint();
+        return status;
+    };
+    return target;
+}
+
+void MainComponent::menuItemSelected(int item, int) {
     if (juce::isPositiveAndBelow(item - historyCountMenu, int(std::size(historyLimits)))) {
         historyLimit_ = historyLimits[item - historyCountMenu];
         viewPreferences_.getUserSettings()->setValue("historyLimit", historyLimit_);
@@ -1891,6 +1976,7 @@ void MainComponent::menuItemSelected(int item, int) {
     if (item >= firstThemeId && item < firstThemeId + themeCount) {
         pianoInspector_.theme = static_cast<pianoHarmony::Theme>(item - firstThemeId);
         consoleStyle_.setFinish(finish());
+        if (pluginBrowser_) pluginBrowser_->setFinish(finish());
         sendLookAndFeelChange();
         if (auto* config = viewPreferences_.getUserSettings()) {
             config->setValue("workspaceTheme", finish().key);
@@ -1909,6 +1995,15 @@ void MainComponent::menuItemSelected(int item, int) {
         editSongMusic(item == musicTransform ? ostfstudio::SongMusicEdit::transform : ostfstudio::SongMusicEdit::audition); return;
     }
     if (item == undoScore || item == redoScore) { undoPianoEdit(item == redoScore); return; }
+    if (item == showProjectNotes && project_) { projectNotes_.openEditor(); return; }
+    if (item == showClipMemos) {
+        clipMemoVisible_ = !clipMemoVisible_;
+        clipMemoButton_.setToggleState(clipMemoVisible_, juce::dontSendNotification);
+        if (auto* config = viewPreferences_.getUserSettings()) config->setValue("showClipMemos", clipMemoVisible_);
+        viewPreferences_.saveIfNeeded();
+        repaint();
+        return;
+    }
     if (item == showTheory || item == showChordFit || item == showScaleFit || item >= scaleReferenceBase) {
         if (!project_) return;
         if (item == showTheory) {
@@ -1939,6 +2034,12 @@ void MainComponent::menuItemSelected(int item, int) {
         }
         return;
     }
+    if (item == revealGlobalTimeline) {
+        verticalScroll_.setCurrentRangeStart(0, juce::dontSendNotification);
+        resized();
+        repaint();
+        return;
+    }
     if (item >= timelineMenuBase && item < timelineMenuBase + static_cast<int>(std::size(selectableTimelineLanes))) {
         const auto lane = selectableTimelineLanes[static_cast<std::size_t>(item - timelineMenuBase)];
         timelineLaneMask_ ^= laneBit(lane);
@@ -1950,11 +2051,46 @@ void MainComponent::menuItemSelected(int item, int) {
         viewPreferences_.saveIfNeeded();
         refreshTimelineLanes();
         resized();
+        if ((timelineLaneMask_ & laneBit(lane)) && project_ && rowOverlay_.isVisible()) {
+            const auto found = std::find_if(displayedGlobalLanes_.begin(), displayedGlobalLanes_.end(),
+                [lane](const auto& row) { return row.kind == lane; });
+            if (found != displayedGlobalLanes_.end()) {
+                const int height = groupDefaults_[static_cast<std::size_t>(HeightGroup::lanes)];
+                int offset = int(found - displayedGlobalLanes_.begin()) * height;
+                if (theoryVisible_ && std::any_of(displayedGlobalLanes_.begin(), found,
+                    [](const auto& row) { return row.kind == TimelineLane::chord; })) offset += 2 * timelineRowHeight();
+                const auto scroll = verticalScroll_.getCurrentRangeStart();
+                const int available = rowOverlay_.getHeight() - timelineRowHeight();
+                if (offset < scroll || offset + height > scroll + available) {
+                    verticalScroll_.setCurrentRangeStart(offset, juce::dontSendNotification);
+                    resized();
+                }
+            } else if (lane == TimelineLane::voicing && project_->chordVoicingTrack.value_or(trackRows_.size()) < trackRows_.size()) {
+                revealRow(trackRows_[*project_->chordVoicingTrack]);
+            }
+        }
         repaint();
         return;
     }
     switch (item) {
         case openFile: inspectOSTF(); break;
+        case generationProviders: {
+            const auto safe = juce::Component::SafePointer<MainComponent>(this);
+            const auto open = [safe](juce::File python) {
+                if (!safe) return;
+                auto target = safe->sdkClipDestination();
+                ostfstudio::showSdkProviders(*safe.getComponent(), python,
+                    [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); }, std::move(target));
+            };
+            const auto python = configuredSdkPython(*viewPreferences_.getUserSettings());
+            if (python.existsAsFile()) open(python);
+            else selectSdkPython(chooser_, [safe, open](juce::File selected) {
+                if (!safe) return;
+                safe->viewPreferences_.getUserSettings()->setValue("sdkWriterPython", selected.getFullPathName());
+                open(selected);
+            });
+            break;
+        }
         case importDawProject: inspectOSTF(true); break;
         case exportDawProject: saveDocument(SaveFormat::dawproject); break;
         case pasteScaleReturn: pasteScaleChanges(juce::SystemClipboard::getTextFromClipboard()); break;
@@ -1995,6 +2131,16 @@ void MainComponent::menuItemSelected(int item, int) {
         case showLeadSheet: setWorkspaceMode(WorkspaceMode::leadSheet); break;
         case showPartScore: setWorkspaceMode(WorkspaceMode::score); break;
         case controllerSettings: openController(true); break;
+        case scanPluginsSetting:
+        case scanFoldersSetting: {
+            auto& browser = ensurePluginBrowser();
+            browser.setVisible(true);
+            browser.showSamples(false);
+            resized();
+            if (item == scanPluginsSetting) browser.scan();
+            else browser.showScanFolders(this);
+            break;
+        }
         case chooseSdkPython: {
             selectSdkPython(chooser_, [safe = juce::Component::SafePointer<MainComponent>(this)](juce::File python) {
                 if (safe) safe->viewPreferences_.getUserSettings()->setValue("sdkWriterPython", python.getFullPathName());
@@ -2017,10 +2163,20 @@ void MainComponent::menuItemSelected(int item, int) {
         case exportSvpLead: saveDocument(SaveFormat::svpLead); break;
         case exportSvpChorus: saveDocument(SaveFormat::svpChorus); break;
         case exportSvpAll: saveDocument(SaveFormat::svpAll); break;
+        case exportVsqxLead: saveDocument(SaveFormat::vsqxLead); break;
+        case exportVsqxChorus: saveDocument(SaveFormat::vsqxChorus); break;
+        case exportVsqxAll: saveDocument(SaveFormat::vsqxAll); break;
+        case exportUstxLead: saveDocument(SaveFormat::ustxLead); break;
+        case exportUstxChorus: saveDocument(SaveFormat::ustxChorus); break;
+        case exportUstxAll: saveDocument(SaveFormat::ustxAll); break;
         case exportChordPro: saveDocument(SaveFormat::chordPro); break;
         case exportMidi0: saveDocument(SaveFormat::midi0); break;
         case exportMixAudio: chooseAudioExport(); break;
         case bounceTrackAudio: if(selectedTrack_) bounceTracks(*selectedTrack_); break;
+        case freezeTrackItem: if (selectedTrack_) freezeTracks(selectedTrack_); break;
+        case unfreezeTrackItem: if (selectedTrack_) unfreezeTracks(selectedTrack_); break;
+        case freezeAllItem: freezeTracks({}); break;
+        case unfreezeAllItem: unfreezeTracks({}); break;
         case exportMidi1: saveDocument(SaveFormat::midi1); break;
         case languageSystem:
         case languageEnglish:
@@ -2205,6 +2361,8 @@ PluginBrowser& MainComponent::ensurePluginBrowser() {
             if (project_->trackKinds[i]!=ostfstudio::TrackKind::audio && !externalMidi(i))
                 loadTrackPlugin(i,type);
         };
+        pluginBrowser_->setFinish(finish());
+        pluginBrowser_->onProjectTool = [this](const auto& type) { addTool(globalToolOwner, type); };
         pluginBrowser_->onToolMenu = [this](const auto& type) { showSdkToolMenu(type); };
         pluginBrowser_->onTabChanged = [this](bool samples) {
             pluginBrowserButton_.setToggleState(!samples, juce::dontSendNotification);
@@ -2696,7 +2854,7 @@ bool MainComponent::isInterestedInDragSource(const SourceDetails& details) {
     const auto id = details.description.toString();
     return workspaceMode_ == WorkspaceMode::arrangement && project_ &&
            (dynamic_cast<ImportResultRow*>(details.sourceComponent.get()) ||
-            (pluginBrowser_ && (id.startsWith("ostf-vst3:") || (id.startsWith("ostf-media:") && !recordTrack_))));
+            (pluginBrowser_ && ((id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) || (id.startsWith("ostf-media:") && !recordTrack_))));
 }
 
 std::optional<std::size_t> MainComponent::pluginDropTrack(juce::Point<int> position) const {
@@ -2721,21 +2879,25 @@ std::optional<std::size_t> MainComponent::outputDropTrack(juce::Point<int> posit
 
 void MainComponent::itemDragMove(const SourceDetails& details) {
     const auto id = details.description.toString();
-    const auto plugin = pluginBrowser_ && id.startsWith("ostf-vst3:") ? pluginBrowser_->find(id.substring(10)) : std::nullopt;
+    const auto plugin = pluginBrowser_ && (id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) ? pluginBrowser_->find(id.substring(10)) : std::nullopt;
     const bool inMixer = plugin && mixer_.isVisible() && mixer_.getBounds().contains(details.localPosition);
     const auto p = mixer_.getLocalPoint(this,details.localPosition);
     const bool tool = plugin && advertisesTrackTool(*plugin);
     const bool global = tool && !inMixer && globalToolDropAt(details.localPosition)
         && juce::StringArray::fromTokens(plugin->category,"|",{}).contains("OstfGlobal");
+    const bool projectTool = plugin && ostfstudio::projectgenerator::isProjectGenerator(*plugin);
+    const bool projectTarget = projectTool && !inMixer && rowOverlay_.getBounds().contains(details.localPosition);
     const auto targetLane = global ? globalRackAt(details.localPosition) : std::nullopt;
-    if (dropLane_ != targetLane || globalToolDropHighlight_ != global) {
+    const bool highlight=global || projectTarget;
+    if (dropLane_ != targetLane || globalToolDropHighlight_ != highlight) {
         dropLane_=targetLane;
-        globalToolDropHighlight_=global;
+        globalToolDropHighlight_=highlight;
         repaint();
     }
     const auto output = plugin && !plugin->isInstrument && !tool ? (inMixer ? mixer_.dropTargetAt(p,true) : outputDropTrack(details.localPosition)) : std::nullopt;
     auto track = inMixer ? mixer_.dropTargetAt(p,false) : pluginDropTrack(details.localPosition);
     if (!inMixer && tool) if (auto child=childAt(details.localPosition)) track=child->first;
+    if (projectTool && !projectTarget) track.reset();
     if (plugin && track && (trackControls_[*track]->loading ||
         (tool && *track>=project_->sourceTrackCount() && project_->chordVoicingTrack!=track) ||
         (project_->trackKinds[*track]==ostfstudio::TrackKind::audio && (tool ?
@@ -2814,24 +2976,35 @@ void MainComponent::itemDropped(const SourceDetails& details) {
         placeResult(*row, track, tick, false);
         return;
     }
-    if (id.startsWith("ostf-vst3:") && globalToolDropAt(details.localPosition)) {
+    if (id.startsWith("ostf-tool:") && pluginBrowser_) {
+        const auto tool = pluginBrowser_->find(id.substring(10));
+        if (tool && ostfstudio::projectgenerator::isProjectGenerator(*tool)) {
+            if (rowOverlay_.getBounds().contains(details.localPosition) || globalToolDropAt(details.localPosition))
+                addTool(globalToolOwner, *tool);
+            else statusLabel_.setText(TRANS("Drop this tool onto the arrangement or Global Tools."), juce::dontSendNotification);
+            return;
+        }
+    }
+    if ((id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) && globalToolDropAt(details.localPosition)) {
         if (const auto plugin=pluginBrowser_->find(id.substring(10)); plugin && advertisesTrackTool(*plugin))
             if (const auto lane=globalRackAt(details.localPosition)) addTool(globalToolOwner-*lane,*plugin);
         return;
     }
-    if (id.startsWith("ostf-vst3:") && project_ && project_->chordVoicingTrack) {
+    if ((id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) && project_ && project_->chordVoicingTrack) {
         const auto i=*project_->chordVoicingTrack;
         if (i<trackControls_.size()) {
             auto& button=trackControls_[i]->tools;
             if (button.isShowing() && button.getLocalBounds().contains(button.getLocalPoint(this,details.localPosition))) {
-                if (const auto plugin=pluginBrowser_->find(id.substring(10));plugin && advertisesTrackTool(*plugin)) addTool(i,*plugin);
-                return;
+                if (const auto plugin = pluginBrowser_->find(id.substring(10)); plugin && advertisesTrackTool(*plugin)) {
+                    addTool(i, *plugin);
+                    return;
+                }
             }
         }
     }
     const auto p = mixer_.getLocalPoint(this,details.localPosition);
     const bool inMixer = mixer_.isVisible() && mixer_.getBounds().contains(details.localPosition);
-    if (const auto output = inMixer ? mixer_.dropTargetAt(p,true) : outputDropTrack(details.localPosition); output && id.startsWith("ostf-vst3:")) {
+    if (const auto output = inMixer ? mixer_.dropTargetAt(p,true) : outputDropTrack(details.localPosition); output && (id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:"))) {
         if (const auto plugin = pluginBrowser_->find(id.substring(10)); plugin && !plugin->isInstrument && !advertisesTrackTool(*plugin))
             appendEffect(true, *output, *plugin);
         return;
@@ -2919,33 +3092,40 @@ void MainComponent::updateTransportMix() {
 
 void MainComponent::openController(bool show) {
     if (!surfaceWindow_) {
-        surfaceWindow_ = std::make_unique<PluginWindow>("Mackie Control");
+        surfaceWindow_ = std::make_unique<PluginWindow>("Mackie Control / XT");
         surfacePanel_ = new ControllerSurface();
         surfaceWindow_->setContentOwned(surfacePanel_, true);
-        surfaceWindow_->centreWithSize(450, 154);
-        surfacePanel_->selected = [this](juce::MidiDeviceInfo port) {
-            connectController(port);
-            if (mackiePort_ == port.identifier)
-                viewPreferences_.getUserSettings()->setValue("mackieInput", port.identifier);
+        surfaceWindow_->centreWithSize(490, 267);
+        static constexpr const char* inputKeys[]{"mackieInput", "mackieXtInput"};
+        static constexpr const char* outputKeys[]{"mackieOutput", "mackieXtOutput"};
+        surfacePanel_->selected = [this](size_t unit, juce::MidiDeviceInfo port) {
+            connectController(unit, port);
+            if (mackiePorts_[unit] == port.identifier)
+                viewPreferences_.getUserSettings()->setValue(inputKeys[unit], port.identifier);
         };
-        surfacePanel_->selectOutput = [this](const juce::String& id) {
-            connectMackieOutput(id);
-            if (id.isEmpty() || (mackieOutput_ && mackieOutput_->getIdentifier() == id))
-                viewPreferences_.getUserSettings()->setValue("mackieOutput", id);
+        surfacePanel_->selectOutput = [this](size_t unit, const juce::String& id) {
+            connectMackieOutput(unit, id);
+            if ((mackieOutputs_[unit] ? mackieOutputs_[unit]->getIdentifier() : juce::String{}) == id)
+                viewPreferences_.getUserSettings()->setValue(outputKeys[unit], id);
         };
         surfacePanel_->feedback = [this] { updateMackieFeedback(); };
+        surfacePanel_->bankChanged = [this](int direction) {
+            applySurfaceAction({direction < 0 ? ostfstudio::SurfaceAction::bankLeft : ostfstudio::SurfaceAction::bankRight});
+            updateMackieFeedback();
+        };
         auto restore = [this] {
-            const auto outputId = viewPreferences_.getUserSettings()->getValue("mackieOutput");
-            juce::String availableOutput;
-            for (const auto& port : juce::MidiOutput::getAvailableDevices())
-                if (port.identifier == outputId) availableOutput = outputId;
-            connectMackieOutput(availableOutput);
-            const auto saved = viewPreferences_.getUserSettings()->getValue("mackieInput");
-            juce::MidiDeviceInfo match;
-            for (const auto& port : juce::MidiInput::getAvailableDevices())
-                if (port.identifier == saved) match = port;
-            if (match.identifier != mackiePort_) connectController(match);
-            surfacePanel_->refreshPorts(mackiePort_);
+            const auto outputs = juce::MidiOutput::getAvailableDevices();
+            const auto inputs = juce::MidiInput::getAvailableDevices();
+            for (size_t unit = 0; unit < mackiePorts_.size(); ++unit) {
+                const auto output = viewPreferences_.getUserSettings()->getValue(outputKeys[unit]);
+                juce::String available;
+                for (const auto& port : outputs) if (port.identifier == output) available = output;
+                connectMackieOutput(unit, available);
+                const auto input = viewPreferences_.getUserSettings()->getValue(inputKeys[unit]);
+                juce::MidiDeviceInfo match;
+                for (const auto& port : inputs) if (port.identifier == input) match = port;
+                if (match.identifier != mackiePorts_[unit]) connectController(unit, match);
+            }
         };
         restore();
         surfaceDevices_ = juce::MidiDeviceListConnection::make(restore);
@@ -2953,74 +3133,91 @@ void MainComponent::openController(bool show) {
     if (show) showStudioWindow(*surfaceWindow_, *this);
 }
 
-void MainComponent::connectController(juce::MidiDeviceInfo port) {
-    if (recordTrack_) { surfacePanel_->refreshPorts(mackiePort_); return; }
+void MainComponent::connectController(size_t unit, juce::MidiDeviceInfo port) {
+    const auto refresh = [this] {
+        surfacePanel_->refreshPorts(mackiePorts_,
+            {mackieOutputs_[0] ? mackieOutputs_[0]->getIdentifier() : juce::String{},
+             mackieOutputs_[1] ? mackieOutputs_[1]->getIdentifier() : juce::String{}});
+    };
+    if (recordTrack_ || (port.identifier.isNotEmpty() && port.identifier == mackiePorts_[1 - unit])) { refresh(); return; }
     auto& devices = ensureDeviceSettings().midiDevices();
-    const bool opened = port.identifier == mackiePort_ ? openedSurfacePort_
+    const auto previous = mackiePorts_[unit];
+    const bool opened = port.identifier == previous ? openedSurfacePorts_[unit]
         : port.identifier.isNotEmpty() && !devices.isMidiInputDeviceEnabled(port.identifier);
     if (port.identifier.isNotEmpty()) {
         devices.setMidiInputDeviceEnabled(port.identifier, true);
         if (!devices.isMidiInputDeviceEnabled(port.identifier)) {
-            surfacePanel_->refreshPorts(mackiePort_);
+            refresh();
             surfacePanel_->status.setText(TRANS("Could not open MIDI input."), juce::dontSendNotification);
             return;
         }
     }
-    if (openedSurfacePort_ && port.identifier != mackiePort_ &&
-        std::none_of(midiRoutes_.begin(), midiRoutes_.end(), [this](const auto& entry) {
-            return entry.second.enabled && entry.second.port == mackiePort_;
-        })) devices.setMidiInputDeviceEnabled(mackiePort_, false);
-    openedSurfacePort_ = opened;
+    if (openedSurfacePorts_[unit] && port.identifier != previous &&
+        std::none_of(midiRoutes_.begin(), midiRoutes_.end(), [&](const auto& entry) {
+            return entry.second.enabled && entry.second.port == previous;
+        })) devices.setMidiInputDeviceEnabled(previous, false);
+    openedSurfacePorts_[unit] = opened;
     {
         const juce::SpinLock::ScopedLockType lock(surfaceLock_);
-        mackiePort_ = port.identifier;
+        mackiePorts_[unit] = port.identifier;
         surfaceCount_ = 0;
     }
     mackieBank_ = 0;
+    for (auto& feedback : mackieFeedback_) feedback.fill(-1);
     surfacePanel_->status.setText(port.name, juce::dontSendNotification);
-    surfacePanel_->refreshPorts(mackiePort_);
-    attachPadInput(project_ != nullptr || mackiePort_.isNotEmpty());
+    refresh();
+    attachPadInput(project_ != nullptr || mackiePorts_[0].isNotEmpty() || mackiePorts_[1].isNotEmpty());
     if (armedId_.isNotEmpty()) restartInputMonitor();
 }
 
-void MainComponent::connectMackieOutput(const juce::String& id) {
-    if (!mackieOutput_ || mackieOutput_->getIdentifier() != id) {
+void MainComponent::connectMackieOutput(size_t unit, const juce::String& id) {
+    auto& device = mackieOutputs_[unit];
+    const auto& other = mackieOutputs_[1 - unit];
+    if ((!other || other->getIdentifier() != id) && (device ? device->getIdentifier() : juce::String{}) != id) {
         auto output = id.isEmpty() ? nullptr : juce::MidiOutput::openDevice(id);
         if (id.isEmpty() || output) {
-            mackieOutput_ = std::move(output);
-            mackieFeedback_.fill(-1);
+            device = std::move(output);
+            for (auto& feedback : mackieFeedback_) feedback.fill(-1);
         } else surfacePanel_->status.setText(TRANS("Could not open MIDI output."), juce::dontSendNotification);
     }
-    surfacePanel_->refreshOutputs(mackieOutput_ ? mackieOutput_->getIdentifier() : juce::String{});
+    surfacePanel_->refreshPorts(mackiePorts_, {mackieOutputs_[0] ? mackieOutputs_[0]->getIdentifier() : juce::String{},
+        mackieOutputs_[1] ? mackieOutputs_[1]->getIdentifier() : juce::String{}});
 }
 
 void MainComponent::updateMackieFeedback() {
-    if (!mackieOutput_) return;
-    size_t entry = 0;
-    auto send = [&](int value, const juce::MidiMessage& message) {
-        auto& previous = mackieFeedback_[entry++];
-        if (previous != value) {
-            previous = value;
-            mackieOutput_->sendMessageNow(message);
-        }
-    };
-    auto led = [&](int note, bool on) { send(on, juce::MidiMessage::noteOn(1, note, juce::uint8(on ? 127 : 0))); };
+    const bool primary = mackiePorts_[0].isNotEmpty() || mackieOutputs_[0] != nullptr;
+    const bool extender = mackiePorts_[1].isNotEmpty() || mackieOutputs_[1] != nullptr;
     mackieBank_ = std::clamp(mackieBank_, 0, std::max(0, int(trackControls_.size()) - 1));
-    for (int i = 0; i < 8; ++i) {
-        const auto track = size_t(mackieBank_ + i);
-        auto* strip = track < trackControls_.size() ? trackControls_[track].get() : nullptr;
-        const int level = strip ? juce::roundToInt(16383 * strip->volume.valueToProportionOfLength(strip->volume.getValue())) : 0;
-        send(level, juce::MidiMessage::pitchWheel(i + 1, level));
-        const int pan = strip ? 1 + juce::roundToInt(10 * strip->pan.valueToProportionOfLength(strip->pan.getValue())) : 0;
-        send(pan, juce::MidiMessage::controllerEvent(1, 0x30 + i, pan));
-        led(i, strip && strip->arm.getToggleState());
-        led(8 + i, strip && strip->solo.getToggleState());
-        led(16 + i, strip && strip->mute.getToggleState());
-        led(24 + i, strip && selectedTrack_ == track);
+    surfacePanel_->showBank(mackieBank_, ostfstudio::surfaceBankWidth(primary, extender), int(trackControls_.size()));
+    for (size_t unit = 0; unit < mackieOutputs_.size(); ++unit) {
+        if (!mackieOutputs_[unit]) continue;
+        size_t entry = 0;
+        auto send = [&](int value, const juce::MidiMessage& message) {
+            auto& previous = mackieFeedback_[unit][entry++];
+            if (previous != value) {
+                previous = value;
+                mackieOutputs_[unit]->sendMessageNow(message);
+            }
+        };
+        auto led = [&](int note, bool on) { send(on, juce::MidiMessage::noteOn(1, note, juce::uint8(on ? 127 : 0))); };
+        for (int i = 0; i < 8; ++i) {
+            const auto track = size_t(ostfstudio::surfaceChannel(mackieBank_, unit, i, primary));
+            auto* strip = track < trackControls_.size() ? trackControls_[track].get() : nullptr;
+            const int level = strip ? juce::roundToInt(16383 * strip->volume.valueToProportionOfLength(strip->volume.getValue())) : 0;
+            send(level, juce::MidiMessage::pitchWheel(i + 1, level));
+            const int pan = strip ? 1 + juce::roundToInt(10 * strip->pan.valueToProportionOfLength(strip->pan.getValue())) : 0;
+            send(pan, juce::MidiMessage::controllerEvent(1, 0x30 + i, pan));
+            led(i, strip && strip->arm.getToggleState());
+            led(8 + i, strip && strip->solo.getToggleState());
+            led(16 + i, strip && strip->mute.getToggleState());
+            led(24 + i, strip && selectedTrack_ == track);
+        }
+        if (unit == 0) {
+            led(0x5d, !transportActive_);
+            led(0x5e, transportActive_);
+            led(0x5f, recordTrack_.has_value());
+        }
     }
-    led(0x5d, !transportActive_);
-    led(0x5e, transportActive_);
-    led(0x5f, recordTrack_.has_value());
 }
 
 void MainComponent::applySurfaceAction(ostfstudio::SurfaceAction a) {
@@ -3028,19 +3225,23 @@ void MainComponent::applySurfaceAction(ostfstudio::SurfaceAction a) {
     if (!project_) return;
     const int last = std::max(0, int(trackControls_.size()) - 1);
     mackieBank_ = std::min(mackieBank_, last);
+    const bool primary = mackiePorts_[0].isNotEmpty() || mackieOutputs_[0] != nullptr;
+    const bool extender = mackiePorts_[1].isNotEmpty() || mackieOutputs_[1] != nullptr;
+    const int bankWidth = ostfstudio::surfaceBankWidth(primary, extender);
+    if (a.surface == 1 && a.kind >= A::bankLeft) return;
     switch (a.kind) {
         case A::rewind: deck_.rewind.triggerClick(); return;
         case A::forward: deck_.forward.triggerClick(); return;
         case A::stop: stopTransport(); return;
         case A::play: startTransport(false); return;
         case A::record: startTransport(true); return;
-        case A::bankLeft: mackieBank_ = std::max(0, mackieBank_ - 8); return;
-        case A::bankRight: if (mackieBank_ + 8 <= last) mackieBank_ += 8; return;
+        case A::bankLeft: mackieBank_ = std::max(0, mackieBank_ - bankWidth); return;
+        case A::bankRight: if (mackieBank_ + bankWidth <= last) mackieBank_ += bankWidth; return;
         case A::channelLeft: mackieBank_ = std::max(0, mackieBank_ - 1); return;
         case A::channelRight: mackieBank_ = std::min(last, mackieBank_ + 1); return;
         default: break;
     }
-    const auto track = size_t(mackieBank_ + a.index);
+    const auto track = size_t(ostfstudio::surfaceChannel(mackieBank_, a.surface, a.index, primary));
     if (track >= trackControls_.size()) return;
     auto& strip = *trackControls_[track];
     switch (a.kind) {
@@ -3077,8 +3278,10 @@ void MainComponent::handleIncomingMidiMessage(juce::MidiInput* port, const juce:
     if (port) {
         const juce::SpinLock::ScopedLockType lock(surfaceLock_);
         const auto& portId = port->getIdentifier();
-        if (mackiePort_.isNotEmpty() && portId == mackiePort_) {
-            const auto action = ostfstudio::mackieAction(message);
+        const auto surface = std::ranges::find(mackiePorts_, portId);
+        if (portId.isNotEmpty() && surface != mackiePorts_.end()) {
+            auto action = ostfstudio::mackieAction(message);
+            action.surface = size_t(surface - mackiePorts_.begin());
             if (action.kind != ostfstudio::SurfaceAction::none && surfaceCount_ < surfaceEvents_.size()) {
                 surfaceEvents_[surfaceCount_++] = action;
                 padUpdate_.triggerAsyncUpdate();
@@ -3088,7 +3291,7 @@ void MainComponent::handleIncomingMidiMessage(juce::MidiInput* port, const juce:
         rememberMidiInput(portId,message,juce::Time::getMillisecondCounterHiRes()*.001);
         bool matched = false;
         for (auto& monitor : inputMonitors_)
-            if (monitor.route.accepts(portId, message.getChannel())) { monitor.received = true; matched = true; }
+            if (monitor.observe(portId, message)) matched = true;
         if (matched) padUpdate_.triggerAsyncUpdate();
         const bool kitAccepts = drumInputMonitor_ && *drumInputMonitor_ < inputMonitors_.size()
             && inputMonitors_[*drumInputMonitor_].route.accepts(portId, message.getChannel());
@@ -3114,20 +3317,20 @@ void MainComponent::rememberMidiInput(const juce::String& portId, const juce::Mi
 void MainComponent::showPadInput() {
     bool haveNotes;
     { const juce::SpinLock::ScopedLockType lock(surfaceLock_); haveNotes = midiPerformance_.hasNotes(); }
-    if (captureMonitor_) mixer_.setCaptureAvailable(*captureMonitor_,!recordTrack_ && haveNotes);
+    mixer_.setCaptureAvailable(captureMonitor_, !recordTrack_ && haveNotes);
     if (!padListening_) return;
     std::array<ostfstudio::SurfaceAction, 128> events;
     size_t count;
-    std::vector<bool> received(trackControls_.size());
+    std::vector<int> received(trackControls_.size());
     {
         const juce::SpinLock::ScopedLockType lock(surfaceLock_);
         for (size_t i = 0; i < std::min(inputMonitors_.size(), received.size()); ++i)
-            received[i] = std::exchange(inputMonitors_[i].received, false);
+            received[i] = std::exchange(inputMonitors_[i].pendingVelocity, 0);
         count = std::exchange(surfaceCount_, 0);
         std::copy_n(surfaceEvents_.begin(), count, events.begin());
     }
     for (size_t i = 0; i < received.size(); ++i)
-        if (received[i]) { trackControls_[i]->inputLamp.pulse(); mixer_.pulseInput(i); }
+        if (received[i]) { trackControls_[i]->inputLamp.pulse(); trackControls_[i]->velocity.strike(received[i]); mixer_.showMidiVelocity(i,received[i]); }
     for (size_t i = 0; i < count; ++i)
         applySurfaceAction(events[i]);
     const int pair = learnedPair_.exchange(-1);
@@ -3338,6 +3541,10 @@ void MainComponent::restoreLocalInstrument(std::size_t index, const juce::Array<
         if (migratingPad)
             return description.name == "Asterism" && description.manufacturerName == "OSTF Studio"
                 && description.pluginFormatName == "VST3" && description.isInstrument;
+        if (track.instrumentAssignment["format"] == "au")
+            return description.isInstrument && description.pluginFormatName == "AudioUnit"
+                && track.instrumentAssignment["namespace"] == "org.juce.au.identifier"
+                && track.instrumentAssignment["pluginId"].toString() == description.fileOrIdentifier;
         return matchesVst3Instrument(track.instrumentAssignment, description);
     });
     if (!match) track.plugin.setButtonText(track.instrumentAssignment["name"].toString() + TRANS(" (missing)"));
@@ -3391,6 +3598,10 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         selectTrack(static_cast<std::size_t>(armed),true);
     }
     if (!project_ || (recording && (!selectedTrack_ || selectedGlobal_ == TimelineLane::tempo))) return;
+    verifyFrozenSources();
+    const bool useFrozen = !recording && !monitorOnly && !listeningTake_ &&
+        workspaceMode_ == WorkspaceMode::arrangement && auditionShift_ == 0 && auditionRate_ == 1.0 &&
+        sourcePitchAuditions_.empty();
     if (recording && *selectedTrack_ >= project_->sourceTrackCount()) {
         statusLabel_.setText(TRANS("Select a pitched or drum track for MIDI recording."), juce::dontSendNotification);
         return;
@@ -3448,15 +3659,15 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         const size_t owner=selectedTrack_ && *selectedTrack_<trackControls_.size()?*selectedTrack_:0;
         const size_t dest=trackControls_[owner]->outputTrack.value_or(owner);
         for (const auto& chain:laneTools_) for (const auto& slot:chain.toolSlots)
-            if (slot->preview && slot->plugin && slot->editor && slot->editor->isVisible())
-                previews[dest].emplace_back(slot->plugin.get(),trackControls_[owner]->midiChannel);
+            if (slot->preview && slot->processor() && slot->editor && slot->editor->isVisible())
+                previews[dest].emplace_back(slot->processor(),trackControls_[owner]->midiChannel);
     }
     for (size_t i=0;i<trackControls_.size();++i) {
         const auto& source=*trackControls_[i];
         const auto dest=midiOutputs_.contains(project_->trackIds[int(i)]) ? i : source.outputTrack.value_or(i);
         for (const auto& slot:source.toolSlots)
-            if (slot->preview && slot->plugin && slot->editor && slot->editor->isVisible())
-                previews[dest].emplace_back(slot->plugin.get(),source.midiChannel);
+            if (slot->preview && slot->processor() && slot->editor && slot->editor->isVisible())
+                previews[dest].emplace_back(slot->processor(),source.midiChannel);
     }
     for (std::size_t i = 0; i < trackControls_.size(); ++i) {
         const auto& track = *trackControls_[i];
@@ -3465,6 +3676,12 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         auto& route = tracks.back();
         const auto id=project_->trackIds[int(i)];
         route.auditionSourcePitch = sourcePitchAuditions_.contains(id);
+        if (useFrozen) if (auto it = frozenTracks_.find(destination); it != frozenTracks_.end()) {
+            route.playSource = false;
+            route.instrument = nullptr;
+            if (i == destination) route.frozen = it->second;
+            continue;
+        }
         if(liveAudio && isArmed(id) && project_->trackKinds[i]==ostfstudio::TrackKind::audio) {
             const auto input=audioInputs_[id];
             route.monitorWidth=captureChannels_.contains(id)?captureChannels_[id]:1;
@@ -3509,16 +3726,17 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
     };
     for (std::size_t i = 0; i < outputControls_.size(); ++i) copyEffects(outputControls_[i].effects, inserts[i]);
     for (std::size_t i = 0; i < std::min(trackControls_.size(), PreviewTransport::maxTracks); ++i)
-        if ((!monitorOnly || tracks[i].instrument || tracks[i].monitorInput>=0 || (inputTrack && i == monitorDest)) && !tracks[i].external) copyEffects(trackControls_[i]->effects, inserts[PreviewTransport::outputCount + i]);
+        if ((!monitorOnly || tracks[i].instrument || tracks[i].monitorInput>=0 || (inputTrack && i == monitorDest)) && !tracks[i].external && !tracks[i].frozen) copyEffects(trackControls_[i]->effects, inserts[PreviewTransport::outputCount + i]);
     auto start = cursorTick_ >= project_->playbackEndTick() ? 0 : std::max<juce::int64>(0, cursorTick_);
     PreviewTransport::TakeOptions take;
     if (inputTrack) take.recordMode = static_cast<PreviewTransport::RecordMode>(midiRecordModes_[project_->trackIds[int(*inputTrack)]]);
     if (project_->sourceVersion == "3.5.0") take.recordMode = PreviewTransport::RecordMode::notesOnly;
     take.cycle = drumSteps_.looping() ? drumSteps_.loopRange() : (cycleButton_.getToggleState() && !drumSteps_.isVisible()
         ? editorCycle_ : juce::Range<juce::int64>{});
-    take.controlPort = mackiePort_;
+    take.controlPorts = mackiePorts_;
     if (monitorOnly || workspaceMode_==WorkspaceMode::live) take.cycle = {};
-    if (!recording && !monitorOnly && workspaceMode_==WorkspaceMode::live) {
+    const bool sequenceMix=sequenceMixAudition_.has_value() && !recording && !monitorOnly;
+    if (!sequenceMix && !recording && !monitorOnly && workspaceMode_==WorkspaceMode::live) {
         take.sections=live_.sections;
         take.cues=stagedCues_;
         if(!take.cues.empty() && take.cues.front().section<take.sections.size())
@@ -3557,7 +3775,12 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
     if (recording) cancelPadLearn();
     const bool audition = listeningTake_.has_value() && !recording && !monitorOnly;
     if (audition) take.cycle = listeningTake_->ticks;
-    const auto& playback = audition && listeningScore_ ? *listeningScore_ : *project_;
+    if (sequenceMix) {
+        take.playbackRange=sequenceMixAudition_->range;
+        take.cycle=sequenceMixAudition_->loop?take.playbackRange:juce::Range<juce::int64>{};
+        start=take.playbackRange.getStart();
+    }
+    const auto& playback = (audition || sequenceMix) && listeningScore_ ? *listeningScore_ : *project_;
     const auto result = transport_.start(deviceSettings_->devices(), playback, recording, tracks, inserts, start,
                                          auditionShift_, auditionRate_, inputTrack, &take, monitorOnly);
     if (result.failed()) {
@@ -3567,6 +3790,7 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
     if (monitorOnly) { monitorActive_ = true; startTimerHz(24); return; }
     firstTakeFrame_=true;
     transportActive_ = true;
+    refreshFreezeButtons();
     livePerformanceActive_ = !take.sections.empty();
     if(livePerformanceActive_) stagedCues_.clear();
     activeLoop_ = recording ? take.cycle : juce::Range<juce::int64>{};
@@ -3588,7 +3812,7 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         statusLabel_.setText(TRANS("No playable instrument on: ") + unavailable.front()
                              + (unavailable.size() > 1 ? TRANS(" (and other tracks)") : ""), juce::dontSendNotification);
     else if (!recording && project_->audio.empty()
-             && std::none_of(tracks.begin(), tracks.end(), [](const auto& track) { return track.instrument || track.external; }))
+             && std::none_of(tracks.begin(), tracks.end(), [](const auto& track) { return track.instrument || track.external || track.frozen; }))
         statusLabel_.setText(TRANS("Assign a VST3 instrument to hear playback"), juce::dontSendNotification);
     startTimerHz(24);
 }
@@ -3615,6 +3839,7 @@ void MainComponent::stopTransport() {
     auto recorded = transport_.stop(&parked, &controls);
     listeningTake_.reset();
     listeningScore_.reset();
+    sequenceMixAudition_.reset();
     if (recordTrack_ && project_) {
         const auto count = static_cast<int>(recorded.size());
         bool added = false;
@@ -3659,6 +3884,7 @@ void MainComponent::stopTransport() {
         const auto finishedTrack = *recordTrack_;
         recordTrack_.reset();
         transportActive_ = false;
+        refreshFreezeButtons();
         selectTrack(finishedTrack);
         if (added) { trackEditorOpen_ = mixerSelected_ = false; refreshEditor(); }
         statusLabel_.setText(added && audio ? TRANS("Audio clip recorded") : added ? juce::String(count) + TRANS(" MIDI notes captured") + " / " + juce::String(controls.size()) + " " + TRANS("expression events") + (transport_.controlBufferFull() ? " (" + TRANS("capture limit reached") + ")" : juce::String{})
@@ -3670,6 +3896,7 @@ void MainComponent::stopTransport() {
     recordTrack_.reset();
     capturingTake_.store(false);
     transportActive_ = false;
+    refreshFreezeButtons();
     deck_.play.setToggleState(false, juce::dontSendNotification);
     deck_.stop.setToggleState(true, juce::dontSendNotification);
     deck_.record.setToggleState(false, juce::dontSendNotification);
@@ -3939,10 +4166,7 @@ void MainComponent::timerCallback() {
             const auto velocity = shared && juce::isPositiveAndBelow(strip.midiChannel-1,16)
                 ? peaks[size_t(strip.midiChannel-1)] : *std::max_element(peaks.begin(),peaks.end());
             if (velocity && strip.velocity.isShowing()) strip.velocity.strike(int(velocity));
-            if (destination != i || external) {
-                strip.meter.updateNoteActivity(frame.noteOnChannels[destination], now);
-                mixer_.updateNoteActivity(i,frame.noteOnChannels[destination],now);
-            }
+            if (velocity) mixer_.showMidiVelocity(i,int(velocity));
         }
         if (external) continue;
         trackControls_[i]->meter.updateVu(frame.vu[i]);
@@ -4024,7 +4248,7 @@ void MainComponent::newProject() {
 
 void MainComponent::inspectOSTF(bool dawprojectOnly) {
     chooser_ = std::make_unique<juce::FileChooser>(dawprojectOnly ? TRANS("Import DAWproject...") : TRANS("Open project..."), juce::File{},
-                                                   dawprojectOnly ? "*.dawproject" : "*.ostfp;*.ostf;*.json;*.dawproject");
+                                                   dawprojectOnly ? "*.dawproject" : "*.ostfp;*.ostf;*.json");
     chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
         [self = juce::Component::SafePointer<MainComponent>(this)](const juce::FileChooser& chooser) {
             if (self == nullptr) return;
@@ -4064,17 +4288,22 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
         ostfstudio::SdkScoreInspection overview;
         auto result = juce::Result::ok();
         bool genericJson = false;
+        bool editProposal = false;
+        bool statusReply = false;
         juce::MemoryBlock inventory;
         if (!input) result = juce::Result::fail(TRANS("Could not read: ") + filename);
         else if (filename.endsWithIgnoreCase(".ostfl.json")) result = ostfstudio::readSdkLiteScore(*input, python, overview);
         else if (jsonFile) {
             juce::var document;
             result = juce::JSON::parse(input->readEntireStreamAsString(), document);
+            editProposal = document["protocol"] == "OSTF-Efficient-Exchange" && document["operation"] == "propose";
+            statusReply = document["protocol"] == "OSTF-Efficient-Exchange" && document["operation"] == "proposalStatus";
             if (result.failed() || document.isVoid()) result = juce::Result::fail(TRANS("Expected a JSON object or array: ") + filename);
-            else if (document["value"]["format"] == "OSTF-Transfer-Inventory") {
-                if (!input->setPosition(0) || input->readIntoMemoryBlock(inventory, (4 << 20) + 1) == 0)
+            else if (editProposal || statusReply || document["value"]["format"] == "OSTF-Transfer-Inventory") {
+                const size_t limit = (editProposal || statusReply) ? 2 << 20 : 4 << 20;
+                if (!input->setPosition(0) || input->readIntoMemoryBlock(inventory, limit + 1) == 0)
                     result = juce::Result::fail("SDK.INPUT_READ_FAILED");
-                else if (inventory.getSize() > (4 << 20)) result = juce::Result::fail("SDK.RESOURCE_LIMIT");
+                else if (inventory.getSize() > limit) result = juce::Result::fail("SDK.RESOURCE_LIMIT");
             }
             else if (document["format"] != "OSTF-Lite") genericJson = true;
             else if (document["version"] != "1.0.0") result = juce::Result::fail("SDK.UNSUPPORTED_VERSION");
@@ -4085,7 +4314,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
         else if (plainScore) result = ostfstudio::readOstfPreview(*input, next, &overview);
         else result = ostfstudio::readOstfpPreview(*input, next, &overview);
         juce::MessageManager::callAsync([safe, request, filename, plainScore, sourceFolder, finished,
-                                         result, exchange, genericJson, report, inventory = std::move(inventory),
+                                         result, exchange, genericJson, editProposal, statusReply, report, inventory = std::move(inventory),
                                          overview = std::move(overview), next = std::move(next)]() mutable {
             if (!safe) return;
             if (safe->songRequest_ != request) { if (finished) finished(false); return; }
@@ -4093,9 +4322,14 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
             if (result.wasOk() && inventory.getSize() != 0) {
                 safe->loadingOverlay_.dismiss();
                 const auto source = sourceFolder.getChildFile(filename);
-                auto open = [safe, source, schedule, finished, inventory = std::move(inventory)](juce::File runtime) mutable {
+                auto open = [safe, source, schedule, finished, editProposal, statusReply, inventory = std::move(inventory)](juce::File runtime) mutable {
                     if (!safe) return;
-                    ostfstudio::showSdkExchange(*safe.getComponent(), {}, std::move(inventory), source, runtime, schedule, finished);
+                    if (editProposal)
+                        ostfstudio::reviewSdkProposal(*safe.getComponent(), std::move(inventory), source, runtime, schedule, finished);
+                    else if (statusReply)
+                        ostfstudio::readSdkProposalStatus(*safe.getComponent(), std::move(inventory), source, runtime, schedule, finished);
+                    else
+                        ostfstudio::showSdkExchange(*safe.getComponent(), {}, std::move(inventory), source, runtime, schedule, finished);
                 };
                 const auto runtime = configuredSdkPython(*safe->viewPreferences_.getUserSettings());
                 if (runtime.existsAsFile()) open(runtime);
@@ -4127,12 +4361,12 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 };
                 auto dialog = ostfstudio::makeSdkOverviewWindow(title, *inspected, *safe.getComponent(), edits,
                     [safe, inspected](ostfstudio::SdkCopyProposal& edit, juce::String& preview) {
-                        const auto name = edit.kind == ostfstudio::SdkCopyProposal::split ? "OSTF Note Split" : "OSTF Scale Editor";
-                        if (safe) for (const auto& type : safe->ensurePluginBrowser().types()) {
-                            if (type.pluginFormatName == "VST3" && type.name == name && type.manufacturerName == "OSTF Studio")
-                                return ostfstudio::readSdkCopyTool(safe->pluginFormats_, type, *inspected, edit, preview);
-                        }
-                        return juce::Result::fail(TRANS("Scan this tool in the plug-in browser") + ": " + name);
+                        const auto id = edit.kind == ostfstudio::SdkCopyProposal::split ? "note-split" : "scale-editor";
+                        const auto* entry = ostfstudio::tools::findNativeTool(id);
+                        if (safe && entry)
+                            return ostfstudio::readSdkCopyTool(safe->pluginFormats_,
+                                ostfstudio::tools::nativeToolDescription(*entry), *inspected, edit, preview);
+                        return juce::Result::fail(TRANS("Unsupported OSTF tool contract."));
                     }, [safe, inspected, sourceFile](size_t track, size_t clip, juce::AlertWindow& owner) {
                         if (!safe) return;
                         auto copy = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension() + "-clip.ostf").getNonexistentSibling();
@@ -4152,30 +4386,69 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                 });
                             });
                         }, [done] { done({}); });
+                    }, [safe, inspected](std::uint64_t start, std::uint64_t end, std::uint32_t hz, std::function<void(juce::String)> finished) {
+                        if (!safe) return;
+                        safe->songReader_.addJob([inspected, start, end, hz, finished = std::move(finished)] {
+                            auto frames = ostfstudio::sdkExactFrameRange(*inspected, start, end, hz);
+                            juce::MessageManager::callAsync([finished, frames = std::move(frames)] { finished(frames); });
+                        });
                     });
                 dialog->getProperties().set("scoreOverview", inspected->description);
                 const auto suggested = filename.endsWithIgnoreCase(".ostfl.json")
                     ? folder.getNonexistentChildFile(filename.dropLastCharacters(11), ".ostf", false)
                     : sourceFile.withFileExtension("ostf").getNonexistentSibling();
                 dialog->addTextEditor("copyTitle", ostfstudio::sdkScoreTitle(*inspected), TRANS("Song title for score copy"));
+                dialog->addTextEditor("copySubtitle", inspected->subtitle, TRANS("Song subtitle for copy (clear to remove)"));
+                using ScoreCopyFormat = ostfstudio::SdkScoreCopyFormat;
                 juce::StringArray formats{ TRANS("Original score version"), TRANS("Editable arrangement (Core 5.2)") };
-                if (ostfstudio::isSdkCandidateScore(*inspected)) formats.add(TRANS("Exchange score (Core 5.4)"));
+                std::vector<ScoreCopyFormat> copyFormats{ ScoreCopyFormat::original, ScoreCopyFormat::editable52 };
+                if (ostfstudio::isSdkCandidateScore(*inspected)) {
+                    formats.add(TRANS("Exchange score (Core 5.4)"));
+                    copyFormats.push_back(ScoreCopyFormat::baseline54);
+                }
+                if (ostfstudio::supportsSdkCore60Copy(*inspected)) {
+                    formats.add(inspected->scoreHasNoResources ? TRANS("Exchange score (Core 6.0)")
+                        : TRANS("Core 6.0 copy beside the score with verified resources"));
+                    copyFormats.push_back(ScoreCopyFormat::core60);
+                }
                 dialog->addComboBox("scoreCopyFormat", formats, TRANS("Score copy format"));
                 dialog->getComboBoxComponent("scoreCopyFormat")->setSelectedItemIndex(0, juce::dontSendNotification);
                 dialog->addButton(TRANS("Save score copy..."), 3);
+                if (ostfstudio::supportsSdkMusicXmlCopy(*inspected, false)) dialog->addButton(TRANS("MusicXML opening tempo..."), 14);
+                if (ostfstudio::supportsSdkMusicXmlCopy(*inspected, true)) dialog->addButton(TRANS("MusicXML repeat plan..."), 15);
+                if (ostfstudio::supportsSdkPhraseCopy(*inspected)) dialog->addButton(TRANS("Offline phrase..."), 16);
+                if (!inspected->audioNoteTargets.empty()) dialog->addButton(TRANS("Align WAV note candidates..."), 17);
+                std::vector<juce::StringArray> liteOmissions(1);
+                if (!inspected->originalLite.isEmpty()) dialog->addButton(TRANS("Find Lite notes"), 11);
+                else if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Find Core notes"), 11);
+                if (!ostfstudio::sdkDurationTargets(*inspected).empty()) dialog->addButton(TRANS("Check duration limit"), 12);
                 if (ostfstudio::supportsSdkLiteCopy(*inspected)) {
                     if (inspected->package) {
                         dialog->addComboBox("liteIdentity", {TRANS("Keep project ID"), TRANS("Omit project ID in Lite copy")}, TRANS("Lite export"));
                         dialog->getComboBoxComponent("liteIdentity")->setSelectedItemIndex(0, juce::dontSendNotification);
+                    } else if (!inspected->liteSongFields.isEmpty()) {
+                        juce::StringArray choices{TRANS("Keep all song metadata")};
+                        for (const auto& field : inspected->liteSongFields) {
+                            const auto size = liteOmissions.size();
+                            for (size_t i = 0; i < size; ++i) {
+                                auto fields = liteOmissions[i];
+                                fields.add(field);
+                                choices.add(TRANS("Omit") + "  " + fields.joinIntoString(" + "));
+                                liteOmissions.push_back(std::move(fields));
+                            }
+                        }
+                        dialog->addComboBox("liteOmissions", choices, TRANS("Song metadata in Lite copy"));
+                        dialog->getComboBoxComponent("liteOmissions")->setSelectedItemIndex(0, juce::dontSendNotification);
                     }
                     dialog->addButton(TRANS("Review Lite copy..."), 6);
                 }
-                if (!plainScore) dialog->addButton(TRANS("Save project copy..."), 4);
                 if (plainScore && !inspected->resourceIds.isEmpty()) {
                     dialog->addComboBox("resource", inspected->resourceIds, TRANS("Score resource"));
                     dialog->getComboBoxComponent("resource")->setSelectedItemIndex(0, juce::dontSendNotification);
                     dialog->addButton(TRANS("Check local file..."), 9);
                 }
+                if (inspected->package || ostfstudio::canCreateSdkProject(*inspected))
+                    dialog->addButton(inspected->package ? TRANS("Save project copy...") : TRANS("Create project from score..."), 4);
                 if (!plainScore) {
                     if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Project history..."), 7);
                     else if (inspected->package) dialog->addButton(TRANS("Project exchange..."), 8);
@@ -4183,13 +4456,23 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     else {
                         juce::StringArray documents{TRANS("Score")};
                         for (const auto& doc : inspected->companions) documents.add(doc.role + "  /  " + doc.path);
-                        for (const auto& item : inspected->originals)
-                            documents.add(TRANS("Retained original") + "  /  " + item.id + "  /  " + item.mediaType);
-                        dialog->addComboBox("extractDocument", documents, TRANS("Document to extract"));
+                        for (const auto& original : inspected->originals)
+                            documents.add(TRANS("Import original") + "  /  " + original.id + "  /  " + original.mediaType);
+                        dialog->addComboBox("extractDocument", documents, inspected->originals.empty()
+                            ? TRANS("Document to extract") : TRANS("Project item to extract"));
                         dialog->getComboBoxComponent("extractDocument")->setSelectedItemIndex(0, juce::dontSendNotification);
-                        dialog->addButton(TRANS("Extract document..."), 1);
+                        dialog->addButton(inspected->originals.empty() ? TRANS("Extract document...") : TRANS("Extract selected item..."), 1);
                     }
                     dialog->addButton(TRANS("Audio model and comps..."), 5);
+                    if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Check OSTFP readiness..."), 18);
+                    if (inspected->preparedVisit) dialog->addButton(TRANS("Session parts"), 13);
+                    if (std::any_of(inspected->companions.begin(), inspected->companions.end(), [](const auto& doc) {
+                            return doc.role == "expression" || doc.role == "dsp";
+                        })) dialog->addButton(TRANS("Expression and Portable DSP"), 9);
+                    if (inspected->hasExternalAssets || (!ostfstudio::isSdkCandidateScore(*inspected)
+                        && std::any_of(inspected->companions.begin(), inspected->companions.end(),
+                            [](const auto& doc) { return doc.role == "reproducibility"; })))
+                        dialog->addButton(TRANS("Verify project resources..."), 10);
                 } else dialog->addButton(TRANS("Check MIDI takes..."), 5);
                 if (!inspected->waveAssets.empty()) {
                     juce::StringArray choices;
@@ -4200,7 +4483,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 }
                 dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
                 auto* window = dialog.release();
-                const auto action = [safe, sourceFile, suggested, inspected, edits, window, withPython](int choice) {
+                const auto action = [safe, sourceFile, suggested, inspected, edits, window, withPython, liteOmissions, copyFormats](int choice) {
                     if (!safe) return;
                     juce::Component::SafePointer<juce::AlertWindow> owner(window);
                     if (choice == 1) {
@@ -4222,14 +4505,14 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         } else {
                             const auto index = selection - 1 - int(inspected->companions.size());
                             if (!juce::isPositiveAndBelow(index, int(inspected->originals.size()))) return;
-                            const auto item = inspected->originals[size_t(index)];
-                            withPython(true, [safe, owner, inspected, sourceFile, item](juce::File runtime) {
+                            const auto original = inspected->originals[size_t(index)];
+                            withPython(true, [safe, owner, inspected, sourceFile, original](juce::File runtime) {
                                 if (!safe || !owner) return;
-                                auto copy = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension()
-                                    + "-original." + item.extension).getNonexistentSibling();
-                                safe->chooseExtraction(copy, TRANS("Extract retained original..."), TRANS("Extracted original"),
-                                    [inspected, sourceFile, runtime, item](const juce::File& destination) {
-                                        return ostfstudio::saveSdkOriginalCopy(destination, sourceFile, *inspected, runtime, item.id);
+                                const auto extension = "." + original.extension;
+                                auto copy = sourceFile.getSiblingFile(sourceFile.getFileNameWithoutExtension() + "-original" + extension).getNonexistentSibling();
+                                safe->chooseExtraction(copy, TRANS("Save import original..."), TRANS("Saved import original"),
+                                    [inspected, sourceFile, runtime, original](const juce::File& destination) {
+                                        return ostfstudio::saveSdkInterchangeOriginal(destination, sourceFile, *inspected, runtime, original.id);
                                     }, owner);
                             });
                         }
@@ -4241,28 +4524,33 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                             [asset = inspected->waveAssets[size_t(index)]](const juce::File& file) { return ostfstudio::saveInspectedWave(file, asset); }, owner);
                     } else if (choice == 3 || choice == 4) {
                         const auto newTitle = window->getTextEditorContents("copyTitle");
+                        const auto newSubtitle = window->getTextEditorContents("copySubtitle");
                         const bool package = choice == 4;
                         using CopyFormat = ostfstudio::SdkScoreCopyFormat;
-                        const auto format = package ? CopyFormat::original
-                            : static_cast<CopyFormat>(window->getComboBoxComponent("scoreCopyFormat")->getSelectedId());
+                        const auto index = window->getComboBoxComponent("scoreCopyFormat")->getSelectedItemIndex();
+                        if (!package && !juce::isPositiveAndBelow(index, int(copyFormats.size()))) return;
+                        const auto format = package ? CopyFormat::original : copyFormats[size_t(index)];
                         juce::String suffix = "-edited.ostf";
-                        if (package) suffix = "-edited.ostfp";
+                        if (package) suffix = inspected->package ? "-edited.ostfp" : ".ostfp";
                         else if (format == CopyFormat::editable52) suffix = "-editable.ostf";
                         else if (format == CopyFormat::baseline54) suffix = "-5.4.ostf";
+                        else if (format == CopyFormat::core60) suffix = "-6.0.ostf";
                         auto stem = sourceFile.getFileNameWithoutExtension();
                         if (sourceFile.getFileName().endsWithIgnoreCase(".ostfl.json")) stem = stem.dropLastCharacters(6);
                         const auto copy = sourceFile.getSiblingFile(stem + suffix).getNonexistentSibling();
-                        const auto save = [safe, owner, copy, package, format, inspected, sourceFile, newTitle, changes = *edits](juce::File runtime) {
+                        const auto save = [safe, owner, copy, package, format, inspected, sourceFile, newTitle, newSubtitle, changes = *edits](juce::File runtime) {
                             if (!safe || !owner) return;
-                            safe->chooseExtraction(copy, package ? TRANS("Save project copy...") : TRANS("Save score copy..."),
+                            const auto caption = !package ? TRANS("Save score copy...") : inspected->package
+                                ? TRANS("Save project copy...") : TRANS("Create project from score...");
+                            safe->chooseExtraction(copy, caption,
                                 package ? TRANS("Saved project copy") : TRANS("Saved score copy"),
-                                [inspected, sourceFile, newTitle, package, format, runtime, changes](const juce::File& file) {
+                                [inspected, sourceFile, newTitle, newSubtitle, package, format, runtime, changes](const juce::File& file) {
                                     return ostfstudio::saveSdkEditedCopy(file, sourceFile, *inspected, newTitle, changes.velocities,
                                                                        package, runtime, changes.proposals,
-                                                                       package ? changes.audioComps : juce::Array<juce::var>{}, format);
+                                                                       package ? changes.audioComps : juce::Array<juce::var>{}, format, newSubtitle);
                                 }, owner);
                         };
-                        withPython(format != CopyFormat::original || edits->hasScoreEdits() || (package && (!edits->audioComps.isEmpty()
+                        withPython(format != CopyFormat::original || newSubtitle != inspected->subtitle || edits->hasScoreEdits() || (package && (!inspected->package || !edits->audioComps.isEmpty()
                             || newTitle != ostfstudio::sdkScoreTitle(*inspected))), save);
                     } else if (choice == 9) {
                         const auto index = window->getComboBoxComponent("resource")->getSelectedItemIndex();
@@ -4315,33 +4603,65 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                             });
                         });
                     } else if (choice == 6) {
-                        withPython(true, [safe, owner, inspected, sourceFile](juce::File runtime) {
+                        const auto* selector = owner->getComboBoxComponent("liteOmissions");
+                        const auto fields = selector ? liteOmissions.at(size_t(selector->getSelectedItemIndex())) : juce::StringArray{};
+                        withPython(true, [safe, owner, inspected, sourceFile, fields](juce::File runtime) {
                             if (!safe || !owner) return;
                             juce::Component::SafePointer<juce::Button> button(owner->getButton(TRANS("Review Lite copy...")));
                             if (!button || !button->isEnabled()) return;
                             button->setEnabled(false);
                             const bool omitId = inspected->package && owner->getComboBoxComponent("liteIdentity")->getSelectedItemIndex() == 1;
-                            safe->songReader_.addJob([safe, owner, button, inspected, sourceFile, runtime, omitId] {
+                            safe->songReader_.addJob([safe, owner, button, inspected, sourceFile, runtime, omitId, fields] {
                                 auto copy = std::make_shared<ostfstudio::SdkLiteCopy>();
-                                const auto status = ostfstudio::reviewSdkLiteCopy(*inspected, runtime, omitId, *copy);
+                                const auto status = ostfstudio::reviewSdkLiteCopy(*inspected, runtime, omitId, fields, *copy);
                                 juce::MessageManager::callAsync([safe, owner, button, copy, sourceFile, status] {
                                     if (!safe || !owner) return;
                                     if (button) button->setEnabled(true);
                                     auto* review = new juce::AlertWindow(TRANS("OSTF Lite conversion"), {}, juce::MessageBoxIconType::NoIcon, owner.getComponent());
                                     review->addTextBlock(status.failed() ? status.getErrorMessage() : copy->summary);
                                     if (status.wasOk() && copy->bytes.getSize() != 0)
-                                        review->addButton(TRANS("Save Lite copy..."), 1);
+                                        review->addButton(copy->lossReport.isEmpty() ? TRANS("Save Lite copy...") : TRANS("Save score and report (.zip)..."), 1);
                                     review->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
                                     review->enterModalState(true, juce::ModalCallbackFunction::create([safe, owner, sourceFile, copy](int answer) {
                                         if (answer != 1 || !safe || !owner) return;
                                         auto stem = sourceFile.getFileNameWithoutExtension();
                                         if (sourceFile.getFileName().endsWithIgnoreCase(".ostfl.json")) stem = stem.dropLastCharacters(6);
-                                        auto destination = sourceFile.getParentDirectory().getNonexistentChildFile(stem, ".ostfl.json", false);
-                                        safe->chooseExtraction(destination, TRANS("Save Lite copy..."), TRANS("Saved Lite copy"),
+                                        const bool withReport = copy->lossReport.isNotEmpty();
+                                        auto destination = sourceFile.getParentDirectory().getNonexistentChildFile(
+                                            withReport ? stem + "-lite" : stem, withReport ? ".zip" : ".ostfl.json", false);
+                                        safe->chooseExtraction(destination, withReport ? TRANS("Save score and report (.zip)...") : TRANS("Save Lite copy..."), TRANS("Saved Lite copy"),
                                             [sourceFile, copy](const juce::File& dest) { return ostfstudio::saveSdkLiteCopy(dest, sourceFile, *copy); }, owner);
                                     }), true);
                                 });
                             });
+                        });
+                    } else if (choice >= 14 && choice <= 17) {
+                        const auto mode = choice == 14 ? SdkSourceCopy::tempo : choice == 15 ? SdkSourceCopy::repeat
+                            : choice == 16 ? SdkSourceCopy::phrase : SdkSourceCopy::audioNotes;
+                        withPython(true, [safe, owner, inspected, sourceFile, mode](juce::File runtime) {
+                            if (safe && owner) safe->reviewSdkSourceCopy(owner, inspected, sourceFile, runtime, mode);
+                        });
+                    } else if (choice == 13) {
+                        withPython(true, [safe, owner, inspected](juce::File runtime) {
+                            if (safe && owner) ostfstudio::showSdkSessionParts(*owner.getComponent(), inspected, runtime,
+                                [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
+                        });
+                    } else if (choice == 18) {
+                        withPython(true, [safe, owner, inspected, sourceFile](juce::File runtime) {
+                            if (safe && owner) ostfstudio::showSdkPackageReadiness(*owner.getComponent(), inspected, runtime, sourceFile,
+                                [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
+                        });
+                    } else if (choice == 11 || choice == 12) {
+                        withPython(true, [safe, owner, inspected, choice](juce::File runtime) {
+                            const auto show = choice == 11 ? ostfstudio::showSdkNoteWindow : ostfstudio::showSdkDurationWindow;
+                            if (safe && owner) show(*owner.getComponent(), inspected, runtime,
+                                [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); });
+                        });
+                    } else if (choice == 9 || choice == 10) {
+                        withPython(choice != 10 || inspected->externalAssets.empty(), [safe, owner, inspected, sourceFile, choice](juce::File runtime) {
+                            if (safe && owner) ostfstudio::showSdkPerformanceTools(*owner.getComponent(), inspected, runtime, sourceFile,
+                                [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); }, choice == 10,
+                                safe->sdkClipDestination());
                         });
                     } else if (choice == 5) {
                         withPython(true, [safe, owner, inspected, edits](juce::File runtime) {
@@ -4413,6 +4733,13 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
             else {
                 safe->statusLabel_.setText(juce::translate(result.getErrorMessage()), juce::dontSendNotification);
                 safe->loadingOverlay_.dismiss();
+                if (overview.rejectedPackage) {
+                    const auto runtime = configuredSdkPython(*safe->viewPreferences_.getUserSettings());
+                    if (runtime.existsAsFile())
+                        ostfstudio::showSdkPackageReadiness(*safe.getComponent(),
+                            std::make_shared<const ostfstudio::SdkScoreInspection>(std::move(overview)), runtime,
+                            {}, schedule);
+                }
             }
             if (finished) finished(result.wasOk());
         });
@@ -4444,6 +4771,119 @@ void MainComponent::sendVisitSetup(const juce::MidiBuffer& messages, juce::Alert
                 owner->setMessage(TRANS("Sent MIDI setup") + "  " + selected.name);
             }
         });
+}
+
+void MainComponent::reviewSdkSourceCopy(juce::Component::SafePointer<juce::AlertWindow> owner,
+        std::shared_ptr<const ostfstudio::SdkScoreInspection> inspected, const juce::File& source,
+        const juce::File& python, SdkSourceCopy mode) {
+    const bool phrase = mode == SdkSourceCopy::phrase, repeat = mode == SdkSourceCopy::repeat;
+    const bool audioNotes = mode == SdkSourceCopy::audioNotes;
+    const auto title = audioNotes ? TRANS("Choose a WAV note-candidate report JSON") : phrase ? TRANS("Choose an offline phrase request JSON")
+        : repeat ? TRANS("MusicXML repeat plan...") : TRANS("MusicXML opening tempo...");
+    const auto initial = owner->getProperties()["scoreOverview"].toString();
+    const auto prepare = [safe = juce::Component::SafePointer<MainComponent>(this), owner, inspected, source, python, phrase, repeat, audioNotes, title, initial]
+        (const juce::File& input, const juce::File& mapping, std::optional<ostfstudio::SdkAudioNotePlacement> placement = std::nullopt) {
+        if (!safe || !owner) return;
+        safe->songReader_.addJob([safe, owner, inspected, source, python, phrase, repeat, audioNotes, title, initial, input, mapping, placement] {
+            auto candidate = std::make_shared<ostfstudio::SdkStagedScoreCopy>();
+            const auto status = placement ? ostfstudio::prepareSdkAudioNoteCopy(*inspected, python, input, *placement, *candidate)
+                : phrase ? ostfstudio::prepareSdkPhraseCopy(*inspected, python, input, *candidate)
+                : ostfstudio::prepareSdkMusicXmlCopy(*inspected, python, input, mapping, *candidate);
+            juce::MessageManager::callAsync([safe, owner, source, phrase, repeat, audioNotes, title, initial, input, mapping, candidate, status] {
+                if (!safe || !owner) return;
+                if (status.failed()) {
+                    owner->setMessage(initial + "\n" + status.getErrorMessage());
+                    return;
+                }
+                const auto accept = [safe, owner, source, phrase, repeat, audioNotes, input, mapping, candidate](int accepted) {
+                    if (!accepted || !safe || !owner) return;
+                    const auto suffix = audioNotes ? "-aligned-notes" : phrase ? "-phrase" : repeat ? "-repeat" : "-tempo";
+                    const auto extension = candidate->packaged ? ".ostfp" : ".ostf";
+                    const auto suggested = source.getSiblingFile(source.getFileNameWithoutExtension() + suffix + extension).getNonexistentSibling();
+                    safe->chooseExtraction(suggested, TRANS("Save copy..."), audioNotes ? TRANS("Saved aligned note copy")
+                            : phrase ? TRANS("Saved offline phrase copy")
+                            : TRANS("Saved MusicXML playback copy"),
+                        [source, input, mapping, candidate](const juce::File& destination) {
+                            juce::Array<juce::File> originals{source, input};
+                            if (mapping != juce::File{}) originals.add(mapping);
+                            return ostfstudio::saveSdkStagedScoreCopy(destination, originals, *candidate);
+                        }, owner);
+                };
+                if (candidate->details.isEmpty()) {
+                    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::InfoIcon, title, candidate->summary,
+                        TRANS("Save copy..."), TRANS("Cancel"), owner.getComponent(), juce::ModalCallbackFunction::create(accept));
+                    return;
+                }
+                struct RecordingReviewWindow final : juce::AlertWindow {
+                    RecordingReviewWindow(const juce::String& caption, const juce::String& summary,
+                                          const juce::String& text, juce::Component& parent)
+                        : AlertWindow(caption, summary, juce::MessageBoxIconType::InfoIcon, &parent) {
+                        details.setMultiLine(true);
+                        details.setReadOnly(true);
+                        details.setSize(620, 320);
+                        details.setText(text, false);
+                        details.setCaretPosition(0);
+                        addCustomComponent(&details);
+                    }
+                    juce::TextEditor details;
+                };
+                auto* review = new RecordingReviewWindow(title, candidate->summary, candidate->details, *owner.getComponent());
+                review->addButton(TRANS("Save copy..."), 1);
+                review->addButton(TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+                review->enterModalState(true, juce::ModalCallbackFunction::create(accept), true);
+            });
+        });
+    };
+    const auto openFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+    chooser_ = std::make_unique<juce::FileChooser>(title, source.getParentDirectory(), (phrase || audioNotes) ? "*.json" : "*.musicxml;*.xml");
+    chooser_->launchAsync(openFlags, [safe = juce::Component::SafePointer<MainComponent>(this), owner, repeat, audioNotes, inspected, prepare, openFlags]
+        (const juce::FileChooser& choice) {
+        const auto xml = choice.getResult();
+        if (!safe || !owner || xml == juce::File{}) return;
+        if (audioNotes) {
+            auto* settings = new juce::AlertWindow(TRANS("Align WAV note candidates..."),
+                TRANS("Set the source tick corresponding to frame zero in the analysis WAV."),
+                juce::MessageBoxIconType::NoIcon, owner.getComponent());
+            juce::StringArray labels;
+            for (const auto& target : inspected->audioNoteTargets)
+                labels.add(target.track + " / " + target.clip + "   /   " + TRANS("Source tick") + " " + juce::String(target.start));
+            settings->addComboBox("clip", labels, TRANS("Target clip"));
+            settings->getComboBoxComponent("clip")->setSelectedItemIndex(0, juce::dontSendNotification);
+            settings->addTextEditor("origin", juce::String(inspected->audioNoteTargets.front().start), TRANS("WAV frame zero (source tick)"));
+            settings->addTextEditor("grid", "1", TRANS("Snap grid (ticks)"));
+            for (const auto* key : {"origin", "grid"}) settings->getTextEditor(key)->setInputRestrictions(16, "0123456789");
+            auto* selector = settings->getComboBoxComponent("clip");
+            selector->onChange = [settings, selector, inspected, previous = inspected->audioNoteTargets.front().start]() mutable {
+                const auto index = selector->getSelectedItemIndex();
+                if (!juce::isPositiveAndBelow(index, int(inspected->audioNoteTargets.size()))) return;
+                const auto start = inspected->audioNoteTargets[size_t(index)].start;
+                if (settings->getTextEditorContents("origin") == juce::String(previous))
+                    settings->getTextEditor("origin")->setText(juce::String(start));
+                previous = start;
+            };
+            settings->addButton(TRANS("Preview alignment"), 1, juce::KeyPress(juce::KeyPress::returnKey));
+            settings->addButton(TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+            settings->enterModalState(true, juce::ModalCallbackFunction::create(
+                [settings = juce::Component::SafePointer(settings), inspected, prepare, xml](int accepted) {
+                if (!settings || accepted != 1) return;
+                const auto index = settings->getComboBoxComponent("clip")->getSelectedItemIndex();
+                if (!juce::isPositiveAndBelow(index, int(inspected->audioNoteTargets.size()))) return;
+                const auto& target = inspected->audioNoteTargets[size_t(index)];
+                prepare(xml, {}, ostfstudio::SdkAudioNotePlacement{target.track, target.clip,
+                    settings->getTextEditorContents("origin"), settings->getTextEditorContents("grid")});
+            }), true);
+            return;
+        }
+        if (!repeat) { prepare(xml, {}); return; }
+        juce::MessageManager::callAsync([safe, owner, xml, prepare, openFlags] {
+            if (!safe || !owner) return;
+            safe->chooser_ = std::make_unique<juce::FileChooser>(TRANS("Choose the MusicXML measure map"), xml.getParentDirectory(), "*.json");
+            safe->chooser_->launchAsync(openFlags, [prepare, xml](const juce::FileChooser& mapChoice) {
+                const auto mapping = mapChoice.getResult();
+                if (mapping != juce::File{}) prepare(xml, mapping);
+            });
+        });
+    });
 }
 
 void MainComponent::chooseExtraction(const juce::File& suggested, const juce::String& title, const juce::String& successMessage,
@@ -4558,6 +4998,10 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     drumSteps_.bind(nullptr, 0, 0, 0);
     project_ = std::move(next);
     laneMemos_ = project_->savedMix ? project_->savedMix->memos : ostfstudio::LaneMemos{};
+    projectNotes_.loadDocument(laneMemos_.song, canEditLaneMemos());
+    objectMemoEditor_.reset();
+    activeObjectMemo_.reset();
+    objectMemoHits_.clear();
     reorderSource_.reset();
     reorderTarget_.reset();
     arrangementOrder_ = project_ && project_->savedMix ? project_->savedMix->trackOrder : juce::StringArray{};
@@ -4595,6 +5039,7 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     selectedAudioId_.clear();
     arrangementClipFocus_ = false;
     boundarySelected_ = false;
+    invalidateFrozenTracks();
     ++projectGeneration_;
     pendingReview_.clear();
     for (auto& chain:laneTools_) chain.toolSlots.clear();
@@ -4619,6 +5064,7 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     for (std::size_t i = 0; i < project_->trackLanes.size(); ++i)
         trackPicker_.addItem(juce::String::fromUTF8(project_->trackLanes[i].label), static_cast<int>(i + 1));
     trackPicker_.setEnabled(!project_->trackLanes.empty());
+    mixer_.resetTrackVisibility();
     mixer_.setTracks(*project_);
     rebuildTrackControls();
     if (const auto& saved = project_->savedMix) {
@@ -4889,22 +5335,28 @@ void MainComponent::saveDocument(SaveFormat format) {
     const bool xml = format == SaveFormat::musicXml;
     const bool chords = format == SaveFormat::chordPro;
     const bool svp = format == SaveFormat::svpLead || format == SaveFormat::svpChorus || format == SaveFormat::svpAll;
+    const bool vsqx = format >= SaveFormat::vsqxLead && format <= SaveFormat::vsqxAll;
+    const bool ustx = format >= SaveFormat::ustxLead && format <= SaveFormat::ustxAll;
+    const bool vocal = svp || vsqx || ustx;
+    const bool lead = format == SaveFormat::svpLead || format == SaveFormat::vsqxLead || format == SaveFormat::ustxLead;
+    const bool chorus = format == SaveFormat::svpChorus || format == SaveFormat::vsqxChorus || format == SaveFormat::ustxChorus;
+    const auto parts = lead ? ostfstudio::SynthVParts::lead : chorus ? ostfstudio::SynthVParts::chorus : ostfstudio::SynthVParts::all;
     const bool exchange = format == SaveFormat::dawproject;
-    const bool exporting = exchange || xml || chords || midi || svp;
-    const juce::String extension = exchange ? "dawproject" : svp ? "svp" : xml ? "musicxml" : chords ? "chordpro" : midi ? "mid" : package ? "ostfp" : "ostf";
+    const bool exporting = exchange || xml || chords || midi || vocal;
+    const juce::String extension = exchange ? "dawproject" : svp ? "svp" : vsqx ? "vsqx" : ustx ? "ustx" : xml ? "musicxml" : chords ? "chordpro" : midi ? "mid" : package ? "ostfp" : "ostf";
     auto title = juce::File::createLegalFileName(project_->title).trim();
     if (title.isEmpty()) title = "Untitled";
-    if (svp) title += format == SaveFormat::svpLead ? "-lead" : format == SaveFormat::svpChorus ? "-chorus" : "-vocals";
+    if (vocal) title += lead ? "-lead" : chorus ? "-chorus" : "-vocals";
     const bool upgrading = !exporting && legacySourceFile_ != juce::File{};
     const auto start = upgrading
         ? legacySourceFile_.getSiblingFile(legacySourceFile_.getFileNameWithoutExtension() + "-5.0.0." + extension)
         : juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile(title + "." + extension);
-    const auto dialogTitle = juce::translate(exchange ? "Export DAWproject..." : svp ? "Export Synthesizer V (.svp)" : xml ? "Export MusicXML..." : chords ? "Export ChordPro..." : midi ? "Save as MIDI (SMF)" : package ? "Save as OSTFP" : "Save as OSTF")
+    const auto dialogTitle = juce::translate(exchange ? "Export DAWproject..." : svp ? "Export Synthesizer V (.svp)" : vsqx ? "Export VOCALOID (.vsqx)" : ustx ? "Export OpenUtau (.ustx)" : xml ? "Export MusicXML..." : chords ? "Export ChordPro..." : midi ? "Save as MIDI (SMF)" : package ? "Save as OSTFP" : "Save as OSTF")
         + (upgrading ? " (OSTF " + project_->sourceVersion + " " + juce::String::charToString(0x2192) + " 5.0.0)" : juce::String{});
     chooser_ = std::make_unique<juce::FileChooser>(dialogTitle, start, chords ? "*.chordpro;*.cho" : "*." + extension);
     chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                               | juce::FileBrowserComponent::warnAboutOverwriting,
-        [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, package, midi, xml, chords, svp, exchange, exporting, format,
+        [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, package, midi, xml, chords, svp, vsqx, vocal, parts, exchange, exporting, format,
          extension](const juce::FileChooser& chooser) {
             if (!safe || safe->projectGeneration_ != generation) return;
             const auto file = chooser.getResult();
@@ -4921,10 +5373,11 @@ void MainComponent::saveDocument(SaveFormat format) {
                 juce::FileOutputStream output(temporary.getFile());
                 if (output.openedOk() && exchange) {
                     result = ostfstudio::writeDawProject(*safe->project_,safe->sessionMix(),output,report);
-                } else if (output.openedOk() && svp) {
-                    using ostfstudio::SynthVParts;
-                    const auto parts = format == SaveFormat::svpLead ? SynthVParts::lead : format == SaveFormat::svpChorus ? SynthVParts::chorus : SynthVParts::all;
-                    result = ostfstudio::writeSynthV(*safe->project_, parts, output);
+                } else if (output.openedOk() && vocal) {
+                    using ostfstudio::VocalProjectFormat;
+                    result = svp ? ostfstudio::writeSynthV(*safe->project_, parts, output)
+                                 : ostfstudio::writeVocalProject(*safe->project_, parts,
+                                       vsqx ? VocalProjectFormat::vsqx : VocalProjectFormat::ustx, output);
                 } else if (output.openedOk() && (xml || chords)) {
                     const auto score = ostfstudio::notationScore(*safe->project_);
                     result = xml ? ostfstudio::writeSongXml(output, score) : ostfstudio::writeChordPro(output, score);
@@ -4955,7 +5408,8 @@ void MainComponent::saveDocument(SaveFormat format) {
             }
             if (result.wasOk() && !report.isEmpty()) juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
                 TRANS("DAWproject conversion"), report.joinIntoString("\n"));
-            const auto detail = svp ? TRANS(" / Set the voice and vocal expression in Synthesizer V.") : juce::String{};
+            const auto detail = svp ? TRANS(" / Set the voice and vocal expression in Synthesizer V.")
+                : vocal ? TRANS(" / Select a voice and review pronunciation in the destination editor.") : juce::String{};
             safe->statusLabel_.setText(result.wasOk() ? TRANS("Saved ") + file.getFileName() + detail : juce::translate(result.getErrorMessage()),
                                        juce::dontSendNotification);
         });
@@ -4978,7 +5432,8 @@ void MainComponent::parentHierarchyChanged() {
         window->setName(getName());
 }
 
-void MainComponent::markSessionEdited() {
+void MainComponent::markSessionEdited(bool affectsFreeze) {
+    if (affectsFreeze) invalidateFrozenTracks();
     if (hostAudio_ && hostAudio_->projectChanged) hostAudio_->projectChanged();
     if (sessionEdited_) return;
     sessionEdited_ = true;
@@ -5027,6 +5482,7 @@ bool MainComponent::canEditTracks() const {
 }
 
 void MainComponent::refreshTrackActions() {
+    refreshFreezeButtons();
     const bool ready = canEditTracks();
     const bool room = ready && project_->sourceTrackCount() < ostfstudio::OstfpPreview::maxTracks;
     for (auto* button : {&melodyAdd_, &chorusAdd_, &pitchedAdd_, &drumsAdd_, &audioAdd_}) button->setEnabled(room);
@@ -5061,7 +5517,9 @@ void MainComponent::showPatch(std::size_t track, juce::int64 tick) {
     if (!project_ || recordTrack_ || track >= project_->sourceTrackCount()) return;
     tick = std::clamp<juce::int64>(tick, 0, project_->playbackEndTick() - 1);
     auto dialog = std::make_unique<juce::AlertWindow>(tick == 0 ? TRANS("Initial MIDI patch") : TRANS("MIDI patch at cursor"),
-                                                      juce::String::fromUTF8(project_->trackLanes[track].label),
+                                                      TRANS("Track") + "  " + juce::String::fromUTF8(project_->trackLanes[track].label) + "\n"
+                                                          + TRANS("MIDI channel") + "  " + juce::String(trackControls_[track]->midiChannel)
+                                                          + "\n" + TRANS("Enter 0-127. Leave a field blank to send no message."),
                                                       juce::MessageBoxIconType::NoIcon, this);
     const int channel = trackControls_[track]->midiChannel;
     const bool shared = trackControls_[track]->outputTrack.has_value() || hasSharedParts(track);
@@ -5073,21 +5531,33 @@ void MainComponent::showPatch(std::size_t track, juce::int64 tick) {
                   : k.type == "controlChange" && k.number == 32 ? 1 : -1;
         if (field >= 0) for (const auto& p : curve.points) if (p.tick == tick) current[field] = juce::roundToInt(p.value * 127);
     }
-    juce::StringArray choices{TRANS("No change")};
-    for (int i = 0; i < 128; ++i) choices.add(juce::String(i));
-    const std::array<juce::String,3> names{"Bank MSB (CC 0)", "Bank LSB (CC 32)", "Program (0-127)"};
-    for (int i = 0; i < 3; ++i) {
-        dialog->addComboBox(names[i], choices, names[i]);
-        dialog->getComboBoxComponent(names[i])->setSelectedItemIndex(current[i] + 1);
+    const std::array<juce::String,3> names{"Bank MSB (CC 0)", "Bank LSB (CC 32)", TRANS("Program number")};
+    for (int i : {2, 0, 1}) {
+        dialog->addTextEditor(names[i], current[i] < 0 ? juce::String{} : juce::String(current[i]), names[i]);
+        auto* editor = dialog->getTextEditor(names[i]);
+        editor->setInputRestrictions(3, "0123456789");
+        editor->setTextToShowWhenEmpty(TRANS("No change"), juce::Colour(0xff94a9ad));
+        editor->setSelectAllWhenFocused(true);
     }
-    dialog->addButton(TRANS("Apply"), 1);
+    dialog->addButton(TRANS("Apply"), 1, juce::KeyPress(juce::KeyPress::returnKey));
+    auto* applyButton = dialog->getButton(TRANS("Apply"));
+    for (const auto& name : names)
+        dialog->getTextEditor(name)->onTextChange = [w = dialog.get(), names, applyButton] {
+            applyButton->setEnabled(std::none_of(names.begin(), names.end(), [w](const auto& key) {
+                return w->getTextEditorContents(key).getIntValue() > 127;
+            }));
+        };
     dialog->addButton(TRANS("Cancel"), 0);
     auto* w = dialog.release();
     w->enterModalState(true, juce::ModalCallbackFunction::create(
         [safe = juce::Component::SafePointer<MainComponent>(this), w, names, current, track, tick, channel, shared, generation = projectGeneration_](int choice) {
             if (!safe || choice != 1 || safe->recordTrack_ || safe->projectGeneration_ != generation) return;
             std::array<int,3> values;
-            for (int i = 0; i < 3; ++i) values[i] = w->getComboBoxComponent(names[i])->getSelectedItemIndex() - 1;
+            for (int i = 0; i < 3; ++i) {
+                const auto text = w->getTextEditorContents(names[i]);
+                values[i] = text.isEmpty() ? -1 : text.getIntValue();
+                if (values[i] > 127) return;
+            }
             if (values == current) return;
             const bool playing = safe->transportActive_;
             if (playing) safe->stopTransport();
@@ -5097,6 +5567,15 @@ void MainComponent::showPatch(std::size_t track, juce::int64 tick) {
             else safe->statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification);
             safe->finishNoteEdit(playing);
         }), true);
+    const auto position = juce::Desktop::getMousePosition();
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
+    if (const auto* screen = displays.getDisplayForPoint(position)) {
+        auto bounds = w->getScreenBounds().withPosition(position.translated(8, 8));
+        if (bounds.getRight() > screen->userArea.getRight()) bounds.setX(position.x - w->getWidth() - 8);
+        if (bounds.getBottom() > screen->userArea.getBottom()) bounds.setY(position.y - w->getHeight() - 8);
+        w->setTopLeftPosition(bounds.constrainedWithin(screen->userArea).getPosition());
+    }
+    w->getTextEditor(names[2])->grabKeyboardFocus();
 }
 
 static constexpr juce::uint32 palette[]{0xff65b8ce,0xffbb86c1,0xff70ba9a,0xff9299d5,0xffd79a74,0xff78a9d5,0xffbdac69,0xffcd8799};
@@ -5144,13 +5623,19 @@ void MainComponent::showRowMenu(bool output, std::size_t index) {
         menu.addItem(trackTakeMenu, TRANS("Takes"), project_->trackKinds[index]!=ostfstudio::TrackKind::audio && !recordTrack_ && pendingReview_.empty());
     }
     menu.addItem(renameTrackItem, TRANS("Rename track..."));
+    if (!output) {
+        const auto frozen = trackFrozen(index);
+        menu.addItem(frozen ? unfreezeTrackItem : freezeTrackItem,
+                     frozen ? TRANS("Unfreeze track") : TRANS("Freeze track"),
+                     frozen ? canChangeFreeze() : canFreeze(index));
+    }
     if(!output) menu.addItem(bounceTrackAudio,TRANS("Bounce tracks to one audio track") + " (" + juce::String(int(bounceSelection(index).size())) + ")",canBounce(index));
     if (!output || index != 0) {
         menu.addItem(copyTrack, TRANS("Duplicate track"), room);
         menu.addItem(removeTrack, TRANS("Delete track..."), !output || mixer_.routing().canRemoveOutput(index));
     }
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withMousePosition(),
-        [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, output, send, index](int choice) {
+        [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, output, send, index, position = juce::Desktop::getMousePosition()](int choice) {
             if (!safe || safe->projectGeneration_ != generation) return;
             if (!output && juce::isPositiveAndBelow(choice-12000,int(std::size(palette)))) {
                 safe->applyTrackColour(index,choice);
@@ -5163,12 +5648,14 @@ void MainComponent::showRowMenu(bool output, std::size_t index) {
                     safe->trackEditorOpen_=true; safe->mixerSelected_=false;
                 } else if(safe->workspaceMode_==WorkspaceMode::live) safe->liveShowsMixer_=false;
                 safe->refreshEditor();
-                safe->showTakes(index,safe->takeRange(),&safe->takeButton_);
+                safe->showTakes(index, safe->takeRange(), nullptr, position);
             }
             if (choice == cursorPatchItem && !output) safe->showPatch(index, safe->cursorTick_);
             if (choice == initialPatchItem && !output) safe->showPatch(index, 0);
             if (choice == renameTrackItem) safe->renameTrack(index, output);
             if (choice == bounceTrackAudio && !output) safe->bounceTracks(index);
+            if (choice == freezeTrackItem && !output) safe->freezeTracks(index);
+            if (choice == unfreezeTrackItem && !output) safe->unfreezeTracks(index);
             if (choice == removeTrack) safe->confirmRemoval(output, index);
             if (choice == copyTrack) {
                 if (output) safe->editOutput(send, index);
@@ -5301,6 +5788,7 @@ void MainComponent::editOutput(bool send, std::optional<std::size_t> source, boo
     selectedAudioId_.clear();
     arrangementClipFocus_ = false;
     boundarySelected_ = false;
+    invalidateFrozenTracks();
     ++projectGeneration_;
     workspaceMode_ = WorkspaceMode::arrangement;
     showOutputTracks_ = true;
@@ -5390,6 +5878,7 @@ void MainComponent::editTracks(ostfstudio::TrackKind kind, std::optional<std::si
     selectedAudioId_.clear();
     arrangementClipFocus_ = false;
     boundarySelected_ = false;
+    invalidateFrozenTracks();
     ++projectGeneration_;
     if (remove) {
         previous.erase(previous.begin() + static_cast<std::ptrdiff_t>(*remove));
@@ -5569,7 +6058,7 @@ void MainComponent::refreshMidiRoutes() {
             mixer_.displayInputGain(i,in.gainDb);
         }
         const bool armed = isArmed(id);
-        mixer_.setInputState(i,inputLabel,!recordTrack_,armed && route.enabled);
+        mixer_.setInputState(i,inputLabel,!recordTrack_);
         mixer_.setRecordState(i, armed, !recordTrack_);
         strip.arm.setToggleState(armed, juce::dontSendNotification);
         strip.arm.setTooltip(armed ? TRANS("Record armed. Press Record to start.") : TRANS("Arm this track for recording"));
@@ -5595,7 +6084,7 @@ void MainComponent::refreshMidiRoutes() {
         }
         capturePitchMap_[key]=pitch;
     }
-    if (target) mixer_.setCaptureAvailable(*target,!recordTrack_ && midiPerformance_.hasNotes());
+    mixer_.setCaptureAvailable(target, !recordTrack_ && midiPerformance_.hasNotes());
 }
 
 void MainComponent::captureArmedMidi(size_t i) {
@@ -5827,6 +6316,15 @@ void MainComponent::rebuildTrackControls() {
             if (!externalMidi(i)) mixer_.setInverted(i,!mixer_.channel(i).invertPolarity);
         };
         rowOverlay_.addChildComponent(controls->polarity);
+        if (i < project_->sourceTrackCount()) {
+            controls->freeze.setComponentID("track-freeze-" + project_->trackIds[int(i)]);
+            controls->freeze.setToggleable(true);
+            controls->freeze.onClick = [this, i] {
+                if (trackFrozen(i)) unfreezeTracks(i);
+                else freezeTracks(i);
+            };
+            rowOverlay_.addChildComponent(controls->freeze);
+        }
         controls->mute.setColour(juce::TextButton::textColourOnId, juce::Colour(0xff211f15));
         controls->mute.setTitle(name + " mute");
         controls->mute.setTooltip(TRANS("Mute ") + name);
@@ -6167,7 +6665,8 @@ void MainComponent::showTrackPluginMenu(std::size_t index) {
     if (index < project_->sourceTrackCount() && project_->trackKinds[index] != ostfstudio::TrackKind::audio)
         menu.addSubMenu(stored == midiOutputs_.end() ? juce::String("MIDI OUT") : "MIDI OUT / " + stored->second.name, hardware);
     menu.addSubMenu(TRANS("Instrument destination and channel"), outputs, !hasSharedParts(index) && !control.loading);
-    menu.addItem(9, TRANS("Initial MIDI patch..."), index < project_->sourceTrackCount());
+    menu.addItem(9, TRANS("Initial MIDI patch..."), index < project_->sourceTrackCount()
+                 && project_->trackKinds[index] != ostfstudio::TrackKind::audio && !recordTrack_);
     menu.addSeparator();
     menu.addItem(8, TRANS("Link WAV on this track..."), !control.loading && index < project_->sourceTrackCount());
     if (project_->trackKinds[index] != ostfstudio::TrackKind::audio)
@@ -6614,7 +7113,7 @@ void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescrip
         if (!instance) {
             target.plugin.setButtonText(target.instance ? target.instance->getName() : TRANS("Instrument"));
             if (self->inspectedTrack_) self->refreshInstrumentControls(*self->inspectedTrack_);
-            self->statusLabel_.setText(TRANS("VST3 load failed: ") + error, juce::dontSendNotification);
+            self->statusLabel_.setText(TRANS("Plug-in load failed: ") + error, juce::dontSendNotification);
             return;
         }
         self->stopTransport();
@@ -6628,7 +7127,7 @@ void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescrip
         if (!state.isEmpty()) instance->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
         if (self->project_) self->connectScaleEditor(*instance);
         target.playableInstrument = PreviewTransport::supportsInstrument(*instance);
-        target.pluginPath = juce::File(description.fileOrIdentifier);
+        target.pluginPath = juce::File::isAbsolutePath(description.fileOrIdentifier) ? juce::File(description.fileOrIdentifier) : juce::File{};
         target.instance = std::move(instance);
         target.inactiveInstrument.reset();
         target.inactiveInstrumentState.reset();
@@ -6664,10 +7163,22 @@ juce::String MainComponent::instrumentWindowTitle(size_t owner) const {
     return strip.instance->getName() + group + " / " + parts.joinIntoString(" + ");
 }
 
+void MainComponent::hideFrozenEditors(size_t track) {
+    auto& strip = *trackControls_[track];
+    if (strip.editor) strip.editor->setVisible(false);
+    for (auto& slot : strip.effects.slots) if (slot.editor) slot.editor->setVisible(false);
+}
+
+bool MainComponent::rejectFrozenPluginEdit(size_t track) {
+    if (!trackFrozen(track)) return false;
+    statusLabel_.setText(TRANS("Stop playback and unfreeze the track to edit this plug-in."), juce::dontSendNotification);
+    return true;
+}
+
 void MainComponent::openTrackPluginEditor(std::size_t index) {
     if (!project_ || index >= trackControls_.size()) return;
     index = trackControls_[index]->outputTrack.value_or(index);
-    if (index >= trackControls_.size()) return;
+    if (index >= trackControls_.size() || rejectFrozenPluginEdit(index)) return;
     auto& strip = *trackControls_[index];
     auto& instance = strip.instance;
     auto& pluginEditor = strip.editor;
@@ -6972,8 +7483,12 @@ void MainComponent::showToolMenu(std::size_t track) {
             auto* slot=slotAt(i);
             if (!slot) return;
             auto& m=*current();
+            if (slot->enabled) {
+                const CellKey key{id,slot->auditionId};
+                m.cellPlayers_.erase(key);
+                if (m.sequenceMixAudition_ && m.sequenceMixAudition_->owner==key) m.stopTransport();
+            }
             if (slot->enabled && slot->plugin) {
-                m.cellPlayers_.erase({id,slot->auditionId});
                 if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
                 juce::MemoryBlock state;
                 slot->plugin->getStateInformation(state);
@@ -6988,7 +7503,9 @@ void MainComponent::showToolMenu(std::size_t track) {
             if (!slot) return;
             auto& m=*current();
             if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
-            m.cellPlayers_.erase({id,slot->auditionId});
+            const CellKey key{id,slot->auditionId};
+            m.cellPlayers_.erase(key);
+            if (m.sequenceMixAudition_ && m.sequenceMixAudition_->owner==key) m.stopTransport();
             auto& row=m.toolChain(track);
             row.toolSlots.erase(row.toolSlots.begin()+i);
             row.tools.setButtonText((globalOwner(track)?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
@@ -6999,8 +7516,9 @@ void MainComponent::showToolMenu(std::size_t track) {
             if (!owner) return;
             juce::Array<juce::PluginDescription> candidates;
             for (const auto& type : owner->ensurePluginBrowser().types()) {
-                if (!advertisesTrackTool(type)) continue;
+                if (!advertisesTrackTool(type) || ostfstudio::tools::isReplacedTool(type)) continue;
                 const auto categories=juce::StringArray::fromTokens(type.category,"|",{});
+                if (track!=globalToolOwner && categories.contains("OstfProject")) continue;
                 if (owner->project_->chordVoicingTrack==track && !categories.contains("OstfVoicing")) continue;
                 if (categories.contains("OstfPitched") && (globalOwner(track) || owner->project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) continue;
                 if (globalOwner(track) && !categories.contains("OstfGlobal")) continue;
@@ -7225,6 +7743,7 @@ void MainComponent::midiClipMenu(size_t track, double bar) {
     juce::int64 period = 0;
     if (hit) {
         menu.addSeparator();
+        menu.addItem(20, TRANS("Clip notes..."));
         const auto count=selectedCount;
         menu.addItem(5, count==1 ? TRANS("Bounce this clip to a new audio track") :
                      TRANS("Bounce selected clips") + " (" + juce::String(int(count))+")", canBounce(track));
@@ -7244,6 +7763,11 @@ void MainComponent::midiClipMenu(size_t track, double bar) {
     menu.showMenuAsync({}, [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_,
                             track, hit, here, cursor, period](int choice) {
         if (!safe || safe->projectGeneration_ != generation || !choice) return;
+        if (choice == 20 && hit) {
+            safe->openObjectMemo({hit->audio ? "audio" : "clip", safe->project_->trackIds[int(track)], hit->id},
+                                 TRANS("Clip notes"));
+            return;
+        }
         using Edit = ostfstudio::OstfpPreview::MidiClipEdit;
         if (choice == 5 && hit) safe->renderAudio(track,{},0,{}, {},safe->bounceClipSelection(*hit));
         else if (choice == 1 || choice == 2) safe->clipCommand(ClipOp::split, hit, track, choice == 1 ? here : cursor);
@@ -7308,7 +7832,7 @@ void MainComponent::updateAiConnection(AccountAction action) {
     aiButton_.setEnabled(false);
     signInPending_ = action == AccountAction::login;
     displayAiState(TRANS("ChatGPT connecting"), 0xff805510);
-    const auto provider = ostfstudio::chatGptProvider({}, {}, aiModel_, aiMode());
+    const auto provider = ostfstudio::chatGptProvider({}, {}, aiModel_);
     const auto safe = juce::Component::SafePointer<MainComponent>(this);
     activeAi_.reset();
     if (importWindow_) setImportConnections(*importWindow_, {});
@@ -7361,7 +7885,7 @@ void MainComponent::updateAiConnection(AccountAction action) {
 
 void MainComponent::applyAiSelection() {
     if (!activeAi_) return;
-    activeAi_ = ostfstudio::chatGptProvider({}, {}, aiModel_, aiMode());
+    activeAi_ = ostfstudio::chatGptProvider({}, {}, aiModel_);
     if (importWindow_) setImportConnections(*importWindow_, {activeAi_});
 }
 
@@ -7466,6 +7990,18 @@ bool MainComponent::applyScaleEdit(std::size_t generation,const char* base,const
     }
     return true;
 }
+void MainComponent::connectScaleTool(ToolSlot& slot) {
+    if (!project_) return;
+    if (slot.native) {
+        auto& tool = static_cast<ostfstudio::tools::NativeTool&>(*slot.native);
+        tool.syncScale(project_->sourceScore.toString(),
+            [self = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_]
+            (const char* base, const char* edited, int size) {
+                return self && self->applyScaleEdit(generation, base, edited, size);
+            });
+    } else if (slot.plugin) connectScaleEditor(*slot.plugin);
+}
+
 void MainComponent::connectScaleEditor(juce::AudioPluginInstance& instance) {
     if (!project_) return;
     auto* vst = instance.getVST3Client();
@@ -7490,14 +8026,17 @@ void MainComponent::connectScaleEditor(juce::AudioPluginInstance& instance) {
 }
 void MainComponent::openToolWindow(std::size_t index,ToolSlot& slot) {
     if (!slot.editor) {
-        std::unique_ptr<juce::AudioProcessorEditor> editor(slot.plugin->createEditorAndMakeActive());
+        std::unique_ptr<juce::AudioProcessorEditor> editor(slot.processor()->createEditorAndMakeActive());
         if (!editor) return;
-        auto window=std::make_unique<PluginWindow>(slot.name+" / "+(globalOwner(index)?juce::translate(globalRacks[globalToolOwner-index].label):juce::String::fromUTF8(project_->trackLanes[index].label)));
-        window->attachAi([this](juce::Component* anchor){aiConnectionMenu(anchor);},aiButton_.getButtonText());
+        auto window=std::make_unique<PluginWindow>(slot.name+" / "+(globalOwner(index)?TRANS("Global Tools"):juce::String::fromUTF8(project_->trackLanes[index].label)));
+        if (!slot.learning) window->attachAi([this](juce::Component* anchor){aiConnectionMenu(anchor);},aiButton_.getButtonText());
         window->attachEditor(std::move(editor));
         window->centreWithSize(window->getWidth(),window->getHeight());
         if (slot.preview) window->onClosed=[this] { if (!transportActive_) stopTransport(); };
-        else if (!globalOwner(index)) window->onClosed=[this,key=CellKey{toolOwnerId(index),slot.auditionId}] { cellPlayers_.erase(key); };
+        else if (!globalOwner(index)) window->onClosed=[this,key=CellKey{toolOwnerId(index),slot.auditionId}] {
+            cellPlayers_.erase(key);
+            if (sequenceMixAudition_ && sequenceMixAudition_->owner==key) stopTransport();
+        };
         slot.editor=std::move(window);
     }
     showStudioWindow(*slot.editor,*this);
@@ -7517,19 +8056,20 @@ bool MainComponent::scaleEditorMonitoring() const {
 }
 void MainComponent::refreshScaleEditors() {
     if (!project_) return;
-    for (const auto& chain:laneTools_) for (const auto& slot:chain.toolSlots) if (slot->preview && slot->plugin) connectScaleEditor(*slot->plugin);
+    for (const auto& chain:laneTools_) for (const auto& slot:chain.toolSlots) if (slot->preview) connectScaleTool(*slot);
     const auto update = [this](const EffectChain& chain) {
         for (const auto& slot : chain.slots)
             if (slot.effect) connectScaleEditor(*slot.effect);
     };
     for (const auto& track : trackControls_) {
         if (track->instance) connectScaleEditor(*track->instance);
-        for (const auto& slot:track->toolSlots) if (slot->preview && slot->plugin) connectScaleEditor(*slot->plugin);
+        for (const auto& slot:track->toolSlots) if (slot->preview) connectScaleTool(*slot);
         update(track->effects);
     }
     for (const auto& output : outputControls_) update(output.effects);
 }
 void MainComponent::openEffectEditor(bool output, std::size_t index, std::size_t position) {
+    if (!output && rejectFrozenPluginEdit(index)) return;
     auto& slot = effectChain(output, index).slots[position];
     if (project_) connectScaleEditor(*slot.effect);
     if (!slot.editor) {
@@ -7795,7 +8335,7 @@ void MainComponent::toggleCellPlayer(size_t track,int row,bool restart) {
 }
 
 juce::Result MainComponent::startCellPlayer(size_t track,const PreviewTransport::LiveSection& section,const CellKey& key,
-                                            std::unique_ptr<ostfstudio::OstfpPreview> score,int take,bool loop) {
+                                            std::unique_ptr<ostfstudio::OstfpPreview> score,int take,bool loop,bool useSongAudition) {
     auto& devices=ensureDeviceSettings().devices();
     auto* device=devices.getCurrentAudioDevice();
     if (!device) return juce::Result::fail(TRANS("Select an audio output"));
@@ -7806,7 +8346,7 @@ juce::Result MainComponent::startCellPlayer(size_t track,const PreviewTransport:
     for (auto& route:routes) route.playSource=false;
     auto& part=routes[track];
     part.playSource=true;
-    part.auditionSourcePitch = sourcePitchAuditions_.contains(project_->trackIds[int(track)]);
+    part.auditionSourcePitch = useSongAudition && sourcePitchAuditions_.contains(project_->trackIds[int(track)]);
     part.midiChannel=controls.midiChannel;
     juce::String error;
     const auto copyPlugin=[&](juce::AudioPluginInstance& source) -> juce::AudioPluginInstance* {
@@ -7846,7 +8386,8 @@ juce::Result MainComponent::startCellPlayer(size_t track,const PreviewTransport:
     player->transport.setOutputMix(mixer_.routing());
     player->transport.setChannelMix(destination,mixer_.channel(track),true,mixer_.routing().cueDb);
     player->score=std::move(score);
-    auto result=player->transport.start(devices,player->score ? *player->score : *project_,false,routes,inserts,section.ticks.getStart(),auditionShift_,auditionRate_,{},&options);
+    auto result=player->transport.start(devices,player->score ? *player->score : *project_,false,routes,inserts,section.ticks.getStart(),useSongAudition ? auditionShift_ : 0,
+                                        useSongAudition ? auditionRate_ : 1.,{},&options);
     if (result.failed()) return result;
     cellPlayers_[key]=std::move(player);
     refreshHardwareOutputs();
@@ -8079,7 +8620,16 @@ void MainComponent::changeScoreTake(size_t track, juce::Range<juce::int64> range
     if (result.failed()) statusLabel_.setText(result.getErrorMessage(), juce::dontSendNotification);
 }
 
-void MainComponent::showTakes(size_t track,juce::Range<juce::int64> range,juce::Component* anchor) {
+namespace {
+juce::String takeName(int number, const juce::String& authored = {}) {
+    const auto label = TRANS("Take") + " " + juce::String(number);
+    const auto defaultName = "Take " + juce::String(number);
+    return authored.isEmpty() || authored == defaultName || authored == label ? label : label + " / " + authored;
+}
+}
+
+void MainComponent::showTakes(size_t track, juce::Range<juce::int64> range, juce::Component* anchor,
+                             std::optional<juce::Point<int>> position) {
     if(!project_ || track>=project_->sourceTrackCount() || project_->trackKinds[track]==ostfstudio::TrackKind::audio
        || range.isEmpty() || recordTrack_ || !pendingReview_.empty()) return;
     const bool live=workspaceMode_==WorkspaceMode::live;
@@ -8089,11 +8639,14 @@ void MainComponent::showTakes(size_t track,juce::Range<juce::int64> range,juce::
     juce::PopupMenu menu,edit,adopt,listen;
     menu.addSectionHeader(juce::String::fromUTF8(project_->trackLanes[track].label)+"   /   "+
         TRANS("BARS")+" "+juce::String(1+range.getStart()/project_->ticksPerBar)+"-"+juce::String(1+(range.getEnd()-1)/project_->ticksPerBar));
+    if (project_->supportsScoreTakes()) menu.addItem(4, TRANS("Add section take"));
     std::vector<ostfstudio::ScoreCompChoice> comps;
+    std::map<juce::String, int> groupOrdinals;
     for (const auto& choice : project_->compChoices)
         if (choice.track==project_->trackIds[int(track)] && choice.ticks.intersects(range)) {
             comps.push_back(choice);
-            const auto label = choice.comp.isEmpty() ? TRANS("Silence") : choice.label;
+            const auto label = choice.comp.isEmpty() ? TRANS("Silence")
+                : takeName(++groupOrdinals[choice.group], choice.label == choice.comp ? juce::String{} : choice.label);
             adopt.addItem(4000+int(comps.size()),label,true,choice.active);
             if (live) {
                 const auto pick=auditionComps_.find(choice.group);
@@ -8104,11 +8657,10 @@ void MainComponent::showTakes(size_t track,juce::Range<juce::int64> range,juce::
         if (live) menu.addSubMenu(TRANS("Audition take"),listen);
         menu.addSubMenu(TRANS("Adopt take"),adopt);
     }
-    if (project_->supportsScoreTakes()) menu.addItem(4,TRANS("Add section take"));
     if (comps.empty() && (!project_->supportsScoreTakes() || state.count>1)) {
     menu.addItem(1,TRANS("Add empty take"));
     for(int i=1;i<=state.count;++i) {
-        const auto label="T"+juce::String(i);
+        const auto label = takeName(i);
         edit.addItem(1000+i,label,true,i==number);
         adopt.addItem(2000+i,label,true,i==state.adoptedAt(range.getStart()));
         listen.addItem(3000+i,label);
@@ -8121,7 +8673,17 @@ void MainComponent::showTakes(size_t track,juce::Range<juce::int64> range,juce::
         menu.addItem(3,TRANS("Adopt sounding combination"),transportActive_ && range.contains(transport_.positionTick()) && !transport_.playingCueTakes().empty());
     }
     }
-    menu.showMenuAsync(anchor?juce::PopupMenu::Options().withTargetComponent(anchor):juce::PopupMenu::Options(),
+    const bool anchored = anchor && anchor->isShowing();
+    auto options = juce::PopupMenu::Options().withTargetComponent(anchored ? anchor : this);
+    if (anchored) {
+        options = options.withTargetScreenArea(anchor->getScreenBounds())
+            .withPreferredPopupDirection(anchor == &takeButton_ ? juce::PopupMenu::Options::PopupDirection::upwards
+                                                               : juce::PopupMenu::Options::PopupDirection::downwards);
+    } else {
+        const auto point = position.value_or(juce::Desktop::getMousePosition());
+        options = options.withTargetScreenArea({point.x, point.y, 1, 1});
+    }
+    menu.showMenuAsync(options,
         [safe=juce::Component::SafePointer<MainComponent>(this),gen=projectGeneration_,track,range,live,comps](int id){
         if(!safe || !id || safe->projectGeneration_!=gen || safe->recordTrack_) return;
         auto& m=*safe.getComponent();
@@ -8540,6 +9102,10 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
     pendingMidiDrag_.reset();
     const bool wasLaneEditor = selectedGlobal_ && (selectedGlobal_ == TimelineLane::tempo || GlobalLaneEditor::supports(*selectedGlobal_));
     if (!rowOverlay_.isVisible() || !rowOverlay_.getBounds().contains(event.getPosition())) return;
+    if (event.mods.isLeftButtonDown() && !event.mods.isPopupMenu()) {
+        for (auto it=objectMemoHits_.rbegin(); it!=objectMemoHits_.rend(); ++it)
+            if (it->bounds.contains(event.getPosition())) { openObjectMemo(it->key,it->title); return; }
+    }
     const auto child=childAt(event.getPosition());
     if (child && child->second<0 && !recordTrack_) {
         const auto [i,key]=*child;
@@ -8650,7 +9216,12 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
         if (event.mods.isPopupMenu()) {
             juce::PopupMenu menu;
             auto score = juce::JSON::parse(project_->sourceScore.toString());
-            bool hasEvent = !ostfstudio::globalEventAt(score, *lane, selectedGlobalTick_).isVoid();
+            const auto event = ostfstudio::globalEventAt(score, *lane, selectedGlobalTick_);
+            bool hasEvent = !event.isVoid();
+            const char* memoKind = *lane == TimelineLane::section ? "section" : *lane == TimelineLane::chord ? "chord"
+                : *lane == TimelineLane::scale ? "scale" : nullptr;
+            const ObjectMemoKey memoKey{memoKind ? memoKind : "", {}, event["id"].toString()};
+            if (memoKind && memoKey[2].isNotEmpty()) menu.addItem(11, TRANS("Notes..."));
             menu.addItem(1, TRANS("Edit value..."),
                          hasEvent || *lane == TimelineLane::key || *lane == TimelineLane::scale);
             if (*lane == TimelineLane::scale) {
@@ -8667,10 +9238,11 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
             menu.addItem(4, TRANS("Paste"), copiedLane_ == lane);
             const auto generation = projectGeneration_;
             menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(this),
-                               [safe = juce::Component::SafePointer<MainComponent>(this), generation](int choice) {
+                               [safe = juce::Component::SafePointer<MainComponent>(this), generation, memoKey](int choice) {
                                    if (safe && safe->projectGeneration_ == generation && choice)
                                    {
-                                       if (choice>100) safe->insertTimelineBars(safe->selectedGlobalTick_,choice-100);
+                                       if (choice == 11) safe->openObjectMemo(memoKey, TRANS("Notes"));
+                                       else if (choice>100) safe->insertTimelineBars(safe->selectedGlobalTick_,choice-100);
                                        else if (choice == 5 || choice == 6) safe->editGlobalBoundary(choice == 5);
                                        else safe->globalCommand(choice);
                                    }
@@ -9550,7 +10122,7 @@ void MainComponent::setWorkspaceMode(WorkspaceMode mode) {
 }
 
 void MainComponent::updateDrumLoop() {
-    if (listeningTake_) return;
+    if (listeningTake_ || sequenceMixAudition_) return;
     if (livePerformanceActive_ || workspaceMode_==WorkspaceMode::live || !transportActive_ || recordTrack_ || !transport_.isRunning()) return;
     const auto range = drumSteps_.looping() ? drumSteps_.loopRange() : cycleButton_.getToggleState() && !drumSteps_.isVisible()
         ? editorCycle_ : juce::Range<juce::int64>{};
@@ -9912,6 +10484,7 @@ bool MainComponent::noNoteEditor() const {
 }
 
 void MainComponent::refreshEditor() {
+    if (project_) verifyFrozenSources();
     queueMixerPluginRefresh();
     refreshTrackActions();
     const bool arranging = workspaceMode_ == WorkspaceMode::arrangement;
@@ -10022,7 +10595,7 @@ void MainComponent::refreshEditor() {
         drumPads_.bind(project_->slotsByTrack[*selectedTrack_], steps, padTrack_ != kitId, !recordTrack_);
     if (kitId != padTrack_) cancelPadLearn();
     padTrack_ = kitId;
-    attachPadInput(project_ != nullptr || mackiePort_.isNotEmpty());
+    attachPadInput(project_ != nullptr || mackiePorts_[0].isNotEmpty() || mackiePorts_[1].isNotEmpty());
     updateDrumLoop();
     pianoGrid_.setVisible(piano && selectedTrack_.has_value() && !steps);
     const bool vocalTrack = pianoGrid_.isVisible() && selectedTrack_ && *selectedTrack_ < project_->sourceTrackCount()
@@ -10059,10 +10632,12 @@ void MainComponent::refreshEditor() {
     scaleFitButton_.setEnabled((arranging || matrix) && project_ != nullptr);
     chordFitButton_.setToggleState(chordFitVisible_, juce::dontSendNotification);
     scaleFitButton_.setToggleState(scaleFitVisible_, juce::dontSendNotification);
+    clipMemoButton_.setEnabled(arranging && project_ != nullptr);
+    clipMemoButton_.setToggleState(clipMemoVisible_, juce::dontSendNotification);
     theoryButton_.setEnabled(arranging && project_ != nullptr);
     theoryButton_.setToggleState(theoryVisible_ && arranging, juce::dontSendNotification);
     lanesButton_.setEnabled(arranging);
-    trackPicker_.setVisible(!noNoteEditor() && arranging && project_ && lowerPaneOpen() && !tempo && !musical);
+    trackPicker_.setVisible(!noNoteEditor() && arranging && project_ && lowerPaneOpen() && !showMixer && !tempo && !musical);
     trackPicker_.setEnabled(!recordTrack_ && project_ && !project_->trackLanes.empty());
     performanceLane_.setVisible(piano && selectedTrack_ && !steps);
     const auto previous = performanceLaneNames_[performanceLane_.getSelectedId() - 1];
@@ -10182,17 +10757,19 @@ void MainComponent::resized() {
     };
     for (auto* button : {&arrangementButton_, &liveButton_, &leadButton_, &scoreButton_, &pianoButton_, &mixerButton_, &printLeadButton_, &printScoreButton_}) place(*button);
     divider();
-    for (auto* button : {&pluginBrowserButton_, &sampleBrowserButton_, &outputButton_, &lanesButton_, &theoryButton_, &chordFitButton_, &scaleFitButton_}) place(*button);
+    for (auto* button : {&pluginBrowserButton_, &sampleBrowserButton_, &outputButton_, &lanesButton_, &theoryButton_, &chordFitButton_, &scaleFitButton_, &clipMemoButton_}) place(*button);
     divider();
     place(songInfoButton_); place(musicButton_);
     divider();
     place(undoButton_); place(redoButton_); place(historyButton_); divider();
     place(splitTool_); place(joinTool_);
-    if (getWidth() < 1160) row = viewBar.removeFromTop(32);
+    if (getWidth() < toolbarWrapWidth) row = viewBar.removeFromTop(32);
     else divider();
     for (auto* button : {&melodyAdd_, &chorusAdd_, &pitchedAdd_, &drumsAdd_, &audioAdd_}) place(*button);
     divider();
     place(busAdd_); place(returnAdd_);
+    divider();
+    place(freezeAllButton_); place(unfreezeAllButton_);
     divider();
     place(uiSmaller_); place(uiLarger_);
     auto aiRow = viewBar.isEmpty() ? row : viewBar.removeFromTop(32);
@@ -10224,7 +10801,7 @@ void MainComponent::resized() {
     }
     layoutTrackInspector(editor);
     trackHeaderWidth = std::min(preferredHeaderWidth_, std::max(320, editor.getWidth() - 145));
-    trackNameWidth = std::clamp(trackHeaderWidth - 295, 76, 205);
+    trackNameWidth = std::clamp(trackHeaderWidth - 345, 64, 205);
     ruler_.headerWidth = trackHeaderWidth;
     basics_.setVisible(project_ && workspaceMode_ == WorkspaceMode::arrangement);
     if (pluginBrowser_) {
@@ -10301,11 +10878,12 @@ void MainComponent::resized() {
         }
         int contentHeight = globalHeight + (outputs ? arrangementHeadingHeight : 0);
         takeLanes_.assign(trackControls_.size(), {});
-        std::map<std::pair<int,juce::String>,std::vector<ostfstudio::ScoreCompChoice>> groups;
+        std::map<std::pair<int,juce::String>,std::vector<TakeLane>> groups;
         if (showTakeLanes_) for (const auto& comp:project_->compChoices) {
             const int track=project_->trackIds.indexOf(comp.track);
             if (comp.comp.isEmpty() || !juce::isPositiveAndBelow(track,int(takeLanes_.size()))) continue;
-            groups[{track,comp.group}].push_back(comp);
+            auto& group = groups[{track, comp.group}];
+            group.push_back({comp, 0, int(group.size()) + 1});
         }
         for (auto& [key, choices] : groups) {
             const auto priority = juce::StringArray::fromLines(viewPreferences_.getUserSettings()->getValue(takeOrderKey(key.second)));
@@ -10314,9 +10892,13 @@ void MainComponent::resized() {
                 const int n = priority.indexOf(c.comp);
                 return n >= 0 ? n : priority.size();
             };
-            std::stable_sort(choices.begin(), choices.end(), [&](const auto& a, const auto& b) { return rank(a) < rank(b); });
+            std::stable_sort(choices.begin(), choices.end(), [&](const auto& a, const auto& b) { return rank(a.choice) < rank(b.choice); });
             auto& lanes = takeLanes_[size_t(key.first)];
-            for (int row = 0; row < int(choices.size()); ++row) lanes.choices.push_back({choices[size_t(row)], row});
+            for (int row = 0; row < int(choices.size()); ++row) {
+                auto& lane = choices[size_t(row)];
+                lane.row = row;
+                lanes.choices.push_back(std::move(lane));
+            }
             lanes.rows = std::max(lanes.rows, int(choices.size()));
         }
         for (size_t i=0; i<takeLanes_.size(); ++i) {
@@ -10418,6 +11000,7 @@ void MainComponent::resized() {
             const bool canArm = i < project_->sourceTrackCount();
             const bool midi = canArm && project_->trackKinds[i] != ostfstudio::TrackKind::audio;
             strip.cue.setVisible(visible);
+            strip.freeze.setVisible(visible && i < project_->sourceTrackCount());
             strip.arm.setVisible(visible && canArm);
 
             const bool audio = project_->trackKinds[i] == ostfstudio::TrackKind::audio;
@@ -10446,7 +11029,7 @@ void MainComponent::resized() {
                                                                                      : (header.getHeight()+1)/2);
             top.removeFromLeft(trackNameWidth);
             const int switchWidth = compact ? 22 : 27;
-            for (auto* control : std::array<juce::Button*, 5>{&strip.mute, &strip.solo, &strip.arm, &strip.cue, &strip.polarity})
+            for (auto* control : std::array<juce::Button*, 6>{&strip.mute, &strip.solo, &strip.arm, &strip.cue, &strip.polarity, &strip.freeze})
                 if (control->isVisible()) control->setBounds(top.removeFromLeft(switchWidth).reduced(1,0));
             if (midi) strip.inputLamp.setBounds(top.removeFromLeft(compact ? 10 : 14));
             if (!compact && audio) {
@@ -10524,6 +11107,7 @@ void MainComponent::layoutPianoPanel(juce::Rectangle<int> editor, int inlineRevi
     pianoVelocity_.setVisible(pianoGrid_.isVisible() && pianoGrid_.editable && performanceLane_.getSelectedId() == 1
                               && pianoLayout.lane.getHeight() >= 20);
     editor.reduce(6, 4);
+    const auto mixerArea = editor;
     auto toolbar = editor.removeFromTop(26);
     if(takeButton_.isVisible()) takeButton_.setBounds(toolbar.removeFromLeft(100).reduced(1));
     if (editorRecord_.isVisible()) editorRecord_.setBounds(toolbar.removeFromRight(88).reduced(1));
@@ -10536,7 +11120,7 @@ void MainComponent::layoutPianoPanel(juce::Rectangle<int> editor, int inlineRevi
     performanceLane_.setBounds(toolbar.removeFromLeft(std::min(250, toolbar.getWidth() * 2 / 3)).withTrimmedRight(4));
     if (enterPerformance_.isVisible()) enterPerformance_.setBounds(toolbar.removeFromLeft(88).reduced(1));
     pitchZoom_.setBounds(toolbar.removeFromLeft(155));
-    mixer_.setBounds(editor);
+    mixer_.setBounds(mixerArea);
     auto inspector = pianoLayout.inspector;
     // Keep the grip inside the label column so the first tick remains editable.
     const int gripTop = drumSteps_.isVisible() ? drumSteps_.getY() + DrumSteps::headerHeight
@@ -10635,8 +11219,41 @@ void MainComponent::drawGlobalHeader(juce::Graphics& g,juce::Rectangle<int> row,
     g.drawText(current.isEmpty()?juce::String::charToString(0x2014):current,value.reduced(7,0),juce::Justification::centredLeft);
 }
 
+bool MainComponent::canEditLaneMemos() const {
+    return project_ && (!project_->importedProduction ||
+        (!project_->importedProduction->productionBytes.isEmpty() && project_->sourceManifest["documents"].size() == 1));
+}
+
+void MainComponent::openObjectMemo(const ObjectMemoKey& key, const juce::String& title) {
+    if (!project_) return;
+    if (!objectMemoEditor_ || activeObjectMemo_ != key) {
+        objectMemoEditor_ = std::make_unique<ProjectNotesPane>(title);
+        addChildComponent(*objectMemoEditor_);
+        activeObjectMemo_ = key;
+        const auto memo = laneMemos_.objects.find(key);
+        objectMemoEditor_->loadDocument(memo == laneMemos_.objects.end() ? juce::String{} : memo->second, canEditLaneMemos());
+        objectMemoEditor_->onChange = [this, key](const juce::String& markdown) {
+            if (markdown.isEmpty()) laneMemos_.objects.erase(key);
+            else laneMemos_.objects[key] = markdown;
+            markSessionEdited();
+            repaint();
+        };
+    }
+    objectMemoEditor_->openEditor();
+}
+
+void MainComponent::drawObjectMemo(juce::Graphics& g, juce::Rectangle<int> bounds,
+                                   ObjectMemoKey key, juce::String target) {
+    bounds = bounds.getIntersection(rowOverlay_.getBounds());
+    if (bounds.getWidth() < 16 || bounds.getHeight() < 14 || key[2].isEmpty()) return;
+    const auto note = laneMemos_.objects.find(key);
+    ProjectNotesPane::drawMemoIcon(g, bounds.toFloat(), note != laneMemos_.objects.end() && note->second.trim().isNotEmpty());
+    objectMemoHits_.push_back({bounds, std::move(key), TRANS("Notes") + " / " + target});
+}
+
 void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area,
                                     const ostfstudio::ArrangementView& view) {
+    objectMemoHits_.clear();
     g.setGradientFill(juce::ColourGradient(juce::Colour(finish().panel), 0.0f, static_cast<float>(area.getY()),
                                           juce::Colour(finish().background).brighter(.12f), 0.0f, static_cast<float>(area.getBottom()), false));
     g.fillRoundedRectangle(area.toFloat(), 10.0f);
@@ -10719,8 +11336,14 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
         }
     }
 
+    const auto memoPlacement = [](juce::Rectangle<int> free) {
+        return free.getWidth() >= 18 && free.getHeight() >= 14
+            ? free.removeFromRight(18).withHeight(std::min(18, free.getHeight())) : juce::Rectangle<int>{};
+    };
     const auto drawClipFits = [&](size_t track,const char* id,ostfstudio::TimelineExtent displaySpan,
-                                  juce::Rectangle<int> row,juce::Rectangle<int> bounds,juce::Rectangle<int> caption) {
+                                  juce::Rectangle<int> row,juce::Rectangle<int> bounds,juce::Rectangle<int> caption,
+                                  juce::Rectangle<int>* memo = nullptr) {
+        if (memo) *memo = memoPlacement(bounds);
         if (!id || !theory_ || track>=clipFits_.size() || !(chordFitVisible_ || scaleFitVisible_)
             || project_->trackKinds[track]==ostfstudio::TrackKind::drum) return caption;
         const auto& cells = theory_->cells;
@@ -10734,15 +11357,23 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             const int left = positionX(1. + std::max(start, double(cells[i].start)) / barTicks, row);
             const int right = positionX(1. + std::min(end, double(cells[ctx.chordEnd - 1].end)) / barTicks, row);
             const auto part = bounds.getIntersection({left, bounds.getY(), right - left, bounds.getHeight()});
-            const auto free = drawFitBadges(g, part, clipFit(track, id, ctx.chordBegin));
+            const bool last = cells[ctx.chordEnd - 1].end >= end || ctx.chordEnd >= fits.size();
+            auto badgeArea = part;
+            if (memo && last && part.getWidth() >= 38) badgeArea = part.withTrimmedLeft(18);
+            auto free = drawFitBadges(g, badgeArea, clipFit(track, id, ctx.chordBegin));
+            if (memo && last) {
+                *memo = memoPlacement(part.withRight(free.getRight()));
+                if (!memo->isEmpty()) free.setRight(memo->getX());
+            }
             if (i == first) caption.setRight(std::max(caption.getX(), free.getRight()));
         }
         return caption;
     };
     auto drawLane = [&](const ostfstudio::ArrangementLane& lane, int y, juce::Colour colour, std::optional<ViewButton::Icon> icon = {}, std::optional<size_t> track = {}) {
         const auto grip = track ? trackOrderHandle(*track) : juce::Rectangle<int>{};
-        const auto row = drawRow(lane.kind == TimelineLane::none ? juce::String::fromUTF8(lane.label) : juce::translate(lane.label),
-                                 y, icon, !track && lane.kind != TimelineLane::none, grip.getWidth());
+        auto name = lane.kind == TimelineLane::none ? juce::String::fromUTF8(lane.label) : juce::translate(lane.label);
+        if (track && trackFrozen(*track)) name = "[" + TRANS("Frozen") + "] " + name;
+        const auto row = drawRow(name, y, icon, !track && lane.kind != TimelineLane::none, grip.getWidth());
         if (!grip.isEmpty()) {
             g.setColour(juce::Colour(muted));
             for (int dy : {-4, 0, 4})
@@ -10850,7 +11481,22 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                 caption = drawFitBadges(g, caption, fit, lane.kind);
             }
             const auto* id = region.clipId ? region.clipId : region.fitId;
-            if (track) caption=drawClipFits(*track,id,displaySpan,row,bounds,caption);
+            juce::Rectangle<int> memo;
+            if (track) caption = drawClipFits(*track, id, displaySpan, row, bounds, caption, clipMemoVisible_ ? &memo : nullptr);
+            if (project_ && bounds.getWidth() >= 32) {
+                const char* kind = track && region.clipId ? "clip"
+                    : lane.kind == TimelineLane::section ? "section"
+                    : lane.kind == TimelineLane::chord ? "chord" : lane.kind == TimelineLane::scale ? "scale" : nullptr;
+                const auto* memoId = track ? region.clipId : region.objectId;
+                if (kind && memoId) {
+                    if (!track) memo = memoPlacement(caption);
+                    if (!memo.isEmpty()) {
+                        drawObjectMemo(g, memo, {kind, track ? project_->trackIds[int(*track)] : juce::String{}, juce::String::fromUTF8(memoId)},
+                                       juce::String::fromUTF8(region.label));
+                        if (memo.getX() < caption.getRight()) caption.setRight(std::max(caption.getX(), memo.getX()));
+                    }
+                }
+            }
             if (!track && project_ && bounds.getHeight()>=40) {
                 const auto startTick=std::llround((span.start-1)*project_->ticksPerBar);
                 const auto endTick=std::llround((span.end-1)*project_->ticksPerBar);
@@ -11013,6 +11659,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
     if (globalToolDropHighlight_) {
         g.setColour(juce::Colour(0xffedbb75));
         if (dropLane_) g.drawRect(globalRows_[*dropLane_],2);
+        else g.drawRect(rowOverlay_.getBounds(),2);
     }
     auto drawTrack = [&](std::size_t i) {
         const auto drawOverlay = [&](juce::Rectangle<int> clip, const std::vector<ostfstudio::PitchedNote>& notes,
@@ -11158,10 +11805,10 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     g.fillRoundedRectangle(listen.toFloat(), 3);
                     g.setColour(juce::Colours::white);
                     if (listen.getWidth() >= 20) ViewButton::drawIcon(g,ViewButton::Icon::headphones,float(listen.getX()+3),float(listen.getY()+1));
-                    const auto caption=clip.withTrimmedLeft(27).withHeight(18);
+                    auto caption=clip.withTrimmedLeft(27).withHeight(18);
                     const bool badges=theory_ && (chordFitVisible_ || scaleFitVisible_) && clip.getHeight()>=58
                         && project_->trackKinds[i]==ostfstudio::TrackKind::pitched;
-                    const auto body=badges ? clip.withTrimmedBottom(19) : clip;
+                    const auto body=clip.withTrimmedTop(std::min(19, clip.getHeight() / 2));
                     for (const auto& id : lane.choice.outputClipIds) {
                         const auto found = project_->compOutputNotes.find(id);
                         if (found != project_->compOutputNotes.end()) {
@@ -11176,17 +11823,23 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                             const auto part=clip.getIntersection(region);
                             drawOverlay(part.getIntersection(body),found->second,curves==project_->compOutputCurves.end()?empty:curves->second,false);
                             if (badges) {
-                                const auto band=part.withTop(body.getBottom());
-                                drawClipFits(i,id.toRawUTF8(),{1.+double(span.getStart())/project_->ticksPerBar,
+                                const auto headerLeft = caption.getX() + std::min(80, clip.getWidth() / 4);
+                                const auto band = part.withHeight(std::min(19, part.getHeight()))
+                                    .withLeft(std::clamp(headerLeft, part.getX(), part.getRight()));
+                                const auto free=drawClipFits(i,id.toRawUTF8(),{1.+double(span.getStart())/project_->ticksPerBar,
                                     1.+double(span.getEnd())/project_->ticksPerBar},strip,band,band);
+                                if (free.getX() < caption.getRight())
+                                    caption.setRight(std::max(caption.getX(), std::min(caption.getRight(), free.getRight())));
                             }
                         }
                     }
                     g.setColour(juce::Colours::white); g.setFont(juce::FontOptions(13.f));
-                    g.drawText(lane.choice.label+(lane.choice.active?"  "+TRANS("Adopted"):juce::String{}),caption,juce::Justification::centredLeft);
+                    auto takeLabel = takeName(lane.number, lane.choice.label == lane.choice.comp ? juce::String{} : lane.choice.label);
+                    if (lane.choice.active) takeLabel += "  " + TRANS("Adopted");
+                    g.drawText(takeLabel, caption, juce::Justification::centredLeft);
                 }
             }
-            if (!trackRows_[i].intersects(g.getClipBounds())) {
+            if (!trackRows_[i].intersects(rowOverlay_.getBounds())) {
                 y += trackControls_[i]->size.height()+takeHeight;
                 return;
             }
@@ -11224,9 +11877,10 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     g.fillRoundedRectangle(clip.toFloat(), 3);
                     auto body = clip.reduced(0, 2);
                     auto labelArea = missing ? body : body.removeFromTop(std::min(14, body.getHeight() / 3));
+                    auto memo = clipMemoVisible_ ? memoPlacement(clip) : juce::Rectangle<int>{};
                     if (!missing) {
                         if (i<clipFits_.size() && clipFits_[i].contains(audio->regionId))
-                            labelArea=drawClipFits(i,audio->regionId.toRawUTF8(),{start,endBar},area.withY(y).withHeight(rowHeight),clip,labelArea);
+                            labelArea=drawClipFits(i,audio->regionId.toRawUTF8(),{start,endBar},area.withY(y).withHeight(rowHeight),clip,labelArea,clipMemoVisible_ ? &memo : nullptr);
                         std::optional<ostfstudio::ClipTiming> preview;
                         if (adjusting && !audio->timing.loop && !resizingAudioStart_ && audio->durationTicks > 0
                                 && previewAudioLength_ > audio->durationTicks) {
@@ -11250,6 +11904,10 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                         g.fillRect(clip.getRight() - 3, clip.getY() + 1, 3, std::max(1, clip.getHeight() - 2));
                     }
                     g.setColour(juce::Colours::white);
+                    if (clip.getWidth() >= 32 && !memo.isEmpty() && audio->regionId.isNotEmpty()) {
+                        drawObjectMemo(g, memo, {"audio", project_->trackIds[int(i)], audio->regionId}, label);
+                        if (memo.getX() < labelArea.getRight()) labelArea.setRight(std::max(labelArea.getX(), memo.getX()));
+                    }
                     if (clip.getWidth() >= 25)
                         g.drawText((audio->timing.loop ? juce::String::charToString(0x21bb) + " " : juce::String()) + label, labelArea.reduced(3, 0), juce::Justification::centredLeft);
                 }

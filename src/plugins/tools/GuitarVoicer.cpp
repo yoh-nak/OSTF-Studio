@@ -1,6 +1,6 @@
 #include "SectionToolPanel.h"
 #include "SelectionToolProcessor.h"
-#include "../StudioPluginEditor.h"
+#include "../StudioToolEditor.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 namespace {
 using namespace ostfstudio::tools;
@@ -10,15 +10,15 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
 };
 
-class GuitarEditor final : public ostfstudio::StudioPluginEditor, private juce::Timer {
+class GuitarEditor final : public ostfstudio::StudioToolEditor, private juce::Timer {
 public:
-    explicit GuitarEditor(Guitar& guitar):StudioPluginEditor(guitar),proc(guitar),panel(guitar.host,guitar.settings,true) {
+    explicit GuitarEditor(Guitar& guitar):StudioToolEditor(guitar),proc(guitar),panel(guitar.host,guitar.settings,true) {
         addAndMakeVisible(panel);
         setResizable(true,true); setResizeLimits(650,410,1400,960); setSize(860,490);startTimerHz(5);
     }
     void resized() override {panel.setBounds(getLocalBounds().reduced(14).removeFromBottom(panel.controlsHeight()));}
     void paint(juce::Graphics& g) override {
-        StudioPluginEditor::paint(g);
+        StudioToolEditor::paint(g);
         g.setColour(juce::Colour(0xffe1edea)); g.setFont(juce::FontOptions(21.f,juce::Font::bold));
         g.drawText("OSTF Guitar Voicer",16,7,getWidth()-32,30,juce::Justification::centredLeft);
         auto neck=getLocalBounds().withTrimmedTop(49).withBottom(panel.getY()-15).reduced(17,0);
@@ -58,15 +58,19 @@ public:
 private:
     Guitar& proc;
     SectionToolPanel panel;
-    Steinberg::uint64 revision=0;
+    std::uint64_t revision=0;
     void timerCallback() override {
         if (panel.getHeight()!=panel.controlsHeight()) {resized();repaint();}
         if (!panel.pianoSelection() || !proc.selectionHost.selection) return;
-        Steinberg::uint64 next=0;
+        std::uint64_t next=0;
         proc.selectionHost.selection(proc.selectionHost.context,&next);
         if (next!=revision) {revision=next;panel.refreshSelectedGuitar();}
     }
 };
 juce::AudioProcessorEditor* Guitar::createEditor() {return new GuitarEditor(*this);}
 }
+#if defined(OSTF_NATIVE_TOOL)
+std::unique_ptr<NativeTool> ostfstudio::tools::makeGuitarVoicer() { return std::make_unique<Guitar>(); }
+#else
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {return new Guitar();}
+#endif

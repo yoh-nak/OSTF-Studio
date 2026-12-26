@@ -3,7 +3,6 @@
 
 namespace ostfstudio {
 // All operations run off the message and audio threads. Credentials belong to the provider.
-enum class AiStudioMode { arrangement, lyric, vocal };
 using SignInLink = std::function<void(const juce::URL&)>;
 class AnalysisProvider {
 public:
@@ -17,7 +16,7 @@ public:
                                  const juce::File& image, juce::var& response) const = 0;
 };
 using AnalysisConnection = std::shared_ptr<const AnalysisProvider>;
-AnalysisConnection chatGptProvider(juce::File executable = {}, juce::File profile = {}, juce::String model = {}, AiStudioMode mode = AiStudioMode::arrangement);
+AnalysisConnection chatGptProvider(juce::File executable = {}, juce::File profile = {}, juce::String model = {});
 #if JUCE_WINDOWS && defined(_MSC_VER)
 void runWindowsScorePageRenderer(const juce::File& source, const juce::File& directory, int pageIndex);
 #endif

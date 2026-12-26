@@ -169,6 +169,18 @@ juce::Result PreviewTransport::start(juce::AudioDeviceManager &devices, const os
     }
     const auto result = preparePlayback(project, tracks, inserts, device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples(), semitones, tempoRate, monitorOnly, options ? std::span<const ostfstudio::TakeSelection>(options->auditions) : std::span<const ostfstudio::TakeSelection>{});
     if (result.failed()) return result;
+    if (options && !record && !monitorOnly && !options->playbackRange.isEmpty()) {
+        const auto range=options->playbackRange;
+        if (range.getStart()<0 || range.getEnd()>scoreTicks_) {
+            stop();
+            return juce::Result::fail("Playback range is outside the project.");
+        }
+        if (range.getEnd()<scoreTicks_) {
+            scoreTicks_=range.getEnd();
+            lastSample_=std::llround(clock_.secondsAt(scoreTicks_)*sampleRate_);
+        }
+        startTick=range.getStart();
+    }
     if (startTick > 0 && !monitorOnly) seekToTick(startTick);
     if (monitorOnly && inputTrack && *inputTrack < tracks.size()) {
         sample_ = juce::roundToInt(clock_.secondsAt(startTick) * sampleRate_);
@@ -270,7 +282,7 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
     captured_.setSize(0, 0);
     captureLanes_.clear();
     mapInput_ = false;
-    controlPort_.clear();
+    controlPorts_ = {};
     midiInput_ = {};
     elapsed_ = countRemaining_ = 0;
     beatSamples_.clear();
@@ -304,7 +316,7 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
     for (std::size_t i = 0; i < instruments_.size(); ++i) instruments_[i].timeline.swapWith(timelines[i]);
     playbackRoutes_.assign(tracks.begin(),tracks.end());
     playbackShift_ = semitones;
-    for (const auto& setup : tracks) if (setup.external || !setup.toolPreviews.empty()) outputChannels = std::max(outputChannels, 2);
+    for (const auto& setup : tracks) if (setup.external || setup.frozen || !setup.toolPreviews.empty()) outputChannels = std::max(outputChannels, 2);
     for (const auto& setup : tracks)
         if (setup.instrument && !setup.outputTrack && !setup.external)
             outputChannels = std::max({outputChannels, setup.instrument->getTotalNumInputChannels(),
@@ -954,6 +966,7 @@ std::vector<ostfstudio::PitchedNote> PreviewTransport::stop(Cursor* stoppedAt, j
         preview.first->releaseResources();
     }
     playbackRoutes_.clear();
+    freezeCapture_.fill(nullptr);
     monitorTrack_.reset();
     sample_ = 0;
     takeMeters();
@@ -1040,6 +1053,9 @@ void PreviewTransport::processEffects(const Chain& effects, juce::AudioBuffer<fl
 void PreviewTransport::mixRenderedTrack(size_t track, juce::AudioBuffer<float>& block, int count, int first, double timelineStep) {
     const auto& slot=instruments_[track];
     processEffects(inserts_[outputCount+track],block,count,&insertPatches_[track]);
+    if (auto* capture = freezeCapture_[track]; capture && first >= 0 && first < capture->getNumSamples())
+        for (int ch = 0; ch < 2; ++ch)
+            capture->copyFrom(ch, first, block, ch, 0, std::min(count, capture->getNumSamples() - first));
     const auto& mix = gains_[track];
     // Invert both channels after inserts, before cue, sends and main output.
     if (mix.invertPolarity.load()) block.applyGain(0, count, -1.f);
@@ -1086,6 +1102,31 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
         auto& slot = instruments_[track];
         const auto& chain = inserts_[outputCount + track];
         const auto* route=track<playbackRoutes_.size()?&playbackRoutes_[track]:nullptr;
+        if (route && route->frozen) {
+            juce::AudioBuffer<float> block(pluginAudio_.getArrayOfWritePointers(), 2, count);
+            block.clear();
+            const auto& cache = *route->frozen;
+            const auto ratio = cache.sampleRate / sampleRate_;
+            const int frames = cache.stereo.getNumSamples();
+            if (ratio == 1.0 && timelineStep == 1.0 && first >= 0 && first < frames) {
+                for (int ch = 0; ch < 2; ++ch)
+                    block.copyFrom(ch, 0, cache.stereo, ch, first, std::min(count, frames - first));
+            } else {
+                for (int ch = 0; ch < 2; ++ch) {
+                    const auto* src = cache.stereo.getReadPointer(ch);
+                    auto* dst = block.getWritePointer(ch);
+                    for (int i = 0; i < count; ++i) {
+                        const double pos = (first + i * timelineStep) * ratio;
+                        if (pos < 0 || pos >= frames) continue;
+                        const int index = int(pos);
+                        const auto next = index + 1 < frames ? src[index + 1] : 0.f;
+                        dst[i] = src[index] + float(pos - index) * (next - src[index]);
+                    }
+                }
+            }
+            mixRenderedTrack(track, block, count, first, timelineStep);
+            continue;
+        }
         const bool hardware=route && route->monitorInput>=0 && (route->monitorWidth==1 || route->monitorWidth==2);
         if (!hardware && !slot.external && !slot.instance && (!route || route->toolPreviews.empty()) && slot.regions.empty() && std::none_of(chain.begin(), chain.end(), [](auto* fx) { return fx != nullptr; })) continue;
         const auto channelCount = slot.instance ? std::max({2, slot.instance->getTotalNumInputChannels(),
@@ -1471,7 +1512,7 @@ void PreviewTransport::handleIncomingMidiMessage(juce::MidiInput* input, const j
 
 void PreviewTransport::inputFromDevice(const juce::MidiMessage& message, const juce::String& port) {
     if (!midiInput_.accepts(port, message.getChannel())) return;
-    if (controlPort_.isNotEmpty() && port == controlPort_) return;
+    if (port.isNotEmpty() && std::ranges::find(controlPorts_, port) != controlPorts_.end()) return;
     auto mapped = message;
     if (mapInput_ && (message.isNoteOn() || message.isNoteOff())) mapped.setNoteNumber(inputMap_[message.getNoteNumber()]);
     inputNote(mapped);
@@ -1551,7 +1592,7 @@ juce::Result PreviewTransport::prepareTake(const TakeOptions& options) {
     recordMode_ = options.recordMode;
     if (recording_ && (monitorTrack_ || !options.inputChannels) && recordMode_ != RecordMode::notesOnly) recordedControls_.reserve(60000);
     takeStart_ = sample_.load();
-    controlPort_ = options.controlPort;
+    controlPorts_ = options.controlPorts;
     midiInput_ = options.midiInput;
     if (options.drumMapping) { inputMap_ = *options.drumMapping; mapInput_ = true; }
     if (options.inputChannels) {

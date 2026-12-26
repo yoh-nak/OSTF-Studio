@@ -1,4 +1,6 @@
 #pragma once
+
+namespace ostfstudio::tools { class NativeTool; }
 namespace Steinberg { class FUnknown; }
 namespace Steinberg::Vst { class IComponent; }
 #include "ui/ControlTargetButton.h"
@@ -24,6 +26,7 @@ namespace Steinberg::Vst { class IComponent; }
 #include "ui/GlobalLaneEditor.h"
 #include "ui/PianoInspector.h"
 #include "ui/VocalLane.h"
+#include "ui/ProjectNotes.h"
 #include "ui/LaneMemo.h"
 #include "ui/SongLoadingOverlay.h"
 #include "ui/PerformanceEditor.h"
@@ -44,6 +47,8 @@ namespace Steinberg::Vst { class IComponent; }
 
 
 struct MotifSession;
+namespace ostfstudio { struct SdkClipDestination; struct SdkScoreInspection; struct SequenceSession; }
+
 class MainComponent final : public juce::Component, public juce::TooltipClient, public juce::DragAndDropContainer,
                             public juce::FileDragAndDropTarget, public juce::DragAndDropTarget, private juce::MenuBarModel, private juce::MidiInputCallback, private juce::Timer, private juce::ScrollBar::Listener {
 public:
@@ -92,21 +97,21 @@ private:
     void showPadInput();
     void attachPadInput(bool);
     void openController(bool show);
-    void connectController(juce::MidiDeviceInfo);
+    void connectController(size_t, juce::MidiDeviceInfo);
     void applySurfaceAction(ostfstudio::SurfaceAction);
     int mackieBank_ = 0;
-    void connectMackieOutput(const juce::String&);
+    void connectMackieOutput(size_t, const juce::String&);
     void updateMackieFeedback();
-    std::unique_ptr<juce::MidiOutput> mackieOutput_;
-    std::array<int, 8 * 6 + 3> mackieFeedback_{};
+    std::array<std::unique_ptr<juce::MidiOutput>, 2> mackieOutputs_;
+    std::array<std::array<int, 8 * 6 + 3>, 2> mackieFeedback_{};
     std::unique_ptr<juce::DocumentWindow> surfaceWindow_;
     ControllerSurface* surfacePanel_ = nullptr;
     juce::MidiDeviceListConnection surfaceDevices_;
     juce::SpinLock surfaceLock_;
-    juce::String mackiePort_;
+    std::array<juce::String, 2> mackiePorts_;
     std::array<ostfstudio::SurfaceAction, 128> surfaceEvents_{};
     size_t surfaceCount_ = 0;
-    bool openedSurfacePort_ = false;
+    std::array<bool, 2> openedSurfacePorts_{};
     void flashPad(int pitch);
     void cancelPadLearn();
     std::array<int, 128> padMapping_{};
@@ -154,9 +159,12 @@ private:
     juce::int64 arrangementTickAt(int x, bool endBoundary = false) const;
     void globalCommand(int command);
     void reviewScaleProposal(juce::Range<juce::int64>, const juce::PluginDescription* = nullptr);
-    void showScaleProposal(Steinberg::Vst::IComponent&, juce::Range<juce::int64>);
+    using ReadScaleProposal = std::function<juce::Result(const juce::var&, juce::Range<juce::int64>, juce::int64,
+        std::string&, juce::Array<juce::var>&)>;
+    void showScaleProposal(juce::Range<juce::int64>, const ReadScaleProposal&);
     void showSdkToolMenu(const juce::PluginDescription&);
     void withSdkTool(std::size_t, const juce::PluginDescription*, const std::function<void(Steinberg::Vst::IComponent&)>&);
+    void withNativeSdkTool(std::size_t, const juce::PluginDescription&, const std::function<void(ostfstudio::tools::NativeTool&)>&);
     void editGlobalBoundary(bool split);
     ChordReviewLane chordReview_;
     ostfstudio::ChordDecisions pendingReview_;
@@ -201,16 +209,22 @@ private:
     juce::StringArray getMenuBarNames() override;
     juce::PopupMenu getMenuForIndex(int index, const juce::String&) override;
     void menuItemSelected(int item, int topLevelMenuIndex) override;
+    ostfstudio::SdkClipDestination sdkClipDestination();
     void inspectOSTF(bool dawprojectOnly = false);
     void newProject();
+    std::unique_ptr<ostfstudio::tools::NativeTool> createProjectGeneratorTool();
     void adoptProject(std::unique_ptr<ostfstudio::OstfpPreview>, const juce::String&, bool, const juce::File&,
                       const juce::ValueTree& hostState = {});
     bool openPreview(juce::InputStream& input, const juce::String& filename, bool plainScore = false, const juce::File& sourceFolder = {});
     void editSongInformation();
     void updateDocumentLabel();
-    enum class SaveFormat { dawproject, score, package, midi0, midi1, musicXml, chordPro, svpLead, svpChorus, svpAll };
+    enum class SaveFormat { dawproject, score, package, midi0, midi1, musicXml, chordPro, svpLead, svpChorus, svpAll, vsqxLead, vsqxChorus, vsqxAll, ustxLead, ustxChorus, ustxAll };
     void saveDocument(SaveFormat);
     void sendVisitSetup(const juce::MidiBuffer&, juce::AlertWindow&);
+    enum class SdkSourceCopy { tempo, repeat, phrase, audioNotes };
+    void reviewSdkSourceCopy(juce::Component::SafePointer<juce::AlertWindow>,
+                            std::shared_ptr<const ostfstudio::SdkScoreInspection>, const juce::File& source,
+                            const juce::File& python, SdkSourceCopy);
     void chooseExtraction(const juce::File&, const juce::String& title, const juce::String& successMessage,
                           std::function<juce::Result(const juce::File&)> save, juce::Component::SafePointer<juce::AlertWindow>);
     juce::PopupMenu timelineMenu() const;
@@ -229,7 +243,15 @@ private:
     void saveMidiRoutes();
     juce::String armedId_, midiDocument_;
     std::map<juce::String, ostfstudio::MidiInputRoute> midiRoutes_;
-    struct InputMonitor { ostfstudio::MidiInputRoute route; bool received = false; };
+    struct InputMonitor {
+        ostfstudio::MidiInputRoute route;
+        int pendingVelocity = 0;
+        bool observe(const juce::String& port, const juce::MidiMessage& message) {
+            if (!route.accepts(port, message.getChannel())) return false;
+            if (message.isNoteOn()) pendingVelocity = std::max(pendingVelocity, int(message.getVelocity()));
+            return true;
+        }
+    };
     std::vector<InputMonitor> inputMonitors_;
     ostfstudio::MidiPerformanceBuffer midiPerformance_;
     std::optional<size_t> captureMonitor_;
@@ -247,10 +269,25 @@ private:
     std::set<size_t> bounceSelection(size_t clicked) const;
     void bounceTracks(size_t clicked);
     bool canBounce(std::size_t track) const;
+    bool canChangeFreeze() const;
+    std::size_t freezeOwner(std::size_t track) const;
+    bool trackFrozen(std::size_t track) const;
+    bool canFreeze(std::size_t track) const;
+    void freezeTracks(std::optional<std::size_t> track);
+    void unfreezeTracks(std::optional<std::size_t> track);
+    void invalidateFrozenTracks();
+    void refreshFreezeButtons();
+    void verifyFrozenSources();
+    void hideFrozenEditors(std::size_t track);
+    bool rejectFrozenPluginEdit(std::size_t track);
+    std::map<std::size_t, std::shared_ptr<const PreviewTransport::FrozenAudio>> frozenTracks_;
+    juce::MemoryBlock frozenScore_;
+    std::vector<ostfstudio::ProjectAudio> frozenRegions_;
+    std::size_t freezeRevision_ = 0;
     void chooseAudioExport();
     void renderAudio(std::optional<std::size_t> track, ostfstudio::audioexport::Settings,
                      int tailSeconds, const juce::File& target = {}, std::set<size_t> sources = {},
-                     std::vector<ClipHit> clips = {});
+                     std::vector<ClipHit> clips = {}, bool freeze = false);
     std::unique_ptr<juce::ThreadWithProgressWindow> renderJob_;
     bool rendering_ = false;
     void editTracks(ostfstudio::TrackKind kind, std::optional<std::size_t> remove = {},
@@ -281,10 +318,12 @@ private:
     struct ToolSlot {
         juce::String key,name,state;
         juce::String auditionId=juce::Uuid().toString();
-        bool preview=false, enabled=true;
+        bool preview=false, enabled=true, learning=false;
         std::function<int(uint64_t&,const std::function<int(double,int,int,int)>&)> velocity;
         std::function<juce::var(const juce::var&)> sectionRequest;
         std::unique_ptr<juce::AudioPluginInstance> plugin;
+        std::unique_ptr<juce::AudioProcessor> native;
+        juce::AudioProcessor* processor() const { return native ? native.get() : plugin.get(); }
         std::unique_ptr<juce::DocumentWindow> editor;
     };
     juce::String toolOwnerId(std::size_t) const;
@@ -293,20 +332,25 @@ private:
     void addTool(std::size_t,const juce::PluginDescription&,ToolSlot* existing=nullptr);
     juce::var saveTools(std::size_t) const;
     void restoreTools(std::size_t,const juce::var&);
-    juce::var runVelocityProposal(const juce::String&, Steinberg::Vst::IComponent&, const juce::var&);
+    juce::var runVelocityProposal(const juce::String&, Steinberg::Vst::IComponent*, ostfstudio::tools::NativeTool*, const juce::var&);
     struct VelocityEditProposal {
         uint64_t revision = 0;
         juce::String stamp;
         juce::StringArray examples;
         std::vector<ostfstudio::NoteEdit> edits;
     };
+    juce::Result prepareNativeVelocity(const juce::String&, ostfstudio::tools::NativeTool&, VelocityEditProposal&);
+    juce::Result prepareVelocityProposalFrom(const juce::String&,
+        const std::function<juce::Result(const std::string&, std::string&)>&, VelocityEditProposal&);
     juce::Result prepareVelocityProposal(const juce::String&, Steinberg::FUnknown&, VelocityEditProposal&);
     juce::Result commitVelocityProposal(const juce::String&, const VelocityEditProposal&);
     void reviewSdkVelocity(std::size_t, const juce::PluginDescription&);
     void reviewSdkNoteSplit(std::size_t, const juce::PluginDescription&);
     int toolVelocity(const juce::String&,uint64_t&,const std::function<int(double,int,int,int)>&);
+    juce::var learningGuideRequest(const juce::String& trackId,const juce::String& auditionId,const juce::var&);
     juce::var sectionToolRequest(const juce::String& track,const juce::String& auditionId,unsigned flags,const juce::var&,
                                  std::vector<ostfstudio::NoteEdit>* boundaryEdits=nullptr);
+    juce::var sequenceToolRequest(const juce::String&,const juce::String&,ostfstudio::SequenceSession&,const juce::var&);
     juce::var motifToolRequest(const juce::String&,const juce::String&,const std::shared_ptr<MotifSession>&,const juce::var&);
     void openToolWindow(std::size_t,ToolSlot&);
     int nextSharedChannel(std::size_t owner) const;
@@ -318,9 +362,12 @@ private:
     void addSharedPart(std::size_t index);
     void routeMidiPart(std::size_t track, std::optional<std::size_t> owner, int channel);
     friend int checkSamplePlacement(const juce::File&);
+    friend int checkNativeTools();
+    friend int checkProjectGenerator(bool);
     friend int checkLiveSession(const juce::File&);
     friend class PluginFocusProbe;
     friend class VocalTrackProbe;
+    friend class ProjectNotesProbe;
     friend int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance>, std::unique_ptr<juce::AudioPluginInstance>);
     void scanTrackPlugin(std::size_t index);
     void discoverTrackPlugin(std::size_t index);
@@ -362,6 +409,7 @@ private:
     void updateEffectButton(EffectChain& chain);
     void refreshScaleEditors();
     bool applyScaleEdit(std::size_t generation,const char* base,const char* edited,int size);
+    void connectScaleTool(ToolSlot&);
     void connectScaleEditor(juce::AudioPluginInstance&);
     bool scaleEditorMonitoring() const;
     void queueMixerPluginRefresh();
@@ -421,7 +469,7 @@ private:
                                        ostfstudio::TimelineLane lane = ostfstudio::TimelineLane::none) const;
     bool pitchedSelection() const;
     void drawTheoryRows(juce::Graphics&, juce::Rectangle<int>, int labelWidth) const;
-    bool theoryVisible_ = false, chordFitVisible_ = true, scaleFitVisible_ = true;
+    bool theoryVisible_ = false, chordFitVisible_ = true, scaleFitVisible_ = true, clipMemoVisible_ = true;
     int scaleReference_ = -1;
     std::unique_ptr<ostfstudio::TheoryGuide> theory_;
     std::vector<std::vector<ostfstudio::TheoryGuide::TrackCell>> theoryTracks_;
@@ -559,7 +607,7 @@ private:
             }
         };
         std::unique_ptr<InputBar> inputBar;
-        ViewButton cue{ViewButton::Icon::headphones};
+        ViewButton cue{ViewButton::Icon::headphones}, freeze{ViewButton::Icon::freeze};
         juce::TextButton polarity{juce::String::charToString(0xd8)};
         MidiActivityLamp inputLamp;
         MidiVelocityMeter velocity;
@@ -602,9 +650,10 @@ private:
                pitchedAdd_ {ViewButton::Icon::pitched}, drumsAdd_ {ViewButton::Icon::drums},
                audioAdd_ {ViewButton::Icon::audio}, busAdd_ {ViewButton::Icon::bus}, returnAdd_ {ViewButton::Icon::send},
                uiSmaller_ {ViewButton::Icon::zoomOut}, uiLarger_ {ViewButton::Icon::zoomIn};
+    ViewButton freezeAllButton_{ViewButton::Icon::freeze}, unfreezeAllButton_{ViewButton::Icon::thaw};
     int interfaceScale_ = 100;
     std::vector<juce::Rectangle<int>> toolbarDividers_;
-    ViewButton chordFitButton_{ViewButton::Icon::chordFit}, scaleFitButton_{ViewButton::Icon::scaleFit};
+    ViewButton chordFitButton_{ViewButton::Icon::chordFit}, scaleFitButton_{ViewButton::Icon::scaleFit}, clipMemoButton_{ViewButton::Icon::clipMemo};
     ViewButton theoryButton_ {ViewButton::Icon::theory}, musicButton_ {ViewButton::Icon::songMusic};
     juce::TooltipWindow tooltips_ {nullptr, 350};
     bool trackEditorOpen_ = true, mixerSelected_ = false;
@@ -633,11 +682,11 @@ private:
     std::set<CellKey> loopingCells_;
     void toggleCellPlayer(size_t track,int row,bool restart=false);
     juce::Result startCellPlayer(size_t track,const PreviewTransport::LiveSection&,const CellKey&,
-                                 std::unique_ptr<ostfstudio::OstfpPreview>,int take,bool loop);
+                                 std::unique_ptr<ostfstudio::OstfpPreview>,int take,bool loop,bool useSongAudition = true);
     juce::TextButton takeButton_{TRANS("Takes")};
     juce::Range<juce::int64> takeRange() const;
     int editingTake(size_t,juce::Range<juce::int64>) const;
-    void showTakes(size_t,juce::Range<juce::int64>,juce::Component*);
+    void showTakes(size_t, juce::Range<juce::int64>, juce::Component*, std::optional<juce::Point<int>> = {});
     void changeScoreTake(size_t track, juce::Range<juce::int64> range, const ostfstudio::ScoreCompChoice* choice);
     void adoptTakes(const std::vector<ostfstudio::TakeSelection>&);
     juce::Result publishLiveNotes();
@@ -660,7 +709,7 @@ private:
     int topBasicsHeight() const;
     int timelineRowHeight() const;
     void editSongField(SongBasicsPanel::Field, const juce::String&, int);
-    void markSessionEdited();
+    void markSessionEdited(bool affectsFreeze = true);
     void refreshWindowTitle();
     void parentHierarchyChanged() override;
     // Plug-ins may notify on the audio thread. Update the document caption on the message thread.
@@ -710,13 +759,10 @@ private:
     void aiConnectionMenu(juce::Component* anchor=nullptr);
     void displayAiState(const juce::String&, juce::uint32);
     juce::String aiModel_;
-    int studioModeIndex_ = 0;
+    ProjectNotesPane projectNotes_;
     juce::ComboBox modelPicker_;
     juce::TextButton fetchModels_{TRANS("Refresh models")};
     void showModelChoices();
-    ostfstudio::AiStudioMode aiMode() const {
-        return static_cast<ostfstudio::AiStudioMode>(studioModeIndex_);
-    }
     void applyAiSelection();
     void refreshAiModels();
     bool refreshingModels_ = false;
@@ -802,7 +848,7 @@ private:
     unsigned timelineLaneMask_ = 0x3ff;
     std::vector<ostfstudio::ArrangementLane> displayedGlobalLanes_;
     std::vector<juce::Rectangle<int>> trackRows_;
-    struct TakeLane { ostfstudio::ScoreCompChoice choice; int row; };
+    struct TakeLane { ostfstudio::ScoreCompChoice choice; int row, number; };
     struct TakeLaneLayout { std::vector<TakeLane> choices; int rows=0, low=127, high=0; };
     std::vector<TakeLaneLayout> takeLanes_;
     bool showTakeLanes_ = true;
@@ -824,6 +870,20 @@ private:
     void clearTakeMeters();
 
     int takeLaneHeight(size_t track) const { return childHeight(track,0); }
+    using ObjectMemoKey = ostfstudio::LaneMemos::ObjectKey;
+    struct ObjectMemoHit { juce::Rectangle<int> bounds; ObjectMemoKey key; juce::String title; };
+    std::vector<ObjectMemoHit> objectMemoHits_;
+    std::optional<ObjectMemoKey> activeObjectMemo_;
+    std::unique_ptr<ProjectNotesPane> objectMemoEditor_;
+    void drawObjectMemo(juce::Graphics&, juce::Rectangle<int>, ObjectMemoKey, juce::String);
+    void openObjectMemo(const ObjectMemoKey&, const juce::String&);
+    bool canEditLaneMemos() const;
+    struct SequenceMixAudition {
+        CellKey owner;
+        juce::Range<juce::int64> range;
+        bool loop;
+    };
+    std::optional<SequenceMixAudition> sequenceMixAudition_;
     std::optional<ostfstudio::ScoreCompChoice> listeningTake_;
     std::unique_ptr<ostfstudio::OstfpPreview> listeningScore_;
     void listenToTake(const ostfstudio::ScoreCompChoice&);

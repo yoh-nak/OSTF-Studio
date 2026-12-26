@@ -1,0 +1,333 @@
+{
+  "format": "OSTF",
+  "version": "5.1.0",
+  "ppq": 960,
+  "song": {
+    "title": "川辺",
+    "primaryMelodyTrackId": "lead",
+    "melodyTrackIds": [
+      "lead"
+    ],
+    "primaryLyricDocumentId": "words"
+  },
+  "timeline": {
+    "duration": 7680,
+    "sections": [
+      {
+        "id": "section",
+        "name": "川辺",
+        "start": 0,
+        "duration": 7680
+      }
+    ],
+    "meterChanges": [
+      {
+        "at": 0,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ],
+    "tempoChanges": [
+      {
+        "at": 0,
+        "bpm": 86
+      }
+    ]
+  },
+  "harmony": {
+    "chords": [],
+    "scales": []
+  },
+  "tracks": [
+    {
+      "id": "lead",
+      "name": "Lead Vocal",
+      "role": "vocal",
+      "trackType": "melodic",
+      "midi": {
+        "mode": "singleChannel",
+        "channel": 1
+      },
+      "clips": [
+        {
+          "id": "clip",
+          "start": 0,
+          "duration": 7680,
+          "notes": [
+            {
+              "id": "n1",
+              "start": 240,
+              "duration": 480,
+              "pitch": 60,
+              "velocity": 45
+            },
+            {
+              "id": "n2",
+              "start": 720,
+              "duration": 480,
+              "pitch": 62,
+              "velocity": 56
+            },
+            {
+              "id": "n3",
+              "start": 1200,
+              "duration": 720,
+              "pitch": 64,
+              "velocity": 68
+            },
+            {
+              "id": "n4",
+              "start": 1920,
+              "duration": 240,
+              "pitch": 62,
+              "velocity": 72
+            },
+            {
+              "id": "n5",
+              "start": 2160,
+              "duration": 240,
+              "pitch": 62,
+              "velocity": 72
+            },
+            {
+              "id": "n6",
+              "start": 2400,
+              "duration": 240,
+              "pitch": 62,
+              "velocity": 74
+            },
+            {
+              "id": "n7",
+              "start": 2640,
+              "duration": 480,
+              "pitch": 69,
+              "velocity": 82
+            },
+            {
+              "id": "n8",
+              "start": 3120,
+              "duration": 240,
+              "pitch": 67,
+              "velocity": 76
+            },
+            {
+              "id": "n9",
+              "start": 3360,
+              "duration": 1440,
+              "pitch": 65,
+              "velocity": 68
+            },
+            {
+              "id": "n10",
+              "start": 5280,
+              "duration": 480,
+              "pitch": 62,
+              "velocity": 54
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "soundSlots": [],
+  "lyrics": {
+    "documents": [
+      {
+        "id": "words",
+        "title": "川辺"
+      }
+    ],
+    "voices": [
+      {
+        "id": "voice",
+        "role": "lead",
+        "trackId": "lead",
+        "documentId": "words"
+      }
+    ],
+    "phrases": [
+      {
+        "id": "phrase",
+        "documentId": "words",
+        "text": "かわべにそっとひかりーを",
+        "start": 0,
+        "duration": 5760
+      }
+    ],
+    "units": [
+      {
+        "id": "u1",
+        "phraseId": "phrase",
+        "text": "か",
+        "start": 240,
+        "duration": 480
+      },
+      {
+        "id": "u2",
+        "phraseId": "phrase",
+        "text": "わ",
+        "start": 720,
+        "duration": 480
+      },
+      {
+        "id": "u3",
+        "phraseId": "phrase",
+        "text": "べ",
+        "start": 1200,
+        "duration": 720
+      },
+      {
+        "id": "u4",
+        "phraseId": "phrase",
+        "text": "に",
+        "start": 1920,
+        "duration": 240
+      },
+      {
+        "id": "u5",
+        "phraseId": "phrase",
+        "text": "そっ",
+        "start": 2160,
+        "duration": 240
+      },
+      {
+        "id": "u6",
+        "phraseId": "phrase",
+        "text": "と",
+        "start": 2400,
+        "duration": 240
+      },
+      {
+        "id": "u7",
+        "phraseId": "phrase",
+        "text": "ひ",
+        "start": 2640,
+        "duration": 480
+      },
+      {
+        "id": "u8",
+        "phraseId": "phrase",
+        "text": "か",
+        "start": 3120,
+        "duration": 240
+      },
+      {
+        "id": "u9",
+        "phraseId": "phrase",
+        "text": "りー",
+        "start": 3360,
+        "duration": 1440
+      },
+      {
+        "id": "u10",
+        "phraseId": "phrase",
+        "text": "を",
+        "start": 5280,
+        "duration": 480
+      }
+    ],
+    "alignments": [
+      {
+        "id": "a1",
+        "voiceId": "voice",
+        "unitIds": [
+          "u1"
+        ],
+        "noteIds": [
+          "n1"
+        ]
+      },
+      {
+        "id": "a2",
+        "voiceId": "voice",
+        "unitIds": [
+          "u2"
+        ],
+        "noteIds": [
+          "n2"
+        ]
+      },
+      {
+        "id": "a3",
+        "voiceId": "voice",
+        "unitIds": [
+          "u3"
+        ],
+        "noteIds": [
+          "n3"
+        ]
+      },
+      {
+        "id": "a4",
+        "voiceId": "voice",
+        "unitIds": [
+          "u4"
+        ],
+        "noteIds": [
+          "n4"
+        ]
+      },
+      {
+        "id": "a5",
+        "voiceId": "voice",
+        "unitIds": [
+          "u5"
+        ],
+        "noteIds": [
+          "n5"
+        ]
+      },
+      {
+        "id": "a6",
+        "voiceId": "voice",
+        "unitIds": [
+          "u6"
+        ],
+        "noteIds": [
+          "n6"
+        ]
+      },
+      {
+        "id": "a7",
+        "voiceId": "voice",
+        "unitIds": [
+          "u7"
+        ],
+        "noteIds": [
+          "n7"
+        ]
+      },
+      {
+        "id": "a8",
+        "voiceId": "voice",
+        "unitIds": [
+          "u8"
+        ],
+        "noteIds": [
+          "n8"
+        ]
+      },
+      {
+        "id": "a9",
+        "voiceId": "voice",
+        "unitIds": [
+          "u9"
+        ],
+        "noteIds": [
+          "n9"
+        ]
+      },
+      {
+        "id": "a10",
+        "voiceId": "voice",
+        "unitIds": [
+          "u10"
+        ],
+        "noteIds": [
+          "n10"
+        ]
+      }
+    ]
+  }
+}

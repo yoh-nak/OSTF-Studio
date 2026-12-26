@@ -6,9 +6,10 @@
 #include "core/MixerState.h"
 #include "ui/OstfpPreview.h"
 #include "ui/LevelMeter.h"
-#include "ui/MidiActivityLamp.h"
+#include "ui/MidiVelocityMeter.h"
 #include "ui/ViewButton.h"
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <set>
 #include <vector>
 
 class MixerPanel final : public juce::Component {
@@ -23,16 +24,18 @@ public:
     static juce::String busName(std::size_t index);
     void setTracks(const ostfstudio::OstfpPreview& project);
     void renameTrack(std::size_t index, const juce::String& name);
+    bool trackStripVisible(size_t index) const;
+    void setTrackStripVisible(size_t index, bool visible);
+    void resetTrackVisibility();
     void resized() override;
     void updateMeters(const ostfstudio::MeterFrame& frame, double now);
     void clearMeters();
     void setMeterRoute(size_t track,const juce::String& owner,int channel);
-    void updateNoteActivity(size_t track,unsigned channels,double now);
     static ViewButton::Icon trackIcon(const ostfstudio::OstfpPreview&,size_t);
     void setTrackColour(size_t i, juce::Colour colour) {
         if (i < strips_.size() && strips_[i]->colour != colour) { strips_[i]->colour = colour; strips_[i]->repaint(); }
     }
-    void pulseInput(size_t i) { if (i < strips_.size()) strips_[i]->lamp.pulse(); }
+    void showMidiVelocity(size_t i, int velocity) { if (i < strips_.size()) strips_[i]->velocity.strike(velocity); }
     void updateInput(size_t i,ostfstudio::StereoPeak p,double now) { if (i < strips_.size()) strips_[i]->inputMeter.update(p,now); }
     struct PluginEntry {
         juce::String name;
@@ -52,10 +55,8 @@ public:
     }
     juce::String masterDestination() const { return masterDestination_.isEmpty() ? TRANS("Out 1-2") : masterDestination_; }
     std::function<void(bool, juce::Component*)> chooseHardwareOutput;
-    void setInputState(size_t track, const juce::String& label, bool enabled, bool captureAvailable);
-    void setCaptureAvailable(size_t i, bool enabled) {
-        if (i < strips_.size()) strips_[i]->capture.setEnabled(enabled);
-    }
+    void setInputState(size_t track, const juce::String& label, bool enabled);
+    void setCaptureAvailable(std::optional<size_t> track, bool enabled);
     void setHardwareOutputLabels(juce::String master, juce::String cue, bool cueActive);
     bool showingAnalysis() const;
     void setSpectrum(const std::array<float,31>& bands);
@@ -92,6 +93,8 @@ public:
     std::function<void()> routingChanged;
     std::function<void(bool)> cueMonitorChanged;
     std::function<void(bool isReturn)> requestAddOutput;
+    void setOutputVisibility(int mask);
+    std::function<void(int)> outputVisibilityChanged;
     std::function<void(bool, std::size_t)> rowMenu;
 
 private:
@@ -110,7 +113,7 @@ private:
         juce::Label classification;
         juce::Slider volume, pan;
         LevelMeter meter {true}, inputMeter;
-        MidiActivityLamp lamp;
+        MidiVelocityMeter velocity;
         ViewButton::Icon icon = ViewButton::Icon::outputs;
         juce::Colour colour{0xffe4ae72};
         juce::TextButton mute {"M"};
@@ -118,7 +121,7 @@ private:
         ViewButton cue {ViewButton::Icon::headphones};
         std::unique_ptr<juce::TextButton> listenOnMain;
         juce::Slider inputGain;
-        juce::TextButton input, capture{TRANS("Capture MIDI")}, hardware;
+        juce::TextButton input, hardware;
         bool highlighted = false;
         void paintOverChildren(juce::Graphics& g) override {
             if (highlighted) { g.setColour(juce::Colour(0xff84d7ca)); g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(1.f), 4.f, 2.f); }
@@ -161,6 +164,13 @@ private:
     juce::Label caption_ {"", ""};
     juce::TextButton addBusButton_ {TRANS("+ Bus")};
     juce::TextButton addReturnButton_ {TRANS("+ Return")};
+    juce::TextButton trackVisibility_ {TRANS("Track strips")};
+    juce::TextButton capture_{TRANS("Capture MIDI")};
+    std::optional<size_t> captureTrack_;
+    juce::StringArray trackIds_;
+    std::set<juce::String> hiddenTrackIds_;
+    juce::TextButton outputVisibility_ {TRANS("Output strips")};
+    int visibleOutputs_ = 7;
     juce::Component rack_;
     juce::Viewport viewport_, masterViewport_;
     juce::Component outputRack_;

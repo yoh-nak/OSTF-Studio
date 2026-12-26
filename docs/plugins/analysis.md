@@ -1,6 +1,8 @@
 # 解析・素材の取り出し
 
-[English](analysis.en.md) · [図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
+[![English](../images/navigation/lang-en.svg)](analysis.en.md) [![日本語](../images/navigation/lang-ja.svg)](analysis.md) [![Español](../images/navigation/lang-es.svg)](analysis.es.md) [![简体中文](../images/navigation/lang-zh.svg)](analysis.zh-CN.md)
+
+[図鑑の目次](README.md) · [Studio操作マニュアル](../manual/README.md)
 
 ミックスの状態を目で確かめたいとき、または録音から素材を取り出して編集したいときに使います。
 

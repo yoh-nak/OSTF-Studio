@@ -1,6 +1,8 @@
 # Analysis and stem extraction
 
-[日本語](analysis.md) · [All plug-ins](en.md) · [Studio user manual](../manual/en.md)
+[![English](../images/navigation/lang-en.svg)](analysis.en.md) [![日本語](../images/navigation/lang-ja.svg)](analysis.md) [![Español](../images/navigation/lang-es.svg)](analysis.es.md) [![简体中文](../images/navigation/lang-zh.svg)](analysis.zh-CN.md)
+
+[All plug-ins](en.md) · [Studio user manual](../manual/en.md)
 
 Inspect a mix visually or extract material from recorded audio for further editing.
 

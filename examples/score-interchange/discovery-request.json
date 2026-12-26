@@ -1,0 +1,15 @@
+{
+  "protocol": "OSTF-Generation-Exchange",
+  "protocolVersion": "1.1.0",
+  "messageId": "g54-capabilities-request",
+  "operation": "capabilitiesRequest",
+  "payload": {
+    "operations": [
+      "transform"
+    ],
+    "outputModes": [
+      "symbolic"
+    ],
+    "knownCapabilityIds": []
+  }
+}

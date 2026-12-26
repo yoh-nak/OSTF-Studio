@@ -1,0 +1,13 @@
+{
+  "resultVersion": 1,
+  "minNoteWindows": 1,
+  "hopFrames": 512,
+  "windows": [
+    {"startFrame": 1024, "frameCount": 512, "channel": 0, "sampleRateHz": 48000},
+    {"startFrame": 1536, "frameCount": 512, "channel": 0, "sampleRateHz": 48000},
+    {"startFrame": 2048, "frameCount": 512, "channel": 0, "sampleRateHz": 48000}
+  ],
+  "noteCandidates": [
+    {"midiPitch": 69, "startFrame": 1024, "endFrameExclusive": 2560, "windowCount": 3}
+  ]
+}

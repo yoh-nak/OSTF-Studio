@@ -1,0 +1,49 @@
+{
+  "format": "OSTF",
+  "version": "6.0.0",
+  "ppq": 480,
+  "song": {
+    "title": "One arranged bar",
+    "primaryMelodyTrackId": "lead",
+    "key": { "state": "tonal", "tonic": { "step": "C", "alter": 0 }, "mode": "major" }
+  },
+  "timeline": {
+    "sections": [],
+    "tempoChanges": [{ "at": 0, "bpm": 112 }],
+    "meterChanges": [{ "at": 0, "numerator": 4, "denominator": 4 }]
+  },
+  "harmony": {
+    "chords": [{ "id": "c-phrase", "start": 1920, "duration": 1920, "label": "C",
+                 "root": { "step": "C", "alter": 0 }, "intervals": [0, 4, 7] }],
+    "scales": []
+  },
+  "tracks": [
+    {
+      "id": "lead",
+      "name": "Lead",
+      "trackType": "melodic",
+      "clips": [{ "id": "lead-clip", "start": 1680, "duration": 2400, "notes": [] }]
+    },
+    {
+      "id": "bass",
+      "name": "Bass",
+      "trackType": "melodic",
+      "clips": [{ "id": "bass-clip", "start": 1440, "duration": 2880, "notes": [] }]
+    },
+    {
+      "id": "drums",
+      "name": "Drums",
+      "trackType": "drum",
+      "drumKitId": "band-kit",
+      "clips": [{ "id": "drum-clip", "start": 1440, "duration": 2400, "notes": [] }]
+    }
+  ],
+  "soundSlots": [
+    { "id": "bd", "name": "Kick", "role": "kick" },
+    { "id": "sd", "name": "Snare", "role": "snare" },
+    { "id": "hh", "name": "Closed hat", "role": "closed-hat" }
+  ],
+  "drumKits": [{ "id": "band-kit", "name": "Band kit", "soundSlotIds": ["bd", "sd", "hh"] }],
+  "lyrics": { "documents": [], "phrases": [], "units": [], "alignments": [] },
+  "resources": []
+}

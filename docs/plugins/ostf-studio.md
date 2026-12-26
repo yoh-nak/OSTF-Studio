@@ -1,6 +1,8 @@
 # OSTF Studio
 
-[English](ostf-studio.en.md) · [図鑑の目次](README.md)
+[![English](../images/navigation/lang-en.svg)](ostf-studio.en.md) [![日本語](../images/navigation/lang-ja.svg)](ostf-studio.md) [![Español](../images/navigation/lang-es.svg)](ostf-studio.es.md) [![简体中文](../images/navigation/lang-zh.svg)](ostf-studio.zh-CN.md)
+
+[図鑑の目次](README.md)
 
 **用途と入出力**　外部DAWのインストゥルメントトラックに読み込みます。ホストからMIDIと再生位置を受け、Studio内の楽曲をステレオで返します。音声入力・MIDI出力はありません。
 

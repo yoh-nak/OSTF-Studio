@@ -22,7 +22,9 @@ Choose Setup for Windows x64 or the disk image for a Mac with Apple silicon. Bot
 
 ## Try Public Alpha 3
 
-The illustrated guides cover **58 VST3s**, including 17 introduced since Public Alpha 2. Open **File → Demo songs** to try these workflows.
+The illustrated guides cover **62 devices**. The development build combines Lead and Pad in Asterism and includes Visual Mic for microphone response matching and Visual Pickup for guitar/bass DI shaping with optional acoustic body IR. Visual Noise Gate controls quiet intervals, Visual Noise Cancel learns line or room-noise profiles, and Visual Rider moves track gain toward a target. [Visual Mic](docs/plugins/eq-dynamics.en.md#visual-mic) · [Visual Pickup](docs/plugins/eq-dynamics.en.md#visual-pickup) · [Visual Noise Gate](docs/plugins/eq-dynamics.en.md#visual-noise-gate) · [Visual Noise Cancel](docs/plugins/eq-dynamics.en.md#visual-noise-cancel) · [Visual Rider](docs/plugins/eq-dynamics.en.md#visual-rider)
+
+Open **File → Demo songs** to try these workflows.
 
 | Demo | What to try |
 | --- | --- |
@@ -37,9 +39,45 @@ To try a new instrument or editing tool, start with SUPER KNOBBER GUITAR, Practi
 
 ## In development
 
+In the OSTFP 2.0 overview, **Check OSTFP readiness** shows whether the SDK can read the opened archive and retain its original bytes. Select local files for the declared external assets to reassess the package without downloading assets or changing the project. The report lists retained audio candidates and their saved playback regions. **Save stored WAV** copies an eligible saved render after the SDK verifies its binding and any supplied assets.
+
+With the SDK Python runtime configured, OSTFP 2.0 files rejected for an invalid Manifest can also show the SDK's diagnostic location and affected resource.
+
+For a readable OSTFP 2.0 with saved native plug-ins, **Check native plug-in restore** compares the renderer reported by the receiving host with the saved device and state. The result also shows the project's saved policy for an unavailable plug-in.
+
+OSTFP 2.0 readiness can also show the authored tempo and meter changes in Source Ticks for verified production packages.
+
+The development build uses OSTF SDK 1.1.28 for score and package exchange. Expression and Portable DSP can render supported saved graphs with a separate sidechain WAV. The package overview reports missing required and optional external assets without downloading them. It can verify an explicitly selected local file against the package’s declared SHA-256 using the native SDK. Package diagnostics run the SDK validator for OSTFP 1.4 or 2.0, and Lite export uses the SDK conversion result. The score overview can save a standalone Core 5.4 score with no declared resources as a separate Core 6.0 exchange score. The overview also supports a same-folder copy of a score with verified local relative resources, and can stage an offline phrase in three explicitly selected clips in an existing Core 6.0 score. Existing Core 6.0 scores can also receive a reviewed MusicXML opening tempo or finite repeat plan in a separate copy. OSTFP 2.0 supports the SDK’s bounded repeat copy with an explicit measure map, including a recording review for supported bound native PCM WAVE. The offline phrase copy also works in OSTFP 2.0 projects supported by the SDK’s score-edit contract. A standalone Core 6.0 score can preview a WAV analysis report and save reviewed notes into an existing empty melodic clip in a separate copy. [SDK coverage and compatibility boundaries](third_party/ostf-sdk/README.md)
+
+**Asterism** combines the Lead and Pad banks in one 376-preset instrument. Drag an oscillator trace to morph its sound or follow the FM routing while playing. The instrument browser uses **AN Synth**, **WT Synth**, **FM Synth**, and **PM Synth Guitar / Organ / Piano**. [Asterism guide](docs/plugins/super-knobber-lead.en.md) · [Instrument models](docs/plugins/instruments.en.md#pm-synth-organ)
+
+**Visual Reverb** opens the premium Visual effects series. Watch the tail across time and frequency, compare wet and input levels by band, or listen to two seconds of dry input for a space suggestion. **Core Reverb** and **Core Delay** are the standard spatial effects. [Visual Reverb guide](docs/plugins/super-knobber-reverb.en.md)
+
+Received a project and its reference WAV separately? Studio can check the WAV against the fingerprint the author saved in the project. [Check a shared file](docs/manual/en.md#sdk-external-asset)
+
+When two versions of a project carry a stored DSP render, Studio can compare the embedded WAV files and save the selected render for listening. [Compare stored renders](docs/manual/en.md#sdk-stored-render)
+
+Open a prepared rehearsal, pick a participant and see which parts they play on each repeat. The band example gives the drummer a rest on the return. [Find your session part](docs/manual/en.md#sdk-session-parts)
+
+Hear how an Expression lane shapes a phrase. In the example, the SDK proposes softening the opening note from 80 to 60. **Place interpreted clip...** puts the phrase on a track in your open song for playback and editing. [Try the Expression example](docs/manual/en.md#sdk-expression-dsp)
+
+Choose **Place MIDI clip...** in a verified generation job to put one of its phrases on a track in the open song. You can keep editing, undo the placement, or try the phrase with another instrument. [Place a candidate clip](docs/manual/en.md#sdk-generation-job)
+
+Open [Rest on repeat](examples/score-interchange/rest-on-repeat.ostf) and choose **Find Core notes → Performance ticks / repeat**. The first pass has melody and drums. The second pass uses a different melody take and leaves the drums silent. [Find the notes in each pass](docs/manual/en.md#sdk-visit-window)
+
+Under **Settings → Generation providers**, compare a candidate with the project you saved after submission. Keep your input gain while accepting the generator’s feedback gain, or choose which value to keep when both edited the same gain or expression point. Save the verified result as a separate OSTFP. [Check an offer](docs/manual/en.md#sdk-providers) · [Try the offline comparison](docs/manual/en.md#sdk-generation-job)
+
+Check whether a phrase fits a generation provider's time limit before sending it. The two-tempo example contains a 960-tick selection that lasts exactly 0.72 seconds. [Compare a score, visit or audio interval](docs/manual/en.md#sdk-duration)
+
+Open [Two takes, one chorus](examples/score-interchange/two-takes-one-chorus.ostf) and choose **Find Core notes**. Search ticks 360 to 600 to see where the adopted melody overlaps the rhythm. You can also recover the original MusicXML or MIDI bytes retained inside an OSTFP 1.4 project. [Search a Core score](docs/manual/en.md#sdk-core-window) · [Recover an import](docs/manual/en.md#sdk-import-original)
+
+Open [Across the bar](examples/score-interchange/across-the-bar.ostfl.json) and choose **Find Lite notes**. Search ticks 3600 to 4320 to see the C that rings into the selection and the two notes that start together in the next bar. [Search a Lite melody](docs/manual/en.md#sdk-lite)
+
+To share a Core 5.4 score in Lite format, you can explicitly omit its subtitle, description or language tags. Studio shows which fields would be lost and saves the Lite score and the SDK’s conversion report together in a ZIP. [Share a Lite score](docs/manual/en.md#sdk-lite)
+
 To set up an external instrument for a saved visit, open its MIDI setup in **Audio model and comps…**. Inspect the visit at tick 0, choose the score's MIDI bus and review its bank, program, controllers and pitch bend. Save the messages as a MIDI file or send them to a selected port in standalone Studio. [Visit setup guide](docs/manual/en.md#visit-midi-setup)
 
-Open a 5.4 score or a 6.0 candidate and choose **Musical context** to inspect harmony, vocal assignments and ordered visits. In a package, **Audio model and comps…** shows diagnostics and which comp a visit will use. In OSTFP 1.4 and candidate OSTFP 2.0, you can select or clear the default comp and save a separate project copy. These package operations use Python 3.11 or later. [Read the guide](docs/manual/en.md#saved-audio-comp)
+Open a Core 5.4 or 6.0 score and choose **Musical context** to inspect harmony, vocal assignments and ordered visits. In a package, **Audio model and comps…** shows diagnostics and which comp a visit will use. In OSTFP 1.4 and OSTFP 2.0, you can select or clear the default comp and save a separate project copy. These package operations use Python 3.11 or later. [Read the guide](docs/manual/en.md#saved-audio-comp)
 
 For a packaged score, enter an optional **Audio region ID** in a frame query to
 see the exact position in the source asset. This lookup uses the region's
@@ -58,10 +96,21 @@ In **Clip and note timeline → Inspect range…**, choose the saved events and 
 The development build uses OSTF SDK 1.1.28. In **Audio model and comps…**, choose a plan and Visit, then use the comp menu to select a different comp, silence or the saved selection for that Visit. On supported device-free OSTFP 2.0 projects, **Edit audio region…** moves a native WAV region in source ticks or changes its source frame range. Review the edit and choose **Save project copy**. The original project and WAV stay unchanged. The score checks also show exact BPM ratios and grouped meters.
 
 To edit the whole song in the arrangement, open a compatible Core 5.4 or candidate 6 score and choose **Score copy format → Editable arrangement (Core 5.2)**. The copy keeps the tracks, lyrics, MIDI events and take groups together. To work on just one alternate take, select its clip in the SDK timeline. [Edit a score, extract a clip or check a take](docs/manual/en.md#editable-sdk-clip)
+To edit the whole song in the arrangement, open a compatible Core 5.4 or 6.0 score and choose **Score copy format → Editable arrangement (Core 5.2)**. The copy keeps the tracks, lyrics, MIDI events and take groups together. To work on just one alternate take, select its clip in the SDK timeline. [Edit a score, extract a clip or check a take](docs/manual/en.md#editable-sdk-clip)
 
-In the development build, collaborators can exchange one WAV, score or companion document from a self-contained OSTFP 1.4 project. Share its inventory, request the desired bytes and recover the selected file from verified replies. [Exchange a project member](docs/manual/en.md#sdk-file-exchange)
+In the development build, open a self-contained OSTFP 1.4 project and choose what to share. **Full project** lists every member. **Musical snapshot** creates a separate project containing the score and its supported musical documents and assets, omitting generation and verification history. You can share that project directly or send an inventory so collaborators can request individual files. [Share a project or an individual file](docs/manual/en.md#sdk-file-exchange)
 
-Candidate OSTFP 2.0 projects can keep restore points and recover the exact earlier project. Fixed 1.4 and candidate 2.0 projects can show mixer automation, signal routes and earlier MIDI events at a chosen performance tick. [Project history and playback inspection](docs/manual/en.md#sdk-project-history)
+Choose **Create project from score…** to package a standalone Core 5.4 or 6.0 score in its matching project format. For an OSTFP 1.4 edit proposal, a collaborator can verify the original and edited projects and send back a decision. Open their reply and choose **Match original proposal…** to see which edit it covers. [Create a project](docs/manual/en.md#sdk-file-exchange) · [Exchange an edit proposal and reply](docs/manual/en.md#sdk-edit-proposal)
+
+Open **Expression and Portable DSP** in a project overview to read an authored expression curve at a score position or render a WAV through a saved gain and delay graph. The guide includes a curve with known values and a stereo delay you can try. [Expression and DSP examples](docs/manual/en.md#sdk-expression-dsp)
+
+Preview the velocity an Expression curve suggests for a particular note. For a project with a Reproducibility report, compare its packaged resources and save the measured result alongside the author's observations. [Preview a velocity](docs/manual/en.md#sdk-expression-dsp) · [Compare resources](docs/manual/en.md#sdk-resource-comparison)
+
+Check an audio comparison against the original WAV samples. In the two-frame example, the peak error meets its tolerance and the RMS error exceeds its own. Studio can also verify the source files behind a received PCM audit. [Try the WAV comparison](docs/manual/en.md#sdk-pcm-evidence)
+
+In the project overview, the score and project copy commands can now save a revised title and subtitle together for Core 5.4 and 6.0 scores.
+
+OSTFP 2.0 projects can keep restore points and recover the exact earlier project. OSTFP 1.4 and 2.0 projects can show mixer automation, signal routes and earlier MIDI events at a chosen performance tick. [Project history and playback inspection](docs/manual/en.md#sdk-project-history)
 
 In the project overview, extract a companion such as a Production session or Portable DSP document in its original form. The audio report lists effects in channel order, including their saved bypass state. [Saved device chains and companion documents](docs/manual/en.md#saved-audio-comp)
 
@@ -79,7 +128,7 @@ In Public Alpha 3, **File → Open** also opens an overview for OSTF 5.4.0 and t
 
 To adjust dynamics in a 5.4 or candidate 6.0 copy, choose a section or chord in the timeline’s velocity menu and apply a signed offset. You can raise a whole chorus and then soften one chord within it. The note count follows the selected track, clip and take.
 
-To fill gaps in an editable song’s harmony, right-click a bar on the global scale lane and choose **Suggest scales for this bar…**. Studio asks the Scale Editor VST3 for chord-based suggestions through the official SDK. Review the placements and apply them together. One Undo restores the previous scales.
+To fill gaps in an editable song’s harmony, right-click a bar on the global scale lane and choose **Suggest scales for this bar…**. Studio asks the built-in Scale Editor for chord-based suggestions using the official SDK editing contract. Review the placements and apply them together. One Undo restores the previous scales.
 
 In Public Alpha 3, Note Split can apply its previewed strokes to the current take through the official SDK proposal validator. A single Undo restores the original passage. [Note Split guide](docs/plugins/workstations.en.md#ostf-note-split)
 
@@ -108,6 +157,24 @@ Scale Editor shows **Display language** as three labelled choices in the header.
 Formant Singer recognises the small ッ before a matching English final stop in readings such as **Look / ルック**, **Let / レット** and **not / ノット**. It sustains the written vowel, including the オ in ノット, and reserves time for one consonant release. When the English word “hands” has the reading ハンズ, the voice sings the nasal and final /z/ without an extra pitched ウ. A separately written ド retains its stop. Literal Japanese readings keep their written sounds.
 
 When a single lyric spans several pitches, Formant Singer sings the initial consonant once and releases the word on the last note. Its OSTF reader follows tempo changes inside a note when timing the consonants and vowels.
+
+The development Singer editor shows the current lyric and phone, received expression, and recent articulations during Studio or OSTF score playback. [Singer editor](docs/plugins/workstations.en.md#ostf-formant-singer)
+
+Hear two Japanese phrases before and after the pronunciation changes, then listen to an inhale placed between phrases in the same score. The comparison includes editable scores and a separate blind listening protocol. Listener parity with Synthesizer V is pending. [Japanese singing examples](tests/fixtures/singer-listening/README.md)
+
+On the development branch, listen for the Japanese **s** in そ or **sh** in し after a rest. Formant Singer can begin the consonant in the rest so the vowel lands on the beat. A score can also place that consonant on the beat and set the exact tick where the vowel begins. The two examples include both timings. [Compare the dry takes and open their scores](tests/fixtures/singer-listening/README.md#休符後のそとし)
+
+A long note can hold a steady vowel and introduce vibrato halfway through. The singer follows the targeted vibrato interval on its clip's timeline. [Hear two examples with late vibrato](tests/fixtures/singer-listening/README.md#ロングトーンの後半にビブラートを入れる)
+
+The same note can carry an accent, a scoop into pitch, vibrato and a falling release. Changing the order of these four techniques in the score gives the same performance. [Compare the dry Japanese recordings](tests/fixtures/singer-listening/README.md#一音に複数の表現を重ねる)
+
+On a held note you can place the accent halfway through the vowel or finish the fall before the note ends. [Hear the timed accents on two songs](tests/fixtures/singer-listening/README.md#伸ばした母音の途中でアクセントを付ける)
+
+An accent can also bring out the written consonant in Japanese *so* or *shi*. [Hear the sibilant enter before the sustained vowel](tests/fixtures/singer-listening/README.md#そしの子音を強める)
+
+In the Singer's score player, a release follows a host tempo change during a sustained note. [Hear the end of the phrase at two tempos](tests/fixtures/singer-listening/README.md#音符の途中でテンポが変わる語尾)
+
+Starting playback inside that note also restores a written accent at its elapsed position when the host follows the score tempo. [Hear the two mid-note starts](tests/fixtures/singer-listening/README.md#テンポ変更後の母音から再生する)
 
 Scale Editor follows the project open in Studio. Choose **Harmony** or a pitched track, select a chord, and use **Set scale** to write the assignment back to that project. Choose the audition instrument in the header. [Assign and audition scales](docs/manual/en.md#scale-assignment)
 
@@ -153,7 +220,7 @@ Drag the Scale Editor window border to resize its workspace. The left pane shows
 
 Choose **OSTF Instrument Rack** as the track sound, then **+ Instrument layer** for each VST3 that should play the incoming notes. Choose **OSTF Effect Rack** in an FX insert to process the incoming sound in parallel. In either rack, select a layer to set its level or add serial effects with **+ Insert effect**. **Open plug-in** edits the selected device. Saving the project stores the layers and nested plug-in settings.
 
-Arm a MIDI track with R, play, and use Capture MIDI on its mixer strip or input menu. Stopped performances start at the edit cursor. During playback notes use the arrangement position. The IN selector is shared by the mixer and track header. Drop an instrument or effect from the browser onto the channel strip. The output selectors on Master and Cue offer physical channels and device settings.
+In the development build, arm a MIDI track with **R**, play, then choose **Capture MIDI** in the mixer toolbar or the armed track’s input menu. The toolbar button becomes available when that track has captured notes. Stopped performances start at the edit cursor. During playback notes use the arrangement position. The IN selector is shared by the mixer and track header. Drop an instrument or effect from the browser onto the channel strip. The output selectors on Master and Cue offer physical channels and device settings.
 
 The transport and current vocal lyrics use black inset displays. Select a track to open the left inspector. The **Mixer**, **FX** and **Tools** sections share one scrolling column. Drag a rack handle to change processing order, or focus it and use the arrow keys. When adding an effect or tool, combine manufacturer and category filters with space-separated search words. Double-click a result or press Enter to add it. The top row mirrors mute, solo, record arm and Cue. **Ø** inverts both audio channels after track effects, before Cue, sends and the main mix. Use the clip display buttons to select a parameter or show all. Pan and sends use horizontal sliders in the inspector. For MIDI tracks, use **Choose instrument** or open **Plug-in Browser** from the instrument section and double-click an instrument for the selected track. Click **Edit** to open the assigned instrument, including the owner of a shared part. **MIDI** opens routing and channel settings. The track row displays the peak Note On velocity (1–127) between updates. External MIDI output replaces the audio analyzer with a full-width velocity meter. To analyze a hardware synth, monitor its audio return on an audio track. The inspector follows track selection. Use **View → Track inspector** to toggle it. It starts hidden below a window width of 920 px. Use the space below the track name to compare levels, spectra or spectrograms across tracks. Increase the row height if the analyzer is too small.
 
@@ -217,7 +284,7 @@ After editing pitched notes, review the chords directly above the piano keys at 
 
 A shared instrument belongs to its host track. Use the instrument menu to connect an existing MIDI track, add a new part on a free channel, or disconnect one or all parts. Track numbers distinguish two instances of the same plug-in. Disconnecting keeps the tracks and their clips. **Review unused MIDI parts** lists empty, unassigned parts with their generated names for optional removal. The GM editor meters all 16 parts. Selecting a preset in the editor offers to write the MIDI program to the destination track at the song start or edit cursor.
 
-When several tracks share one instrument, open the GM Sound Module to see its sounding parts in **Playing Ch**. **EDIT CH** selects the part whose controls are shown. Open a child track's instrument menu and choose **Stop sharing this instrument**, or select the child from **Stop sharing with track** on the owner.
+When several tracks share one instrument, open the GM Sound Module to see its sounding parts in **Playing Ch**. Click a channel number or open **Part Detail** to edit its bank and tuning. Open a child track's instrument menu and choose **Stop sharing this instrument**, or select the child from **Stop sharing with track** on the owner.
 
 The **Audio files** toolbar button sits beside **Plug-ins**. Drop a sample onto the arrangement at the desired time. Drag the body of the resulting audio clip to move it or drag an edge to trim it. A track can hold several audio clips. On MIDI and audio tracks, drag the clip body to move it or right-click for **Split clip here**, **Join with next clip**, **Copy clip**, **Paste clip here**, and **Duplicate clip**. Click an empty time position to set the paste destination. With the arrangement focused, use Ctrl (Cmd on macOS) with C, V, D, E, or J for copy, paste, duplicate, split at the playhead, or join. Undo and redo use Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z. Clips can move to a matching track type. A placement that would overlap a clip is declined.
 
@@ -225,7 +292,7 @@ Insert **Stem Separator** on an audio track. Drop a file into the editor or use 
 
 In the upcoming release, mixer strips have metal-capped level faders and separate pan and send knobs with editable values. **Settings → Colour theme** offers seven finishes, including Forest Console, Midnight Indigo and Copper Console. The bundled GM Sound Module and nine stock effects use hardware-style controls. Each effect has its own rack panel and retains its existing automation parameters.
 
-Choose AI Arrangement Studio, AI Lyric Studio or AI Vocal Studio from the **Mode** menu. The ChatGPT connection button sits at the right of the top toolbar, alongside the model selector and refresh button when signed in. Open **Settings → Mackie Control** to connect a control surface. Drag an analysed part onto a compatible track or into the arrangement to create one. Its notes extend the song as needed. Melody track bodies open at 100 px.
+Use **File** for OSTF and OSTFP. Use **Convert** for import, export and printing. **Edit** contains song information, transposition and tempo. **View → Project notes** opens a separate window. The former Mode menu is retired. The [ChatGPT prompt examples](https://github.com/yoh-nak/OSTF-Studio/blob/main/docs/manual/chatgpt-prompts.en.md) are available on GitHub. The ChatGPT connection button sits at the right of the top toolbar, alongside the model selector and refresh button when signed in. Open **Settings → Mackie Control** to connect a control surface. Drag an analysed part onto a compatible track or into the arrangement to create one. Its notes extend the song as needed. Melody track bodies open at 100 px.
 
 In Public Alpha 2, open Splice and Melodyne through the VST3 browser. To follow transport in another DAW, load the Studio VST3 and turn on **Follow DAW transport**. Match the starting downbeat, tempo and meter maps to align bar numbers.
 
@@ -237,7 +304,7 @@ Load one instrument on a MIDI track. Open its instrument button and choose **Add
 
 ## Mackie Control
 
-Set the device to Mackie Control (MCU) mode and select its DAW MIDI input under **Settings → Mackie Control**. Select the feedback output to mirror faders, pan rings and button LEDs. The eight strips control volume, pan, record arm, solo, mute and selection. Bank and channel navigation move the strips across the mixer. Transport controls include rewind, forward, stop, play and record. Double-click a track name to edit it in place, press Enter to save or Escape to cancel.
+Set the device to Mackie Control mode in the standalone app and open **Settings → Mackie Control / XT**. Assign separate MIDI input and feedback output ports to the main surface and one XT. Together they show 16 consecutive tracks, with the XT to the right. Each strip controls volume, pan, record arm, solo, mute and selection. The main unit provides transport, and the settings window also offers previous and next bank buttons. [Mackie owner’s manual](https://mackie.com/img/file_resources/MCU_Pro-XT_Pro_OM.pdf#page=8)
 
 Arm a MIDI track to play its assigned instrument while stopped and see its post-fader audio level. The track instrument menu's **MIDI OUT** destination sends live and sequenced MIDI to a hardware port. A separate audio input can receive the hardware's sound. Port selections are local to this computer.
 
@@ -245,7 +312,7 @@ Audio loops show a seam at each repeat. Editing a warp marker in one repetition 
 
 ## Recording in the lower editor
 
-For a pitched or drum track, use **IN** to choose the MIDI input port and channel. Play a note to check the green input lamp. The audio output meter shows the level produced by the instrument. Press **R** on the destination track and then the transport record button. Only one track is armed at a time. The lower editor’s **Record** button also arms its track. Audio tracks display their waveform.
+For a pitched or drum track, open its mixer and use **IN** to choose the MIDI input port and channel. Play a note to read its velocity on **VEL**. The audio output meter shows the level produced by the instrument. Press **R** on the destination track and then the transport record button. Only one track is armed at a time. The lower editor’s **Record** button also arms its track. Audio tracks display their waveform.
 
 Open a pitched, drum or audio track. Click the editor ruler to park the cursor. Shift-drag on the piano or waveform ruler to select a cycle, or enable **Loop range** and drag. The step view uses its existing bar-range control. **Record** starts at the cursor. **Stop recording** finalizes the clip and closes the editor. Click the metronome face to toggle the click. Use its arrow to set the recording count-in to Off or 1–8 bars. The song-end button beside fast-forward locates the end of the project. MIDI passes overdub into one clip. Audio uses the first one or two enabled input channels and records a single WAV. On each pass, newly captured audio replaces that part of the current take. Replacing an existing clip requires confirmation. The per-clip WAV size limit is 16 MiB.
 
@@ -253,9 +320,9 @@ In slot steps the first pad appears at the bottom. Select a pad, assign its outp
 
 ## Import analysis
 
-Use **File → Import and transcription** to analyse audio, MIDI or a PDF score. Review the musical parts in the result window, drag an individual part into the arrangement, or open the complete score in the current window. Long recordings can extend past bar 256. Audio analysis uses a provisional 120 BPM, 4/4 grid. The import limits of 60,000 notes and 15 source tracks still apply.
+Use **Convert → Import and transcription** to analyse audio, MIDI or a PDF score. Review the musical parts in the result window, drag an individual part into the arrangement, or open the complete score in the current window. Long recordings can extend past bar 256. Audio analysis uses a provisional 120 BPM, 4/4 grid. The import limits of 60,000 notes and 15 source tracks still apply.
 
-**Local analysis** runs offline. Local PDF recognition uses an installed copy of Audiveris. Use **File → Import and transcription** for partwise MusicXML (.musicxml, .xml or compressed .mxl), then open the result and choose **Save as OSTF**. The File menu also exports a multi-part MusicXML score or a ChordPro chord and lyric sheet. Compare the [eight-bar test PDF](examples/score-interchange/lantern-walk.pdf) with its [MusicXML source](examples/score-interchange/lantern-walk.musicxml). For **AI analysis**, use **Connect ChatGPT** in the global track header or **Settings → AI connections**. Studio uses the official Codex CLI and its ChatGPT browser sign-in. The first connection opens a dedicated Studio sign-in. If the browser does not appear, click **Open sign-in page**. The analysis selector lists connected providers. Choose the AI mode before selecting a file. Audio sends pitch, timing and timbre measurements, MIDI sends musical summaries, and PDF sends rendered score pages. Model estimates can be corrected after import. Disconnecting affects Studio's connection only. [ChatGPT sign-in](https://developers.openai.com/codex/auth) · [Audiveris CLI](https://audiveris.github.io/audiveris/_pages/guides/advanced/cli/)
+**Local analysis** runs offline. Local PDF recognition uses an installed copy of Audiveris. Use **Convert → Import and transcription** for partwise MusicXML (.musicxml, .xml or compressed .mxl), then open the result and choose **Save as OSTF**. The Convert menu also exports a multi-part MusicXML score or a ChordPro chord and lyric sheet. Compare the [eight-bar test PDF](examples/score-interchange/lantern-walk.pdf) with its [MusicXML source](examples/score-interchange/lantern-walk.musicxml). For **AI analysis**, use **Connect ChatGPT** in the global track header or **Settings → AI connections**. Studio uses the official Codex CLI and its ChatGPT browser sign-in. The first connection opens a dedicated Studio sign-in. If the browser does not appear, click **Open sign-in page**. The analysis selector lists connected providers. Audio sends pitch, timing and timbre measurements, MIDI sends musical summaries, and PDF sends rendered score pages. Model estimates can be corrected after import. Disconnecting affects Studio's connection only. [ChatGPT sign-in](https://developers.openai.com/codex/auth) · [Audiveris CLI](https://audiveris.github.io/audiveris/_pages/guides/advanced/cli/)
 
 ## Audio clip editing
 
@@ -291,7 +358,7 @@ The transport shows the active section, tempo, meter, key, scale and chord along
 
 **Follow** is on by default. As the playhead approaches the right edge, the arrangement and piano roll scroll together at the same zoom level. Turn Follow off to inspect another passage while playback continues. Turning it back on brings the playhead into view. The window title shows the song title, filename and unsaved status.
 
-Open **File → Song information** to edit the title, subtitle, description and ordered credits. Enter a contributor name and role for each credit (for example, `composer`, `lyricist` or `arranger`). Apply the changes, then save as OSTF or OSTFP. Both formats retain the credit assignments.
+Open **Edit → Song information** to edit the title, subtitle, description and ordered credits. Enter a contributor name and role for each credit (for example, `composer`, `lyricist` or `arranger`). Apply the changes, then save as OSTF or OSTFP. Both formats retain the credit assignments.
 
 ## Notation and import in alpha 3
 
@@ -299,7 +366,7 @@ The first three buttons on the view bar switch the main workspace between **Arra
 
 In the lead sheet, switch chords, scales and lyrics on or off independently. Choose 1, 2, 4, 8 or 16 bars per line. For songs with timed lyrics, select the voice and display text, pronunciation or both. Pronunciation comes from the OSTF lyric unit, with its text as a fallback. In Score, choose a track and its treble, alto, bass, grand staff, guitar TAB, bass TAB or percussion notation. **PDF / Print** lays out the chosen content on A4 pages for printing. **MusicXML** exports the selected score part for a notation editor.
 
-**File → Import and transcription** opens a separate score review. Audio analysis estimates pitched notes, percussion hits and major/minor triads locally on a provisional 120 BPM, 4/4 grid. Melody, accompaniment, bass and percussion are estimated roles. Where an isolated tone consistently matches a Studio GM family’s harmonic balance, the part name also includes an instrument-family candidate. MIDI retains its track and channel groupings. Drag an individual part or chord progression to a compatible arrangement lane. Dropping a part on **Drop to add a new track** creates its destination. Choose **Open score here as a new unsaved song** to edit all results in the original window. Audio decoding uses the registered JUCE formats, including WAV, AIFF and FLAC. PDF import uses the local OMR tools or a connected analysis provider.
+**Convert → Import and transcription** opens a separate score review. Audio analysis estimates pitched notes, percussion hits and major/minor triads locally on a provisional 120 BPM, 4/4 grid. Melody, accompaniment, bass and percussion are estimated roles. Where an isolated tone consistently matches a Studio GM family’s harmonic balance, the part name also includes an instrument-family candidate. MIDI retains its track and channel groupings. Drag an individual part or chord progression to a compatible arrangement lane. Dropping a part on **Drop to add a new track** creates its destination. Choose **Open score here as a new unsaved song** to edit all results in the original window. Audio decoding uses the registered JUCE formats, including WAV, AIFF and FLAC. PDF import uses the local OMR tools or a connected analysis provider.
 
 New drum tracks have 16 GM assignments. In the drum editor, choose a pad and a MIDI note to remap it, or add and remove pads. The step editor shows kit order and a paged 4×4 or 8×8 surface. The piano roll shows mapped pitches in descending order. Record from an enabled MIDI keyboard or pad in either view. The on-screen pads also work during MIDI recording. Click a step cell to enter a hit while stopped.
 
@@ -313,7 +380,7 @@ For use in another DAW, clear **OSTF Studio application** and select the VST3s y
 
 ### MIDI export, language and view controls
 
-- Choose **File → Save as MIDI (SMF)** for a song-wide `.mid` file. Format 0 merges the parts into one track while retaining their MIDI channels. Format 1 writes a conductor track and named part tracks. Both preserve the source resolution, meter, tempo changes, notes, mapped GM percussion and supported channel events. Audio, plug-in state and vocal expression curves stay in the OSTF project. The derived Chord Voicing display does not create an extra MIDI part.
+- Choose **Convert → Save as MIDI (SMF)** for a song-wide `.mid` file. Format 0 merges the parts into one track while retaining their MIDI channels. Format 1 writes a conductor track and named part tracks. Both preserve the source resolution, meter, tempo changes, notes, mapped GM percussion and supported channel events. Audio, plug-in state and vocal expression curves stay in the OSTF project. The derived Chord Voicing display does not create an extra MIDI part.
 - **Settings → Language** offers the system language, English and Japanese. The selection takes effect on the next launch. An unsupported system language uses English.
 - The icons below the menu bar open or hide the Piano Roll, Mixer, Plug-in Browser and Output Tracks. The lanes icon chooses which Global Timeline lanes to display. The View menu provides the same controls.
 
@@ -333,11 +400,11 @@ For use in another DAW, clear **OSTF Studio application** and select the VST3s y
 - Live playback supports adding or duplicating a section at the end while the transport runs. The new row uses the shared song timeline. MIDI sources and audio regions belonging to the copied section are prepared before handover.
 - **Take workflow.** The current Windows preview implements MIDI take selection and live section appends. The product specification also describes future audio takes, shared cuts and live structural editing. [Studio take specification (Japanese)](docs/TAKES_AND_LIVE_SESSION.ja.md)
 - In **Score** and **Print score**, choose the instrumental part and lyric voice independently. Show written lyrics, pronunciation or both, and toggle chord symbols. Both print previews list the existing song credits so each line can be included or omitted. Songs without attribution display a disabled credit selector.
-- **File → Print** opens dedicated lead-sheet and part-score previews. Paper size, orientation, margin, content and bar breaks apply to PDF export and printing. Opening pages include the credits entered in Song Information.
+- **Convert → Print** opens dedicated lead-sheet and part-score previews. Paper size, orientation, margin, content and bar breaks apply to PDF export and printing. Opening pages include the credits entered in Song Information.
 - Track colours link arrangement rows and mixer channels. Open the track menu to choose a colour. Mixer strips show the instrument, insert count and recording input activity.
 - Use **File** to open a project or demo, **View** to switch editors, and **Settings → Audio / MIDI Devices** to select devices. The Windows x64 alpha supports **Windows Audio (WASAPI)** and **ASIO** with a compatible manufacturer driver installed. Apple silicon Macs use **Core Audio**.
 - Arrangement rows have a horizontal volume fader, mute, solo, and an **Instrument** slot. **Mix** opens track-local volume, pan, output bus and return-send controls backed by the same mixer state. The row and Mix controls display the preset name when the plug-in reports it.
-- The startup screen shows workspace preparation. **Plug-ins** opens a manufacturer-grouped VST3 browser. In Public Alpha 3, select **All**, **Inst**, **FX** or **OSTF Tools** and combine the type with a name search and manufacturer. A blue wrench identifies OSTF tool candidates. The first opening without a cache starts the scanner in a separate process and shows the current plug-in and scan progress. Subsequent openings use the saved local XML catalogue. Drag a plug-in onto an arrangement row to instantiate it without a new directory scan. **Scan VST3** checks for additions or changed files. Track slots display when an individual plug-in is loading.
+- Use **Settings → Plug-ins** to start a scan or configure folders. The scanner can combine the standard locations with additional VST3 and CLAP folders. On macOS, the standard scan includes registered Audio Units. **Scan one…** scans a selected bundle or file. VST3 and AU rows can be dragged to a track. CLAP rows are available for discovery and search while its playback adapter is pending. The **OSTF Tools** view lists the native tools and installed independent packages.
 - The Mixer puts voicing-role, vocal-role and pitched tracks on the left. Source chord voicings are shown as Global Timeline context when present. Use **Out** for Master or one of the project buses, **Send** for per-return send levels, and **+ Return** to add up to eight returns. Buses and post-fader returns sum to Master. Each headphone switch sends the track to the stereo Cue bus before its fader. The Cue strip meters the sum after its own fader, including on stereo devices. Enable four device outputs for a separate Cue feed on 3–4. To audition Cue through the main speakers or headphones, toggle **Listen on 1–2** on the Cue strip. Toggle it again to hear Master. Tracks that share one instrument show its combined audio level on the track hosting the instrument.
 
 ### Level meters and track height
@@ -354,7 +421,7 @@ OSTF Core stores chord voicing snapshots under `harmony.chords[].voicing` and pe
 
 In **File → Demo songs → First Light Vector**, Prism Arpeggio plays the FM synth, Offbeat Sub the analog synth, Drums the drum machine, and Wide Halo Pad the wavetable synth. Each VST3 has four factory presets numbered PC 0–3. Select **Program Change** in a MIDI track's performance lane and use **Enter value…** to set the tick and program number. At bar 49 all four tracks switch to PC 2. Open the pad's Wave Analyzer insert to see the change in its spectrum.
 
-Public Alpha 3 adds hardware-style editors for the three [guitar and bass rigs](docs/plugins/space-and-tone.en.md#electric-guitar-rig) and interactive synthesis displays for [FM, Analog and Wavetable Synth](docs/plugins/workstations.en.md#fm-synth).
+Public Alpha 3 adds hardware-style editors for the three [guitar and bass rigs](docs/plugins/space-and-tone.en.md#electric-guitar-rig) and interactive synthesis displays for [FM Synth, AN Synth and WT Synth](docs/plugins/workstations.en.md#fm-synth).
 
 Open **Plug-in Browser → Audio files** and choose a local sample folder. Drag a WAV, AIFF, FLAC or MP3 onto an audio track at the desired time. Studio offers to replace the clip on occupied tracks. Compressed audio and AIFF are decoded to PCM WAV for project playback. The current import limit is 16 MiB per asset, mono or stereo.
 
@@ -362,7 +429,7 @@ The information button opens song details. The adjacent note-and-arrows button o
 
 ### Shared instruments and GM Sound Module
 
-Load **GM Sound Module** on one arrangement track. The module displays all 16 MIDI channels and their GM names, with channel 10 reserved for percussion. Select a channel to change its program, volume, pan, expression, tuning, pitch-bend range, sustain, mute or solo. Incoming Program Change and the supported MIDI controls update the panel. The module saves these part settings in its VST3 state.
+Load **GM Sound Module** on one arrangement track. The **16-Part Mixer** shows all channels at once with program, volume, pan, expression, mute and solo. **Part Detail** adds SoundFont bank selection, part tuning, pitch bend, sustain and system-wide level and tuning. Channel 10 defaults to percussion. Incoming MIDI changes update the editor and the settings persist in VST3 state.
 
 Distribution builds use **FluidR3 GM** as the factory SoundFont. The bundle includes its MIT redistribution notice. The sample tables are shared by instances of the module. **Load SoundFont** still accepts a local SF2, and **Factory bank** returns to the distributed bank. For a development build with FluidR3, run `python packaging/prepare_fluid_r3.py` before configuring CMake. CI downloads the pinned Debian package and verifies its SHA-256. A build without the downloaded resources uses the original synthesized Studio Preview GM bank. [Debian package](https://packages.debian.org/sid/sound/fluid-soundfont-gm) · [Redistribution notice](https://sources.debian.org/src/fluid-soundfont/3.1-6/debian/copyright/)
 
@@ -469,10 +536,16 @@ See the [development roadmap](docs/ARCHITECTURE.md#user-visible-milestones) for 
 
 ## Official formats and gallery
 
+The developer guide maps Studio's file, editing and exchange operations to the pinned OSTF SDK and lists the remaining compatibility constraints. [SDK integration audit](docs/SDK_REPLACEMENT_AUDIT.md)
+
 The gallery contains seven songs in eight projects. Package loading verifies declared scores, hashes and supported production documents. Public Alpha 2 supports equal-length meter changes. Public Alpha 3 also follows variable-length measures in the global ruler, transport, metronome and score. Packaged WAVs are supported. [Demo arrangements](examples/demo-songs/README.md) · [Official 5.1 release](https://github.com/yoh-nak/Open-Song-Timeline-Format-5.1/tree/957bd071cecc58a12f417ad212c40723ba9812ca) · [Fixture provenance](tests/fixtures/README.md)
 
 ## Licensing
 OSTF Studio's original application and bundled plug-in code is available under **GPL-3.0-only**. Distribution uses the GPLv3 option for the ASIO SDK and AGPLv3 for JUCE. Each release includes the matching source and build scripts. [GPLv3](LICENSE) · [Dependency licenses and source](licenses/NOTICE.md)
+
+### Track freeze
+
+The development build includes a freeze toggle on each Arrangement track and separate toolbar buttons to freeze all eligible tracks and unfreeze all frozen tracks. Arrangement playback reuses rendered instrument and insert audio while the track's mixer controls remain available. Unfreeze restores live processing. [Freeze and unfreeze tracks](docs/manual/en.md#track-freeze)
 
 ### Track inputs and patch changes
 
@@ -492,3 +565,18 @@ The Formant Singer editor shows lyrics, phones, expression and recent articulati
 ## SDK pitch export on Windows
 
 In the pitch piano roll, right-click one non-overlapping note and enter a shift in cents. The save dialog shows median source pitch. Choose a new WAV name. This exports only the original source range before warp, gain or other edits. Use continuously voiced mono PCM16 WAV at 16–48 kHz, about 50 ms to 2 s, 80–1000 Hz, ±600 cents. Playback and the pitch guide still use Studio processing.
+The development build exports lead and backing vocals to SVP, VSQX and USTX. The 17 bundled OSTF Tools open natively in Studio, and independent tool packages can be discovered through their installation descriptors. [Vocal export](docs/manual/en.md#vocal-project-export) · [OSTF Tools discovery](docs/manual/en.md#installed-ostf-tools)
+
+Bundled OSTF Tools and the plug-in browser use the Studio theme for buttons, menus and text fields. The learning diagrams keep their own colors for pitches, scale degrees and parts.
+
+**Sequence Generator** starts each section on its existing track performance, or on one empty take when there are no notes. Generate into the selected take, audition up to four ranked ideas before using one, or explicitly add another take. Empty additions are visible only in the tool until they have notes. Select a production performance once two takes exist. The phrase editor supports section roles, motif shape transforms, register limits, independent pitch and rhythm cycles, retrigger phase, passing tones, and ending logic. Section and whole-song audition can use the owning track alone or the full DAW mix. Native take authoring supports editable OSTF 5.1 and 5.2 scores.
+
+The development build includes **Scale Guide**, a learning tool with 114 searchable scale entries, keyboard and fretboard diagrams, custom tunings and scale comparison. It also provides playable triads and seventh chords for supported Western scales. Drop it on a pitched MIDI track to audition through its instrument. [Scale Guide](docs/manual/en.md#scale-guide)
+
+**CAGED Guitar Chord Scale Guide** brings the five guitar forms, low/high position diagrams, chord and scale overlays, and alternate voicing practice into the learning tools. Follow one chord through its positions and compare neighboring voicings by shared finger positions and sounding pitches. Audition either form, both forms in sequence, an arpeggio, a scale or a fret through the track's instrument. [CAGED guide](docs/manual/en.md#caged-guitar-chord-scale-guide)
+
+**Chord Voicing Guide** studies 79 chord qualities across 58 instrument profiles and 38 genres. Compare candidate voicings, hand or player allocations, and concert and written spellings. Audition the whole chord, a part or two alternatives through the track instrument. The Drop study shows which pitch moves down an octave and auditions the close and open voicings in sequence. [Chord Voicing Guide](docs/manual/en.md#chord-voicing-guide)
+
+The [GitHub OSTF Tools catalogue](https://github.com/yoh-nak/OSTF-Studio/blob/main/docs/plugins/ostf-tools.en.md#learning-tools) introduces all three guides and includes a short study example for each.
+
+The optional **New Project Generator** creates an editable song template offline. Browse or search 196 forms across 28 genres. Create the template directly in the arrangement, or preview and edit its sections and empty tracks before opening it. Choose template only or continue to the chord workspace, where three genre-aware drafts, adjustable chord lengths, retained alternatives, a searchable AI prompt guide and tempo-adjustable audition help refine the progression. Apply the harmony and close the tool, or continue to the song page. Generate role-based MIDI drafts locally or send an arrangement brief to a connected AI provider. Compare retained alternatives in the song overview and apply the selected draft. Audition chords and MIDI drafts at a separate tempo with the built-in GM bank and follow the synchronized playhead. Widen the song-draft timeline using the preview width selector. Add MIDI or drum tracks and customize part names, musical roles and initial MIDI programs, or start from the open project to draft MIDI into sections without an existing performance. The template carries numeric MIDI program changes. Assign instruments to the MIDI tracks after applying. [New Project Generator](docs/manual/en.md#generate-a-new-project)

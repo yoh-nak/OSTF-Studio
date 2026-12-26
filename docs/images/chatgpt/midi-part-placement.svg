@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 312" role="img" aria-labelledby="title desc">
+<title id="title">Place individual MIDI parts or open the whole song</title>
+<desc id="desc">Melody, Bass and Solo Guitar come from one MIDI. A result row can be dragged to an existing or new track. A separate action opens all three parts as a new song.</desc>
+<rect width="840" height="312" rx="12" fill="#172832"/>
+<g font-family="system-ui,Segoe UI,Meiryo,sans-serif">
+  <text x="24" y="35" fill="#f0f4f5" font-size="19" font-weight="650">motif-study-solo.mid</text>
+  <text x="24" y="74" fill="#b4c8d0" font-size="15">Parts / パート一覧</text>
+  <text x="428" y="74" fill="#b4c8d0" font-size="15">Current arrangement / 今の曲</text>
+  <g fill="#223946" stroke="#4b6573">
+    <rect x="24" y="85" width="245" height="35" rx="4"/>
+    <rect x="24" y="129" width="245" height="35" rx="4" stroke="#93dbc8"/>
+    <rect x="24" y="173" width="245" height="35" rx="4" stroke="#e9c181"/>
+    <rect x="428" y="129" width="386" height="35" rx="4" stroke="#93dbc8"/>
+    <rect x="428" y="173" width="386" height="35" rx="4" stroke="#e9c181" stroke-dasharray="5 3"/>
+  </g>
+  <g font-size="16" fill="#f0f4f5">
+    <text x="38" y="108">Melody</text><text x="38" y="152">Bass</text><text x="38" y="196">Solo Guitar</text>
+    <text x="442" y="152">Bass · Existing track / 既存トラック</text>
+    <text x="442" y="196">Solo Guitar · New track / 新規トラック</text>
+  </g>
+  <path d="M276 146h138m-9-6 9 6-9 6" fill="none" stroke="#93dbc8" stroke-width="2.5"/>
+  <path d="M276 190h138m-9-6 9 6-9 6" fill="none" stroke="#e9c181" stroke-width="2.5"/>
+  <path d="M24 225h790" stroke="#506371"/>
+  <text x="24" y="253" fill="#b4c8d0" font-size="15">Open as a new song / 新規曲として開く</text>
+  <text x="24" y="287" fill="#f0f4f5" font-size="17">motif-study-solo.mid</text>
+  <path d="M205 281h57m-8-6 8 6-8 6" fill="none" stroke="#a1d9cc" stroke-width="2.5"/>
+  <g fill="#28494a" stroke="#59938b"><rect x="279" y="261" width="122" height="37" rx="4"/><rect x="414" y="261" width="116" height="37" rx="4"/><rect x="543" y="261" width="171" height="37" rx="4"/></g>
+  <g fill="#e8f4f0" font-size="16"><text x="295" y="286">1 · Melody</text><text x="429" y="286">2 · Bass</text><text x="559" y="286">3 · Solo Guitar</text></g>
+</g></svg>

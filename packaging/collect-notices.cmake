@@ -4,6 +4,7 @@ file(MAKE_DIRECTORY "${ostf_licenses}")
 configure_file(LICENSE "${ostf_licenses}/GPL-3.0.txt" COPYONLY)
 configure_file(licenses/AGPL-3.0.txt "${ostf_licenses}/AGPL-3.0.txt" COPYONLY)
 configure_file(licenses/OSTF-Tools-SDK-MIT.txt "${ostf_licenses}/OSTF-Tools-SDK-MIT.txt" COPYONLY)
+configure_file(third_party/clap/LICENSE "${ostf_licenses}/CLAP-MIT.txt" COPYONLY)
 configure_file(licenses/OSTF-SDK-Unicode.txt "${ostf_licenses}/OSTF-SDK-Unicode.txt" COPYONLY)
 configure_file(licenses/NOTICE.md "${ostf_licenses}/NOTICE.md" COPYONLY)
 configure_file(assets/voices/LICENSE-CMUdict.txt "${ostf_licenses}/CMUdict.txt" COPYONLY)
@@ -40,6 +41,12 @@ function(ostf_attach_notices target)
     endif()
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${ostf_licenses}" "${destination}" VERBATIM)
+    if(WIN32 AND (target STREQUAL "OSTFStudio" OR target STREQUAL "OSTFStudioPlugin_VST3"))
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${destination}/WebView2"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${WebView2_root_dir}/LICENSE.txt"
+                "${destination}/WebView2/LICENSE.txt" VERBATIM)
+    endif()
     if(APPLE)
         add_custom_command(TARGET ${target} POST_BUILD
             COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:${target}>" VERBATIM)

@@ -96,9 +96,6 @@ function inspectNumber(token) {
         throw new SdkError("SDK.NUMBER_RANGE", "JSON number exceeds the inspection range or rounds to an integer.");
     }
 }
-function validIdList(ids) {
-    return Array.isArray(ids) && [...ids].every(id => typeof id === "string" && id.length > 0);
-}
 function parseDraftNoteSplits(source, selectedNotes) {
     if (source.byteLength > draftToolProposalByteLimit)
         throw new SdkError("SDK.RESOURCE_LIMIT", "Note split proposal exceeds 65536 bytes.");
@@ -139,6 +136,9 @@ function parseDraftNoteSplits(source, selectedNotes) {
         });
         return Object.freeze({ noteId: row.noteId, strokes: Object.freeze(strokes) });
     }));
+}
+function validIdList(ids) {
+    return Array.isArray(ids) && [...ids].every(id => typeof id === "string" && id.length > 0);
 }
 function planNoteSplits(source, selectedNotes, reservedIds, newNoteIds) {
     if (!validIdList(reservedIds) || !validIdList(newNoteIds)) {

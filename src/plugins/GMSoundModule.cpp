@@ -1,5 +1,7 @@
 #include "PluginCcMap.h"
 #include "StudioPluginEditor.h"
+#include "RackSurface.h"
+#include <optional>
 #include "EditorProgramParameter.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <GMPreviewData.h>
@@ -128,6 +130,48 @@ public:
     void setControl(int channel, int id, int value) {
         controls_[channel][id] = juce::jlimit(minimum[id], maximum[id], value);
     }
+    void editControl(int channel, int id, int value) {
+        setControl(channel, id, value);
+        stateEdited();
+    }
+
+    enum Detail { bankMsb, bankLsb, transpose, bendCents, masterLevel, masterSemitones, masterFine, detailCount };
+
+    std::optional<std::array<int, detailCount>> detailValues(int channel) const {
+        const juce::ScopedTryLock lock(bankLock_);
+        if (!lock.isLocked()) return std::nullopt;
+        return std::array<int, detailCount>{active_[channel].msb, active_[channel].lsb,
+            rpn_[channel].coarse - 64, rpn_[channel].bendCents,
+            masterVolume_, masterCoarse_ - 64, masterFine_ - 8192};
+    }
+
+    void editDetail(int channel, Detail detail, int value) {
+        {
+            const juce::ScopedLock lock(bankLock_);
+            switch (detail) {
+                case bankMsb:
+                case bankLsb: {
+                    auto& address = active_[channel];
+                    (detail == bankMsb ? address.msb : address.lsb) = juce::jlimit(0, 127, value);
+                    pending_[channel] = address;
+                    if (bank_) selectProgram(channel, program(channel));
+                    break;
+                }
+                case transpose: rpn_[channel].coarse = juce::jlimit(-64, 63, value) + 64; break;
+                case bendCents: rpn_[channel].bendCents = juce::jlimit(0, 99, value); break;
+                case masterLevel: masterVolume_ = juce::jlimit(0, 16383, value); break;
+                case masterSemitones: masterCoarse_ = juce::jlimit(-64, 63, value) + 64; break;
+                case masterFine: masterFine_ = juce::jlimit(-8192, 8191, value) + 8192; break;
+                case detailCount: return;
+            }
+        }
+        stateEdited();
+    }
+
+    void stateEdited() {
+        updateHostDisplay(juce::AudioProcessorListener::ChangeDetails{}.withNonParameterStateChanged(true));
+    }
+
     bool hasActivity(int channel) const {
         const auto last = activity_[channel].load();
         return (soundingMask_.load() & (1u << channel)) != 0 || (last != 0 && juce::Time::getMillisecondCounter() - last < 350);
@@ -460,137 +504,317 @@ private:
 class SoundModuleEditor final : public ostfstudio::StudioPluginEditor, private juce::Timer {
 public:
     explicit SoundModuleEditor(SoundModule& module) : StudioPluginEditor(module), module_(module), ccButton(module.ccMap) {
-    addAndMakeVisible(ccButton);
-        for (auto* item : std::array<juce::Component*, 7>{&bank_, &load_, &factory_, &program_, &preset_, &part_, &heading_})
+        for (auto* item : std::array<juce::Component*, 11>{&ccButton, &bank_, &load_, &factory_, &program_,
+                &preset_, &part_, &heading_, &mixer_, &detail_, &channelPicker_})
             addAndMakeVisible(*item);
         heading_.setText(JucePlugin_Name, juce::dontSendNotification);
-        heading_.setFont(juce::FontOptions(24.0f, juce::Font::bold));
-        for (int i = 0; i < 16; ++i) {
-            auto& button = channels_[i];
-            button.setTitle("Select MIDI channel " + juce::String(i + 1));
-            button.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff263541));
-            button.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff27756e));
-            button.onClick = [this, i] { selected_ = i; refreshPrograms(); timerCallback(); };
-            addAndMakeVisible(button);
+        heading_.setFont(juce::FontOptions(25.0f, juce::Font::bold));
+        heading_.setColour(juce::Label::textColourId, juce::Colour(0xffc3f2e7));
+        mixer_.setComponentID("gm-mixer");
+        detail_.setComponentID("gm-detail");
+        mixer_.onClick = [this] { showDetail(false); };
+        detail_.onClick = [this] { showDetail(true); };
+        channelPicker_.setTitle("MIDI channel to edit");
+        channelPicker_.onChange = [this] { selectChannel(channelPicker_.getSelectedId() - 1); };
+        program_.setComponentID("gm-part-program");
+        program_.setTitle("GM program for the selected MIDI channel");
+        program_.onChange = [this] { chooseProgram(selected_, program_); };
+        for (int ch = 0; ch < 16; ++ch) {
+            const auto number = juce::String(ch + 1);
+            const auto title = "MIDI channel " + number;
+            channelPicker_.addItem("Channel " + number, ch + 1);
+            auto& row = rows_[ch];
+            row.channel.setButtonText(number.paddedLeft('0', 2));
+            row.channel.setTitle("Open details for " + title);
+            row.channel.setComponentID("gm-channel-" + number);
+            row.channel.onClick = [this, ch] { selectChannel(ch); showDetail(true); };
+            row.program.setTitle(title + " program");
+            row.program.setComponentID("gm-program-" + number);
+            row.program.onChange = [this, ch] { chooseProgram(ch, rows_[ch].program); };
+            addAndMakeVisible(row.channel);
+            addAndMakeVisible(row.program);
+            for (int id = 0; id < 3; ++id) {
+                auto& slider = row.sliders[id];
+                setupSlider(slider, SoundModule::minimum[id], SoundModule::maximum[id], SoundModule::defaults[id], false);
+                slider.setTitle(title + " " + controlNames[id]);
+                slider.setComponentID("gm-control-" + number + "-" + juce::String(id));
+                slider.onValueChange = [this, ch, id] { module_.editControl(ch, id, int(rows_[ch].sliders[id].getValue())); };
+                addAndMakeVisible(slider);
+            }
+            for (int i = 0; i < 2; ++i) {
+                auto& toggle = row.toggles[i];
+                toggle.setTitle(title + " " + controlNames[SoundModule::mute + i]);
+                toggle.setClickingTogglesState(true);
+                toggle.setButtonText(i == 0 ? "M" : "S");
+                toggle.onClick = [this, ch, i] { module_.editControl(ch, SoundModule::mute + i, rows_[ch].toggles[i].getToggleState()); };
+                addAndMakeVisible(toggle);
+            }
         }
-        constexpr const char* labels[]{"Volume", "Pan", "Expression", "Tuning", "Bend range", "Sustain", "Mute", "Solo"};
         for (int id = 0; id < SoundModule::controlCount; ++id) {
             auto& control = controls_[id];
-            control.label.setText(labels[id], juce::dontSendNotification);
-            control.label.setJustificationType(juce::Justification::centred);
-            control.slider.setTitle(labels[id]);
-            control.slider.setRange(SoundModule::minimum[id], SoundModule::maximum[id], 1);
-            control.slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-            control.slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 62, 18);
-            if (id == SoundModule::tuning) control.slider.setTextValueSuffix(" cents");
-            if (id == SoundModule::bendRange) control.slider.setTextValueSuffix(" st");
-            control.slider.setDoubleClickReturnValue(true, SoundModule::defaults[id]);
-            control.slider.onValueChange = [this, id] { module_.setControl(selected_, id, static_cast<int>(controls_[id].slider.getValue())); };
-            control.toggle.setButtonText(labels[id]);
-            control.toggle.onClick = [this, id] { module_.setControl(selected_, id, controls_[id].toggle.getToggleState()); };
+            setupLabel(control.label, controlNames[id]);
             if (id < SoundModule::sustain) {
+                setupSlider(control.slider, SoundModule::minimum[id], SoundModule::maximum[id], SoundModule::defaults[id], true);
+                control.slider.setTitle(controlNames[id]);
+                if (id == SoundModule::tuning) control.slider.setTextValueSuffix(" cents");
+                if (id == SoundModule::bendRange) control.slider.setTextValueSuffix(" st");
+                control.slider.onValueChange = [this, id] { module_.editControl(selected_, id, int(controls_[id].slider.getValue())); };
                 addAndMakeVisible(control.label);
                 addAndMakeVisible(control.slider);
             } else {
+                control.toggle.setButtonText(controlNames[id]);
+                control.toggle.onClick = [this, id] { module_.editControl(selected_, id, controls_[id].toggle.getToggleState()); };
                 addAndMakeVisible(control.toggle);
             }
         }
-        program_.onChange = [this] {
-            if (program_.getSelectedId() > 0) module_.chooseProgram(selected_, program_.getSelectedId() - 1);
-        };
+
+        constexpr int minima[]{0, 0, -64, 0, 0, -64, -8192};
+        constexpr int maxima[]{127, 127, 63, 99, 16383, 63, 8191};
+        constexpr int defaults[]{121, 0, 0, 0, 16383, 0, 0};
+        for (int id = 0; id < SoundModule::detailCount; ++id) {
+            auto& item = advanced_[id];
+            setupLabel(item.label, detailNames[id]);
+            setupSlider(item.slider, minima[id], maxima[id], defaults[id], true);
+            item.slider.setTitle(detailNames[id]);
+            item.slider.setComponentID("gm-advanced-" + juce::String(id));
+            item.slider.onValueChange = [this, id] {
+                module_.editDetail(selected_, static_cast<SoundModule::Detail>(id), int(advanced_[id].slider.getValue()));
+            };
+            addAndMakeVisible(item.label);
+            addAndMakeVisible(item.slider);
+        }
+        auto& level = advanced_[SoundModule::masterLevel].slider;
+        level.textFromValueFunction = [](double raw) { return juce::String(raw * 100.0 / 16383.0, 1) + " %"; };
+        level.valueFromTextFunction = [](const juce::String& text) { return text.getDoubleValue() * 16383.0 / 100.0; };
+        auto& fine = advanced_[SoundModule::masterFine].slider;
+        fine.textFromValueFunction = [](double raw) { return juce::String(raw * 100.0 / 8192.0, 1) + " cents"; };
+        fine.valueFromTextFunction = [](const juce::String& text) { return text.getDoubleValue() * 8192.0 / 100.0; };
+        level.updateText();
+        fine.updateText();
         load_.onClick = [this] { chooseBank(); };
-        factory_.onClick = [this] { module_.loadFactoryBank(); refreshPrograms(); timerCallback(); };
-        refreshPrograms();
-        timerCallback();
+        factory_.onClick = [this] {
+            if (module_.loadFactoryBank()) module_.stateEdited();
+            refreshBank();
+        };
+        setResizable(true, true);
+        setResizeLimits(830, 690, 1500, 1050);
+        setSize(1000, 744);
+        refreshBank();
+        showDetail(false);
         startTimerHz(12);
-        setSize(780, 493);
     }
 
     ~SoundModuleEditor() override { stopTimer(); }
 
     void paint(juce::Graphics& g) override {
-        StudioPluginEditor::paint(g);
-        g.setColour(juce::Colour(0xff0d3030));
-        g.fillRoundedRectangle(display_.toFloat(), 9.0f);
-        g.setColour(juce::Colour(0xff407b74));
-        g.drawRoundedRectangle(display_.toFloat().reduced(.5f), 9.0f, 1.0f);
-        g.setColour(juce::Colour(0xff0c1c22));
-        g.fillRoundedRectangle(meters_.toFloat(), 5.f);
+        using namespace ostfstudio::rack;
+        metal(g, getLocalBounds().toFloat(), juce::Colour(0xff293841), juce::Colour(0xff111a21));
+        for (float x : {8.f, float(getWidth() - 8)})
+            for (float y : {8.f, float(getHeight() - 8)}) screw(g, x, y);
+        const auto accent = juce::Colour(0xff69dfb4);
+        glass(g, meters_.toFloat(), accent);
         for (int ch = 0; ch < 16; ++ch) {
             auto strip = meters_.withLeft(meters_.getX() + ch * meters_.getWidth() / 16)
                                 .withRight(meters_.getX() + (ch + 1) * meters_.getWidth() / 16).reduced(5, 4);
             g.setFont(12.f);
-            g.setColour(juce::Colour(ch == selected_ ? 0xffffca76 : 0xff9bb9ba));
-            g.drawText(juce::String(ch + 1), strip.removeFromBottom(17), juce::Justification::centred);
+            g.setColour(ch == selected_ ? juce::Colour(0xfff2c480) : juce::Colour(0xff9bb9ba));
+            g.drawText(juce::String(ch + 1).paddedLeft('0', 2), strip.removeFromBottom(17), juce::Justification::centred);
             const float db = juce::Decibels::gainToDecibels(module_.peakLevel(ch), -54.f);
-            for (int i = 0; i < 12; ++i) {
-                g.setColour(juce::Colour(db > -54.f + i * 4.5f ? (i >= 10 ? 0xffffbd62 : 0xff69dfb4) : 0xff22383b));
+            for (int i = 0; i < 10; ++i) {
+                g.setColour(juce::Colour(db > -54.f + i * 5.4f ? (i >= 8 ? 0xffffbd62 : 0xff69dfb4) : 0xff22383b));
                 g.fillRect(strip.getX(), strip.getBottom() - (i + 1) * 4, strip.getWidth(), 3);
             }
         }
-        g.setColour(juce::Colour(0xff21323d));
-        g.fillRoundedRectangle(panel_.toFloat(), 9.0f);
-    }
-
-    void paintOverChildren(juce::Graphics& g) override {
-        for (int i = 0; i < 16; ++i) {
-            const auto bounds = channels_[i].getBounds().toFloat().reduced(1);
-            const auto top = channels_[i].getBounds().getTopRight();
-            if (module_.hasActivity(i)) {
-                g.setColour(juce::Colour(0xff87ffc6));
-                g.drawRoundedRectangle(bounds, 5.f, 2.f);
+        if (detailVisible_) {
+            for (const auto& panel : panels_) {
+                glass(g, panel.bounds.toFloat(), accent);
+                caption(g, panel.name, panel.bounds.reduced(13, 3).removeFromTop(24));
             }
-            g.setColour(juce::Colour(module_.hasActivity(i) ? 0xff87ffc6 : 0xff405059));
-            g.fillEllipse(static_cast<float>(top.x - 12), static_cast<float>(top.y + 6), 5.0f, 5.0f);
+        } else {
+            glass(g, table_.toFloat(), accent);
+            const auto widths = columnWidths(table_.getWidth() - 12);
+            constexpr const char* captions[]{"PART", "PROGRAM", "VOLUME", "PAN", "EXPRESSION", "MUTE", "SOLO"};
+            auto headers = table_.reduced(6, 0).removeFromTop(26);
+            for (int i = 0; i < 7; ++i) caption(g, captions[i], headers.removeFromLeft(widths[i]).reduced(4, 0));
+            for (int i = 0; i < 16; ++i) {
+                g.setColour(juce::Colour(i % 2 == 0 ? 0xff202e36 : 0xff17232c));
+                g.fillRoundedRectangle(rowBounds_[i].toFloat(), 3.f);
+                if (module_.hasActivity(i)) {
+                    g.setColour(accent);
+                    g.fillRect(rowBounds_[i].reduced(0, 4).removeFromLeft(2));
+                }
+            }
         }
     }
 
     void resized() override {
         auto area = getLocalBounds().reduced(16);
-        auto top = area.removeFromTop(36);
-        ccButton.setBounds(top.removeFromRight(78).reduced(3));
-        load_.setBounds(top.removeFromRight(114).reduced(3));
-        factory_.setBounds(top.removeFromRight(112).reduced(3));
+        auto top = area.removeFromTop(34);
+        ccButton.setBounds(top.removeFromRight(76).reduced(2));
+        load_.setBounds(top.removeFromRight(114).reduced(2));
+        factory_.setBounds(top.removeFromRight(108).reduced(2));
         heading_.setBounds(top);
-        area.removeFromTop(7);
-        display_ = area.removeFromTop(60);
-        auto display = display_.reduced(12, 5);
-        auto upper = display.removeFromTop(24);
-        part_.setBounds(upper.removeFromLeft(165));
-        bank_.setBounds(upper);
-        preset_.setBounds(display.removeFromRight(265));
-        program_.setBounds(display);
-        area.removeFromTop(5);
-        meters_ = area.removeFromTop(78);
-        area.removeFromTop(9);
-        for (int row = 0; row < 2; ++row) {
-            auto line = area.removeFromTop(64);
-            const int width = line.getWidth() / 8;
-            for (int i = 0; i < 8; ++i) channels_[row * 8 + i].setBounds(line.removeFromLeft(width).reduced(3, 4));
-        }
-        area.removeFromTop(8);
-        panel_ = area;
-        area.reduce(10, 4);
-        auto toggles = area.removeFromRight(132).reduced(10, 4);
-        for (int id = SoundModule::sustain; id < SoundModule::controlCount; ++id)
-            controls_[id].toggle.setBounds(toggles.removeFromTop(29));
-        const int width = area.getWidth() / SoundModule::sustain;
-        for (int id = 0; id < SoundModule::sustain; ++id) {
-            auto cell = area.removeFromLeft(width).reduced(4);
-            controls_[id].label.setBounds(cell.removeFromTop(22));
-            controls_[id].slider.setBounds(cell);
+        bank_.setBounds(area.removeFromTop(21));
+        meters_ = area.removeFromTop(69);
+        area.removeFromTop(6);
+        auto nav = area.removeFromTop(32);
+        mixer_.setBounds(nav.removeFromLeft(105).reduced(2));
+        detail_.setBounds(nav.removeFromLeft(115).reduced(2));
+        channelPicker_.setBounds(nav.removeFromRight(126).reduced(2));
+        part_.setBounds(nav.reduced(8, 0));
+        area.removeFromTop(6);
+
+        if (detailVisible_) {
+            auto programLine = area.removeFromTop(32);
+            program_.setBounds(programLine.removeFromLeft(340).reduced(2));
+            preset_.setBounds(programLine.reduced(8, 0));
+            area.removeFromTop(8);
+            const auto rowHeight = (area.getHeight() - 14) / 3;
+            for (auto& panel : panels_) {
+                panel.bounds = area.removeFromTop(rowHeight);
+                area.removeFromTop(7);
+            }
+            auto mix = controlsArea(panels_[0].bounds);
+            auto switches = mix.removeFromRight(128);
+            for (int id = SoundModule::sustain; id < SoundModule::controlCount; ++id)
+                controls_[id].toggle.setBounds(switches.removeFromTop(switches.getHeight() / (SoundModule::controlCount - id)));
+            for (int id = 0; id < 3; ++id)
+                layoutKnob(controls_[id], mix.removeFromLeft(mix.getWidth() / (3 - id)));
+            auto voice = controlsArea(panels_[1].bounds);
+            for (int id = 3; id < SoundModule::sustain; ++id)
+                layoutKnob(controls_[id], voice.removeFromLeft(voice.getWidth() / (SoundModule::sustain - id + SoundModule::masterLevel)));
+            for (int id = SoundModule::bankMsb; id < SoundModule::masterLevel; ++id)
+                layoutKnob(advanced_[id], voice.removeFromLeft(voice.getWidth() / (SoundModule::masterLevel - id)));
+            auto master = controlsArea(panels_[2].bounds);
+            for (int id = SoundModule::masterLevel; id < SoundModule::detailCount; ++id)
+                layoutKnob(advanced_[id], master.removeFromLeft(master.getWidth() / (SoundModule::detailCount - id)));
+        } else {
+            table_ = area;
+            area.reduce(6, 0);
+            area.removeFromTop(26);
+            area.removeFromBottom(6);
+            const auto widths = columnWidths(area.getWidth());
+            for (int i = 0; i < 16; ++i) {
+                auto line = area.removeFromTop(area.getHeight() / (16 - i));
+                rowBounds_[i] = line.reduced(0, 1);
+                auto& row = rows_[i];
+                row.channel.setBounds(line.removeFromLeft(widths[0]).reduced(4, 3));
+                row.program.setBounds(line.removeFromLeft(widths[1]).reduced(4, 3));
+                for (int id = 0; id < 3; ++id)
+                    row.sliders[id].setBounds(line.removeFromLeft(widths[id + 2]).reduced(5, 3));
+                for (int id = 0; id < 2; ++id)
+                    row.toggles[id].setBounds(line.removeFromLeft(widths[id + 5]).reduced(7, 3));
+            }
         }
     }
 
 private:
-    void refreshPrograms() {
-        showingDrums_ = module_.isDrum(selected_);
-        program_.clear(juce::dontSendNotification);
-        for (int i = 0; i < 128; ++i) {
-            const auto name = showingDrums_ ? module_.drumKitName(i) : juce::String(juce::MidiMessage::getGMInstrumentName(i));
-            if (name.isNotEmpty()) program_.addItem(juce::String(i + 1).paddedLeft('0', 3) + "  " + name, i + 1);
+    struct PartControl { juce::Label label; juce::Slider slider; juce::ToggleButton toggle; };
+    struct MixerRow {
+        juce::TextButton channel;
+        juce::ComboBox program;
+        std::array<juce::Slider, 3> sliders;
+        std::array<juce::TextButton, 2> toggles;
+        std::optional<bool> drums;
+    };
+    struct Panel { const char* name; juce::Rectangle<int> bounds; };
+    static constexpr const char* controlNames[]{"Volume", "Pan", "Expression", "Fine tuning", "Bend range", "Sustain", "Mute", "Solo"};
+    static constexpr const char* detailNames[]{"Bank MSB", "Bank LSB", "Transpose (st)", "Bend cents", "Master level", "Master transpose (st)", "Master fine tuning"};
+
+    static void setupSlider(juce::Slider& slider, int low, int high, int reset, bool rotary) {
+        slider.setRange(low, high, 1);
+        slider.setSliderStyle(rotary ? juce::Slider::RotaryHorizontalVerticalDrag : juce::Slider::LinearHorizontal);
+        slider.setTextBoxStyle(rotary ? juce::Slider::TextBoxBelow : juce::Slider::TextBoxRight, false, rotary ? 73 : 35, 17);
+        slider.setDoubleClickReturnValue(true, reset);
+    }
+
+    static void setupLabel(juce::Label& label, const char* text) {
+        label.setText(text, juce::dontSendNotification);
+        label.setJustificationType(juce::Justification::centred);
+    }
+
+    static void caption(juce::Graphics& g, const char* text, juce::Rectangle<int> bounds) {
+        g.setFont(juce::FontOptions(12.f, juce::Font::bold));
+        g.setColour(juce::Colour(0xffa5cbc9));
+        g.drawText(text, bounds, juce::Justification::centredLeft);
+    }
+
+    static std::array<int, 7> columnWidths(int width) {
+        const int program = width * 29 / 100;
+        const int control = (width - program - 156) / 3;
+        return {56, program, control, control, width - program - 156 - 2 * control, 50, 50};
+    }
+
+    static juce::Rectangle<int> controlsArea(juce::Rectangle<int> area) {
+        area.removeFromTop(27);
+        return area.reduced(10, 3);
+    }
+
+    static void layoutKnob(PartControl& control, juce::Rectangle<int> area) {
+        control.label.setBounds(area.removeFromTop(20));
+        control.slider.setBounds(area.withSizeKeepingCentre(juce::jmin(105, area.getWidth()), area.getHeight()));
+    }
+
+    void selectChannel(int channel) {
+        if (!juce::isPositiveAndBelow(channel, 16)) return;
+        selected_ = channel;
+        advanced_[SoundModule::bankMsb].slider.setDoubleClickReturnValue(true, selected_ == 9 ? 120 : 121);
+        detailDrums_.reset();
+        timerCallback();
+    }
+
+    void showDetail(bool visible) {
+        detailVisible_ = visible;
+        mixer_.setToggleState(!visible, juce::dontSendNotification);
+        detail_.setToggleState(visible, juce::dontSendNotification);
+        channelPicker_.setVisible(visible);
+        program_.setVisible(visible);
+        preset_.setVisible(visible);
+        for (auto& row : rows_) {
+            row.channel.setVisible(!visible);
+            row.program.setVisible(!visible);
+            for (auto& slider : row.sliders) slider.setVisible(!visible);
+            for (auto& toggle : row.toggles) toggle.setVisible(!visible);
         }
-        program_.setTitle("GM program for the selected MIDI channel");
+        for (int id = 0; id < SoundModule::controlCount; ++id) {
+            controls_[id].label.setVisible(visible && id < SoundModule::sustain);
+            controls_[id].slider.setVisible(visible && id < SoundModule::sustain);
+            controls_[id].toggle.setVisible(visible && id >= SoundModule::sustain);
+        }
+        for (auto& item : advanced_) {
+            item.label.setVisible(visible);
+            item.slider.setVisible(visible);
+        }
+        resized();
+        timerCallback();
+    }
+
+    void chooseProgram(int channel, juce::ComboBox& combo) {
+        if (combo.getSelectedId() > 0) module_.chooseProgram(channel, combo.getSelectedId() - 1);
+    }
+
+    void syncProgram(int channel, juce::ComboBox& combo, std::optional<bool>& wasDrums) {
+        const bool drums = module_.isDrum(channel);
+        if (wasDrums != drums) {
+            wasDrums = drums;
+            combo.clear(juce::dontSendNotification);
+            for (int i = 0; i < 128; ++i) {
+                const auto name = drums ? module_.drumKitName(i) : juce::String(juce::MidiMessage::getGMInstrumentName(i));
+                if (name.isNotEmpty()) combo.addItem(juce::String(i + 1).paddedLeft('0', 3) + "  " + name, i + 1);
+            }
+        }
+        const int program = module_.program(channel);
+        combo.setSelectedId(program + 1, juce::dontSendNotification);
+        if (combo.getSelectedId() == 0)
+            combo.setText(juce::String(program + 1).paddedLeft('0', 3) + "  " + module_.presetName(channel), juce::dontSendNotification);
+        combo.setTooltip(module_.presetName(channel));
+    }
+
+    void refreshBank() {
+        currentBank_ = module_.bankName();
+        for (auto& row : rows_) row.drums.reset();
+        detailDrums_.reset();
+        timerCallback();
     }
 
     void chooseBank() {
@@ -600,48 +824,67 @@ private:
                 if (!safe || picker.getResult() == juce::File{}) return;
                 if (!safe->module_.loadBank(picker.getResult()))
                     juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "SoundFont", "Could not load SoundFont.");
-                safe->refreshPrograms();
-                safe->timerCallback();
+                else safe->module_.stateEdited();
+                safe->refreshBank();
             });
     }
 
+    static void syncSlider(juce::Slider& slider, int value) {
+        if (!slider.isMouseButtonDown() && !slider.hasKeyboardFocus(true))
+            slider.setValue(value, juce::dontSendNotification);
+    }
+
     void timerCallback() override {
-        if (showingDrums_ != module_.isDrum(selected_)) refreshPrograms();
-        for (int i = 0; i < 16; ++i) {
-            auto name = module_.presetName(i);
-            const auto tooltip = name;
-            if (name.length() > 15) name = name.substring(0, 13) + "...";
-            channels_[i].setButtonText(juce::String(i + 1).paddedLeft('0', 2) + "\n" + name);
-            channels_[i].setTooltip(tooltip);
-            channels_[i].setToggleState(i == selected_, juce::dontSendNotification);
+        const auto bankName = module_.bankName();
+        if (bankName != currentBank_) {
+            currentBank_ = bankName;
+            for (auto& row : rows_) row.drums.reset();
+            detailDrums_.reset();
         }
-        part_.setText("EDIT CH " + juce::String(selected_ + 1) + (showingDrums_ ? " / PERCUSSION" : ""),
-                      juce::dontSendNotification);
         juce::StringArray sounding;
-        for (int i = 0; i < 16; ++i) if (module_.hasActivity(i)) sounding.add(juce::String(i + 1));
-        bank_.setText(module_.bankName() + "     Playing Ch: " + (sounding.isEmpty() ? "-" : sounding.joinIntoString(", ")), juce::dontSendNotification);
-        const auto preset = module_.presetName(selected_);
-        preset_.setText(preset.isNotEmpty() ? "Bank patch: " + preset : "Patch unavailable", juce::dontSendNotification);
-        program_.setSelectedId(module_.program(selected_) + 1, juce::dontSendNotification);
-        for (int id = 0; id < SoundModule::controlCount; ++id) {
-            auto& control = controls_[id];
-            if (!control.slider.isMouseButtonDown()) control.slider.setValue(module_.control(selected_, id), juce::dontSendNotification);
-            control.toggle.setToggleState(module_.control(selected_, id) != 0, juce::dontSendNotification);
+        for (int ch = 0; ch < 16; ++ch)
+            if (module_.hasActivity(ch)) sounding.add(juce::String(ch + 1));
+        bank_.setText(bankName + "     Playing Ch: " + (sounding.isEmpty() ? "-" : sounding.joinIntoString(", ")), juce::dontSendNotification);
+        part_.setText("EDIT CH " + juce::String(selected_ + 1) + (module_.isDrum(selected_) ? " / PERCUSSION" : ""), juce::dontSendNotification);
+        if (detailVisible_) {
+            channelPicker_.setSelectedId(selected_ + 1, juce::dontSendNotification);
+            syncProgram(selected_, program_, detailDrums_);
+            const auto preset = module_.presetName(selected_);
+            preset_.setText(preset.isNotEmpty() ? "Bank patch: " + preset : "Patch unavailable", juce::dontSendNotification);
+            for (int id = 0; id < SoundModule::sustain; ++id)
+                syncSlider(controls_[id].slider, module_.control(selected_, id));
+            for (int id = SoundModule::sustain; id < SoundModule::controlCount; ++id)
+                controls_[id].toggle.setToggleState(module_.control(selected_, id) != 0, juce::dontSendNotification);
+            if (const auto values = module_.detailValues(selected_))
+                for (int id = 0; id < SoundModule::detailCount; ++id) syncSlider(advanced_[id].slider, (*values)[id]);
+        } else {
+            for (int ch = 0; ch < 16; ++ch) {
+                auto& row = rows_[ch];
+                row.channel.setToggleState(ch == selected_, juce::dontSendNotification);
+                syncProgram(ch, row.program, row.drums);
+                for (int id = 0; id < 3; ++id) syncSlider(row.sliders[id], module_.control(ch, id));
+                for (int id = 0; id < 2; ++id)
+                    row.toggles[id].setToggleState(module_.control(ch, SoundModule::mute + id) != 0, juce::dontSendNotification);
+            }
         }
         repaint();
     }
 
-    struct PartControl { juce::Label label; juce::Slider slider; juce::ToggleButton toggle; };
     SoundModule& module_;
     ostfstudio::PluginCcButton ccButton;
-    bool showingDrums_ = false;
-    std::array<juce::TextButton, 16> channels_;
+    std::array<MixerRow, 16> rows_;
     std::array<PartControl, SoundModule::controlCount> controls_;
+    std::array<PartControl, SoundModule::detailCount> advanced_;
+    std::array<juce::Rectangle<int>, 16> rowBounds_;
+    std::array<Panel, 3> panels_{{{"PART MIX", {}}, {"BANK / PITCH", {}}, {"SYSTEM / ALL PARTS", {}}}};
     juce::Label heading_, bank_, part_, preset_;
-    juce::ComboBox program_;
-    juce::TextButton load_ {"Load SoundFont"}, factory_ {"Factory bank"};
+    juce::ComboBox program_, channelPicker_;
+    juce::TextButton load_{"Load SoundFont"}, factory_{"Factory bank"}, mixer_{"16-Part Mixer"}, detail_{"Part Detail"};
     std::unique_ptr<juce::FileChooser> chooser_;
-    juce::Rectangle<int> display_, meters_, panel_;
+    juce::Rectangle<int> meters_, table_;
+    juce::String currentBank_;
+    std::optional<bool> detailDrums_;
+    bool detailVisible_ = false;
     int selected_ = 0;
 };
 

@@ -2,6 +2,8 @@
 
 The C++ score and package reader, JUCE stream adapter, OSTF Tools VST3 interface header, and embedded code for tool negotiation and proposal validation come from the official OSTF SDK under MIT. The reader uses upstream Unicode 15 data. Distributions include OSTF-Tools-SDK-MIT.txt and OSTF-SDK-Unicode.txt. [Source, licenses and pinned revision](../third_party/ostf-sdk/README.md)
 
+The CLAP scanner uses the official CLAP 1.2.7 headers under MIT. Distributions include CLAP-MIT.txt. [CLAP headers and license](../third_party/clap/README.md)
+
 The OSTF Studio audio editor and OSTF Harmonizer use the MIT-licensed Signalsmith Stretch 1.4.0 (commit `a670068d9aeb64913331d5cc29337b19a457a7df`) and Signalsmith Linear 0.6.4 (commit `de55e6a50ffcf6f8f43f649692d94691c7025151`). Their original headers and notices are under `third_party/signalsmith`. Distributions include Signalsmith-Stretch.txt and Signalsmith-Linear.txt. [Stretch source](https://github.com/Signalsmith-Audio/signalsmith-stretch/tree/a670068d9aeb64913331d5cc29337b19a457a7df) · [Linear source](https://github.com/Signalsmith-Audio/linear/tree/de55e6a50ffcf6f8f43f649692d94691c7025151)
 
 The original OSTF Studio application and bundled VST3 plug-in source code is licensed under the GNU General Public License, version 3 only (SPDX identifier GPL-3.0-only). You may use, modify and redistribute this software under that license. The software is provided without warranty. The full license is included as LICENSE in the repository and GPL-3.0.txt in the distribution.

@@ -242,6 +242,137 @@ bool checkEffect(juce::AudioPluginInstance& instance, const ostfstudio::StockEff
 }
 }
 
+static bool checkHostedVibrato(juce::AudioPluginFormatManager& formats, const juce::File& plugin, juce::var score) {
+    auto clip = score["tracks"][0]["clips"][0];
+    auto performance = juce::JSON::parse(R"([{"id":"perf","voiceId":"voice","noteIds":["n9"],"techniques":[
+        {"id":"v","kind":"vibrato","targetNoteId":"n9","start":4560,"duration":480,"intensity":1},
+        {"id":"a","kind":"accent","targetNoteId":"n9","start":4080,"duration":1440,"intensity":0.85}]}])");
+    clip.getDynamicObject()->setProperty("vocalPerformances", performance);
+    const auto capture = [&](int seekTick, double depth) {
+        std::vector<float> output;
+        performance[0]["techniques"][0].getDynamicObject()->setProperty("intensity", depth);
+        const auto text = juce::JSON::toString(score);
+        juce::MemoryInputStream input(text.toRawUTF8(), text.getNumBytesAsUTF8(), false);
+        std::unique_ptr<ostfstudio::OstfpPreview> song;
+        auto singer = load(formats, plugin);
+        if (!singer || ostfstudio::readOstfPreview(input,song).failed()) return output;
+        const auto track = song->trackIds.indexOf("lead");
+        if (track < 0) return output;
+        std::vector<PreviewTransport::TrackSetup> routes(song->trackIds.size());
+        routes[size_t(track)].instrument = singer.get();
+        auto engine = std::make_unique<PreviewTransport>();
+        engine->setChannelMix(size_t(track),{},true,0);
+        engine->setOutputMix({});
+        if (engine->preparePlayback(*song,routes,{},48000,256).failed()) return output;
+        engine->seekToTick(seekTick);
+        juce::AudioBuffer<float> block(2,256);
+        while (output.size() < 8192) {
+            block.clear();
+            engine->renderBlock(block.getArrayOfWritePointers(),2,256);
+            output.insert(output.end(), block.getReadPointer(0), block.getReadPointer(0)+256);
+        }
+        engine->stop();
+        return output;
+    };
+    // Seek before, during and after each gesture on the same held vowel.
+    for (const juce::String kind : {"vibrato", "accent", "scoop", "fall"}) {
+        auto techniques = performance[0]["techniques"];
+        techniques[0].getDynamicObject()->setProperty("kind",kind);
+        techniques[1].getDynamicObject()->setProperty("kind",kind == "vibrato" ? "accent" : "vibrato");
+        for (int tick : {4160, 4640, 5080}) {
+            const auto plain = capture(tick, 0.), sung = capture(tick, 1.);
+            if (plain.empty() || sung.size()!=plain.size()
+                || std::none_of(plain.begin(),plain.end(),[](float x){return std::abs(x)>.001f;})
+                || ((sung != plain) != (tick == 4640))) {
+                std::cerr << "Hosted singer gesture " << kind << " at tick " << tick << "\n";
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+int checkSingerPlayback(const juce::StringArray& args) {
+    juce::AudioPluginFormatManager formats;
+    formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
+    auto source = juce::JSON::parse(juce::File(args[2]).loadFileAsString());
+    auto clip = source["tracks"][0]["clips"][0];
+    // A 110-tick inhale in the first rest of the glass tuning score.
+    clip.getDynamicObject()->setProperty("vocalPerformances", juce::JSON::parse(
+        R"([{"id":"perf","voiceId":"voice","breathEvents":[{"id":"b","start":3940,"duration":110,"intensity":0.65,"kind":"inhale"}]}])"));
+    auto marker = clip["vocalPerformances"][0]["breathEvents"][0];
+    for (int pass=0; pass<7; ++pass) {
+        const bool filtered = pass == 3;
+        if (pass == 2)
+            source["lyrics"]["units"][8].getDynamicObject()->setProperty("pronunciation", juce::String::fromUTF8("\xe3\x81\x9d"));
+        if (pass >= 4) {
+            const int split = pass == 4 ? 120 : 240;
+            auto phones = juce::JSON::parse(R"([{"id":"p1","unitId":"u9","noteId":"n9","alphabet":"ipa","symbol":"s","start":4080},
+                {"id":"p2","unitId":"u9","noteId":"n9","alphabet":"ipa","symbol":"o"}])");
+            phones[0].getDynamicObject()->setProperty("duration", split);
+            phones[1].getDynamicObject()->setProperty("start", 4080 + split);
+            phones[1].getDynamicObject()->setProperty("duration", int(clip["notes"][8]["duration"]) - split);
+            if (pass == 6) {
+                phones[0].getDynamicObject()->setProperty("start", 4080 - 96);
+                phones[0].getDynamicObject()->setProperty("duration", 96);
+                phones[1].getDynamicObject()->setProperty("start", 4080);
+                phones[1].getDynamicObject()->setProperty("duration", clip["notes"][8]["duration"]);
+            }
+            clip["vocalPerformances"][0].getDynamicObject()->setProperty("phonemeEvents", phones);
+        }
+        marker.getDynamicObject()->setProperty("intensity",(pass == 1 || filtered) ? .65 : 0.);
+        auto singer = load(formats,juce::File(args[1]));
+        const auto text = juce::JSON::toString(source);
+        juce::MemoryInputStream input(text.toRawUTF8(),text.getNumBytesAsUTF8(),false);
+        std::unique_ptr<ostfstudio::OstfpPreview> song;
+        if (!singer || ostfstudio::readOstfPreview(input,song).failed()) return 1;
+        juce::MemoryOutputStream stored;
+        if (ostfstudio::writeOstfPreview(*song,stored).failed()) return 2;
+        juce::MemoryInputStream saved(stored.getData(),stored.getDataSize(),false);
+        if (ostfstudio::readOstfPreview(saved,song).failed()) return 2;
+        const auto track = song->trackIds.indexOf("lead");
+        if (track < 0) return 3;
+        std::vector<PreviewTransport::TrackSetup> routes(song->trackIds.size());
+        routes[size_t(track)].instrument = singer.get();
+        if (filtered) routes[size_t(track)].onlyClips.add("other-clip");
+        auto engine = std::make_unique<PreviewTransport>();
+        engine->setChannelMix(size_t(track),{},true,0);
+        engine->setOutputMix({});
+        if (engine->preparePlayback(*song,routes,{},48000,256).failed()) return 4;
+        const int first = juce::roundToInt(song->clock.secondsAt(3940)*48000.);
+        const int last = juce::roundToInt(song->clock.secondsAt(4050)*48000.);
+        const int probe = juce::roundToInt(song->clock.secondsAt(4080+175)*48000.);
+        int changes = 0;
+        float previous = 0.f;
+        float voicePeak=0, breathPeak=0;
+        juce::AudioBuffer<float> block(2,256);
+        for (int pos=0;pos<(pass>=4 ? probe+960 : last);pos+=256) {
+            block.clear();
+            engine->renderBlock(block.getArrayOfWritePointers(),2,256);
+            if (pos<first-4800) voicePeak=std::max(voicePeak,block.getMagnitude(0,0,256));
+            const int lo=std::max(pos,first), hi=std::min(pos+256,last);
+            if (hi>lo) breathPeak=std::max(breathPeak,block.getMagnitude(0,lo-pos,hi-lo));
+            for (int k=std::max(pos,probe);k<std::min(pos+256,probe+960);++k) {
+                const float sample = block.getSample(0,k-pos);
+                changes += (sample<0) != (previous<0);
+                previous = sample;
+            }
+        }
+        if ((pass == 4 && (changes < 2 || changes > 100)) || (pass == 5 && changes < 120)) {
+            std::cerr << "Hosted phoneme boundary pass " << pass << " crossings " << changes << '\n';
+            return 6;
+        }
+        engine->stop();
+        // The isolated /s/ in pass 2 starts within the same monitored rest.
+        const bool expectRestAudio = pass == 1 || pass == 2 || pass == 6;
+        if ((filtered ? voicePeak>.0001f : voicePeak<.001f) || (expectRestAudio ? breathPeak<.001f : breathPeak>.0001f)) {
+            std::cerr<<"Hosted singer pass "<<pass<<" voice "<<voicePeak<<" breath "<<breathPeak<<'\n';
+            return 5;
+        }
+    }
+    return checkHostedVibrato(formats, juce::File(args[1]), source) ? 0 : 7;
+}
+
 int checkStudioInstruments(const juce::StringArray& args) {
     juce::AudioPluginFormatManager formats;
     formats.addFormat(std::make_unique<juce::VST3PluginFormat>());

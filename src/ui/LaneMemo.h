@@ -1,7 +1,7 @@
 #pragma once
 #include "ui/ConsoleDisplay.h"
 
-class LaneMemoEditor final : public juce::TextEditor {
+class LaneMemoEditor : public juce::TextEditor {
 public:
     LaneMemoEditor(const juce::String& title, const juce::String& placeholder) {
         setTitle(title);
@@ -16,5 +16,14 @@ public:
     void paint(juce::Graphics& g) override {
         ostfstudio::console::drawLcd(g, getLocalBounds());
         juce::TextEditor::paint(g);
+    }
+
+    void replaceCharacterUndoably(int index, const juce::String& value) {
+        const auto selection = getHighlightedRegion();
+        newTransaction();
+        setHighlightedRegion({index, index + 1});
+        juce::TextEditor::insertTextAtCaret(value);
+        setHighlightedRegion(selection);
+        newTransaction();
     }
 };

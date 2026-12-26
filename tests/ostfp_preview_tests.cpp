@@ -3,6 +3,7 @@
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/OstfpPreview.h"
 #include "ui/SdkScoreOverview.h"
+#include "ui/SdkPerformanceTools.h"
 #include "ui/SdkLite.h"
 #include "ui/SdkExchange.h"
 #include "ui/SdkProjectHistory.h"
@@ -1115,6 +1116,59 @@ static int checkSdkOverview(const juce::File& root) {
         || !page(route, "Performance plans").contains("Source ticks 480   /   Performance tick 0")
         || !page(route, "Performance directions").contains("playingRole   solo")
         || !page(route, "Melody and lyrics").contains("lyric-doc")) return 42;
+    if (page(route, "External asset readiness").isNotEmpty()) return 91;
+    {
+        // Match the required/warn declarations in the SDK 1.1 handoff example.
+        juce::ZipFile zip(fixtures.getChildFile("prepared-route.candidate.ostfp"));
+        juce::ZipFile::Builder builder;
+        for (int i = 0; i < zip.getNumEntries(); ++i) {
+            const auto name = zip.getEntry(i)->filename;
+            std::unique_ptr<juce::InputStream> stream(zip.createStreamForEntry(i));
+            if (name == "manifest.json") {
+                auto manifest = juce::JSON::parse(stream->readEntireStreamAsString());
+                const auto assets = juce::JSON::parse(R"([
+                    {"id":"required-preset","uri":"https://example.invalid/preset","purpose":"pluginPreset",
+                     "authorizationRequired":true,"onMissing":"fail",
+                     "sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},
+                    {"id":"other-required-preset","uri":"https://example.invalid/other","purpose":"pluginPreset",
+                     "authorizationRequired":true,"onMissing":"fail"},
+                    {"id":"optional-preset","uri":"https://example.invalid/optional","purpose":"pluginPreset",
+                     "authorizationRequired":true,"onMissing":"warn"}
+                ])");
+                manifest.getDynamicObject()->setProperty("externalAssets", assets);
+                const auto json = juce::JSON::toString(manifest);
+                stream = std::make_unique<juce::MemoryInputStream>(json.toRawUTF8(), json.getNumBytesAsUTF8(), true);
+            }
+            builder.addEntry(std::move(stream), 0, name, {});
+        }
+        juce::MemoryOutputStream packed;
+        if (!builder.writeToStream(packed, nullptr)) return 92;
+        juce::MemoryInputStream input(packed.getData(), packed.getDataSize(), false);
+        const auto withExternal = ostfstudio::inspectSdkPackage(input);
+        const auto readiness = page(withExternal, "External asset readiness");
+        if (!readiness.contains("required-preset   SDK.UNRESOLVED_RESOURCE   /externalAssets/0")
+            || !readiness.contains("Optional asset not supplied   optional-preset")
+            || readiness.contains("https://") || withExternal.scoreBytes != route.scoreBytes
+            || input.getPosition() != 0) return 93;
+        juce::var catalog;
+        if (ostfstudio::sdkPerformanceCatalog(withExternal, {}, catalog, true).failed()
+            || catalog["external"].size() != 3 || catalog["external"][0]["id"] != juce::var("required-preset")
+            || !catalog.hasProperty("claims")) return 94;
+        juce::TemporaryFile local;
+        juce::var report;
+        if (!local.getFile().replaceWithText("abc")
+            || ostfstudio::checkSdkExternalAsset(withExternal, {}, "required-preset", local.getFile(), report).failed()
+            || report["identity"]["byteLength"] != juce::var(juce::int64(3))
+            || report["declaredSha256"] != report["identity"]["sha256"]
+            || report["archiveIdentity"]["sha256"] != juce::var(juce::SHA256(packed.getMemoryBlock()).toHexString())) return 95;
+        if (ostfstudio::checkSdkExternalAsset(withExternal, {}, "optional-preset", local.getFile(), report).failed()
+            || !report["declaredSha256"].isVoid()) return 96;
+        if (!local.getFile().replaceWithText("different")
+            || ostfstudio::checkSdkExternalAsset(withExternal, {}, "required-preset", local.getFile(), report).getErrorMessage()
+               != "SDK.STALE_ARTIFACT"
+            || ostfstudio::checkSdkExternalAsset(withExternal, {}, "absent", local.getFile(), report).getErrorMessage()
+               != "SDK.UNRESOLVED_RESOURCE") return 97;
+    }
     auto stale = changedSdkCompanion(fixtures.getChildFile("prepared-route.candidate.ostfp"), "session.json",
         R"("visitId":"visit")", R"("visitId":"other")");
     juce::MemoryInputStream staleStream(stale, false);
@@ -1255,10 +1309,16 @@ static int checkSdkOverview(const juce::File& root) {
     if (ostfstudio::sdkEffectiveScale(*overview.score, 959) != "A   [0 2 3 5 7 8 10]"
         || ostfstudio::sdkEffectiveScale(*overview.score, 960) != "Bb   [0 2 4 5 7 9 11]") return 47;
     if (!overview.score || ostfstudio::sdkFramePosition(*overview.score, 1920, 48000) != "72000" ||
-        ostfstudio::sdkFramePosition(*overview.score, 1, 44100) != "735/32") return 13;
+        ostfstudio::sdkFramePosition(*overview.score, 1, 44100) != "735/32"
+        || ostfstudio::sdkExactFrameRange(overview, 1, 960, 44100) != "735/32 - 22050") return 13;
+    const std::string rawClock = R"({"format":"OSTF","version":"6.0.0","ppq":480,"timeline":{"tempoChanges":[{"at":0,"bpm":120.123456789}]}})";
+    ostfstudio::SdkScoreInspection exactClock;
+    exactClock.scoreBytes.assign(rawClock.begin(), rawClock.end());
+    if (ostfstudio::sdkExactFrameRange(exactClock, 0, 480, 48000) != "0 - 960000000000000/40041152263") return 13;
     timeline->setProperty("tempoChanges", juce::JSON::parse(R"([{"at":10,"bpm":120}])"));
     if (!summarize() || !overview.description.contains("1920") || overview.description.contains(" s\n")) return 12;
-    if (ostfstudio::sdkFramePosition(*overview.score, 1920, 48000) != "Unavailable") return 14;
+    if (ostfstudio::sdkFramePosition(*overview.score, 1920, 48000) != "Unavailable"
+        || ostfstudio::sdkExactFrameRange(overview, 0, 1920, 48000).isNotEmpty()) return 14;
 
     // A correct ZIP checksum cannot substitute for the Manifest digest of the score or a companion.
     juce::ZipFile baseline(fixtures.getChildFile("03-musical-expression.ostfp"));
@@ -1503,6 +1563,33 @@ static int checkSdkTakeAndClip(const juce::File& fixtures, const juce::File& pyt
             || saved["harmony"]["scales"].size() != 1 || saved["harmony"]["scales"][0]["targets"].size() != 1
             || saved["harmony"]["scales"][0]["targets"][0]["id"] != "recording"
             || readOstfPreview(stream, editable).failed() || !editable) return 94;
+        // The destination already contains a clip with the same IDs and a different timebase.
+        auto arrangement = saved.clone();
+        arrangement.getDynamicObject()->setProperty("ppq", 480);
+        arrangement["song"].getDynamicObject()->setProperty("title", "Unsaved rehearsal");
+        const auto text = juce::JSON::toString(arrangement);
+        juce::MemoryInputStream destinationInput(text.toRawUTF8(), text.getNumBytesAsUTF8(), false);
+        if (readOstfPreview(destinationInput, editable).failed()) return 101;
+        const auto originalScore = editable->sourceScore;
+        juce::MemoryBlock before;
+        if (placeSdkClip(doc, 0, 0, *editable, 0, 0, before).wasOk()
+            || editable->sourceScore != originalScore || !before.isEmpty()) return 102;
+        status = placeSdkClip(doc, 0, 0, *editable, 0, 960, before);
+        if (status.failed()) { std::cerr << status.getErrorMessage(); return 103; }
+        const auto after = editable->sourceScore;
+        const auto placedScore = juce::JSON::parse(after.toString());
+        const auto placed = placedScore["tracks"][0]["clips"][1];
+        if (before != originalScore || placedScore["song"]["title"] != "Unsaved rehearsal"
+            || placed["id"] == savedClip["id"] || placed["notes"][0]["id"] == note["id"]
+            || int(placed["start"]) != 960 || int(placed["duration"]) != 480
+            || int(placed["midiEvents"][0]["start"]) != 60 || int(placed["midiEvents"][0]["value"]) != 84
+            || int(placed["notes"][0]["duration"]) * 2 != int(note["duration"])
+            || editable->restoreNoteScore(before).failed() || editable->sourceScore != originalScore
+            || editable->restoreNoteScore(after).failed() || editable->sourceScore != after) return 104;
+        clip["midiEvents"][0].getDynamicObject()->setProperty("start", 121);
+        juce::MemoryBlock rejected;
+        if (placeSdkClip(inspect(), 0, 0, *editable, 0, 1440, rejected).wasOk()
+            || !rejected.isEmpty() || editable->sourceScore != after) return 105;
         source["takeGroups"][0].getDynamicObject()->setProperty("activeCompId", "missing");
         status = inspectSdkMidiTakes(inspect(), python, report);
         if (status.failed() || !report.contains("unresolved-active-comp   /takeGroups/0/activeCompId")) {
@@ -1576,13 +1663,39 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     if (const int error = checkSdkTakeAndClip(fixtures, python)) return error;
     if (const int error = checkSdkSavedAudioComp(fixtures, python)) return error;
     if (const int error = checkSdkAudioEdits(fixtures, python)) return error;
+    const auto standalone = fixtures.getChildFile("02-expanded-song.ostf");
+    juce::MemoryBlock raw;
+    if (!standalone.loadFileAsData(raw)) return 90;
+    const auto score = inspectSdkScore(raw);
+    juce::TemporaryFile projectFromScore(juce::String(".ostfp"));
+    const auto destination = projectFromScore.getFile();
+    for (const auto& title : {sdkScoreTitle(score), juce::String("Rehearsal score")}) {
+        const auto result = saveSdkEditedCopy(destination, standalone, score, title, {}, true, python);
+        if (result.failed()) { std::cerr << result.getErrorMessage(); return 91; }
+        juce::FileInputStream stream(destination);
+        const auto contents = inspectSdkPackage(stream);
+        if (contents.score->version != "5.4.0" || sdkScoreTitle(contents) != title
+            || (title == sdkScoreTitle(score) && contents.scoreBytes != score.scoreBytes)) return 92;
+    }
+    const auto candidateFile = fixtures.getChildFile("portable-dsp.candidate.ostf");
+    juce::MemoryBlock candidateBytes;
+    if (!candidateFile.loadFileAsData(candidateBytes)) return 93;
+    const auto candidateScore = inspectSdkScore(candidateBytes);
+    if (saveSdkEditedCopy(destination, candidateFile, candidateScore, sdkScoreTitle(candidateScore), {}, true, python).failed()
+        || juce::SHA256(standalone) != juce::SHA256(raw) || juce::SHA256(candidateFile) != juce::SHA256(candidateBytes)) return 94;
+    {
+        juce::FileInputStream stream(destination);
+        const auto reopened = inspectSdkPackage(stream);
+        if (reopened.score->version != "6.0.0" || reopened.scoreBytes != candidateScore.scoreBytes) return 95;
+    }
     const auto baseline = fixtures.getChildFile("03-musical-expression.ostfp");
     juce::FileInputStream original(baseline);
     const auto protectedPackage = inspectSdkPackage(original);
     juce::FileInputStream scoreOnly(fixtures.getChildFile("direct-clips.ostfp"));
     juce::String noProduction;
     if (inspectSdkAudioModel(inspectSdkPackage(scoreOnly), python, noProduction).failed()
-        || !noProduction.contains("No production document") || !noProduction.contains("No companion review required")) return 48;
+        || !noProduction.contains("No production document")
+        || !noProduction.contains("OSTF Tools edit scope  No companion review required")) return 48;
     juce::String expressionReview;
     if (inspectSdkAudioModel(protectedPackage, python, expressionReview).failed()
         || !expressionReview.contains("expression.json  (expression)  expression-state")) return 71;
@@ -1604,7 +1717,8 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
         juce::String report;
         const auto status = inspectSdkAudioModel(doc, python, report);
         if (status.failed() || !report.contains(file.getFileName().contains("candidate") ? "candidate-audio-model" : "ostfp-5.4-audio-model")
-            || !report.contains("Diagnostics  0") || !report.contains("source   #1   fx   effect")
+            || !report.contains("Diagnostics  0") || !report.contains("Package validation diagnostics   0")
+            || !report.contains("source   #1   fx   effect")
             || juce::SHA256(file) != before) {
             std::cerr << status.getErrorMessage() << " / " << report << "\n";
             return 44;
@@ -1703,7 +1817,162 @@ static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     return 0;
 }
 int main(int argc, char** argv) {
-    if (argc >= 9 && std::string_view(argv[1]) == "--sdk-exchange") {
+    if (argc == 7 && std::string_view(argv[1]) == "--sdk-subtitle") {
+        using namespace ostfstudio;
+        const juce::File source(argv[2]), python(argv[3]), dest(argv[4]);
+        const bool packaged = source.hasFileExtension("ostfp");
+        juce::FileInputStream stream(source);
+        juce::MemoryBlock bytes;
+        if (!packaged && !source.loadFileAsData(bytes)) return 1;
+        const auto inspected = packaged ? inspectSdkPackage(stream) : inspectSdkScore(bytes);
+        const auto status = saveSdkEditedCopy(dest, source, inspected, juce::String::fromUTF8(argv[5]), {}, packaged, python, {}, {},
+                                              SdkScoreCopyFormat::original, juce::String::fromUTF8(argv[6]));
+        if (status.failed()) std::cerr << status.getErrorMessage();
+        return status.failed() ? 1 : 0;
+    }
+    if (argc >= 5 && std::string_view(argv[1]) == "--sdk-performance") {
+        using namespace ostfstudio;
+        try {
+            const juce::File source(argv[2]), python(argv[3]);
+            juce::FileInputStream input(source);
+            const std::string_view action(argv[4]);
+            juce::var report;
+            if (action == "diagnose-rejected" && argc == 5) {
+                SdkScoreInspection rejected;
+                std::unique_ptr<OstfpPreview> loaded;
+                const auto opening = readOstfpPreview(input, loaded, &rejected);
+                if (opening.getErrorMessage() != "SDK.INVALID_MANIFEST" || loaded || rejected.package || rejected.score)
+                    return 1;
+                const auto diagnosis = inspectRejectedSdkPackage(rejected, python, report);
+                if (diagnosis.failed()) { std::cerr << diagnosis.getErrorMessage(); return 1; }
+                report.getDynamicObject()->setProperty("summary", formatSdkPackageReadiness(report));
+                std::cout << juce::JSON::toString(report);
+                return 0;
+            }
+            const auto project = inspectSdkPackage(input);
+            auto status = juce::Result::fail("Invalid arguments");
+            if (action == "assess-native-restore" && argc >= 6 && (argc - 6) % 2 == 0) {
+                SdkReadinessFiles supplied;
+                for (int index = 6; index < argc; index += 2)
+                    supplied.emplace_back(juce::String::fromUTF8(argv[index]), juce::File(argv[index + 1]));
+                status = assessSdkNativeRestore(project, python, supplied, juce::JSON::parse(juce::File(argv[5])), report);
+            }
+            if (action == "catalog" && argc == 5) status = sdkPerformanceCatalog(project, python, report);
+            if (action == "session-parts" && argc == 5) status = readSdkSessionParts(project, python, report);
+            if (action == "claims" && argc == 5) status = sdkPerformanceCatalog(project, python, report, true);
+            if (action == "package-readiness" && (argc - 5) % 2 == 0) {
+                SdkReadinessFiles supplied;
+                for (int index = 5; index < argc; index += 2)
+                    supplied.emplace_back(juce::String::fromUTF8(argv[index]), juce::File(argv[index + 1]));
+                status = inspectSdkPackageReadiness(project, python, report, supplied);
+                if (status.wasOk()) report.getDynamicObject()->setProperty("summary", formatSdkPackageReadiness(report));
+            }
+            if (action == "save-reviewed-fallback" && argc >= 7 && (argc - 7) % 2 == 0) {
+                SdkReadinessFiles supplied;
+                for (int index = 7; index < argc; index += 2)
+                    supplied.emplace_back(juce::String::fromUTF8(argv[index]), juce::File(argv[index + 1]));
+                status = saveSdkReviewedFallbackWave(project, python, juce::String::fromUTF8(argv[5]), source,
+                                                     juce::File(argv[6]), supplied);
+            }
+            if (action == "audio-model" && argc == 5) {
+                juce::String model;
+                status = inspectSdkAudioModel(project, python, model);
+                report = new juce::DynamicObject();
+                report.getDynamicObject()->setProperty("summary", model);
+            }
+            if (action == "compare-fallback" && argc == 7)
+                status = compareSdkFallbackWave(project, python, argv[5], juce::File(argv[6]), report);
+            if (action == "save-fallback" && argc == 7)
+                status = saveSdkFallbackWave(project, python, argv[5], source, juce::File(argv[6]));
+            if (action == "external" && argc == 7) {
+                juce::FileInputStream opened(source);
+                SdkScoreInspection overview;
+                std::unique_ptr<OstfpPreview> song;
+                if (readOstfpPreview(opened, song, &overview).failed() || !overview.hasExternalAssets) return 2;
+                status = checkSdkExternalAsset(overview, python, argv[5], juce::File(argv[6]), report);
+            }
+            if (action == "pcm" && argc >= 7) {
+                juce::Array<juce::File> inputs;
+                for (int i = 6; i < argc; ++i) inputs.add(juce::File(argv[i]));
+                status = sdkPcmEvidence(project, python, juce::JSON::parse(juce::File(argv[5])), inputs, report);
+            }
+            if (action == "save-audit" && argc >= 7) {
+                juce::Array<juce::File> inputs{source, juce::File(argv[5])};
+                for (int i = 7; i < argc; ++i) inputs.add(juce::File(argv[i]));
+                status = saveSdkPcmAudit(juce::JSON::parse(juce::File(argv[5])), juce::File(argv[6]), inputs);
+            }
+            if (action == "interpret" && argc == 6) status = reviewSdkExpressionVelocity(project, python, argv[5], report);
+            if (action == "place-interpretation" && argc == 8) {
+                std::shared_ptr<const SdkScoreInspection> clip;
+                status = reviewSdkExpressionVelocity(project, python, argv[5], report, &clip);
+                if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+                if (!clip) { std::cout << juce::JSON::toString(report); return 0; }
+                juce::FileInputStream arrangement{juce::File(argv[6])};
+                std::unique_ptr<OstfpPreview> song;
+                if (readOstfPreview(arrangement, song).failed()) return 2;
+                const auto original = song->sourceScore;
+                const auto at = song->playbackEndTick();
+                juce::MemoryBlock before;
+                // The example targets the first clip. The UI separately limits the picker by both bound IDs.
+                status = placeSdkClip(*clip, 0, 0, *song, 0, at, before);
+                if (status.wasOk()) {
+                    const auto after = song->sourceScore;
+                    if (before != original || song->restoreNoteScore(before).failed() || song->sourceScore != original
+                        || song->restoreNoteScore(after).failed() || song->sourceScore != after) return 3;
+                    juce::MemoryOutputStream saved;
+                    status = writeOstfPreview(*song, saved);
+                    if (status.wasOk() && !juce::File(argv[7]).replaceWithData(saved.getData(), saved.getDataSize())) return 4;
+                }
+            }
+            if (action == "verify" && argc == 7) status = saveSdkEqualityReport(project, python, argv[5], source, juce::File(argv[6]), report);
+            if (action == "sample" && argc == 7) status = sampleSdkExpression(project, python, argv[5], argv[6], report);
+            if (action == "render" && (argc == 9 || argc == 11)) status = renderSdkDspWave(project, python, argv[5], source,
+                juce::File(argv[6]), juce::File(argv[7]), std::string_view(argv[8]) == "tail",
+                argc == 11 ? SdkDspSidechain{juce::String(argv[9]), juce::File(argv[10])} : SdkDspSidechain{});
+            if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+            if (report.isObject()) std::cout << juce::JSON::toString(report);
+            return 0;
+        } catch (const std::exception& e) { std::cerr << e.what(); return 1; }
+    }
+    if (argc >= 9 && argc <= 14 && std::string_view(argv[1]) == "--sdk-generation-job") {
+        ostfstudio::SdkGenerationJob job{juce::File(argv[6]), juce::File(argv[7]), argv[8], argv[5]};
+        const bool compare = std::string_view(argv[4]) == "compare-edits";
+        if ((compare && argc < 12) || (!compare && argc > 12)) return 2;
+        if (compare) job.editedProject = juce::File(argv[11]);
+        const bool save = argc >= (compare ? 13 : 12);
+        juce::var report;
+        const auto message = argc >= 10 ? juce::File(argv[9]) : juce::File{};
+        const auto candidate = argc >= 11 ? juce::File(argv[10]) : juce::File{};
+        ostfstudio::SdkExchangeFile output;
+        auto status = ostfstudio::runSdkGenerationJob(juce::File(argv[2]), juce::File(argv[3]), job, argv[4],
+            message, candidate, report, save ? &output : nullptr);
+        if (status.wasOk() && save) {
+            // Simulate the edited file's contents changing while the Save dialog is open.
+            if (argc == 14) job.editedProject = juce::File(argv[13]);
+            status = ostfstudio::saveSdkGenerationOutput(output, juce::File(argv[compare ? 12 : 11]), job, message, candidate);
+        }
+        if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+        std::cout << juce::JSON::toString(report);
+        return 0;
+    }
+    if (argc >= 4 && std::string_view(argv[1]) == "--sdk-provider") {
+        const juce::File python(argv[2]);
+        juce::Array<juce::File> files;
+        juce::String endpoint;
+        if (argc == 4) endpoint = argv[3];
+        else if (argc == 5 || argc == 8) files = {juce::File(argv[3]), juce::File(argv[4])};
+        else return 2;
+        ostfstudio::SdkProviderCatalogue catalogue;
+        auto status = ostfstudio::discoverSdkProvider(python, endpoint, files, catalogue);
+        juce::var report = catalogue.report;
+        if (status.wasOk() && argc == 8)
+            status = ostfstudio::compareSdkProviderOffer(python, catalogue, juce::File(argv[5]), juce::File(argv[6]), argv[7], report);
+        if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+        std::cout << juce::JSON::toString(report);
+        return 0;
+    }
+    const bool localReview = argc >= 9 && std::string_view(argv[1]) == "--sdk-review-exchange";
+    if (argc >= 9 && (localReview || std::string_view(argv[1]) == "--sdk-exchange" || std::string_view(argv[1]) == "--sdk-snapshot-exchange")) {
         const juce::File source(argv[2]), python(argv[3]), destination(argv[5]);
         try {
             ostfstudio::SdkScoreInspection project;
@@ -1717,7 +1986,14 @@ int main(int argc, char** argv) {
             for (int i = 9; i < argc; ++i) files.add(juce::File(argv[i]));
             ostfstudio::SdkExchangeFile result;
             auto status = ostfstudio::prepareSdkExchange(packaged ? &project : nullptr, inventory, python,
-                argv[4], argv[6], std::stoi(argv[7]), std::stoi(argv[8]), files, result);
+                argv[4], argv[6], std::stoi(argv[7]), std::stoi(argv[8]), files, result,
+                std::string_view(argv[1]) == "--sdk-snapshot-exchange", localReview ? juce::File(argv[6]) : juce::File{});
+            if (localReview && status.wasOk()) {
+                std::cout << result.report["review"].toString();
+                if (destination == source) return 0;
+                result.bytes = result.statusReplyBytes();
+                if (result.bytes.getSize() == 0) return 0;
+            }
             if (status.wasOk()) status = ostfstudio::saveSdkExchange(result, destination, source, files);
             if (status.wasOk()) return 0;
             std::cerr << status.getErrorMessage();
@@ -1729,8 +2005,7 @@ int main(int argc, char** argv) {
         try {
             juce::FileInputStream input(source);
             const auto inspected = ostfstudio::inspectSdkPackage(input);
-            auto save = std::string_view(argv[1]) == "--sdk-original" ? ostfstudio::saveSdkOriginalCopy
-                                                                     : ostfstudio::saveSdkCompanionCopy;
+            const auto save = std::string_view(argv[1]) == "--sdk-original" ? ostfstudio::saveSdkInterchangeOriginal : ostfstudio::saveSdkCompanionCopy;
             auto result = save(juce::File(argv[4]), source, inspected, juce::File(argv[3]), argv[5]);
             if (result.wasOk()) return 0;
             std::cerr << result.getErrorMessage();
@@ -1775,9 +2050,16 @@ int main(int argc, char** argv) {
         return result.wasOk() && juce::File(argv[3]).replaceWithData(output.getData(), output.getDataSize()) ? 0 : 3;
     }
     const bool scoreCopy = (argc == 6 || argc == 7) && std::string_view(argv[1]) == "--sdk-score-copy";
-    if (scoreCopy || ((argc == 5 || (argc == 6 && std::string_view(argv[5]) == "--omit-project-id"))
-                     && std::string_view(argv[1]) == "--sdk-lite")) {
-        const juce::File source(argv[2]), python(argv[3]), destination(argv[4]);
+    const bool liteWindow = argc == 6 && std::string_view(argv[1]) == "--sdk-lite-notes";
+    const bool coreWindow = argc >= 6 && argc <= 8 && std::string_view(argv[1]) == "--sdk-core-notes";
+    const bool visitWindow = argc == 7 && std::string_view(argv[1]) == "--sdk-visit-notes";
+    const bool noteWindow = liteWindow || coreWindow || visitWindow;
+    const bool durationCheck = argc >= 8 && argc <= 10 && std::string_view(argv[1]) == "--sdk-duration";
+    const bool musicXmlCopy = (argc == 6 || argc == 7) && std::string_view(argv[1]) == "--sdk-musicxml-copy";
+    const bool phraseCopy = argc == 6 && std::string_view(argv[1]) == "--sdk-phrase-copy";
+    const bool audioNoteCopy = argc == 10 && std::string_view(argv[1]) == "--sdk-audio-note-copy";
+    if (scoreCopy || phraseCopy || audioNoteCopy || musicXmlCopy || noteWindow || durationCheck || (argc >= 5 && std::string_view(argv[1]) == "--sdk-lite")) {
+        const juce::File source(argv[2]), python(argv[3]);
         try {
             juce::FileInputStream input(source);
             ostfstudio::SdkScoreInspection doc;
@@ -1791,16 +2073,77 @@ int main(int argc, char** argv) {
                 if (!source.loadFileAsData(bytes)) return 1;
                 doc = ostfstudio::inspectSdkScore(bytes);
             }
+            if (durationCheck) {
+                const auto targets = ostfstudio::sdkDurationTargets(doc);
+                const std::string_view clock(argv[7]);
+                const auto target = std::find_if(targets.begin(), targets.end(), [&](const auto& t) {
+                    using T = ostfstudio::SdkDurationTarget;
+                    if (clock == "source") return argc == 8 && t.clock == T::sourceTicks;
+                    if (clock == "visit") return argc == 10 && t.clock == T::visitTicks && t.planId == argv[8] && t.itemId == argv[9];
+                    return clock == "frames" && argc == 9 && t.clock == T::sourceFrames && t.itemId == argv[8];
+                });
+                if (target == targets.end()) { std::cerr << "No matching duration target"; return 1; }
+                bool within = false;
+                const auto status = ostfstudio::compareSdkOfferDuration(doc, python, juce::File(argv[4]), *target, argv[5], argv[6], within);
+                if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+                std::cout << (within ? "within-limit" : "incompatible");
+                return 0;
+            }
+            if (noteWindow) {
+                juce::var report;
+                if (liteWindow != !doc.originalLite.isEmpty()) { std::cerr << "SDK.UNSUPPORTED_FORMAT"; return 1; }
+                const auto status = ostfstudio::readSdkNoteWindow(doc, python, argv[4], argv[5],
+                    coreWindow && argc >= 7 ? argv[6] : "", coreWindow && argc >= 8 ? argv[7] : "", report, visitWindow ? argv[6] : "");
+                if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+                std::cout << juce::JSON::toString(report).toRawUTF8();
+                return 0;
+            }
+            const juce::File destination(argv[4]);
+            if (audioNoteCopy) {
+                const juce::File analysis(argv[5]);
+                ostfstudio::SdkStagedScoreCopy copy;
+                auto status = ostfstudio::prepareSdkAudioNoteCopy(doc, python, analysis,
+                    {argv[6], argv[7], argv[8], argv[9]}, copy);
+                if (status.wasOk()) status = ostfstudio::saveSdkStagedScoreCopy(destination, {source, analysis}, copy);
+                if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+                std::cout << copy.summary.toRawUTF8() << "\n" << copy.details.toRawUTF8();
+                return 0;
+            }
+            if (musicXmlCopy || phraseCopy) {
+                const juce::File xml(argv[5]);
+                const auto mapping = argc == 7 ? juce::File(argv[6]) : juce::File{};
+                ostfstudio::SdkStagedScoreCopy copy;
+                auto status = phraseCopy ? ostfstudio::prepareSdkPhraseCopy(doc, python, xml, copy)
+                    : ostfstudio::prepareSdkMusicXmlCopy(doc, python, xml, mapping, copy);
+                juce::Array<juce::File> originals{source, xml};
+                if (argc == 7) originals.add(mapping);
+                if (status.wasOk()) status = ostfstudio::saveSdkStagedScoreCopy(destination, originals, copy);
+                if (status.failed()) { std::cerr << status.getErrorMessage(); return 1; }
+                std::cout << copy.summary.toRawUTF8();
+                if (copy.details.isNotEmpty()) std::cout << "\n" << copy.details.toRawUTF8();
+                return 0;
+            }
             if (scoreCopy) {
                 using Format = ostfstudio::SdkScoreCopyFormat;
-                const auto format = std::string_view(argv[5]) == "5.2.0" ? Format::editable52 : Format::baseline54;
+                const std::string_view version(argv[5]);
+                if (version != "5.2.0" && version != "5.4.0" && version != "6.0.0") return 1;
+                const auto format = version == "5.2.0" ? Format::editable52
+                    : version == "6.0.0" ? Format::core60 : Format::baseline54;
                 const auto title = argc == 7 ? juce::String::fromUTF8(argv[6]) : ostfstudio::sdkScoreTitle(doc);
                 const auto saved = ostfstudio::saveSdkEditedCopy(destination, source, doc, title, {}, false, python, {}, {}, format);
                 if (saved.failed()) { std::cerr << saved.getErrorMessage(); return 1; }
                 return 0;
             }
             ostfstudio::SdkLiteCopy copy;
-            const auto reviewed = ostfstudio::reviewSdkLiteCopy(doc, python, argc == 6, copy);
+            bool omitId = false;
+            juce::StringArray fields;
+            for (int i = 5; i < argc; ++i) {
+                const juce::String option(argv[i]);
+                if (option == "--omit-project-id") omitId = true;
+                else if (option.startsWith("--omit-song=")) fields.add(option.fromFirstOccurrenceOf("=", false, false));
+                else return 1;
+            }
+            const auto reviewed = ostfstudio::reviewSdkLiteCopy(doc, python, omitId, fields, copy);
             if (reviewed.failed()) { std::cerr << reviewed.getErrorMessage(); return 1; }
             std::cout << copy.summary.toRawUTF8() << '\n';
             if (copy.bytes.getSize() == 0) return 3;

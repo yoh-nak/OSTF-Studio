@@ -165,11 +165,13 @@ void MixerPanel::Strip::resized() {
     if (listenOnMain) listenOnMain->setBounds(area.removeFromBottom(21));
     if (!isTrack && !isMaster && mute.isVisible()) mute.setBounds(area.removeFromBottom(21).withSizeKeepingCentre(40, 21));
     diagnostics = isMaster ? juce::Rectangle<int>{} : area.removeFromTop(isTrack ? 71 : 63);
-    auto slots = area.removeFromTop(26).reduced(1,2);
-    if (isTrack) instrument.setBounds(slots.removeFromLeft(slots.getWidth()*3/5).withTrimmedRight(3));
-    updatePluginButtons();
-    selectEffect.setBounds(slots.removeFromRight(28));
-    effect.setBounds(slots);
+    if (!listenOnMain) {
+        auto slots = area.removeFromTop(26).reduced(1,2);
+        if (isTrack) instrument.setBounds(slots.removeFromLeft(slots.getWidth()*3/5).withTrimmedRight(3));
+        updatePluginButtons();
+        selectEffect.setBounds(slots.removeFromRight(28));
+        effect.setBounds(slots);
+    }
     if (hardware.isVisible()) hardware.setBounds(area.removeFromTop(32).reduced(1, 2));
     if (isMaster) {
         auto outputSection = area.removeFromRight(std::clamp(area.getWidth()/5,82,112));
@@ -184,15 +186,10 @@ void MixerPanel::Strip::resized() {
         return;
     }
     if (isTrack) {
-        // Give both routes the full strip width, even when MIDI capture is available.
         auto routeRow = [&area] { return area.removeFromTop(32).reduced(1, 2); };
         if (input.isVisible()) input.setBounds(routeRow());
         output.setBounds(routeRow());
-        if (capture.isVisible()) {
-            auto row = area.removeFromTop(25).reduced(1, 1);
-            lamp.setBounds(row.removeFromLeft(18));
-            capture.setBounds(row);
-        }
+        if (velocity.isVisible()) velocity.setBounds(area.removeFromTop(21).reduced(1, 2));
         if (inputGain.isVisible()) {
             auto trim = area.removeFromTop(34);
             inputGain.setBounds(trim.removeFromLeft(98));
@@ -338,7 +335,6 @@ void MixerPanel::Strip::updatePluginButtons() {
 void MixerPanel::setRecordState(std::size_t track, bool armed, bool enabled) {
     if (track >= strips_.size()) return;
     strips_[track]->input.setEnabled(enabled);
-    if (!armed || !enabled) strips_[track]->capture.setEnabled(false);
     auto& button = strips_[track]->arm;
     button.setToggleState(armed, juce::dontSendNotification);
     button.setEnabled(enabled);
@@ -347,10 +343,6 @@ void MixerPanel::setRecordState(std::size_t track, bool armed, bool enabled) {
 
 void MixerPanel::setMeterRoute(size_t track,const juce::String& owner,int channel) {
     if (track<strips_.size() && strips_[track]->meter.setSharedDestination(owner,channel))
-        strips_[track]->repaint(strips_[track]->diagnostics);
-}
-void MixerPanel::updateNoteActivity(size_t track,unsigned channels,double now) {
-    if (track<strips_.size() && strips_[track]->meter.updateNoteActivity(channels,now))
         strips_[track]->repaint(strips_[track]->diagnostics);
 }
 void MixerPanel::clearMeters() {
@@ -397,6 +389,11 @@ void MixerPanel::Strip::paint(juce::Graphics& g) {
 
 MixerPanel::MixerPanel() {
     addAndMakeVisible(caption_);
+    addAndMakeVisible(capture_);
+    capture_.setComponentID("mixer-capture-midi");
+    capture_.setTooltip(TRANS("Create a clip from the recent notes played while armed"));
+    capture_.setEnabled(false);
+    capture_.onClick = [this] { if (captureTrack_ && captureMidi) captureMidi(*captureTrack_); };
     meterMode_.setTitle(TRANS("Mixer meter mode"));
     meterMode_.onChange = [this](MeterSelector::Mode mode) {
         setChannelAnalyzer(mode);
@@ -405,6 +402,40 @@ MixerPanel::MixerPanel() {
     addAndMakeVisible(meterMode_);
     addAndMakeVisible(addBusButton_);
     addAndMakeVisible(addReturnButton_);
+    addAndMakeVisible(trackVisibility_);
+    trackVisibility_.setComponentID("mixer-track-visibility");
+    trackVisibility_.onClick = [this] {
+        juce::PopupMenu menu;
+        menu.addItem(1, TRANS("Show all tracks"), !hiddenTrackIds_.empty());
+        menu.addSeparator();
+        for (size_t index : trackOrder_)
+            menu.addItem(int(index + 2), strips_[index]->name.getText(), true, trackStripVisible(index));
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&trackVisibility_),
+            [safe = SafePointer<MixerPanel>(this), ids = trackIds_](int choice) {
+                if (!safe || choice == 0 || safe->trackIds_ != ids) return;
+                if (choice == 1) safe->resetTrackVisibility();
+                else {
+                    const auto index = size_t(choice - 2);
+                    safe->setTrackStripVisible(index, !safe->trackStripVisible(index));
+                }
+            });
+    };
+    addAndMakeVisible(outputVisibility_);
+    outputViewport_.setComponentID("mixer-output-strips");
+    masterViewport_.setComponentID("mixer-master-strip");
+    outputVisibility_.setComponentID("mixer-output-visibility");
+    outputVisibility_.onClick = [this] {
+        juce::PopupMenu menu;
+        menu.addItem(1, TRANS("Buses"), true, (visibleOutputs_ & 1) != 0);
+        menu.addItem(2, TRANS("Returns"), true, (visibleOutputs_ & 2) != 0);
+        menu.addItem(3, TRANS("Cue"), true, (visibleOutputs_ & 4) != 0);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&outputVisibility_),
+            [safe = SafePointer<MixerPanel>(this)](int choice) {
+                if (!safe || choice < 1 || choice > 3) return;
+                safe->setOutputVisibility(safe->visibleOutputs_ ^ (1 << (choice - 1)));
+                if (safe->outputVisibilityChanged) safe->outputVisibilityChanged(safe->visibleOutputs_);
+            });
+    };
     addAndMakeVisible(masterViewport_);
     masterViewport_.setScrollBarsShown(true, true);
     addAndMakeVisible(viewport_);
@@ -443,6 +474,10 @@ ViewButton::Icon MixerPanel::trackIcon(const ostfstudio::OstfpPreview& project,s
     return Icon::pitched;
 }
 void MixerPanel::setTracks(const ostfstudio::OstfpPreview& project) {
+    setCaptureAvailable({}, false);
+    trackIds_ = project.trackIds;
+    if (project.chordVoicingTrack) trackIds_.add({});
+    std::erase_if(hiddenTrackIds_, [&](const auto& id) { return !trackIds_.contains(id); });
     strips_.clear();
     buses_.clear();
     returns_.clear();
@@ -482,12 +517,7 @@ void MixerPanel::setTracks(const ostfstudio::OstfpPreview& project) {
             strip->addAndMakeVisible(strip->input);
             strip->input.onClick = [this, i, controls] { if (chooseInput) chooseInput(i, &controls->input); };
             if (project.trackKinds[i] != ostfstudio::TrackKind::audio) {
-                strip->addAndMakeVisible(strip->lamp);
-                strip->capture.setTitle(strip->name.getText() + " capture MIDI");
-                strip->capture.setEnabled(false);
-                strip->capture.setTooltip(TRANS("Create a clip from the recent notes played while armed"));
-                strip->addAndMakeVisible(strip->capture);
-                strip->capture.onClick = [this, i] { if (captureMidi) captureMidi(i); };
+                strip->addAndMakeVisible(strip->velocity);
             } else {
                 auto& gain = strip->inputGain;
                 gain.setTitle(strip->name.getText() + " mixer input gain");
@@ -822,13 +852,18 @@ void MixerPanel::setActiveOutputCount(int count) {
     updateCueStatus();
 }
 
-void MixerPanel::setInputState(size_t i, const juce::String& label, bool enabled, bool captureAvailable) {
+void MixerPanel::setCaptureAvailable(std::optional<size_t> track, bool enabled) {
+    if (track && *track >= strips_.size()) track.reset();
+    captureTrack_ = track;
+    capture_.setEnabled(track.has_value() && enabled);
+}
+
+void MixerPanel::setInputState(size_t i, const juce::String& label, bool enabled) {
     if (i >= strips_.size()) return;
     auto& strip = *strips_[i];
     strip.input.setButtonText(label);
     strip.input.setTooltip(label);
     strip.input.setEnabled(enabled);
-    strip.capture.setEnabled(enabled && captureAvailable);
 }
 
 std::optional<size_t> MixerPanel::dropTargetAt(juce::Point<int> point, bool output) const {
@@ -956,11 +991,38 @@ void MixerPanel::restore(const ostfstudio::SessionMix& mix) {
     if (routingChanged) routingChanged();
 }
 
+void MixerPanel::setOutputVisibility(int mask) {
+    visibleOutputs_ = mask & 7;
+    resized();
+}
+
+bool MixerPanel::trackStripVisible(size_t index) const {
+    return index < size_t(trackIds_.size()) && !hiddenTrackIds_.contains(trackIds_[int(index)]);
+}
+
+void MixerPanel::setTrackStripVisible(size_t index, bool visible) {
+    if (index >= size_t(trackIds_.size())) return;
+    const auto& id = trackIds_[int(index)];
+    if (visible) hiddenTrackIds_.erase(id);
+    else hiddenTrackIds_.insert(id);
+    resized();
+}
+
+void MixerPanel::resetTrackVisibility() {
+    if (hiddenTrackIds_.empty()) return;
+    hiddenTrackIds_.clear();
+    resized();
+}
+
 void MixerPanel::resized() {
     auto area = getLocalBounds().reduced(6, 0);
     auto toolbar = area.removeFromTop(24);
     addReturnButton_.setBounds(toolbar.removeFromRight(94).reduced(1));
     addBusButton_.setBounds(toolbar.removeFromRight(94).reduced(1));
+    outputVisibility_.setBounds(toolbar.removeFromRight(124).reduced(1));
+    trackVisibility_.setBounds(toolbar.removeFromLeft(std::min(118, toolbar.getWidth())).reduced(1));
+    trackVisibility_.setEnabled(!strips_.empty());
+    capture_.setBounds(toolbar.removeFromLeft(std::min(114, toolbar.getWidth())).reduced(1));
     meterMode_.setBounds(toolbar.removeFromLeft(std::min(222,toolbar.getWidth())).reduced(1));
     caption_.setBounds(toolbar);
     setChannelAnalyzer(meterMode_.selected());
@@ -972,21 +1034,30 @@ void MixerPanel::resized() {
         master_->setSize(std::max(340, masterViewport_.getWidth() - scroll), masterHeight);
     }
     area.removeFromRight(6);
-    const auto outputCount = static_cast<int>(buses_.size() + returns_.size()) + 1;
+    const auto outputCount = ((visibleOutputs_ & 1) ? int(buses_.size()) : 0)
+        + ((visibleOutputs_ & 2) ? int(returns_.size()) : 0) + (((visibleOutputs_ & 4) && cue_) ? 1 : 0);
     const auto groupWidth = std::min(outputWidth * outputCount, area.getWidth() * 2 / 5);
     outputViewport_.setBounds(area.removeFromRight(groupWidth));
-    area.removeFromRight(6);
+    outputViewport_.setVisible(outputCount > 0);
+    if (outputCount > 0) area.removeFromRight(6);
     viewport_.setBounds(area);
-    rack_.setSize(stripWidth * static_cast<int>(strips_.size()), height);
+    rack_.setSize(stripWidth * (static_cast<int>(strips_.size()) - static_cast<int>(hiddenTrackIds_.size())), height);
     outputRack_.setSize(outputWidth * outputCount, height);
     auto tracks = rack_.getLocalBounds();
-    for (const auto index : trackOrder_)
-        strips_[index]->setBounds(tracks.removeFromLeft(stripWidth).reduced(2, 1));
+    for (const auto index : trackOrder_) {
+        const bool visible = trackStripVisible(index);
+        strips_[index]->setVisible(visible);
+        if (visible) strips_[index]->setBounds(tracks.removeFromLeft(stripWidth).reduced(2, 1));
+    }
     auto outputs = outputRack_.getLocalBounds();
-    const auto place = [&](Strip& strip) { strip.setBounds(outputs.removeFromLeft(outputWidth).reduced(2, 1)); };
-    for (auto& bus : buses_) place(*bus);
-    for (auto& strip : returns_) place(*strip);
-    if (cue_) place(*cue_);
+    const auto place = [&](Strip& strip, int group) {
+        const bool visible = (visibleOutputs_ & group) != 0;
+        strip.setVisible(visible);
+        if (visible) strip.setBounds(outputs.removeFromLeft(outputWidth).reduced(2, 1));
+    };
+    for (auto& bus : buses_) place(*bus, 1);
+    for (auto& strip : returns_) place(*strip, 2);
+    if (cue_) place(*cue_, 4);
 }
 
 void MixerPanel::refreshAudibility() {

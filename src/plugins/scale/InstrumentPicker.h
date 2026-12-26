@@ -1,5 +1,5 @@
 #pragma once
-#include "../StudioPluginEditor.h"
+#include "../../ui/ToolControlLookAndFeel.h"
 #include "ui/PluginLibrary.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <optional>
@@ -74,7 +74,6 @@ public:
     std::function<void()> onBrowse,onReference;
     InstrumentPicker(const std::optional<juce::PluginDescription>& current,bool japanese,const console::Finish& face)
         : choices(availableInstruments(current)), ja(japanese), style(face) {
-        setPluginControlColours(style,face);
         setLookAndFeel(&style);
         for (juce::Component* c:std::initializer_list<juce::Component*>{&search,&manufacturer,&list,&hint,&load,&loadAndTest,&browse,&reference,&unlisted})
             addAndMakeVisible(*c);
@@ -190,7 +189,7 @@ private:
     std::vector<size_t> visible;
     size_t preferred=std::numeric_limits<size_t>::max();
     bool filtering=false;
-    console::LookAndFeel style;
+    console::ToolControlLookAndFeel style;
     struct SearchField final : juce::TextEditor {
         std::function<void(int)> moveSelection;
         std::function<void()> audition;

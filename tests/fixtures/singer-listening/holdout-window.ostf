@@ -1,0 +1,404 @@
+{
+  "format": "OSTF",
+  "version": "5.1.0",
+  "ppq": 960,
+  "song": {
+    "title": "窓をあけて",
+    "primaryMelodyTrackId": "lead",
+    "melodyTrackIds": [
+      "lead"
+    ],
+    "primaryLyricDocumentId": "words"
+  },
+  "timeline": {
+    "duration": 7680,
+    "sections": [
+      {
+        "id": "section",
+        "name": "窓をあけて",
+        "start": 0,
+        "duration": 7680
+      }
+    ],
+    "meterChanges": [
+      {
+        "at": 0,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ],
+    "tempoChanges": [
+      {
+        "at": 0,
+        "bpm": 104
+      }
+    ]
+  },
+  "harmony": {
+    "chords": [],
+    "scales": []
+  },
+  "tracks": [
+    {
+      "id": "lead",
+      "name": "Lead Vocal",
+      "role": "vocal",
+      "trackType": "melodic",
+      "midi": {
+        "mode": "singleChannel",
+        "channel": 1
+      },
+      "clips": [
+        {
+          "id": "clip",
+          "start": 0,
+          "duration": 7680,
+          "notes": [
+            {
+              "id": "n1",
+              "start": 240,
+              "duration": 480,
+              "pitch": 62,
+              "velocity": 54
+            },
+            {
+              "id": "n2",
+              "start": 720,
+              "duration": 480,
+              "pitch": 64,
+              "velocity": 64
+            },
+            {
+              "id": "n3",
+              "start": 1200,
+              "duration": 240,
+              "pitch": 65,
+              "velocity": 68
+            },
+            {
+              "id": "n4",
+              "start": 1440,
+              "duration": 240,
+              "pitch": 67,
+              "velocity": 70
+            },
+            {
+              "id": "n5",
+              "start": 1680,
+              "duration": 240,
+              "pitch": 67,
+              "velocity": 74
+            },
+            {
+              "id": "n6",
+              "start": 1920,
+              "duration": 1440,
+              "pitch": 65,
+              "velocity": 66
+            },
+            {
+              "id": "n7",
+              "start": 3840,
+              "duration": 480,
+              "pitch": 62,
+              "velocity": 62
+            },
+            {
+              "id": "n8",
+              "start": 4320,
+              "duration": 480,
+              "pitch": 64,
+              "velocity": 70
+            },
+            {
+              "id": "n9",
+              "start": 4800,
+              "duration": 240,
+              "pitch": 65,
+              "velocity": 74
+            },
+            {
+              "id": "n10",
+              "start": 5040,
+              "duration": 480,
+              "pitch": 69,
+              "velocity": 78
+            },
+            {
+              "id": "n11",
+              "start": 5520,
+              "duration": 1680,
+              "pitch": 67,
+              "velocity": 68
+            }
+          ],
+          "vocalPerformances": [
+            {
+              "id": "performance",
+              "voiceId": "voice",
+              "noteIds": [
+                "n1",
+                "n2",
+                "n3",
+                "n4",
+                "n5",
+                "n6",
+                "n7",
+                "n8",
+                "n9",
+                "n10",
+                "n11"
+              ],
+              "breathEvents": [
+                {
+                  "id": "breath",
+                  "start": 3470,
+                  "duration": 250,
+                  "kind": "inhale",
+                  "intensity": 0.44
+                }
+              ],
+              "techniques": [
+                {
+                  "id": "ending",
+                  "start": 5520,
+                  "duration": 1680,
+                  "kind": "vibrato",
+                  "targetNoteId": "n11",
+                  "intensity": 0.32
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "soundSlots": [],
+  "lyrics": {
+    "documents": [
+      {
+        "id": "words",
+        "title": "窓をあけて"
+      }
+    ],
+    "voices": [
+      {
+        "id": "voice",
+        "role": "lead",
+        "trackId": "lead",
+        "documentId": "words"
+      }
+    ],
+    "phrases": [
+      {
+        "id": "open",
+        "documentId": "words",
+        "text": "窓をあけて",
+        "pronunciation": "まどをあけて",
+        "start": 240,
+        "duration": 3120
+      },
+      {
+        "id": "wind",
+        "documentId": "words",
+        "text": "風を呼ぶ",
+        "pronunciation": "かぜをよぶ",
+        "start": 3840,
+        "duration": 3360
+      }
+    ],
+    "units": [
+      {
+        "id": "u1",
+        "phraseId": "open",
+        "text": "ま",
+        "start": 240,
+        "duration": 480
+      },
+      {
+        "id": "u2",
+        "phraseId": "open",
+        "text": "ど",
+        "start": 720,
+        "duration": 480
+      },
+      {
+        "id": "u3",
+        "phraseId": "open",
+        "text": "を",
+        "start": 1200,
+        "duration": 240
+      },
+      {
+        "id": "u4",
+        "phraseId": "open",
+        "text": "あ",
+        "start": 1440,
+        "duration": 240
+      },
+      {
+        "id": "u5",
+        "phraseId": "open",
+        "text": "け",
+        "start": 1680,
+        "duration": 240
+      },
+      {
+        "id": "u6",
+        "phraseId": "open",
+        "text": "て",
+        "start": 1920,
+        "duration": 1440
+      },
+      {
+        "id": "u7",
+        "phraseId": "wind",
+        "text": "か",
+        "start": 3840,
+        "duration": 480
+      },
+      {
+        "id": "u8",
+        "phraseId": "wind",
+        "text": "ぜ",
+        "start": 4320,
+        "duration": 480
+      },
+      {
+        "id": "u9",
+        "phraseId": "wind",
+        "text": "を",
+        "start": 4800,
+        "duration": 240
+      },
+      {
+        "id": "u10",
+        "phraseId": "wind",
+        "text": "よ",
+        "start": 5040,
+        "duration": 480
+      },
+      {
+        "id": "u11",
+        "phraseId": "wind",
+        "text": "ぶ",
+        "start": 5520,
+        "duration": 1680
+      }
+    ],
+    "alignments": [
+      {
+        "id": "a1",
+        "voiceId": "voice",
+        "unitIds": [
+          "u1"
+        ],
+        "noteIds": [
+          "n1"
+        ]
+      },
+      {
+        "id": "a2",
+        "voiceId": "voice",
+        "unitIds": [
+          "u2"
+        ],
+        "noteIds": [
+          "n2"
+        ]
+      },
+      {
+        "id": "a3",
+        "voiceId": "voice",
+        "unitIds": [
+          "u3"
+        ],
+        "noteIds": [
+          "n3"
+        ]
+      },
+      {
+        "id": "a4",
+        "voiceId": "voice",
+        "unitIds": [
+          "u4"
+        ],
+        "noteIds": [
+          "n4"
+        ]
+      },
+      {
+        "id": "a5",
+        "voiceId": "voice",
+        "unitIds": [
+          "u5"
+        ],
+        "noteIds": [
+          "n5"
+        ]
+      },
+      {
+        "id": "a6",
+        "voiceId": "voice",
+        "unitIds": [
+          "u6"
+        ],
+        "noteIds": [
+          "n6"
+        ]
+      },
+      {
+        "id": "a7",
+        "voiceId": "voice",
+        "unitIds": [
+          "u7"
+        ],
+        "noteIds": [
+          "n7"
+        ]
+      },
+      {
+        "id": "a8",
+        "voiceId": "voice",
+        "unitIds": [
+          "u8"
+        ],
+        "noteIds": [
+          "n8"
+        ]
+      },
+      {
+        "id": "a9",
+        "voiceId": "voice",
+        "unitIds": [
+          "u9"
+        ],
+        "noteIds": [
+          "n9"
+        ]
+      },
+      {
+        "id": "a10",
+        "voiceId": "voice",
+        "unitIds": [
+          "u10"
+        ],
+        "noteIds": [
+          "n10"
+        ]
+      },
+      {
+        "id": "a11",
+        "voiceId": "voice",
+        "unitIds": [
+          "u11"
+        ],
+        "noteIds": [
+          "n11"
+        ]
+      }
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-#include "../StudioPluginEditor.h"
+#include "../StudioToolEditor.h"
 #include "SelectionToolProcessor.h"
 #include "SectionToolPanel.h"
 #include "VelocityProposal.h"
@@ -17,9 +17,15 @@ struct Range {
 };
 class Processor final : public SelectionToolProcessor<selectedVelocity> {
 public:
-    Processor() : SelectionToolProcessor(JucePlugin_Name) {}
+    Processor() : SelectionToolProcessor("OSTF Velocity Range") {}
     std::shared_ptr<Range> range=std::make_shared<Range>();
     AudioProcessorEditor* createEditor() override;
+#if defined(OSTF_NATIVE_TOOL)
+    std::string descriptor() const override { return velocityDescriptor; }
+    juce::Result propose(const std::string& request, std::string& reply) override {
+        return proposeVelocity(request, range->get(), reply);
+    }
+#else
     int32_t queryIAudioProcessor(const Steinberg::TUID id,void** out) override {
         if (std::memcmp(id,velocityDraft::discovery_iid,16) && std::memcmp(id,velocityDraft::velocity_proposal_iid,16) && std::memcmp(id,velocityDraft::tool_proposal_iid,16))
             return SelectionToolProcessor::queryIAudioProcessor(id,out);
@@ -28,6 +34,7 @@ public:
         api->release();
         return result;
     }
+#endif
     void getStateInformation(MemoryBlock& data) override {
         auto curve=range->get();
         const auto json=JSON::toString(Array<var>{curve.floor,curve.ceiling},true);
@@ -43,9 +50,9 @@ public:
     }
 };
 
-class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
+class Editor final : public ostfstudio::StudioToolEditor, private Timer {
 public:
-    explicit Editor(Processor& p) : StudioPluginEditor(p),proc(p) {
+    explicit Editor(Processor& p) : StudioToolEditor(p),proc(p) {
         for (int i=0;i<2;++i) {
             auto& slider=sliders[i];
             labels[i].setText(i ? toolText("Ceiling","上限") : toolText("Floor","下限"),dontSendNotification);
@@ -89,10 +96,10 @@ public:
         graph=r.reduced(2,8);
     }
     void paint(Graphics& g) override {
-        StudioPluginEditor::paint(g);
+        StudioToolEditor::paint(g);
         g.setColour(Colour(0xffe6ece9)); g.setFont(FontOptions(21.f,Font::bold));
         g.drawText(proc.name,16,12,getWidth()-180,39,Justification::centredLeft);
-        g.setColour(Colour(0xff172630)); g.fillRoundedRectangle(graph.toFloat(),4);
+        g.setColour(ostfstudio::console::ToolPalette(face).surface); g.fillRoundedRectangle(graph.toFloat(),4);
         auto r=graph.toFloat().reduced(14,9);
         auto box=r.withTrimmedTop(16);
         g.setColour(Colour(0xffa9bdc8)); g.setFont(12.f);
@@ -141,4 +148,8 @@ private:
 };
 AudioProcessorEditor* Processor::createEditor() {return new Editor(*this);}
 }
+#if defined(OSTF_NATIVE_TOOL)
+std::unique_ptr<NativeTool> ostfstudio::tools::makeVelocityRange() { return std::make_unique<Processor>(); }
+#else
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {return new Processor();}
+#endif

@@ -1,4 +1,5 @@
 #include "ui/OstfpPreview.h"
+#include "ui/ScoreDrumSlot.h"
 #include "ui/SdkScoreOverview.h"
 #include "ui/GlobalTimelineEdit.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -307,6 +308,8 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
             result.push_back({{firstBar, endBar}, out->keepLabel(label.isNotEmpty() ? label : event["id"].toString()),
                               notes.isArray() ? array(notes).size() : 0, position});
             if(colourType) result.back().colour=eventColour(colourType,event["id"]);
+            if (!countNotes && event["id"].isString() && event["id"].toString().isNotEmpty())
+                result.back().objectId = out->keepLabel(event["id"].toString());
             if (countNotes) {
                 const auto id = event["id"].toString();
                 result.back().clipId = out->keepLabel(id);
@@ -387,7 +390,7 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
         }
     }
     if (key.isNotEmpty()) keys.push_back(region(keyStart, duration, key));
-    if (!keys.empty()) addLane(out->globalLanes, "KEY", std::move(keys), TimelineLane::key);
+    addLane(out->globalLanes, "KEY", std::move(keys), TimelineLane::key);
 
     std::vector<ArrangementRegion> scales;
     const auto songScale = score["song"]["scale"];
@@ -404,6 +407,8 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
             if (label.isEmpty()) label = entry["id"].toString();
             auto item = region(start, start + length, label);
             item.colour=eventColour("scale",entry["id"]);
+            if (entry["id"].isString() && entry["id"].toString().isNotEmpty())
+                item.objectId = out->keepLabel(entry["id"].toString());
             item.isScoped = entry.hasProperty("targets");
             scales.push_back(item);
             inheritedScale.removeRange({start, start + length});
@@ -574,8 +579,9 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
                 if (preview != out->compOutputNotes.end() && pitch >= 0 && note.enabled) preview->second.push_back(note);
                 if (!clipEnabled) continue;
                 if (pitched && out->vocalNotes.contains(note.id)) out->lyricTrackIds.addIfNotAlreadyThere(track["id"].toString());
-                if (!pitched) allHits.push_back(note);
-                if (pitch >= 0) (pitched ? notes : drums).push_back(note);
+                const bool drumHit = !pitched || track["trackType"] == "drum";
+                if (drumHit) allHits.push_back(note);
+                if (pitch >= 0) (drumHit ? drums : notes).push_back(note);
             }
             const auto midi = clip["midiEvents"];
             if (midi.isArray()) for (const auto& event : array(midi)) {
@@ -940,15 +946,19 @@ juce::var mixChannel(const juce::String& id, const char* kind, double gain) {
                    {"mute", false}, {"solo", false}, {"soloSafe", false}, {"deviceIds", juce::Array<juce::var>{}}});
 }
 
-void writeTakeMemos(juce::var data, const LaneMemos& memos) {
-    if (memos.takes.empty()) {
-        data.getDynamicObject()->removeProperty("takeMemos");
-        return;
-    }
-    juce::Array<juce::var> entries;
-    for (const auto& [key, text] : memos.takes)
-        entries.add(object({{"trackId", key[0]}, {"groupId", key[1]}, {"compId", key[2]}, {"text", text}}));
-    data.getDynamicObject()->setProperty("takeMemos", entries);
+void writeLaneMemos(juce::var data, const LaneMemos& memos) {
+    const auto write = [&](const auto& items, const char* property, const std::array<const char*, 3>& fields) {
+        if (items.empty()) {
+            data.getDynamicObject()->removeProperty(property);
+            return;
+        }
+        juce::Array<juce::var> entries;
+        for (const auto& [key, text] : items)
+            entries.add(object({{fields[0], key[0]}, {fields[1], key[1]}, {fields[2], key[2]}, {"text", text}}));
+        data.getDynamicObject()->setProperty(property, entries);
+    };
+    write(memos.takes, "takeMemos", {"trackId", "groupId", "compId"});
+    write(memos.objects, "objectMemos", {"kind", "trackId", "objectId"});
 }
 
 juce::var productionMix(const juce::var& score, const SessionMix& mix, const PanAutomation& envelopes) {
@@ -1096,7 +1106,7 @@ juce::var productionMix(const juce::var& score, const SessionMix& mix, const Pan
     for (const auto& id : mix.trackOrder) order.add(id);
     hostData.add(object({{"namespace", mixNamespace}, {"version", "1.0"},
                         {"data", object({{"tracks", routes}, {"trackOrder", order}, {"cueDb", mix.routing.cueDb}, {"inserts", inserts}, {"outputEffects", outputEffects}, {"stockEffectStates", states}, {"chordVoicingMix", voicingMix}, {"chordVoicingRoute", voicingRoute}})}}));
-    writeTakeMemos(hostData[0]["data"], mix.memos);
+    writeLaneMemos(hostData[0]["data"], mix.memos);
     if (mix.globalTools.isArray() && mix.globalTools.size()>0)
         hostData[0]["data"].getDynamicObject()->setProperty("globalTools",mix.globalTools);
     if (externalKeys.getDynamicObject()->getProperties().size() > 0)
@@ -1153,6 +1163,15 @@ SessionMix readMix(const juce::var& score, const juce::var& production, PanAutom
             const LaneMemos::TakeKey key{entry["trackId"].toString(), entry["groupId"].toString(), entry["compId"].toString()};
             if (key[0].isNotEmpty() && key[1].isNotEmpty() && key[2].isNotEmpty() && entry["text"].isString())
                 mix.memos.takes[key] = entry["text"].toString();
+        }
+    const auto objects = local["objectMemos"];
+    if (const auto* entries = objects.getArray())
+        for (const auto& entry : *entries) {
+            const LaneMemos::ObjectKey key{entry["kind"].toString(), entry["trackId"].toString(), entry["objectId"].toString()};
+            const bool supported = key[0] == "clip" || key[0] == "audio" ? key[1].isNotEmpty()
+                : (key[0] == "chord" || key[0] == "section" || key[0] == "scale") && key[1].isEmpty();
+            if (supported && key[2].isNotEmpty() && entry["text"].isString() && entry["text"].toString().isNotEmpty())
+                mix.memos.objects[key] = entry["text"].toString();
         }
     auto readSwitch = [](const juce::var& device) -> SessionMix::DeviceState {
         return {bool(device["enabled"]), bool(device["bypass"])};
@@ -2112,6 +2131,10 @@ juce::String drumSlot(juce::var score, juce::var track, int pitch) {
     if (members.isArray()) members.getArray()->add(id);
     return id;
 }
+}
+
+juce::String ensureScoreDrumSlot(juce::var score, juce::var track, int pitch) {
+    return drumSlot(std::move(score), std::move(track), pitch);
 }
 
 juce::Result OstfpPreview::editDrumPad(size_t index, int row, std::optional<int> pitch, juce::MemoryBlock &before,
@@ -3292,7 +3315,10 @@ void appendWholeTake(juce::var group, juce::var clips, juce::Range<juce::int64> 
         cursor = first + duration;
     }
     addSilence(ticks.getEnd());
-    const int ordinal=group["takes"].size();
+    juce::int64 ordinal=0;
+    if (const auto* existing=group["takes"].getArray())
+        for (const auto& take:*existing)
+            ordinal=std::max(ordinal,integer(take.getProperty("laneOrder",0))+1);
     arrayProperty(group,"takes").getArray()->add(object({{"id",takeId},{"kind","take"},{"laneOrder",ordinal},{"clipIds",sourceIds}}));
     auto comp=object({{"id",compId},{"name","Take "+juce::String(ordinal+1)},{"noteBoundary","authored"},{"compRegions",regions},
                       {"outputClipIds",outputIds}});
@@ -3303,7 +3329,7 @@ void appendWholeTake(juce::var group, juce::var clips, juce::Range<juce::int64> 
 }
 }
 
-juce::Result OstfpPreview::addScoreTake(size_t trackIndex, juce::Range<juce::int64> ticks, juce::MemoryBlock& before,TakeCopy* copy) try {
+juce::Result OstfpPreview::addScoreTake(size_t trackIndex, juce::Range<juce::int64> ticks, juce::MemoryBlock& before,TakeCopy* copy,juce::String* newComp) try {
     require(trackIndex<sourceTrackCount() && trackKinds[trackIndex]!=TrackKind::audio && !ticks.isEmpty(),"Select a MIDI track and section.");
     const auto base=savedScore(*this,true);
     auto score=parseObject(base);
@@ -3377,11 +3403,16 @@ juce::Result OstfpPreview::addScoreTake(size_t trackIndex, juce::Range<juce::int
     if (newOutputs.empty()) newOutputs.push_back(blank());
     for (auto c:newOutputs) clips.getArray()->add(c);
     appendWholeTake(group,clips,ticks,newOutputs,false);
-    if (copy) copy->newComp=group["comps"][group["comps"].size()-1]["id"].toString();
+    const auto appendedComp=group["comps"][group["comps"].size()-1]["id"].toString();
+    if (copy) copy->newComp=appendedComp;
     reviseDocument(score,base,"take-"+juce::Uuid().toString());
     const auto bytes=editedScoreBytes(base,score,{"takeGroups","tracks","document"});
     validateVersion(score["version"].toString(),bytes);
-    const auto r=restoreNoteScore(bytes); if(r.wasOk()) before=base;
+    const auto r=restoreNoteScore(bytes);
+    if (r.wasOk()) {
+        before=base;
+        if (newComp) *newComp=appendedComp;
+    }
     return r;
 } catch(const std::exception& e){return juce::Result::fail(e.what());}
 
@@ -3423,6 +3454,58 @@ juce::Result OstfpPreview::compPlayback(const std::vector<ScoreCompChoice>& choi
 juce::Result OstfpPreview::selectScoreComp(const ScoreCompChoice& choice, juce::MemoryBlock& before) {
     return selectScoreComps({choice}, before);
 }
+
+juce::Result OstfpPreview::removeUnusedScoreTake(const ScoreCompChoice& choice, juce::MemoryBlock& before) try {
+    require(supportsScoreTakes() && choice.comp.isNotEmpty(),"Select an unused MIDI take.");
+    const auto base=savedScore(*this);
+    auto score=parseObject(base);
+    juce::var group,comp,track,take;
+    for (const auto& item:array(score["takeGroups"]))
+        if (item["id"]==choice.group && item["trackId"]==choice.track) group=item;
+    require(group.isObject(),"The take group no longer exists.");
+    require(group["activeCompId"]!=juce::var(choice.comp),"Choose another production take before deleting this take.");
+    for (const auto& item:array(group["comps"])) if (item["id"]==choice.comp) comp=item;
+    require(comp.isObject() && group["comps"].size()>1,"Keep at least one take in the section.");
+    juce::String takeId;
+    for (const auto& region:array(comp["compRegions"])) if (region["kind"]=="source") {
+        const auto id=region["takeId"].toString();
+        require(id.isNotEmpty() && (takeId.isEmpty() || takeId==id),"This comp uses more than one source take.");
+        takeId=id;
+    }
+    for (const auto& item:array(group["takes"])) if (item["id"]==takeId) take=item;
+    require(take.isObject(),"This comp has no dedicated source take.");
+    for (const auto& item:array(score["tracks"])) if (item["id"]==choice.track) track=item;
+    require(track.isObject(),"The take's track no longer exists.");
+
+    std::set<juce::String> removed{choice.comp,takeId};
+    std::set<juce::String> clipIds;
+    for (const auto& id:array(take["clipIds"])) clipIds.insert(id.toString());
+    for (const auto& id:array(comp["outputClipIds"])) clipIds.insert(id.toString());
+    for (const auto& region:array(comp["compRegions"])) removed.insert(region["id"].toString());
+    auto clips=track["clips"];
+    for (int i=clips.size();--i>=0;) {
+        const auto clip=clips[i];
+        const auto id=clip["id"].toString();
+        if (!clipIds.contains(id)) continue;
+        removed.insert(id);
+        for (const auto* field:{"notes","midiEvents"})
+            if (const auto* events=clip[field].getArray())
+                for (const auto& event:*events) removed.insert(event["id"].toString());
+        clips.getArray()->remove(i);
+    }
+    auto comps=group["comps"];
+    auto takes=group["takes"];
+    comps.getArray()->removeFirstMatchingValue(comp);
+    takes.getArray()->removeFirstMatchingValue(take);
+    removed.erase(juce::String{});
+    require(!referencesNote(score,removed),"This take or its MIDI data is still referenced by the project.");
+    reviseDocument(score,base,"remove-take-"+juce::Uuid().toString());
+    const auto bytes=editedScoreBytes(base,score,{"tracks","takeGroups","document"});
+    validateVersion(score["version"].toString(),bytes);
+    const auto result=restoreNoteScore(bytes);
+    if (result.wasOk()) before=base;
+    return result;
+} catch(const std::exception& error) {return juce::Result::fail(error.what());}
 
 juce::Result OstfpPreview::selectScoreComps(const std::vector<ScoreCompChoice>& choices, juce::MemoryBlock& before) try {
     const auto base = savedScore(*this, true);
@@ -3566,10 +3649,12 @@ juce::Result OstfpPreview::editNotes(std::size_t index, const std::vector<NoteEd
         }
         ids.add(event["id"].toString());
     }
-    if (!deleted.empty()) require(!referencesNote(score, deleted), "This note is linked to lyrics or other score data.");
     if (takeState.count>1) writeTrackTakes(score,track,takeState);
     reviseDocument(score, before, "studio-" + juce::Uuid().toString());
     auto data = editedScoreBytes(before, score, {"tracks", "soundSlots", "drumKits", "document",StudioMidiTakes::extension},editableComp);
+    // Comp links are synchronized during serialization. Reject any references that still remain.
+    if (!deleted.empty()) require(!referencesNote(parseObject(data), deleted),
+                                  "This note is linked to lyrics or other score data.");
     const auto result = restoreNoteScore(data);
     if (result.wasOk()) resultingIds = std::move(ids);
     return result;
@@ -3822,7 +3907,7 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
                                       && zip.getEntry(1)->filename == "manifest.json";
         // The SDK can also read ZIP64 and archives with a reordered central directory.
         if (inspection && !standardDirectory) {
-            *inspection = inspectSdkPackage(input);
+            *inspection = inspectSdkPackage(input, &inspection->rejectedPackage);
             return juce::Result::ok();
         }
         require(standardDirectory,
@@ -3833,7 +3918,7 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
         const auto manifestBytes = readMember(zip, 1);
         const auto manifest = parseObject(manifestBytes);
         if (inspection && hasSdkPackageOverview(manifest)) {
-            *inspection = inspectSdkPackage(input);
+            *inspection = inspectSdkPackage(input, &inspection->rejectedPackage);
             return juce::Result::ok();
         }
         require(zip.getNumEntries() <= 19 + static_cast<int>(OstfpPreview::maxAudioRegions), "Too many OSTFP members for editing");
@@ -3916,7 +4001,8 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
             const auto hostData=hosts && !hosts->isEmpty() ? hosts->getReference(0)["data"] : juce::var{};
             if (!imported && (production.hasProperty("audioModel") || production.hasProperty("audioTakeGroups")
                               || (is52 && (!hosts || hosts->isEmpty() ||
-                                  ((hostData.hasProperty("clipTiming") || hostData.hasProperty("takeMemos")) && !hostData.hasProperty("tracks"))))))
+                                  ((hostData.hasProperty("clipTiming") || hostData.hasProperty("takeMemos")
+                                    || hostData.hasProperty("objectMemos")) && !hostData.hasProperty("tracks"))))))
                 imported = std::make_shared<ImportedProduction>();
             if (imported) {
                 imported->manifestBytes = manifestBytes; imported->productionBytes = bytes;
@@ -4138,11 +4224,11 @@ static void writeImportedProduction(const OstfpPreview& project, const SessionMi
                 session.getDynamicObject()->setProperty("notes", mix.memos.song);
                 production = editedScoreBytes(production, session, {"notes"});
             }
-            if (mix.memos.takes != source.originalMemos.takes) {
+            if (mix.memos.takes != source.originalMemos.takes || mix.memos.objects != source.originalMemos.objects) {
                 auto host = session.getProperty("hostExtensions", juce::Array<juce::var>{});
                 if (!host.size()) host.getArray()->add(object({{"namespace",mixNamespace},{"version","1.0"},{"data",object({})}}));
                 require(host.size()==1 && host[0]["namespace"]==mixNamespace && host[0]["data"].isObject(), "Unsupported production extension");
-                writeTakeMemos(host[0]["data"], mix.memos);
+                writeLaneMemos(host[0]["data"], mix.memos);
                 session.getDynamicObject()->setProperty("hostExtensions", host);
                 production = editedScoreBytes(production, session, {"hostExtensions"});
             }

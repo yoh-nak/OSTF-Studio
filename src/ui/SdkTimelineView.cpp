@@ -1,8 +1,10 @@
 #include "ui/SdkTimelineView.h"
 #include "ui/SdkProjectHistory.h"
 #include "ostf/ostfp_manifest_json.hpp"
+#include <algorithm>
 #include <map>
 #include <set>
+#include <tuple>
 
 namespace ostfstudio {
 namespace {
@@ -34,13 +36,13 @@ struct VelocityRange {
     std::uint64_t start, end;
 };
 
-class Timeline final : public juce::Component, private juce::ListBoxModel {
+class Timeline final : public juce::Component, private juce::ListBoxModel, private juce::Timer {
 public:
     Timeline(std::shared_ptr<const ostf::OstfScoreOverview> s, juce::var groups, std::shared_ptr<SdkCopyEdits> pending,
              SdkCopyTool tool, std::function<void(size_t, size_t)> save, juce::var voices, bool packaged, SdkRangeReader reader,
-             std::function<void()> onEdit)
+             std::function<void()> onEdit, SdkFrameReader readFrames)
         : score(std::move(s)), takeGroups(std::move(groups)), edits(std::move(pending)), propose(std::move(tool)),
-          saveClip(std::move(save)), changed(std::move(onEdit)) {
+          saveClip(std::move(save)), changed(std::move(onEdit)), readExactFrames(std::move(readFrames)) {
         for (auto* box : {&tracks, &clips, &rate, &velocityTarget}) addAndMakeVisible(*box);
         velocityTarget.setName(TRANS("Velocity target"));
         velocityTarget.setComponentID("velocityTarget");
@@ -136,7 +138,7 @@ public:
         setSize(720, 420);
     }
 
-    ~Timeline() override { list.setModel(nullptr); }
+    ~Timeline() override { stopTimer(); list.setModel(nullptr); }
     void paint(juce::Graphics& g) override { g.fillAll(juce::Colour(0xff222c34)); }
     void resized() override {
         auto area = getLocalBounds().reduced(12);
@@ -478,9 +480,30 @@ private:
                     safe->changed();
                 }));
     }
+    using FrameSelection = std::tuple<std::uint64_t, std::uint64_t, std::uint32_t>;
+
+    void timerCallback() override {
+        stopTimer();
+        if (!frameSelection || readingExactFrames) return;
+        readingExactFrames = true;
+        const auto selection = *frameSelection;
+        const auto [start, end, hz] = selection;
+        readExactFrames(start, end, hz, [safe = juce::Component::SafePointer<Timeline>(this), selection](juce::String result) {
+            if (!safe) return;
+            safe->readingExactFrames = false;
+            if (safe->frameSelection != selection) {
+                if (safe->frameSelection) safe->startTimer(150);
+            } else if (result.isNotEmpty()) {
+                safe->exactFrames = std::move(result);
+                safe->updateSelection();
+            }
+        });
+    }
+
     void updateSelection() {
         copyClip.setEnabled(saveClip && canCopySdkClip(*score, size_t(tracks.getSelectedItemIndex()), size_t(clips.getSelectedId() - 2)));
         juce::String info, positions;
+        std::optional<FrameSelection> nextFrameSelection;
         const auto* range = selectedRange();
         setVelocity.setButtonText(range ? TRANS("Apply offset") : TRANS("Set note velocity"));
         resetVelocity.setButtonText(range ? TRANS("Restore range") : TRANS("Restore note velocity"));
@@ -524,7 +547,10 @@ private:
             }
             if (!row.enabled()) info += "    " + TRANS("Disabled");
             const auto hz = static_cast<std::uint32_t>(rate.getSelectedId());
-            positions = TRANS("Sample frames") + "   " + sdkFramePosition(*score, row.start(), hz) + " - " + sdkFramePosition(*score, row.end(), hz);
+            if (readExactFrames && !range) nextFrameSelection.emplace(row.start(), row.end(), hz);
+            const auto values = nextFrameSelection && frameSelection == nextFrameSelection && exactFrames.isNotEmpty()
+                ? exactFrames : sdkFramePosition(*score, row.start(), hz) + " - " + sdkFramePosition(*score, row.end(), hz);
+            positions = TRANS("Sample frames") + "   " + values;
             const auto key = sdkEffectiveScale(*score, row.start());
             if (key.isNotEmpty()) positions += "    " + TRANS("Key scale") + "   " + key;
         }
@@ -546,6 +572,12 @@ private:
             else positions += "   /   " + TRANS("Velocity offset") + "  (-126 ... +126)";
         }
         details.setText(info, juce::dontSendNotification);
+        if (frameSelection != nextFrameSelection) {
+            stopTimer();
+            frameSelection = nextFrameSelection;
+            exactFrames.clear();
+            if (frameSelection) startTimer(150);
+        }
         frames.setText(positions, juce::dontSendNotification);
         details.setTooltip(info);
         frames.setTooltip(positions);
@@ -567,6 +599,10 @@ private:
     std::vector<EventRow> rows;
     std::uint64_t firstTick = 0, lastTick = 0;
     juce::ComboBox tracks, clips, rate;
+    SdkFrameReader readExactFrames;
+    bool readingExactFrames = false;
+    std::optional<FrameSelection> frameSelection;
+    juce::String exactFrames;
     juce::Label axis, details, frames, empty;
     juce::ListBox list;
 };
@@ -604,15 +640,324 @@ private:
     juce::TextEditor body;
 };
 
+class SessionPartsWindow final : public juce::AlertWindow {
+public:
+    SessionPartsWindow(juce::Component& owner, const SdkScoreInspection& song, juce::var report)
+        : AlertWindow(TRANS("Session parts"), report["session"].toString() + "  /  " + report["plan"].toString(),
+                      juce::MessageBoxIconType::NoIcon, &owner), data(std::move(report)) {
+        juce::StringArray visitNames, participantNames{TRANS("All tracks")};
+        const auto start = int(data["startVisit"]);
+        for (const auto& visit : *data["visits"].getArray()) {
+            auto label = visit["id"].toString();
+            if (visitNames.size() == start) label += "  /  " + TRANS("Starting visit");
+            visitNames.add(label);
+        }
+        for (const auto& person : *data["participants"].getArray())
+            participantNames.add(person["participantId"].toString());
+        for (const auto& track : song.score->tracks)
+            tracks.emplace_back(juce::String(track.id), displayText(track.name.empty() ? track.id : track.name));
+        addComboBox("visit", visitNames, TRANS("Performance plan / visit"));
+        addComboBox("participant", participantNames, TRANS("Participant"));
+        auto* visits = getComboBoxComponent("visit");
+        auto* people = getComboBoxComponent("participant");
+        visits->setSelectedItemIndex(start, juce::dontSendNotification);
+        people->setSelectedItemIndex(0, juce::dontSendNotification);
+        people->setEnabled(participantNames.size() > 1);
+        visits->onChange = people->onChange = [this] { refresh(); };
+        rows.setMultiLine(true);
+        rows.setReadOnly(true);
+        rows.setScrollbarsShown(true);
+        rows.setSize(540, 225);
+        rows.setName(TRANS("Session parts"));
+        addCustomComponent(&rows);
+        addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        refresh();
+    }
+    ~SessionPartsWindow() override { removeCustomComponent(0); }
+private:
+    static juce::String realization(const juce::String& value) {
+        if (value == "fixed") return TRANS("Fixed");
+        if (value == "open") return TRANS("Open performance");
+        if (value == "silent") return TRANS("Silent");
+        return TRANS("Unspecified");
+    }
+    void refresh() {
+        const auto& visit = data["visits"][getComboBoxComponent("visit")->getSelectedItemIndex()];
+        juce::StringArray lines;
+        for (const auto& segment : *visit["segments"].getArray()) {
+            const auto source = juce::int64(segment["sourceStartTick"]);
+            const auto performance = juce::int64(segment["performanceStartTick"]);
+            const auto duration = juce::int64(segment["durationTicks"]);
+            lines.add(TRANS("Source ticks") + "  [" + juce::String(source) + ", " + juce::String(source + duration)
+                      + ")    " + TRANS("Performance ticks") + "  [" + juce::String(performance) + ", "
+                      + juce::String(performance + duration) + ")");
+        }
+        lines.add("");
+        const auto participant = getComboBoxComponent("participant")->getSelectedItemIndex() - 1;
+        std::set<juce::String> assigned;
+        if (participant >= 0)
+            for (const auto& id : *data["participants"][participant]["assignedTrackIds"].getArray())
+                assigned.insert(id.toString());
+        std::map<juce::String, juce::var> parts;
+        for (const auto& part : *visit["parts"].getArray()) parts.emplace(part["trackId"].toString(), part);
+        for (const auto& [id, name] : tracks) {
+            if (participant >= 0 && !assigned.contains(id)) continue;
+            const auto part = parts.find(id);
+            const auto label = id == name ? id : name + "  /  " + id;
+            if (part == parts.end()) {
+                lines.add(label + "    " + realization(data["defaultRealization"].toString()) + "  (" + TRANS("Plan default") + ")");
+            } else {
+                const auto role = part->second["role"].toString();
+                lines.add(label + "    " + realization(part->second["realization"].toString())
+                          + (role.isNotEmpty() ? "    " + TRANS("Role") + "  " + role : juce::String{}));
+            }
+        }
+        if (participant >= 0 && assigned.empty()) lines.add(TRANS("No tracks assigned to this participant."));
+        rows.setText(lines.joinIntoString("\n"), false);
+        rows.setCaretPosition(0);
+    }
+    juce::var data;
+    std::vector<std::pair<juce::String, juce::String>> tracks;
+    juce::TextEditor rows;
+};
+
+class ScoreNoteWindow final : public juce::AlertWindow {
+public:
+    ScoreNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                   std::function<void(std::function<void()>)> schedule)
+        : AlertWindow(song->originalLite.isEmpty() ? TRANS("Find Core notes") : TRANS("Find Lite notes"),
+                      song->originalLite.isEmpty() ? TRANS("Search the saved score or the notes in a fixed performance plan.")
+                          + "  PPQ " + juce::String(song->score->ppq)
+                          : TRANS("Search the saved melody in source ticks (960 per quarter note)."),
+                      juce::MessageBoxIconType::NoIcon, &owner) {
+        if (song->originalLite.isEmpty()) {
+            juce::StringArray axes{TRANS("Source ticks")};
+            for (const auto& plan : song->score->performancePlans) {
+                if (plan.visits.empty()) continue;
+                planIds.add(juce::String(plan.id));
+                axes.add(TRANS("Performance ticks") + "  /  " + displayText(plan.id));
+            }
+            if (!planIds.isEmpty()) {
+                addComboBox("axis", axes, TRANS("Time axis"));
+                getComboBoxComponent("axis")->setSelectedItemIndex(0, juce::dontSendNotification);
+            }
+            juce::StringArray labels{TRANS("All tracks")};
+            for (const auto& track : song->score->tracks)
+                labels.add(displayText(track.name.empty() ? track.id : track.name) + "  /  " + displayText(track.id));
+            addComboBox("track", labels, TRANS("Track"));
+            addComboBox("clip", {TRANS("All clips")}, TRANS("Clip"));
+            auto* tracks = getComboBoxComponent("track");
+            tracks->setSelectedItemIndex(0, juce::dontSendNotification);
+            tracks->onChange = [this, song, tracks] {
+                clearResult();
+                auto* clips = getComboBoxComponent("clip");
+                clips->clear(juce::dontSendNotification);
+                clips->addItem(TRANS("All clips"), 1);
+                const auto track = tracks->getSelectedItemIndex() - 1;
+                if (juce::isPositiveAndBelow(track, int(song->score->tracks.size())))
+                    for (const auto& clip : song->score->tracks[size_t(track)].clips)
+                        clips->addItem(displayText(clip.id), clips->getNumItems() + 1);
+                clips->setSelectedItemIndex(0, juce::dontSendNotification);
+                clips->setEnabled(clips->getNumItems() > 1);
+            };
+            tracks->onChange();
+            getComboBoxComponent("clip")->onChange = [this] { clearResult(); };
+            if (auto* axis = getComboBoxComponent("axis"))
+                axis->onChange = [this, axis, tracks] {
+                    clearResult();
+                    const bool source = axis->getSelectedItemIndex() == 0;
+                    tracks->setEnabled(source);
+                    auto* clips = getComboBoxComponent("clip");
+                    clips->setEnabled(source && clips->getNumItems() > 1);
+                };
+        }
+        addTextEditor("start", "0", TRANS("From tick (inclusive)"));
+        addTextEditor("end", juce::String(juce::int64(song->score->ppq) * 4), TRANS("To tick (exclusive)"));
+        for (auto* key : {"start", "end"}) {
+            getTextEditor(key)->setInputRestrictions(16, "0123456789");
+            getTextEditor(key)->onTextChange = [this] { clearResult(); };
+        }
+        rows.setSize(520, 230);
+        rows.setMultiLine(true);
+        rows.setReadOnly(true);
+        rows.setScrollbarsShown(true);
+        rows.setName(TRANS("Matching notes"));
+        addCustomComponent(&rows);
+        const auto label = TRANS("Find notes");
+        addButton(label, 1, juce::KeyPress(juce::KeyPress::returnKey));
+        getButton(label)->onClick = [this, song, python, schedule, label] {
+            const auto start = getTextEditorContents("start"), end = getTextEditorContents("end");
+            juce::String trackId, clipId, plan;
+            if (auto* axis = getComboBoxComponent("axis"); axis && axis->getSelectedItemIndex() > 0)
+                plan = planIds[axis->getSelectedItemIndex() - 1];
+            if (auto* tracks = getComboBoxComponent("track"); tracks && plan.isEmpty()) {
+                const auto index = tracks->getSelectedItemIndex() - 1;
+                if (juce::isPositiveAndBelow(index, int(song->score->tracks.size()))) {
+                    const auto& track = song->score->tracks[size_t(index)];
+                    trackId = juce::String(track.id);
+                    const auto clip = getComboBoxComponent("clip")->getSelectedItemIndex() - 1;
+                    if (juce::isPositiveAndBelow(clip, int(track.clips.size()))) clipId = juce::String(track.clips[size_t(clip)].id);
+                }
+            }
+            getButton(label)->setEnabled(false);
+            submitted_ = currentSelection();
+            rows.setText(TRANS("Reading notes..."), false);
+            schedule([self = juce::Component::SafePointer(this), song, python, start, end, trackId, clipId, plan, label] {
+                juce::var report;
+                const auto status = readSdkNoteWindow(*song, python, start, end, trackId, clipId, report, plan);
+                juce::MessageManager::callAsync([self, report, status, start, end, trackId, clipId, plan, label] {
+                    if (!self) return;
+                    self->getButton(label)->setEnabled(true);
+                    if (self->submitted_ != self->currentSelection()) return;
+                    self->rows.setText(status.failed() ? status.getErrorMessage() : describeNotes(report, start, end, trackId, clipId, plan), false);
+                    self->rows.setCaretPosition(0);
+                });
+            });
+        };
+        addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    }
+    ~ScoreNoteWindow() override { removeCustomComponent(0); }
+private:
+    using Selection = std::tuple<juce::String, juce::String, int, int, int>;
+    Selection currentSelection() {
+        const auto selected = [this](const char* name) {
+            auto* box = getComboBoxComponent(name);
+            return box ? box->getSelectedId() : 0;
+        };
+        return {getTextEditorContents("start"), getTextEditorContents("end"), selected("axis"), selected("track"), selected("clip")};
+    }
+    void clearResult() {
+        if (submitted_ && *submitted_ != currentSelection()) {
+            submitted_.reset();
+            rows.clear();
+        }
+    }
+    static juce::String describeNotes(const juce::var& report, const juce::String& start, const juce::String& end,
+                                      const juce::String& track, const juce::String& clip, const juce::String& plan) {
+        const auto& notes = *report["notes"].getArray();
+        juce::StringArray lines{TRANS("Matching notes") + "  " + report["count"].toString() + "    [" + start + ", " + end + ")"};
+        if (track.isNotEmpty()) lines.getReference(0) += "    " + track + (clip.isEmpty() ? juce::String{} : " / " + clip);
+        if (plan.isNotEmpty()) lines.getReference(0) += "    " + TRANS("Performance ticks") + " / " + plan;
+        if (int(report["count"]) > notes.size()) lines.add(TRANS("Showing the first 256 matches. Narrow the range to see more."));
+        for (const auto& note : notes) {
+            const auto target = note["pitch"].isVoid() ? note["soundSlotId"].toString()
+                : juce::MidiMessage::getMidiNoteName(int(note["pitch"]), true, true, 4) + " (" + note["pitch"].toString() + ")";
+            auto owner = note["clipId"].toString() + " / " + note["id"].toString();
+            if (note.hasProperty("trackId")) owner = note["trackId"].toString() + " / " + owner;
+            const auto probability = note.hasProperty("probability") ? "    " + TRANS("Probability") + " "
+                + juce::String::formatted("%.6g%%", 100.0 * double(note["probability"])) : juce::String{};
+            auto timing = note["startTick"].toString() + " - " + note["endTick"].toString();
+            if (plan.isNotEmpty())
+                timing = note["visitId"].toString() + "  " + note["performanceStartTick"].toString() + " - "
+                    + note["performanceEndTick"].toString() + "    (" + TRANS("Source ticks") + " " + timing + ")";
+            lines.add(target + "    " + timing + "    " + TRANS("Velocity") + " "
+                    + (note["velocity"].isVoid() ? TRANS("Unspecified") : note["velocity"].toString())
+                    + probability + "    " + owner);
+        }
+        return lines.joinIntoString("\n");
+    }
+    juce::TextEditor rows;
+    juce::StringArray planIds;
+    std::optional<Selection> submitted_;
+};
+
+class DurationWindow final : public juce::AlertWindow, private juce::FilenameComponentListener {
+public:
+    DurationWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                   std::function<void(std::function<void()>)> schedule)
+        : AlertWindow(TRANS("Check duration limit"), TRANS("Choose the provider's Offer JSON and the interval to compare."),
+                      juce::MessageBoxIconType::NoIcon, &owner), targets(sdkDurationTargets(*song)) {
+        juce::StringArray labels;
+        for (const auto& target : targets) {
+            if (target.clock == SdkDurationTarget::sourceTicks) labels.add(TRANS("Source ticks"));
+            else if (target.clock == SdkDurationTarget::visitTicks)
+                labels.add(TRANS("Performance ticks") + "  /  " + target.planId + "  /  " + target.itemId);
+            else labels.add(TRANS("Source frames") + "  /  " + target.itemId);
+        }
+        addComboBox("target", labels, TRANS("Time axis"));
+        addTextEditor("start", {}, TRANS("Start (inclusive)"));
+        addTextEditor("end", {}, TRANS("End (exclusive)"));
+        for (const auto* key : {"start", "end"}) {
+            getTextEditor(key)->setInputRestrictions(16, "0123456789");
+            getTextEditor(key)->onTextChange = [this] { clearResult(); };
+        }
+        offer.setSize(460, 28);
+        offer.addListener(this);
+        addCustomComponent(&offer);
+        result.setSize(460, 52);
+        result.setMultiLine(true);
+        result.setReadOnly(true);
+        result.setName(TRANS("Duration check result"));
+        addCustomComponent(&result);
+        addButton(TRANS("Compare interval"), 1, juce::KeyPress(juce::KeyPress::returnKey));
+        addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        auto* target = getComboBoxComponent("target");
+        target->onChange = [this, target, previous = -1]() mutable {
+            const auto index = target->getSelectedItemIndex();
+            if (index == previous || !juce::isPositiveAndBelow(index, int(targets.size()))) return;
+            previous = index;
+            getTextEditor("start")->setText(juce::String(targets[size_t(index)].start), false);
+            getTextEditor("end")->setText(juce::String(targets[size_t(index)].end), false);
+            clearResult();
+        };
+        target->setSelectedItemIndex(0, juce::dontSendNotification);
+        target->onChange();
+        auto* check = getButton(TRANS("Compare interval"));
+        check->onClick = [this, target, check, song, python, schedule] {
+            const auto index = target->getSelectedItemIndex();
+            if (!juce::isPositiveAndBelow(index, int(targets.size()))) return;
+            submitted = currentSelection();
+            const auto file = offer.getCurrentFile();
+            if (!file.existsAsFile()) { result.setText(TRANS("Choose an Offer JSON file."), false); return; }
+            const auto start = getTextEditorContents("start"), end = getTextEditorContents("end");
+            check->setEnabled(false);
+            result.setText(TRANS("Checking interval..."), false);
+            schedule([self = juce::Component::SafePointer(this), song, python, file, selected = targets[size_t(index)], start, end] {
+                bool within = false;
+                const auto status = compareSdkOfferDuration(*song, python, file, selected, start, end, within);
+                juce::MessageManager::callAsync([self, status, within] {
+                    if (!self) return;
+                    self->getButton(TRANS("Compare interval"))->setEnabled(true);
+                    if (self->submitted == self->currentSelection())
+                        self->result.setText(status.failed() ? status.getErrorMessage() : within
+                            ? TRANS("Within the offered duration limit.") : TRANS("Exceeds the offered duration limit."), false);
+                });
+            });
+        };
+    }
+    ~DurationWindow() override {
+        offer.removeListener(this);
+        removeCustomComponent(1);
+        removeCustomComponent(0);
+    }
+private:
+    using Selection = std::tuple<int, juce::String, juce::String, juce::File>;
+    Selection currentSelection() {
+        return {getComboBoxComponent("target")->getSelectedItemIndex(),
+                getTextEditorContents("start"), getTextEditorContents("end"), offer.getCurrentFile()};
+    }
+    void clearResult() {
+        if (submitted && *submitted != currentSelection()) {
+            submitted.reset();
+            result.clear();
+        }
+    }
+    void filenameComponentChanged(juce::FilenameComponent*) override { clearResult(); }
+    const std::vector<SdkDurationTarget> targets;
+    juce::FilenameComponent offer{TRANS("Offer JSON"), {}, false, false, false, "*.json", {}, TRANS("Choose an Offer JSON file.")};
+    juce::TextEditor result;
+    std::optional<Selection> submitted;
+};
+
 class OverviewWindow final : public juce::AlertWindow {
 public:
     OverviewWindow(const juce::String& title, const SdkScoreInspection& inspection, juce::Component& owner,
-                   std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool propose, SdkClipSaver saveClip, SdkRangeReader reader)
+                   std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool propose, SdkClipSaver saveClip, SdkRangeReader reader, SdkFrameReader readFrames)
         : AlertWindow(title, inspection.description, juce::MessageBoxIconType::InfoIcon, &owner) {
         timeline.setButtonText(TRANS("Clip and note timeline"));
         timeline.setSize(320, 28);
         timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, voices = inspection.voices,
-                            edits, propose, saveClip, packaged = bool(inspection.package), reader] {
+                            edits, propose, saveClip, packaged = bool(inspection.package), reader, readFrames] {
             if (timelineWindow) { timelineWindow->toFront(true); return; }
             juce::DialogWindow::LaunchOptions options;
             options.dialogTitle = TRANS("Clip and note timeline") + " / " + displayText(score->title);
@@ -627,7 +972,7 @@ public:
                 if (!edits->velocities.empty()) text += "  /  " + TRANS("Edited notes") + " " + juce::String(edits->velocities.size());
                 if (!edits->proposals.empty()) text += "  /  " + TRANS("Tool proposals") + " " + juce::String(edits->proposals.size());
                 if (safe) safe->timeline.setButtonText(text);
-            }));
+            }, readFrames));
             options.componentToCentreAround = this;
             options.associatedComponent = this;
             options.useNativeTitleBar = true;
@@ -666,11 +1011,310 @@ private:
 };
 }
 
+void showSdkSessionParts(juce::AlertWindow& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                         std::function<void(std::function<void()>)> schedule) {
+    juce::Component::SafePointer<juce::Button> button(owner.getButton(TRANS("Session parts")));
+    if (!button || !button->isEnabled()) return;
+    button->setEnabled(false);
+    schedule([owner = juce::Component::SafePointer(&owner), button, song, python] {
+        juce::var data;
+        const auto status = readSdkSessionParts(*song, python, data);
+        juce::MessageManager::callAsync([owner, button, song, status, data] {
+            if (!owner || !button) return;
+            button->setEnabled(true);
+            if (status.failed()) {
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, TRANS("Session parts"),
+                    status.getErrorMessage(), TRANS("Close"), owner.getComponent());
+                return;
+            }
+            (new SessionPartsWindow(*owner.getComponent(), *song, data))->enterModalState(true, nullptr, true);
+        });
+    });
+}
+
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
     const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool tool,
-    SdkClipSaver saveClip, SdkRangeReader reader) {
-    return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool),
-                                             std::move(saveClip), std::move(reader));
+    SdkClipSaver saveClip, SdkRangeReader reader, SdkFrameReader readFrames) {
+    return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool), std::move(saveClip), std::move(reader), std::move(readFrames));
+}
+
+void showSdkDurationWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                           std::function<void(std::function<void()>)> schedule) {
+    (new DurationWindow(owner, std::move(song), python, std::move(schedule)))->enterModalState(true, nullptr, true);
+}
+
+void showSdkNoteWindow(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                      std::function<void(std::function<void()>)> schedule) {
+    auto* dialog = new ScoreNoteWindow(owner, std::move(song), python, std::move(schedule));
+    dialog->enterModalState(true, nullptr, true);
+    dialog->getButton(TRANS("Find notes"))->onClick();
+}
+
+static void showSdkNativeRestoreDialog(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> project,
+    const juce::File& python, SdkReadinessFiles supplied, juce::Array<juce::var> devices,
+    const std::function<void(std::function<void()>)>& schedule) {
+    struct RestoreWindow final : juce::AlertWindow {
+        explicit RestoreWindow(juce::Component& parent)
+            : AlertWindow(TRANS("Native plug-in restore check"),
+                TRANS("Enter the renderer reported by the receiving host. This check does not load the plug-in."),
+                juce::MessageBoxIconType::NoIcon, &parent) {
+            result.setName(TRANS("Restore check result"));
+            result.setMultiLine(true);
+            result.setReadOnly(true);
+            result.setSize(520, 125);
+        }
+
+        ~RestoreWindow() override { removeCustomComponent(0); }
+
+        juce::TextEditor result;
+    };
+
+    auto* dialog = new RestoreWindow(owner);
+    juce::StringArray labels;
+    for (const auto& device : devices) {
+        const auto renderer = device["savedRenderer"];
+        labels.add(device["channelId"].toString() + " / " + device["deviceId"].toString()
+            + " / " + renderer["format"].toString() + " " + renderer["pluginId"].toString());
+    }
+    dialog->addComboBox("device", labels, TRANS("Saved device"));
+    dialog->addTextEditor("format", {}, TRANS("Reported plug-in format"));
+    dialog->addTextEditor("pluginId", {}, TRANS("Reported plug-in ID"));
+    dialog->addTextEditor("version", {}, TRANS("Reported version (optional)"));
+    dialog->addTextEditor("namespace", {}, TRANS("Reported namespace (optional)"));
+    dialog->addCustomComponent(&dialog->result);
+    dialog->addButton(TRANS("Check reported plug-in"), 1);
+    dialog->addButton(TRANS("No matching plug-in"), 2);
+    dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    const auto assess = [safe = juce::Component::SafePointer(dialog), project, python,
+                         supplied = std::move(supplied), devices = std::move(devices), schedule](bool found) {
+        if (!safe) return;
+        auto* selection = safe->getComboBoxComponent("device");
+        const int index = selection->getSelectedItemIndex();
+        if (!juce::isPositiveAndBelow(index, devices.size())) return;
+        juce::var renderer;
+        if (found) {
+            const auto format = safe->getTextEditor("format")->getText().trim();
+            const auto id = safe->getTextEditor("pluginId")->getText().trim();
+            if (format.isEmpty() || id.isEmpty()) {
+                safe->result.setText(TRANS("Enter the reported format and plug-in ID."), false);
+                return;
+            }
+            renderer = new juce::DynamicObject();
+            renderer.getDynamicObject()->setProperty("format", format);
+            renderer.getDynamicObject()->setProperty("pluginId", id);
+            for (const auto* key : {"version", "namespace"})
+                if (const auto value = safe->getTextEditor(key)->getText().trim(); value.isNotEmpty())
+                    renderer.getDynamicObject()->setProperty(key, value);
+        }
+        juce::var assessment(new juce::DynamicObject());
+        assessment.getDynamicObject()->setProperty("channelId", devices[index]["channelId"]);
+        assessment.getDynamicObject()->setProperty("deviceId", devices[index]["deviceId"]);
+        assessment.getDynamicObject()->setProperty("renderer", renderer);
+        selection->setEnabled(false);
+        safe->getButton(TRANS("Check reported plug-in"))->setEnabled(false);
+        safe->getButton(TRANS("No matching plug-in"))->setEnabled(false);
+        safe->result.setText(TRANS("Checking OSTFP package..."), false);
+        schedule([safe, project, python, supplied, assessment] {
+            juce::var report;
+            const auto status = assessSdkNativeRestore(*project, python, supplied, assessment, report);
+            juce::MessageManager::callAsync([safe, status, report] {
+                if (!safe) return;
+                safe->getComboBoxComponent("device")->setEnabled(true);
+                safe->getButton(TRANS("Check reported plug-in"))->setEnabled(true);
+                safe->getButton(TRANS("No matching plug-in"))->setEnabled(true);
+                if (status.failed()) { safe->result.setText(status.getErrorMessage(), false); return; }
+                const auto outcome = report["status"].toString() == "blocked" ? TRANS("Blocked") : TRANS("Further checks required");
+                auto text = outcome + " / " + juce::translate(report["reason"].toString());
+                if (const auto policy = report["onUnavailable"].toString(); policy.isNotEmpty())
+                    text += "\n" + TRANS("Saved policy when the plug-in is unavailable") + "  " + juce::translate(policy);
+                if (const auto state = report["savedState"]["assetId"].toString(); state.isNotEmpty())
+                    text += "\n" + TRANS("Verified saved state") + "  " + state;
+                if (const auto* findings = report["findings"].getArray())
+                    for (const auto& row : *findings)
+                        text += "\n" + row["code"].toString() + "  " + row["pointer"].toString()
+                            + "\n" + row["cause"].toString();
+                safe->result.setText(text, false);
+            });
+        });
+    };
+    dialog->getButton(TRANS("Check reported plug-in"))->onClick = [assess] { assess(true); };
+    dialog->getButton(TRANS("No matching plug-in"))->onClick = [assess] { assess(false); };
+    dialog->getComboBoxComponent("device")->onChange = [dialog] { dialog->result.clear(); };
+    dialog->enterModalState(true, nullptr, true);
+}
+
+void showSdkPackageReadiness(juce::Component& owner, std::shared_ptr<const SdkScoreInspection> song, juce::File python,
+                             juce::File source, std::function<void(std::function<void()>)> schedule) {
+    struct ReadinessWindow final : juce::AlertWindow {
+        ReadinessWindow(juce::Component& parent, std::shared_ptr<const SdkScoreInspection> project, juce::File runtime,
+                        juce::File openedSource, std::function<void(std::function<void()>)> run)
+            : AlertWindow(TRANS("OSTFP readiness"), {}, juce::MessageBoxIconType::NoIcon, &parent),
+              song(std::move(project)), python(std::move(runtime)), source(std::move(openedSource)), schedule(std::move(run)) {
+            if (!song->externalAssets.empty()) {
+                juce::StringArray labels;
+                for (const auto& asset : song->externalAssets) {
+                    labels.add(asset.id + "  /  " + asset.purpose);
+                    files.add(juce::File{});
+                }
+                addComboBox("external", labels, TRANS("External asset"));
+                addButton(TRANS("Supply local file…"), 1);
+                addButton(TRANS("Remove supplied file"), 2);
+                getComboBoxComponent("external")->onChange = [this] { updateControls(); };
+                getButton(TRANS("Supply local file…"))->onClick = [this] { chooseFile(); };
+                getButton(TRANS("Remove supplied file"))->onClick = [this] {
+                    setFile(getComboBoxComponent("external")->getSelectedItemIndex(), {});
+                };
+            }
+            result.setMultiLine(true);
+            result.setReadOnly(true);
+            result.setSize(640, 360);
+            result.setText(TRANS("Checking OSTFP package..."), false);
+            addCustomComponent(&result);
+            addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        }
+        ~ReadinessWindow() override { removeCustomComponent(0); }
+
+        void updateControls() {
+            if (auto* assets = getComboBoxComponent("external")) {
+                const int index = assets->getSelectedItemIndex();
+                const bool available = !busy && !chooser && juce::isPositiveAndBelow(index, files.size());
+                getButton(TRANS("Supply local file…"))->setEnabled(available);
+                getButton(TRANS("Remove supplied file"))->setEnabled(available && files[index] != juce::File{});
+                assets->setEnabled(!busy && !chooser);
+            }
+            if (auto* save = getButton(TRANS("Save stored WAV...")))
+                save->setEnabled(!busy && !chooser && !waveIds.isEmpty());
+            if (auto* restore = getButton(TRANS("Check native plug-in restore...")))
+                restore->setEnabled(!busy && !chooser && !nativeDevices.isEmpty());
+        }
+
+        void chooseFile() {
+            const int index = getComboBoxComponent("external")->getSelectedItemIndex();
+            chooser = std::make_shared<juce::FileChooser>(TRANS("Supply local file…"), files[index], "*");
+            updateControls();
+            chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                [safe = juce::Component::SafePointer(this), index](const juce::FileChooser& selected) {
+                    if (!safe) return;
+                    const auto file = selected.getResult();
+                    const auto keepAlive = std::move(safe->chooser);
+                    if (file != juce::File{}) safe->setFile(index, file);
+                    else safe->updateControls();
+                });
+        }
+
+        void setFile(int index, const juce::File& file) {
+            if (!juce::isPositiveAndBelow(index, files.size())) return;
+            files.set(index, file);
+            const auto& asset = song->externalAssets[static_cast<size_t>(index)];
+            auto label = asset.id + "  /  " + asset.purpose;
+            if (file != juce::File{}) label += "  /  " + file.getFileName();
+            getComboBoxComponent("external")->changeItemText(index + 1, label);
+            refresh();
+        }
+
+        SdkReadinessFiles suppliedFiles() const {
+            SdkReadinessFiles supplied;
+            for (int index = 0; index < files.size(); ++index) {
+                if (files[index] != juce::File{})
+                    supplied.emplace_back(song->externalAssets[static_cast<size_t>(index)].id, files[index]);
+            }
+            return supplied;
+        }
+
+        void selectWave() {
+            if (busy || chooser || waveIds.isEmpty()) return;
+            if (waveIds.size() == 1) { chooseWaveDestination(waveIds[0]); return; }
+            juce::PopupMenu menu;
+            for (int i = 0; i < waveIds.size(); ++i) menu.addItem(i + 1, waveIds[i]);
+            menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(getButton(TRANS("Save stored WAV..."))),
+                [safe = juce::Component::SafePointer(this), ids = waveIds](int choice) {
+                    if (safe && juce::isPositiveAndBelow(choice - 1, ids.size()))
+                        safe->chooseWaveDestination(ids[choice - 1]);
+                });
+        }
+
+        void chooseWaveDestination(const juce::String& id) {
+            if (busy || chooser || !waveIds.contains(id)) return;
+            const auto folder = source == juce::File{} ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                                                       : source.getParentDirectory();
+            chooser = std::make_shared<juce::FileChooser>(TRANS("Save stored WAV..."),
+                folder.getChildFile(juce::File::createLegalFileName(id) + ".wav"), "*.wav");
+            updateControls();
+            chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                                     | juce::FileBrowserComponent::warnAboutOverwriting,
+                [safe = juce::Component::SafePointer(this), id](const juce::FileChooser& selected) {
+                    if (!safe) return;
+                    const auto output = selected.getResult();
+                    const auto keepAlive = std::move(safe->chooser);
+                    if (output == juce::File{}) { safe->updateControls(); return; }
+                    safe->busy = true;
+                    safe->updateControls();
+                    safe->schedule([safe, project = safe->song, runtime = safe->python, opened = safe->source,
+                                    supplied = safe->suppliedFiles(), id, output] {
+                        const auto status = saveSdkReviewedFallbackWave(*project, runtime, id, opened, output, supplied);
+                        juce::MessageManager::callAsync([safe, status, output] {
+                            if (!safe) return;
+                            safe->busy = false;
+                            safe->updateControls();
+                            safe->setMessage(status.failed() ? status.getErrorMessage() : TRANS("Saved") + "  " + output.getFileName());
+                        });
+                    });
+                });
+        }
+
+        void refresh() {
+            setMessage(song->rejectedPackage ? TRANS("Studio could not open this project. Review the SDK diagnostics below.")
+                                             : juce::String{});
+            busy = true;
+            updateControls();
+            result.setText(TRANS("Checking OSTFP package..."), false);
+            schedule([safe = juce::Component::SafePointer(this), project = song, runtime = python,
+                      supplied = suppliedFiles()] {
+                juce::var data;
+                const auto status = project->rejectedPackage ? inspectRejectedSdkPackage(*project, runtime, data)
+                                                             : inspectSdkPackageReadiness(*project, runtime, data, supplied);
+                juce::MessageManager::callAsync([safe, status, data] {
+                    if (!safe) return;
+                    safe->result.setText(status.failed() ? status.getErrorMessage() : formatSdkPackageReadiness(data), false);
+                    safe->result.setCaretPosition(0);
+                    safe->waveIds.clear();
+                    if (const auto waves = data["retainedWaves"]; !safe->song->rejectedPackage && status.wasOk() && waves.isArray())
+                        for (const auto& wave : *waves.getArray()) safe->waveIds.add(wave.toString());
+                    if (!safe->waveIds.isEmpty() && !safe->getButton(TRANS("Save stored WAV..."))) {
+                        safe->addButton(TRANS("Save stored WAV..."), 3);
+                        safe->getButton(TRANS("Save stored WAV..."))->onClick = [safe] { if (safe) safe->selectWave(); };
+                    }
+                    safe->nativeDevices.clear();
+                    if (const auto devices = data["nativeDevices"]; !safe->song->rejectedPackage && status.wasOk() && devices.isArray())
+                        safe->nativeDevices = *devices.getArray();
+                    if (!safe->nativeDevices.isEmpty() && !safe->getButton(TRANS("Check native plug-in restore..."))) {
+                        safe->addButton(TRANS("Check native plug-in restore..."), 4);
+                        safe->getButton(TRANS("Check native plug-in restore..."))->onClick = [safe] {
+                            if (safe && !safe->busy && !safe->chooser && !safe->nativeDevices.isEmpty())
+                                showSdkNativeRestoreDialog(*safe.getComponent(), safe->song, safe->python,
+                                    safe->suppliedFiles(), safe->nativeDevices, safe->schedule);
+                        };
+                    }
+                    safe->busy = false;
+                    safe->updateControls();
+                });
+            });
+        }
+
+        std::shared_ptr<const SdkScoreInspection> song;
+        juce::File python;
+        juce::File source;
+        std::function<void(std::function<void()>)> schedule;
+        juce::Array<juce::File> files;
+        juce::StringArray waveIds;
+        juce::Array<juce::var> nativeDevices;
+        std::shared_ptr<juce::FileChooser> chooser;
+        juce::TextEditor result;
+        bool busy = false;
+    };
+    auto* dialog = new ReadinessWindow(owner, std::move(song), std::move(python), std::move(source), std::move(schedule));
+    dialog->enterModalState(true, nullptr, true);
+    dialog->refresh();
 }
 
 void showSdkProjectHistory(juce::Component& owner, const juce::Result& status, const juce::var& report, SdkHistorySave save) {
@@ -964,15 +1608,19 @@ void showSdkAudioReport(juce::AlertWindow& overview, const juce::String& report,
     std::vector<std::pair<juce::String, juce::String>> visits;
     if (inspected.score) {
         juce::StringArray labels;
+        std::vector<std::pair<juce::String, juce::String>> visits;
+        int initialVisit = 0;
         for (const auto& plan : inspected.score->performancePlans)
             for (const auto& visit : plan.visits) {
                 if (plan.id.find('\0') != std::string::npos || visit.id.find('\0') != std::string::npos) continue;
                 visits.emplace_back(juce::String(plan.id), juce::String(visit.id));
+                if (inspected.preparedVisit && inspected.preparedVisit->planId == visits.back().first
+                    && inspected.preparedVisit->visitId == visits.back().second) initialVisit = labels.size();
                 labels.add(visits.back().first + " / " + visits.back().second);
             }
         if (!visits.empty()) {
             dialog->addComboBox("visit", labels, TRANS("Performance plan / visit"));
-            dialog->getComboBoxComponent("visit")->setSelectedItemIndex(0, juce::dontSendNotification);
+            dialog->getComboBoxComponent("visit")->setSelectedItemIndex(initialVisit, juce::dontSendNotification);
             dialog->addTextEditor("visitTick", {}, TRANS("Visit tick (blank for whole visit)"));
             const auto label = TRANS("Inspect saved playback");
             dialog->addButton(label, 2);

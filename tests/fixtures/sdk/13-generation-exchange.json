@@ -1,0 +1,1243 @@
+{
+  "format": "OSTF-Authored-Generation-Exchange-Catalog",
+  "version": "1.0.0",
+  "release": "5.4.0",
+  "description": "Illustrative catalog of complete Generation Exchange 1.1 envelopes and actual hand-authored OSTFP artifacts. The wrapper is not a native protocol envelope. All job states, diagnostics and assessments are unexecuted examples; no AI-generated performance, renderer execution, validation pass or interoperability result is represented.",
+  "schemaEntry": {
+    "path": "../schema/ostf-generation-exchange-1.1.schema.json",
+    "appliesTo": "Each scenarios[].messages[] object, not this illustrative catalog wrapper."
+  },
+  "execution": {
+    "kind": "authored-fixture",
+    "engineExecuted": false,
+    "serviceExecuted": false,
+    "dspExecuted": false,
+    "runtimeExecuted": false,
+    "verificationPerformed": false
+  },
+  "setup": {
+    "baseContextId": "base-with-expression-and-dsp",
+    "outputContextId": "output-with-expression-and-dsp",
+    "candidateId": "candidate-structured-transform",
+    "jobId": "job-structured54",
+    "requestBytes": {
+      "path": "resources/request.json",
+      "inside": "10-generative-portable-project.ostfp",
+      "sha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+      "byteLength": 3579
+    },
+    "requestProject": {
+      "uri": "10-generative-portable-project.ostfp",
+      "sha256": "314929837f4ab1940016f8d1416d0f1395e8f410bbc7064a97aec007f5781873",
+      "byteLength": 21793,
+      "mediaType": "application/vnd.ostf-project+zip"
+    },
+    "originalSubmitEnvelope": {
+      "path": "11-generation-submit.json",
+      "sha256": "b161da273e4a50cadd226c5b5775217b05628d559e681e9a705cb4ca98a6f066",
+      "byteLength": 9568
+    },
+    "resultProject": {
+      "uri": "12-generation-candidate.ostfp",
+      "sha256": "61d637038b1c257d8ec1d0cfe44bfddef8080b0358a578e28712ed696bf92ded",
+      "byteLength": 31869,
+      "mediaType": "application/vnd.ostf-project+zip"
+    },
+    "authoredChanges": [
+      {
+        "document": "expression.json",
+        "location": "lanes[id=energy.main].points[atTick=30720].value",
+        "before": 0.75,
+        "after": 0.8
+      },
+      {
+        "document": "dsp.json",
+        "location": "graphs[id=portable-chain].nodes[id=feedback].gain",
+        "before": 0.25,
+        "after": 0.2
+      }
+    ],
+    "protectedBytes": [
+      {
+        "path": "score.ostf",
+        "sha256": "2822669e2f8a546f3a485e11f8a442660935612460a4f28784b97f992dd4d7b7",
+        "byteLength": 4838
+      },
+      {
+        "path": "production.json",
+        "sha256": "72803da5b300e392816bba5f6d22173dccf56b606f6b9093f03329c7b3fa69d8",
+        "byteLength": 2537
+      }
+    ],
+    "preservation": "The candidate copies the original Request bytes, capability/offer, base snapshot, protected Score/Production and source/coefficient resource bytes. Musical IDs are retained. Later Expression/DSP changes are part of exact-base freshness even though Score and Production hashes are unchanged.",
+    "snapshotPolicy": "contexts/base.ostfp and contexts/output.ostfp each contain complete music state and resource closure, including active Expression/DSP, with no native generation/reproducibility/exchange history. The full result artifact adds Candidate history and binds its active context to the output.",
+    "adoptionBoundary": "12-generation-candidate.ostfp is a staged result artifact. It contains no adoption receipt. Protocol success, delivery and the illustrative met assessments do not mutate the recipient project or establish artistic acceptance.",
+    "archiveIdentity": "ProjectArtifact digests bind exact full OSTFP ZIP bytes. Use the original file bytes or exact byte reassembly; a newly repacked archive with equivalent members is not automatically the same artifact.",
+    "authorization": "Assume transport authentication and scoped authorization in the hypothetical workflow. No credentials are embedded, and no message or resource URI grants code execution or project mutation authority."
+  },
+  "scenarios": [
+    {
+      "id": "normal-success-late-cancel-replay",
+      "description": "Authored normal path: filtered coherent offer, original submit, acceptance at queued sequence 0, running sequence 1, immutable candidate publication at sequence 2, then success at sequence 3 with exactly one requested candidate. A late cancellation and same-key submit replay return the identical terminal snapshot. No host adoption is shown.",
+      "messages": [
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-capabilities-request",
+          "operation": "capabilitiesRequest",
+          "payload": {
+            "operations": [
+              "transform"
+            ],
+            "outputModes": [
+              "symbolic"
+            ],
+            "knownCapabilityIds": []
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-capabilities-response",
+          "operation": "capabilitiesResponse",
+          "payload": {
+            "coverage": "filtered",
+            "capabilities": [
+              {
+                "id": "unexecuted-authoring-capability",
+                "engine": {
+                  "id": "org.ostf.examples.illustrative-author",
+                  "version": "1.0.0"
+                },
+                "declarationBasis": "authored-fixture",
+                "description": "Illustrative capability snapshot; no deployed engine or executed job is represented.",
+                "offers": [
+                  {
+                    "id": "structured-transform-offer",
+                    "operations": [
+                      "transform"
+                    ],
+                    "outputModes": [
+                      "symbolic"
+                    ],
+                    "materialDomains": [
+                      "monophonic",
+                      "single-instrument-polyphonic"
+                    ],
+                    "conditioningKinds": [
+                      "score",
+                      "expression",
+                      "portable-dsp"
+                    ],
+                    "outputKinds": [
+                      "expression",
+                      "portable-dsp"
+                    ],
+                    "granularities": [
+                      "project"
+                    ],
+                    "editSupport": [],
+                    "constraintKinds": [],
+                    "audioFormats": [],
+                    "maxCandidateCount": 1,
+                    "limitations": [
+                      "Authored fixture only; no model, graph editor or audio renderer was executed.",
+                      "This offer supplies structured documents, not completed audio or a proof of acoustic equivalence."
+                    ]
+                  }
+                ]
+              }
+            ],
+            "resources": []
+          },
+          "inReplyTo": "g54-capabilities-request"
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "submit-structured54",
+          "operation": "submit",
+          "payload": {
+            "idempotencyKey": "example-structured54-v1",
+            "request": {
+              "id": "request-structured-transform",
+              "baseContextId": "base-with-expression-and-dsp",
+              "operation": "transform",
+              "outputMode": "symbolic",
+              "scope": {
+                "kind": "selection",
+                "target": {
+                  "contextId": "base-with-expression-and-dsp",
+                  "jsonPointers": [
+                    {
+                      "document": "expression",
+                      "pointer": ""
+                    },
+                    {
+                      "document": "dsp",
+                      "pointer": ""
+                    }
+                  ]
+                },
+                "readContext": [
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "score",
+                        "pointer": ""
+                      }
+                    ]
+                  },
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "production",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                ],
+                "protected": [
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "score",
+                        "pointer": ""
+                      }
+                    ]
+                  },
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "production",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                ],
+                "description": "Only Expression and DSP documents may change; preserve current Score/Production and all references required by those protected owners."
+              },
+              "prompt": {
+                "text": "Refine the expressive intent and portable graph parameters for a brighter chorus. Return the actual native Expression and DSP data, retaining all required graph identities and protected Score/Production data. Do not report an audio render or measured result.",
+                "language": "en"
+              },
+              "conditioning": [
+                {
+                  "id": "condition-score",
+                  "kind": "score",
+                  "selection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "score",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "condition-expression",
+                  "kind": "expression",
+                  "selection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "expression",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "condition-dsp",
+                  "kind": "portable-dsp",
+                  "selection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "dsp",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                }
+              ],
+              "outputRequirements": [
+                {
+                  "id": "out-expression",
+                  "priority": "required",
+                  "kind": "expression",
+                  "granularity": "project",
+                  "coverage": "complete",
+                  "baseSelection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "expression",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "out-dsp",
+                  "priority": "required",
+                  "kind": "portable-dsp",
+                  "granularity": "project",
+                  "coverage": "complete",
+                  "baseSelection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "dsp",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                }
+              ],
+              "editRequirements": [],
+              "constraints": [],
+              "candidateCount": 1,
+              "engineCapabilityId": "unexecuted-authoring-capability",
+              "offerId": "structured-transform-offer",
+              "reproducibility": {
+                "mode": "stored-output"
+              }
+            },
+            "requestBytesBase64": "ewogICJpZCI6ICJyZXF1ZXN0LXN0cnVjdHVyZWQtdHJhbnNmb3JtIiwKICAiYmFzZUNvbnRleHRJZCI6ICJiYXNlLXdpdGgtZXhwcmVzc2lvbi1hbmQtZHNwIiwKICAib3BlcmF0aW9uIjogInRyYW5zZm9ybSIsCiAgIm91dHB1dE1vZGUiOiAic3ltYm9saWMiLAogICJzY29wZSI6IHsKICAgICJraW5kIjogInNlbGVjdGlvbiIsCiAgICAidGFyZ2V0IjogewogICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAianNvblBvaW50ZXJzIjogWwogICAgICAgIHsKICAgICAgICAgICJkb2N1bWVudCI6ICJleHByZXNzaW9uIiwKICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJkb2N1bWVudCI6ICJkc3AiLAogICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgIH0KICAgICAgXQogICAgfSwKICAgICJyZWFkQ29udGV4dCI6IFsKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfSwKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInByb2R1Y3Rpb24iLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICBdLAogICAgInByb3RlY3RlZCI6IFsKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfSwKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInByb2R1Y3Rpb24iLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICBdLAogICAgImRlc2NyaXB0aW9uIjogIk9ubHkgRXhwcmVzc2lvbiBhbmQgRFNQIGRvY3VtZW50cyBtYXkgY2hhbmdlOyBwcmVzZXJ2ZSBjdXJyZW50IFNjb3JlL1Byb2R1Y3Rpb24gYW5kIGFsbCByZWZlcmVuY2VzIHJlcXVpcmVkIGJ5IHRob3NlIHByb3RlY3RlZCBvd25lcnMuIgogIH0sCiAgInByb21wdCI6IHsKICAgICJ0ZXh0IjogIlJlZmluZSB0aGUgZXhwcmVzc2l2ZSBpbnRlbnQgYW5kIHBvcnRhYmxlIGdyYXBoIHBhcmFtZXRlcnMgZm9yIGEgYnJpZ2h0ZXIgY2hvcnVzLiBSZXR1cm4gdGhlIGFjdHVhbCBuYXRpdmUgRXhwcmVzc2lvbiBhbmQgRFNQIGRhdGEsIHJldGFpbmluZyBhbGwgcmVxdWlyZWQgZ3JhcGggaWRlbnRpdGllcyBhbmQgcHJvdGVjdGVkIFNjb3JlL1Byb2R1Y3Rpb24gZGF0YS4gRG8gbm90IHJlcG9ydCBhbiBhdWRpbyByZW5kZXIgb3IgbWVhc3VyZWQgcmVzdWx0LiIsCiAgICAibGFuZ3VhZ2UiOiAiZW4iCiAgfSwKICAiY29uZGl0aW9uaW5nIjogWwogICAgewogICAgICAiaWQiOiAiY29uZGl0aW9uLXNjb3JlIiwKICAgICAgImtpbmQiOiAic2NvcmUiLAogICAgICAic2VsZWN0aW9uIjogewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogImNvbmRpdGlvbi1leHByZXNzaW9uIiwKICAgICAgImtpbmQiOiAiZXhwcmVzc2lvbiIsCiAgICAgICJzZWxlY3Rpb24iOiB7CiAgICAgICAgImNvbnRleHRJZCI6ICJiYXNlLXdpdGgtZXhwcmVzc2lvbi1hbmQtZHNwIiwKICAgICAgICAianNvblBvaW50ZXJzIjogWwogICAgICAgICAgewogICAgICAgICAgICAiZG9jdW1lbnQiOiAiZXhwcmVzc2lvbiIsCiAgICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICAgIH0KICAgICAgICBdCiAgICAgIH0KICAgIH0sCiAgICB7CiAgICAgICJpZCI6ICJjb25kaXRpb24tZHNwIiwKICAgICAgImtpbmQiOiAicG9ydGFibGUtZHNwIiwKICAgICAgInNlbGVjdGlvbiI6IHsKICAgICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAgICJqc29uUG9pbnRlcnMiOiBbCiAgICAgICAgICB7CiAgICAgICAgICAgICJkb2N1bWVudCI6ICJkc3AiLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICB9CiAgXSwKICAib3V0cHV0UmVxdWlyZW1lbnRzIjogWwogICAgewogICAgICAiaWQiOiAib3V0LWV4cHJlc3Npb24iLAogICAgICAicHJpb3JpdHkiOiAicmVxdWlyZWQiLAogICAgICAia2luZCI6ICJleHByZXNzaW9uIiwKICAgICAgImdyYW51bGFyaXR5IjogInByb2plY3QiLAogICAgICAiY292ZXJhZ2UiOiAiY29tcGxldGUiLAogICAgICAiYmFzZVNlbGVjdGlvbiI6IHsKICAgICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAgICJqc29uUG9pbnRlcnMiOiBbCiAgICAgICAgICB7CiAgICAgICAgICAgICJkb2N1bWVudCI6ICJleHByZXNzaW9uIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogIm91dC1kc3AiLAogICAgICAicHJpb3JpdHkiOiAicmVxdWlyZWQiLAogICAgICAia2luZCI6ICJwb3J0YWJsZS1kc3AiLAogICAgICAiZ3JhbnVsYXJpdHkiOiAicHJvamVjdCIsCiAgICAgICJjb3ZlcmFnZSI6ICJjb21wbGV0ZSIsCiAgICAgICJiYXNlU2VsZWN0aW9uIjogewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogImRzcCIsCiAgICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICAgIH0KICAgICAgICBdCiAgICAgIH0KICAgIH0KICBdLAogICJlZGl0UmVxdWlyZW1lbnRzIjogW10sCiAgImNvbnN0cmFpbnRzIjogW10sCiAgImNhbmRpZGF0ZUNvdW50IjogMSwKICAiZW5naW5lQ2FwYWJpbGl0eUlkIjogInVuZXhlY3V0ZWQtYXV0aG9yaW5nLWNhcGFiaWxpdHkiLAogICJvZmZlcklkIjogInN0cnVjdHVyZWQtdHJhbnNmb3JtLW9mZmVyIiwKICAicmVwcm9kdWNpYmlsaXR5IjogewogICAgIm1vZGUiOiAic3RvcmVkLW91dHB1dCIKICB9Cn0K",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "requestByteLength": 3579,
+            "requestProject": {
+              "uri": "10-generative-portable-project.ostfp",
+              "sha256": "314929837f4ab1940016f8d1416d0f1395e8f410bbc7064a97aec007f5781873",
+              "byteLength": 21793,
+              "mediaType": "application/vnd.ostf-project+zip"
+            }
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-accepted",
+          "operation": "submission",
+          "payload": {
+            "disposition": "accepted",
+            "job": {
+              "jobId": "job-structured54",
+              "requestId": "request-structured-transform",
+              "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+              "sequence": 0,
+              "state": "queued",
+              "cancellationRequested": false,
+              "candidateIds": []
+            },
+            "engineCapability": {
+              "id": "unexecuted-authoring-capability",
+              "engine": {
+                "id": "org.ostf.examples.illustrative-author",
+                "version": "1.0.0"
+              },
+              "declarationBasis": "authored-fixture",
+              "description": "Illustrative capability snapshot; no deployed engine or executed job is represented.",
+              "offers": [
+                {
+                  "id": "structured-transform-offer",
+                  "operations": [
+                    "transform"
+                  ],
+                  "outputModes": [
+                    "symbolic"
+                  ],
+                  "materialDomains": [
+                    "monophonic",
+                    "single-instrument-polyphonic"
+                  ],
+                  "conditioningKinds": [
+                    "score",
+                    "expression",
+                    "portable-dsp"
+                  ],
+                  "outputKinds": [
+                    "expression",
+                    "portable-dsp"
+                  ],
+                  "granularities": [
+                    "project"
+                  ],
+                  "editSupport": [],
+                  "constraintKinds": [],
+                  "audioFormats": [],
+                  "maxCandidateCount": 1,
+                  "limitations": [
+                    "Authored fixture only; no model, graph editor or audio renderer was executed.",
+                    "This offer supplies structured documents, not completed audio or a proof of acoustic equivalence."
+                  ]
+                }
+              ]
+            },
+            "offerId": "structured-transform-offer"
+          },
+          "inReplyTo": "submit-structured54"
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-status-request",
+          "operation": "statusRequest",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "afterSequence": 0
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-running",
+          "operation": "jobState",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestId": "request-structured-transform",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "sequence": 1,
+            "state": "running",
+            "cancellationRequested": false,
+            "candidateIds": []
+          },
+          "inReplyTo": "g54-status-request"
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-candidate",
+          "operation": "candidate",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestId": "request-structured-transform",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "publishedAtSequence": 2,
+            "candidate": {
+              "id": "candidate-structured-transform",
+              "requestId": "request-structured-transform",
+              "engineCapabilityId": "unexecuted-authoring-capability",
+              "offerId": "structured-transform-offer",
+              "baseContextId": "base-with-expression-and-dsp",
+              "outputContextId": "output-with-expression-and-dsp",
+              "origin": {
+                "kind": "authored-fixture",
+                "description": "Hand-authored structured output for an unexecuted Generation Exchange workflow. Only one later Expression point and one portable feedback gain were changed. No AI, converter, renderer, protocol service, measurement or verification was executed."
+              },
+              "outputs": [
+                {
+                  "id": "output-expression",
+                  "requirementId": "out-expression",
+                  "selection": {
+                    "contextId": "output-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "expression",
+                        "pointer": ""
+                      }
+                    ]
+                  },
+                  "coverage": {
+                    "granularity": "project",
+                    "status": "complete",
+                    "universe": {
+                      "contextId": "output-with-expression-and-dsp",
+                      "jsonPointers": [
+                        {
+                          "document": "expression",
+                          "pointer": ""
+                        }
+                      ]
+                    },
+                    "covered": [
+                      {
+                        "contextId": "output-with-expression-and-dsp",
+                        "jsonPointers": [
+                          {
+                            "document": "expression",
+                            "pointer": ""
+                          }
+                        ]
+                      }
+                    ],
+                    "gaps": []
+                  },
+                  "resourceIds": [
+                    "snapshot-output"
+                  ],
+                  "description": "The complete native Expression document is present in the output context. energy.main at tick 30720 is authored as 0.8 instead of 0.75; all lane and vocabulary identities remain the same."
+                },
+                {
+                  "id": "output-portable-dsp",
+                  "requirementId": "out-dsp",
+                  "selection": {
+                    "contextId": "output-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "dsp",
+                        "pointer": ""
+                      }
+                    ]
+                  },
+                  "coverage": {
+                    "granularity": "project",
+                    "status": "complete",
+                    "universe": {
+                      "contextId": "output-with-expression-and-dsp",
+                      "jsonPointers": [
+                        {
+                          "document": "dsp",
+                          "pointer": ""
+                        }
+                      ]
+                    },
+                    "covered": [
+                      {
+                        "contextId": "output-with-expression-and-dsp",
+                        "jsonPointers": [
+                          {
+                            "document": "dsp",
+                            "pointer": ""
+                          }
+                        ]
+                      }
+                    ],
+                    "gaps": []
+                  },
+                  "resourceIds": [
+                    "snapshot-output"
+                  ],
+                  "description": "The complete native DSP document and required source/coefficient resources are present in the output context. portable-chain node feedback has gain 0.2 instead of 0.25. No acoustic outcome is claimed."
+                }
+              ],
+              "assessments": [
+                {
+                  "id": "expected-expression-provided",
+                  "requirementId": "out-expression",
+                  "status": "met",
+                  "basis": "authored-fixture",
+                  "detail": "Illustrative expected structural outcome: the requested complete native Expression selection is supplied. This is not a performed verification, artistic acceptance or measurement of a brighter chorus.",
+                  "affectedSelection": {
+                    "contextId": "output-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "expression",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "expected-dsp-provided",
+                  "requirementId": "out-dsp",
+                  "status": "met",
+                  "basis": "authored-fixture",
+                  "detail": "Illustrative expected structural outcome: the requested complete native Portable DSP selection and its resource closure are supplied. The graph was not executed and perceived brightness, fidelity and acoustic equivalence were not evaluated.",
+                  "affectedSelection": {
+                    "contextId": "output-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "dsp",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                }
+              ],
+              "editabilityClaims": [],
+              "reproducibility": "stored-output-only"
+            },
+            "resultProject": {
+              "uri": "12-generation-candidate.ostfp",
+              "sha256": "61d637038b1c257d8ec1d0cfe44bfddef8080b0358a578e28712ed696bf92ded",
+              "byteLength": 31869,
+              "mediaType": "application/vnd.ostf-project+zip"
+            }
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-published-state",
+          "operation": "jobState",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestId": "request-structured-transform",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "sequence": 2,
+            "state": "running",
+            "cancellationRequested": false,
+            "candidateIds": [
+              "candidate-structured-transform"
+            ]
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-succeeded",
+          "operation": "jobState",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestId": "request-structured-transform",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "sequence": 3,
+            "state": "succeeded",
+            "cancellationRequested": false,
+            "candidateIds": [
+              "candidate-structured-transform"
+            ]
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-late-cancel",
+          "operation": "cancel",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "reason": "Illustrative cancellation request received after immutable success."
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-already-terminal",
+          "operation": "cancellation",
+          "payload": {
+            "disposition": "already-terminal",
+            "job": {
+              "jobId": "job-structured54",
+              "requestId": "request-structured-transform",
+              "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+              "sequence": 3,
+              "state": "succeeded",
+              "cancellationRequested": false,
+              "candidateIds": [
+                "candidate-structured-transform"
+              ]
+            }
+          },
+          "inReplyTo": "g54-late-cancel"
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-submit-replay",
+          "operation": "submit",
+          "payload": {
+            "idempotencyKey": "example-structured54-v1",
+            "request": {
+              "id": "request-structured-transform",
+              "baseContextId": "base-with-expression-and-dsp",
+              "operation": "transform",
+              "outputMode": "symbolic",
+              "scope": {
+                "kind": "selection",
+                "target": {
+                  "contextId": "base-with-expression-and-dsp",
+                  "jsonPointers": [
+                    {
+                      "document": "expression",
+                      "pointer": ""
+                    },
+                    {
+                      "document": "dsp",
+                      "pointer": ""
+                    }
+                  ]
+                },
+                "readContext": [
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "score",
+                        "pointer": ""
+                      }
+                    ]
+                  },
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "production",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                ],
+                "protected": [
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "score",
+                        "pointer": ""
+                      }
+                    ]
+                  },
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "production",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                ],
+                "description": "Only Expression and DSP documents may change; preserve current Score/Production and all references required by those protected owners."
+              },
+              "prompt": {
+                "text": "Refine the expressive intent and portable graph parameters for a brighter chorus. Return the actual native Expression and DSP data, retaining all required graph identities and protected Score/Production data. Do not report an audio render or measured result.",
+                "language": "en"
+              },
+              "conditioning": [
+                {
+                  "id": "condition-score",
+                  "kind": "score",
+                  "selection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "score",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "condition-expression",
+                  "kind": "expression",
+                  "selection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "expression",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "condition-dsp",
+                  "kind": "portable-dsp",
+                  "selection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "dsp",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                }
+              ],
+              "outputRequirements": [
+                {
+                  "id": "out-expression",
+                  "priority": "required",
+                  "kind": "expression",
+                  "granularity": "project",
+                  "coverage": "complete",
+                  "baseSelection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "expression",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "out-dsp",
+                  "priority": "required",
+                  "kind": "portable-dsp",
+                  "granularity": "project",
+                  "coverage": "complete",
+                  "baseSelection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "dsp",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                }
+              ],
+              "editRequirements": [],
+              "constraints": [],
+              "candidateCount": 1,
+              "engineCapabilityId": "unexecuted-authoring-capability",
+              "offerId": "structured-transform-offer",
+              "reproducibility": {
+                "mode": "stored-output"
+              }
+            },
+            "requestBytesBase64": "ewogICJpZCI6ICJyZXF1ZXN0LXN0cnVjdHVyZWQtdHJhbnNmb3JtIiwKICAiYmFzZUNvbnRleHRJZCI6ICJiYXNlLXdpdGgtZXhwcmVzc2lvbi1hbmQtZHNwIiwKICAib3BlcmF0aW9uIjogInRyYW5zZm9ybSIsCiAgIm91dHB1dE1vZGUiOiAic3ltYm9saWMiLAogICJzY29wZSI6IHsKICAgICJraW5kIjogInNlbGVjdGlvbiIsCiAgICAidGFyZ2V0IjogewogICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAianNvblBvaW50ZXJzIjogWwogICAgICAgIHsKICAgICAgICAgICJkb2N1bWVudCI6ICJleHByZXNzaW9uIiwKICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJkb2N1bWVudCI6ICJkc3AiLAogICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgIH0KICAgICAgXQogICAgfSwKICAgICJyZWFkQ29udGV4dCI6IFsKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfSwKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInByb2R1Y3Rpb24iLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICBdLAogICAgInByb3RlY3RlZCI6IFsKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfSwKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInByb2R1Y3Rpb24iLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICBdLAogICAgImRlc2NyaXB0aW9uIjogIk9ubHkgRXhwcmVzc2lvbiBhbmQgRFNQIGRvY3VtZW50cyBtYXkgY2hhbmdlOyBwcmVzZXJ2ZSBjdXJyZW50IFNjb3JlL1Byb2R1Y3Rpb24gYW5kIGFsbCByZWZlcmVuY2VzIHJlcXVpcmVkIGJ5IHRob3NlIHByb3RlY3RlZCBvd25lcnMuIgogIH0sCiAgInByb21wdCI6IHsKICAgICJ0ZXh0IjogIlJlZmluZSB0aGUgZXhwcmVzc2l2ZSBpbnRlbnQgYW5kIHBvcnRhYmxlIGdyYXBoIHBhcmFtZXRlcnMgZm9yIGEgYnJpZ2h0ZXIgY2hvcnVzLiBSZXR1cm4gdGhlIGFjdHVhbCBuYXRpdmUgRXhwcmVzc2lvbiBhbmQgRFNQIGRhdGEsIHJldGFpbmluZyBhbGwgcmVxdWlyZWQgZ3JhcGggaWRlbnRpdGllcyBhbmQgcHJvdGVjdGVkIFNjb3JlL1Byb2R1Y3Rpb24gZGF0YS4gRG8gbm90IHJlcG9ydCBhbiBhdWRpbyByZW5kZXIgb3IgbWVhc3VyZWQgcmVzdWx0LiIsCiAgICAibGFuZ3VhZ2UiOiAiZW4iCiAgfSwKICAiY29uZGl0aW9uaW5nIjogWwogICAgewogICAgICAiaWQiOiAiY29uZGl0aW9uLXNjb3JlIiwKICAgICAgImtpbmQiOiAic2NvcmUiLAogICAgICAic2VsZWN0aW9uIjogewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogImNvbmRpdGlvbi1leHByZXNzaW9uIiwKICAgICAgImtpbmQiOiAiZXhwcmVzc2lvbiIsCiAgICAgICJzZWxlY3Rpb24iOiB7CiAgICAgICAgImNvbnRleHRJZCI6ICJiYXNlLXdpdGgtZXhwcmVzc2lvbi1hbmQtZHNwIiwKICAgICAgICAianNvblBvaW50ZXJzIjogWwogICAgICAgICAgewogICAgICAgICAgICAiZG9jdW1lbnQiOiAiZXhwcmVzc2lvbiIsCiAgICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICAgIH0KICAgICAgICBdCiAgICAgIH0KICAgIH0sCiAgICB7CiAgICAgICJpZCI6ICJjb25kaXRpb24tZHNwIiwKICAgICAgImtpbmQiOiAicG9ydGFibGUtZHNwIiwKICAgICAgInNlbGVjdGlvbiI6IHsKICAgICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAgICJqc29uUG9pbnRlcnMiOiBbCiAgICAgICAgICB7CiAgICAgICAgICAgICJkb2N1bWVudCI6ICJkc3AiLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICB9CiAgXSwKICAib3V0cHV0UmVxdWlyZW1lbnRzIjogWwogICAgewogICAgICAiaWQiOiAib3V0LWV4cHJlc3Npb24iLAogICAgICAicHJpb3JpdHkiOiAicmVxdWlyZWQiLAogICAgICAia2luZCI6ICJleHByZXNzaW9uIiwKICAgICAgImdyYW51bGFyaXR5IjogInByb2plY3QiLAogICAgICAiY292ZXJhZ2UiOiAiY29tcGxldGUiLAogICAgICAiYmFzZVNlbGVjdGlvbiI6IHsKICAgICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAgICJqc29uUG9pbnRlcnMiOiBbCiAgICAgICAgICB7CiAgICAgICAgICAgICJkb2N1bWVudCI6ICJleHByZXNzaW9uIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogIm91dC1kc3AiLAogICAgICAicHJpb3JpdHkiOiAicmVxdWlyZWQiLAogICAgICAia2luZCI6ICJwb3J0YWJsZS1kc3AiLAogICAgICAiZ3JhbnVsYXJpdHkiOiAicHJvamVjdCIsCiAgICAgICJjb3ZlcmFnZSI6ICJjb21wbGV0ZSIsCiAgICAgICJiYXNlU2VsZWN0aW9uIjogewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogImRzcCIsCiAgICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICAgIH0KICAgICAgICBdCiAgICAgIH0KICAgIH0KICBdLAogICJlZGl0UmVxdWlyZW1lbnRzIjogW10sCiAgImNvbnN0cmFpbnRzIjogW10sCiAgImNhbmRpZGF0ZUNvdW50IjogMSwKICAiZW5naW5lQ2FwYWJpbGl0eUlkIjogInVuZXhlY3V0ZWQtYXV0aG9yaW5nLWNhcGFiaWxpdHkiLAogICJvZmZlcklkIjogInN0cnVjdHVyZWQtdHJhbnNmb3JtLW9mZmVyIiwKICAicmVwcm9kdWNpYmlsaXR5IjogewogICAgIm1vZGUiOiAic3RvcmVkLW91dHB1dCIKICB9Cn0K",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "requestByteLength": 3579,
+            "requestProject": {
+              "uri": "10-generative-portable-project.ostfp",
+              "sha256": "314929837f4ab1940016f8d1416d0f1395e8f410bbc7064a97aec007f5781873",
+              "byteLength": 21793,
+              "mediaType": "application/vnd.ostf-project+zip"
+            }
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-replayed",
+          "operation": "submission",
+          "payload": {
+            "disposition": "replayed",
+            "job": {
+              "jobId": "job-structured54",
+              "requestId": "request-structured-transform",
+              "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+              "sequence": 3,
+              "state": "succeeded",
+              "cancellationRequested": false,
+              "candidateIds": [
+                "candidate-structured-transform"
+              ]
+            },
+            "engineCapability": {
+              "id": "unexecuted-authoring-capability",
+              "engine": {
+                "id": "org.ostf.examples.illustrative-author",
+                "version": "1.0.0"
+              },
+              "declarationBasis": "authored-fixture",
+              "description": "Illustrative capability snapshot; no deployed engine or executed job is represented.",
+              "offers": [
+                {
+                  "id": "structured-transform-offer",
+                  "operations": [
+                    "transform"
+                  ],
+                  "outputModes": [
+                    "symbolic"
+                  ],
+                  "materialDomains": [
+                    "monophonic",
+                    "single-instrument-polyphonic"
+                  ],
+                  "conditioningKinds": [
+                    "score",
+                    "expression",
+                    "portable-dsp"
+                  ],
+                  "outputKinds": [
+                    "expression",
+                    "portable-dsp"
+                  ],
+                  "granularities": [
+                    "project"
+                  ],
+                  "editSupport": [],
+                  "constraintKinds": [],
+                  "audioFormats": [],
+                  "maxCandidateCount": 1,
+                  "limitations": [
+                    "Authored fixture only; no model, graph editor or audio renderer was executed.",
+                    "This offer supplies structured documents, not completed audio or a proof of acoustic equivalence."
+                  ]
+                }
+              ]
+            },
+            "offerId": "structured-transform-offer"
+          },
+          "inReplyTo": "g54-submit-replay"
+        }
+      ]
+    },
+    {
+      "id": "alternative-early-cancellation",
+      "description": "Alternative continuation immediately after g54-running in the normal scenario, before g54-candidate. It replaces the normal suffix and is not a continuation after success. The request flag is set at sequence 2; cancellation finishes at sequence 3 without a candidate. Repeated cancellation returns the same terminal snapshot.",
+      "messages": [
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-alt-cancel",
+          "operation": "cancel",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "reason": "Illustrative early cancellation before any candidate publication."
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-alt-cancel-requested",
+          "operation": "cancellation",
+          "payload": {
+            "disposition": "requested",
+            "job": {
+              "jobId": "job-structured54",
+              "requestId": "request-structured-transform",
+              "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+              "sequence": 2,
+              "state": "running",
+              "cancellationRequested": true,
+              "candidateIds": []
+            }
+          },
+          "inReplyTo": "g54-alt-cancel"
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-alt-cancelled",
+          "operation": "jobState",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestId": "request-structured-transform",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "sequence": 3,
+            "state": "cancelled",
+            "cancellationRequested": true,
+            "candidateIds": []
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-alt-repeat-cancel",
+          "operation": "cancel",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2"
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-alt-cancel-terminal",
+          "operation": "cancellation",
+          "payload": {
+            "disposition": "already-terminal",
+            "job": {
+              "jobId": "job-structured54",
+              "requestId": "request-structured-transform",
+              "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+              "sequence": 3,
+              "state": "cancelled",
+              "cancellationRequested": true,
+              "candidateIds": []
+            }
+          },
+          "inReplyTo": "g54-alt-repeat-cancel"
+        }
+      ]
+    },
+    {
+      "id": "alternative-failure",
+      "description": "Alternative continuation immediately after g54-running, before any candidate. It replaces the normal suffix and does not follow success or cancellation. Failed sequence 2 contains an error diagnostic; a later poll returns the same immutable failed snapshot.",
+      "messages": [
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-alt-failed",
+          "operation": "jobState",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestId": "request-structured-transform",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "sequence": 2,
+            "state": "failed",
+            "cancellationRequested": false,
+            "candidateIds": [],
+            "diagnostics": [
+              {
+                "code": "INTERNAL_ERROR",
+                "severity": "error",
+                "message": "Hypothetical service failure before the requested candidate count was published; this authored example records no actual incident."
+              }
+            ]
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-alt-failed-status",
+          "operation": "statusRequest",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "afterSequence": 1
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-alt-failed-repeated",
+          "operation": "jobState",
+          "payload": {
+            "jobId": "job-structured54",
+            "requestId": "request-structured-transform",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "sequence": 2,
+            "state": "failed",
+            "cancellationRequested": false,
+            "candidateIds": [],
+            "diagnostics": [
+              {
+                "code": "INTERNAL_ERROR",
+                "severity": "error",
+                "message": "Hypothetical service failure before the requested candidate count was published; this authored example records no actual incident."
+              }
+            ]
+          },
+          "inReplyTo": "g54-alt-failed-status"
+        }
+      ]
+    },
+    {
+      "id": "alternative-submission-rejection",
+      "description": "Independent alternative with no pre-existing job or idempotency entry. A hypothetical peer cannot obtain the actual requestProject bytes and rejects before acceptance. It is not a retry of an already accepted job; the same release request remains intact.",
+      "messages": [
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-alt-submit-unavailable",
+          "operation": "submit",
+          "payload": {
+            "idempotencyKey": "example-structured54-v1",
+            "request": {
+              "id": "request-structured-transform",
+              "baseContextId": "base-with-expression-and-dsp",
+              "operation": "transform",
+              "outputMode": "symbolic",
+              "scope": {
+                "kind": "selection",
+                "target": {
+                  "contextId": "base-with-expression-and-dsp",
+                  "jsonPointers": [
+                    {
+                      "document": "expression",
+                      "pointer": ""
+                    },
+                    {
+                      "document": "dsp",
+                      "pointer": ""
+                    }
+                  ]
+                },
+                "readContext": [
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "score",
+                        "pointer": ""
+                      }
+                    ]
+                  },
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "production",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                ],
+                "protected": [
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "score",
+                        "pointer": ""
+                      }
+                    ]
+                  },
+                  {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "production",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                ],
+                "description": "Only Expression and DSP documents may change; preserve current Score/Production and all references required by those protected owners."
+              },
+              "prompt": {
+                "text": "Refine the expressive intent and portable graph parameters for a brighter chorus. Return the actual native Expression and DSP data, retaining all required graph identities and protected Score/Production data. Do not report an audio render or measured result.",
+                "language": "en"
+              },
+              "conditioning": [
+                {
+                  "id": "condition-score",
+                  "kind": "score",
+                  "selection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "score",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "condition-expression",
+                  "kind": "expression",
+                  "selection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "expression",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "condition-dsp",
+                  "kind": "portable-dsp",
+                  "selection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "dsp",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                }
+              ],
+              "outputRequirements": [
+                {
+                  "id": "out-expression",
+                  "priority": "required",
+                  "kind": "expression",
+                  "granularity": "project",
+                  "coverage": "complete",
+                  "baseSelection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "expression",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "out-dsp",
+                  "priority": "required",
+                  "kind": "portable-dsp",
+                  "granularity": "project",
+                  "coverage": "complete",
+                  "baseSelection": {
+                    "contextId": "base-with-expression-and-dsp",
+                    "jsonPointers": [
+                      {
+                        "document": "dsp",
+                        "pointer": ""
+                      }
+                    ]
+                  }
+                }
+              ],
+              "editRequirements": [],
+              "constraints": [],
+              "candidateCount": 1,
+              "engineCapabilityId": "unexecuted-authoring-capability",
+              "offerId": "structured-transform-offer",
+              "reproducibility": {
+                "mode": "stored-output"
+              }
+            },
+            "requestBytesBase64": "ewogICJpZCI6ICJyZXF1ZXN0LXN0cnVjdHVyZWQtdHJhbnNmb3JtIiwKICAiYmFzZUNvbnRleHRJZCI6ICJiYXNlLXdpdGgtZXhwcmVzc2lvbi1hbmQtZHNwIiwKICAib3BlcmF0aW9uIjogInRyYW5zZm9ybSIsCiAgIm91dHB1dE1vZGUiOiAic3ltYm9saWMiLAogICJzY29wZSI6IHsKICAgICJraW5kIjogInNlbGVjdGlvbiIsCiAgICAidGFyZ2V0IjogewogICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAianNvblBvaW50ZXJzIjogWwogICAgICAgIHsKICAgICAgICAgICJkb2N1bWVudCI6ICJleHByZXNzaW9uIiwKICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJkb2N1bWVudCI6ICJkc3AiLAogICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgIH0KICAgICAgXQogICAgfSwKICAgICJyZWFkQ29udGV4dCI6IFsKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfSwKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInByb2R1Y3Rpb24iLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICBdLAogICAgInByb3RlY3RlZCI6IFsKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfSwKICAgICAgewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInByb2R1Y3Rpb24iLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICBdLAogICAgImRlc2NyaXB0aW9uIjogIk9ubHkgRXhwcmVzc2lvbiBhbmQgRFNQIGRvY3VtZW50cyBtYXkgY2hhbmdlOyBwcmVzZXJ2ZSBjdXJyZW50IFNjb3JlL1Byb2R1Y3Rpb24gYW5kIGFsbCByZWZlcmVuY2VzIHJlcXVpcmVkIGJ5IHRob3NlIHByb3RlY3RlZCBvd25lcnMuIgogIH0sCiAgInByb21wdCI6IHsKICAgICJ0ZXh0IjogIlJlZmluZSB0aGUgZXhwcmVzc2l2ZSBpbnRlbnQgYW5kIHBvcnRhYmxlIGdyYXBoIHBhcmFtZXRlcnMgZm9yIGEgYnJpZ2h0ZXIgY2hvcnVzLiBSZXR1cm4gdGhlIGFjdHVhbCBuYXRpdmUgRXhwcmVzc2lvbiBhbmQgRFNQIGRhdGEsIHJldGFpbmluZyBhbGwgcmVxdWlyZWQgZ3JhcGggaWRlbnRpdGllcyBhbmQgcHJvdGVjdGVkIFNjb3JlL1Byb2R1Y3Rpb24gZGF0YS4gRG8gbm90IHJlcG9ydCBhbiBhdWRpbyByZW5kZXIgb3IgbWVhc3VyZWQgcmVzdWx0LiIsCiAgICAibGFuZ3VhZ2UiOiAiZW4iCiAgfSwKICAiY29uZGl0aW9uaW5nIjogWwogICAgewogICAgICAiaWQiOiAiY29uZGl0aW9uLXNjb3JlIiwKICAgICAgImtpbmQiOiAic2NvcmUiLAogICAgICAic2VsZWN0aW9uIjogewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogInNjb3JlIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogImNvbmRpdGlvbi1leHByZXNzaW9uIiwKICAgICAgImtpbmQiOiAiZXhwcmVzc2lvbiIsCiAgICAgICJzZWxlY3Rpb24iOiB7CiAgICAgICAgImNvbnRleHRJZCI6ICJiYXNlLXdpdGgtZXhwcmVzc2lvbi1hbmQtZHNwIiwKICAgICAgICAianNvblBvaW50ZXJzIjogWwogICAgICAgICAgewogICAgICAgICAgICAiZG9jdW1lbnQiOiAiZXhwcmVzc2lvbiIsCiAgICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICAgIH0KICAgICAgICBdCiAgICAgIH0KICAgIH0sCiAgICB7CiAgICAgICJpZCI6ICJjb25kaXRpb24tZHNwIiwKICAgICAgImtpbmQiOiAicG9ydGFibGUtZHNwIiwKICAgICAgInNlbGVjdGlvbiI6IHsKICAgICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAgICJqc29uUG9pbnRlcnMiOiBbCiAgICAgICAgICB7CiAgICAgICAgICAgICJkb2N1bWVudCI6ICJkc3AiLAogICAgICAgICAgICAicG9pbnRlciI6ICIiCiAgICAgICAgICB9CiAgICAgICAgXQogICAgICB9CiAgICB9CiAgXSwKICAib3V0cHV0UmVxdWlyZW1lbnRzIjogWwogICAgewogICAgICAiaWQiOiAib3V0LWV4cHJlc3Npb24iLAogICAgICAicHJpb3JpdHkiOiAicmVxdWlyZWQiLAogICAgICAia2luZCI6ICJleHByZXNzaW9uIiwKICAgICAgImdyYW51bGFyaXR5IjogInByb2plY3QiLAogICAgICAiY292ZXJhZ2UiOiAiY29tcGxldGUiLAogICAgICAiYmFzZVNlbGVjdGlvbiI6IHsKICAgICAgICAiY29udGV4dElkIjogImJhc2Utd2l0aC1leHByZXNzaW9uLWFuZC1kc3AiLAogICAgICAgICJqc29uUG9pbnRlcnMiOiBbCiAgICAgICAgICB7CiAgICAgICAgICAgICJkb2N1bWVudCI6ICJleHByZXNzaW9uIiwKICAgICAgICAgICAgInBvaW50ZXIiOiAiIgogICAgICAgICAgfQogICAgICAgIF0KICAgICAgfQogICAgfSwKICAgIHsKICAgICAgImlkIjogIm91dC1kc3AiLAogICAgICAicHJpb3JpdHkiOiAicmVxdWlyZWQiLAogICAgICAia2luZCI6ICJwb3J0YWJsZS1kc3AiLAogICAgICAiZ3JhbnVsYXJpdHkiOiAicHJvamVjdCIsCiAgICAgICJjb3ZlcmFnZSI6ICJjb21wbGV0ZSIsCiAgICAgICJiYXNlU2VsZWN0aW9uIjogewogICAgICAgICJjb250ZXh0SWQiOiAiYmFzZS13aXRoLWV4cHJlc3Npb24tYW5kLWRzcCIsCiAgICAgICAgImpzb25Qb2ludGVycyI6IFsKICAgICAgICAgIHsKICAgICAgICAgICAgImRvY3VtZW50IjogImRzcCIsCiAgICAgICAgICAgICJwb2ludGVyIjogIiIKICAgICAgICAgIH0KICAgICAgICBdCiAgICAgIH0KICAgIH0KICBdLAogICJlZGl0UmVxdWlyZW1lbnRzIjogW10sCiAgImNvbnN0cmFpbnRzIjogW10sCiAgImNhbmRpZGF0ZUNvdW50IjogMSwKICAiZW5naW5lQ2FwYWJpbGl0eUlkIjogInVuZXhlY3V0ZWQtYXV0aG9yaW5nLWNhcGFiaWxpdHkiLAogICJvZmZlcklkIjogInN0cnVjdHVyZWQtdHJhbnNmb3JtLW9mZmVyIiwKICAicmVwcm9kdWNpYmlsaXR5IjogewogICAgIm1vZGUiOiAic3RvcmVkLW91dHB1dCIKICB9Cn0K",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "requestByteLength": 3579,
+            "requestProject": {
+              "uri": "10-generative-portable-project.ostfp",
+              "sha256": "314929837f4ab1940016f8d1416d0f1395e8f410bbc7064a97aec007f5781873",
+              "byteLength": 21793,
+              "mediaType": "application/vnd.ostf-project+zip"
+            }
+          }
+        },
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-alt-rejected",
+          "operation": "submission",
+          "payload": {
+            "disposition": "rejected",
+            "requestId": "request-structured-transform",
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "diagnostics": [
+              {
+                "code": "RESOURCE_UNAVAILABLE",
+                "severity": "error",
+                "message": "Hypothetical peer cannot obtain the requestProject archive through its configured transport. The release file itself exists; no job is created by this alternative attempt."
+              }
+            ]
+          },
+          "inReplyTo": "g54-alt-submit-unavailable"
+        }
+      ]
+    },
+    {
+      "id": "independent-service-diagnostic",
+      "description": "Independent complete diagnostic envelope illustrating a service limit. This example has no job and is not a state transition in any other scenario.",
+      "messages": [
+        {
+          "protocol": "OSTF-Generation-Exchange",
+          "protocolVersion": "1.1.0",
+          "messageId": "g54-independent-diagnostic",
+          "operation": "diagnostic",
+          "payload": {
+            "requestSha256": "feb606a47861d838645aa70c05522a32493329c9afd46200b33e68fa5e0315a2",
+            "diagnostics": [
+              {
+                "code": "LIMIT_EXCEEDED",
+                "severity": "error",
+                "message": "Independent hypothetical transport/service limit diagnostic. No job state, project adoption or executed failure is implied."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "inventory": {
+    "scenarioCount": 5,
+    "messageCount": 24,
+    "operationCount": 10,
+    "operations": [
+      "cancel",
+      "cancellation",
+      "candidate",
+      "capabilitiesRequest",
+      "capabilitiesResponse",
+      "diagnostic",
+      "jobState",
+      "statusRequest",
+      "submission",
+      "submit"
+    ]
+  }
+}

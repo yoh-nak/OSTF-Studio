@@ -1,0 +1,49 @@
+{
+  "format": "OSTF",
+  "version": "6.0.0",
+  "ppq": 480,
+  "song": { "title": "Printed tempo and playback tempo" },
+  "timeline": {
+    "sections": [],
+    "tempoChanges": [{ "at": 0, "bpm": 108.125 }],
+    "meterChanges": [{ "at": 0, "numerator": 2, "denominator": 4 }],
+    "duration": 960
+  },
+  "harmony": { "chords": [], "scales": [] },
+  "tracks": [{
+    "id": "flute",
+    "name": "Flute",
+    "trackType": "melodic",
+    "clips": [{
+      "id": "first-bar",
+      "start": 0,
+      "duration": 960,
+      "notes": [{ "id": "first-note", "start": 0, "duration": 480, "pitch": 72 }]
+    }]
+  }],
+  "soundSlots": [],
+  "lyrics": { "documents": [], "phrases": [], "units": [], "alignments": [] },
+  "resources": [],
+  "notation": {
+    "profileVersion": "1.0.0",
+    "id": "opening-notation",
+    "parts": [{ "id": "written-flute", "name": "Flute", "order": 0 }],
+    "staves": [{ "id": "flute-staff", "partId": "written-flute", "number": 1, "kind": "standard" }],
+    "voices": [{ "id": "flute-voice", "partId": "written-flute", "defaultStaffId": "flute-staff" }],
+    "measures": [{
+      "id": "opening-measure",
+      "partId": "written-flute",
+      "order": 0,
+      "label": "1",
+      "durationQuarter": { "numerator": 2, "denominator": 1 }
+    }],
+    "events": [],
+    "marks": [{
+      "id": "opening-tempo",
+      "kind": "tempo",
+      "code": "ostf:metronome",
+      "anchor": { "measureId": "opening-measure", "offsetQuarter": { "numerator": 0, "denominator": 1 } },
+      "tempo": { "beatType": "quarter", "dots": 1, "perMinute": 90 }
+    }]
+  }
+}
