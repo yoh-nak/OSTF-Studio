@@ -10,6 +10,7 @@ public:
     void setMarkdown(const juce::String&);
     const juce::String& markdown() const { return markdown_; }
     void setToolButton(juce::Button&);
+    juce::Button& openButton() const;
     void useInspectorLayout();
     void openEditor();
     void setMemoHeading(const juce::String&);

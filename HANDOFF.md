@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Inspector preview and menu bar layout
+
+- Branch `codex/track-inspector` after `bef1dc5`. ProjectNotesPane owns its open button even when MainComponent places it beside the track title or after Help. The inspector preview stays below its scrolling controls. The menu bar carries the project notebook action, status and CPU/RAM meters. Removing the footer returns 26 logical pixels to workspaceBounds.
+- Reviewed SDK 1.1.28 scope and developer guide at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. This change touches JUCE layout only. No SDK, score or project data changes.
+- Windows build uses `OSTFStudio-Layout.exe` to avoid overwriting the running notebook build. All 11 targeted CTests and --project-notes-smoke passed, including the 680 × 550 layout and opening the project notebook directly from its icon. Checked the bottom preview and right-aligned status in the rendered take view. CI, macOS and packaging remain unverified.
+
 ## 2026-12-26 — Inspector and project notebooks
 
 - Branch `codex/track-inspector` after `c3ba349`. The notebook icon beside the inspector title opens ProjectNotesPane. Only nonblank notes reserve a preview area. Changing targets rebinds the notebook. View → Project notes keeps the existing project editor and shows a filled icon for a nonempty document. Markdown edits mark session changes without invalidating frozen audio.

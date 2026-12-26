@@ -63,14 +63,15 @@ void SystemUsageMeter::timerCallback() {
 void SystemUsageMeter::paint(juce::Graphics& g) {
     auto area = getLocalBounds();
     auto meter = [&](juce::Rectangle<int> box, const juce::String& name, int value) {
-        box.reduce(5, 1);
+        const bool compact = box.getWidth() < 75;
+        box.reduce(compact ? 2 : 5, 1);
         const auto bar = box.removeFromBottom(3);
         g.setColour(juce::Colour(0xff31434e)); g.fillRect(bar);
         g.setColour(value >= 90 ? juce::Colour(0xffffbf72) : juce::Colour(0xff69c9bd));
         if (value >= 0) g.fillRect(bar.withWidth(juce::roundToInt(bar.getWidth() * value / 100.)));
         g.setColour(juce::Colour(0xffe5eef1));
-        g.setFont(juce::FontOptions(13.f));
-        g.drawText(name + "  " + (value < 0 ? juce::String::charToString(0x2014) : juce::String(value) + "%"),
+        g.setFont(juce::FontOptions(compact ? 11.f : 13.f));
+        g.drawText(name + (compact ? " " : "  ") + (value < 0 ? juce::String::charToString(0x2014) : juce::String(value) + "%"),
                    box, juce::Justification::centredLeft);
     };
     meter(area.removeFromLeft(area.getWidth() / 2), "CPU", cpu);

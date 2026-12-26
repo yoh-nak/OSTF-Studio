@@ -117,7 +117,6 @@ juce::Rectangle<int> workspaceBounds(juce::Rectangle<int> bounds, int extra) {
     const int headerHeight = TransportPanel::panelHeight(bounds.getWidth()) + menuHeight + viewBarHeight(bounds.getWidth());
     bounds.reduce(18, 18);
     bounds.removeFromTop(headerHeight + extra);
-    bounds.removeFromBottom(26);
     return bounds;
 }
 
@@ -1118,6 +1117,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     inspectorNotes_.useInspectorLayout();
     inspectorNotes_.setComponentID("inspector-notes");
     addChildComponent(inspectorNotes_);
+    addChildComponent(inspectorNotes_.openButton());
     addChildComponent(inspectorTitle_);
     inspectorTitle_.setComponentID("inspector-name");
     inspectorTitle_.rename = [this] {
@@ -1417,6 +1417,9 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     addChildComponent(pianoRuler_);
     rowOverlay_.addAndMakeVisible(ruler_);
     addChildComponent(projectNotes_);
+    addAndMakeVisible(projectNotes_.openButton());
+    projectNotes_.openButton().setTitle(TRANS("Project notes"));
+    projectNotes_.openButton().setTooltip(TRANS("Project notes"));
     projectNotes_.onChange=[this](const juce::String& text) {
         if (canEditLaneMemos() && laneMemos_.song!=text) {
             laneMemos_.song=text;
@@ -1600,6 +1603,8 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     mixer_.rowMenu = [this](bool output, std::size_t index) { showRowMenu(output, index); };
     statusLabel_.setColour(juce::Label::textColourId, juce::Colour(muted));
     statusLabel_.setFont(juce::FontOptions(13.0f));
+    statusLabel_.setJustificationType(juce::Justification::centredRight);
+    statusLabel_.setMinimumHorizontalScale(.95f);
     refreshTimelineLanes();
     newProject();
 }
@@ -2495,11 +2500,12 @@ void MainComponent::layoutInspectorNotes(juce::Rectangle<int>& area) {
         };
     }
     inspectorNotes_.setMemoHeading((target.take?TRANS("Take notes"):TRANS("Track notes"))+" / "+title);
+    auto titleRow=area.removeFromTop(31);
+    inspectorNotes_.openButton().setBounds(titleRow.removeFromRight(30).reduced(1,3));
+    inspectorTitle_.setBounds(titleRow.withTrimmedRight(2));
     const auto height=inspectorNotes_.markdown().trim().isEmpty()?0:juce::jlimit(48,88,area.getHeight()/7);
-    auto box=area.removeFromTop(31+height);
-    inspectorNotes_.setBounds(box);
-    inspectorTitle_.setBounds(box.removeFromTop(31).withTrimmedRight(32));
-    if (height) area.removeFromTop(4);
+    inspectorNotes_.setBounds(area.removeFromBottom(height));
+    if (height) area.removeFromBottom(4);
 }
 
 void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
@@ -2525,6 +2531,7 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
     inspectorView_.setVisible(next || lane || output);
     inspectorTitle_.setVisible(next || lane || output);
     inspectorNotes_.setVisible(next || lane || output);
+    inspectorNotes_.openButton().setVisible(next || lane || output);
     outputMute_.setVisible(output.has_value());
     outputFader_.setVisible(output.has_value());
     inspectorTitle_.setTooltip(next && *next<project_->sourceTrackCount() ? TRANS("Rename track...") : juce::String{});
@@ -4205,6 +4212,7 @@ void MainComponent::displayTransportPosition(juce::int64 tick, double seconds, c
 }
 
 void MainComponent::timerCallback() {
+    if (statusLabel_.getTooltip()!=statusLabel_.getText()) statusLabel_.setTooltip(statusLabel_.getText());
     if (std::erase_if(cellPlayers_,[](const auto& c){return !c.second->transport.isRunning();}))
         liveMatrix_.refreshVisibleRows();
     if (hasAudioInputs_) updateInputMeters();
@@ -10990,7 +10998,20 @@ bool MainComponent::writeTrackMidi(std::size_t track, juce::OutputStream& stream
 void MainComponent::resized() {
     loadingOverlay_.setBounds(getLocalBounds());
     const int barHeight = viewBarHeight(getWidth());
-    menuBar_.setBounds(getLocalBounds().removeFromTop(menuHeight));
+    auto menuRow=getLocalBounds().removeFromTop(menuHeight);
+    menuBar_.setBounds(menuRow);
+    // Use the active font and translated labels, as JUCE does for the menu hit regions.
+    const auto names=getMenuBarNames();
+    for (int i=0;i<names.size();++i)
+        menuRow.removeFromLeft(menuBar_.getLookAndFeel().getMenuBarItemWidth(menuBar_,i,names[i]));
+    menuRow.removeFromLeft(4);
+    auto& notebook=projectNotes_.openButton();
+    notebook.setEnabled(project_!=nullptr);
+    notebook.setBounds(menuRow.removeFromLeft(30).reduced(1,2));
+    menuRow.removeFromRight(6);
+    const auto meterWidth=std::min(190, std::max(108,menuRow.getWidth()/3));
+    systemUsage_.setBounds(menuRow.removeFromRight(meterWidth).reduced(0,2));
+    statusLabel_.setBounds(menuRow.reduced(3,0));
     auto viewBar = getLocalBounds().withTrimmedTop(menuHeight).removeFromTop(barHeight).reduced(8, 0);
     auto row = viewBar.removeFromTop(32);
     const int width = toolbarButtonWidth(getWidth());
@@ -11029,10 +11050,6 @@ void MainComponent::resized() {
 
     deck_.setBounds(18, menuHeight + barHeight + 8, std::min(1590, getWidth() - 36),
                     TransportPanel::panelHeight(getWidth()));
-    auto footer = juce::Rectangle<int>(18, getHeight() - 37, getWidth() - 36, 24);
-    systemUsage_.setBounds(footer.removeFromRight(std::min(190, footer.getWidth() / 3)));
-    footer.removeFromRight(8);
-    statusLabel_.setBounds(footer);
     auto editor = getWorkspace();
     // Refresh curve indices before the inspector reads the default clip overlay.
     if (project_ && workspaceMode_ == WorkspaceMode::arrangement) {
