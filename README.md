@@ -476,3 +476,7 @@ Copy OSTF score for Singer and Paste score transfer an explicit snapshot. Edited
 The Studio VST3 host plays prepared SDK voices when you press Play. The two test voices matched the master output separately at 44.1/48/96 kHz. Render again after timing or score edits.
 
 The Formant Singer editor shows lyrics, phones, expression and recent articulation. After an SDK render it displays the prepared waveform and its position in the song.
+
+## SDK pitch export on Windows
+
+In the pitch piano roll, right-click one non-overlapping note and enter a shift in cents. The save dialog shows median source pitch. Choose a new WAV name. This exports only the original source range before warp, gain or other edits. Use continuously voiced mono PCM16 WAV at 16–48 kHz, about 50 ms to 2 s, 80–1000 Hz, ±600 cents. Playback and the pitch guide still use Studio processing.

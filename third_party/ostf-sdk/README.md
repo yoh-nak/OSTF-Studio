@@ -135,3 +135,7 @@ python tools/check_note_split_sdk.py --upstream ../Open-Song-Timeline-Format --p
 The reader accepts a 4 MiB standalone score. Its OSTFP budget is 64 MiB on disk, 1,024 members, 128 MiB expanded, 4 MiB for the manifest and 64 MiB per member. Embedded sources stay in memory during inspection. No external audio or plug-in is loaded. The overview checks the subset of score fields it displays. The released 5.4 samples and the upstream migration fixture exercise the native integration. [Fixture provenance](../../tests/fixtures/sdk/README.md)
 
 The reader links Studio’s existing jsoncons and JUCE zlib. Windows uses the upstream CNG SHA-256 backend. Other platforms use JUCE SHA-256 over the same original bytes. The SDK uses the [MIT license](../../licenses/OSTF-Tools-SDK-MIT.txt). The generated path table carries the [Unicode notice](../../licenses/OSTF-SDK-Unicode.txt).
+
+## Portable DSP pitch
+
+The MIT renderer and license in pitch/ come from SDK 1.1.28 at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc. The C++ mono_pitch.hpp example adapts the SDK Python yin-cmnd-v1 estimator at separate development commit 7c2a65a9063e44b7ebb319c70ed62f9edc058871. It adds no exported ABI. Run `python tools/check_ostf_sdk.py --upstream <release-checkout> --pitch-upstream <development-checkout>` for both Git comparisons. Local file checks require neither checkout.

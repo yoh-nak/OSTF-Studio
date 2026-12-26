@@ -1,4 +1,57 @@
 #include "ui/MainComponent.h"
+#include "ui/SdkPitch.h"
+
+void AudioClipEditor::offerSdkPitchCopy(ostfstudio::ProjectAudio clip, juce::int64 offset, juce::int64 count) {
+    const auto title = TRANS("SDK pitch / Export source note");
+    const auto warn = [title](const juce::String& text) {
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, title, text);
+    };
+    if (clip.startFrame < 0 || clip.startFrame > UINT32_MAX - offset || count > 96000) {
+        warn(TRANS("Select a note lasting about 50 ms to 2 seconds."));
+        return;
+    }
+    const auto first = clip.startFrame + offset;
+    juce::Component::SafePointer<AudioClipEditor> self(this);
+    juce::Component::SafePointer<juce::AlertWindow> form(new juce::AlertWindow(title,
+        TRANS("Export only the original source note to a new WAV. No warp, gain or previous edits. Mono 16-bit, 16 to 48 kHz, up to 2 seconds."),
+        juce::MessageBoxIconType::NoIcon, this));
+    form->addTextEditor("cents", "0", TRANS("Pitch shift in cents (-600 to 600)"));
+    form->addButton(TRANS("Measure and render"), 1, juce::KeyPress(juce::KeyPress::returnKey));
+    form->addButton(TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    form->enterModalState(true, juce::ModalCallbackFunction::create(
+        [self, form, clip, first, count, title, warn](int choice) {
+            if (!choice || !form || !self) return;
+            const auto value = form->getTextEditorContents("cents").trim();
+            const auto digits = value.startsWithChar('-') || value.startsWithChar('+') ? value.substring(1) : value;
+            const int cents = value.getIntValue();
+            if (digits.isEmpty() || digits.length() > 3 || !digits.containsOnly("0123456789") || cents < -600 || cents > 600) {
+                warn(TRANS("Select one short note and a shift between -600 and 600 cents."));
+                return;
+            }
+            self->analyser.addJob([self, clip, first, count, cents, title, warn] {
+                std::unique_ptr<juce::InputStream> input;
+                if (clip.embedded.isEmpty()) input = clip.localFile.createInputStream();
+                else input = std::make_unique<juce::MemoryInputStream>(clip.embedded, false);
+                auto copy = std::make_shared<ostfstudio::SdkPitchCopy>();
+                const auto result = ostfstudio::makeSdkPitchCopy(std::move(input), first, count, cents, *copy);
+                juce::MessageManager::callAsync([self, result, copy, cents, title, warn] {
+                    if (!self) return;
+                    if (result.failed()) { warn(result.getErrorMessage()); return; }
+                    const auto measured = TRANS("Median source pitch") + "  " + juce::String(copy->medianHz, 2)
+                        + " Hz    /    " + juce::String(cents) + " cents";
+                    auto chooser = std::make_shared<juce::FileChooser>(title + "    " + measured,
+                        juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getNonexistentChildFile("SDK pitch", ".wav"), "*.wav");
+                    chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
+                        [self, chooser, copy, warn](const juce::FileChooser& selected) {
+                            if (!self || selected.getResult() == juce::File{}) return;
+                            auto file = selected.getResult();
+                            if (file.getFileExtension().isEmpty()) file = file.withFileExtension("wav");
+                            if (auto saved = ostfstudio::saveSdkPitchCopy(file, *copy); saved.failed()) warn(saved.getErrorMessage());
+                        });
+                });
+            });
+        }), true);
+}
 
 void MainComponent::setupAudioNoteEditing() {
     audioEditor_.noteCommand=[this](AudioClipEditor::NoteCommand op,juce::int64 tick,int transpose) {

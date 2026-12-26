@@ -540,3 +540,7 @@ Copy OSTF score for Singer and Paste score transfer an explicit snapshot. Edited
 The Studio VST3 host passes its sample position to Formant Singer. Prepared mono PCM follows absolute time, including seeks, without notes or a Python process on the playback thread. The SDK test compares the master bus with each reference separately.
 
 The editor combines the native Singer monitor from `1993d24` with the SDK controls. A single GUI timer polls jobs and reads native monitor snapshots. SDK playback uses an immutable take. The editor computes waveform peaks only on a take change, outside the audio callback.
+
+## Offline pitch export
+
+AudioClipEditor maps one guide note to absolute source frames. AudioNoteEditing queues a snapshot for SdkPitch on the analysis pool. The SDK measurement example builds a VoicedSpan for offline-pitch-v1. Missing periodicity in any window rejects the export. Only a new WAV is saved. AudioPitchAnalysis and AudioPitchWarp retain the general guide, stereo playback, longer clips and timing edits. No score, session, callback or undo state changes.

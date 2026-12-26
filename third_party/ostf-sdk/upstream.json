@@ -136,6 +136,16 @@
       "upstream": "sdk/fixtures/tool-note-split-cases.json",
       "path": "third_party/ostf-sdk/fixtures/tool-note-split-cases.json",
       "sha256": "24a1a385fba6914e9b28ac9b049b1e7ce7922c55bfd33a9e219d027f8076b840"
+    },
+    {
+      "upstream": "sdk/portable-dsp/LICENSE",
+      "path": "third_party/ostf-sdk/pitch/LICENSE",
+      "sha256": "ceeda1e161a3a9987ab0628d2d4980eaaabb36db4f707a6ec9c4f411cbe70968"
+    },
+    {
+      "upstream": "sdk/portable-dsp/include/portable_dsp/offline_pitch.hpp",
+      "path": "third_party/ostf-sdk/pitch/portable_dsp/offline_pitch.hpp",
+      "sha256": "0d4d23c55507ee97798ab13b9a2712f959f6eb9d486847acdc7af5eb78d82dda"
     }
   ],
   "generated": [
@@ -172,5 +182,11 @@
         "sdk/typescript/src/validation.ts"
       ]
     }
-  ]
+  ],
+  "pitchExample": {
+    "revision": "7c2a65a9063e44b7ebb319c70ed62f9edc058871",
+    "upstream": "sdk/portable-dsp/examples/mono_pitch.hpp",
+    "path": "third_party/ostf-sdk/pitch/mono_pitch.hpp",
+    "sha256": "a8e8d22f10a00c8b650b6c3e5d0b8ae356e1a5c005d6b28e6d142a579a74a219"
+  }
 }

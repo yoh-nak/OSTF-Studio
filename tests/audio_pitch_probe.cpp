@@ -2,6 +2,7 @@
 #include <signalsmith-stretch.h>
 #include <cmath>
 #include <iostream>
+#include "../src/ui/SdkPitch.h"
 #include <optional>
 
 using Buffer = juce::AudioBuffer<float>;
@@ -84,6 +85,18 @@ static int selfTest(const juce::File& directory) {
 }
 
 int main(int argc,char** argv) {
+    if (argc == 7 && juce::String(argv[1]) == "--sdk-note") {
+        const auto dir = juce::File::getCurrentWorkingDirectory();
+        ostfstudio::SdkPitchCopy copy;
+        const auto status = ostfstudio::makeSdkPitchCopy(dir.getChildFile(juce::String::fromUTF8(argv[2])).createInputStream(),
+            juce::String(argv[3]).getLargeIntValue(), juce::String(argv[4]).getLargeIntValue(),
+            juce::String(argv[5]).getIntValue(), copy);
+        if (status.failed()) { std::cerr << status.getErrorMessage() << '\n'; return 2; }
+        if (ostfstudio::saveSdkPitchCopy(dir.getChildFile(juce::String::fromUTF8(argv[6])), copy).failed()) return 3;
+        std::cout.precision(17);
+        std::cout << copy.medianHz << " " << copy.windows << "\n";
+        return 0;
+    }
     if(argc>=2 && juce::String(argv[1])=="--self-test")
         return selfTest(argc==3 ? juce::File::getCurrentWorkingDirectory().getChildFile(argv[2]) : juce::File{});
     if(argc!=6) {std::cerr<<"input.wav start-seconds end-seconds target-MIDI-note new-output.wav\n"; return 1;}

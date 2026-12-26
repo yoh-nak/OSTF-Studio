@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Single-note SDK pitch export
+
+Studio `codex/sdk-1-1-28` uses SDK 1.1.28 (79bc49525) and `codex/studio-singer-128` (7c2a65a90). Right-click a single pitch note for offline source WAV export. The SDK needs a measured voiced contour and limited mono PCM16 input. Keep general analysis and AudioPitchWarp unchanged. Windows x64 Release built locally. CTest passed sdk_pin, audio_pitch_render, sdk_pitch_copy, studio_languages, studio_transport, studio_pitch_demo and studio_vocal_piano (ostf_ prefix). Build SDK examples/pitch_pcm.cpp as C++17 with sdk/portable-dsp/include, then run `python sdk/portable-dsp/examples/check_studio_pitch.py --probe <ostf_pitch_probe> --reference <pitch_pcm>` from the SDK checkout. Median pitch matched within 1e-8 Hz and PCM matched exactly at 16, 44.1 and 48 kHz. GUI interaction, listening, macOS, CI and packaging remain unverified.
+
 ## 2026-12-26 — Region positions and strict Lite results
 
 Branch `codex/sdk-1-1-28` uses SDK `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`.

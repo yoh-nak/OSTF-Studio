@@ -404,6 +404,17 @@ public:
         if (!overClip(e.getPosition()) && !pitchArea().contains(e.getPosition())) return;
         const auto box=std::find_if(noteBoxes.begin(),noteBoxes.end(),[&](const auto& n){return n.bounds.contains(e.getPosition());});
         int index=box==noteBoxes.end() ? -1 : box->index;
+        if (pitchView.getToggleState() && e.mods.isPopupMenu() && juce::isPositiveAndBelow(index, int(guide.size()))) {
+            const auto& note = guide[size_t(index)];
+            if (auto* clip = sourceClip(); clip && !note.overlap) {
+                const auto frames = waves.frameCount(*clip);
+                const auto from = std::llround(note.start * frames);
+                const auto until = std::llround(note.end * frames);
+                if (from >= 0 && until > from && until <= frames)
+                    offerSdkPitchCopy(*clip, from, until - from);
+                return;
+            }
+        }
         if (index<0 && selectRegion) for (const auto& peer:peerBoxes) if (peer.first.contains(e.getPosition())) {
             auto id=peer.second;
             selectRegion(id);
@@ -618,6 +629,7 @@ private:
     juce::String guideKey;
     std::shared_ptr<std::atomic_bool> cancelAnalysis;
     juce::ThreadPool analyser{1};
+    void offerSdkPitchCopy(ostfstudio::ProjectAudio, juce::int64 offset, juce::int64 count);
     bool analysing=false;
     using Observation=ostfstudio::AudioModelPitches::Observation;
     struct AnalysedRange {
