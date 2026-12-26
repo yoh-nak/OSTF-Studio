@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## OSTF SDK 1.1.28
+
+The SDK compatibility branch pins release `sdk-v1.1.28` at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. The regenerated Tools bundle keeps Note Split's new upstream ID-list validator with its caller. OSTFP 2.0 readiness shows original-source tempo and meter changes when it verifies a production package, with exact BPM ratios and authored beat groups. The report uses the existing SDK package validation and makes no project edits. [Integration review](docs/SDK_REPLACEMENT_AUDIT.md#sdk-1128-review)
+
+Windows x64 Release built the standalone application, Studio VST3 and reader tests. All 16 targeted CTests passed, including both Note Split checks. Three standalone readiness smoke paths passed. The verified-source comparison matched 52 files and reproduced three generated SDK artifacts. The generated JavaScript passed valid and malformed split-ID cases and capability negotiation, and the bundled Python reader preserved an exact 90.125 BPM ratio and a grouped 5/8 meter. macOS, external VST3 hosts and physical audio output were outside the verification.
+
 ## OSTF SDK 1.1.27
 
 The follow-up exposes the SDK's saved `onUnavailable` policy in the restore check and clears the old result when the device selection changes. The check displays the policy and findings in a read-only field. Windows x64 Release standalone and Studio VST3 built. Six targeted CTests and the three standalone readiness smoke paths passed. The updated smoke test exercises the no-matching-plug-in response and checks that the saved policy is shown. The first run against the rebuilt executable timed out while the VST3 build was active. A rerun with the same executable passed. The upstream pin check verified 52 source and fixture files and three generated files. macOS, external VST3 hosts and physical audio output remain unverified.

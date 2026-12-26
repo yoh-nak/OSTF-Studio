@@ -1701,6 +1701,8 @@ countries: jp
 "Supply local file…" = "ローカルファイルを指定…"
 "Remove supplied file" = "指定したファイルを外す"
 "Verified external assets" = "照合済みの外部素材"
+"Authored tempo and meter" = "譜面のテンポと拍子"
+"Additional changes omitted" = "残りの変化点は省略"
 "Retained audio candidates" = "保存済み代替音声の候補"
 "Audio asset" = "音声素材"
 "Asset bound" = "紐付け済み"

@@ -1742,7 +1742,8 @@ def main():
     if request["version"] not in ("5.4.0", "6.0.0"):
         raise ValueError("Unsupported score version")
     if request.get("operation") in ("package-readiness", "extract-reviewed-fallback", "assess-native-restore"):
-        from ostf_sdk import inspect_ostfp_host_inventory, preflight_edition_ostfp, validate_edition_ostfp
+        from ostf_sdk import SdkError, inspect_ostfp_host_inventory, preflight_edition_ostfp, validate_edition_ostfp
+        from ostf_sdk.core import read_core_tempo_meter_map
 
         if not packaged or not candidate:
             raise ValueError("SDK.UNSUPPORTED_FORMAT: open an OSTFP 2.0 package.")
@@ -1778,18 +1779,29 @@ def main():
         retained = preflight["retainedAudioCandidates"]
         retained_waves = []
         native_devices = []
+        tempo_meter = None
         if preflight["operations"]["read"]["status"] == "ready" and (
                 retained or any(doc["family"] == "OSTF-Production-Session"
                                 for doc in preflight["documentVersions"]["documents"])):
             validation = validate_edition_ostfp(archive, limits, external_assets=supplied)
             if not validation.error and validation.project is not None:
+                from dataclasses import asdict
+
+                try:
+                    timeline = read_core_tempo_meter_map(validation.project.score.original.copy_bytes(),
+                                                        4 << 20, 4096)
+                    tempo_meter = {"ppq": timeline.ppq, "tempoCount": len(timeline.tempos),
+                                   "meterCount": len(timeline.meters),
+                                   "tempos": [asdict(point) for point in timeline.tempos[:32]],
+                                   "meters": [asdict(point) for point in timeline.meters[:32]]}
+                except SdkError:
+                    # This supplementary inspection must not hide the package readiness result.
+                    pass
                 inventory = inspect_ostfp_host_inventory(validation.project)
                 retained_waves = [row.id for row, _ in bound_fallback_waves(validation.project, inventory)]
                 production = next((doc["path"] for doc in inventory["documents"]
                                    if doc["role"] == "productionSession"), None)
                 if production:
-                    from ostf_sdk import SdkError
-
                     document = json.loads(validation.project.read_member(production).copy_bytes())
                     for channel in document.get("channels", []):
                         if len(native_devices) >= 64:
@@ -1806,6 +1818,7 @@ def main():
                                     break
         report = {"originalIdentity": preflight["originalIdentity"], "operations": preflight["operations"],
                   "scoreOverview": preflight["scoreOverview"],
+                  "tempoMeter": tempo_meter,
                   "verifiedExternalAssets": preflight.get("verifiedExternalAssets", []),
                   "retainedAudioCount": len(retained), "retainedAudioCandidates": retained[:64],
                   "retainedWaves": retained_waves[:64],

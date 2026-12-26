@@ -125,7 +125,16 @@ def main():
     report = check(executable, retained, blocked)
     assert report["retainedAudioCount"] == 0
     assert report["retainedWaves"] == []
+    assert report["tempoMeter"] is None
     report = check(executable, retained, dict(ready, preview="requires-check"), "required-preset", str(preset))
+    assert report["tempoMeter"] == {
+        "ppq": 480, "tempoCount": 2, "meterCount": 1,
+        "tempos": [{"source_tick": 0, "bpm_numerator": "120", "bpm_denominator": "1"},
+                   {"source_tick": 480, "bpm_numerator": "240", "bpm_denominator": "1"}],
+        "meters": [{"source_tick": 0, "numerator": 2, "denominator": 4, "beat_groups": None}],
+    }, report
+    assert "Authored tempo and meter  /  PPQ 480" in report["summary"]
+    assert "Source tick 480  /  240 BPM" in report["summary"]
     assert report["operations"]["preview"]["reason"] == "retained-audio-subjects-and-decoder-required"
     assert report["retainedAudioCount"] == 1
     assert report["retainedAudioCandidates"] == [{

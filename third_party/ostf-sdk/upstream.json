@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "3c0c143b745afa5e3158a67bd0100c90a3409611",
+  "revision": "79bc4952583accfb0d1d65a9db8c9f11f8637ecc",
   "files": [
     {
       "upstream": "examples/sdk/visit-note-window/repeat.ostf",
@@ -55,7 +55,7 @@
     {
       "upstream": "sdk/fixtures/lite-note-window.json",
       "path": "tests/fixtures/sdk/lite-note-window.json",
-      "sha256": "cc051ed2faafc374bb714da687856e9b63308773b78daac18d596ac8ef73694b"
+      "sha256": "104c6f50ec3bc644e621ce095a765728e05cfd4d55dbd82c17e4cd0ef610f098"
     },
     {
       "upstream": "examples/sdk/note-window/phrase.ostfl",
@@ -266,7 +266,7 @@
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "f6d7059830b93bb5eb8a707d50f92908e02955b7565d66a4bc2150742129ad2f",
+      "sha256": "7690b5697d8e885c35661b7b7314ed8b325a31e90773b0b941398523ac7e5812",
       "sources": [
         "sdk/python/src/ostf_sdk",
         "LICENSE-CODE",
@@ -276,7 +276,7 @@
     },
     {
       "path": "third_party/ostf-sdk/tool-proposals.js",
-      "sha256": "1ab9aa29927d0f48747a294a63d5580c43e5eb97bfb4a6f6dfecf8ab9a742fc1",
+      "sha256": "992420c53ae68acfa8c01c801e15aaafa321b13b1e17fda00126da0ccb10af40",
       "sources": [
         "sdk/typescript/src/errors.ts",
         "sdk/typescript/src/json.ts",

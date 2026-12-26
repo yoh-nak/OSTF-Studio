@@ -1427,6 +1427,28 @@ juce::String formatSdkPackageReadiness(const juce::var& report) {
             [&](const auto& entry) { return reason == entry.first; });
         lines.add(label + "  /  " + status + "   " + (labelForReason == std::end(reasons) ? reason : labelForReason->second));
     }
+    if (const auto map = report["tempoMeter"]; map.isObject()) {
+        lines.add({});
+        lines.add(TRANS("Authored tempo and meter") + "  /  PPQ " + map["ppq"].toString());
+        const std::pair<const char*, bool> lanes[]{{"tempos", true}, {"meters", false}};
+        for (const auto& [key, tempo] : lanes) {
+            const auto points = map[key];
+            if (const auto* rows = points.getArray()) for (const auto& row : *rows) {
+                auto value = tempo ? row["bpm_numerator"].toString() : row["numerator"].toString();
+                const auto denominator = row[tempo ? "bpm_denominator" : "denominator"].toString();
+                if (!tempo || denominator != "1") value += "/" + denominator;
+                if (tempo) value += " BPM";
+                if (const auto groups = row["beat_groups"]; groups.isArray()) {
+                    juce::StringArray beats;
+                    for (const auto& group : *groups.getArray()) beats.add(group.toString());
+                    value += " (" + beats.joinIntoString("+") + ")";
+                }
+                lines.add("  " + TRANS("Source tick") + " " + row["source_tick"].toString() + "  /  " + value);
+            }
+            if (juce::int64(map[tempo ? "tempoCount" : "meterCount"]) > points.size())
+                lines.add("  " + TRANS("Additional changes omitted"));
+        }
+    }
     if (const auto verified = report["verifiedExternalAssets"]; verified.size() > 0) {
         lines.add({});
         lines.add(TRANS("Verified external assets"));

@@ -159,6 +159,60 @@
         ]
       },
       "rows": []
+    },
+    {
+      "range": [
+        3839,
+        3840
+      ],
+      "rows": [
+        0
+      ]
+    },
+    {
+      "range": [
+        3840,
+        3841
+      ],
+      "rows": [
+        3,
+        4
+      ]
+    },
+    {
+      "range": [
+        0,
+        9007199254740991
+      ],
+      "rows": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "range": [
+        0,
+        9007199254740992
+      ],
+      "error": "SDK.INVALID_ARGUMENT"
+    },
+    {
+      "range": [
+        false,
+        1
+      ],
+      "error": "SDK.INVALID_ARGUMENT"
+    },
+    {
+      "range": [
+        7680,
+        9999
+      ],
+      "events": 6,
+      "error": "SDK.RESOURCE_LIMIT"
     }
   ]
 }

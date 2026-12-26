@@ -99,9 +99,11 @@ function inspectNumber(token) {
 function parseDraftNoteSplits(source, selectedNotes) {
     if (source.byteLength > draftToolProposalByteLimit)
         throw new SdkError("SDK.RESOURCE_LIMIT", "Note split proposal exceeds 65536 bytes.");
+    if (!Array.isArray(selectedNotes))
+        throw new SdkError("SDK.INVALID_ARGUMENT", "Expected selected Note intervals.");
     const selected = new Map();
     for (const note of selectedNotes) {
-        if (typeof note.noteId !== "string" || !note.noteId || selected.has(note.noteId) ||
+        if (!note || typeof note.noteId !== "string" || !note.noteId || selected.has(note.noteId) ||
             !Number.isSafeInteger(note.startTick) || !Number.isSafeInteger(note.endTick) ||
             note.startTick < 0 || note.endTick <= note.startTick) {
             throw new SdkError("SDK.INVALID_ARGUMENT", "Invalid or duplicate selected Note interval.");
@@ -135,7 +137,13 @@ function parseDraftNoteSplits(source, selectedNotes) {
         return Object.freeze({ noteId: row.noteId, strokes: Object.freeze(strokes) });
     }));
 }
+function validIdList(ids) {
+    return Array.isArray(ids) && [...ids].every(id => typeof id === "string" && id.length > 0);
+}
 function planNoteSplits(source, selectedNotes, reservedIds, newNoteIds) {
+    if (!validIdList(reservedIds) || !validIdList(newNoteIds)) {
+        throw new SdkError("SDK.INVALID_ARGUMENT", "Expected Note ID arrays.");
+    }
     const groups = parseDraftNoteSplits(source, selectedNotes).filter(group => group.strokes.length > 0);
     const needed = groups.reduce((total, group) => total + group.strokes.length - 1, 0);
     if (newNoteIds.length !== needed)
@@ -181,18 +189,44 @@ function parseDraftToolDescription(source) {
     return Object.freeze({ revisions: Object.freeze([...value.revisions]), operations: Object.freeze(operations) });
 }
 function negotiateDraftTool(host, tool, target, features) {
-    const common = host.revisions.filter(revision => Number.isSafeInteger(revision) && revision > 0 && tool.revisions.includes(revision));
-    if (!common.length)
+    // Index both intersections once. Agreement order follows the first eligible tool row.
+    if (typeof target !== "string" || !target)
         return null;
-    const operations = tool.operations.filter(operation => operation.target === target &&
-        host.operations.some(supported => supported.target === target && supported.operation === operation.operation) &&
-        operation.requiredHostFeatures.every(feature => features.has(feature)));
-    if (!operations.length)
+    const revisions = new Set(tool.revisions);
+    let revision = 0;
+    for (const candidate of host.revisions) {
+        if (Number.isSafeInteger(candidate) && candidate > revision && revisions.has(candidate)) {
+            revision = candidate;
+        }
+    }
+    if (!revision)
         return null;
-    return Object.freeze({
-        revision: common.reduce((highest, revision) => Math.max(highest, revision), 0),
-        operations: Object.freeze([...new Set(operations.map(operation => operation.operation))]),
-    });
+    const supported = new Set();
+    for (const row of host.operations) {
+        if (row.target === target && typeof row.operation === "string" && row.operation) {
+            supported.add(row.operation);
+        }
+    }
+    const operations = new Set();
+    for (const row of tool.operations) {
+        if (row.target !== target || !supported.has(row.operation) || operations.has(row.operation))
+            continue;
+        // Iteration also sees holes in a JS array. A missing requirement must not grant access.
+        if (!Array.isArray(row.requiredHostFeatures))
+            continue;
+        let eligible = true;
+        for (const feature of row.requiredHostFeatures) {
+            if (typeof feature !== "string" || !feature || !features.has(feature)) {
+                eligible = false;
+                break;
+            }
+        }
+        if (eligible)
+            operations.add(row.operation);
+    }
+    if (!operations.size)
+        return null;
+    return Object.freeze({ revision, operations: Object.freeze([...operations]) });
 }
 function parseDraftToolProposalRequest(source) {
     if (source.byteLength > 65536)

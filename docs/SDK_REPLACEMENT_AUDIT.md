@@ -1,5 +1,18 @@
 # Existing Studio operations and the OSTF SDK
 
+## SDK 1.1.28 review
+
+Studio pins the published revision `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. The release includes new stable scoped operations and retains the nine SDK 1.0 stable operations. The edits to the 6.0 Tools profile document optional preview operations. The published score and package schemas retain their meanings. [Release](https://github.com/yoh-nak/Open-Song-Timeline-Format/releases/tag/sdk-v1.1.28) · [Scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.1.28/sdk/SCOPE.json)
+
+| SDK surface | Studio integration |
+| --- | --- |
+| Note Split, Scale and Velocity proposal code | The pinned JavaScript subset picks up the shipped input validation and negotiation. Its Note Split staging also pulls in the SDK's new ID-list validator. Existing proposal operations and host selection scopes apply. |
+| `read_core_tempo_meter_map` | OSTFP 2.0 readiness shows the SDK's authored Source Tick tempo and meter points when the package's Production or retained-audio review has already verified the score. BPM is represented exactly as a rational number. The display is bounded and errors from the supplementary map leave readiness diagnostics available. |
+| `plan_transport_block` | The deterministic frame spans are useful as a reference for continuous transport. Live Studio transport also owns wall-clock or host synchronization, rendered media, MIDI chase and state recovery. The Python path has no real-time callback contract. |
+| Native Audio Region staging and Visit Audio Comp selection | The stable SDK functions stage reviewed, constrained OSTFP 2.0 copies. Studio's editing commands operate on the live session model and own revision checks and Undo. Direct replacement requires a mapping and validated commit path, including companion and saved-render handling. |
+| Direct note and MIDI value staging, MIDI sessions, notation and DAWproject | The preview APIs and format adapters have their own version and feature boundaries. Existing native editing, routing, score notation and project exchange paths have broader Studio-specific state to retain. |
+| Offline audio, singing, analysis and device references | Existing DSP, instruments and audio features have separate offline, state, timing and live-host contracts. Reference results and installation evidence apply to their documented inputs. |
+
 ## SDK 1.1.27 review
 
 The published SDK 1.1.27 pin is `3c0c143b745afa5e3158a67bd0100c90a3409611`. The native archive reader, Python worker and generated JavaScript use the same upstream revision. [Release](https://github.com/yoh-nak/Open-Song-Timeline-Format/releases/tag/sdk-v1.1.27) · [Stable scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.1.27/sdk/SCOPE.json)
