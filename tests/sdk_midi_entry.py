@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "third_party/ostf-sdk/writer-sdk.zip"))
 sys.path.insert(0, str(root / "src/ui"))
 from ostf_sdk import OstfpLimits, SdkError, inspect_native_ostfp_candidate, inspect_ostfp
-from sdk_writer import apply_audio_comps, audio_comp_review, inspect_score_range, score_checks, visit_entry_midi
+from sdk_writer import apply_audio_comps, audio_comp_review, inspect_frame, inspect_score_range, score_checks, visit_entry_midi
 
 
 def check_score_ranges():
@@ -49,6 +49,7 @@ def check_score_ranges():
     assert "735/32" in query("frames", 0, 1)["rows"][1]
     for version in ("5.4.0", "6.0.0"):
         score["version"] = version
+        assert inspect_frame(json.dumps(score).encode(), dict(kind="sourceFrame", frame=1, rate=44100))["rows"] == ["32/735"]
         first, second = query("route", 479, 481)["rows"]
         assert "first" in first and "[479, 480)" in first
         assert "second" in second and "[480, 481)" in second and "[0, 1)" in second
@@ -80,6 +81,26 @@ def check_audio_edits(limits):
         return after
 
     original = open_fixture("visit-selection.ostfp")
+    source = original.original.copy_bytes()
+    checks = score_checks(source, True, limits)["preflight"]
+    assert checks["count"] == 0 and checks["operations"]["edit"]["status"] == "requires-check"
+    assert checks["operations"]["preview"]["status"] == "blocked"
+    broken = score_checks(b"invalid", True, limits)["preflight"]
+    assert broken["rows"][0]["code"] == "SDK.INVALID_PACKAGE_HEADER"
+    assert broken["operations"]["read"]["status"] == "blocked"
+    assert broken["operations"]["preserve"]["status"] == "ready"
+
+    def frame(index):
+        return inspect_frame(source, dict(kind="planFrame", plan="fade-plan", rate=49152, frame=index), limits, True)["rows"]
+
+    assert frame(24) == ["fade-cut   2/1"]
+    assert frame(56) == ["fade-repeat   0/1"]
+    for index in (-1, True, 112, 2**53):
+        try:
+            frame(index)
+        except (ValueError, SdkError):
+            continue
+        raise AssertionError("Invalid plan frame accepted")
     target = dict(plan="fade-plan", visit="fade-repeat")
     alt = edit(original, "room-group", **target, mode="override", value="alternate-comp")
     silent = edit(alt, "room-group", **target, mode="override", value=None)

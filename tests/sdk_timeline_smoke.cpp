@@ -188,6 +188,19 @@ int checkSdkTimeline(const juce::String& screenshot) {
     if (kinds) for (int i = 0; i < kinds->getNumItems(); ++i) foundRate |= kinds->getItemText(i).contains("44100");
     if (!foundRate
         || form->getTextEditorContents("start").getLargeIntValue() >= form->getTextEditorContents("end").getLargeIntValue()) return 31;
+    auto* frame = form->getTextEditor("frame");
+    if (!frame || frame->isEnabled()) return 33;
+    for (int i = 0; i < kinds->getNumItems(); ++i)
+        if (kinds->getItemText(i).startsWith(TRANS("Frame from score start")))
+            kinds->setSelectedItemIndex(i, juce::sendNotificationSync);
+    if (!frame->isEnabled() || form->getTextEditor("start")->isEnabled()
+        || form->getTextEditor("end")->isEnabled()) return 34;
+    frame->setText("-1");
+    form->getButton(TRANS("Inspect"))->onClick();
+    if (!form->isCurrentlyModal() || !form->getButton(TRANS("Inspect"))->isEnabled()) return 35;
+    kinds->setSelectedItemIndex(0, juce::sendNotificationSync);
+    if (frame->isEnabled() || !form->getTextEditor("start")->isEnabled()
+        || !form->getTextEditor("end")->isEnabled()) return 36;
     form->getTextEditor("end")->setText(form->getTextEditorContents("start"));
     form->getButton(TRANS("Inspect"))->onClick();
     if (!form->isCurrentlyModal() || !form->getButton(TRANS("Inspect"))->isEnabled()) return 32;

@@ -11,7 +11,9 @@ Studio builds the C++ reader and VST3 tool interfaces and follows the JUCE strea
 | Inspect time and dependencies | `ostfElapsedSourceSampleFrames`, `read_core_tempo_meter_map`, `preflightOstfpExternalAssets` and `inspect_ostfp_host_inventory` use the opened snapshot. Studio never follows a resource URI. |
 | Review Visit audio | `inspect_audio_visit_override_diagnostics`, `validate_visit_audio_model` and `inspect_production_sidechain` supplement saved playback inspection. |
 | Edit a project copy | `stage_ostfp_audio_visit_comp_selection`, `clear_ostfp_audio_visit_comp_selection`, `inspect_native_audio_region_placements`, `stage_ostfp_native_audio_region_move` and `stage_ostfp_native_audio_region_crop` run outside the audio callback. |
-| Exchange individual project files | `make_full_project_inventory` and `inspect_bound_inventory` supply the sender and recipient views. `inspect_efficient_blob_request`, `read_blob_range`, `restore_efficient_blob_chunk` and `assemble_efficient_blob` check selected ranges and the recovered member. |
+| Exchange individual project files | `make_full_project_inventory` and `inspect_bound_inventory` supply the sender and recipient views. `inspect_efficient_blob_request`, `read_blob_range`, `inspect_efficient_blob_chunk` and `assemble_efficient_blob` check selected ranges and the recovered member. |
+| Map one frame to a source tick | `read_core_source_tick_positions` and package `inspect_plan_source_ticks` return exact fractions. See upstream `examples/sdk/check_core_tempo_meter_map.py` and `tools/check_production_wave_binding.py`. |
+| Review OSTFP 2.0 readiness | `preflight_edition_ostfp` supplies findings and six independent operation statuses. See upstream `sdk/python/tests/test_bytes.py`. |
 | Open or share a Lite score | `convert_lite_to_core` expands Lite 1.0 to Core 5.4. `convert_core_to_lite` and `convert_ostfp_to_lite` return strict conversion reports. Studio presents the wrapper ID, losses and locations before offering a copy. |
 | Inspect MIDI events at a visit tick | `inspect_visit_playback` supplies event identities, optional note targets and target status in `fixed_events.midi_events`. |
 | Check saved MIDI takes and clip choices | Standalone and packaged scores use the corresponding fixed or candidate take validator. The fixed-version migration inventory and the package migration plan supply blockers, member paths and field pointers. Studio displays these findings without running a migration. |
@@ -53,6 +55,21 @@ The timeline stages direct-note velocities for multiple clips. Each edit records
 Studio bundles the MIT-licensed Python SDK source in `writer-sdk.zip`. Select Python 3.11+ under **Settings → SDK writer Python…** to override discovery, or set `OSTF_SDK_PYTHON` to an absolute interpreter path. Each write runs in a separate process with isolated imports and its own temporary files. No package installation is needed. An unchanged OSTFP copy and a title-only standalone score copy work without Python. Reproduce the bundled ZIP with `python tools/bundle_sdk_python.py ../Open-Song-Timeline-Format --check`.
 
 ## Remaining integration points
+
+The 1.1.28 review compared the pinned SCOPE, developer guide, feature list and
+public API index with the operations above. Multiple language bindings, examples
+and convenience wrappers can cover the same operation. In particular, the SDK's
+`restore_efficient_blob_chunk` parses a request and calls `inspect_efficient_blob_chunk`.
+Studio already validates the request to reject duplicate IDs before assembly.
+The recovery pass reuses that inspected object. See `tests/sdk_exchange.py`.
+
+| Boundary reviewed | What a further integration would require |
+| --- | --- |
+| Core note, notation, MIDI and velocity staging | The editable 5.2 model needs undo, take ownership and clip attachment. A Core 6 staging call alone cannot preserve these or all package companions. |
+| Transport and region mapping | The current renderer uses Studio's session clock. Region frame lookup needs a selected region, its timing mode and a source position. Plan frame lookup alone does not select an audio region. Keep bounded Python work outside audio callbacks. |
+| Migration, history, external assets and plug-in restore | Explicit copy review, authorized local bytes or observed host state are necessary. A readable document or retained byte sequence grants none of these. |
+| Tools, reference instruments and generation examples | Preserve independent tool negotiation. Rack attachment, presets, audition and generated take placement depend on Studio. |
+| Network transactions and checkpoints | Exchange currently verifies user-selected files. Live commit authority, storage and conflict resolution require a session host. |
 
 The overview covers harmony, directions, vocal references, finite routes, prepared-session anchors, package audio diagnostics and effective audio selections per visit. Both fixed 1.4 and candidate 2.0 project copies support selecting and clearing an existing Audio Comp. The candidate writer also supports reviewed render retirement. The overview uses `inspect_visit_playback` for tick-level track realization and fixed note gates. The real-time transport and full editable arrangement still use the Core 5.2 model. Studio uses the SDK’s MIDI entry order, state, bank/program resolution and earlier-event warnings to review one logical bus at a time. At a run entry, the user can write an SMF or choose a standalone MIDI output. Automatic chase at arbitrary transport positions in these package versions remains open. [Public SDK interfaces](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/79bc4952583accfb0d1d65a9db8c9f11f8637ecc/sdk/API_REFERENCE.md)
 

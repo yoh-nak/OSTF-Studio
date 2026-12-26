@@ -685,13 +685,16 @@ juce::Result inspectSdkRange(const SdkScoreInspection& inspected, const juce::Fi
     request->setProperty("start", query.start);
     request->setProperty("end", query.end);
     juce::var data;
-    // Always pass the verified score snapshot, even when the user opened a package.
-    if (auto status = readSdkReport(inspected, python, std::move(request), data, false); status.failed()) return status;
+    request->setProperty("frame", query.frame);
+    if (auto status = readSdkReport(inspected, python, std::move(request), data, query.kind == "planFrame"); status.failed()) return status;
     const auto* rows = data["rows"].getArray();
     if (!rows || !data["count"].isInt() || int(data["count"]) < rows->size())
         return juce::Result::fail("SDK.INVALID_STRUCTURE");
     juce::StringArray lines;
-    lines.add((query.kind == "performance" || query.kind == "route" ? TRANS("Performance ticks") : TRANS("Source ticks"))
+    if (query.isFramePoint()) {
+        lines.add(TRANS("Audio frame") + "   " + juce::String(query.frame) + "   " + juce::String(query.rate) + " Hz");
+        lines.add(query.kind == "planFrame" ? TRANS("Visit / exact source tick") : TRANS("Exact source tick"));
+    } else lines.add((query.kind == "performance" || query.kind == "route" ? TRANS("Performance ticks") : TRANS("Source ticks"))
               + "  [" + juce::String(query.start) + ", " + juce::String(query.end) + ")");
     if (query.kind == "frames") lines.add(TRANS("Tick / exact frame / nearest frame") + "   " + juce::String(query.rate) + " Hz");
     else if (query.kind == "notes") lines.add(TRANS("Note / source ticks / pitch or slot"));
@@ -800,6 +803,15 @@ static juce::String formatSdkFindings(const juce::String& title, const juce::var
 
 static juce::String formatScoreChecks(const juce::var& data) {
     auto text = formatSdkFindings(TRANS("MIDI take and clip choice diagnostics"), data["midiTakes"]);
+    if (data.hasProperty("preflight")) {
+        const auto& check = data["preflight"];
+        text += "\n" + formatSdkFindings(TRANS("OSTFP 2.0 preflight findings"), check);
+        for (auto name : {"read", "preserve", "edit", "preview", "offlineRender", "realTime"}) {
+            const auto& op = check["operations"][name];
+            if (op.hasProperty("status"))
+                text += "\n" + juce::String(name) + "   " + op["status"].toString() + "   " + op["reason"].toString();
+        }
+    }
     if (data.hasProperty("baseline")) {
         const auto& report = data["baseline"];
         const auto stage = report["stage"].toString();

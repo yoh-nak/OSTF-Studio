@@ -1522,9 +1522,20 @@ static int checkSdkAudioEdits(const juce::File& fixtures, const juce::File& pyth
         juce::Array<juce::var> groups, regions;
         const auto status = inspectSdkAudioModel(original, python, report, &groups, &regions);
         if (status.failed() || !report.contains("PPQ 960")
+            || !report.contains("preserve   ready   exact-original-bytes")
+            || !report.contains("edit   requires-check")
             || (region ? regions.size() != 2 : groups.size() != 1 || !bool(groups[0]["visitEdits"]))) {
             std::cerr << status.getErrorMessage() << report;
             return 101;
+        }
+        if (!region) {
+            SdkRangeQuery point;
+            point.kind = "planFrame";
+            point.plan = "fade-plan";
+            point.rate = 44100;
+            point.frame = 1;
+            if (inspectSdkRange(original, python, point, report).failed()
+                || !report.contains("fade-cut   512/11025")) return 111;
         }
         const auto choice = juce::JSON::parse(region ? R"({"mode":"move","tick":240})"
             : R"({"plan":"fade-plan","visit":"fade-repeat","mode":"override","value":null})");

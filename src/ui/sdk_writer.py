@@ -110,6 +110,26 @@ def midi_take_diagnostics(core, candidate):
     return validate(core, len(core), 100000).diagnostics
 
 
+def inspect_frame(source, request, limits=None, candidate=False):
+    from ostf_sdk import inspect_native_ostfp_candidate, inspect_ostfp, read_core_source_tick_positions
+
+    frame, rate = request["frame"], request["rate"]
+    if type(frame) is not int or not 0 <= frame <= 2**53 - 1:
+        raise ValueError("Expected a non-negative audio frame.")
+    if request["kind"] == "planFrame" and limits is not None:
+        package = (inspect_native_ostfp_candidate if candidate else inspect_ostfp)(source, limits)
+        point, = package.inspect_plan_source_ticks(request["plan"], [frame], rate, 100000)
+        visit = point.visit_id[:120].replace("\0", "␀").replace("\n", " ").replace("\r", " ")
+        tick = point.source_tick
+        row = f"{visit}   {tick.numerator}/{tick.denominator}"
+    elif request["kind"] == "sourceFrame" and limits is None:
+        tick, = read_core_source_tick_positions(source, [frame], rate, 0, len(source), 100000)
+        row = f"{tick.numerator}/{tick.denominator}"
+    else:
+        raise ValueError("Frame query does not match the supplied document.")
+    return {"count": 1, "rows": [row]}
+
+
 def inspect_score_range(core, request):
     """Inspect one half-open window on the clock selected by the user."""
     from ostf_sdk import (inspect_score_performance_plan_route, read_core_lyric_window, read_core_midi_event_window, read_core_note_window,
@@ -246,6 +266,17 @@ def score_checks(source, candidate, package_limits=None):
         checks["midiTakes"] = {"count": len(issues), "rows": [{"code": row.code, "pointer": row.pointer} for row in issues[:64]]}
     except SdkError as exc:
         checks["midiTakes"] = {"error": str(exc)}
+    if candidate and package_limits is not None:
+        from ostf_sdk import preflight_edition_ostfp
+        try:
+            result = preflight_edition_ostfp(source, package_limits)
+            findings = result["findings"]
+            checks["preflight"] = {
+                "operations": result["operations"], "count": len(findings),
+                "rows": [{"code": item["code"][:120], "path": item.get("memberPath", "")[:240],
+                          "pointer": item.get("pointer", "")[:240]} for item in findings[:64]]}
+        except SdkError as exc:
+            checks["preflight"] = {"error": str(exc)[:500]}
     if not candidate:
         try:
             checks["baseline"] = baseline_checks(source, package_limits)
@@ -503,7 +534,7 @@ def project_exchange(folder, original, packaged, limits, options):
     from uuid import uuid4
     from ostf_sdk import (ArtifactIdentity, ByteSequence, assemble_efficient_blob, inspect_bound_inventory,
                           inspect_efficient_blob_request, make_full_project_inventory, read_blob_range,
-                          restore_efficient_blob_chunk)
+                          inspect_efficient_blob_chunk)
 
     record_limit, chunk_limit, message_limit = 4 << 20, 1 << 20, 2 << 20
     project = None
@@ -558,7 +589,7 @@ def project_exchange(folder, original, packaged, limits, options):
                     request = inspect_efficient_blob_request(raw, message_limit, chunk_limit)
                     if request.blob != identity or request.message_id in requests:
                         raise ValueError("Mismatched member or duplicate request.")
-                    requests[request.message_id] = raw
+                    requests[request.message_id] = request
                 elif envelope["operation"] == "blobChunk" and isinstance(envelope.get("inReplyTo"), str):
                     key = envelope["inReplyTo"]
                     if key in replies:
@@ -568,8 +599,8 @@ def project_exchange(folder, original, packaged, limits, options):
                     raise ValueError("Expected a request or a correlated blob reply.")
             if requests.keys() != replies.keys():
                 raise ValueError("Each request requires its matching reply.")
-            chunks = [restore_efficient_blob_chunk(raw, replies[key], message_limit, chunk_limit)
-                      for key, raw in requests.items()]
+            chunks = [inspect_efficient_blob_chunk(replies[key], message_limit, request)
+                      for key, request in requests.items()]
             output = assemble_efficient_blob(identity, chunks, limits.max_archive_bytes, 128)
         else:
             raise ValueError("This operation requires the source project or matching messages.")
@@ -634,9 +665,12 @@ def main():
         review_lite_copy(folder, original, packaged, limits, request["omitWrapperId"])
         return
     if request.get("operation") == "inspect-range":
-        if packaged:
+        if request["kind"] in ("sourceFrame", "planFrame"):
+            report = inspect_frame(original.copy_bytes(), request, limits if packaged else None, candidate)
+        elif packaged:
             raise ValueError("Range queries require the inspected score bytes.")
-        report = inspect_score_range(original.copy_bytes(), request)
+        else:
+            report = inspect_score_range(original.copy_bytes(), request)
         (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
         return
     if request.get("operation") == "inspect-midi-takes":

@@ -37,7 +37,7 @@ struct VelocityRange {
 class Timeline final : public juce::Component, private juce::ListBoxModel {
 public:
     Timeline(std::shared_ptr<const ostf::OstfScoreOverview> s, juce::var groups, std::shared_ptr<SdkCopyEdits> pending,
-             SdkCopyTool tool, std::function<void(size_t, size_t)> save, juce::var voices, SdkRangeReader reader,
+             SdkCopyTool tool, std::function<void(size_t, size_t)> save, juce::var voices, bool packaged, SdkRangeReader reader,
              std::function<void()> onEdit)
         : score(std::move(s)), takeGroups(std::move(groups)), edits(std::move(pending)), propose(std::move(tool)),
           saveClip(std::move(save)), changed(std::move(onEdit)) {
@@ -92,7 +92,7 @@ public:
             addAndMakeVisible(inspectRange);
             inspectRange.setComponentID("inspectRange");
             inspectRange.setButtonText(TRANS("Inspect range..."));
-            inspectRange.onClick = [this, voices, reader] { openRange(voices, reader); };
+            inspectRange.onClick = [this, voices, packaged, reader] { openRange(voices, packaged, reader); };
         }
         tracks.onChange = [this] { updateClips(); };
         clips.onChange = [this] { updateRows(); };
@@ -167,7 +167,7 @@ public:
     }
 
 private:
-    void openRange(const juce::var& voices, SdkRangeReader reader) {
+    void openRange(const juce::var& voices, bool packaged, SdkRangeReader reader) {
         using Window = juce::Component::SafePointer<juce::AlertWindow>;
         SdkRangeQuery base;
         base.rate = rate.getSelectedId();
@@ -205,10 +205,15 @@ private:
             add("lyrics", TRANS("Lyrics") + " / " + base.track);
         }
         add("frames", TRANS("Sample frames") + " / " + juce::String(base.rate) + " Hz");
+        add("sourceFrame", TRANS("Frame from score start") + " / " + juce::String(base.rate) + " Hz");
         for (const auto& plan : score->performancePlans) {
             if (plan.id.find('\0') != std::string::npos) continue;
             add("route", TRANS("Performance plan") + " / " + displayText(plan.id));
             options.back().plan = juce::String(plan.id);
+            if (packaged) {
+                add("planFrame", TRANS("Frame from plan start") + " / " + displayText(plan.id) + " / " + juce::String(base.rate) + " Hz");
+                options.back().plan = juce::String(plan.id);
+            }
             if (score->version == "6.0.0") {
                 add("performance", TRANS("Performance plan") + " / " + displayText(plan.id) + " / " + TRANS("Notes"));
                 options.back().plan = juce::String(plan.id);
@@ -220,6 +225,19 @@ private:
         form->getComboBoxComponent("kind")->setSelectedItemIndex(0, juce::dontSendNotification);
         form->addTextEditor("start", juce::String(base.start), TRANS("Start tick"));
         form->addTextEditor("end", juce::String(base.end), TRANS("End tick (exclusive)"));
+        form->addTextEditor("frame", "0", TRANS("Audio frame"));
+        form->getTextEditor("frame")->setEnabled(false);
+        juce::Array<int> frameItems;
+        for (int i = 0; i < labels.size(); ++i)
+            if (options[size_t(i)].isFramePoint()) frameItems.add(i);
+        form->getComboBoxComponent("kind")->onChange = [form, frameItems] {
+            if (!form) return;
+            const bool point = frameItems.contains(form->getComboBoxComponent("kind")->getSelectedItemIndex());
+            form->getTextEditor("start")->setEnabled(!point);
+            form->getTextEditor("end")->setEnabled(!point);
+            form->getTextEditor("frame")->setEnabled(point);
+            form->setMessage(point ? TRANS("Enter a non-negative audio frame.") : TRANS("Use source ticks except for performance plans."));
+        };
         const auto submit = TRANS("Inspect");
         form->addButton(submit, 1, juce::KeyPress(juce::KeyPress::returnKey));
         form->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
@@ -234,11 +252,14 @@ private:
             };
             query.start = tick("start");
             query.end = tick("end");
-            if (query.start < 0 || query.end <= query.start || query.end > 9007199254740991LL) {
+            query.frame = tick("frame");
+            if (query.isFramePoint()) {
+                form->setMessage(TRANS("Enter a non-negative audio frame."));
+                if (query.frame < 0 || query.frame > 9007199254740991LL) return;
+            } else if (query.start < 0 || query.end <= query.start || query.end > 9007199254740991LL) {
                 form->setMessage(TRANS("Enter an increasing range of non-negative ticks."));
                 return;
-            }
-            form->setMessage(TRANS("Use source ticks except for performance plans."));
+            } else form->setMessage(TRANS("Use source ticks except for performance plans."));
             form->getButton(submit)->setEnabled(false);
             reader(query, [form, submit, title = labels[index]](juce::String report) {
                 if (!form) return;
@@ -585,7 +606,7 @@ public:
         timeline.setButtonText(TRANS("Clip and note timeline"));
         timeline.setSize(320, 28);
         timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, voices = inspection.voices,
-                            edits, propose, saveClip, reader] {
+                            edits, propose, saveClip, packaged = bool(inspection.package), reader] {
             if (timelineWindow) { timelineWindow->toFront(true); return; }
             juce::DialogWindow::LaunchOptions options;
             options.dialogTitle = TRANS("Clip and note timeline") + " / " + displayText(score->title);
@@ -595,7 +616,7 @@ public:
             if (saveClip) save = [safe, saveClip](size_t track, size_t clip) {
                 if (safe) saveClip(track, clip, *safe.getComponent());
             };
-            options.content.setOwned(new Timeline(score, groups, edits, propose, std::move(save), voices, reader, [safe, edits] {
+            options.content.setOwned(new Timeline(score, groups, edits, propose, std::move(save), voices, packaged, reader, [safe, edits] {
                 auto text = TRANS("Clip and note timeline");
                 if (!edits->velocities.empty()) text += "  /  " + TRANS("Edited notes") + " " + juce::String(edits->velocities.size());
                 if (!edits->proposals.empty()) text += "  /  " + TRANS("Tool proposals") + " " + juce::String(edits->proposals.size());

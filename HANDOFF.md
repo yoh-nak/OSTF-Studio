@@ -1,5 +1,21 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Frame lookup and edition preflight
+
+On `codex/sdk-1-1-28`, SDK commit `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`
+maps a frame from score or packaged plan start to an exact source tick. The
+visit-selection fixture tests a section gap, a tempo change, a repeated visit
+and end exclusion. OSTFP 2.0 operation diagnostics remain advisory. Exchange
+recovery uses the already checked request for each correlated response.
+See `third_party/ostf-sdk/README.md` for the remaining host requirements.
+
+Windows x64 Release built locally in `build-win-plugins`. Eleven focused CTests
+passed including SDK timeline and candidate opening. Run the Release
+`ostf_studio_ostfp_tests.exe --sdk-writer <repo> <python>` and pass that executable
+to `tests/sdk_exchange.py` and `tests/sdk_midi_entry.py` with Python. All three
+passed locally. SDK comparison passed for 27 upstream files and 3 generated
+files. CI, macOS, packaging and device playback remain unverified for this change.
+
 ## 2026-12-26 — Retained Interchange originals and baseline diagnostics
 
 Follow-up to `b26b2a6` on `codex/sdk-1-1-28`. The SDK stays at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. See the binding example in upstream `sdk/python/tests/test_bytes.py` and the Studio test in `tests/sdk_project_history.py`. In OSTFP 1.4 choose **Document to extract → Retained original**. Extraction requires an explicitly preserved source, a verified resource binding and matching bytes. No URI is opened. Core 5.4 reference checks and OSTFP 1.4 validation are advisory. The 2.0 candidate and historical readers remain unchanged.

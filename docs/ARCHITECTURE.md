@@ -8,6 +8,14 @@ The supported product builds share source for Windows x64 and macOS arm64. Each 
 
 ## SDK integration
 
+The SDK 1.1.28 inverse frame query takes a single non-negative integer.
+`read_core_source_tick_positions` uses the score snapshot with origin tick zero.
+For a finite plan, `inspect_plan_source_ticks` uses the package snapshot and
+returns the visit and exact source fraction. Neither query seeks the transport.
+OSTFP 2.0 preflight reports operation status and reason independently of the
+audio and copy-edit guards. Recovery pairs each inspected blob request with
+its reply once, then checks coverage and the whole member identity.
+
 For Core 5.4, the SDK worker checks resource structure, song, vocal and special track references and Interchange links. A deferred target indicates a reference requiring package context. OSTFP 1.4 uses the SDK's staged package validator and displays the reached stage, diagnostics and unbound evidence. These checks are advisory and do not gate the historical readers, MIDI diagnostics or migration report.
 
 The document selector appends retained Interchange sources after the existing companions. Python resolves the requested source ID against the immutable OSTFP 1.4 archive. Studio checks the output size and digest against the worker report and the digest against the captured score before atomic replacement. The destination extension comes from a small MIME mapping with a .bin fallback. Studio never interprets the source URI as a local path. OSTFP 2.0 has a different reader and retains its existing extraction behavior.
