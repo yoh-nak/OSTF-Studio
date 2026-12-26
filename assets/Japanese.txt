@@ -1037,6 +1037,7 @@ countries: jp
 "Device only. Studio assignments retained." = "本体への送信が完了しました。StudioのMIDI割り当ては従来の設定です。"
 "Mode" = "モード"
 "Project notes" = "プロジェクト全体のメモ"
+"Project memo" = "プロジェクトメモ"
 "Track notes" = "トラックメモ"
 "Open project notes editor" = "曲全体のメモを編集"
 "Markdown preview" = "Markdown プレビュー"

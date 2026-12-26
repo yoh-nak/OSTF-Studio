@@ -68,13 +68,23 @@ public:
         }
         scales.setText(scaleName.isEmpty() ? TRANS("Unspecified") : scaleName, juce::dontSendNotification);
     }
+    void setProjectMemoButton(juce::Button& button) {
+        memo = &button;
+        addAndMakeVisible(button);
+        resized();
+    }
     static constexpr int stripHeight = 52;
     void resized() override {
         auto row = getLocalBounds().reduced(5, 2);
+        if (memo) {
+            memo->setButtonText(TRANS("Project memo"));
+            memo->setBounds(row.removeFromRight(138).reduced(2,6));
+        }
         more.setBounds(row.removeFromRight(76).reduced(2, 6));
         // Keep editing targets wide enough and expose remaining fields in Details.
         const int priority[]{title, tempo, meter, key, scale, genre, mood};
-        const int visibleCount = std::clamp(row.getWidth() / 108, 1, int(count));
+        // Keep the same fields visible when the project memo action joins Details.
+        const int visibleCount = std::clamp((getWidth()-86) / 108, 1, int(count));
         const int cellWidth = row.getWidth() / visibleCount;
         for (int i = 0; i < count; ++i) {
             auto& control = i == key ? static_cast<juce::Component&>(keys) :
@@ -94,6 +104,7 @@ public:
     }
 private:
     static constexpr const char* names[]{"Song title", "Genres", "Moods", "Key", "Scale", "Tempo (BPM)", "Time signature"};
+    juce::Component::SafePointer<juce::Button> memo;
     juce::TextButton more{TRANS("Details")};
     std::array<juce::Label, count> labels, values;
     juce::ComboBox keys, scales;

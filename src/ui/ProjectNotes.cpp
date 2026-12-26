@@ -654,7 +654,22 @@ private:
         g.fillRoundedRectangle(frame, 4.f);
         g.setColour(Colour(0xff627776));
         g.drawRoundedRectangle(frame, 4.f, 1.f);
-        ProjectNotesPane::drawMemoIcon(g, frame, getToggleState());
+        if (getWidth() < 40) {
+            ProjectNotesPane::drawMemoIcon(g, frame, getToggleState());
+            return;
+        }
+        // The project action opens a document. It is distinct from the clip visibility toggle.
+        const auto colour = getToggleState() ? Colour(0xffffce70) : accent;
+        g.setColour(colour);
+        auto text = getLocalBounds().reduced(3,0);
+        if (getWidth() >= 100) {
+            auto page = text.removeFromLeft(21).toFloat().withSizeKeepingCentre(11.f,14.f);
+            g.drawRoundedRectangle(page,1.f,1.2f);
+            for (int line=0;line<3;++line)
+                g.drawHorizontalLine(int(page.getY())+4+line*3,page.getX()+2,page.getRight()-2);
+        }
+        g.setFont(FontOptions(13.f,Font::bold));
+        g.drawFittedText(getButtonText(),text,Justification::centred,1,.8f);
     }
 };
 

@@ -297,6 +297,11 @@ private:
 
 class InspectorStack final : public juce::Component {
 public:
+    explicit InspectorStack(ProjectNotesPane& notes) : notes_(notes) {
+        addAndMakeVisible(notes_);
+        layout();
+    }
+
     void setInstrument(juce::Component& panel) {
         addAndMakeVisible(panel);
         panel.setBounds(0, 0, 246, 104);
@@ -337,8 +342,10 @@ private:
             sections_[i]->setTopLeftPosition(0, y + 25);
             y = sections_[i]->getBottom() + 5;
         }
-        setSize(246, y);
+        notes_.setTopLeftPosition(0,y);
+        setSize(246, notes_.getBottom());
     }
+    ProjectNotesPane& notes_;
     juce::Component* clip_ = nullptr;
     int instrumentHeight_ = 0;
     bool layingOut_ = false;
@@ -1116,7 +1123,6 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     };
     inspectorNotes_.useInspectorLayout();
     inspectorNotes_.setComponentID("inspector-notes");
-    addChildComponent(inspectorNotes_);
     addChildComponent(inspectorNotes_.openButton());
     addChildComponent(inspectorTitle_);
     inspectorTitle_.setComponentID("inspector-name");
@@ -1417,7 +1423,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     addChildComponent(pianoRuler_);
     rowOverlay_.addAndMakeVisible(ruler_);
     addChildComponent(projectNotes_);
-    addAndMakeVisible(projectNotes_.openButton());
+    basics_.setProjectMemoButton(projectNotes_.openButton());
     projectNotes_.openButton().setTitle(TRANS("Project notes"));
     projectNotes_.openButton().setTooltip(TRANS("Project notes"));
     projectNotes_.onChange=[this](const juce::String& text) {
@@ -2504,8 +2510,7 @@ void MainComponent::layoutInspectorNotes(juce::Rectangle<int>& area) {
     inspectorNotes_.openButton().setBounds(titleRow.removeFromRight(30).reduced(1,3));
     inspectorTitle_.setBounds(titleRow.withTrimmedRight(2));
     const auto height=inspectorNotes_.markdown().trim().isEmpty()?0:juce::jlimit(48,88,area.getHeight()/7);
-    inspectorNotes_.setBounds(area.removeFromBottom(height));
-    if (height) area.removeFromBottom(4);
+    inspectorNotes_.setSize(246,height);
 }
 
 void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
@@ -2549,7 +2554,7 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
         outputFader_.setValue(mixer_.outputVolume(*output),juce::dontSendNotification);
         inspectorView_.setBounds(area);
         if (changed) {
-            inspectorView_.setViewedComponent(new InspectorStack());
+            inspectorView_.setViewedComponent(new InspectorStack(inspectorNotes_));
             showEffects(true,*output);
             inspectorView_.setViewPosition(0,0);
         }
@@ -2561,7 +2566,7 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
         inspectorView_.setBounds(area);
         layoutClipCard();
         if (changed) {
-            inspectorView_.setViewedComponent(new InspectorStack());
+            inspectorView_.setViewedComponent(new InspectorStack(inspectorNotes_));
             showToolMenu(lane ? globalToolOwner-*lane : *next);
             inspectorView_.setViewPosition(0,0);
         }
@@ -2579,7 +2584,7 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
     const bool instrument = project_->trackKinds[index] != ostfstudio::TrackKind::audio;
     if (instrument) refreshInstrumentControls(index);
     if (!changed) return;
-    auto* stack = new InspectorStack();
+    auto* stack = new InspectorStack(inspectorNotes_);
     inspectorView_.setViewedComponent(stack);
     if (instrument) stack->setInstrument(strip.instrumentPanel);
     stack->setClipDisplay(strip.clipDisplay);
@@ -11005,9 +11010,6 @@ void MainComponent::resized() {
     for (int i=0;i<names.size();++i)
         menuRow.removeFromLeft(menuBar_.getLookAndFeel().getMenuBarItemWidth(menuBar_,i,names[i]));
     menuRow.removeFromLeft(4);
-    auto& notebook=projectNotes_.openButton();
-    notebook.setEnabled(project_!=nullptr);
-    notebook.setBounds(menuRow.removeFromLeft(30).reduced(1,2));
     menuRow.removeFromRight(6);
     const auto meterWidth=std::min(190, std::max(108,menuRow.getWidth()/3));
     systemUsage_.setBounds(menuRow.removeFromRight(meterWidth).reduced(0,2));

@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Scroll notes with inspector modules
+
+- Branch `codex/track-inspector` after `9097f5f`. The inspector owns the note data. InspectorStack positions its preview directly after the final module, without reducing the viewport. SongBasicsPanel shows Project memo beside Details. The clip memo toggle and View menu command retain their existing behavior.
+- Reviewed SDK 1.1.28 scope and developer guide at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. UI only. No SDK boundary, score or package changes.
+- Windows Release `OSTFStudio-Memo.exe` passed 11 targeted CTests and --project-notes-smoke. Verified the button beside Details, unchanged clip visibility, OSTFP persistence and the preview immediately after Tools in the scrolling inspector. CI, macOS and packaging unverified.
+
 ## 2026-12-26 — Inspector preview and menu bar layout
 
 - Branch `codex/track-inspector` after `bef1dc5`. ProjectNotesPane owns its open button even when MainComponent places it beside the track title or after Help. The inspector preview stays below its scrolling controls. The menu bar carries the project notebook action, status and CPU/RAM meters. Removing the footer returns 26 logical pixels to workspaceBounds.
