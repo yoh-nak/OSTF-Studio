@@ -11,7 +11,53 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "third_party/ostf-sdk/writer-sdk.zip"))
 sys.path.insert(0, str(root / "src/ui"))
 from ostf_sdk import OstfpLimits, SdkError, inspect_native_ostfp_candidate, inspect_ostfp
-from sdk_writer import apply_audio_comps, audio_comp_review, score_checks, visit_entry_midi
+from sdk_writer import apply_audio_comps, audio_comp_review, inspect_score_range, score_checks, visit_entry_midi
+
+
+def check_score_ranges():
+    score = json.loads((root / "tests/fixtures/sdk/midi-take-selection.candidate.ostf").read_bytes())
+    del score["takeGroups"]
+    track = score["tracks"][0]
+    clip = {"id": "c", "start": 120, "duration": 360,
+            "notes": [{"id": "n", "start": 0, "duration": 240, "pitch": 60}],
+            "midiEvents": [{"id": "cc", "type": "controlChange", "controller": 11, "value": 0, "start": 0}],
+            "vocalPerformances": [{"id": "sing", "voiceId": "v", "phonemeEvents": [
+                {"id": "onset", "unitId": "u", "alphabet": "ipa", "symbol": "s", "start": -20, "duration": 30}]}]}
+    track["clips"] = [clip]
+    score["lyrics"] = {
+        "documents": [{"id": "doc"}], "voices": [{"id": "v", "trackId": track["id"], "documentId": "doc"}],
+        "phrases": [{"id": "p", "documentId": "doc", "text": "Sa"}],
+        "units": [{"id": "u", "phraseId": "p", "text": "Sa"}],
+        "alignments": [{"id": "a", "noteIds": ["n"], "unitIds": ["u"], "voiceId": "v"}]}
+    score["performancePlans"] = [{"id": "plan", "mode": "orderedFinite", "defaultRealization": "fixed",
+                                  "visits": [{"id": name, "ordinal": i, "sourceRange": {"start": 0, "duration": 480},
+                                              "parts": []} for i, name in enumerate(("first", "second"))]}]
+
+    def query(kind, start, end):
+        return inspect_score_range(json.dumps(score).encode(), dict(kind=kind, start=start, end=end,
+                                   track=track["id"], clip="c", voice="v", plan="plan", rate=44100))
+
+    assert query("notes", 119, 120)["count"] == query("notes", 360, 400)["count"] == 0
+    assert "[120, 360)" in query("notes", 155, 156)["rows"][0]
+    assert "Sa" in query("lyrics", 155, 156)["rows"][0]
+    assert "-20" in query("phonemes", 100, 120)["rows"][0]
+    assert query("phonemes", 130, 140)["count"] == 0
+    assert query("midi", 100, 120)["count"] == 0
+    assert "value=0" in query("midi", 120, 121)["rows"][0]
+    row, = query("performance", 600, 601)["rows"]
+    assert "second" in row and "[600, 840)" in row and "[120, 360)" in row
+    assert "735/32" in query("frames", 0, 1)["rows"][1]
+    for version in ("5.4.0", "6.0.0"):
+        score["version"] = version
+        first, second = query("route", 479, 481)["rows"]
+        assert "first" in first and "[479, 480)" in first
+        assert "second" in second and "[480, 481)" in second and "[0, 1)" in second
+    for bounds in ((-1, 5), (5, 5), (5, 4), (0, 2**53), (True, 3)):
+        try:
+            query("notes", *bounds)
+        except ValueError:
+            continue
+        raise AssertionError("Invalid tick range accepted")
 
 
 def check_audio_edits(limits):
@@ -105,6 +151,7 @@ def make_package(source, destination, mode):
 def main():
     limits = OstfpLimits(max_archive_bytes=4 << 20, max_members=64, max_expanded_bytes=8 << 20)
     check_audio_edits(limits)
+    check_score_ranges()
     with TemporaryDirectory() as directory:
         for suffix, inspect in (("", inspect_ostfp), (".candidate", inspect_native_ostfp_candidate)):
             source = root / f"tests/fixtures/sdk/audio-comps{suffix}.ostfp"

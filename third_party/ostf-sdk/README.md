@@ -4,6 +4,8 @@ Studio builds the C++ reader and VST3 tool interfaces and follows the JUCE strea
 
 | Studio operation | Where the SDK applies |
 | --- | --- |
+| Inspect a saved range | `read_core_source_frame_positions` and `inspect_score_performance_plan_route` support both Core editions. Core 6 uses `read_core_note_window`, `read_core_midi_event_window`, `read_core_lyric_window`, `read_core_phoneme_window` and `read_core_visit_note_window`. See the pinned `examples/sdk/{core-note,lyric,phoneme,visit-note}-window/read.py` examples. |
+| Check a local resource | `inspectSuppliedCoreResource` follows `examples/sdk/check_recording.cpp`. A declaration without a hash never confirms identity. |
 | Inspect time and dependencies | `ostfElapsedSourceSampleFrames`, `read_core_tempo_meter_map`, `preflightOstfpExternalAssets` and `inspect_ostfp_host_inventory` use the opened snapshot. Studio never follows a resource URI. |
 | Review Visit audio | `inspect_audio_visit_override_diagnostics`, `validate_visit_audio_model` and `inspect_production_sidechain` supplement saved playback inspection. |
 | Edit a project copy | `stage_ostfp_audio_visit_comp_selection`, `clear_ostfp_audio_visit_comp_selection`, `inspect_native_audio_region_placements`, `stage_ostfp_native_audio_region_move` and `stage_ostfp_native_audio_region_crop` run outside the audio callback. |

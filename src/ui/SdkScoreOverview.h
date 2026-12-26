@@ -21,7 +21,8 @@ struct SdkScoreInspection {
     std::shared_ptr<const ostf::OstfScoreOverview> score;
     std::shared_ptr<const ostf::OstfpStoredZipInspection> package;
     bool scoreUsesPackageAssets = false;
-    juce::var harmonyContext, takeGroups;
+    juce::var harmonyContext, takeGroups, voices;
+    juce::StringArray resourceIds;
     struct Detail { juce::String title, text; };
     std::vector<Detail> details;
     struct Companion { juce::String role, path; };
@@ -30,6 +31,14 @@ struct SdkScoreInspection {
 juce::Result saveSdkCompanionCopy(const juce::File& destination, const juce::File& source,
     const SdkScoreInspection&, const juce::File& python, const juce::String& path);
 juce::String sdkEffectiveScale(const ostf::OstfScoreOverview&, std::uint64_t tick);
+struct SdkRangeQuery {
+    juce::String kind, track, clip, voice, plan;
+    juce::int64 start = 0, end = 0;
+    int rate = 48000;
+};
+juce::Result inspectSdkRange(const SdkScoreInspection&, const juce::File& python, const SdkRangeQuery&, juce::String& report);
+juce::Result checkSdkResource(const SdkScoreInspection&, const juce::String& id, const juce::File& selected,
+                              juce::String& report);
 juce::Result inspectSdkMidiTakes(const SdkScoreInspection&, const juce::File& python, juce::String& report);
 juce::Result inspectSdkAudioModel(const SdkScoreInspection&, const juce::File& python, juce::String& report,
                                  juce::Array<juce::var>* groups = nullptr, juce::Array<juce::var>* regions = nullptr);

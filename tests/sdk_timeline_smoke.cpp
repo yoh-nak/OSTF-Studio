@@ -179,6 +179,19 @@ int checkSdkTimeline(const juce::String& screenshot) {
     if (reset->isEnabled() || button->getButtonText().contains(TRANS("Edited notes"))) return 16;
     rate->setSelectedId(44100, juce::sendNotificationSync);
     if (!frames->getText().contains("661500 - 2811375/4")) return 7;
+    auto* inspect = dynamic_cast<juce::TextButton*>(view->findChildWithID("inspectRange"));
+    if (!inspect || !inspect->isShowing() || !inspect->onClick) return 30;
+    inspect->onClick();
+    auto* form = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
+    auto* kinds = form ? form->getComboBoxComponent("kind") : nullptr;
+    bool foundRate = false;
+    if (kinds) for (int i = 0; i < kinds->getNumItems(); ++i) foundRate |= kinds->getItemText(i).contains("44100");
+    if (!foundRate
+        || form->getTextEditorContents("start").getLargeIntValue() >= form->getTextEditorContents("end").getLargeIntValue()) return 31;
+    form->getTextEditor("end")->setText(form->getTextEditorContents("start"));
+    form->getButton(TRANS("Inspect"))->onClick();
+    if (!form->isCurrentlyModal() || !form->getButton(TRANS("Inspect"))->isEnabled()) return 32;
+    form->exitModalState(0);
     if (screenshot.isNotEmpty()) {
         clips->setSelectedItemIndex(0, juce::sendNotificationSync);
         auto* range = dynamic_cast<juce::ComboBox*>(view->findChildWithID("velocityTarget"));

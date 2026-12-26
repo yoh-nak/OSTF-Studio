@@ -110,6 +110,76 @@ def midi_take_diagnostics(core, candidate):
     return validate(core, len(core), 100000).diagnostics
 
 
+def inspect_score_range(core, request):
+    """Inspect one half-open window on the clock selected by the user."""
+    from ostf_sdk import (inspect_score_performance_plan_route, read_core_lyric_window, read_core_midi_event_window, read_core_note_window,
+                          read_core_phoneme_window, read_core_source_frame_positions, read_core_visit_note_window)
+
+    start, end = request["start"], request["end"]
+    if type(start) is not int or type(end) is not int or not 0 <= start < end <= 2**53 - 1:
+        raise ValueError("Expected an increasing tick range.")
+    kind = request["kind"]
+    bounds = (start, end, len(core), 100000)
+
+    def label(value):
+        return str(value)[:120].replace("\0", "␀").replace("\n", " ").replace("\r", " ")
+
+    def note_text(note):
+        pitch = note.pitch if note.pitch is not None else label(note.sound_slot_id)
+        return f"{label(note.id)}   [{note.start_tick}, {note.end_tick})   {pitch}"
+
+    def report(items, describe):
+        return {"count": len(items), "rows": [describe(item)[:900] for item in items[:64]]}
+
+    if kind == "route":
+        route = inspect_score_performance_plan_route(core, len(core), request["plan"])
+        rows = []
+        count = 0
+        for visit in route["visitSegments"]:
+            for segment in visit["segments"]:
+                at = segment["performanceStartTick"]
+                left, right = max(start, at), min(end, at + segment["durationTicks"])
+                if left >= right:
+                    continue
+                count += 1
+                if len(rows) < 64:
+                    offset = segment["sourceStartTick"] - at
+                    rows.append(f"{label(visit['visitId'])}   [{left}, {right})   →   [{left + offset}, {right + offset})")
+        return {"count": count, "rows": rows}
+    if kind == "performance":
+        gates = read_core_visit_note_window(core, request["plan"], *bounds)
+        return report(gates, lambda g: f"{label(g.visit_id)}   [{g.performance_start_tick}, {g.performance_end_tick})"
+                      f"   {label(g.note.track_id)} / {label(g.note.clip_id)}   {note_text(g.note)}")
+    if kind == "frames":
+        points = read_core_source_frame_positions(core, [start, end], request["rate"], len(core), 100000)
+        return report(points, lambda p: f"{p.source_tick}   {p.numerator}/{p.denominator}   ≈ {p.sample_frame}")
+    if kind == "lyrics":
+        window = read_core_lyric_window(core, request["track"], *bounds)
+
+        def alignment(group):
+            units = " ".join(label(window.unit_text[key]) for key in group.unit_ids[:16])
+            notes = ", ".join(label(key) for key in group.note_ids[:16])
+            return (f"{label(group.id)}   {units[:300]}" + ("…" if len(group.unit_ids) > 16 or len(units) > 300 else "")
+                    + f"   →   {notes[:300]}" + ("…" if len(group.note_ids) > 16 or len(notes) > 300 else ""))
+        return report(window.alignments, alignment)
+    if kind == "notes":
+        notes = read_core_note_window(core, *bounds, request["track"], request["clip"])
+        return report(notes, note_text)
+    if kind == "phonemes":
+        events = read_core_phoneme_window(core, request["voice"], request["clip"], *bounds)
+        return report(events, lambda e: f"[{e.start_tick}, {e.end_tick})   {e.clip_offset_tick:+d}   "
+                      f"{label(e.alphabet)} / {label(e.symbol)}   {label(e.unit_id)}")
+    if kind == "midi":
+        events = read_core_midi_event_window(core, request["track"], request["clip"], *bounds)
+
+        def message(event):
+            fields = ("order", "channel", "controller", "pitch", "program", "value", "value14", "target_note_id")
+            values = "  ".join(f"{key}={label(getattr(event, key))}" for key in fields if getattr(event, key) is not None)
+            return f"{event.start_tick}   {label(event.id)}   {event.type}   {values}"
+        return report(events, message)
+    raise ValueError("Unknown range query")
+
+
 def score_checks(source, candidate, package_limits=None):
     from ostf_sdk import (SdkError, inspect_ostfp, inspect_native_ostfp_candidate,
                           inspect_core_migration_source, inspect_ostfp_migration_source, plan_native_ostfp_migration)
@@ -509,6 +579,12 @@ def main():
         if candidate:
             raise ValueError("Strict Lite conversion requires a Core 5.4 score.")
         review_lite_copy(folder, original, packaged, limits, request["omitWrapperId"])
+        return
+    if request.get("operation") == "inspect-range":
+        if packaged:
+            raise ValueError("Range queries require the inspected score bytes.")
+        report = inspect_score_range(original.copy_bytes(), request)
+        (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
         return
     if request.get("operation") == "inspect-midi-takes":
         (folder / "report.json").write_text(json.dumps(score_checks(original.copy_bytes(), candidate)), encoding="utf-8")

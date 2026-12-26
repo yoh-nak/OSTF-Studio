@@ -37,7 +37,8 @@ struct VelocityRange {
 class Timeline final : public juce::Component, private juce::ListBoxModel {
 public:
     Timeline(std::shared_ptr<const ostf::OstfScoreOverview> s, juce::var groups, std::shared_ptr<SdkCopyEdits> pending,
-             SdkCopyTool tool, std::function<void(size_t, size_t)> save, std::function<void()> onEdit)
+             SdkCopyTool tool, std::function<void(size_t, size_t)> save, juce::var voices, SdkRangeReader reader,
+             std::function<void()> onEdit)
         : score(std::move(s)), takeGroups(std::move(groups)), edits(std::move(pending)), propose(std::move(tool)),
           saveClip(std::move(save)), changed(std::move(onEdit)) {
         for (auto* box : {&tracks, &clips, &rate, &velocityTarget}) addAndMakeVisible(*box);
@@ -87,6 +88,12 @@ public:
             rate.addItem(juce::String(hz) + " Hz", hz);
         rate.setSelectedId(48000, juce::dontSendNotification);
         rate.onChange = [this] { updateSelection(); };
+        if (reader) {
+            addAndMakeVisible(inspectRange);
+            inspectRange.setComponentID("inspectRange");
+            inspectRange.setButtonText(TRANS("Inspect range..."));
+            inspectRange.onClick = [this, voices, reader] { openRange(voices, reader); };
+        }
         tracks.onChange = [this] { updateClips(); };
         clips.onChange = [this] { updateRows(); };
         addAndMakeVisible(copyClip);
@@ -152,12 +159,99 @@ public:
         velocity.setBounds(edit);
         frames.setBounds(area.removeFromBottom(24));
         details.setBounds(area.removeFromBottom(24));
-        axis.setBounds(area.removeFromTop(26));
+        auto clock = area.removeFromTop(26);
+        if (inspectRange.isVisible()) inspectRange.setBounds(clock.removeFromRight(140).reduced(2, 1));
+        axis.setBounds(clock);
         list.setBounds(area);
         empty.setBounds(area);
     }
 
 private:
+    void openRange(const juce::var& voices, SdkRangeReader reader) {
+        using Window = juce::Component::SafePointer<juce::AlertWindow>;
+        SdkRangeQuery base;
+        base.rate = rate.getSelectedId();
+        base.start = 0;
+        base.end = juce::int64(score->timeline.durationTicks.value_or(score->ppq));
+        const auto* track = selectedTrack();
+        if (track && track->id.find('\0') == std::string::npos) base.track = juce::String(track->id);
+        if (juce::isPositiveAndBelow(list.getSelectedRow(), getNumRows())) {
+            const auto& row = rows[size_t(list.getSelectedRow())];
+            if (row.clip.id.find('\0') == std::string::npos) base.clip = juce::String(row.clip.id);
+            base.start = juce::int64(row.start());
+            base.end = juce::int64(row.end());
+        }
+        if (const auto* range = selectedRange()) {
+            base.start = juce::int64(range->start);
+            base.end = juce::int64(range->end);
+        }
+        juce::StringArray labels;
+        std::vector<SdkRangeQuery> options;
+        const auto add = [&](juce::String kind, juce::String label) {
+            labels.add(label);
+            options.push_back(base);
+            options.back().kind = kind;
+        };
+        if (score->version == "6.0.0" && base.track.isNotEmpty()) {
+            if (base.clip.isNotEmpty()) {
+                add("notes", TRANS("Notes") + " / " + base.clip);
+                add("midi", TRANS("MIDI events") + " / " + base.clip);
+                if (const auto* rowsForVoices = voices.getArray()) for (const auto& voice : *rowsForVoices) {
+                    if (voice["trackId"].toString() != base.track || voice["id"].toString().isEmpty()) continue;
+                    add("phonemes", TRANS("Phonemes") + " / " + voice["id"].toString() + " / " + base.clip);
+                    options.back().voice = voice["id"].toString();
+                }
+            }
+            add("lyrics", TRANS("Lyrics") + " / " + base.track);
+        }
+        add("frames", TRANS("Sample frames") + " / " + juce::String(base.rate) + " Hz");
+        for (const auto& plan : score->performancePlans) {
+            if (plan.id.find('\0') != std::string::npos) continue;
+            add("route", TRANS("Performance plan") + " / " + displayText(plan.id));
+            options.back().plan = juce::String(plan.id);
+            if (score->version == "6.0.0") {
+                add("performance", TRANS("Performance plan") + " / " + displayText(plan.id) + " / " + TRANS("Notes"));
+                options.back().plan = juce::String(plan.id);
+            }
+        }
+        Window form(new juce::AlertWindow(TRANS("Inspect saved range"), TRANS("Use source ticks except for performance plans."),
+                                          juce::MessageBoxIconType::NoIcon, this));
+        form->addComboBox("kind", labels, TRANS("Saved events"));
+        form->getComboBoxComponent("kind")->setSelectedItemIndex(0, juce::dontSendNotification);
+        form->addTextEditor("start", juce::String(base.start), TRANS("Start tick"));
+        form->addTextEditor("end", juce::String(base.end), TRANS("End tick (exclusive)"));
+        const auto submit = TRANS("Inspect");
+        form->addButton(submit, 1, juce::KeyPress(juce::KeyPress::returnKey));
+        form->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        form->getButton(submit)->onClick = [form, reader, submit, labels, options = std::move(options)] {
+            if (!form) return;
+            const auto index = form->getComboBoxComponent("kind")->getSelectedItemIndex();
+            if (!juce::isPositiveAndBelow(index, int(options.size()))) return;
+            auto query = options[size_t(index)];
+            const auto tick = [form](const char* field) -> juce::int64 {
+                const auto text = form->getTextEditorContents(field).trim();
+                return text.isNotEmpty() && text.length() <= 16 && text.containsOnly("0123456789") ? text.getLargeIntValue() : -1;
+            };
+            query.start = tick("start");
+            query.end = tick("end");
+            if (query.start < 0 || query.end <= query.start || query.end > 9007199254740991LL) {
+                form->setMessage(TRANS("Enter an increasing range of non-negative ticks."));
+                return;
+            }
+            form->setMessage(TRANS("Use source ticks except for performance plans."));
+            form->getButton(submit)->setEnabled(false);
+            reader(query, [form, submit, title = labels[index]](juce::String report) {
+                if (!form) return;
+                form->getButton(submit)->setEnabled(true);
+                if (report.isEmpty()) return;
+                auto* result = new juce::AlertWindow(title, {}, juce::MessageBoxIconType::NoIcon, form.getComponent());
+                result->addTextBlock(report);
+                result->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+                result->enterModalState(true, nullptr, true);
+            });
+        };
+        form->enterModalState(true, nullptr, true);
+    }
     const VelocityRange* selectedRange() const {
         const int index = velocityTarget.getSelectedId() - 2;
         return juce::isPositiveAndBelow(index, int(ranges.size())) ? &ranges[size_t(index)] : nullptr;
@@ -437,7 +531,7 @@ private:
     std::function<void()> changed;
     juce::Slider velocity;
     juce::TextButton setVelocity, resetVelocity;
-    juce::TextButton split, scales, clearTools, copyClip;
+    juce::TextButton split, scales, clearTools, copyClip, inspectRange;
     juce::ComboBox owners, velocityTarget;
     std::vector<ClipOwner> ownerList;
     std::vector<VelocityRange> ranges;
@@ -486,11 +580,12 @@ private:
 class OverviewWindow final : public juce::AlertWindow {
 public:
     OverviewWindow(const juce::String& title, const SdkScoreInspection& inspection, juce::Component& owner,
-                   std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool propose, SdkClipSaver saveClip)
+                   std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool propose, SdkClipSaver saveClip, SdkRangeReader reader)
         : AlertWindow(title, inspection.description, juce::MessageBoxIconType::InfoIcon, &owner) {
         timeline.setButtonText(TRANS("Clip and note timeline"));
         timeline.setSize(320, 28);
-        timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, edits, propose, saveClip] {
+        timeline.onClick = [this, score = inspection.score, groups = inspection.takeGroups, voices = inspection.voices,
+                            edits, propose, saveClip, reader] {
             if (timelineWindow) { timelineWindow->toFront(true); return; }
             juce::DialogWindow::LaunchOptions options;
             options.dialogTitle = TRANS("Clip and note timeline") + " / " + displayText(score->title);
@@ -500,7 +595,7 @@ public:
             if (saveClip) save = [safe, saveClip](size_t track, size_t clip) {
                 if (safe) saveClip(track, clip, *safe.getComponent());
             };
-            options.content.setOwned(new Timeline(score, groups, edits, propose, std::move(save), [safe, edits] {
+            options.content.setOwned(new Timeline(score, groups, edits, propose, std::move(save), voices, reader, [safe, edits] {
                 auto text = TRANS("Clip and note timeline");
                 if (!edits->velocities.empty()) text += "  /  " + TRANS("Edited notes") + " " + juce::String(edits->velocities.size());
                 if (!edits->proposals.empty()) text += "  /  " + TRANS("Tool proposals") + " " + juce::String(edits->proposals.size());
@@ -545,8 +640,10 @@ private:
 }
 
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
-    const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool tool, SdkClipSaver saveClip) {
-    return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool), std::move(saveClip));
+    const SdkScoreInspection& inspection, juce::Component& owner, std::shared_ptr<SdkCopyEdits> edits, SdkCopyTool tool,
+    SdkClipSaver saveClip, SdkRangeReader reader) {
+    return std::make_unique<OverviewWindow>(title, inspection, owner, std::move(edits), std::move(tool),
+                                             std::move(saveClip), std::move(reader));
 }
 
 void showSdkProjectHistory(juce::Component& owner, const juce::Result& status, const juce::var& report, SdkHistorySave save) {

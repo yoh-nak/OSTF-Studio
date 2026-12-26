@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Saved range inspection and local resource checks
+
+Follow-up to `64e050b` on `codex/sdk-1-1-28` uses the same official SDK 1.1.28 pin. Open the clip timeline and choose **Inspect range…**. Source and performance clocks are separate. The 5.4 and 6.0 readers share exact frame positions and Visit segment mapping. The 6.0-only event queries leave the existing editor and 5.4 reader intact. Use **Check local file…** on a standalone resource declaration to compare explicitly selected bytes. No format change.
+
+The synthetic range in `tests/sdk_midi_entry.py` checks negative phoneme offsets, complete gates, zero-valued MIDI, lyrics, fractional frames, interval endpoints and repeat boundaries. The native overview test checks matching, missing and mismatched hashes. The writer regression exercises isolated range requests. The timeline smoke opens the form and rejects an empty interval. Windows x64 Release compiled. All 11 targeted CTests, the SDK writer and MIDI entry regressions passed. Five additional range queries returned the expected events from the pinned SDK examples. Reuse the Windows commands below. Local builds include unrelated working-tree edits. Clean CI, macOS, packaging and real-device behavior remain unverified.
+
 ## 2026-12-26 — OSTF SDK 1.1.28
 
 Branch `codex/sdk-1-1-28` started at `dfbdc10`. The tag `sdk-v1.1.28` resolves to `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. See `third_party/ostf-sdk/README.md` for the scope, generator commands and pinned sources. Studio keeps the existing readers and copy workflow. No format or installer version change.

@@ -7,6 +7,7 @@
 namespace ostfstudio {
 using SdkCopyTool = std::function<juce::Result(SdkCopyProposal&, juce::String& preview)>;
 using SdkClipSaver = std::function<void(size_t, size_t, juce::AlertWindow&)>;
+using SdkRangeReader = std::function<void(SdkRangeQuery, std::function<void(juce::String)>)>;
 using SdkCompReviewCallback = std::function<void(juce::Result, juce::var)>;
 enum class SdkAudioQuery { savedComp, visit };
 using SdkAudioInspector = std::function<void(SdkAudioQuery, juce::String, juce::var, SdkCompReviewCallback)>;
@@ -20,5 +21,5 @@ void showSdkAudioReport(juce::AlertWindow& owner, const juce::String& report,
                        juce::Array<juce::var> regions = {});
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
     const SdkScoreInspection& inspection, juce::Component& owner,
-    std::shared_ptr<SdkCopyEdits>, SdkCopyTool, SdkClipSaver = {});
+    std::shared_ptr<SdkCopyEdits>, SdkCopyTool, SdkClipSaver = {}, SdkRangeReader = {});
 }

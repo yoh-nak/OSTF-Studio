@@ -1193,6 +1193,27 @@ static int checkSdkOverview(const juce::File& root) {
         protectedCopy.getFile().loadFileAsString() != "original destination") return 36;
     for (const auto* name : {"02-expanded-song.ostf", "portable-dsp.candidate.ostf"}) {
         auto broken = juce::JSON::parse(fixtures.getChildFile(name));
+        {
+            auto resource = broken.clone();
+            juce::TemporaryFile chosen;
+            const auto file = chosen.getFile();
+            if (!file.replaceWithText("local bytes")) return 109;
+            auto rows = juce::JSON::parse(R"([{"id":"local","kind":"text","uri":"missing.txt"}])");
+            resource.getDynamicObject()->setProperty("resources", rows);
+            const auto inspect = [&] {
+                const auto json = juce::JSON::toString(resource);
+                return ostfstudio::inspectSdkScore(juce::MemoryBlock(json.toRawUTF8(), json.getNumBytesAsUTF8()));
+            };
+            juce::String report;
+            if (ostfstudio::checkSdkResource(inspect(), "local", file, report).failed()
+                || !report.contains("unconfirmed")) return 110;
+            rows[0].getDynamicObject()->setProperty("sha256", juce::SHA256(file).toHexString());
+            const auto snapshot = inspect();
+            if (ostfstudio::checkSdkResource(snapshot, "local", file, report).failed() || !report.contains("Matches")
+                || !file.replaceWithText("changed bytes")) return 111;
+            if (!ostfstudio::checkSdkResource(snapshot, "local", file, report).getErrorMessage().contains("SDK.STALE_ARTIFACT")
+                || report.isNotEmpty() || ostfstudio::checkSdkResource(snapshot, "unknown", file, report).wasOk()) return 112;
+        }
         broken["lyrics"].getDynamicObject()->setProperty("phrases", juce::JSON::parse(
             R"([{"id":"phrase","documentId":"missing-document","text":"test"}])"));
         const auto source = juce::JSON::toString(broken);
@@ -1448,6 +1469,21 @@ static int checkSdkTakeAndClip(const juce::File& fixtures, const juce::File& pyt
         if (status.failed() || !report.contains("MIDI take and clip choice diagnostics   0")
             || report.contains("Candidate migration blockers") != (juce::String(version) == "5.4.0")) {
             std::cerr << status.getErrorMessage() << report; return 91;
+        }
+        SdkRangeQuery query;
+        query.kind = "frames";
+        query.end = doc.score->ppq;
+        if (inspectSdkRange(doc, python, query, report).failed() || !report.contains("24000/1")) return 107;
+        if (doc.score->version == "6.0.0") {
+            query.kind = "midi";
+            query.track = track["id"].toString();
+            query.clip = clip["id"].toString();
+            query.start = 120;
+            query.end = 121;
+            status = inspectSdkRange(doc, python, query, report);
+            if (status.failed() || !report.contains("controller=11") || !report.contains("value=84")) {
+                std::cerr << status.getErrorMessage() << report; return 108;
+            }
         }
         juce::TemporaryFile copy(juce::String(".ostf"));
         const auto dest = copy.getFile();

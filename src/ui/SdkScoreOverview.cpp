@@ -219,6 +219,11 @@ SdkScoreInspection inspectScore(const ostf::ByteSequence& bytes) {
     harmony->setProperty("harmony", data["harmony"]);
     result.harmonyContext = juce::var(harmony.release());
     result.takeGroups = data["takeGroups"];
+    result.voices = data["lyrics"]["voices"];
+    if (const auto* resources = data["resources"].getArray())
+        for (const auto& resource : *resources)
+            if (resource["id"].isString() && resource["id"].toString().isNotEmpty())
+                result.resourceIds.add(resource["id"].toString());
     return result;
 }
 }
@@ -618,6 +623,72 @@ static juce::Result readSdkReport(const SdkScoreInspection& inspected, const juc
     if (output.getSize() <= 0 || output.getSize() > 4 * mib) return juce::Result::fail("SDK.RESOURCE_LIMIT");
     data = juce::JSON::parse(output);
     return data.isObject() ? juce::Result::ok() : juce::Result::fail("SDK.INVALID_STRUCTURE");
+}
+
+juce::Result checkSdkResource(const SdkScoreInspection& inspected, const juce::String& id,
+                              const juce::File& selected, juce::String& report) {
+    report.clear();
+    if (!inspected.score || inspected.package || !inspected.resourceIds.contains(id))
+        return juce::Result::fail("SDK.UNRESOLVED_RESOURCE");
+    // Only read the file explicitly supplied by the user. The saved URI is descriptive.
+    juce::FileInputStream input(selected);
+    if (!input.openedOk()) return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    const auto size = input.getTotalLength();
+    if (size < 0 || static_cast<std::uint64_t>(size) > limits.memberBytes)
+        return juce::Result::fail("SDK.RESOURCE_LIMIT");
+    ostf::ByteSequence::Bytes bytes(static_cast<size_t>(size));
+    if ((size > 0 && input.read(bytes.data(), int(size)) != size) || selected.getSize() != size)
+        return juce::Result::fail("SDK.INPUT_READ_FAILED");
+    try {
+        const auto resource = ostf::inspectSuppliedCoreResource(
+            ostf::ByteSequence::capture(inspected.scoreBytes, 4 * mib), id.toStdString(),
+            ostf::ByteSequence::capture(bytes, limits.memberBytes));
+        report = id + "   " + juce::String(resource.kind) + "\n" + selected.getFileName() + "   "
+            + juce::String(resource.identity.byteLength) + " bytes\n"
+            + (resource.declaredSha256 ? TRANS("Matches the saved SHA-256.") : TRANS("No saved SHA-256. Identity is unconfirmed."))
+            + "\n" + juce::String(resource.identity.sha256);
+        return juce::Result::ok();
+    } catch (const ostf::ByteError& error) {
+        if (std::string_view(error.code()) == "SDK.STALE_ARTIFACT")
+            return juce::Result::fail(TRANS("The selected file does not match the saved SHA-256.") + "  SDK.STALE_ARTIFACT");
+        return juce::Result::fail(juce::String(error.what()));
+    }
+}
+
+juce::Result inspectSdkRange(const SdkScoreInspection& inspected, const juce::File& python,
+                             const SdkRangeQuery& query, juce::String& report) {
+    report.clear();
+    auto request = std::make_unique<juce::DynamicObject>();
+    request->setProperty("operation", "inspect-range");
+    request->setProperty("kind", query.kind);
+    request->setProperty("track", query.track);
+    request->setProperty("clip", query.clip);
+    request->setProperty("voice", query.voice);
+    request->setProperty("plan", query.plan);
+    request->setProperty("rate", query.rate);
+    request->setProperty("start", query.start);
+    request->setProperty("end", query.end);
+    juce::var data;
+    // Always pass the verified score snapshot, even when the user opened a package.
+    if (auto status = readSdkReport(inspected, python, std::move(request), data, false); status.failed()) return status;
+    const auto* rows = data["rows"].getArray();
+    if (!rows || !data["count"].isInt() || int(data["count"]) < rows->size())
+        return juce::Result::fail("SDK.INVALID_STRUCTURE");
+    juce::StringArray lines;
+    lines.add((query.kind == "performance" || query.kind == "route" ? TRANS("Performance ticks") : TRANS("Source ticks"))
+              + "  [" + juce::String(query.start) + ", " + juce::String(query.end) + ")");
+    if (query.kind == "frames") lines.add(TRANS("Tick / exact frame / nearest frame") + "   " + juce::String(query.rate) + " Hz");
+    else if (query.kind == "notes") lines.add(TRANS("Note / source ticks / pitch or slot"));
+    else if (query.kind == "route") lines.add(TRANS("Visit / performance ticks / source ticks"));
+    else if (query.kind == "performance") lines.add(TRANS("Visit / performance ticks / track / clip / note / source ticks / pitch or slot"));
+    else if (query.kind == "phonemes") lines.add(TRANS("Source ticks / clip offset / alphabet / phoneme / unit"));
+    else if (query.kind == "lyrics") lines.add(TRANS("Alignment / lyrics / notes"));
+    if (rows->isEmpty()) lines.add(TRANS("No events in this range."));
+    for (const auto& row : *rows) lines.add(row.toString());
+    if (int(data["count"]) > rows->size())
+        lines.add(TRANS("Additional rows") + "  " + juce::String(int(data["count"]) - rows->size()));
+    report = lines.joinIntoString("\n");
+    return juce::Result::ok();
 }
 
 juce::Result inspectSdkProjectHistory(const SdkScoreInspection& inspected, const juce::File& python, juce::var& report) {

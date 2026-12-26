@@ -3666,6 +3666,16 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 auto inspected = std::make_shared<const ostfstudio::SdkScoreInspection>(std::move(overview));
                 const auto folder = sourceFolder == juce::File{} ? juce::File::getSpecialLocation(juce::File::userDocumentsDirectory) : sourceFolder;
                 const auto sourceFile = folder.getChildFile(filename);
+                const auto withPython = [safe](bool needed, std::function<void(juce::File)> run, std::function<void()> cancelled = {}) {
+                    const auto python = configuredSdkPython(*safe->viewPreferences_.getUserSettings());
+                    if (needed && !python.existsAsFile()) {
+                        selectSdkPython(safe->chooser_, [safe, run](juce::File selected) {
+                            if (!safe) return;
+                            safe->viewPreferences_.getUserSettings()->setValue("sdkWriterPython", selected.getFullPathName());
+                            run(selected);
+                        }, std::move(cancelled));
+                    } else run(python);
+                };
                 auto dialog = ostfstudio::makeSdkOverviewWindow(title, *inspected, *safe.getComponent(), edits,
                     [safe, inspected](ostfstudio::SdkCopyProposal& edit, juce::String& preview) {
                         const auto name = edit.kind == ostfstudio::SdkCopyProposal::split ? "OSTF Note Split" : "OSTF Scale Editor";
@@ -3681,6 +3691,18 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                             [inspected, sourceFile, track, clip](const juce::File& destination) {
                                 return ostfstudio::saveSdkClipCopy(destination, sourceFile, *inspected, track, clip);
                             }, &owner);
+                    }, [safe, inspected, withPython](ostfstudio::SdkRangeQuery query, std::function<void(juce::String)> done) {
+                        if (!safe) return;
+                        withPython(true, [safe, inspected, query, done](juce::File runtime) {
+                            if (!safe) return;
+                            safe->songReader_.addJob([inspected, runtime, query, done] {
+                                juce::String report;
+                                const auto status = ostfstudio::inspectSdkRange(*inspected, runtime, query, report);
+                                juce::MessageManager::callAsync([status, report, done] {
+                                    done(status.failed() ? status.getErrorMessage() : report);
+                                });
+                            });
+                        }, [done] { done({}); });
                     });
                 dialog->getProperties().set("scoreOverview", inspected->description);
                 const auto suggested = filename.endsWithIgnoreCase(".ostfl.json")
@@ -3700,6 +3722,11 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     dialog->addButton(TRANS("Review Lite copy..."), 6);
                 }
                 if (!plainScore) dialog->addButton(TRANS("Save project copy..."), 4);
+                if (plainScore && !inspected->resourceIds.isEmpty()) {
+                    dialog->addComboBox("resource", inspected->resourceIds, TRANS("Score resource"));
+                    dialog->getComboBoxComponent("resource")->setSelectedItemIndex(0, juce::dontSendNotification);
+                    dialog->addButton(TRANS("Check local file..."), 9);
+                }
                 if (!plainScore) {
                     if (ostfstudio::isSdkCandidateScore(*inspected)) dialog->addButton(TRANS("Project history..."), 7);
                     else if (inspected->package) dialog->addButton(TRANS("Project exchange..."), 8);
@@ -3722,19 +3749,9 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                 }
                 dialog->addButton(TRANS("Close"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
                 auto* window = dialog.release();
-                const auto action = [safe, sourceFile, suggested, inspected, edits, window](int choice) {
+                const auto action = [safe, sourceFile, suggested, inspected, edits, window, withPython](int choice) {
                     if (!safe) return;
                     juce::Component::SafePointer<juce::AlertWindow> owner(window);
-                    const auto withPython = [safe](bool needed, std::function<void(juce::File)> run) {
-                        const auto python = configuredSdkPython(*safe->viewPreferences_.getUserSettings());
-                        if (needed && !python.existsAsFile()) {
-                            selectSdkPython(safe->chooser_, [safe, run](juce::File selected) {
-                                if (!safe) return;
-                                safe->viewPreferences_.getUserSettings()->setValue("sdkWriterPython", selected.getFullPathName());
-                                run(selected);
-                            });
-                        } else run(python);
-                    };
                     if (choice == 1) {
                         const auto* selector = window->getComboBoxComponent("extractDocument");
                         const auto selection = selector ? selector->getSelectedItemIndex() : 0;
@@ -3783,6 +3800,26 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         };
                         withPython(format != CopyFormat::original || edits->hasScoreEdits() || (package && (!edits->audioComps.isEmpty()
                             || newTitle != ostfstudio::sdkScoreTitle(*inspected))), save);
+                    } else if (choice == 9) {
+                        const auto index = window->getComboBoxComponent("resource")->getSelectedItemIndex();
+                        if (!juce::isPositiveAndBelow(index, inspected->resourceIds.size())) return;
+                        const auto id = inspected->resourceIds[index];
+                        safe->chooser_ = std::make_unique<juce::FileChooser>(TRANS("Check local file..."), juce::File{}, "*");
+                        safe->chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                            [safe, owner, inspected, id](const juce::FileChooser& picker) {
+                                const auto selected = picker.getResult();
+                                if (!safe || !owner || !selected.existsAsFile()) return;
+                                safe->songReader_.addJob([owner, inspected, id, selected] {
+                                    juce::String report;
+                                    const auto status = ostfstudio::checkSdkResource(*inspected, id, selected, report);
+                                    juce::MessageManager::callAsync([owner, status, report] {
+                                        if (!owner) return;
+                                        juce::AlertWindow::showMessageBoxAsync(status.failed() ? juce::MessageBoxIconType::WarningIcon
+                                            : juce::MessageBoxIconType::InfoIcon, TRANS("Score resource"),
+                                            status.failed() ? status.getErrorMessage() : report, {}, owner.getComponent());
+                                    });
+                                });
+                            });
                     } else if (choice == 8) {
                         withPython(true, [safe, owner, inspected, sourceFile](juce::File runtime) {
                             if (safe && owner) ostfstudio::showSdkExchange(*owner.getComponent(), inspected, {}, sourceFile, runtime,
