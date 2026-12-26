@@ -368,14 +368,13 @@ private:
     void restoreEffects(bool output, std::size_t index, const juce::StringArray& ids);
     PluginBrowser& ensurePluginBrowser();
     DeviceSettingsWindow& ensureDeviceSettings();
-    enum class InspectorPage { mix, effects, tools };
-    InspectorPage inspectorPage_ = InspectorPage::mix;
+    enum class InspectorSection { mix, effects, tools };
     juce::Viewport inspectorView_;
     juce::Label inspectorTitle_;
     std::optional<size_t> inspectedTrack_;
     bool inspectorVisible() const;
     void layoutTrackInspector(juce::Rectangle<int>);
-    void setInspectorPage(InspectorPage, std::unique_ptr<juce::Component>);
+    void addInspectorSection(InspectorSection, std::unique_ptr<juce::Component>);
     void showTrackMix(std::size_t index);
     void updatePresetLabel(std::size_t index);
     void refreshEditor();

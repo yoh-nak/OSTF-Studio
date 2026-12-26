@@ -1,3 +1,5 @@
+#include "ui/PluginPicker.h"
+#include <deque>
 #include "app/StudioVersion.h"
 #include "plugins/studio/HostAudio.h"
 #include "ui/Notation.h"
@@ -293,6 +295,38 @@ private:
 };
 
 
+class InspectorStack final : public juce::Component {
+public:
+    void install(size_t index, juce::Component& heading, std::unique_ptr<juce::Component> panel) {
+        headers_[index] = &heading;
+        heading.setInterceptsMouseClicks(false, false);
+        heading.setWantsKeyboardFocus(false);
+        addAndMakeVisible(heading);
+        sections_[index] = std::move(panel);
+        addAndMakeVisible(*sections_[index]);
+        layout();
+    }
+
+    void childBoundsChanged(juce::Component*) override { layout(); }
+
+private:
+    void layout() {
+        if (layingOut_) return;
+        const juce::ScopedValueSetter<bool> guard(layingOut_, true);
+        int y = 0;
+        for (size_t i = 0; i < sections_.size(); ++i) {
+            if (!sections_[i]) continue;
+            headers_[i]->setBounds(0, y, 246, 24);
+            sections_[i]->setTopLeftPosition(0, y + 25);
+            y = sections_[i]->getBottom() + 5;
+        }
+        setSize(246, y);
+    }
+    bool layingOut_ = false;
+    std::array<juce::Component*, 3> headers_{};
+    std::array<std::unique_ptr<juce::Component>, 3> sections_;
+};
+
 class EffectChainPanel final : public juce::Component, private juce::Timer {
 public:
     struct Entry { juce::String name; bool editable; juce::String key; bool bypassed; };
@@ -317,7 +351,7 @@ public:
             addAndMakeVisible(*component);
         add_.onClick = [this, add = std::move(add)] { add(add_); };
         browser_.onClick = std::move(browser);
-        for (std::size_t i = 0; i < rows_.size(); ++i) {
+        configureRow_ = [this, tools, selectKey, edit, remove, bypass](size_t i) {
             auto& row = rows_[i];
             const auto index = static_cast<int>(i);
             row.handle.setComponentID("chain-handle-" + juce::String(index+1));
@@ -325,6 +359,7 @@ public:
             row.bypass.setComponentID("chain-bypass-" + juce::String(index+1));
             row.handle.setTooltip(TRANS("Drag or use the arrow keys to reorder"));
             row.handle.setWantsKeyboardFocus(true);
+            row.handle.setViewportIgnoreDragFlag(true);
             row.handle.setMouseCursor(juce::MouseCursor::DraggingHandCursor);
             row.handle.addMouseListener(this, false);
             row.key.onClick=[this,selectKey,index,button=&row.key]{selectKey(first_+index,*button);};
@@ -342,17 +377,18 @@ public:
             row.bypass.setColour(juce::TextButton::textColourOnId, juce::Colour(0xff211b0f));
             row.bypass.onClick = [this, bypass, index] { bypass(first_+index); refresh(); };
             for (auto* component : row.components()) addChildComponent(component);
-        }
+        };
+        for (size_t i = 0; i < rows_.size(); ++i) configureRow_(i);
         refresh();
         startTimerHz(5);
     }
 
     void dock() {
         docked_ = true;
-        rowHeight = 88;
+        rowHeight = 62;
         title_.setVisible(false);
         direction_.setVisible(false);
-        setSize(246, 68 + count_ * rowHeight);
+        refresh();
     }
 
     void resized() override {
@@ -361,9 +397,6 @@ public:
             auto actions = area.removeFromTop(28);
             add_.setBounds(actions.removeFromLeft(112).reduced(1));
             browser_.setBounds(actions.reduced(1));
-            auto nav = area.removeFromTop(26);
-            previous_.setBounds(nav.removeFromLeft(44));
-            next_.setBounds(nav.removeFromRight(44));
             for (int i = 0; i < count_; ++i) {
                 auto& row = rows_[i];
                 auto line = area.removeFromTop(rowHeight).reduced(6,4);
@@ -402,7 +435,7 @@ public:
         g.fillAll(juce::Colour(0xff151b1d));
         for (int i = 0; i < count_; ++i) {
             const auto& row = rows_[i];
-            const auto rack = docked_ ? juce::Rectangle<float>(5.f,59.f+i*rowHeight,float(getWidth()-10),float(rowHeight-2))
+            const auto rack = docked_ ? juce::Rectangle<float>(5.f,33.f+i*rowHeight,float(getWidth()-10),float(rowHeight-2))
                                       : juce::Rectangle<float>(12.f, 59.f + i * rowHeight,
                                                       float(getWidth() - 24), float(rowHeight - 2));
             ostfstudio::hardware::rackFace(g, rack, juce::Colour(0xff384246));
@@ -416,7 +449,8 @@ public:
         }
         if (!dragTarget_ || dragTarget_ == dragSource_) return;
         const auto& handle = rows_[static_cast<std::size_t>(*dragTarget_)].handle;
-        const auto y = *dragTarget_ < *dragSource_ ? handle.getY() - 1 : handle.getBottom() + 1;
+        const auto top = handle.getY() - (docked_ ? 4 : 8);
+        const auto y = *dragTarget_ < *dragSource_ ? top : top + rowHeight - 2;
         g.setColour(juce::Colour(accent));
         g.fillRect(12, y, getWidth() - 24, 2);
     }
@@ -434,6 +468,11 @@ private:
     void refresh() {
         const auto state = read_();
         bool layoutChanged=false;
+        // Keep row addresses stable while expanding a docked tool chain beyond one page.
+        while (docked_ && tools_ && rows_.size() < state.entries.size()) {
+            rows_.emplace_back();
+            configureRow_(rows_.size()-1);
+        }
         const int last=std::max(0,int(state.entries.size())-int(rows_.size()));
         first_=std::clamp(first_,0,last);
         next_.setVisible(tools_ && last>0); previous_.setVisible(tools_ && last>0);
@@ -459,8 +498,10 @@ private:
             row.open.setEnabled(!state.busy && entry.editable);
             row.remove.setEnabled(!state.busy);
         }
-        const int height = (docked_ ? 68 : 102) + count_ * rowHeight;
-        if (getHeight() != height) {
+        if (docked_) rowHeight = std::any_of(state.entries.begin(), state.entries.end(),
+            [](const Entry& e) { return e.key.isNotEmpty(); }) ? 88 : 62;
+        const int height = (docked_ ? 38 : 102) + count_ * rowHeight;
+        if (getHeight() != height || (docked_ && getWidth() != 246)) {
             dragSource_.reset();
             dragTarget_.reset();
             setSize(docked_ ? 246 : 600, height);
@@ -496,7 +537,11 @@ private:
 
     void mouseDrag(const juce::MouseEvent& event) override {
         if (!dragSource_ || event.getDistanceFromDragStart() < 4 || count_ < 2) return;
-        const auto y = event.getEventRelativeTo(this).y - (rows_.front().handle.getY()-8);
+        if (auto* view = findParentComponentOfClass<juce::Viewport>()) {
+            const auto point = event.getEventRelativeTo(view).getPosition();
+            view->autoScroll(point.x, point.y, 25, 14);
+        }
+        const auto y = event.getEventRelativeTo(this).y - (rows_.front().handle.getY() - (docked_ ? 4 : 8));
         dragTarget_ = juce::jlimit(0, count_ - 1, y / rowHeight);
         repaint();
     }
@@ -512,7 +557,8 @@ private:
     int rowHeight = 44;
     std::function<State()> read_;
     std::function<void(int, int)> move_;
-    std::array<Row, ostfstudio::SessionMix::maxEffects> rows_;
+    std::deque<Row> rows_{ostfstudio::SessionMix::maxEffects};
+    std::function<void(size_t)> configureRow_;
     juce::Label title_, direction_;
     juce::TextButton add_ {TRANS("Add effect")}, browser_ {TRANS("Plug-in Browser")};
     bool tools_;
@@ -2114,16 +2160,14 @@ bool MainComponent::inspectorVisible() const {
         && (workspaceMode_ == WorkspaceMode::arrangement || (workspaceMode_ == WorkspaceMode::live && !performerOnly_));
 }
 
-void MainComponent::setInspectorPage(InspectorPage page, std::unique_ptr<juce::Component> panel) {
-    inspectorPage_ = page;
-    inspectorView_.setViewedComponent(panel.release());
-    inspectorView_.setViewPosition(0, 0);
+void MainComponent::addInspectorSection(InspectorSection section, std::unique_ptr<juce::Component> panel) {
     auto& strip = *trackControls_[*inspectedTrack_];
-    for (auto* tab : {&strip.mix, &strip.effects.button, &strip.tools})
-        tab->setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff216e68));
-    strip.mix.setToggleState(page == InspectorPage::mix, juce::dontSendNotification);
-    strip.effects.button.setToggleState(page == InspectorPage::effects, juce::dontSendNotification);
-    strip.tools.setToggleState(page == InspectorPage::tools, juce::dontSendNotification);
+    auto& stack = static_cast<InspectorStack&>(*inspectorView_.getViewedComponent());
+    auto& heading = section == InspectorSection::mix ? strip.mix
+                  : section == InspectorSection::effects ? strip.effects.button : strip.tools;
+    panel->setComponentID(section == InspectorSection::mix ? "inspector-mixer"
+                          : section == InspectorSection::effects ? "inspector-fx" : "inspector-tools");
+    stack.install(static_cast<size_t>(section), heading, std::move(panel));
 }
 
 void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
@@ -2146,17 +2190,15 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
     inspectorTitle_.setBounds(area.removeFromTop(31));
     inspectorTitle_.setText(juce::String(int(index+1)) + "   " + juce::String::fromUTF8(project_->trackLanes[index].label),
                             juce::dontSendNotification);
-    auto tabs = area.removeFromTop(30);
-    strip.mix.setBounds(tabs.removeFromLeft(86).reduced(1));
-    strip.effects.button.setBounds(tabs.removeFromLeft(68).reduced(1));
-    strip.tools.setBounds(tabs.reduced(1));
     strip.overlay.setBounds(area.removeFromTop(27).reduced(1,2));
     inspectorView_.setBounds(area);
     if (!changed) return;
-    for (auto* b : {&strip.mix, &strip.effects.button, &strip.tools, &strip.overlay}) addAndMakeVisible(b);
-    if (inspectorPage_ == InspectorPage::effects) showEffects(false,index);
-    else if (inspectorPage_ == InspectorPage::tools && !recordTrack_) showToolMenu(index);
-    else showTrackMix(index);
+    addAndMakeVisible(strip.overlay);
+    inspectorView_.setViewedComponent(new InspectorStack());
+    showTrackMix(index);
+    showEffects(false,index);
+    showToolMenu(index);
+    inspectorView_.setViewPosition(0, 0);
 }
 
 int MainComponent::getArrangementHeight(int workspaceHeight) const {
@@ -5507,7 +5549,6 @@ void MainComponent::rebuildTrackControls() {
         rowOverlay_.addChildComponent(controls->routingMenu);
         controls->tools.setComponentID("track-tools-"+juce::String(int(i)));
         controls->tools.setTooltip(TRANS("Add or open OSTF track tools"));
-        controls->tools.onClick=[this,i]{if (selectedTrack_!=i) selectTrack(i);showToolMenu(i);};
         controls->tools.getProperties().set("inspectorLabel", TRANS("Tools"));
         controls->mix.getProperties().set("inspectorLabel", TRANS("Mixer"));
         controls->effects.button.getProperties().set("inspectorLabel", "FX");
@@ -5518,7 +5559,6 @@ void MainComponent::rebuildTrackControls() {
 
         controls->meter.updateVu({});
         controls->mix.setTooltip(TRANS("Track volume, pan, sends and routing"));
-        controls->mix.onClick = [this, i] { showTrackMix(i); };
         controls->preset.setFont(juce::FontOptions(10.0f));
         controls->preset.setColour(juce::Label::textColourId, juce::Colour(muted));
         controls->preset.setInterceptsMouseClicks(false, false);
@@ -5526,7 +5566,6 @@ void MainComponent::rebuildTrackControls() {
         for (auto* part : std::array<juce::Component*, 5>{&controls->mute, &controls->solo, &controls->plugin,
                  &controls->meter, &controls->size})
             rowOverlay_.addAndMakeVisible(part);
-        controls->effects.button.onClick = [this, i] { showEffects(false, i); };
         updateEffectButton(controls->effects);
 
         controls->midiChannel = project_->sourceMidiChannels[i];
@@ -5729,6 +5768,8 @@ void MainComponent::showTrackPluginMenu(std::size_t index) {
     menu.addItem(9, TRANS("Initial MIDI patch..."), index < project_->sourceTrackCount());
     menu.addSeparator();
     menu.addItem(8, TRANS("Link WAV on this track..."), !control.loading && index < project_->sourceTrackCount());
+    if (project_->trackKinds[index] != ostfstudio::TrackKind::audio)
+        menu.addItem(19, TRANS("Choose instrument"), !control.loading && !recordTrack_);
     menu.addItem(1, TRANS("Choose plug-in file..."), !control.loading);
     menu.addItem(3, TRANS("Choose plug-in bundle folder..."), !control.loading);
     menu.addItem(4, TRANS("Load selected VST3"), control.candidatePath.hasFileExtension("vst3") && !control.loading);
@@ -5744,6 +5785,17 @@ void MainComponent::showTrackPluginMenu(std::size_t index) {
     menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&control.plugin),
         [self = juce::Component::SafePointer<MainComponent>(this), index, ports, id, generation = projectGeneration_](int selection) {
             if (self == nullptr || self->projectGeneration_ != generation) return;
+            if (selection == 19) {
+                juce::Array<juce::PluginDescription> instruments;
+                for (const auto& type : self->ensurePluginBrowser().types())
+                    if (type.isInstrument && !advertisesTrackTool(type)) instruments.add(type);
+                PluginPicker::show(*self, TRANS("Choose instrument"), std::move(instruments),
+                    [self,index,generation](const auto& type) {
+                        if (self && self->projectGeneration_ == generation && !self->recordTrack_)
+                            self->loadTrackPlugin(index,type);
+                    });
+                return;
+            }
             if (selection == 1 || selection == 3) self->chooseTrackPlugin(index, selection == 3);
             if (selection == 4) self->scanTrackPlugin(index);
             if (selection == 5) self->openTrackPluginEditor(self->trackControls_[index]->outputTrack.value_or(index));
@@ -6360,7 +6412,7 @@ void MainComponent::updatePresetLabel(std::size_t index) {
 
 void MainComponent::showTrackMix(std::size_t index) {
     if (inspectedTrack_ != index) return;
-    setInspectorPage(InspectorPage::mix, mixer_.channelModule(index,
+    addInspectorSection(InspectorSection::mix, mixer_.channelModule(index,
         [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, index] {
             return safe && safe->projectGeneration_ == generation && safe->inspectedTrack_ == index;
         }, {}));
@@ -6461,18 +6513,8 @@ void MainComponent::updateEffectButton(EffectChain& chain) {
 }
 
 void MainComponent::showToolMenu(std::size_t track) {
-    if (!project_ || (track!=globalToolOwner && track>=trackControls_.size()) || recordTrack_) return;
+    if (!project_ || (track!=globalToolOwner && track>=trackControls_.size()) || (track==globalToolOwner && recordTrack_)) return;
     auto& strip=toolChain(track);
-    juce::Array<juce::PluginDescription> candidates;
-    for (const auto& type : ensurePluginBrowser().types()) {
-        if (!advertisesTrackTool(type)) continue;
-        const auto categories=juce::StringArray::fromTokens(type.category,"|",{});
-        if (project_->chordVoicingTrack==track && !categories.contains("OstfVoicing")) continue;
-        if (categories.contains("OstfPitched") && (track==globalToolOwner || project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) continue;
-        if (track==globalToolOwner && !categories.contains("OstfGlobal")) continue;
-        if (track!=globalToolOwner && project_->trackKinds[track]==ostfstudio::TrackKind::audio && !categories.contains("OstfAudio")) continue;
-        candidates.add(type);
-    }
     const auto generation=projectGeneration_;
     const auto id=toolOwnerId(track);
     auto current=[safe=juce::Component::SafePointer<MainComponent>(this),generation,track,id]() -> MainComponent* {
@@ -6531,18 +6573,27 @@ void MainComponent::showToolMenu(std::size_t track) {
             row.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
             m.markSessionEdited();
         },
-        [=](juce::Component& anchor) {
-            juce::PopupMenu menu;
-            for (const auto& type:candidates)
-                menu.addItem(type.name,[=]{if (auto* m=current()) m->addTool(track,type);});
-            if (candidates.isEmpty()) menu.addItem(1,TRANS("Scan VST3 in the plug-in browser"),false);
-            menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&anchor));
+        [current,track](juce::Component& anchor) {
+            auto* owner = current();
+            if (!owner) return;
+            juce::Array<juce::PluginDescription> candidates;
+            for (const auto& type : owner->ensurePluginBrowser().types()) {
+                if (!advertisesTrackTool(type)) continue;
+                const auto categories=juce::StringArray::fromTokens(type.category,"|",{});
+                if (owner->project_->chordVoicingTrack==track && !categories.contains("OstfVoicing")) continue;
+                if (categories.contains("OstfPitched") && (track==globalToolOwner || owner->project_->trackKinds[track]!=ostfstudio::TrackKind::pitched)) continue;
+                if (track==globalToolOwner && !categories.contains("OstfGlobal")) continue;
+                if (track!=globalToolOwner && owner->project_->trackKinds[track]==ostfstudio::TrackKind::audio && !categories.contains("OstfAudio")) continue;
+                candidates.add(type);
+            }
+            PluginPicker::show(anchor, TRANS("Add OSTF tool"), std::move(candidates),
+                [current,track](const auto& type) { if (auto* m=current()) m->addTool(track,type); });
         },
         [current]{if (auto* m=current()) { if (!m->pluginBrowserButton_.getToggleState()) m->togglePluginBrowser(); }},
         [](int,juce::Component&){},true);
     if (track != globalToolOwner) {
         panel->dock();
-        if (inspectedTrack_ == track) setInspectorPage(InspectorPage::tools, std::move(panel));
+        if (inspectedTrack_ == track) addInspectorSection(InspectorSection::tools, std::move(panel));
         return;
     }
     juce::CallOutBox::launchAsynchronously(std::move(panel),getLocalArea(&strip.tools,strip.tools.getLocalBounds()),this);
@@ -6556,6 +6607,12 @@ void MainComponent::showEffects(bool output, std::size_t index) {
     }
     auto& chain = effectChain(output, index);
     if (output ? chain.loading != 0 : inspectedTrack_ != index) return;
+    if (!output) {
+        if (auto* rack = inspectorView_.getViewedComponent()->findChildWithID("inspector-fx")) {
+            inspectorView_.setViewPosition(0, rack->getY()-25);
+            return;
+        }
+    }
     const auto name = output ? mixer_.outputName(index) : juce::String::fromUTF8(project_->trackLanes[index].label);
     const auto current = [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_]()
         -> MainComponent* {
@@ -6628,18 +6685,13 @@ void MainComponent::showEffects(bool output, std::size_t index) {
         [current, output, index](juce::Component& target) {
             auto* self = current();
             if (!self) return;
-            juce::PopupMenu menu;
             juce::Array<juce::PluginDescription> effects;
-            for (const auto& description : self->ensurePluginBrowser().types()) {
-                if (description.isInstrument || description.pluginFormatName != "VST3") continue;
-                effects.add(description);
-                menu.addItem(effects.size(), description.manufacturerName + " / " + description.name);
-            }
-            if (effects.isEmpty()) menu.addItem(1, TRANS("Scan VST3 effects in the Plug-in Browser"), false);
-            menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&target),
-                [current, output, index, effects = std::move(effects)](int choice) {
-                    if (auto* owner = current(); owner && choice > 0 && choice <= effects.size())
-                        owner->appendEffect(output, index, effects[choice - 1]);
+            for (const auto& description : self->ensurePluginBrowser().types())
+                if (!description.isInstrument && description.pluginFormatName == "VST3" && !advertisesTrackTool(description))
+                    effects.add(description);
+            PluginPicker::show(target, TRANS("Add effect"), std::move(effects),
+                [current, output, index](const auto& type) {
+                    if (auto* owner = current()) owner->appendEffect(output, index, type);
                 });
         },
         [current] {
@@ -6674,7 +6726,7 @@ void MainComponent::showEffects(bool output, std::size_t index) {
         });
     if (!output) {
         panel->dock();
-        setInspectorPage(InspectorPage::effects, std::move(panel));
+        addInspectorSection(InspectorSection::effects, std::move(panel));
         return;
     }
     juce::CallOutBox::launchAsynchronously(std::move(panel), getLocalArea(&chain.button, chain.button.getLocalBounds()), this);

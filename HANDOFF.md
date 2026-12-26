@@ -1,5 +1,25 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Stacked inspector and plug-in selection
+
+Branch `codex/track-inspector` supersedes the tab layout below. The mixer, FX
+and tools share one viewport. Use the left rack handles to reorder slots.
+The insert dialog filters compatible descriptions at click time by maker,
+category and all search words. The instrument menu offers the same chooser.
+Reviewed SDK 1.1.28 scope and developer guide at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc.
+Studio reuses advertisesTrackTool and the existing host checks. Discovery,
+tool execution and file formats are unchanged.
+
+The previous Inspector build was running, so the local Windows x64 Release
+target used MSBuild TargetName=OSTFStudio-Rack. Use the normal OSTFStudio
+target on a clean checkout. All 12 Windows CTests listed below passed with
+the rack executable, and both snapshots were reviewed. Set OSTF_OPENING_TAKES_PNG
+and OSTF_PICKER_PNG to absolute PNG paths and run the live_session and cc_demo
+tests. The picker fixture uses 300 synthetic descriptors. The cc_demo test
+also checks drag reordering of two saved FX references. The guitar_takes
+test covers dragging and bypassing tools. No macOS, CI, packaging, manual
+audio or third-party catalog verification for this change.
+
 ## 2026-12-26 — Selected track inspector
 
 Branch `codex/track-inspector` builds on `codex/sdk-1-1-28`. Studio UI only.

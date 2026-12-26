@@ -1,3 +1,4 @@
+#include "ui/PluginPicker.h"
 #include "plugins/tools/TrackTool.h"
 #include "plugins/tools/SectionPlan.h"
 #include "ui/MainComponent.h"
@@ -2487,13 +2488,24 @@ int checkLiveSession(const juce::File& fixture) {
         const auto first = main.controllerEditor_.points.front();
         if (first.tick != 0 || juce::roundToInt(first.value * 127) != 66) return 16;
         if (!capture("OSTF_CC_DEMO_PNG")) return 17;
-        main.trackControls_[track]->effects.button.onClick();
-        if (!main.inspectorView_.isVisible() || main.inspectedTrack_ != track
-            || main.inspectorPage_ != MainComponent::InspectorPage::effects
+        auto* stack = main.inspectorView_.getViewedComponent();
+        if (!stack || !main.inspectorView_.isVisible() || main.inspectedTrack_ != track
             || main.inspectorView_.getRight() > main.rowOverlay_.getX()
             || juce::Component::getCurrentlyModalComponent()) return 40;
-        main.trackControls_[track]->mix.onClick();
-        auto* panel=main.inspectorView_.getViewedComponent();
+        auto* panel = stack->findChildWithID("inspector-mixer");
+        auto* fx = stack->findChildWithID("inspector-fx");
+        auto* tools = stack->findChildWithID("inspector-tools");
+        if (!panel || !fx || !tools || !panel->isVisible() || !fx->isVisible() || !tools->isVisible()
+            || panel->getBottom() > fx->getY() || fx->getBottom() > tools->getY()
+            || tools->getBottom() > stack->getHeight()) return 40;
+        juce::PluginDescription type;
+        type.manufacturerName = "Example Audio";
+        type.name = "Spring Echo";
+        type.category = "Fx|Delay";
+        if (!PluginPicker::matches(type, "example audio", "Delay", {"echo", "AUDIO"})
+            || PluginPicker::matches(type, "Other", {}, {})
+            || PluginPicker::matches(type, {}, "Del", {})
+            || PluginPicker::matches(type, {}, {}, {"echo", "compressor"})) return 42;
         if (!panel || panel->getHeight()>285 || !findControl<juce::TextButton>(*panel,
                 juce::String::fromUTF8(main.project_->trackLanes[track].label) + " module input")) return 40;
         const auto children=panel->getChildren();
@@ -2503,7 +2515,54 @@ int checkLiveSession(const juce::File& fixture) {
             }) || !capture("OSTF_MIX_MODULE_PNG",panel)) return 41;
         main.editPerformancePoint(first.id, 0, 42.0 / 127);
         if (juce::roundToInt(main.controllerEditor_.points.front().value * 127) != 42) return 18;
-        return 0;
+        juce::Array<juce::PluginDescription> catalog;
+        for (int i=0; i<300; ++i) {
+            auto copy = type;
+            copy.name += " " + juce::String(i);
+            copy.manufacturerName = i%2 ? "North" : "South";
+            copy.category = i%3 ? "Fx|Delay" : "Fx|Reverb";
+            catalog.add(copy);
+        }
+        juce::String chosen;
+        PluginPicker picker(TRANS("Add effect"), std::move(catalog), [&](const auto& item){ chosen=item.name; });
+        auto* search=findControl<juce::TextEditor>(picker, TRANS("Search plug-ins"));
+        auto* maker=findControl<juce::ComboBox>(picker, TRANS("All manufacturers"));
+        auto* category=findControl<juce::ComboBox>(picker, TRANS("All categories"));
+        if (!search || !maker || !category) return 43;
+        maker->setText("North", juce::sendNotificationSync);
+        category->setText("Reverb", juce::sendNotificationSync);
+        search->setText("echo 29",false);
+        search->onTextChange();
+        if (!capture("OSTF_PICKER_PNG",&picker)) return 44;
+        search->onReturnKey();
+        if (chosen!="Spring Echo 129") return 45;
+
+        // Exercise the same drag path with two saved FX references, without needing a vendor binary.
+        for (size_t i=0; i<main.project_->sourceTrackCount(); ++i) {
+            auto& chain = main.trackControls_[i]->effects;
+            if (i==track || chain.loading || chain.slots.size()>6) continue;
+            const auto start = chain.slots.size();
+            chain.slots.emplace_back().id="test|A|1";
+            chain.slots.emplace_back().id="test|B|2";
+            main.selectTrack(i);
+            auto* rack=main.inspectorView_.getViewedComponent()->findChildWithID("inspector-fx");
+            if (!rack) return 46;
+            auto* from=rack->findChildWithID("chain-handle-"+juce::String(int(start+1)));
+            auto* to=rack->findChildWithID("chain-handle-"+juce::String(int(start+2)));
+            if (!from || !to || !from->isEnabled()) return 47;
+            const auto time=juce::Time::getCurrentTime();
+            const auto drag=[&](float dy) {
+                return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),{4.f,4.f+dy},
+                    juce::ModifierKeys::leftButtonModifier,1,0,0,0,0,from,from,time,{4.f,4.f},time,1,dy!=0);
+            };
+            rack->mouseDown(drag(0));
+            const auto dy=float(to->getY()-from->getY());
+            rack->mouseDrag(drag(dy)); rack->mouseUp(drag(dy));
+            if (chain.slots[start].id!="test|B|2" || chain.slots[start+1].id!="test|A|1") return 48;
+            chain.slots.resize(start);
+            return 0;
+        }
+        return 49;
     }
     if (openingDemo) {
         if (main.selectedTrack_ != size_t(demoTrack) || main.takeLanes_.at(size_t(demoTrack)).rows != 2) return 9;
@@ -2562,7 +2621,7 @@ int checkLiveSession(const juce::File& fixture) {
             const auto first=slots.size();
             main.restoreTools(track,juce::JSON::parse(R"([{"class":"test-a","name":"First"},{"class":"test-b","name":"Second"}])"));
             main.showToolMenu(track);
-            auto* panel=main.inspectorView_.getViewedComponent();
+            auto* panel=main.inspectorView_.getViewedComponent()->findChildWithID("inspector-tools");
             if (!panel) return 35;
             auto* from=panel->findChildWithID("chain-handle-"+juce::String(int(first+1)));
             auto* to=panel->findChildWithID("chain-handle-"+juce::String(int(first+2)));
