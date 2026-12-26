@@ -1,3 +1,4 @@
+#include "../src/plugins/instruments/SdkSinger.h"
 #include "../src/plugins/instruments/SingingScore.h"
 #include "../src/plugins/instruments/VoiceBank.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -186,9 +187,133 @@ static bool testRecordedVoice() {
 
 }
 
+static int sdkVoiceTest(const juce::File& score, const juce::File& reference, const juce::File& lower) {
+    using namespace ostfstudio::singing;
+    juce::MemoryBlock raw, expected;
+    if (!score.loadFileAsData(raw) || !reference.loadFileAsData(expected)) return 101;
+    const auto source=raw.toString();
+    juce::MemoryBlock pasted(source.toRawUTF8(),source.getNumBytesAsUTF8());
+    const auto ids=sdkScoreVoices(pasted);
+    if (ids.size()!=2 || !ids.contains("voice.lead") || !ids.contains("voice.lower")) return 111;
+    const auto duplicate=source.replace("voice.lower","voice.lead");
+    if (!sdkScoreVoices({duplicate.toRawUTF8(),duplicate.getNumBytesAsUTF8()}).isEmpty()
+        || !sdkScoreVoices(juce::MemoryBlock(1048577,true)).isEmpty()
+        || !sdkScoreVoices(juce::MemoryBlock("{}",2)).isEmpty()) return 112;
+    SdkJob job;
+    if (!job.start(pasted,"voice.lead","extended",1)) {
+        std::cerr << job.error << "\n";
+        return 102;
+    }
+    if (!job.child.waitForProcessToFinish(120000)) return 103;
+    if (job.child.getExitCode()!=0) {
+        std::cerr << job.child.readAllProcessOutput() << "\n";
+        return 104;
+    }
+    auto rendered=SdkTake::read(job.output.getFile(),job.label);
+    if (!rendered || rendered->state!=expected) return 105;
+    if (lower != juce::File{}) {
+        juce::MemoryBlock other;
+        SdkJob harmony;
+        if (!lower.loadFileAsData(other) || other==expected
+            || !harmony.start(pasted,"voice.lower","compact-wide",1)
+            || !harmony.child.waitForProcessToFinish(120000)
+            || harmony.child.getExitCode()!=0) return 115;
+        auto checked=SdkTake::read(harmony.output.getFile(),harmony.label);
+        if (!checked || checked->state!=other) return 116;
+        std::cout << "Both SDK voice/profile pairs matched byte for byte\n";
+    }
+    auto edited=juce::JSON::parse(source);
+    auto note=edited["tracks"][0]["clips"][0]["notes"].getArray()->getLast();
+    note.getDynamicObject()->setProperty("pitch",71);
+    auto unit=edited["lyrics"]["units"].getArray()->getLast();
+    unit.getDynamicObject()->setProperty("text","Est");
+    const auto updated=juce::JSON::toString(edited,true);
+    juce::MemoryBlock changed(updated.toRawUTF8(),updated.getNumBytesAsUTF8());
+    SdkJob rerender;
+    if (!rerender.start(changed,"voice.lead","extended",2)
+        || !rerender.child.waitForProcessToFinish(120000)
+        || rerender.child.getExitCode()!=0) {
+        std::cerr << rerender.child.readAllProcessOutput() << "\n";
+        return 113;
+    }
+    auto second=SdkTake::read(rerender.output.getFile(),rerender.label);
+    if (!second || second->first!=rendered->first || second->frames!=rendered->frames
+        || rendered->frames<48000 || second->state==expected
+        || std::memcmp(second->state.getData(),expected.getData(),24+48000*2)) return 114;
+    std::cout << "Edited score changed PCM with stable origin, length and first second\n";
+    Head head;
+    std::unique_ptr<juce::AudioProcessor> plugin(createPluginFilter());
+    plugin->setPlayHead(&head);
+    plugin->setStateInformation(expected.getData(),int(expected.getSize()));
+    juce::MemoryBlock state;
+    plugin->getStateInformation(state);
+    auto broken=expected;
+    static_cast<juce::uint8*>(broken.getData())[8]^=1;
+    plugin->setStateInformation(broken.getData(),int(broken.getSize()));
+    juce::MemoryBlock after;
+    plugin->getStateInformation(after);
+    if (state!=after) return 106;
+    plugin.reset(createPluginFilter());
+    plugin->setStateInformation(state.getData(),int(state.getSize()));
+    plugin->setPlayHead(&head);
+    const auto* pcm=static_cast<const juce::uint8*>(expected.getData())+24;
+    auto sample=[&](size_t i) {
+        if (i>=rendered->frames) return 0;
+        int x=pcm[2*i]+256*pcm[2*i+1];
+        return x>=32768 ? x-65536 : x;
+    };
+    for (int hz:{48000,44100,96000}) {
+        plugin->prepareToPlay(hz,511);
+        int nonzero=0;
+        auto block=[&](int frame, int length, bool playing) {
+            head.position.setTimeInSamples(frame);
+            head.position.setIsPlaying(playing);
+            juce::AudioBuffer<float> out(2,length);
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1,69,juce::uint8(127)),0);
+            plugin->processBlock(out,midi);
+            if (!midi.isEmpty()) return false;
+            for (int i=0;i<length;++i) {
+                const auto numerator=juce::int64(frame+i)*48000;
+                const auto at=numerator/hz-juce::int64(rendered->first);
+                const auto rem=numerator%hz;
+                float wanted=0;
+                if (playing && at>=0 && at<juce::int64(rendered->frames))
+                    wanted=float((sample(size_t(at))*double(hz-rem)+sample(size_t(at+1))*double(rem))/(hz*32768.));
+                for (int ch=0;ch<2;++ch)
+                    if (!(std::abs(out.getSample(ch,i)-wanted)<=(hz==48000 ? 0.f : 1.e-7f))) return false;
+                if (wanted!=0) ++nonzero;
+            }
+            return true;
+        };
+        for (int i=0;i<6*hz;i+=511)
+            if (!block(i,std::min(511,6*hz-i),true)) return 107;
+        if (!nonzero || !block(hz,127,false) || !block(hz/2,257,true)) return 108;
+        std::cout << "SDK " << hz << " Hz stereo matched, nonzero " << nonzero << "\n";
+        plugin->releaseResources();
+    }
+    juce::XmlElement original("OSTFSinger");
+    juce::AudioProcessor::copyXmlToBinary(original,state);
+    plugin->setStateInformation(state.getData(),int(state.getSize()));
+    plugin->prepareToPlay(48000,256);
+    head.position.setTimeInSamples(24000);
+    juce::AudioBuffer<float> silence(2,256);
+    juce::MidiBuffer midi;
+    plugin->processBlock(silence,midi);
+    if (silence.getMagnitude(0,256)!=0) return 109;
+    midi.addEvent(juce::MidiMessage::noteOn(1,60,juce::uint8(100)),0);
+    for (int n=0;n<20;++n) {
+        plugin->processBlock(silence,midi);
+        if (silence.getMagnitude(0,256)>0) return 0;
+    }
+    return 110;
+}
+
 int main(int argc, char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     using namespace ostfstudio::singing;
+    if ((argc==4 || argc==5) && juce::String(argv[1])=="--sdk-voice")
+        return sdkVoiceTest(juce::File(argv[2]),juce::File(argv[3]),argc==5 ? juce::File(argv[4]) : juce::File{});
     if (argc < 2 || argc > 4) return 1;
     {
         RecordedMora::Wave a{}, b{};

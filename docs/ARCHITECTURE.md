@@ -531,3 +531,8 @@ The factory vowel and consonant recordings are synthesized from HTS Voice Mei of
 The two opening performances in Copper Mile and Paper Lantern Replies use the OSTF 5.1 MIDI take group. The arrangement uses comp names for its lanes. Live Session reads the same group to show the selected comp ordinal and the number of performances. Hover reveals its name. Audition overlays are transient, while adoption selects the materialized comp output. Source and output clips carry their own note and program-change IDs.
 
 SUPER KNOBBER GUITAR shares the LEAD MIDI, MPE, oversampling, preset browser and CC-learn implementation. Its native engine renders three independent voices through the guitar amp/cabinet and the stereo post-effects. The 367 factory values per sound come from the supplied v1.0 device. Guitar tuning, master switches and pedal routing belong to plug-in state. Studio hosts the instrument through its ordinary VST3 interface.
+
+## OSTF SDK 1.1.28 · Offline singing
+
+[OSTF Formant Singer · SDK render](SDK_SINGER.md) — Windows x64 experimental offline worker, per-instance stem playback and state restore. JUCE processor tested at 44.1/48/96 kHz. External DAW testing remains open.
+Copy OSTF score for Singer and Paste score transfer an explicit snapshot. Edited UTF-8 input verified in memory, clipboard UI untested.

@@ -2,6 +2,7 @@
 #include "../StudioPluginEditor.h"
 #include "SingingScore.h"
 #include "VoiceBank.h"
+#include "SdkSinger.h"
 #include "../../core/VocalDelivery.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <bitset>
@@ -491,7 +492,7 @@ class Voice : public SyllableVoice {
     }
 };
 class Singer;
-class Editor final : public ostfstudio::StudioPluginEditor, private juce::ChangeListener {
+class Editor final : public ostfstudio::StudioPluginEditor, private juce::ChangeListener, private juce::Timer {
   public:
     explicit Editor(Singer&);
     ~Editor() override;
@@ -510,6 +511,10 @@ class Editor final : public ostfstudio::StudioPluginEditor, private juce::Change
     std::unique_ptr<juce::SliderParameterAttachment> depthAttachment;
     juce::ImageComponent portrait;
     std::unique_ptr<juce::FileChooser> chooser;
+    juce::TextButton sdkOpen{"SDK render..."}, sdkPaste{"Paste score"}, sdkReturn{"Return to MIDI"};
+    std::unique_ptr<SdkJob> job;
+    void offerScore(std::shared_ptr<juce::MemoryBlock>);
+    void timerCallback() override;
     void refresh();
     void changeListenerCallback(juce::ChangeBroadcaster*) override { refresh(); }
 };
@@ -612,21 +617,62 @@ public:
         const juce::SpinLock::ScopedLockType guard(lock);
         return bank ? bank->portrait : juce::File{};
     }
+    int revision() const {
+        const juce::SpinLock::ScopedLockType guard(lock);
+        return generation;
+    }
+    juce::String sdkLabel() const {
+        const juce::SpinLock::ScopedLockType guard(lock);
+        return sdk ? sdk->label : juce::String{};
+    }
+    bool replaceSdk(std::shared_ptr<const SdkTake> next, int revision, bool notify=true) {
+        {
+            const juce::SpinLock::ScopedLockType guard(lock);
+            if (revision!=generation) return false;
+            sdk.swap(next);
+            ++generation;
+        }
+        if (notify) updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+        sendChangeMessage();
+        return true;
+    }
     void getStateInformation(juce::MemoryBlock& b) override {
+        std::shared_ptr<const SdkTake> take;
         juce::XmlElement xml("OSTFSinger");
         xml.setAttribute("pitchExpressionDepth",double(pitchDepth->get()));
         {
             const juce::SpinLock::ScopedLockType guard(lock);
+            take=sdk;
             xml.setAttribute("part", selected);
             xml.setAttribute("builtinVoice", builtin == 1 ? "kal16" : "mei");
             if (requestedVoice != juce::File{}) xml.setAttribute("voiceFolder", requestedVoice.getFullPathName());
             xml.addTextElement(text);
         }
+        if (take) {
+            xml.setAttribute("sdkLabel",take->label);
+            xml.setAttribute("sdkPcm1",take->state.toBase64Encoding());
+        }
         ccMap.save(xml);
         copyXmlToBinary(xml, b);
     }
     void setStateInformation(const void* b, int n) override {
+        if (n>=8 && b && !std::memcmp(b,"OSTFPCM1",8)) {
+            if (auto take=SdkTake::decode(b,size_t(n),"OSTFPCM1"))
+                replaceSdk(take,revision(),false);
+            return;
+        }
         if (auto xml = getXmlFromBinary(b, n); xml && xml->hasTagName("OSTFSinger")) {
+            std::shared_ptr<const SdkTake> take;
+            if (xml->hasAttribute("sdkPcm1")) {
+                juce::MemoryBlock data;
+                auto encoded=xml->getStringAttribute("sdkPcm1");
+                const auto prefix=encoded.upToFirstOccurrenceOf(".",false,false);
+                if (prefix.isEmpty() || prefix.length()>7 || !prefix.containsOnly("0123456789")
+                    || prefix.getLargeIntValue()>juce::int64(SdkTake::limit) || encoded.length()>8000000
+                    || !data.fromBase64Encoding(encoded) || data.toBase64Encoding()!=encoded) return;
+                take=SdkTake::decode(data.getData(),data.getSize(),xml->getStringAttribute("sdkLabel","OSTFPCM1"));
+                if (!take) return;
+            }
             ccMap.restore(*xml);
             *pitchDepth=juce::jlimit(0.f,100.f,float(xml->getDoubleAttribute("pitchExpressionDepth",100.)));
             const auto path = xml->getStringAttribute("voiceFolder");
@@ -642,7 +688,7 @@ public:
                 selected = -1;
                 ++generation;
             }
-            sendChangeMessage();
+            replaceSdk(take,revision(),false);
         }
     }
     void processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer& midi) override {
@@ -657,6 +703,11 @@ public:
         if (seen != generation) {
             reset();
             seen = generation;
+        }
+        if (sdk) {
+            sdk->play(b,rate,getPlayHead());
+            midi.clear();
+            return;
         }
         depthRamp.setTargetValue(pitchDepth->get()*.01f);
         const auto* sequence = selected >= 0 ? &parts[size_t(selected)].syllables : nullptr;
@@ -799,6 +850,7 @@ public:
                     v.stopNote();
         }
     }
+    std::shared_ptr<const SdkTake> sdk;
     mutable juce::SpinLock lock;
     juce::String text;
     std::vector<Part> parts;
@@ -893,9 +945,89 @@ Editor::Editor(Singer& s) : StudioPluginEditor(s), singer(s), ccButton(s.ccMap) 
         singer.setVoice({},error,false,choice-1);
         refresh();
     };
-    setSize(560, singer.studioHost ? 180 : 215);
+    addAndMakeVisible(sdkOpen);
+    addAndMakeVisible(sdkPaste);
+    sdkPaste.onClick=[this] {
+        const auto source=juce::SystemClipboard::getTextFromClipboard();
+        if (source.getNumBytesAsUTF8()>1048576) {
+            status.setText("Choose a score up to 1 MiB",juce::dontSendNotification);
+            return;
+        }
+        offerScore(std::make_shared<juce::MemoryBlock>(source.toRawUTF8(),source.getNumBytesAsUTF8()));
+    };
+    addAndMakeVisible(sdkReturn);
+    sdkReturn.onClick=[this] {
+        stopTimer();
+        if (job) job.reset();
+        else singer.replaceSdk({},singer.revision());
+        refresh();
+    };
+    sdkOpen.onClick=[this] {
+        chooser=std::make_unique<juce::FileChooser>("SDK voice: render score or load stem",
+                                                     juce::File(),"*.ostf;*.ostfpcm");
+        chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [safe=juce::Component::SafePointer<Editor>(this)](const auto& fc) {
+                if (!safe || !fc.getResult().existsAsFile()) return;
+                const auto file=fc.getResult();
+                const int revision=safe->singer.revision();
+                if (file.hasFileExtension("ostfpcm")) {
+                    auto next=SdkTake::read(file,file.getFileName());
+                    if (!next || !safe->singer.replaceSdk(next,revision))
+                        safe->status.setText("Invalid or stale OSTFPCM1 stem",juce::dontSendNotification);
+                    return;
+                }
+                auto raw=std::make_shared<juce::MemoryBlock>();
+                if (file.getSize()>1048576 || !file.loadFileAsData(*raw)) {
+                    safe->status.setText("Choose a score up to 1 MiB",juce::dontSendNotification);
+                    return;
+                }
+                safe->offerScore(raw);
+            });
+    };
+    refresh();
+    setSize(560, singer.studioHost ? 220 : 255);
 }
-Editor::~Editor() { singer.removeChangeListener(this); }
+void Editor::offerScore(std::shared_ptr<juce::MemoryBlock> raw) {
+    if (job) return;
+    const auto ids=sdkScoreVoices(*raw);
+    if (ids.isEmpty()) {
+        status.setText("Expected an OSTF score with unique voice IDs",juce::dontSendNotification);
+        return;
+    }
+    juce::PopupMenu menu;
+    for (int i=0;i<ids.size();++i) {
+        menu.addItem(2*i+1,ids[i]+" / extended");
+        menu.addItem(2*i+2,ids[i]+" / compact-wide");
+    }
+    const int revision=singer.revision();
+    auto safe=juce::Component::SafePointer<Editor>(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&safe->sdkOpen),
+        [safe,ids,raw,revision](int choice) {
+            if (!safe || safe->job || choice<=0 || safe->singer.revision()!=revision) return;
+            auto work=std::make_unique<SdkJob>();
+            if (!work->start(*raw,ids[(choice-1)/2],choice%2 ? "extended":"compact-wide",revision)) {
+                safe->status.setText(work->error,juce::dontSendNotification);
+                return;
+            }
+            safe->job=std::move(work);
+            safe->refresh();
+            safe->startTimer(100);
+        });
+}
+Editor::~Editor() { stopTimer(); singer.removeChangeListener(this); }
+void Editor::timerCallback() {
+    if (!job || job->child.isRunning()) return;
+    stopTimer();
+    auto work=std::move(job);
+    auto take=work->child.getExitCode()==0 ? SdkTake::read(work->output.getFile(),work->label) : nullptr;
+    const bool ok=take && singer.replaceSdk(take,work->generation);
+    refresh();
+    if (!ok) {
+        auto reason=work->child.readAllProcessOutput().trim().substring(0,450);
+        if (reason.isEmpty()) reason="Invalid or stale render";
+        status.setText("SDK: "+reason,juce::dontSendNotification);
+    }
+}
 void Editor::refresh() {
     int index;
     const auto names = singer.trackNames(index);
@@ -915,11 +1047,29 @@ void Editor::refresh() {
     auto image = loadPortrait(singer.voicePortrait());
     portrait.setImage(image, juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize);
     portrait.setVisible(image.isValid());
+    const auto label=singer.sdkLabel();
+    const bool usingSdk=label.isNotEmpty();
+    for (auto* component : std::array<juce::Component*,5>{&open,&parts,&importVoice,&voicePicker,&depthSlider})
+        component->setEnabled(!usingSdk && !job);
+    sdkOpen.setEnabled(!job);
+    sdkPaste.setEnabled(!job);
+    sdkReturn.setEnabled(usingSdk || job!=nullptr);
+    sdkReturn.setButtonText(job ? "Cancel render" : "Return to original");
+    if (usingSdk) {
+        status.setText("SDK offline playback",juce::dontSendNotification);
+        voiceStatus.setText(label,juce::dontSendNotification);
+        portrait.setVisible(false);
+    }
+    if (job) status.setText("Rendering "+job->label,juce::dontSendNotification);
     resized();
 }
 void Editor::resized() {
     auto r = getLocalBounds().reduced(12);
     if (portrait.isVisible()) { portrait.setBounds(r.removeFromLeft(94)); r.removeFromLeft(8); }
+    auto sdkRow=r.removeFromBottom(32);
+    sdkOpen.setBounds(sdkRow.removeFromLeft(sdkRow.getWidth()/3).reduced(2));
+    sdkPaste.setBounds(sdkRow.removeFromLeft(sdkRow.getWidth()/2).reduced(2));
+    sdkReturn.setBounds(sdkRow.reduced(2));
     auto heading=r.removeFromTop(32); ccButton.setBounds(heading.removeFromRight(76).reduced(1));
     status.setBounds(heading);
     r.removeFromTop(8);

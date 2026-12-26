@@ -467,3 +467,8 @@ OSTF Studio's original application and bundled plug-in code is available under *
 Track headers show mute in yellow, solo in blue and record arm in red. The headphone switch sends pre-fader audio to the Cue strip. On an audio track, IN selects an enabled mono input or adjacent stereo pair. Its input meter follows the recording gain even with playback stopped.
 
 The Track menu offers initial and cursor-position MIDI patches. Select Program Change, CC 0 or CC 32 below the piano roll to edit changes over time. ChatGPT import analysis has Arrangement, Lyric and Vocal focus modes and a model-list refresh in the connected account menu.
+
+## OSTF SDK 1.1.28 · Offline singing
+
+[OSTF Formant Singer · SDK render](docs/SDK_SINGER.md) — Windows x64 experimental offline worker, per-instance stem playback and state restore. JUCE processor tested at 44.1/48/96 kHz. External DAW testing remains open.
+Copy OSTF score for Singer and Paste score transfer an explicit snapshot. Edited UTF-8 input verified in memory, clipboard UI untested.

@@ -127,7 +127,7 @@ bool stackTimelineNavigation(int innerWidth, int workspaceHeight) {
 enum MenuCommand { openFile = 1, createProject, showPiano, showMixer, showDevices, showAbout, showPlugins,
                    saveScore, saveProject, showOutputs, addPitched, addDrums, addAudio, removeTrack,
                    exportMidi0, exportMidi1, languageSystem, languageEnglish, languageJapanese, showLeadSheet, showPartScore, importMedia, showArrangement, showSongInformation, addMelody, addChorus, addBus, addReturn, copyTrack, renameTrackItem, smallerUI, largerUI, showShortcuts, aiConnections, controllerSettings, initialPatchItem, cursorPatchItem, trackTakeMenu, studioArrangement, studioLyric, studioVocal, exportMusicXml, exportChordPro, showSamplesPane, moveRowUp, moveRowDown,
-                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes };
+                   printLeadSheet, printPartScore, openLiveSession, pasteScaleReturn, exportSvpLead, exportSvpChorus, exportSvpAll, exportMixAudio, bounceTrackAudio, importDawProject, exportDawProject, toggleTakeLanes, copySingerScore };
 constexpr struct { const char* name; const char* first; const char* second; const char* third; } studioModes[] {
     {"AI Arrangement Studio", "Keep just piano and bass in the verse. Suggest an eight-bar build into the chorus.",
                               "Suggest two bass lines with different rhythms over these chords.",
@@ -1580,6 +1580,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             menu.addItem(showSongInformation, TRANS("Song information..."), project_ != nullptr);
             menu.addSubMenu(TRANS("Transpose and tempo"), musicMenu(), project_ != nullptr);
             menu.addSeparator();
+            menu.addItem(copySingerScore, TRANS("Copy OSTF score for Singer"), project_ && !project_->sourceScore.isEmpty() && !recordTrack_);
             menu.addItem(saveScore, TRANS("Save as OSTF..."), canEditTracks());
             menu.addItem(saveProject, TRANS("Save as OSTFP..."), canEditTracks());
             menu.addItem(exportDawProject, TRANS("Export DAWproject..."), project_ && !recordTrack_);
@@ -1793,6 +1794,16 @@ void MainComponent::menuItemSelected(int item, int) {
                     generation = projectGeneration_](int answer) {
                     if (answer && safe && safe->projectGeneration_ == generation) safe->newProject();
                 }));
+            break;
+        case copySingerScore:
+            if (project_ && !recordTrack_ && !project_->sourceScore.isEmpty()) {
+                if (project_->sourceScore.getSize() > 1048576) {
+                    statusLabel_.setText(TRANS("Singer accepts scores up to 1 MiB."), juce::dontSendNotification);
+                    break;
+                }
+                juce::SystemClipboard::copyTextToClipboard(project_->sourceScore.toString());
+                statusLabel_.setText(TRANS("Score copied. Choose Paste score in Formant Singer."), juce::dontSendNotification);
+            }
             break;
         case saveScore: saveDocument(SaveFormat::score); break;
         case showArrangement: setWorkspaceMode(WorkspaceMode::arrangement); break;

@@ -1390,3 +1390,10 @@ The [original demo song gallery](examples/demo-songs/README.md) contains five OS
 The toolbar information icon opens the existing song metadata editor. Rename score tracks and production outputs from their context menus. Paper Lantern Replies and First Light Vector include original stereo WAV cues, two track inserts, a Harmony bus and a Room send. The preview reads one native, unwarped WAV region per score track, with source-frame trims, region mute/gain, tick placement and verified package bindings. Standalone saves place the WAV in a sibling media directory. The stock-effects smoke test renders the actual audio and checks routing, gating and gain offline.
 
 The pinned arrangement ruler locates on click and pans on horizontal drag. Shift-wheel and horizontal trackpad motion pan the timeline; Space toggles transport, Home returns to the start, and F1 opens the localized shortcut guide in Help. Manual horizontal navigation during playback switches off Follow.
+
+## OSTF SDK 1.1.28 · Offline singing
+
+[OSTF Formant Singer · SDK render](docs/SDK_SINGER.md) — Windows x64 experimental offline worker, per-instance stem playback and state restore. JUCE processor tested at 44.1/48/96 kHz. External DAW testing remains open.
+Copy OSTF score for Singer and Paste score transfer an explicit snapshot. Edited UTF-8 input verified in memory, clipboard UI untested.
+
+On `codex/sdk-1-1-28`, Windows x64 Release built Studio, OSTFSynthSinger_VST3 and ostf_singing_tests. Use SDK branch `codex/studio-singer-128` based on `79bc4952583accfb0d1d65a9db8c9f11f8637ecc` for the optional CTest in the linked guide. Both voice/profile pairs matched the SDK worker byte for byte. The legacy test and VST3 factory smoke passed. CI, packaging, macOS and device playback remain unverified.

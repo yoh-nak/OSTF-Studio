@@ -336,3 +336,8 @@ GUI をビルドするには `build-core` を `build` に、`OSTF_STUDIO_BUILD_G
 ## ライセンス
 
 OSTF Studio 本体と同梱プラグインの独自コードは GPL-3.0-only です。ASIO SDK は GPLv3、JUCE は AGPLv3 の条件で配布しています。各 Release に対応するソースとビルドスクリプトを同梱します。[GPLv3 全文](LICENSE) · [依存ライブラリのライセンス](licenses/NOTICE.md)
+
+## OSTF SDK 1.1.28 · 歌声合成
+
+[OSTF Formant Singer · SDK render](docs/SDK_SINGER.md) — Windows x64 で声部を選んでオフライン合成し、再生位置に合わせて保存音声を再生できます。実機 DAW は未検証です。
+Windows x64 で「Copy OSTF score for Singer」と「Paste score」を追加。編集済みスコアの再合成をメモリ上で検証。画面操作は未検証です。
