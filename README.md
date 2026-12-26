@@ -41,6 +41,10 @@ To set up an external instrument for a saved visit, open its MIDI setup in **Aud
 
 Open a 5.4 score or a 6.0 candidate and choose **Musical context** to inspect harmony, vocal assignments and ordered visits. In a package, **Audio model and comps…** shows diagnostics and which comp a visit will use. In OSTFP 1.4 and candidate OSTFP 2.0, you can select or clear the default comp and save a separate project copy. These package operations use Python 3.11 or later. [Read the guide](docs/manual/en.md#saved-audio-comp)
 
+For a packaged score, enter an optional **Audio region ID** in a frame query to
+see the exact position in the source asset. This lookup uses the region's
+native or fit timing. It does not indicate whether the region is audible.
+
 In **Inspect saved range**, choose **Frame from score start** for an exact source
 tick at the displayed sample rate. For a packaged finite plan, **Frame from plan
 start** also identifies the visit. **Audio model and comps…** shows the OSTFP 2.0

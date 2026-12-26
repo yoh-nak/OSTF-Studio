@@ -1536,6 +1536,13 @@ static int checkSdkAudioEdits(const juce::File& fixtures, const juce::File& pyth
             point.frame = 1;
             if (inspectSdkRange(original, python, point, report).failed()
                 || !report.contains("fade-cut   512/11025")) return 111;
+            point.region = "take-region";
+            if (inspectSdkRange(original, python, point, report).failed()
+                || !report.contains("take-region / native") || !report.endsWith("1/1")) return 112;
+            point.kind = "sourceFrame";
+            point.frame = 10000;
+            if (inspectSdkRange(original, python, point, report).failed()
+                || !report.contains("No source frame at this position.")) return 113;
         }
         const auto choice = juce::JSON::parse(region ? R"({"mode":"move","tick":240})"
             : R"({"plan":"fade-plan","visit":"fade-repeat","mode":"override","value":null})");

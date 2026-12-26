@@ -686,7 +686,10 @@ juce::Result inspectSdkRange(const SdkScoreInspection& inspected, const juce::Fi
     request->setProperty("end", query.end);
     juce::var data;
     request->setProperty("frame", query.frame);
-    if (auto status = readSdkReport(inspected, python, std::move(request), data, query.kind == "planFrame"); status.failed()) return status;
+    const bool region = query.isFramePoint() && query.region.isNotEmpty();
+    if (region) request->setProperty("region", query.region);
+    const bool needsPackage = query.kind == "planFrame" || region;
+    if (auto status = readSdkReport(inspected, python, std::move(request), data, needsPackage); status.failed()) return status;
     const auto* rows = data["rows"].getArray();
     if (!rows || !data["count"].isInt() || int(data["count"]) < rows->size())
         return juce::Result::fail("SDK.INVALID_STRUCTURE");
@@ -704,6 +707,12 @@ juce::Result inspectSdkRange(const SdkScoreInspection& inspected, const juce::Fi
     else if (query.kind == "lyrics") lines.add(TRANS("Alignment / lyrics / notes"));
     if (rows->isEmpty()) lines.add(TRANS("No events in this range."));
     for (const auto& row : *rows) lines.add(row.toString());
+    if (region) {
+        if (!data.hasProperty("assetFrame") || !data["regionMode"].isString())
+            return juce::Result::fail("SDK.INVALID_STRUCTURE");
+        lines.add(TRANS("Source asset frame") + "   " + query.region + " / " + data["regionMode"].toString());
+        lines.add(data["assetFrame"].isVoid() ? TRANS("No source frame at this position.") : data["assetFrame"].toString());
+    }
     if (int(data["count"]) > rows->size())
         lines.add(TRANS("Additional rows") + "  " + juce::String(int(data["count"]) - rows->size()));
     report = lines.joinIntoString("\n");

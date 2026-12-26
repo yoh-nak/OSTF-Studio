@@ -116,18 +116,39 @@ def inspect_frame(source, request, limits=None, candidate=False):
     frame, rate = request["frame"], request["rate"]
     if type(frame) is not int or not 0 <= frame <= 2**53 - 1:
         raise ValueError("Expected a non-negative audio frame.")
-    if request["kind"] == "planFrame" and limits is not None:
+    region = request.get("region", "")
+    if limits is not None:
         package = (inspect_native_ostfp_candidate if candidate else inspect_ostfp)(source, limits)
+    if request["kind"] == "planFrame" and limits is not None:
         point, = package.inspect_plan_source_ticks(request["plan"], [frame], rate, 100000)
         visit = point.visit_id[:120].replace("\0", "␀").replace("\n", " ").replace("\r", " ")
         tick = point.source_tick
         row = f"{visit}   {tick.numerator}/{tick.denominator}"
-    elif request["kind"] == "sourceFrame" and limits is None:
-        tick, = read_core_source_tick_positions(source, [frame], rate, 0, len(source), 100000)
+    elif request["kind"] == "sourceFrame" and (limits is None or region):
+        core = source if limits is None else package.score.original.copy_bytes()
+        tick, = read_core_source_tick_positions(core, [frame], rate, 0, len(core), 100000)
         row = f"{tick.numerator}/{tick.denominator}"
     else:
         raise ValueError("Frame query does not match the supplied document.")
-    return {"count": 1, "rows": [row]}
+    report = {"count": 1, "rows": [row]}
+    if region:
+        if limits is None or not isinstance(region, str):
+            raise ValueError("Region lookup requires a package and region ID.")
+        production = read_production_document(package, source, limits)
+        matches = [item for item in production.get("audioRegions", []) if item["id"] == region]
+        if len(matches) != 1:
+            raise ValueError("Expected one matching audio region.")
+        mode = matches[0]["playbackMode"]
+        if mode == "native":
+            lookup = package.inspect_native_audio_region_frames
+        elif mode == "fit":
+            lookup = package.inspect_fit_audio_region_frames
+        else:
+            raise ValueError("Unsupported audio region playback mode.")
+        position, = lookup(region, [(int(tick.numerator), int(tick.denominator))], 100000)
+        report["regionMode"] = mode
+        report["assetFrame"] = None if position is None else f"{position.numerator}/{position.denominator}"
+    return report
 
 
 def inspect_score_range(core, request):
@@ -417,28 +438,23 @@ def compatible_score_copy(data, candidate, target, relocating):
 
 
 def review_lite_copy(folder, original, packaged, limits, omit_wrapper_id):
-    from ostf_sdk import (LiteCollapseError, LiteConversionLocations, convert_core_to_lite,
-                          convert_ostfp_to_lite, describe_capabilities, inspect_implementation_profile, inspect_ostfp,
+    from ostf_sdk import (LiteConversionLocations, convert_core_to_lite_result,
+                          convert_ostfp_to_lite_result, describe_capabilities, inspect_implementation_profile, inspect_ostfp,
                           select_offer)
 
     source = original.copy_bytes()
     locations = LiteConversionLocations("source.ostfp" if packaged else "source.ostf", "copy.ostfl.json")
     wrapper_id = None
-    try:
-        if packaged:
-            if omit_wrapper_id:
-                manifest = inspect_ostfp(source, limits).read_member("manifest.json").copy_bytes()
-                wrapper_id = json.loads(manifest)["projectId"]
-            conversion = convert_ostfp_to_lite(source, limits, wrapper_id, 4 << 20, 100000, locations=locations)
-        else:
-            conversion = convert_core_to_lite(source, len(source), 4 << 20, 100000, locations=locations)
-        report = conversion.report
-        (folder / "output").write_bytes(conversion.output.copy_bytes())
-    except LiteCollapseError as error:
-        if error.report is None:
-            raise
-        report = error.report
-    result = {"conversion": report, "wrapperId": wrapper_id}
+    if packaged:
+        if omit_wrapper_id:
+            manifest = inspect_ostfp(source, limits).read_member("manifest.json").copy_bytes()
+            wrapper_id = json.loads(manifest)["projectId"]
+        conversion = convert_ostfp_to_lite_result(source, limits, wrapper_id, 4 << 20, 100000, locations)
+    else:
+        conversion = convert_core_to_lite_result(source, len(source), 4 << 20, 100000, locations)
+    if conversion.candidate is not None:
+        (folder / "output").write_bytes(conversion.candidate.copy_bytes())
+    result = {"conversion": conversion.report, "wrapperId": wrapper_id}
     if not packaged:
         declaration = describe_capabilities()
         requirement = {"module": "lite", "family": "OSTF", "version": "5.4.0", "action": "convert",

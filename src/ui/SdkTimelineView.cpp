@@ -227,6 +227,10 @@ private:
         form->addTextEditor("end", juce::String(base.end), TRANS("End tick (exclusive)"));
         form->addTextEditor("frame", "0", TRANS("Audio frame"));
         form->getTextEditor("frame")->setEnabled(false);
+        if (packaged) {
+            form->addTextEditor("region", {}, TRANS("Audio region ID (optional for frame lookup)"));
+            form->getTextEditor("region")->setEnabled(false);
+        }
         juce::Array<int> frameItems;
         for (int i = 0; i < labels.size(); ++i)
             if (options[size_t(i)].isFramePoint()) frameItems.add(i);
@@ -236,6 +240,7 @@ private:
             form->getTextEditor("start")->setEnabled(!point);
             form->getTextEditor("end")->setEnabled(!point);
             form->getTextEditor("frame")->setEnabled(point);
+            if (auto* region = form->getTextEditor("region")) region->setEnabled(point);
             form->setMessage(point ? TRANS("Enter a non-negative audio frame.") : TRANS("Use source ticks except for performance plans."));
         };
         const auto submit = TRANS("Inspect");
@@ -256,6 +261,7 @@ private:
             if (query.isFramePoint()) {
                 form->setMessage(TRANS("Enter a non-negative audio frame."));
                 if (query.frame < 0 || query.frame > 9007199254740991LL) return;
+                if (auto* region = form->getTextEditor("region")) query.region = region->getText();
             } else if (query.start < 0 || query.end <= query.start || query.end > 9007199254740991LL) {
                 form->setMessage(TRANS("Enter an increasing range of non-negative ticks."));
                 return;

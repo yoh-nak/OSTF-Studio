@@ -8,6 +8,16 @@ The supported product builds share source for Windows x64 and macOS arm64. Each 
 
 ## SDK integration
 
+When an explicit audio region ID accompanies a frame query, the worker uses
+the inspected package for both the tick and the Production Session. The SDK
+maps that fraction to the source asset using the saved playback mode. A native
+position outside the crop has no frame. A fit lookup outside the region fails.
+This diagnostic makes no selection, mute or rendering decision.
+
+Strict Lite export uses the SDK conversion result for the candidate bytes and
+the report, including rejected conversions. Studio still requests permission
+to omit the wrapper ID and reviews losses before saving a separate copy.
+
 The SDK 1.1.28 inverse frame query takes a single non-negative integer.
 `read_core_source_tick_positions` uses the score snapshot with origin tick zero.
 For a finite plan, `inspect_plan_source_ticks` uses the package snapshot and

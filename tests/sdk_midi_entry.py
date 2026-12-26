@@ -95,6 +95,18 @@ def check_audio_edits(limits):
 
     assert frame(24) == ["fade-cut   2/1"]
     assert frame(56) == ["fade-repeat   0/1"]
+    for candidate in (False, True):
+        name = "audio-comps.candidate.ostfp" if candidate else "audio-comps.ostfp"
+        data = (root / "tests/fixtures/sdk" / name).read_bytes()
+        point = dict(kind="sourceFrame", frame=23000, rate=48000, region="region")
+        report = inspect_frame(data, point, limits, candidate)
+        assert report["rows"] == ["920/1"] and report["assetFrame"] == "1/2" and report["regionMode"] == "fit"
+        for invalid in (dict(point, region="missing"), dict(point, frame=0)):
+            try:
+                inspect_frame(data, invalid, limits, candidate)
+            except (ValueError, SdkError):
+                continue
+            raise AssertionError("Invalid region lookup accepted")
     for index in (-1, True, 112, 2**53):
         try:
             frame(index)

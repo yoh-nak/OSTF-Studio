@@ -1,5 +1,20 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Region positions and strict Lite results
+
+Branch `codex/sdk-1-1-28` uses SDK `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`.
+Package frame queries accept an optional region ID. The SDK maps the exact
+source tick through native or fit playback. A position alone does not imply
+that a region is active. Strict Lite copies use SDK conversion results while
+preserving the wrapper consent and refusal paths.
+
+Windows x64 Release and 11 focused CTests passed locally. The SDK writer run
+covered native lookup and a position outside the crop. With the final Release
+test executable as the argument, `tests/sdk_midi_entry.py` covered fit lookup
+in both editions and `tests/sdk_lite.py` verified copy and refusal cases.
+SDK comparison passed for 27 files and 3 generated files. No CI, macOS,
+packaging or physical audio device verification for this change.
+
 ## 2026-12-26 — Frame lookup and edition preflight
 
 On `codex/sdk-1-1-28`, SDK commit `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`

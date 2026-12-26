@@ -36,7 +36,7 @@ juce::Result saveSdkCompanionCopy(const juce::File& destination, const juce::Fil
     const SdkScoreInspection&, const juce::File& python, const juce::String& path);
 juce::String sdkEffectiveScale(const ostf::OstfScoreOverview&, std::uint64_t tick);
 struct SdkRangeQuery {
-    juce::String kind, track, clip, voice, plan;
+    juce::String kind, track, clip, voice, plan, region;
     juce::int64 start = 0, end = 0, frame = 0;
     int rate = 48000;
     bool isFramePoint() const { return kind == "planFrame" || kind == "sourceFrame"; }
