@@ -4,6 +4,26 @@
 
 ## ja
 
+### Studio の再生ボタンで試聴する
+
+この開発環境では `build/Start-SDK-Singer.cmd` で起動できます。今回の Windows 用ローカル設定です。別の環境では下記の起動コマンドを使います。環境変数は起動したプロセスにだけ渡します。
+
+1. 6 秒以上のプロジェクトを開き、単独のトラックに **OSTF Formant Singer** を割り当てます。
+2. **SDK render...** で時間付き音素のあるスコアを選びます。試験には SDK の `examples/sdk/offline-singing/mixed.ostf` と **voice.lead / extended** を使えます。
+3. 合成中はエディタを開いたままにします。**SDK voice ready** と再生区間が表示されたら Studio で曲頭に戻り、再生します。試験用の声は約 0.438 秒後に始まります。ミュートと出力先も確認してください。
+
+再生位置は絶対時間です。ノートやテンポを変えたときは再合成してください。**Return to original** で通常の MIDI 歌唱に戻ります。
+
+### Launch from a trusted SDK checkout
+
+Use the executable and bundle from the same build. For a development build, place the new Singer VST3 bundle beside the application before starting Studio. Keep any existing bundle intact. Run this command from the Studio root, adjusting the paths as needed. Add `--check` to inspect paths without launching.
+
+```powershell
+python -I -B -X utf8 build/sdk-singer-128/examples/sdk/offline-singing/clap/launch_studio.py --studio "build-win-plugins/OSTFStudio_artefacts/Release/OSTF Studio.exe"
+```
+
+Choose **SDK render...** in Formant Singer. When **SDK voice ready** appears, press Play from the beginning of a project long enough to cover the indicated interval. Studio plays the prepared voice on its own transport clock, so edits need a fresh render.
+
 Windows x64 用の試験機能です。既存の歌唱を残したまま、プラグインごとに SDK で準備した一声部を再生できます。次の PowerShell 設定を Studio のソースルートで実行し、同じ端末からホストを起動してください。信頼できるローカルの Python と SDK 作業ツリーを指定します。既存の同梱 SDK だけでは再合成できません。
 
 1. ホストで下記の VST3 バンドルを読み込み、**SDK render...** で SDK の `examples/sdk/offline-singing/mixed.ostf` を開きます。**voice.lead / extended** を選び、完了までエディタを開いておきます。下声は別インスタンスで **voice.lower** を選びます。
@@ -32,11 +52,13 @@ Set the path above to your trusted SDK checkout. In a configured Windows build t
 
 ```powershell
 cmake -S . -B build-win-plugins "-DOSTF_SINGING_TEST_SDK=$env:OSTF_SINGING_SDK" "-DPython3_EXECUTABLE=$env:OSTF_SINGING_PYTHON"
-cmake --build build-win-plugins --config Release --target ostf_singing_tests OSTFSynthSinger_VST3
+cmake --build build-win-plugins --config Release --target OSTFStudio ostf_singing_tests OSTFSynthSinger_VST3
 ctest --test-dir build-win-plugins -C Release -R "^ostf_singing_(sdk_worker|tests)$" -V
 ```
 
-The SDK generates two independent reference files from `mixed.ostf`. Studio runs its own jobs for `voice.lead / extended` and `voice.lower / compact-wide`. Both complete OSTFPCM1 files matched on Windows x64 with Python 3.12.16. Each started at 21000 and contained 231480 frames. The lead also passed the playback checks below. The default Singer stays independent until a render is accepted.
+The SDK generates two independent reference files from `mixed.ostf`. Studio runs its own jobs for `voice.lead / extended` and `voice.lower / compact-wide`. Both complete OSTFPCM1 files matched on Windows x64 with Python 3.12.16. Each started at 21000 and contained 231480 frames. The default Singer stays independent until a render is accepted.
+
+The SDK also passes each reference separately to the Studio executable with `--sdk-singer-playback`. Studio loads the VST3, restores its state on a fresh instance and renders a six-second track without MIDI notes through PreviewTransport. Both master channels matched the PCM reference within 1e-7 at 44.1/48/96 kHz after seeking to one second and returning to zero. The check runs without a physical audio device. It does not exercise the editor buttons or measure audio deadlines.
 
 Build Release targets `OSTFSynthSinger_VST3` and `ostf_singing_tests` in the configured build-win-plugins tree. Load `build-win-plugins/StudioEffects/Release/OSTF Formant Singer.vst3`. Choose **SDK render...** and open the prepared stem or select a score and a voice/profile pair. Keep the editor open while the child runs. Each instance plays one absolute stem. Start the transport at song zero. **Return to original** restores the existing instrument.
 

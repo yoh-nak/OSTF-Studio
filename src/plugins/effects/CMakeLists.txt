@@ -229,7 +229,9 @@ if(OSTF_SINGING_TEST_SDK)
         message(FATAL_ERROR "OSTF_SINGING_TEST_SDK requires the SDK source tree with check_studio.py")
     endif()
     add_test(NAME ostf_singing_sdk_worker
-        COMMAND "${Python3_EXECUTABLE}" -I -B -X utf8 "${singing_check}" --processor "$<TARGET_FILE:ostf_singing_tests>")
+        COMMAND "${Python3_EXECUTABLE}" -I -B -X utf8 "${singing_check}" --processor "$<TARGET_FILE:ostf_singing_tests>"
+                --studio "$<TARGET_FILE:OSTFStudio>"
+                --singer "${CMAKE_BINARY_DIR}/StudioEffects/$<CONFIG>/OSTF Formant Singer.vst3")
     set_tests_properties(ostf_singing_sdk_worker PROPERTIES TIMEOUT 660)
 endif()
 add_executable(ostf_stem_separator_tests ../../../tests/stem_separator_tests.cpp)

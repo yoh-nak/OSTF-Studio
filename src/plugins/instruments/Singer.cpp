@@ -623,7 +623,9 @@ public:
     }
     juce::String sdkLabel() const {
         const juce::SpinLock::ScopedLockType guard(lock);
-        return sdk ? sdk->label : juce::String{};
+        if (!sdk) return {};
+        return sdk->label + "   " + juce::String(sdk->first / 48000., 3) + " - "
+            + juce::String((sdk->first + double(sdk->frames)) / 48000., 3) + " s";
     }
     bool replaceSdk(std::shared_ptr<const SdkTake> next, int revision, bool notify=true) {
         {
@@ -1056,7 +1058,9 @@ void Editor::refresh() {
     sdkReturn.setEnabled(usingSdk || job!=nullptr);
     sdkReturn.setButtonText(job ? "Cancel render" : "Return to original");
     if (usingSdk) {
-        status.setText("SDK offline playback",juce::dontSendNotification);
+        status.setText(singer.studioHost ? "SDK voice ready / Press Play in Studio from song start"
+                                  : "SDK voice ready / Start host playback from song start",
+                       juce::dontSendNotification);
         voiceStatus.setText(label,juce::dontSendNotification);
         portrait.setVisible(false);
     }

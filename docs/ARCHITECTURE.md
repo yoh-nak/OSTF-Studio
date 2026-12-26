@@ -536,3 +536,5 @@ SUPER KNOBBER GUITAR shares the LEAD MIDI, MPE, oversampling, preset browser and
 
 [OSTF Formant Singer · SDK render](SDK_SINGER.md) — Windows x64 experimental offline worker, per-instance stem playback and state restore. JUCE processor tested at 44.1/48/96 kHz. External DAW testing remains open.
 Copy OSTF score for Singer and Paste score transfer an explicit snapshot. Edited UTF-8 input verified in memory, clipboard UI untested.
+
+The Studio VST3 host passes its sample position to Formant Singer. Prepared mono PCM follows absolute time, including seeks, without notes or a Python process on the playback thread. The SDK test compares the master bus with each reference separately.

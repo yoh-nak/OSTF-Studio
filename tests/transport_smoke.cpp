@@ -2,6 +2,7 @@
 #include "ui/MainComponent.h"
 #include "ui/SongInformationPanel.h"
 #include "ui/SongMidi.h"
+#include "plugins/instruments/SdkSinger.h"
 #include <iostream>
 
 using namespace ostfstudio;
@@ -623,6 +624,77 @@ int pianoCursorX(MainComponent& main) {
     }
     return -1;
 }
+}
+
+// Exercise the installed VST3 wrapper and the same transport and master bus used by Play.
+int checkSingerPlayback(const juce::File& bundle, const juce::File& stem) {
+    const auto take = singing::SdkTake::read(stem, "Studio playback");
+    if (!take || take->first + take->frames > 6 * 48000) return 120;
+    juce::VST3PluginFormat format;
+    juce::OwnedArray<juce::PluginDescription> types;
+    format.findAllTypesForFile(types, bundle.getFullPathName());
+    if (types.size() != 1 || types[0]->name != "OSTF Formant Singer" || !types[0]->isInstrument) return 121;
+    juce::String error;
+    auto plugin = format.createInstanceFromDescription(*types[0], 48000, 512, error);
+    if (!plugin) return 122;
+    juce::XmlElement xml("VST3PluginState");
+    xml.createNewChildElement("IComponent")->addTextElement(take->state.toBase64Encoding());
+    juce::MemoryBlock state;
+    juce::AudioProcessor::copyXmlToBinary(xml, state);
+    plugin->setStateInformation(state.getData(), int(state.getSize()));
+    plugin->getStateInformation(state);
+    plugin.reset();
+    plugin = format.createInstanceFromDescription(*types[0], 48000, 512, error);
+    if (!plugin || state.isEmpty()) return 123;
+    plugin->setStateInformation(state.getData(), int(state.getSize()));
+
+    OstfpPreview song;
+    song.ppq = 480;
+    song.ticksPerBar = 1920;
+    song.bars = {1, 4};
+    song.clock = TempoMap(480);
+    song.clock.append(0, 120);
+    song.trackIds.add("singer");
+    song.pitchedNotes.resize(1);
+    song.drumNotes.resize(1);
+    song.programChanges.resize(1);
+    song.performanceCurves.resize(1);
+    std::array<PreviewTransport::TrackSetup, 1> tracks{};
+    tracks[0].instrument = plugin.get();
+    const auto* pcm = static_cast<const juce::uint8*>(take->state.getData()) + 24;
+    for (const int hz : {48000, 44100, 96000}) {
+        auto transport = std::make_unique<PreviewTransport>();
+        if (transport->preparePlayback(song, tracks, {}, hz, 512).failed()) return 124;
+        transport->setChannelMix(0, {}, true, 0);
+        transport->setOutputMix({});
+        juce::AudioBuffer<float> out(2, 512);
+        int voiced = 0;
+        const auto sample = [&](int i) {
+            if (i < 0 || size_t(i) >= take->frames) return 0;
+            return int(juce::ByteOrder::littleEndianShort(pcm + 2*i)) - (pcm[2*i+1] >= 128 ? 65536 : 0);
+        };
+        const auto compare = [&](int first, int count) {
+            transport->renderBlock(out.getArrayOfWritePointers(), 2, count);
+            for (int i = 0; i < count; ++i) {
+                const auto n = juce::int64(first+i)*48000;
+                const int at = int(n/hz) - int(take->first);
+                const double f = double(n%hz)/hz;
+                const float ref = at < 0 ? 0.f : float(((1-f)*sample(at)+f*sample(at+1))/32768.);
+                for (int ch = 0; ch < 2; ++ch)
+                    if (!(std::abs(out.getSample(ch,i)-ref) <= 1.e-7f)) return false;
+                voiced += ref != 0;
+            }
+            return true;
+        };
+        transport->seekToTick(960);
+        if (!compare(hz, 251)) return 127;
+        transport->seekToTick(0);
+        for (int frame=0; frame<6*hz; frame+=511)
+            if (!compare(frame, std::min(511,6*hz-frame))) return 125;
+        if (!voiced) return 126;
+        transport->stop();
+    }
+    return 0;
 }
 
 int checkTransport(const juce::File& fixture, const juce::File& dir) {

@@ -236,6 +236,7 @@ int checkNativeComps(const juce::File&);
 int checkTheoryGuide(const juce::File&);
 int checkNotation(const juce::File&, const juce::File&);
 int checkTransport(const juce::File&, const juce::File&);
+int checkSingerPlayback(const juce::File&, const juce::File&);
 
 class OSTFStudioApplication final : public juce::JUCEApplication {
 public:
@@ -272,6 +273,13 @@ public:
             return;
         }
 #endif
+        if (args.size() == 3 && args[0] == "--sdk-singer-playback") {
+            juce::MessageManager::callAsync([this, args] {
+                setApplicationReturnValue(checkSingerPlayback(juce::File(args[1]), juce::File(args[2])));
+                quit();
+            });
+            return;
+        }
         if (args.size() == 3 && args[0] == "--transport-smoke") {
             juce::MessageManager::callAsync([this, args] {
                 setApplicationReturnValue(checkTransport(juce::File(args[1]), juce::File(args[2])));

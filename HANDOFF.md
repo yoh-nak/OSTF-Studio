@@ -1397,3 +1397,5 @@ The pinned arrangement ruler locates on click and pans on horizontal drag. Shift
 Copy OSTF score for Singer and Paste score transfer an explicit snapshot. Edited UTF-8 input verified in memory, clipboard UI untested.
 
 On `codex/sdk-1-1-28`, Windows x64 Release built Studio, OSTFSynthSinger_VST3 and ostf_singing_tests. Use SDK branch `codex/studio-singer-128` based on `79bc4952583accfb0d1d65a9db8c9f11f8637ecc` for the optional CTest in the linked guide. Both voice/profile pairs matched the SDK worker byte for byte. The legacy test and VST3 factory smoke passed. CI, packaging, macOS and device playback remain unverified.
+
+Windows x64 Release passed the SDK and legacy singing tests plus transport, language and vocal piano checks. The SDK launcher sets process-local paths. The Studio VST3 host recalled both voices separately and matched the stereo master at 44.1/48/96 kHz. Rebuild Studio and the VST3 before running the SDK test. See the linked guide for the local launcher. GUI operation, physical audio, macOS and CI remain unverified.
