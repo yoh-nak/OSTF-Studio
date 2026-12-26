@@ -2756,6 +2756,8 @@ int checkLiveSession(const juce::File& fixture) {
         if (!main.details_ || main.details_->ticks.isEmpty()) return 87;
         if (main.displayedLane_!=MainComponent::degreeRack) return 88;
         if (!main.clipCard_.isVisible() || !main.inspectorView_.getViewedComponent()->findChildWithID("inspector-tools")) return 89;
+        main.inspectorNotes_.setMarkdown("Degree observations");
+        if (main.laneMemos_.objects[{"global",{},"degree"}]!="Degree observations") return 207;
         resize.assignHeight(degree.getHeight());
         main.selectTrack(track);
         if (!hadTheory) main.theoryButton_.onClick();
@@ -2769,6 +2771,9 @@ int checkLiveSession(const juce::File& fixture) {
         if (main.displayedOutput_!=selectedOutput || main.inspectedTrack_ || main.pianoGrid_.isVisible()
             || !main.outputFader_.isVisible() || !main.inspectorView_.getViewedComponent()->findChildWithID("inspector-fx")
             || !capture("OSTF_OUTPUT_PNG")) return 86;
+        if (main.inspectorNotes_.markdown().isNotEmpty()) return 208;
+        main.inspectorNotes_.setMarkdown("Monitor post FX");
+        if (!main.inspectorMemoTarget_ || main.inspectorMemoTarget_->key[0]!="output") return 209;
         const auto original=main.outputFader_.getValue();
         main.outputFader_.setValue(original>-50?original-1:original+1,juce::sendNotificationSync);
         if (main.outputControls_[selectedOutput].volume.getValue()!=main.outputFader_.getValue()) return 90;
@@ -2910,6 +2915,16 @@ int checkLiveSession(const juce::File& fixture) {
         if (bottom > main.rowOverlay_.getBottom() || bottom - 2 * main.takeLaneHeight(size_t(demoTrack)) < main.rowOverlay_.getY()) return 13;
         if (main.takeLaneHeight(size_t(demoTrack)) != main.trackRows_[size_t(demoTrack)].getHeight()+TrackRowSize::grip
             || !main.trackControls_[size_t(demoTrack)]->clipDisplay.isVisible()) return 34;
+        auto& notebook=main.inspectorNotes_;
+        auto* noteButton=dynamic_cast<juce::Button*>(notebook.findChildWithID("open-inspector-notes"));
+        auto* preview=notebook.findChildWithID("inspector-notes-preview");
+        if (!noteButton || !preview || !notebook.isVisible() || preview->isVisible()
+            || main.inspectorTitle_.getRight()>notebook.getX()+noteButton->getX()) return 201;
+        noteButton->onClick();
+        notebook.setMarkdown("**Intro**\n- [ ] Check timing");
+        const MainComponent::ObjectMemoKey ownerKey{"track",main.project_->trackIds[demoTrack],"notes"};
+        if (!preview->isVisible() || !noteButton->getToggleState() || !main.laneMemos_.objects.contains(ownerKey)
+            || main.inspectorMute_.getY()<notebook.getBottom()) return 202;
         if (!capture("OSTF_OPENING_TAKES_PNG")) return 10;
         const auto alternative = main.project_->compChoices.at(1);
         const auto takeOwner=size_t(demoTrack);
@@ -2924,7 +2939,9 @@ int checkLiveSession(const juce::File& fixture) {
         if (!main.showingChild_ || !main.clipEdit_.isVisible() || !main.details_->take) return 83;
         const MainComponent::MemoKey memoKey{alternative.track, alternative.group, alternative.comp};
         if (findControl<juce::TextEditor>(main,TRANS("Take notes"))) return 67;
-        main.laneMemos_.takes[memoKey]="Keep this voicing";
+        if (notebook.markdown().isNotEmpty() || preview->isVisible()) return 203;
+        notebook.setMarkdown("Keep this voicing");
+        if (!preview->isVisible() || main.laneMemos_.takes[memoKey]!="Keep this voicing") return 204;
         for (const auto& item:main.takeLanes_[takeOwner].choices) {
             if (!main.takeStrips_.at({takeOwner,item.row})->velocity.isVisible()) return 91;
             int peak=0;
@@ -2934,6 +2951,7 @@ int checkLiveSession(const juce::File& fixture) {
             if (!peak || main.takeVelocity(takeOwner,item.row,item.choice.ticks.getStart(),item.choice.ticks.getEnd()-1)!=peak) return 92;
         }
         main.selectTrack(takeOwner);
+        if (notebook.markdown()!="**Intro**\n- [ ] Check timing" || !preview->isVisible()) return 205;
         main.clipMemoVisible_=true;
         const auto shot = main.createComponentSnapshot(main.getLocalBounds());
         const auto clip = std::find_if(main.objectMemoHits_.begin(), main.objectMemoHits_.end(),
@@ -2956,7 +2974,8 @@ int checkLiveSession(const juce::File& fixture) {
         main.objectMemoEditor_->setMarkdown("**Try** a different voicing.");
         main.verticalScroll_.setCurrentRangeStart(previousScroll, juce::dontSendNotification);
         main.resized();
-        main.laneMemos_.song="Chorus arrangement"; // Legacy project note, no longer a timeline editor.
+        main.projectNotes_.setMarkdown("Chorus arrangement");
+        if (notebook.markdown()==main.projectNotes_.markdown()) return 206;
         main.showTakeLanes_ = false;
         main.resized();
         if (main.takeLanes_[size_t(demoTrack)].rows) return 68;
@@ -2969,6 +2988,7 @@ int checkLiveSession(const juce::File& fixture) {
         if (read.failed()) { std::cerr << "Read take memo project: " << read.getErrorMessage() << '\n'; return 70; }
         if (!reopened->savedMix || reopened->savedMix->memos != originalMix.memos ||
             reopened->savedMix->memos.song != "Chorus arrangement" ||
+            reopened->savedMix->memos.objects[ownerKey] != "**Intro**\n- [ ] Check timing" ||
             reopened->savedMix->memos.takes[memoKey] != "Keep this voicing" ||
             reopened->savedMix->memos.objects[objectKey] != "**Try** a different voicing." ||
             reopened->savedMix->memos.objects[clipKey] != "Check the timing.") {
@@ -3147,7 +3167,12 @@ private:
                     return 4;
                 }
                 auto* open = dynamic_cast<juce::Button*>(pane.findChildWithID("open-project-notes"));
-                open->onClick();
+                auto view=studio_.getMenuForIndex(1,{});
+                int command=0;
+                for (juce::PopupMenu::MenuItemIterator it(view);it.next();)
+                    if (it.getItem().text==TRANS("Project notes") && it.getItem().isEnabled) command=it.getItem().itemID;
+                if (!command || !open) return 21;
+                studio_.menuItemSelected(command,1);
                 auto& desktop = juce::Desktop::getInstance();
                 for (int i = 0; i < desktop.getNumComponents(); ++i) {
                     auto* window = dynamic_cast<juce::DocumentWindow*>(desktop.getComponent(i));

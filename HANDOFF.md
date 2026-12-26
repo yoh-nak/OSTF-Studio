@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Inspector and project notebooks
+
+- Branch `codex/track-inspector` after `c3ba349`. The notebook icon beside the inspector title opens ProjectNotesPane. Only nonblank notes reserve a preview area. Changing targets rebinds the notebook. View → Project notes keeps the existing project editor and shows a filled icon for a nonempty document. Markdown edits mark session changes without invalidating frozen audio.
+- Reviewed SDK 1.1.28 scope and developer guide at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. No portable score, SDK or normative package changes. The existing Studio objectMemos map now recognizes track, global, lyrics, voicing and output keys. Takes use track/group/comp identity, and project notes retain Production notes. Imported sessions keep the existing canEditLaneMemos restrictions. Save as OSTFP.
+- Local Windows Release executable `OSTFStudio-Notes.exe`. 11 targeted CTests passed including cc_demo, guitar_takes and track_view. The separate --project-notes-smoke passed via the View menu. Verified the rendered filled and empty icons, checklist preview, and OSTFP round trip for track, take, clip and project notes. CI, macOS, packaging and hardware verification are separate and have not run.
+
 ## 2026-12-26 — Direct timeline entry
 
 - Branch `codex/track-inspector`, based on `7874aed`. In selection mode double-click the header value at the playhead. Source events, song defaults and lyric targets stay fixed while typing. Degree and harmonic function remain derived and read-only. Written phrases and sung notes edit separately. Empty cells need a sounding unassigned note for new lyrics. Shared note alignments retain the existing safety checks. The seven scale modes come from SongBasicsPanel.

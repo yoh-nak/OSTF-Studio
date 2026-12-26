@@ -1439,11 +1439,27 @@ void ProjectNotesPane::openEditor() {
     window_->content.editor.grabKeyboardFocus();
 }
 
+void ProjectNotesPane::useInspectorLayout() {
+    inspector_ = true;
+    heading_.setVisible(false);
+    open_->setComponentID("open-inspector-notes");
+    preview_->setComponentID("inspector-notes-preview");
+    resized();
+}
+
 void ProjectNotesPane::paint(Graphics& g) {
-    ostfstudio::console::drawLcd(g, getLocalBounds());
+    const auto lcd = inspector_ ? getLocalBounds().withTrimmedTop(31) : getLocalBounds();
+    if (!lcd.isEmpty()) ostfstudio::console::drawLcd(g, lcd);
 }
 
 void ProjectNotesPane::resized() {
+    if (inspector_) {
+        auto area = getLocalBounds();
+        open_->setBounds(area.removeFromTop(31).removeFromRight(30).reduced(1,3));
+        preview_->setVisible(!area.isEmpty());
+        preview_->setBounds(area.reduced(5,3));
+        return;
+    }
     auto area = getLocalBounds().reduced(9, 4);
     auto header = area.removeFromTop(22);
     if (tool_) tool_->setBounds(header.removeFromRight(26));

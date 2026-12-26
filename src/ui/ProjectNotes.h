@@ -10,6 +10,7 @@ public:
     void setMarkdown(const juce::String&);
     const juce::String& markdown() const { return markdown_; }
     void setToolButton(juce::Button&);
+    void useInspectorLayout();
     void openEditor();
     void setMemoHeading(const juce::String&);
     static void drawMemoIcon(juce::Graphics&, juce::Rectangle<float>, bool filled);
@@ -28,6 +29,7 @@ private:
 
     juce::String markdown_;
     bool editable_ = false;
+    bool inspector_ = false;
     juce::Label heading_;
     juce::Component::SafePointer<juce::Button> tool_;
     std::unique_ptr<OpenButton> open_;

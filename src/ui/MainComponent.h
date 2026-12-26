@@ -856,6 +856,14 @@ private:
     bool showTakeLanes_ = true;
     ostfstudio::LaneMemos laneMemos_;
     using MemoKey = ostfstudio::LaneMemos::TakeKey;
+    ProjectNotesPane inspectorNotes_;
+    struct InspectorMemoTarget {
+        bool take;
+        MemoKey key;
+        bool operator==(const InspectorMemoTarget&) const = default;
+    };
+    std::optional<InspectorMemoTarget> inspectorMemoTarget_;
+    void layoutInspectorNotes(juce::Rectangle<int>&);
     struct TakeStrip {
         juce::Label title;
         juce::TextButton adopt;

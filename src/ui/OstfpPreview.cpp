@@ -1168,8 +1168,10 @@ SessionMix readMix(const juce::var& score, const juce::var& production, PanAutom
     if (const auto* entries = objects.getArray())
         for (const auto& entry : *entries) {
             const LaneMemos::ObjectKey key{entry["kind"].toString(), entry["trackId"].toString(), entry["objectId"].toString()};
-            const bool supported = key[0] == "clip" || key[0] == "audio" ? key[1].isNotEmpty()
-                : (key[0] == "chord" || key[0] == "section" || key[0] == "scale") && key[1].isEmpty();
+            const bool owned = key[0] == "clip" || key[0] == "audio" || key[0] == "track" || key[0] == "lyrics";
+            const bool supported = owned ? key[1].isNotEmpty()
+                : (key[0] == "chord" || key[0] == "section" || key[0] == "scale"
+                   || key[0] == "global" || key[0] == "output" || key[0] == "voicing") && key[1].isEmpty();
             if (supported && key[2].isNotEmpty() && entry["text"].isString() && entry["text"].toString().isNotEmpty())
                 mix.memos.objects[key] = entry["text"].toString();
         }

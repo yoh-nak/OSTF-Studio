@@ -1115,6 +1115,9 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         if (pitchZoom_.getSelectedId() <= 1) fitVocalPitchRange();
         vocalLane_.repaint(); repaint();
     };
+    inspectorNotes_.useInspectorLayout();
+    inspectorNotes_.setComponentID("inspector-notes");
+    addChildComponent(inspectorNotes_);
     addChildComponent(inspectorTitle_);
     inspectorTitle_.setComponentID("inspector-name");
     inspectorTitle_.rename = [this] {
@@ -1417,7 +1420,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     projectNotes_.onChange=[this](const juce::String& text) {
         if (canEditLaneMemos() && laneMemos_.song!=text) {
             laneMemos_.song=text;
-            markSessionEdited();
+            markSessionEdited(false);
         }
     };
     clipCard_.setComponentID("clip-inspector");
@@ -1800,7 +1803,12 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
             menu.addSubMenu(TRANS("Theory Guide"), theoryMenu(), lanesButton_.isEnabled());
             menu.addItem(showChordFit, TRANS("Chord fit"), project_ != nullptr, chordFitVisible_);
             menu.addItem(showScaleFit, TRANS("Scale fit"), project_ != nullptr, scaleFitVisible_);
-            menu.addItem(showProjectNotes, TRANS("Project notes"), project_ != nullptr);
+            juce::Image notebook(juce::Image::ARGB, 18, 18, true);
+            {
+                juce::Graphics icon(notebook);
+                ProjectNotesPane::drawMemoIcon(icon,notebook.getBounds().toFloat(),laneMemos_.song.trim().isNotEmpty());
+            }
+            menu.addItem(showProjectNotes, TRANS("Project notes"), project_ != nullptr, false, notebook);
             menu.addItem(showClipMemos, TRANS("Clip memo buttons"), project_ != nullptr, clipMemoVisible_);
             menu.addSeparator();
             menu.addItem(openLiveSession,TRANS("Live session"),project_!=nullptr,workspaceMode_==WorkspaceMode::live);
@@ -2433,6 +2441,67 @@ void MainComponent::syncInspectorSwitches() {
     inspectorPolarity_.setEnabled(!externalMidi(i));
 }
 
+namespace {
+ostfstudio::LaneMemos::ObjectKey outputMemoKey(size_t slot) {
+    using namespace ostfstudio;
+    const auto name = slot == 0 ? juce::String("master") : isReturnOutput(slot)
+        ? "return-" + juce::String(int(outputReturnIndex(slot)+1))
+        : "bus-" + juce::String(int(outputBusIndex(slot)+1));
+    return {"output", {}, name};
+}
+}
+
+void MainComponent::layoutInspectorNotes(juce::Rectangle<int>& area) {
+    InspectorMemoTarget target{};
+    juce::String title;
+    if (displayedOutput_) {
+        target.key=outputMemoKey(*displayedOutput_);
+        title=mixer_.numberedOutputName(*displayedOutput_);
+    } else if (displayedLane_) {
+        const auto& lane=globalRacks[*displayedLane_];
+        target.key={"global",{},lane.key};
+        title=juce::translate(lane.label);
+    } else {
+        const auto track=*inspectedTrack_;
+        title=juce::String::fromUTF8(project_->trackLanes[track].label);
+        const auto id=track<project_->sourceTrackCount()?project_->trackIds[int(track)]:juce::String{};
+        if (showingChild_ && details_->take) {
+            const auto& take=*details_->take;
+            target={true,{take.track,take.group,take.comp}};
+            title+=" / "+details_->title;
+        } else if (showingChild_ && details_->child->second<0) {
+            const auto kind=static_cast<ostfstudio::TimelineLane>(-details_->child->second);
+            target.key={"lyrics",id,kind==ostfstudio::TimelineLane::displayLyrics?"display":"pronunciation"};
+            title+=" / "+details_->title;
+        } else if (project_->chordVoicingTrack==track) {
+            target.key={"voicing",{},"chord-voicing"};
+        } else {
+            target.key={"track",id,"notes"};
+        }
+    }
+    if (inspectorMemoTarget_!=target) {
+        inspectorMemoTarget_=target;
+        const auto& notes=target.take ? laneMemos_.takes : laneMemos_.objects;
+        const auto it=notes.find(target.key);
+        inspectorNotes_.loadDocument(it==notes.end()?juce::String{}:it->second,canEditLaneMemos());
+        inspectorNotes_.onChange=[this,target](const juce::String& text) {
+            if (inspectorMemoTarget_!=target || !canEditLaneMemos()) return;
+            auto& entries=target.take ? laneMemos_.takes : laneMemos_.objects;
+            const bool hadPreview=entries.contains(target.key) && entries.at(target.key).trim().isNotEmpty();
+            if (text.isEmpty()) entries.erase(target.key);
+            else entries[target.key]=text;
+            markSessionEdited(false);
+            if (hadPreview!=text.trim().isNotEmpty()) resized();
+        };
+    }
+    inspectorNotes_.setMemoHeading((target.take?TRANS("Take notes"):TRANS("Track notes"))+" / "+title);
+    const auto height=inspectorNotes_.markdown().trim().isEmpty()?0:juce::jlimit(48,88,area.getHeight()/7);
+    auto box=area.removeFromTop(31+height);
+    inspectorNotes_.setBounds(box);
+    inspectorTitle_.setBounds(box.removeFromTop(31).withTrimmedRight(32));
+    if (height) area.removeFromTop(4);
+}
+
 void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
     const auto lane = inspectorVisible() && workspaceMode_==WorkspaceMode::arrangement ? inspectedLane_ : std::nullopt;
     const auto output = inspectorVisible() && workspaceMode_==WorkspaceMode::arrangement ? inspectedOutput_ : std::nullopt;
@@ -2455,6 +2524,7 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
     }
     inspectorView_.setVisible(next || lane || output);
     inspectorTitle_.setVisible(next || lane || output);
+    inspectorNotes_.setVisible(next || lane || output);
     outputMute_.setVisible(output.has_value());
     outputFader_.setVisible(output.has_value());
     inspectorTitle_.setTooltip(next && *next<project_->sourceTrackCount() ? TRANS("Rename track...") : juce::String{});
@@ -2462,7 +2532,7 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
     for (auto* button : switches) button->setVisible(next.has_value() && !child);
     if (!next && !lane && !output) return;
     auto area = editor.withX(editor.getX()-264).withWidth(256);
-    inspectorTitle_.setBounds(area.removeFromTop(31));
+    layoutInspectorNotes(area);
     if (output) {
         inspectorTitle_.setText(mixer_.numberedOutputName(*output),juce::dontSendNotification);
         auto row=area.removeFromTop(32);
@@ -5001,6 +5071,8 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     project_ = std::move(next);
     laneMemos_ = project_->savedMix ? project_->savedMix->memos : ostfstudio::LaneMemos{};
     projectNotes_.loadDocument(laneMemos_.song, canEditLaneMemos());
+    inspectorMemoTarget_.reset();
+    inspectorNotes_.loadDocument({},false);
     objectMemoEditor_.reset();
     activeObjectMemo_.reset();
     objectMemoHits_.clear();
@@ -5799,6 +5871,10 @@ void MainComponent::editOutput(bool send, std::optional<std::size_t> source, boo
     if (remove) {
         for (std::size_t i = index; i + 1 < count; ++i) {
             const auto slot = slotAt(i), next = slotAt(i + 1);
+            const auto from=outputMemoKey(next), to=outputMemoKey(slot);
+            if (auto it=laneMemos_.objects.find(from);it!=laneMemos_.objects.end())
+                laneMemos_.objects[to]=it->second;
+            else laneMemos_.objects.erase(to);
             mix.outputNames[slot] = mix.outputNames[next];
             outputControls_[slot].effects.slots = std::move(outputControls_[next].effects.slots);
             outputControls_[slot].size.copySize(outputControls_[next].size);
@@ -5807,6 +5883,11 @@ void MainComponent::editOutput(bool send, std::optional<std::size_t> source, boo
         inspectedOutput_.reset();
         routing.removeOutput(*source, mix.tracks);
         const auto last = slotAt(count);
+        laneMemos_.objects.erase(outputMemoKey(last));
+        if (inspectorMemoTarget_ && inspectorMemoTarget_->key[0]=="output") {
+            inspectorMemoTarget_.reset();
+            inspectorNotes_.loadDocument({},false);
+        }
         mix.outputNames[last].clear();
         outputControls_[last].effects.slots.clear();
         updateEffectButton(outputControls_[last].effects);
