@@ -200,7 +200,7 @@ bool checkPerformanceAudio() {
         shared.ticksPerBar = song.ticksPerBar;
         shared.trackIds.addArray({"piano", "bass"});
         shared.trackKinds = {TrackKind::pitched, TrackKind::pitched};
-        shared.pitchedNotes = {{{0, 60, 72, 90}}, {{0, 60, 42, 90}}};
+        shared.pitchedNotes = {{{0, 60, 72, 90}}, {{0, 60, 42, 64}}};
         shared.programChanges.resize(2);
         shared.programChanges[0].push_back({0, 4, 2});
         shared.programChanges[1].push_back({0, 33, 1});
@@ -211,7 +211,8 @@ bool checkPerformanceAudio() {
         if (playback.preparePlayback(shared, parts, {}, 960, 96).failed()) return false;
         playback.renderBlock(audio.getArrayOfWritePointers(), 2, 96);
         const auto meters=playback.takeMeters();
-        if (meters.noteOnChannels[0]!=3 || meters.noteOnChannels[1]!=0 || playback.takeMeters().noteOnChannels[0]!=0) return false;
+        if (meters.noteOnChannels[0]!=3 || meters.noteOnChannels[1]!=0 || meters.velocity[0][0]!=90
+            || meters.velocity[0][1]!=64 || meters.velocity[1][1]!=0 || playback.takeMeters().noteOnChannels[0]!=0) return false;
         bool piano = false, bass = false, patch = false, ownerPatch = false;
         for (const auto entry : rack.received) {
             const auto message = entry.getMessage();
@@ -292,13 +293,17 @@ bool checkPerformanceAudio() {
                 if (m.getChannel() != 3 || (m.isNoteOnOrOff() && m.getNoteNumber() != 64)) return false;
                 on |= m.isNoteOn(); off |= m.isNoteOff(); pedal |= m.isControllerOfType(64);
             }
+            const auto meters = monitor.takeMeters();
+            if (meters.velocity[0][2]!=78 || meters.noteOnChannels[0]!=4 || monitor.takeMeters().velocity[0][2]!=0) return false;
             if (!on || !off || !pedal || monitor.positionTick() != 0 || (audio.getMagnitude(0,96) > 0) == external ||
-                (monitor.takeMeters().tracks[0][0] > 0) == external || (external && (!local.received.isEmpty() || !insert.received.isEmpty())) ||
+                (meters.tracks[0][0] > 0) == external || (external && (!local.received.isEmpty() || !insert.received.isEmpty())) ||
                 !monitor.stop().empty()) return false;
         }
         hardware.clear();
         if (monitor.preparePlayback(song,live,chain,960,96).failed()) return false;
         monitor.renderBlock(audio.getArrayOfWritePointers(),2,96);
+        const auto hardwareMeters = monitor.takeMeters();
+        if (hardwareMeters.velocity[0][2]!=80 || hardwareMeters.tracks[0][0]!=0 || hardwareMeters.tracks[0][1]!=0) return false;
         if (!std::any_of(hardware.begin(),hardware.end(),[](auto e) { return e.getMessage().isNoteOn() && e.getMessage().getNoteNumber() == 72; })
             || audio.getMagnitude(0,96) != 0) return false;
         monitor.stop();

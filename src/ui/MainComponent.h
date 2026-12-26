@@ -31,6 +31,7 @@ namespace Steinberg::Vst { class IComponent; }
 #include "ui/DrumPads.h"
 #include "ui/ControllerSurface.h"
 #include "ui/MidiActivityLamp.h"
+#include "ui/MidiVelocityMeter.h"
 #include "ui/LiveSections.h"
 #include "ui/LiveTrackSelector.h"
 #include "ui/LiveSectionMatrix.h"
@@ -273,6 +274,10 @@ private:
     void applyTrackColour(size_t track,int choice);
     void showTrackColourMenu(size_t track, juce::Component* anchor);
     void showTrackPluginMenu(std::size_t index);
+    void chooseInstrument(size_t index);
+    size_t midiDestination(size_t index) const;
+    bool externalMidi(size_t index) const;
+    void refreshInstrumentControls(size_t index);
     struct ToolSlot {
         juce::String key,name,state;
         juce::String auditionId=juce::Uuid().toString();
@@ -474,6 +479,10 @@ private:
         LevelMeter meter, recordingMeter;
         ViewButton cue{ViewButton::Icon::headphones};
         MidiActivityLamp inputLamp;
+        MidiVelocityMeter velocity;
+        juce::Component instrumentPanel;
+        juce::Label midiOut;
+        juce::TextButton choose{TRANS("Choose instrument")}, editInstrument{TRANS("Open plug-in editor")};
         juce::TextButton arm{"R"};
         TrackRowSize size;
         juce::TextButton mute {"M"};

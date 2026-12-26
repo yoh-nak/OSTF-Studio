@@ -195,7 +195,8 @@ private:
     };
     std::array<ChannelGains, maxTracks> gains_ {};
     std::array<ostfstudio::PeakMailbox, maxTracks> trackMeters_;
-    std::array<std::atomic<unsigned>,maxTracks> instrumentNoteOns_{};
+    std::array<std::array<std::atomic<unsigned>,16>,maxTracks> velocityPeaks_{};
+    void meterMidi(size_t destination, const juce::MidiBuffer&) noexcept;
     std::array<std::array<ostfstudio::VolumeUnit, 2>, maxTracks> vu_;
     ostfstudio::MixerVuLevels liveVu_, publishedVu_;
     std::array<std::array<ostfstudio::VolumeUnit, 2>, outputCount> outputVu_;

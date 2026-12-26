@@ -1,5 +1,24 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Instrument inspector and MIDI velocity
+
+On `codex/track-inspector`, select a MIDI part and use Edit in the inspector
+to open its local or shared instrument. External MIDI output uses the full
+meter lane for note velocity. SDK 1.1.28 scope and guide at
+79bc4952583accfb0d1d65a9db8c9f11f8637ecc reviewed. Studio measures MIDI
+buffers at the existing JUCE and MIDI destination boundaries. No SDK or
+file format changes.
+
+Windows x64 Release linked as OSTFStudio-Instrument.exe while earlier
+builds were running. A CTest definition copy pointed to that executable.
+All 12 tests from the selected track entry plus ostf_studio_gm_plugin
+and ostf_studio_instruments passed. Reproduce with the regular OSTFStudio
+target, Release CTest and the same fixtures. Transport covers channel peaks,
+external playback, monitored input and silent audio with a simulated port.
+Set OSTF_HARDWARE_MIDI_PNG to a PNG path for the cc_demo routing snapshot.
+Reviewed the software and simulated external layouts. Physical MIDI ports,
+audio hardware, macOS, CI and packaging are unverified.
+
 ## 2026-12-26 — Stacked inspector and plug-in selection
 
 Branch `codex/track-inspector` supersedes the tab layout below. The mixer, FX

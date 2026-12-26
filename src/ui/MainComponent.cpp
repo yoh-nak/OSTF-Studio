@@ -297,6 +297,13 @@ private:
 
 class InspectorStack final : public juce::Component {
 public:
+    void setInstrument(juce::Component& panel) {
+        addAndMakeVisible(panel);
+        panel.setBounds(0, 0, 246, 77);
+        instrumentHeight_ = panel.getHeight() + 4;
+        layout();
+    }
+
     void install(size_t index, juce::Component& heading, std::unique_ptr<juce::Component> panel) {
         headers_[index] = &heading;
         heading.setInterceptsMouseClicks(false, false);
@@ -313,7 +320,7 @@ private:
     void layout() {
         if (layingOut_) return;
         const juce::ScopedValueSetter<bool> guard(layingOut_, true);
-        int y = 0;
+        int y = instrumentHeight_;
         for (size_t i = 0; i < sections_.size(); ++i) {
             if (!sections_[i]) continue;
             headers_[i]->setBounds(0, y, 246, 24);
@@ -322,6 +329,7 @@ private:
         }
         setSize(246, y);
     }
+    int instrumentHeight_ = 0;
     bool layingOut_ = false;
     std::array<juce::Component*, 3> headers_{};
     std::array<std::unique_ptr<juce::Component>, 3> sections_;
@@ -2176,6 +2184,7 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
     if (changed) {
         if (inspectedTrack_) {
             auto& old = *trackControls_[*inspectedTrack_];
+            old.instrumentPanel.setVisible(false);
             for (auto* b : {&old.mix, &old.effects.button, &old.tools, &old.overlay}) b->setVisible(false);
         }
         inspectorView_.setViewedComponent(nullptr);
@@ -2192,9 +2201,13 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
                             juce::dontSendNotification);
     strip.overlay.setBounds(area.removeFromTop(27).reduced(1,2));
     inspectorView_.setBounds(area);
+    const bool instrument = project_->trackKinds[index] != ostfstudio::TrackKind::audio;
+    if (instrument) refreshInstrumentControls(index);
     if (!changed) return;
     addAndMakeVisible(strip.overlay);
-    inspectorView_.setViewedComponent(new InspectorStack());
+    auto* stack = new InspectorStack();
+    inspectorView_.setViewedComponent(stack);
+    if (instrument) stack->setInstrument(strip.instrumentPanel);
     showTrackMix(index);
     showEffects(false,index);
     showToolMenu(index);
@@ -3449,7 +3462,7 @@ void MainComponent::stopTransport() {
     displayTransportPosition(parked.tick, parked.seconds);
     monitorPending_ = armedId_.isNotEmpty() || scaleEditorMonitoring();
     if (hasAudioInputs_ || monitorPending_) startTimerHz(24); else stopTimer();
-    for (auto& track : trackControls_) track->meter.clear();
+    for (auto& track : trackControls_) { track->meter.clear(); track->velocity.clear(); }
     for (auto& output : outputControls_) output.meter.clear();
     mixer_.clearMeters();
     repaint();
@@ -3691,12 +3704,21 @@ void MainComponent::timerCallback() {
     nextMeterUpdate_ = now + 1.0 / meterRefreshHz_ - .003;
     const auto frame = transport_.takeMeters();
     for (std::size_t i = 0; i < std::min(trackControls_.size(), frame.tracks.size()); ++i) {
-        const auto owner=trackControls_[i]->outputTrack;
-        if (owner && *owner<frame.noteOnChannels.size()) {
-            const auto channels=frame.noteOnChannels[*owner];
-            trackControls_[i]->meter.updateNoteActivity(channels,now);
-            mixer_.updateNoteActivity(i,channels,now);
+        auto& strip = *trackControls_[i];
+        const auto destination = midiDestination(i);
+        const bool external = externalMidi(i);
+        if (destination < frame.velocity.size()) {
+            const auto& peaks = frame.velocity[destination];
+            const bool shared = destination != i || hasSharedParts(i);
+            const auto velocity = shared && juce::isPositiveAndBelow(strip.midiChannel-1,16)
+                ? peaks[size_t(strip.midiChannel-1)] : *std::max_element(peaks.begin(),peaks.end());
+            if (velocity && strip.velocity.isShowing()) strip.velocity.strike(int(velocity));
+            if (destination != i || external) {
+                strip.meter.updateNoteActivity(frame.noteOnChannels[destination], now);
+                mixer_.updateNoteActivity(i,frame.noteOnChannels[destination],now);
+            }
         }
+        if (external) continue;
         trackControls_[i]->meter.updateVu(frame.vu[i]);
         trackControls_[i]->meter.updateRms(frame.rms[i]);
         trackControls_[i]->meter.update(frame.tracks[i], now);
@@ -3715,6 +3737,8 @@ void MainComponent::timerCallback() {
                 meter.getBounds().intersects(rowOverlay_.getLocalBounds())) slots |= std::uint64_t{1} << i;
         }
     }
+    for (size_t i=0; i<std::min(trackControls_.size(), PreviewTransport::maxTracks); ++i)
+        if (externalMidi(i)) slots &= ~(std::uint64_t{1} << i);
     transport_.setSpectrumMask(slots);
     for (size_t i=0; i<=PreviewTransport::cueSpectrumSlot; ++i) {
         const auto bit = std::uint64_t{1} << i;
@@ -5499,6 +5523,10 @@ void MainComponent::rebuildTrackControls() {
         controls->arm.onClick = [this, i] { setRecordArm(i, !isArmed(project_->trackIds[int(i)])); };
         rowOverlay_.addChildComponent(controls->arm);
         rowOverlay_.addChildComponent(controls->inputLamp);
+        rowOverlay_.addChildComponent(controls->velocity);
+        rowOverlay_.addChildComponent(controls->midiOut);
+        controls->midiOut.setInterceptsMouseClicks(false,false);
+        controls->midiOut.setColour(juce::Label::textColourId, juce::Colour(accent));
         controls->cue.setTitle(name + " Cue");
         controls->cue.setTooltip(TRANS("Send this track to Cue before its fader."));
         controls->cue.setClickingTogglesState(true);
@@ -5538,15 +5566,20 @@ void MainComponent::rebuildTrackControls() {
         controls->plugin.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff25221e));
         controls->plugin.setColour(juce::TextButton::textColourOffId, juce::Colour(hardwareAmber));
         controls->plugin.onClick = [this, i] {
-            const auto owner = trackControls_[i]->outputTrack.value_or(i);
-            if (trackControls_[owner]->instance && (owner != i || hasSharedParts(i))) openTrackPluginEditor(i);
-            else showTrackPluginMenu(i);
+            if (externalMidi(i)) { showTrackPluginMenu(i); return; }
+            const auto target = midiDestination(i);
+            if (target < trackControls_.size() && trackControls_[target]->instance) openTrackPluginEditor(i);
+            else chooseInstrument(i);
         };
         controls->routingMenu.setTitle(name + " / " + TRANS("Instrument routing"));
-        controls->routingMenu.setButtonText(TRANS("Sharing") + " " + juce::String::charToString(0x25be));
-        controls->routingMenu.setTooltip(TRANS("View or disconnect shared MIDI parts"));
+        controls->routingMenu.setButtonText("MIDI " + juce::String::charToString(0x25be));
+        controls->routingMenu.setTooltip(TRANS("Instrument routing"));
         controls->routingMenu.onClick = [this, i] { showTrackPluginMenu(i); };
-        rowOverlay_.addChildComponent(controls->routingMenu);
+        controls->choose.onClick = [this,i] { chooseInstrument(i); };
+        controls->editInstrument.setButtonText(TRANS("Edit"));
+        controls->editInstrument.setTooltip(TRANS("Open plug-in editor"));
+        controls->editInstrument.setComponentID("open-instrument");
+        controls->editInstrument.onClick = [this,i] { if (!externalMidi(i)) openTrackPluginEditor(i); };
         controls->tools.setComponentID("track-tools-"+juce::String(int(i)));
         controls->tools.setTooltip(TRANS("Add or open OSTF track tools"));
         controls->tools.getProperties().set("inspectorLabel", TRANS("Tools"));
@@ -5563,7 +5596,7 @@ void MainComponent::rebuildTrackControls() {
         controls->preset.setColour(juce::Label::textColourId, juce::Colour(muted));
         controls->preset.setInterceptsMouseClicks(false, false);
         controls->size.changed = [this] { refreshMidiRoutes(); refreshGroupHeight(); resized(); repaint(); };
-        for (auto* part : std::array<juce::Component*, 5>{&controls->mute, &controls->solo, &controls->plugin,
+        for (auto* part : std::array<juce::Component*, 4>{&controls->mute, &controls->solo,
                  &controls->meter, &controls->size})
             rowOverlay_.addAndMakeVisible(part);
         updateEffectButton(controls->effects);
@@ -5575,6 +5608,21 @@ void MainComponent::rebuildTrackControls() {
             controls->plugin.setButtonText(TRANS("Link WAV"));
             controls->plugin.setTooltip(TRANS("Link a WAV file to this audio track"));
             controls->plugin.onClick = [this, i] { linkAudio(i); };
+            rowOverlay_.addChildComponent(controls->plugin);
+        } else {
+            auto& panel = controls->instrumentPanel;
+            panel.setComponentID("inspector-instrument");
+            panel.setTitle(TRANS("Instrument"));
+            for (auto* item : std::array<juce::Component*,5>{&controls->preset, &controls->plugin,
+                     &controls->choose, &controls->editInstrument, &controls->routingMenu})
+                panel.addAndMakeVisible(item);
+            controls->preset.setFont(juce::FontOptions(12.f,juce::Font::bold));
+            controls->preset.setColour(juce::Label::textColourId,juce::Colour(accent));
+            controls->preset.setBounds(0,0,246,20);
+            controls->plugin.setBounds(0,21,246,27);
+            controls->choose.setBounds(0,50,112,26);
+            controls->editInstrument.setBounds(114,50,58,26);
+            controls->routingMenu.setBounds(174,50,72,26);
         }
         trackControls_.push_back(std::move(controls));
     }
@@ -5686,6 +5734,53 @@ void MainComponent::reviewEmptyMidiTracks() {
         }));
 }
 
+size_t MainComponent::midiDestination(size_t index) const {
+    if (midiOutputs_.contains(project_->trackIds[int(index)])) return index;
+    return trackControls_[index]->outputTrack.value_or(index);
+}
+
+bool MainComponent::externalMidi(size_t index) const {
+    const auto destination = midiDestination(index);
+    return destination < trackControls_.size() && midiOutputs_.contains(project_->trackIds[int(destination)]);
+}
+
+void MainComponent::refreshInstrumentControls(size_t index) {
+    if (project_->trackKinds[index] == ostfstudio::TrackKind::audio) return;
+    auto& strip = *trackControls_[index];
+    const auto destination = midiDestination(index);
+    if (destination >= trackControls_.size()) return;
+    const auto& host = *trackControls_[destination];
+    const auto port = midiOutputs_.find(project_->trackIds[int(destination)]);
+    const bool external = port != midiOutputs_.end();
+    const bool ready = !host.loading && !strip.loading && !external;
+    strip.editInstrument.setEnabled(ready && host.instance != nullptr);
+    strip.choose.setEnabled(ready && !recordTrack_);
+    const auto channel = "Ch " + juce::String(strip.midiChannel);
+    const bool shared = destination != index || hasSharedParts(index);
+    const auto caption = external ? "MIDI OUT  /  " + channel
+        : (shared && host.instance ? host.instance->getName() : TRANS("Instrument")) + "  /  " + channel;
+    strip.preset.setText(caption,juce::dontSendNotification);
+    if (external) {
+        strip.plugin.setButtonText(port->second.name);
+        strip.plugin.setTooltip(TRANS("Instrument routing"));
+    } else if (host.instance && !host.loading) {
+        if (!shared) strip.plugin.setButtonText(host.instance->getName());
+        strip.plugin.setTooltip(TRANS("Open plug-in editor") + " / " + host.instance->getName());
+    }
+}
+
+void MainComponent::chooseInstrument(size_t index) {
+    if (!project_ || recordTrack_ || index >= trackControls_.size() || externalMidi(index)) return;
+    juce::Array<juce::PluginDescription> instruments;
+    for (const auto& type : ensurePluginBrowser().types())
+        if (type.isInstrument && !advertisesTrackTool(type)) instruments.add(type);
+    PluginPicker::show(*this, TRANS("Choose instrument"), std::move(instruments),
+        [self=juce::Component::SafePointer<MainComponent>(this),index,generation=projectGeneration_](const auto& type) {
+            if (self && self->projectGeneration_ == generation && !self->recordTrack_ && !self->externalMidi(index))
+                self->loadTrackPlugin(index,type);
+        });
+}
+
 void MainComponent::showTrackPluginMenu(std::size_t index) {
     auto& control = *trackControls_[index];
     juce::PopupMenu menu;
@@ -5769,7 +5864,7 @@ void MainComponent::showTrackPluginMenu(std::size_t index) {
     menu.addSeparator();
     menu.addItem(8, TRANS("Link WAV on this track..."), !control.loading && index < project_->sourceTrackCount());
     if (project_->trackKinds[index] != ostfstudio::TrackKind::audio)
-        menu.addItem(19, TRANS("Choose instrument"), !control.loading && !recordTrack_);
+        menu.addItem(19, TRANS("Choose instrument"), !control.loading && !recordTrack_ && !externalMidi(index));
     menu.addItem(1, TRANS("Choose plug-in file..."), !control.loading);
     menu.addItem(3, TRANS("Choose plug-in bundle folder..."), !control.loading);
     menu.addItem(4, TRANS("Load selected VST3"), control.candidatePath.hasFileExtension("vst3") && !control.loading);
@@ -5782,20 +5877,10 @@ void MainComponent::showTrackPluginMenu(std::size_t index) {
                  editorTrack < trackControls_.size() && trackControls_[editorTrack]->instance != nullptr);
     menu.addSeparator();
     menu.addItem(2, hasSharedParts(index) ? TRANS("Clear instrument and disconnect its parts") : TRANS("Clear assignment"), (control.pluginPath != juce::File{} || control.instrumentAssignment.isObject()) && !control.loading);
-    menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(&control.plugin),
+    menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(control.routingMenu.isShowing() ? static_cast<juce::Component*>(&control.routingMenu) : this),
         [self = juce::Component::SafePointer<MainComponent>(this), index, ports, id, generation = projectGeneration_](int selection) {
             if (self == nullptr || self->projectGeneration_ != generation) return;
-            if (selection == 19) {
-                juce::Array<juce::PluginDescription> instruments;
-                for (const auto& type : self->ensurePluginBrowser().types())
-                    if (type.isInstrument && !advertisesTrackTool(type)) instruments.add(type);
-                PluginPicker::show(*self, TRANS("Choose instrument"), std::move(instruments),
-                    [self,index,generation](const auto& type) {
-                        if (self && self->projectGeneration_ == generation && !self->recordTrack_)
-                            self->loadTrackPlugin(index,type);
-                    });
-                return;
-            }
+            if (selection == 19) { self->chooseInstrument(index); return; }
             if (selection == 1 || selection == 3) self->chooseTrackPlugin(index, selection == 3);
             if (selection == 4) self->scanTrackPlugin(index);
             if (selection == 5) self->openTrackPluginEditor(self->trackControls_[index]->outputTrack.value_or(index));
@@ -5824,6 +5909,7 @@ void MainComponent::showTrackPluginMenu(std::size_t index) {
                 if (self->trackControls_[index]->midiChannel != selection - channelId) self->markSessionEdited();
                 self->trackControls_[index]->midiChannel = selection - channelId;
                 self->updatePresetLabel(index);
+                self->resized();
                 const auto host = self->trackControls_[index]->outputTrack.value_or(index);
                 if (auto& window = self->trackControls_[host]->editor)
                     window->setName(self->instrumentWindowTitle(host));
@@ -5834,6 +5920,9 @@ void MainComponent::showTrackPluginMenu(std::size_t index) {
                 else if (juce::isPositiveAndBelow(selection - 1001, ports.size())) self->midiOutputs_[id] = ports[selection - 1001];
                 self->saveMidiRoutes();
                 self->refreshMidiRoutes();
+                for (size_t i=0; i<self->trackControls_.size(); ++i)
+                    if (i==index || self->trackControls_[i]->outputTrack==index) self->updatePresetLabel(i);
+                self->resized();
                 return;
             }
             if (selection == outputId || selection >= sharedId) {
@@ -6205,6 +6294,7 @@ void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescrip
     strip.loading = true;
     refreshTrackActions();
     strip.plugin.setButtonText(TRANS("Loading..."));
+    if (inspectedTrack_) refreshInstrumentControls(*inspectedTrack_);
     statusLabel_.setText(TRANS("Loading plug-in: ") + description.name, juce::dontSendNotification);
     auto self = juce::Component::SafePointer<MainComponent>(this);
     const auto generation = projectGeneration_;
@@ -6216,6 +6306,7 @@ void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescrip
         self->refreshTrackActions();
         if (!instance) {
             target.plugin.setButtonText(target.instance ? target.instance->getName() : TRANS("Instrument"));
+            if (self->inspectedTrack_) self->refreshInstrumentControls(*self->inspectedTrack_);
             self->statusLabel_.setText(TRANS("VST3 load failed: ") + error, juce::dontSendNotification);
             return;
         }
@@ -6370,9 +6461,8 @@ void MainComponent::updatePresetLabel(std::size_t index) {
     auto& strip = *trackControls_[index];
     juce::String label;
     const auto owner = strip.outputTrack.value_or(index);
-    const bool sharedMeter=strip.outputTrack && owner<project_->trackLanes.size() &&
-        !midiOutputs_.contains(project_->trackIds[int(index)]);
-    const auto audioOwner=sharedMeter ? juce::String::fromUTF8(project_->trackLanes[owner].label) : juce::String{};
+    const bool sharedMeter=strip.outputTrack && owner<project_->trackLanes.size();
+    const auto audioOwner=externalMidi(index) ? juce::String("MIDI OUT") : sharedMeter ? juce::String::fromUTF8(project_->trackLanes[owner].label) : juce::String{};
     strip.meter.setSharedDestination(audioOwner,strip.midiChannel);
     mixer_.setMeterRoute(index,audioOwner,strip.midiChannel);
     const auto sharedButtonText = [&] {
@@ -6406,8 +6496,13 @@ void MainComponent::updatePresetLabel(std::size_t index) {
         }
         if (label.isEmpty()) label = TRANS("Preset not reported");
     }
-    strip.preset.setText(label, juce::dontSendNotification);
     strip.preset.setTooltip(label);
+    if (project_->trackKinds[index] != ostfstudio::TrackKind::audio) {
+        if (!externalMidi(index) && !strip.instance && !strip.outputTrack && !strip.loading)
+            strip.plugin.setButtonText(strip.instrumentAssignment.isObject()
+                ? strip.instrumentAssignment["name"].toString() + TRANS(" (missing)") : TRANS("Instrument"));
+        refreshInstrumentControls(index);
+    }
 }
 
 void MainComponent::showTrackMix(std::size_t index) {
@@ -9749,24 +9844,23 @@ void MainComponent::resized() {
         for (std::size_t i = 0; i < trackControls_.size(); ++i) {
             const bool visible = !trackRows_[i].isEmpty();
             auto& strip = *trackControls_[i];
-            const bool shared = strip.outputTrack.has_value() || hasSharedParts(i);
-            strip.routingMenu.setVisible(visible && shared && !strip.size.compact());
-            auto placeInstrument = [&](juce::Rectangle<int> bounds) {
-                if (shared) strip.routingMenu.setBounds(bounds.removeFromRight(juce::jmin(58, bounds.getWidth() * 2 / 5)));
-                strip.plugin.setBounds(bounds);
-            };
             for (auto* control : std::array<juce::Component*, 3>{&strip.mute, &strip.solo, &strip.size})
                 control->setVisible(visible);
-            strip.plugin.setVisible(visible && !strip.size.compact());
+
             const bool canArm = i < project_->sourceTrackCount();
             const bool midi = canArm && project_->trackKinds[i] != ostfstudio::TrackKind::audio;
             strip.cue.setVisible(visible);
             strip.arm.setVisible(visible && canArm);
 
-            const bool audio = canArm && !midi;
+            const bool audio = project_->trackKinds[i] == ostfstudio::TrackKind::audio;
+            const bool external = !audio && externalMidi(i);
+            if (audio) strip.plugin.setVisible(visible && !strip.size.compact());
+            strip.velocity.setVisible(visible && !audio);
+            strip.midiOut.setVisible(visible && external && !strip.size.compact());
+            if (external) strip.midiOut.setText("MIDI OUT  /  Ch " + juce::String(strip.midiChannel),juce::dontSendNotification);
             const bool recordingView = trackDisplayMode_.getSelectedId()==1;
             const bool showInputLevel = audio && recordingView;
-            strip.meter.setVisible(visible && !showInputLevel);
+            strip.meter.setVisible(visible && !showInputLevel && !external && (audio || !strip.size.compact()));
             strip.recordingMeter.setVisible(visible && showInputLevel);
             strip.recordingMeter.setReadout(trackMeterMode_.selected(),TRANS("INPUT"));
             strip.meter.setReadout(trackMeterMode_.selected(),TRANS("POST"));
@@ -9784,14 +9878,10 @@ void MainComponent::resized() {
             for (auto* control : std::array<juce::Button*, 4>{&strip.mute, &strip.solo, &strip.arm, &strip.cue})
                 if (control->isVisible()) control->setBounds(top.removeFromLeft(switchWidth).reduced(1,0));
             if (midi) strip.inputLamp.setBounds(top.removeFromLeft(compact ? 10 : 14));
-            if (!compact) placeInstrument(top.reduced(2,0));
-
+            if (!compact && audio) strip.plugin.setBounds(top.reduced(2,0));
+            if (!compact && external) strip.midiOut.setBounds(top.reduced(2,0));
             auto readings = compact ? top : header.reduced(3,1);
-            if (compact && midi && readings.getWidth() >= 155
-                && (project_->isGlobalNoteTrack(i) || project_->lyricTrackIds.contains(project_->trackIds[int(i)]))) {
-                strip.plugin.setVisible(true);
-                strip.plugin.setBounds(readings.removeFromLeft(std::min(130,readings.getWidth()/2)).reduced(1,0));
-            }
+            if (!audio) strip.velocity.setBounds((external ? readings : top).reduced(1,0));
             auto& meter = showInputLevel ? strip.recordingMeter : strip.meter;
             meter.setBounds(readings.reduced(2,1));
         }

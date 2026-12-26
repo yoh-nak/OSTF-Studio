@@ -237,7 +237,9 @@ int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance> instrument
     studio.addSharedPart(2);
     if (studio.project_->sourceTrackCount() != 4 || studio.project_->trackKinds[3] != ostfstudio::TrackKind::drum
         || studio.trackControls_[3]->midiChannel != 10 || studio.trackControls_[3]->outputTrack != 0) return 74;
-    studio.trackControls_[2]->plugin.onClick();
+    studio.selectTrack(2);
+    if (!studio.trackControls_[2]->editInstrument.isEnabled()) return 197;
+    studio.trackControls_[2]->editInstrument.onClick();
     const auto* sharedWindow = studio.trackControls_[0]->editor.get();
     studio.trackControls_[3]->plugin.onClick();
     if (!sharedWindow || sharedWindow->getAssociatedComponent() != &studio || studio.trackControls_[0]->editor.get() != sharedWindow || studio.trackControls_[2]->editor || studio.trackControls_[3]->editor) return 197;
@@ -2492,10 +2494,26 @@ int checkLiveSession(const juce::File& fixture) {
         if (!stack || !main.inspectorView_.isVisible() || main.inspectedTrack_ != track
             || main.inspectorView_.getRight() > main.rowOverlay_.getX()
             || juce::Component::getCurrentlyModalComponent()) return 40;
+        auto* instrument = stack->findChildWithID("inspector-instrument");
+        auto& strip = *main.trackControls_[track];
+        if (!instrument || strip.plugin.getParentComponent()!=instrument || strip.velocity.getParentComponent()!=&main.rowOverlay_
+            || !strip.velocity.isVisible() || strip.velocity.getWidth()<60 || !strip.meter.isVisible()) return 50;
+        const auto id = main.project_->trackIds[int(track)];
+        main.midiOutputs_[id] = {"Test MIDI", "test-output"};
+        main.resized();
+        if (strip.meter.isVisible() || !strip.velocity.isVisible() || strip.velocity.getWidth()<main.trackHeaderWidth-25
+            || !strip.midiOut.isVisible() || strip.editInstrument.isEnabled() || strip.choose.isEnabled()) return 51;
+        strip.velocity.strike(97);
+        if (!capture("OSTF_HARDWARE_MIDI_PNG")) return 52;
+        strip.velocity.clear();
+        main.midiOutputs_.erase(id);
+        main.updatePresetLabel(track);
+        main.resized();
+        if (!strip.meter.isVisible() || strip.midiOut.isVisible()) return 53;
         auto* panel = stack->findChildWithID("inspector-mixer");
         auto* fx = stack->findChildWithID("inspector-fx");
         auto* tools = stack->findChildWithID("inspector-tools");
-        if (!panel || !fx || !tools || !panel->isVisible() || !fx->isVisible() || !tools->isVisible()
+        if (!panel || !fx || !tools || instrument->getBottom()>panel->getY() || !panel->isVisible() || !fx->isVisible() || !tools->isVisible()
             || panel->getBottom() > fx->getY() || fx->getBottom() > tools->getY()
             || tools->getBottom() > stack->getHeight()) return 40;
         juce::PluginDescription type;
