@@ -245,6 +245,29 @@ void PluginBrowser::resized() {
 std::optional<juce::PluginDescription> PluginBrowser::find(const juce::String& identifier) const {
     for (const auto& plugin : catalog_)
         if (plugin.createIdentifierString() == identifier) return plugin;
+    // JUCE identifiers contain the advertised name. Older projects used the bundle stem.
+    for (const auto& plugin : catalog_) {
+        if (plugin.pluginFormatName != "VST3" || plugin.manufacturerName != "OSTF Studio") continue;
+        const auto matchLegacy = [&](const auto& devices) {
+            for (const auto& device : devices) {
+                if (!device.label || plugin.name != device.label) continue;
+                auto legacy=plugin;
+                legacy.name=device.name;
+                if (legacy.createIdentifierString()==identifier) return true;
+                if (plugin.name.startsWith("PM Synth ")) {
+                    const auto instrument = plugin.name.substring(9);
+                    legacy.name = "PM " + instrument;
+                    if (legacy.createIdentifierString()==identifier) return true;
+                    legacy.name = "Physical Modeling Synth - " + instrument;
+                    if (legacy.createIdentifierString()==identifier) return true;
+                }
+                legacy.name=device.originalDisplayName();
+                if (legacy.createIdentifierString()==identifier) return true;
+            }
+            return false;
+        };
+        if (matchLegacy(ostfstudio::stockInstruments) || matchLegacy(ostfstudio::stockEffects)) return plugin;
+    }
     if (const auto saved = plugins_.getTypeForIdentifierString(identifier))
         for (const auto& plugin : catalog_)
             if (sameVst3Class(*saved, plugin)) return plugin;
@@ -444,7 +467,10 @@ void PluginBrowser::refreshTree() {
     const auto words = juce::StringArray::fromTokens(search_.getText().trim()," \t",{});
     for (int i = types.size(); --i >= 0;) {
         const auto& plugin = types.getReference(i);
-        const auto text = plugin.name + " " + displayManufacturer(plugin) + " " + plugin.category;
+        const bool bundled = plugin.pluginFormatName=="VST3" && plugin.manufacturerName=="OSTF Studio";
+        // Keep compatibility devices loadable and searchable without offering a second Pad bank by default.
+        const auto text = plugin.name + " " + displayManufacturer(plugin) + " " + plugin.category
+                        + (bundled ? " "+juce::File(plugin.fileOrIdentifier).getFileNameWithoutExtension() : juce::String{});
         if ((index >= 0 && !displayManufacturer(plugin).equalsIgnoreCase(selected))
             || (!typeButtons_[0].getToggleState() && !typeButtons_[size_t(browserCategory(plugin))].getToggleState())
             || std::any_of(words.begin(),words.end(),[&](const auto& word){return !text.containsIgnoreCase(word);}))

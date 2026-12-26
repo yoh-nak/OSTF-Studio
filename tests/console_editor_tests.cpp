@@ -189,8 +189,8 @@ int main(int argc, char** argv) {
         if (!checkHardwarePanel(*rig,5,imageDir)) { std::cerr << name << " panel failed\n"; return 11; }
     }
     using ostfstudio::Engine;
-    for (auto [engine, name] : {std::pair{Engine::FM,"FM Synth"}, {Engine::Analog,"Analog Synth"},
-                                {Engine::Wavetable,"Wavetable Synth"},{Engine::Drums,"Drum Machine"}}) {
+    for (auto [engine, name] : {std::pair{Engine::FM,"FM Synth"}, {Engine::Analog,"AN Synth"},
+                                {Engine::Wavetable,"WT Synth"},{Engine::Drums,"Drum Machine"}}) {
         std::unique_ptr<juce::AudioProcessor> synth(ostfstudio::makeStudioInstrument(engine,name));
         if (!checkHardwarePanel(*synth,2,imageDir)) { std::cerr << name << " panel failed\n"; return 12; }
     }

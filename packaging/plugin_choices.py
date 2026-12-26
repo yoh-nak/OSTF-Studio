@@ -17,6 +17,8 @@ GROUPS = {
 
 
 def display_name(plugin):
+    if plugin.get("displayName"):
+        return plugin["displayName"]
     if plugin["code"] == "Osd1":
         return "OSTF Studio (VST3)"
     if plugin["code"] in {"Ose1", "Osg1", "Ovs1", "Ogv1", "Ons1", "Ome1", "Ocg1", "Org1", "Oqz1", "Oap1", "Olg1", "Ovr1", "Opd1", "Otp1"}:
@@ -31,6 +33,7 @@ def catalog():
         path = ROOT / "src/plugins" / group / "catalog.json"
         for item in json.loads(path.read_text(encoding="utf-8")):
             plugins.append({"code": item["code"], "name": item["name"],
+                            "displayName": item.get("displayName"),
                             "group": item.get("installerGroup", group),
                             "requiresStudio": item.get("requiresStudio", False)})
     for p in plugins:

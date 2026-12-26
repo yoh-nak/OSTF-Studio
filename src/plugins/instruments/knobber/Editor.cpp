@@ -1,4 +1,5 @@
 #include "Lead.h"
+#include "InstrumentDisplay.h"
 #include "../../StudioPluginEditor.h"
 
 namespace knobber {
@@ -63,19 +64,19 @@ class Dial final : public Component {
 class Section final : public Component {
   public:
     Section(State &state, int index, const ostfstudio::console::Finish &theme)
-        : title(sectionNames[index]), panel(theme.panel), accent(theme.accent) {
+        : title(activeSections[index]), panel(theme.panel), accent(theme.accent) {
 #if OSTF_KNOBBER_ORGAN
         if (index == 0) {
             rowHeight=170;
             // Drawbars follow their physical harmonic order from left to right.
             for (auto name : {"Drawbar 16'", "Drawbar 5 1/3'", "Drawbar 8'", "Drawbar 4'", "Drawbar 2 2/3'",
                               "Drawbar 2'", "Drawbar 1 3/5'", "Drawbar 1 1/3'", "Drawbar 1'"})
-                for (auto& c : controls)
+                for (auto& c : activeControls)
                     if (c.section==0 && String(c.name)==name) addAndMakeVisible(dials.add(new Dial(state,c)));
             return;
         }
 #endif
-        for (auto &c : controls)
+        for (auto &c : activeControls)
             if (c.section == index) {
                 auto *dial = dials.add(new Dial(state, c));
                 addAndMakeVisible(dial);
@@ -93,10 +94,20 @@ class Section final : public Component {
     }
     void paint(Graphics &g) override {
         const auto area = getLocalBounds().toFloat().reduced(0.5f);
+#if OSTF_ASTERISM
+        juce::ColourGradient finish(Colour(0xff26303a),0,0,Colour(0xff151d25),0,area.getBottom(),false);
+        g.setGradientFill(finish);
+#else
         g.setColour(panel.darker(.45f));
+#endif
         g.fillRoundedRectangle(area, 7);
         g.setColour(panel.brighter(.18f));
         g.drawRoundedRectangle(area, 7, 1);
+#if OSTF_ASTERISM
+        g.setColour(Colour(0xff607981).withAlpha(.6f));
+        g.drawHorizontalLine(31,9.f,area.getRight()-9);
+        g.setColour(Colour(0xff76dccc)); g.fillRoundedRectangle(8,11,3,13,1);
+#endif
         g.setColour(accent);
         g.setFont(FontOptions(14, Font::bold));
         g.drawText(title, 13, 5, getWidth() - 26, 26, Justification::centredLeft);
@@ -116,7 +127,7 @@ class Section final : public Component {
 class Sections final : public Component {
   public:
     Sections(State &state, const ostfstudio::console::Finish &face) {
-        for (int i = 0; i < static_cast<int>(std::size(sectionNames)); ++i) {
+        for (int i = 0; i < static_cast<int>(std::size(activeSections)); ++i) {
             auto *section = cards.add(new Section(state, i, face));
             addChildComponent(section);
         }
@@ -130,16 +141,16 @@ class Sections final : public Component {
         constexpr int pages[] = {0,1,1,1,1,1,0,0,2,2,2,3,3,3,3,3};
 #else
         constexpr int pages[] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4
-#if OSTF_KNOBBER_PAD
+#if OSTF_KNOBBER_PAD || OSTF_ASTERISM
             , 0 // String layer beside the oscillators
 #endif
         };
 #endif
-        static_assert(std::size(pages) == std::size(sectionNames));
+        static_assert(std::size(pages) == std::size(activeSections));
         const int columnWidth = (width - 12) / 2;
         int heights[2]{};
         for (int position = 0; position < cards.size(); ++position) {
-#if OSTF_KNOBBER_PAD
+#if OSTF_KNOBBER_PAD || OSTF_ASTERISM
             // Keep the string layer beside OSC on the opening page.
             const int i = position == 1 ? 19 : position > 1 ? position - 1 : 0;
 #else
@@ -177,7 +188,7 @@ class Sections final : public Component {
 class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
   public:
     explicit Editor(Lead &p)
-        : StudioPluginEditor(p), lead(p), sections(p.state, face), mpeAttachment(p.state, "mpe", mpe) {
+        : StudioPluginEditor(p), lead(p), display(p), sections(p.state, face), mpeAttachment(p.state, "mpe", mpe) {
         addAndMakeVisible(ccButton); ccButton.onClick=[this]{lead.ccMap.open(ccButton);};
         addAndMakeVisible(genre);
         addAndMakeVisible(preset);
@@ -189,8 +200,8 @@ class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
         quality.addItemList({"Original rate", "2x oversampling"}, 1);
         qualityAttachment = std::make_unique<State::ComboBoxAttachment>(p.state, "quality", quality);
         mpe.setButtonText("MPE");
-        for (auto &program : programs)
-            categories.addIfNotAlreadyThere(program.genre);
+        for (int i=0; i<factoryCount; ++i)
+            categories.addIfNotAlreadyThere(factoryGenre(i));
         genre.addItemList(categories, 1);
         genre.onChange = [this] {
             fillPresets(genre.getText());
@@ -216,12 +227,19 @@ class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
             tab->onClick = [this, i] { selectPage(i); };
             addAndMakeVisible(tab);
         }
+#if !OSTF_KNOBBER_PAD
+        addAndMakeVisible(display);
+#endif
         addAndMakeVisible(view);
         view.setScrollBarsShown(true, false);
         view.setViewedComponent(&sections, false);
         setResizable(true, true);
         setResizeLimits(760, 460, 1600, 1200);
+#if OSTF_ASTERISM
+        setSize(1080, 736);
+#else
         setSize(1040, 690);
+#endif
         selectPage(0);
         timerCallback();
         startTimerHz(8);
@@ -229,13 +247,40 @@ class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
     void paint(Graphics &g) override {
         StudioPluginEditor::paint(g);
         g.setColour(Colour(face.accent));
+#if OSTF_ASTERISM
+        const auto shell=getLocalBounds().toFloat();
+        ostfstudio::rack::metal(g,shell,Colour(0xff323c49),Colour(0xff131a22));
+        ostfstudio::rack::metal(g,shell.withHeight(55),Colour(0xff424e59),Colour(0xff202832));
+        g.setColour(Colour(0xff96f0db));
+        Path star;
+        star.startNewSubPath(32,15); star.lineTo(34,25); star.lineTo(44,28); star.lineTo(34,30);
+        star.lineTo(32,41); star.lineTo(29,31); star.lineTo(19,28); star.lineTo(29,25); star.closeSubPath();
+        g.fillPath(star);
+        g.setFont(FontOptions(26.f,Font::bold).withKerningFactor(.045f));
+        g.drawFittedText("Asterism",52,7,std::min(247,getWidth()/4)-48,28,Justification::centredLeft,1);
+        g.setColour(Colour(0xffb1c6ca)); g.setFont(FontOptions(10.5f).withKerningFactor(.10f));
+        g.drawText("WAVETABLE  /  FM",54,34,145,14,Justification::centredLeft);
+#elif OSTF_KNOBBER_ORGAN || OSTF_KNOBBER_PIANO || OSTF_KNOBBER_GUITAR
+        const int width=std::min(265,getWidth()/4)-6;
+        g.setFont(FontOptions(11,Font::bold));
+        g.drawText("PHYSICAL MODELING SYNTH",16,7,width,15,Justification::centredLeft);
+        g.setFont(FontOptions(22,Font::bold));
+        g.drawText(lead.getName().fromFirstOccurrenceOf("PM Synth ",false,false),16,19,width,28,Justification::centredLeft);
+#else
         g.setFont(FontOptions(23, Font::bold));
         g.drawFittedText(lead.getName(), 16, 10, std::min(265, getWidth() / 4) - 6, 36,
                          Justification::centredLeft, 1);
+#endif
     }
     void resized() override {
         auto area = getLocalBounds().reduced(14, 10);
-        auto bar = area.removeFromTop(36);
+        auto bar = area.removeFromTop(
+#if OSTF_ASTERISM
+            42
+#else
+            36
+#endif
+        );
         bar.removeFromLeft(std::min(265, getWidth() / 4));
         const int menuWidth = (bar.getWidth() - 186) / 2;
         genre.setBounds(bar.removeFromLeft(menuWidth).reduced(3, 3));
@@ -249,6 +294,14 @@ class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
         for (auto *tab : tabs)
             tab->setBounds(nav.removeFromLeft(width).reduced(2, 0));
         area.removeFromTop(12);
+#if !OSTF_KNOBBER_PAD
+#if OSTF_ASTERISM
+        display.setBounds(area.removeFromTop(std::clamp(getHeight()/4,128,202)));
+#else
+        display.setBounds(area.removeFromTop(108));
+#endif
+        area.removeFromTop(6);
+#endif
         view.setBounds(area);
         sections.show(page, area.getWidth() - view.getScrollBarThickness() - 2);
     }
@@ -265,19 +318,20 @@ class Editor final : public ostfstudio::StudioPluginEditor, private Timer {
     void fillPresets(const String &category) {
         preset.clear(dontSendNotification);
         for (int i = 0; i < lead.getNumPrograms(); ++i)
-            if (category == programs[i].genre)
-                preset.addItem(programs[i].name, i + 1);
+            if (category == factoryGenre(i))
+                preset.addItem(factoryName(i), i + 1);
     }
     void timerCallback() override {
         const int current = lead.getCurrentProgram();
         if (preset.getSelectedId() == current + 1)
             return;
-        const String category = programs[current].genre;
+        const String category = factoryGenre(current);
         genre.setSelectedItemIndex(categories.indexOf(category), dontSendNotification);
         fillPresets(category);
         preset.setSelectedId(current + 1, dontSendNotification);
     }
     Lead &lead;
+    InstrumentDisplay display;
     Sections sections;
     Viewport view;
     ComboBox genre, preset, quality;

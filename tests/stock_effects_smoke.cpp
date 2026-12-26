@@ -161,6 +161,28 @@ bool checkEffect(juce::AudioPluginInstance& instance, const ostfstudio::StockEff
     if (desc.name == "Harmonizer") return checkHarmonizer(instance);
     instance.setRateAndBufferSizeDetails(48000, 256);
     instance.prepareToPlay(48000, 256);
+    // The input monitor and the untrained noise processors start dry.
+    // Check real VST3 latency and exact samples before changing any settings.
+    if (desc.name == "Visual Mic" || desc.name == "Visual Pickup" ||
+        desc.name == "Visual Noise Gate" || desc.name == "Visual Noise Cancel") {
+        const int latency = instance.getLatencySamples();
+        if (latency < 0 || latency > 4096 || !instance.hasEditor()) return false;
+        juce::AudioBuffer<float> audio(2,256);
+        juce::MidiBuffer events;
+        auto sample = [](int frame, int ch) {
+            return frame < 0 ? 0.f : float(((frame * (ch+3)) % 251) - 125) / 512.f;
+        };
+        for (int start=0; start<latency+1024; start+=256) {
+            for (int ch=0; ch<2; ++ch)
+                for (int i=0; i<256; ++i) audio.setSample(ch,i,sample(start+i,ch));
+            instance.processBlock(audio,events);
+            for (int ch=0; ch<2; ++ch)
+                for (int i=0; i<256; ++i)
+                    if (audio.getSample(ch,i)!=sample(start+i-latency,ch)) return false;
+        }
+        instance.releaseResources();
+        return true;
+    }
     // The multiband EQs intentionally load flat. Boost a mid band before measuring processing.
     if (desc.name == "8-Band EQ" || desc.name == "Parametric EQ" || desc.name == "Graphic EQ") {
         const int gainIndex = desc.name == "Graphic EQ" ? 5 : desc.name == "Parametric EQ" ? 4 : 10;
@@ -216,7 +238,7 @@ bool checkEffect(juce::AudioPluginInstance& instance, const ostfstudio::StockEff
     instance.releaseResources();
     return difference > 1 && peak > 0.001 && std::abs(param->getValue() - .28f) < .01f
         && (desc.name != "Limiter" || peak <= juce::Decibels::decibelsToGain(-1.2f) + .0001f)
-        && (desc.name != "Reverb" || tail > .1);
+        && (desc.name != "Core Reverb" || tail > .1);
 }
 }
 

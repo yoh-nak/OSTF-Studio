@@ -150,7 +150,7 @@ void MixerPanel::Strip::resized() {
         pan.setBounds(column.removeFromTop(24));
         column.removeFromTop(5);
         sendViewport.setBounds(column);
-        constexpr int rowHeight = 41;
+        constexpr int rowHeight = 46;
         const int height = int(sends.size()) * rowHeight;
         const int width = column.getWidth() - (height > column.getHeight() ? sendViewport.getScrollBarThickness() : 0);
         sendRack.setSize(width,height);
@@ -681,6 +681,8 @@ std::unique_ptr<juce::Component> MixerPanel::channelModule(size_t index, std::fu
         Module(MixerPanel& owner, size_t track, std::function<bool()> guard)
             : Strip(owner.strips_[track]->name.getText(), "", true), mixer(owner), index(track), valid(std::move(guard)) {
             compactModule=true;
+            sendViewport.setComponentID("inspector-sends");
+            sendViewport.setScrollBarThickness(10);
             colour=mixer.strips_[index]->colour;
             setTitle(name.getText()+" "+TRANS("Mixer"));
             for (auto* child : getChildren()) child->setVisible(false);
@@ -749,6 +751,8 @@ std::unique_ptr<juce::Component> MixerPanel::channelModule(size_t index, std::fu
                 if (!send) {
                     send=std::make_unique<Send>();
                     horizontal(send->knob);
+                    send->name.setJustificationType(juce::Justification::centredLeft);
+                    send->name.setFont(juce::FontOptions(12.f,juce::Font::bold));
                     send->knob.setComponentID("inspector-send-" + juce::String(int(r+1)));
                     sendRack.addAndMakeVisible(*send);
                     send->knob.onValueChange=[this,r]{ if (valid()) mixer.setSendLevel(index,r,float(sends[r]->knob.getValue()/100.)); };
@@ -761,7 +765,9 @@ std::unique_ptr<juce::Component> MixerPanel::channelModule(size_t index, std::fu
             if (layout) { sizeModule(); resized(); }
         }
         void sizeModule() {
-            setSize(246, std::max(200, 92 + 41 * int(sends.size())) + (input.isVisible() ? 30 : 0) + (inputGain.isVisible() ? 24 : 0));
+            // Reserve three complete sends. Grow once, then scroll only the send list.
+            const int rows = std::clamp(int(sends.size()), 3, 4);
+            setSize(246, 90 + rows * 46 + (input.isVisible() ? 30 : 0) + (inputGain.isVisible() ? 24 : 0));
         }
         MixerPanel& mixer;
         size_t index;

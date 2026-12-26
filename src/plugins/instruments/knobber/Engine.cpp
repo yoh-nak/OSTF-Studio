@@ -14,7 +14,7 @@ static double polyblep(double t, double dt) {
     }
     return 0;
 }
-static double vosc(double phase, double dt, double wave, double pulseWidth) {
+double vosc(double phase, double dt, double wave, double pulseWidth) {
     const double tri = 1 - 4 * abs(phase - 0.5);
     const double saw = 2 * phase - 1 - polyblep(phase, dt);
     if (wave < 0.5)
@@ -502,6 +502,10 @@ Stereo Voice::process(double samplerate, const Parameters &p, const Note &note) 
     double p3 = rst ? 0.66 : ph3;
     double n3 = base + p.o3_oct * 12 + p.o3_freq + nd3 * dsemi + slopsemi * 0.47;
     double dt3 = clamp(mtof(n3) / sr, 0.0000001, 0.45);
+#if OSTF_ASTERISM
+    pulseWidth = {p.o1_pw + pwm1, p.o2_pw + pwm2, p.o3_pw + pwm3};
+    phaseStep = {dt1, dt2, dt3};
+#endif
     double osc3 = vosc(p3, dt3, clamp(p.o3_wave, 0, 1), clamp(p.o3_pw + pwm3, 0.05, 0.95));
     double nph1 = p1 + dt1;
     double wrapped1 = nph1 >= 1;
@@ -632,7 +636,7 @@ Stereo Voice::process(double samplerate, const Parameters &p, const Note &note) 
         ssedgeR = (sswideR - ssr) * sw * (ssb * 0.32 + jpedge * 0.25) * modelamp;
     }
     Stereo strings{};
-#if OSTF_KNOBBER_PAD
+#if OSTF_KNOBBER_PAD || OSTF_ASTERISM
     if (p.str_mix > 0.001) {
         const double ensemble = clamp(p.ensemble * .01, 0, 1);
         const double body = clamp(p.str_body * .01, 0, 1);

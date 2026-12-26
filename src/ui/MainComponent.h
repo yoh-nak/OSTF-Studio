@@ -259,8 +259,8 @@ private:
                     std::optional<ostfstudio::SessionMix::MidiRoute> sharedPart = {}, Bounce* bounce = nullptr);
     juce::TextEditor renameEditor_{TRANS("Track name")};
     std::size_t renameRow_{};
-    bool renameOutput_{};
-    void renameTrack(std::size_t index, bool output = false);
+    bool renameOutput_{}, renameInInspector_{};
+    void renameTrack(std::size_t index, bool output = false, bool inInspector = false);
     void showPatch(std::size_t track, juce::int64 tick);
     void showRowMenu(bool output, std::size_t index);
     void confirmRemoval(bool output, std::size_t index);
@@ -324,7 +324,7 @@ private:
     friend int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance>, std::unique_ptr<juce::AudioPluginInstance>);
     void scanTrackPlugin(std::size_t index);
     void discoverTrackPlugin(std::size_t index);
-    void loadTrackPlugin(std::size_t index, const juce::PluginDescription& description, bool restoring = false, juce::MemoryBlock state = {});
+    void loadTrackPlugin(std::size_t index, const juce::PluginDescription& description, bool restoring = false, juce::MemoryBlock state = {}, bool migratingPad = false);
     void openTrackPluginEditor(std::size_t index);
     void useTrackSinger(size_t index, bool automatic);
     void beginReading(juce::String id);
@@ -376,6 +376,7 @@ private:
     enum class InspectorSection { mix, effects, tools };
     juce::Viewport inspectorView_;
     juce::Label inspectorTitle_;
+    juce::TextButton inspectorRename_{TRANS("Edit")};
     juce::TextButton inspectorMute_{"M"}, inspectorSolo_{"S"}, inspectorArm_{"R"};
     ViewButton inspectorCue_{ViewButton::Icon::headphones};
     juce::TextButton inspectorPolarity_{juce::String::charToString(0xd8)};
@@ -482,6 +483,7 @@ private:
     struct TrackControls : ToolChain {
         LevelMeter meter, recordingMeter;
         ViewButton cue{ViewButton::Icon::headphones};
+        juce::TextButton polarity{juce::String::charToString(0xd8)};
         MidiActivityLamp inputLamp;
         MidiVelocityMeter velocity;
         juce::Component instrumentPanel, clipDisplay;

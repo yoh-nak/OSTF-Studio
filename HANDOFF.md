@@ -1,5 +1,28 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Inspector editing and bundled VST3 recovery
+
+Branch `codex/track-inspector` extends 98ae4b1. The name button reuses the
+inline track rename transaction. Ø shares the inspector polarity state.
+The send viewport shows three or four rows and scrolls up to return eight.
+Tests cover button readiness when loading, confirmation, external MIDI,
+polarity mirroring, the last send and the actual development catalog.
+
+Ported the audio device and host compatibility changes from 3bbd3a8 through
+4969bed. Retain the existing SDK Singer and tool integrations. SDK scope
+and developer guide reviewed at 79bc49525. No OSTF schema or SDK change.
+Build the changed VST3 targets as well as Studio. StudioEffects/Release
+takes precedence in the local Release tree. Historical Pad is a test fixture.
+
+Windows x64 Release passed 11 Studio checks including track_view, cc_demo,
+stock_effects and instruments, 19 DSP, host and SDK checks and six installer
+choice tests. The running default executable stayed open. MSBuild used
+TargetName=OSTFStudio-InspectorPlus with built dependencies, and the local
+CTest file in build/inspectorplus-tests targets that executable. A fresh
+build uses the ordinary OSTFStudio target. Checked the CC demo and the
+eight-return snapshot. No macOS, CI, installer build or hardware listening
+verification in this change.
+
 ## 2026-12-26 — Inspector switches, clip overlays and instrument browsing
 
 On `codex/track-inspector`, select a MIDI track and use Plug-in Browser

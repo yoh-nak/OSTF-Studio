@@ -2,7 +2,11 @@
 #pragma once
 #include "PadControls.h"
 #include <iterator>
+#if OSTF_ASTERISM
+namespace knobber::padBank {
+#else
 namespace knobber {
+#endif
 struct Program { const char* genre; const char* name; float values[std::size(controls)]; };
 inline constexpr Program programs[]{
     {"GM", "GM 089 Pad 1 new age", {

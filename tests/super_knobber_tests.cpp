@@ -123,7 +123,9 @@ int main(int argc, char **argv) {
         const bool padBundle=bundle.getFileNameWithoutExtension()=="SUPER KNOBBER PAD";
         const bool organBundle=bundle.getFileNameWithoutExtension()=="SUPER KNOBBER ORGAN";
         const bool pianoBundle=bundle.getFileNameWithoutExtension()=="SUPER KNOBBER PIANO";
-        check(types.size() == 1 && types[0]->isInstrument && types[0]->name == bundle.getFileNameWithoutExtension(),
+        check(types.size() == 1 && types[0]->isInstrument && types[0]->name ==
+              (padBundle ? "Legacy Pad" : organBundle ? "PM Synth Organ" : pianoBundle ? "PM Synth Piano" :
+               bundle.getFileNameWithoutExtension()=="SUPER KNOBBER GUITAR" ? "PM Synth Guitar" : "Asterism"),
               "VST3 scan failed");
         String error;
         auto plugin = format.createInstanceFromDescription(*types[0], 48000, 256, error);
@@ -170,9 +172,37 @@ int main(int argc, char **argv) {
             std::cout<<"PAD VST3 discovered and rendered\n";
             return 0;
         }
-        check(p.getNumPrograms() == std::size(knobber::programs), "Wrong factory bank size");
-        for (int i = 0; i < p.getNumPrograms(); ++i)
+        check(p.getNumPrograms() == std::size(knobber::programs)+188, "Wrong factory bank size");
+        for (int i = 0; i < int(std::size(knobber::programs)); ++i)
             check(p.getProgramName(i) == knobber::programs[i].name, "Wrong factory preset name");
+        OwnedArray<PluginDescription> padTypes;
+        const auto config = bundle.getParentDirectory();
+        const auto legacyBundle = config.getParentDirectory().getSiblingFile("PadCompatibilityFixtures")
+            .getChildFile(config.getFileName()).getChildFile("SUPER KNOBBER PAD.vst3");
+        format.findAllTypesForFile(padTypes, legacyBundle.getFullPathName());
+        check(padTypes.size()==1,"Missing compatibility instrument");
+        auto legacy=format.createInstanceFromDescription(*padTypes[0],48000,256,error);
+        check(legacy!=nullptr,"Legacy Pad could not be loaded");
+        const int padOffset=int(std::size(knobber::programs));
+        for (int i=0;i<188;++i)
+            check(legacy->getProgramName(i)==p.getProgramName(padOffset+i),"Pad program index mismatch");
+        for (int i : {4,126}) {
+            legacy->setCurrentProgram(i);
+            parameter(*legacy, "Cutoff").setValueNotifyingHost(.41f);
+            const auto reference = render(*legacy, 48000, false);
+            MemoryBlock savedPad;
+            legacy->getStateInformation(savedPad);
+            p.setCurrentProgram(0);
+            p.setStateInformation(savedPad.getData(), int(savedPad.getSize()));
+            check(p.getCurrentProgram() == padOffset+i, "Historical Pad program recall");
+            check(std::abs(parameter(p, "Cutoff").getValue() - .41f) < .001f, "Historical Pad edited cutoff recall");
+            const auto merged = render(p, 48000, false);
+            for (int ch=0;ch<2;++ch)
+                for (int n=0;n<reference.getNumSamples();++n)
+                    check(std::abs(reference.getSample(ch,n)-merged.getSample(ch,n))<.00002f,"Pad waveform mismatch");
+        }
+        p.setCurrentProgram(0);
+        check(parameter(p,"String Mix").getValue()==0,"Lead retained Pad layer");
         for (auto &c : knobber::controls)
             check(parameter(p, c.name).isAutomatable(), "Control unreachable by host");
         for (auto *param : p.getParameters())

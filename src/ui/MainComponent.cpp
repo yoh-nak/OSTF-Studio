@@ -96,7 +96,7 @@ struct PianoLayout {
 juce::String effectId(const juce::PluginDescription& description) {
     if (description.pluginFormatName == "VST3" && description.manufacturerName == "OSTF Studio") {
         for (const auto& fx : ostfstudio::stockEffects)
-            if (description.name == fx.displayName() && fx.chainId().endsWith("|" + juce::String(description.uniqueId))) return fx.chainId();
+            if ((description.name == fx.displayName() || description.name == fx.name || description.name == fx.originalDisplayName()) && fx.chainId().endsWith("|" + juce::String(description.uniqueId))) return fx.chainId();
     }
     return description.pluginFormatName + "|" + description.manufacturerName + "|" + description.name
         + "|" + juce::String(description.uniqueId);
@@ -1103,6 +1103,13 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         vocalLane_.repaint(); repaint();
     };
     addChildComponent(inspectorTitle_);
+    addChildComponent(inspectorRename_);
+    inspectorRename_.setTitle(TRANS("Rename track"));
+    inspectorRename_.setTooltip(TRANS("Rename track..."));
+    inspectorRename_.setComponentID("inspector-rename");
+    inspectorRename_.onClick = [this] {
+        if (inspectedTrack_ && canEditTracks()) renameTrack(*inspectedTrack_, false, true);
+    };
     const auto bindSwitch = [this](juce::Button& button,const juce::String& id,auto apply) {
         button.setComponentID("inspector-"+id);
         button.onClick = [this, apply] {
@@ -1505,6 +1512,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         controls.mute.setToggleState(mix.muted, juce::dontSendNotification);
         if (liveMatrix_.isVisible()) liveMatrix_.setTrackMute(index,mix.muted);
         controls.cue.setToggleState(mix.cue, juce::dontSendNotification);
+        controls.polarity.setToggleState(mix.invertPolarity, juce::dontSendNotification);
         controls.solo.setToggleState(mix.soloed, juce::dontSendNotification);
         if (inspectedTrack_==index) syncInspectorSwitches();
         controls.volume.setValue(mix.volumeDb, juce::dontSendNotification);
@@ -2254,13 +2262,19 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
     }
     inspectorView_.setVisible(next.has_value());
     inspectorTitle_.setVisible(next.has_value());
+    inspectorRename_.setVisible(next && *next < project_->sourceTrackCount());
     const std::array<juce::Button*,5> switches{&inspectorMute_,&inspectorSolo_,&inspectorArm_,&inspectorCue_,&inspectorPolarity_};
     for (auto* button : switches) button->setVisible(next.has_value());
     if (!next) return;
     const auto index = *next;
     auto& strip = *trackControls_[index];
     auto area = editor.withX(editor.getX()-264).withWidth(256);
-    inspectorTitle_.setBounds(area.removeFromTop(31));
+    auto title = area.removeFromTop(31);
+    if (inspectorRename_.isVisible()) {
+        inspectorRename_.setBounds(title.removeFromRight(52).reduced(2,3));
+        inspectorRename_.setEnabled(canEditTracks());
+    }
+    inspectorTitle_.setBounds(title);
     inspectorTitle_.setText(juce::String(int(index+1)) + "   " + juce::String::fromUTF8(project_->trackLanes[index].label),
                             juce::dontSendNotification);
     auto row = area.removeFromTop(30);
@@ -3191,11 +3205,15 @@ void MainComponent::restoreLocalInstrument(std::size_t index, const juce::Array<
         loadTrackPlugin(index, *track.inactiveInstrument, true, track.inactiveInstrumentState);
         return;
     }
+    const bool migratingPad = isRetiredPadAssignment(track.instrumentAssignment);
     const auto* match = findInstrument(types, [&](const auto& description) {
+        if (migratingPad)
+            return description.name == "Asterism" && description.manufacturerName == "OSTF Studio"
+                && description.pluginFormatName == "VST3" && description.isInstrument;
         return matchesVst3Instrument(track.instrumentAssignment, description);
     });
     if (!match) track.plugin.setButtonText(track.instrumentAssignment["name"].toString() + TRANS(" (missing)"));
-    else loadTrackPlugin(index, *match, true, track.inactiveInstrumentState);
+    else loadTrackPlugin(index, *match, true, track.inactiveInstrumentState, migratingPad);
 }
 
 namespace {
@@ -4823,6 +4841,7 @@ bool MainComponent::canEditTracks() const {
 
 void MainComponent::refreshTrackActions() {
     const bool ready = canEditTracks();
+    inspectorRename_.setEnabled(ready);
     const bool room = ready && project_->sourceTrackCount() < ostfstudio::OstfpPreview::maxTracks;
     for (auto* button : {&melodyAdd_, &chorusAdd_, &pitchedAdd_, &drumsAdd_, &audioAdd_}) button->setEnabled(room);
     busAdd_.setEnabled(ready && mixer_.routing().busCount < ostfstudio::maxMixerBuses);
@@ -4972,11 +4991,12 @@ void MainComponent::showRowMenu(bool output, std::size_t index) {
         });
 }
 
-void MainComponent::renameTrack(std::size_t index, bool output) {
+void MainComponent::renameTrack(std::size_t index, bool output, bool inInspector) {
     if (!project_ || (output ? !mixer_.routing().hasOutput(index) : index >= project_->sourceTrackCount())) return;
-    if (index >= (output ? outputRows_.size() : trackRows_.size())) return;
-    const auto row = output ? outputRows_[index] : trackRows_[index];
+    if (!inInspector && index >= (output ? outputRows_.size() : trackRows_.size())) return;
+    const auto row = inInspector ? inspectorTitle_.getBounds() : output ? outputRows_[index] : trackRows_[index];
     if (row.isEmpty()) return;
+    renameInInspector_ = inInspector;
     renameEditor_.onFocusLost = nullptr;
     renameRow_ = index;
     renameOutput_ = output;
@@ -4984,7 +5004,7 @@ void MainComponent::renameTrack(std::size_t index, bool output) {
     renameEditor_.setComponentID("inline-track-name");
     renameEditor_.setText(oldName, false);
     addAndMakeVisible(renameEditor_);
-    renameEditor_.setBounds(row.withTrimmedLeft(21).withWidth(trackNameWidth - 24).withHeight(std::min(25, row.getHeight())));
+    renameEditor_.setBounds(inInspector ? row.reduced(1,2) : row.withTrimmedLeft(21).withWidth(trackNameWidth - 24).withHeight(std::min(25, row.getHeight())));
     renameEditor_.toFront(true);
     renameEditor_.setSelectAllWhenFocused(true);
     renameEditor_.grabKeyboardFocus();
@@ -5017,6 +5037,8 @@ void MainComponent::renameTrack(std::size_t index, bool output) {
             safe->trackPicker_.changeItemText(itemId, name);
             if (safe->selectedTrack_ == index) safe->trackPicker_.setSelectedId(itemId, juce::dontSendNotification);
             safe->mixer_.renameTrack(index, name);
+            if (safe->inspectedTrack_ == index)
+                safe->inspectorTitle_.setText(juce::String(itemId) + "   " + name, juce::dontSendNotification);
             auto& controls = *safe->trackControls_[index];
             controls.size.setTitle(name + " " + TRANS("track height"));
             controls.mute.setTooltip(TRANS("Mute ") + name);
@@ -5601,6 +5623,13 @@ void MainComponent::rebuildTrackControls() {
         controls->cue.setClickingTogglesState(true);
         controls->cue.onClick = [this, i, button = &controls->cue] { mixer_.setCue(i, button->getToggleState()); };
         rowOverlay_.addChildComponent(controls->cue);
+        controls->polarity.setTitle(TRANS("Invert polarity"));
+        controls->polarity.setTooltip(TRANS("Invert polarity"));
+        controls->polarity.setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xff216e68));
+        controls->polarity.onClick = [this, i] {
+            if (!externalMidi(i)) mixer_.setInverted(i,!mixer_.channel(i).invertPolarity);
+        };
+        rowOverlay_.addChildComponent(controls->polarity);
         controls->mute.setColour(juce::TextButton::textColourOnId, juce::Colour(0xff211f15));
         controls->mute.setTitle(name + " mute");
         controls->mute.setTooltip(TRANS("Mute ") + name);
@@ -6333,7 +6362,7 @@ void MainComponent::discoverTrackPlugin(std::size_t index) {
         });
 }
 
-void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescription& description, bool restoring, juce::MemoryBlock state) {
+void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescription& description, bool restoring, juce::MemoryBlock state, bool migratingPad) {
     auto& strip = *trackControls_[index];
     if (strip.loading) return;
     if (!restoring && advertisesTrackTool(description)) { addTool(index,description); return; }
@@ -6377,7 +6406,7 @@ void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescrip
     statusLabel_.setText(TRANS("Loading plug-in: ") + description.name, juce::dontSendNotification);
     auto self = juce::Component::SafePointer<MainComponent>(this);
     const auto generation = projectGeneration_;
-    auto installed = [self, index, generation, description, restoring, state = std::move(state)]
+    auto installed = [self, index, generation, description, restoring, migratingPad, state = std::move(state)]
         (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String& error) {
         if (self == nullptr || self->projectGeneration_ != generation) return;
         auto& target = *self->trackControls_[index];
@@ -6392,6 +6421,11 @@ void MainComponent::loadTrackPlugin(std::size_t index, const juce::PluginDescrip
         self->stopTransport();
         target.editor.reset();
         if (description.isInstrument) instance->disableNonMainBuses();
+        if (migratingPad) {
+            // Choose the first Pad preset when the original session has no device state.
+            if (state.isEmpty()) instance->setCurrentProgram(instance->getNumPrograms() / 2);
+            target.instrumentAssignment = instrumentReference(description);
+        }
         if (!state.isEmpty()) instance->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
         if (self->project_) self->connectScaleEditor(*instance);
         target.playableInstrument = PreviewTransport::supportsInstrument(*instance);
@@ -9963,6 +9997,9 @@ void MainComponent::resized() {
 
             const bool audio = project_->trackKinds[i] == ostfstudio::TrackKind::audio;
             const bool external = !audio && externalMidi(i);
+            strip.polarity.setVisible(visible);
+            strip.polarity.setEnabled(!external);
+            strip.polarity.setToggleState(mixer_.channel(i).invertPolarity,juce::dontSendNotification);
             if (audio) strip.plugin.setVisible(visible && !strip.size.compact());
             strip.velocity.setVisible(visible && !audio);
             strip.midiOut.setVisible(visible && external && !strip.size.compact());
@@ -9984,7 +10021,7 @@ void MainComponent::resized() {
                                                                                      : (header.getHeight()+1)/2);
             top.removeFromLeft(trackNameWidth);
             const int switchWidth = compact ? 22 : 27;
-            for (auto* control : std::array<juce::Button*, 4>{&strip.mute, &strip.solo, &strip.arm, &strip.cue})
+            for (auto* control : std::array<juce::Button*, 5>{&strip.mute, &strip.solo, &strip.arm, &strip.cue, &strip.polarity})
                 if (control->isVisible()) control->setBounds(top.removeFromLeft(switchWidth).reduced(1,0));
             if (midi) strip.inputLamp.setBounds(top.removeFromLeft(compact ? 10 : 14));
             if (!compact && audio) strip.plugin.setBounds(top.reduced(2,0));
@@ -10011,7 +10048,11 @@ void MainComponent::resized() {
                               : top.reduced(5, 0).withSizeKeepingCentre(top.getWidth() - 10, 9));
         }
     }
-    if (renameEditor_.isVisible()) {
+    if (renameEditor_.isVisible() && renameInInspector_) {
+        if (inspectorTitle_.isVisible() && inspectedTrack_ == renameRow_)
+            renameEditor_.setBounds(inspectorTitle_.getBounds().reduced(1,2));
+        else renameEditor_.setVisible(false);
+    } else if (renameEditor_.isVisible()) {
         juce::Rectangle<int> row;
         if (renameOutput_ && renameRow_ < outputRows_.size()) row = outputRows_[renameRow_];
         if (!renameOutput_ && renameRow_ < trackRows_.size()) row = trackRows_[renameRow_];

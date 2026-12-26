@@ -5,6 +5,7 @@
 #include "ui/AudioRegionPlayback.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/PluginRoles.h"
+#include "ui/PluginLibrary.h"
 #include "ui/ScaleProposal.h"
 #include "ui/NoteSplitProposal.h"
 #include <pluginterfaces/vst/ivstcomponent.h>
@@ -2501,7 +2502,7 @@ int checkLiveSession(const juce::File& fixture) {
         const auto id = main.project_->trackIds[int(track)];
         main.midiOutputs_[id] = {"Test MIDI", "test-output"};
         main.resized();
-        if (strip.meter.isVisible() || !strip.velocity.isVisible() || strip.velocity.getWidth()<main.trackHeaderWidth-25
+        if (strip.polarity.isEnabled() || strip.meter.isVisible() || !strip.velocity.isVisible() || strip.velocity.getWidth()<main.trackHeaderWidth-25
             || !strip.midiOut.isVisible() || strip.editInstrument.isEnabled() || strip.choose.isEnabled()) return 51;
         strip.velocity.strike(97);
         if (!capture("OSTF_HARDWARE_MIDI_PNG")) return 52;
@@ -2533,7 +2534,9 @@ int checkLiveSession(const juce::File& fixture) {
         main.mixer_.setMuted(track,before.muted);
         main.mixer_.setSoloed(track,before.soloed);
         main.mixer_.setCue(track,before.cue);
-        main.mixer_.setInverted(track,before.invertPolarity);
+        if (!strip.polarity.isVisible() || !strip.polarity.isEnabled() || strip.polarity.getX()<strip.cue.getRight()
+            || strip.polarity.getToggleState()==before.invertPolarity) return 61;
+        strip.polarity.onClick();
         if (main.inspectorMute_.getToggleState()!=before.muted || main.inspectorSolo_.getToggleState()!=before.soloed
             || main.inspectorCue_.getToggleState()!=before.cue || main.inspectorPolarity_.getToggleState()!=before.invertPolarity) return 59;
         auto* panel = stack->findChildWithID("inspector-mixer");
@@ -2582,6 +2585,7 @@ int checkLiveSession(const juce::File& fixture) {
         if (!capture("OSTF_PICKER_PNG",&picker)) return 44;
         search->onReturnKey();
         if (chosen!="Spring Echo 129") return 45;
+        if (!main.inspectorRename_.isVisible() || main.inspectorRename_.isEnabled()!=main.canEditTracks()) return 62;
 
         // Exercise the same drag path with two saved FX references, without needing a vendor binary.
         for (size_t i=0; i<main.project_->sourceTrackCount(); ++i) {
@@ -3010,6 +3014,14 @@ int checkTrackView(const juce::File& fixture) {
     inlineName->setText("Keep original", false);
     inlineName->onEscapeKey();
     if (inlineName->isVisible() || tracks->getText() != originalName) return 128;
+    auto* renameButton=dynamic_cast<juce::Button*>(main.findChildWithID("inspector-rename"));
+    if (!renameButton || !renameButton->isVisible() || !renameButton->isEnabled()) return 263;
+    renameButton->onClick();
+    if (!inlineName->isVisible() || inlineName->getRight()>renameButton->getX()
+        || !inlineName->getBounds().contains(inlineName->getX(),renameButton->getBounds().getCentreY())) return 264;
+    inlineName->setText("Inspector keys", false);
+    inlineName->onReturnKey();
+    if (tracks->getText()!="Inspector keys" || inlineName->isVisible()) return 265;
     model.menuItemSelected(renameId, 2);
     inlineName->setText("Inline track", false);
     inlineName->onReturnKey();
@@ -3135,6 +3147,23 @@ int checkTrackView(const juce::File& fixture) {
     auto* tree = descendant<juce::TreeView>(*pane);
     if (!search || !search->isVisible() || !tree || !tree->getRootItem()) return 362;
     // Exercise multiple manufacturers even on a clean machine with no installed VST3s.
+    const auto appDir=studioBundleDirectory(juce::File::getSpecialLocation(juce::File::currentExecutableFile));
+    const auto devices=developmentDeviceDirectory(appDir);
+    if (devices!=juce::File{}) {
+        for (const auto& def : ostfstudio::stockInstruments) {
+            if (!def.label) continue;
+            const auto bundle=devices.getChildFile(juce::String(def.name)+".vst3");
+            if (!bundle.isDirectory()) continue;
+            const auto found=std::find_if(pane->catalog_.begin(),pane->catalog_.end(),[&](const auto& type) {
+                return type.name==def.displayName() && juce::File(type.fileOrIdentifier)==bundle;
+            });
+            if (found==pane->catalog_.end()) return 266;
+            auto old=*found;
+            old.name=def.originalDisplayName();
+            auto restored=pane->find(old.createIdentifierString());
+            if (!restored || !sameVst3Class(*found,*restored)) return 267;
+        }
+    }
     pane->catalog_.clear();
     for (auto manufacturer : {"Fixture Audio", "Fixture Instruments"}) {
         juce::PluginDescription instrument;
@@ -3412,6 +3441,18 @@ int checkTrackView(const juce::File& fixture) {
             if (!knob || !knob->isEnabled() || mixer->returnCount() != r+1) return 259;
             knob->setValue(34, juce::sendNotificationSync);
             if (std::abs(mixer->channel(selected).returnSends[r] - .34f) > .001f) return 259;
+        }
+        auto module = mixer->channelModule(selected, [] { return true; });
+        auto* sends = dynamic_cast<juce::Viewport*>(module->findChildWithID("inspector-sends"));
+        if (!sends || !sends->getViewedComponent() || module->getHeight()>330
+            || sends->getHeight()<4*46 || sends->getViewedComponent()->getHeight()!=int(ostfstudio::maxMixerReturns)*46) return 260;
+        sends->setViewPosition(0, sends->getViewedComponent()->getHeight());
+        if (sends->getViewArea().getBottom()!=sends->getViewedComponent()->getHeight()) return 261;
+        const auto snapshot=juce::SystemStats::getEnvironmentVariable("OSTF_INSPECTOR_RETURNS_PNG",{});
+        if (snapshot.isNotEmpty()) {
+            juce::FileOutputStream out{juce::File(snapshot)};
+            if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+                || !juce::PNGImageFormat().writeImageToStream(module->createComponentSnapshot(module->getLocalBounds()),out)) return 262;
         }
         if (addReturn->isEnabled() || !click("Piano Roll")) return 254;
     }

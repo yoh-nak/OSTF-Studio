@@ -31,7 +31,7 @@ public:
                 const int channel = name.getTrailingIntValue();
                 if (channel >= 1 && channel <= 16) gestures.push_back(std::make_unique<Gesture>(*param, channel, 128));
             } else if (name == "MIDI Program" && (processor.getName().startsWith("OSTF ")
-                    || juce::StringArray{"FM Synth", "Analog Synth", "Wavetable Synth", "Drum Machine"}.contains(processor.getName())))
+                    || juce::StringArray{"FM Synth", "AN Synth", "WT Synth", "Analog Synth", "Wavetable Synth", "Drum Machine"}.contains(processor.getName())))
                 gestures.push_back(std::make_unique<Gesture>(*param, 0, 4));
         }
         baseline = processor.getCurrentProgram();

@@ -66,6 +66,8 @@ class InstallerChoices(unittest.TestCase):
                 code, group, name = p["code"], p["group"], p["name"]
                 component = group + "\\" + code
                 label = name if name in {"OSTF Formant Singer", "OSTF Scale Editor", "OSTF Velocity Shaper", "OSTF Guitar Voicer", "OSTF Note Split", "OSTF Motif Expander", "OSTF Chord Trigger", "OSTF Rhythm Generator", "OSTF Quantize", "OSTF Arpeggiator", "OSTF Legato", "OSTF Velocity Range", "OSTF Practice Drummer", "OSTF Transpose"} else name.removeprefix("OSTF ")
+                if p.get("displayName"):
+                    label = p["displayName"]
                 if code == "Osd1":
                     label = "OSTF Studio (VST3)"
                 with self.subTest(code=code):
