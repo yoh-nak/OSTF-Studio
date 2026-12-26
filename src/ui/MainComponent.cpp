@@ -18,6 +18,7 @@
 #include "ui/SdkProjectHistory.h"
 #include "ui/InstrumentProgramWatch.h"
 #include "ui/GlobalTimelineEdit.h"
+#include "ui/TimelineValueInput.h"
 #include "ui/ExternalAudioEdit.h"
 #include "ui/AudioRegionEdits.h"
 #include "ui/MediaImport.h"
@@ -3354,6 +3355,7 @@ void MainComponent::flashPad(int pitch) {
 }
 
 MainComponent::~MainComponent() {
+    timelineInput_.reset();
     if(renderJob_) {
         renderJob_->signalThreadShouldExit();
         renderJob_->waitForThreadToExit(-1);
@@ -5041,6 +5043,7 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     boundarySelected_ = false;
     invalidateFrozenTracks();
     ++projectGeneration_;
+    if (timelineInput_) timelineInput_->setVisible(false);
     pendingReview_.clear();
     for (auto& chain:laneTools_) chain.toolSlots.clear();
     for (auto& chain:laneTools_) chain.tools.setButtonText(TRANS("Tools"));
@@ -5790,6 +5793,7 @@ void MainComponent::editOutput(bool send, std::optional<std::size_t> source, boo
     boundarySelected_ = false;
     invalidateFrozenTracks();
     ++projectGeneration_;
+    if (timelineInput_) timelineInput_->setVisible(false);
     workspaceMode_ = WorkspaceMode::arrangement;
     showOutputTracks_ = true;
     if (remove) {
@@ -5880,6 +5884,7 @@ void MainComponent::editTracks(ostfstudio::TrackKind kind, std::optional<std::si
     boundarySelected_ = false;
     invalidateFrozenTracks();
     ++projectGeneration_;
+    if (timelineInput_) timelineInput_->setVisible(false);
     if (remove) {
         previous.erase(previous.begin() + static_cast<std::ptrdiff_t>(*remove));
         mix.tracks.erase(mix.tracks.begin() + static_cast<std::ptrdiff_t>(*remove));
@@ -9390,12 +9395,171 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
     }
 }
 
+bool MainComponent::beginTimelineInput(juce::Point<int> p, int choice) {
+    using namespace ostfstudio;
+    if (!project_ || recordTrack_ || chordReviewBlocksSwitch()) return false;
+    const auto rack=globalRackAt(p);
+    auto row=juce::Rectangle<int>{};
+    auto kind=TimelineLane::none;
+    std::optional<size_t> track;
+    if (rack) {
+        kind=globalRacks[*rack].kind;
+        if (kind==TimelineLane::none) return false;
+        row=globalRows_[*rack];
+    } else if (auto child=childAt(p); child && child->second<0) {
+        track=child->first;
+        auto rows=trackGroupBounds(*track);
+        for (const auto& lane:project_->partLyricLanes.at(*track)) {
+            if (!(timelineLaneMask_ & laneBit(lane.kind))) continue;
+            row=rows.removeFromTop(childHeight(*track,-int(lane.kind)));
+            if (row.contains(p)) { kind=lane.kind; break; }
+        }
+    }
+    if (kind==TimelineLane::none) return false;
+    const bool lyric=kind==TimelineLane::displayLyrics || kind==TimelineLane::pronunciation;
+    auto box=timelineInput::valueBounds(row.withWidth(trackHeaderWidth),columnGripWidth);
+    const bool header=p.x<row.getX()+trackHeaderWidth;
+    if (header ? !box.contains(p) : !lyric) return false;
+    const auto tick=header ? std::max<juce::int64>(0,cursorTick_) : arrangementTickAt(p.x);
+    auto score=juce::JSON::parse(project_->sourceScore.toString());
+    auto event=lyric ? juce::var{} : globalEventAt(score,kind,tick);
+    const auto keyEvent=globalEventAt(score,TimelineLane::key,tick);
+    const auto key=keyEvent.isObject()?keyEvent["key"]:score["song"]["key"];
+    auto root=pitchText(key["tonic"]);
+    juce::StringArray initial, ids, existing;
+    bool newLyric=false;
+    const bool defaults=!event.isObject() && (kind==TimelineLane::key ||
+        (kind==TimelineLane::scale && score["song"]["scale"].isObject()));
+    const bool insertScale=!event.isObject() && !defaults && kind==TimelineLane::scale;
+    if (kind==TimelineLane::displayLyrics) {
+        auto range=juce::Range<juce::int64>::withStartAndLength(tick,1);
+        if (const auto chord=globalEventAt(score,TimelineLane::chord,tick); chord.isObject())
+            range=juce::Range<juce::int64>::withStartAndLength(juce::int64(chord["start"]),juce::int64(chord["duration"]));
+        for (const auto& phrase:project_->displayPhrases) {
+            if (track ? !project_->partDisplaysDocument(*track,phrase.document) : phrase.document!=project_->displayDocument) continue;
+            if (range.contains(phrase.start) || (range.getLength()==1 && phrase.start<=tick && tick<phrase.end)) {
+                ids.add(phrase.id);
+                initial.add(phrase.text);
+            }
+        }
+        if (initial.isEmpty() && track) {
+            // An empty written cell may start a phrase on an unassigned sounding note.
+            for (const auto& note:project_->pitchedNotes[*track]) {
+                if (note.startTick>tick || tick>=note.endTick || project_->vocalNotes.contains(note.id)) continue;
+                ids.add(note.id);
+                initial.add(juce::String{});
+                newLyric=true;
+            }
+        }
+    } else if (kind==TimelineLane::pronunciation && track) {
+        for (const auto& note:project_->pitchedNotes[*track]) {
+            if (note.startTick>tick || tick>=note.endTick) continue;
+            auto it=project_->vocalNotes.find(note.id);
+            ids.add(note.id);
+            initial.add(it==project_->vocalNotes.end()?juce::String{}:it->second.pronunciation);
+        }
+    } else {
+        if (defaults && kind==TimelineLane::key) {
+            event=new juce::DynamicObject();
+            event.getDynamicObject()->setProperty("key",key.clone());
+        }
+        if (defaults && kind==TimelineLane::scale) event=score["song"]["scale"].clone();
+        if (insertScale) {
+            auto gap=sharedScaleGap(score,tick,project_->measureRange(tick).getIntersectionWith({0,project_->durationTicks}));
+            if (gap.isEmpty()) return true;
+            event=new juce::DynamicObject();
+            auto* obj=event.getDynamicObject();
+            obj->setProperty("id","scale-"+juce::Uuid().toString());
+            obj->setProperty("start",gap.getStart());
+            obj->setProperty("duration",gap.getLength());
+        }
+        if (event.isObject()) {
+            if (kind==TimelineLane::section) initial.add(event["name"].toString());
+            if (kind==TimelineLane::chord || kind==TimelineLane::scale) initial.add(event["label"].toString());
+            if (kind==TimelineLane::scale && event["tonic"].isObject()) root=pitchText(event["tonic"]);
+            if (kind==TimelineLane::key) initial.add((root+" "+key["mode"].toString()).trim());
+            if (kind==TimelineLane::meter) initial.add(event["numerator"].toString()+"/"+event["denominator"].toString());
+            if (kind==TimelineLane::tempo) initial.add(event["bpm"].toString());
+            if (kind==TimelineLane::section || kind==TimelineLane::chord) {
+                const auto src=globalSource(kind);
+                if (auto* entries=score[src.group][src.events].getArray())
+                    for (const auto& entry:*entries)
+                        existing.addIfNotAlreadyThere(entry[kind==TimelineLane::section?"name":"label"].toString());
+            }
+        }
+    }
+    if (initial.isEmpty()) {
+        statusLabel_.setText(TRANS("Select a clip or note to edit."),juce::dontSendNotification);
+        return true;
+    }
+    auto safe=juce::Component::SafePointer<MainComponent>(this);
+    const auto valid=[safe,generation=projectGeneration_,revision=historyRevision_] {
+        return safe && safe->project_ && safe->projectGeneration_==generation && safe->historyRevision_==revision
+            && !safe->recordTrack_ && !safe->chordReviewBlocksSwitch();
+    };
+    auto open=[this,valid,kind,root,existing,initial,ids,track,box,event,defaults,insertScale,newLyric](int index) {
+        if (!valid() || !juce::isPositiveAndBelow(index,initial.size())) return;
+        auto editor=std::make_unique<timelineInput::Editor>();
+        auto* view=editor.get();
+        view->original=initial[index];
+        view->report=[this](const juce::String& error){statusLabel_.setText(error,juce::dontSendNotification);};
+        view->suggest=[kind,root,existing](const juce::String& s){return timelineInput::matches(kind,s,root,existing);};
+        view->submit=[this,valid,kind,root,event,defaults,insertScale,newLyric,track,id=ids[index]](juce::String text,bool commit) {
+            auto draft=event.clone();
+            auto check=timelineInput::parse(kind,text,draft,root);
+            if (!commit || check.failed()) return check;
+            if (!valid()) return juce::Result::fail(TRANS("The source event changed. Select it again."));
+            const bool playing=transportActive_;
+            if (playing) stopTransport();
+            juce::MemoryBlock before;
+            auto result=juce::Result::ok();
+            if (kind==TimelineLane::displayLyrics && !newLyric) result=project_->editDisplayPhrase(id,text,before);
+            else if ((kind==TimelineLane::pronunciation || newLyric) && track) {
+                auto it=project_->vocalNotes.find(id);
+                VocalNote note=it==project_->vocalNotes.end()?VocalNote{}:it->second;
+                if (note.text.isEmpty()) note.text=text;
+                note.pronunciation=text;
+                result=project_->editVocalNote(*track,id,note,before);
+            } else if (defaults) {
+                SongMusicEdit music;
+                if (kind==TimelineLane::key) music.key=draft["key"];
+                else music.scale=draft;
+                result=project_->applySongMusic(music,before);
+            } else {
+                juce::Array<juce::var> remove;
+                if (!insertScale) remove.add(event);
+                result=project_->changeGlobalEvents(kind,remove,{draft},before);
+            }
+            if (result.wasOk() && !before.isEmpty()) {
+                rememberScoreEdit(std::move(before),"Edit timeline");
+                theory_.reset();
+                refreshTheory();
+                finishNoteEdit(playing);
+                statusLabel_.setText(TRANS("Global lane updated."),juce::dontSendNotification);
+            } else if (playing) startTransport(false);
+            return result.failed()?juce::Result::fail(juce::translate(result.getErrorMessage())):result;
+        };
+        timelineInput_=std::move(editor);
+        addAndMakeVisible(*view);
+        view->start(box);
+    };
+    if (initial.size()==1 || choice>=0) open(std::max(0,choice));
+    else {
+        juce::PopupMenu menu;
+        for (int i=0;i<initial.size();++i) menu.addItem(i+1,juce::String(i+1)+"  "+initial[i]);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(box)),
+                           [open](int selected){if (selected) open(selected-1);});
+    }
+    return true;
+}
+
 void MainComponent::mouseDoubleClick(const juce::MouseEvent& event) {
     if (TimelinePan::requested(event.mods)) return;
     if (!event.mods.isLeftButtonDown() || !project_)
         return;
     const auto p = event.getPosition();
     if (clipTool_ != ClipTool::select) return;
+    if (beginTimelineInput(p)) return;
     if (globalLaneAt(p) && selectedGlobal_) {
         globalCommand(1);
         return;
@@ -11200,6 +11364,7 @@ void MainComponent::paint(juce::Graphics& g) {
 
 void MainComponent::drawGlobalHeader(juce::Graphics& g,juce::Rectangle<int> row,const juce::String& title,
                                      const juce::String& current,juce::Colour colour) const {
+    const auto value=ostfstudio::timelineInput::valueBounds(row,columnGripWidth);
     const auto selected=displayedLane_ && globalRows_[*displayedLane_].getY()==row.getY();
     row.removeFromBottom(2);
     g.setColour(juce::Colour(selected ? 0xff264e51 : 0xff2b373e));
@@ -11212,7 +11377,7 @@ void MainComponent::drawGlobalHeader(juce::Graphics& g,juce::Rectangle<int> row,
     g.setFont(juce::FontOptions(13.f,juce::Font::bold));
     g.setColour(juce::Colour(0xffd6e2e8));
     g.drawText(title,name,juce::Justification::centredLeft);
-    auto value=row.withSizeKeepingCentre(row.getWidth(),std::min(22,row.getHeight()-2));
+
     g.setColour(juce::Colour(0xff172428));
     g.fillRoundedRectangle(value.toFloat(),3.f);
     g.setColour(juce::Colour(0xff9ee4d8));

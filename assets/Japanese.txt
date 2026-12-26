@@ -698,6 +698,7 @@ countries: jp
 "Replace the selected event with the copied value?" = "選択した区間の値をコピーした内容に置き換えますか？"
 "Key mode" = "調のモード"
 "Intervals in semitones" = "構成音（主音からの半音数）"
+"Select a clip or note to edit." = "編集するクリップまたは音符を選んでください。"
 "Enter a valid musical value." = "音楽の値を正しく入力してください。"
 "Global lane updated." = "グローバルレーンを更新しました。"
 "Import result placed." = "解析結果を配置しました。"

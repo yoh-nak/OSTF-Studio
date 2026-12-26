@@ -705,7 +705,7 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
                 span = juce::Range<juce::int64>::withStartAndLength(integer(phrase["start"]), integer(phrase["duration"]));
             if (!span.isEmpty() && phrase["text"].toString().isNotEmpty())
                 out->displayPhrases.push_back({span.getStart(),span.getEnd(),phrase["text"].toString(),
-                                               phrase["pronunciation"].toString(),phrase["documentId"].toString()});
+                                               phrase["pronunciation"].toString(),phrase["documentId"].toString(),phrase["id"].toString()});
         }
     std::stable_sort(out->displayPhrases.begin(),out->displayPhrases.end(),[](const auto& a,const auto& b){return a.start < b.start;});
     // The written lyric is a lead-sheet cell. A late vocal entrance changes its
@@ -3155,6 +3155,24 @@ juce::Result OstfpPreview::editController(std::size_t track, const MidiControl& 
     reviseDocument(score, before, "studio-" + juce::Uuid().toString());
     return restoreNoteScore(editedScoreBytes(before, score, {"tracks", "document"}));
 } catch (const std::exception& e) { return juce::Result::fail(e.what()); }
+
+juce::Result OstfpPreview::editDisplayPhrase(const juce::String& id, const juce::String& text,
+                                               juce::MemoryBlock& before) try {
+    require(id.isNotEmpty() && text.trim().isNotEmpty(), "Enter a valid musical value.");
+    const auto original = savedScore(*this);
+    auto score = parseObject(original);
+    for (const auto& phrase : array(score["lyrics"]["phrases"])) {
+        if (phrase["id"].toString() != id) continue;
+        if (phrase["text"].toString() == text) return juce::Result::ok();
+        // Written words do not replace sung units, readings or note alignments.
+        phrase.getDynamicObject()->setProperty("text", text);
+        reviseDocument(score, original, "studio-" + juce::Uuid().toString());
+        auto result = restoreNoteScore(editedScoreBytes(original, score, {"lyrics","document"}));
+        if (result.wasOk()) before = original;
+        return result;
+    }
+    return juce::Result::fail("The source event changed. Select it again.");
+} catch (const std::exception& error) { return juce::Result::fail(error.what()); }
 
 juce::Result OstfpPreview::editVocalNote(size_t track, const juce::String& id, const VocalNote& edit,
                                          juce::MemoryBlock& before) try {

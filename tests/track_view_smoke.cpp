@@ -5,6 +5,7 @@
 #include "plugins/tools/TrackTool.h"
 #include "plugins/tools/SectionPlan.h"
 #include "ui/MainComponent.h"
+#include "ui/TimelineValueInput.h"
 #include "ui/AudioRegionPlayback.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/PluginRoles.h"
@@ -478,7 +479,55 @@ private:
         studio.selectTrack(size_t(backing));
         if (studio.referenceVoice(size_t(backing)) || !studio.referenceVoice(size_t(lead))
             || !lane.editingId.isEmpty() || !lane.overlay.getToggleState()) return 29;
-        return 0;
+        {
+            const auto target=std::find_if(project.displayPhrases.begin(),project.displayPhrases.end(),[&](const auto& phrase){
+                return project.partDisplaysDocument(size_t(lead),phrase.document);
+            });
+            if (target==project.displayPhrases.end()) return 191;
+            auto phrase=*target;
+            studio.setSize(1800,1800);
+            studio.verticalScroll_.setCurrentRangeStart(0,juce::sendNotificationSync);
+            studio.cursorTick_=phrase.start;
+            auto bounds=studio.trackGroupBounds(size_t(lead));
+            for (const auto& part:project.partLyricLanes.at(size_t(lead))) {
+                auto row=bounds.removeFromTop(studio.childHeight(size_t(lead),-int(part.kind)));
+                if (part.kind!=ostfstudio::TimelineLane::displayLyrics) continue;
+                const auto point=ostfstudio::timelineInput::valueBounds(row.withWidth(studio.trackHeaderWidth),8).getCentre();
+                if (!studio.beginTimelineInput(point,0) || !studio.timelineInput_) return 192;
+                auto* input=dynamic_cast<juce::TextEditor*>(studio.timelineInput_->findChildWithID("timeline-value"));
+                if (!input || input->getText()!=phrase.text) return 193;
+                input->setText("Test lyric",false);
+                input->onFocusLost();
+                if (studio.timelineInput_->isVisible() || std::none_of(project.displayPhrases.begin(),project.displayPhrases.end(),
+                    [&](const auto& item){return item.id==phrase.id && item.text=="Test lyric" && item.reading==phrase.reading;})) return 194;
+                studio.undoPianoEdit(false);
+                break;
+            }
+            const auto& notes=project.pitchedNotes[size_t(lead)];
+            auto note=std::find_if(notes.begin(),notes.end(),[&](const auto& n){
+                return project.vocalNotes.contains(n.id) && project.vocalNotes.at(n.id).pronunciation.isNotEmpty();
+            });
+            if (note==notes.end()) return 195;
+            const auto id=note->id;
+            const auto original=project.vocalNotes.at(id);
+            studio.cursorTick_=note->startTick;
+            bounds=studio.trackGroupBounds(size_t(lead));
+            for (const auto& part:project.partLyricLanes.at(size_t(lead))) {
+                auto row=bounds.removeFromTop(studio.childHeight(size_t(lead),-int(part.kind)));
+                if (part.kind!=ostfstudio::TimelineLane::pronunciation) continue;
+                const auto point=ostfstudio::timelineInput::valueBounds(row.withWidth(studio.trackHeaderWidth),8).getCentre();
+                if (!studio.beginTimelineInput(point,0) || !studio.timelineInput_) return 196;
+                auto* input=dynamic_cast<juce::TextEditor*>(studio.timelineInput_->findChildWithID("timeline-value"));
+                if (!input || input->getText()!=original.pronunciation) return 197;
+                input->setText("la",false);
+                input->onReturnKey();
+                if (studio.timelineInput_->isVisible() || project.vocalNotes.at(id).pronunciation!="la"
+                    || project.vocalNotes.at(id).text!=original.text) return 198;
+                studio.undoPianoEdit(false);
+                return project.vocalNotes.at(id).pronunciation==original.pronunciation ? 0 : 199;
+            }
+        }
+        return 200;
     }
     int verify() {
         auto& project = *studio.project_;
@@ -2654,6 +2703,46 @@ int checkLiveSession(const juce::File& fixture) {
         if (!hadTheory) main.theoryButton_.onClick();
         main.resized();
         const auto degree=main.globalRows_[MainComponent::degreeRack];
+        {
+            using namespace ostfstudio;
+            auto headerPoint=[&](size_t rack) {
+                return timelineInput::valueBounds(main.globalRows_[rack].withWidth(main.trackHeaderWidth),8).getCentre();
+            };
+            if (main.beginTimelineInput(headerPoint(MainComponent::degreeRack))
+                || main.beginTimelineInput(headerPoint(MainComponent::functionRack))) return 181;
+            const auto point=headerPoint(main.rackIndex(TimelineLane::section));
+            main.mouseDoubleClick(pointer(main,2).withNewPosition(point.toFloat()));
+            if (!main.timelineInput_) {
+                std::cerr<<"Missing section editor at "<<point.toString()<<" in "<<main.rowOverlay_.getBounds().toString()
+                         <<" tick "<<main.cursorTick_<<" rack "<<int(main.globalRackAt(point).value_or(99))<<std::endl;
+                return 182;
+            }
+            auto* input=dynamic_cast<juce::TextEditor*>(main.timelineInput_->findChildWithID("timeline-value"));
+            if (!input || !main.timelineInput_->isVisible()) return 183;
+            const auto old=input->getText();
+            const auto tick=main.cursorTick_;
+            input->setText("   ",false);
+            input->onReturnKey();
+            if (!main.timelineInput_->isVisible()) return 184;
+            input->setText("Verse 99",false);
+            main.cursorTick_=main.project_->durationTicks-1;
+            input->onReturnKey();
+            main.cursorTick_=tick;
+            const auto section=[&] { return globalEventAt(juce::JSON::parse(main.project_->sourceScore.toString()),TimelineLane::section,tick)["name"].toString(); };
+            if (main.timelineInput_->isVisible() || section()!="Verse 99") return 185;
+            main.undoPianoEdit(false);
+            if (section()!=old) return 186;
+            auto accepts=[](TimelineLane lane,juce::String s) {
+                juce::var obj(new juce::DynamicObject());
+                return timelineInput::parse(lane,s,obj,"C").wasOk();
+            };
+            if (!accepts(TimelineLane::chord,"F#7") || accepts(TimelineLane::chord,"H7")
+                || !accepts(TimelineLane::key,juce::String::fromUTF8("\xe3\x82\xa4\xe7\x9f\xad\xe8\xaa\xbf")) || !accepts(TimelineLane::key,"Am") || accepts(TimelineLane::key,"A bogus")
+                || !accepts(TimelineLane::scale,juce::String::fromUTF8("\xe3\x83\x89\xe3\x83\xaa\xe3\x82\xa2\xe3\x83\xb3")) || !accepts(TimelineLane::scale,"Dorian") || accepts(TimelineLane::scale,"xyz")
+                || accepts(TimelineLane::meter,"3/0") || accepts(TimelineLane::meter,"7/3") || !accepts(TimelineLane::meter,"7/8")
+                || accepts(TimelineLane::tempo,"12.3.4") || accepts(TimelineLane::tempo,"0") || !accepts(TimelineLane::tempo,"128.5")
+                || accepts(TimelineLane::none,"IV")) return 187;
+        }
         if (degree.getHeight()<=main.timelineRowHeight() || main.globalRackAt(degree.getCentre())!=MainComponent::degreeRack
             || main.rowOverlay_.findChildWithID("lane-tools-scale")!=nullptr || !capture("OSTF_TIMELINE_PNG")) return 69;
         auto& resize=main.globalSizes_[MainComponent::degreeRack];

@@ -294,6 +294,8 @@ private:
                     std::optional<std::size_t> duplicate = {}, ostfstudio::MixerTrackGroup group = ostfstudio::MixerTrackGroup::pitched,
                     const ImportResultRow* import = nullptr, juce::int64 tick = 0,
                     std::optional<ostfstudio::SessionMix::MidiRoute> sharedPart = {}, Bounce* bounce = nullptr);
+    std::unique_ptr<juce::Component> timelineInput_;
+    bool beginTimelineInput(juce::Point<int>, int choice = -1);
     juce::TextEditor renameEditor_{TRANS("Track name")};
     std::size_t renameRow_{};
     bool renameOutput_{}, renameInInspector_{};

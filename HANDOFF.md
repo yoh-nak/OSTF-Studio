@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Direct timeline entry
+
+- Branch `codex/track-inspector`, based on `7874aed`. In selection mode double-click the header value at the playhead. Source events, song defaults and lyric targets stay fixed while typing. Degree and harmonic function remain derived and read-only. Written phrases and sung notes edit separately. Empty cells need a sounding unassigned note for new lyrics. Shared note alignments retain the existing safety checks. The seven scale modes come from SongBasicsPanel.
+- Reviewed SDK 1.1.28 scope and developer guide at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. Studio maps source ticks through its existing score editor. Written text updates the existing phrase by ID and preserves its timing, unit data and alignments. No new document fields, writer version or SDK dependency. Regression fixtures include Blue Hour Waltz (Shared GM) and Paper Lantern Replies.
+- Windows Release executable `OSTFStudio-Input.exe` is separate from the running merged build. The Release build passed 9/9 targeted CTests (cc_demo, vocal_piano, track_view, theory_guide, languages, transport, guitar_takes, live_session and piano_edits). Test with the normal OSTFStudio target on a fresh build. CI, packaging, real IME interaction, hardware and macOS remain unverified.
+
 ## 2026-12-26 — Integrate menu and tool branches
 
 - Branch `codex/track-inspector` integrates `7b678ee` into `e89cd5c`, including `f11638a` and `5bbe00e`. Preserve the inspector, per-lane tools, take selection and output analysis. File retains project operations, Convert owns external formats and printing, Edit owns song information and transposition. Mode is removed. View opens project notes separately.
