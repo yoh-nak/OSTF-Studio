@@ -21,6 +21,7 @@ Build a cross-platform, AI-native OSTF-based DAW. OSTF is the canonical musical 
 - Support standalone `.ostf` save/import/export alongside `.ostfp` projects. Prioritize OSTF TEXT copy, paste and partial import. Keep DAW production settings separate from the canonical score, and preserve OSTF portability and compatibility.
 
 ## Build + tooling
+- After each development task, include the verified absolute path to the latest local OSTF Studio executable in the final reply. Say if the executable does not include the changes or if no local build was found. List any required launcher separately.
 - C++20, JUCE 9.0.5, CMake 3.22+. Use shared source for Windows x64 and macOS arm64. Keep platform-specific code at its integration boundary.
 - Keep core/model code independent of OS and JUCE wherever practical.
 - Use the persistent Ninja tree by default. Run `python tools/build.py`, or pass `--target OSTFStudio` or a device target. Run `python tools/build.py --core --test` for the JUCE-free core. Use the same generator and toolchain in each tree.
