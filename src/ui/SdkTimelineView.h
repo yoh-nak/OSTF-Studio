@@ -16,7 +16,8 @@ struct SdkEntryOutput {
     bool externalMidi;
 };
 void showSdkAudioReport(juce::AlertWindow& owner, const juce::String& report,
-                       const SdkScoreInspection&, juce::Array<juce::var> groups, std::shared_ptr<SdkCopyEdits>, SdkAudioInspector, SdkEntryOutput);
+                       const SdkScoreInspection&, juce::Array<juce::var> groups, std::shared_ptr<SdkCopyEdits>, SdkAudioInspector, SdkEntryOutput,
+                       juce::Array<juce::var> regions = {});
 std::unique_ptr<juce::AlertWindow> makeSdkOverviewWindow(const juce::String& title,
     const SdkScoreInspection& inspection, juce::Component& owner,
     std::shared_ptr<SdkCopyEdits>, SdkCopyTool, SdkClipSaver = {});

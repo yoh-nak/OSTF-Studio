@@ -21,10 +21,10 @@ def verify_velocity_ranges(core, score, selections):
 
 
 def read_production_document(package, source, limits):
-    from ostf_sdk import read_ostfp_document_bytes
+    from ostf_sdk import inspect_ostfp_host_inventory, read_ostfp_document_bytes
 
-    manifest = json.loads(package.read_member("manifest.json").copy_bytes())
-    member = next((doc for doc in manifest["documents"] if doc["role"] == "productionSession"), None)
+    documents = inspect_ostfp_host_inventory(package)["documents"]
+    member = next((doc for doc in documents if doc["role"] == "productionSession"), None)
     return json.loads(read_ostfp_document_bytes(source, limits, member["path"]).member.copy_bytes()) if member else {}
 
 
@@ -52,8 +52,43 @@ def production_device_chain_report(package, production):
     return {"count": count, "rows": rows}
 
 
+def stage_audio_edit(original, limits, group, choice):
+    from ostf_sdk import stage_ostfp_native_audio_region_crop, stage_ostfp_native_audio_region_move
+    from ostf_sdk import clear_ostfp_audio_visit_comp_selection, stage_ostfp_audio_visit_comp_selection
+
+    args = (original.copy_bytes(), original.identify(), limits, group)
+    if choice["mode"] == "move":
+        return stage_ostfp_native_audio_region_move(*args, choice["tick"], 100000)
+    if choice["mode"] == "crop":
+        return stage_ostfp_native_audio_region_crop(*args, choice["start"], choice["count"], 100000)
+    args += (choice["plan"], choice["visit"])
+    if choice["mode"] == "inherit":
+        return clear_ostfp_audio_visit_comp_selection(*args, 100000)
+    if choice["mode"] == "override":
+        return stage_ostfp_audio_visit_comp_selection(*args, choice["value"], 100000)
+    raise ValueError("Unknown Visit selection")
+
+
 def audio_comp_review(source, limits, group, comp, candidate):
     from ostf_sdk import inspect_candidate_audio_comp_selection, inspect_ostfp_audio_comp_selection
+
+    if isinstance(comp, dict):
+        from ostf_sdk import inspect_edition_ostfp
+
+        project = inspect_edition_ostfp(source, limits)
+        if comp["mode"] in ("move", "crop"):
+            region = project.inspect_native_audio_region_placement(group, 100000)
+            previous = region.start.source_tick if comp["mode"] == "move" else [region.source_start_frame, region.source_frame_count]
+        else:
+            visit = project.inspect_audio_visit(comp["plan"], comp["visit"], 100000)
+            current = next((row for row in visit.groups if row.group_id == group), None)
+            if current is None:
+                raise ValueError("This group is outside the selected Visit.")
+            previous = current.comp_id
+        staged = stage_audio_edit(project.original, limits, group, comp)
+        return {"group": group, "comp": comp, "previous": previous,
+                "digest": project.original.identify().sha256, "resultDigest": staged.identify().sha256,
+                "requiresReview": False, "canRetire": False, "references": []}
 
     inspect = inspect_candidate_audio_comp_selection if candidate else inspect_ostfp_audio_comp_selection
     review = inspect(source, limits, group, comp)
@@ -85,6 +120,17 @@ def score_checks(source, candidate, package_limits=None):
         if package_limits is not None:
             inspect = inspect_native_ostfp_candidate if candidate else inspect_ostfp
             core = inspect(source, package_limits).score.original.copy_bytes()
+        from ostf_sdk import read_core_tempo_meter_map
+        try:
+            timeline = read_core_tempo_meter_map(core, len(core), 100000)
+            checks["tempoMeter"] = {
+                "ppq": timeline.ppq, "tempos": len(timeline.tempos), "meters": len(timeline.meters),
+                "bpm": [f"{p.source_tick}   {p.bpm_numerator}/{p.bpm_denominator} BPM" for p in timeline.tempos[:32]],
+                "signatures": [f"{p.source_tick}   {p.numerator}/{p.denominator}"
+                               + ("   " + "+".join(map(str, p.beat_groups)) if p.beat_groups else "")
+                               for p in timeline.meters[:32]]}
+        except SdkError as exc:
+            checks["tempoMeter"] = {"error": str(exc)}
         issues = midi_take_diagnostics(core, candidate)
         checks["midiTakes"] = {"count": len(issues), "rows": [{"code": row.code, "pointer": row.pointer} for row in issues[:64]]}
     except SdkError as exc:
@@ -111,6 +157,20 @@ def apply_audio_comps(original, limits, selections, candidate):
     seen = set()
     for selection in selections:
         group, comp = selection["group"], selection["comp"]
+        if isinstance(comp, dict):
+            if selection["digest"] != original.identify().sha256:
+                raise ValueError("The audio edit needs a new review.")
+            key = (group, comp.get("plan"), comp.get("visit"))
+            if key in seen or group in seen:
+                raise ValueError("Conflicting Visit and saved selections.")
+            reviewed = stage_audio_edit(original, limits, group, comp)
+            if reviewed.identify().sha256 != selection["resultDigest"]:
+                raise ValueError("The reviewed audio edit changed.")
+            seen.add(key)
+            output = reviewed if output is original else stage_audio_edit(output, limits, group, comp)
+            continue
+        if any(isinstance(key, tuple) and key[0] == group for key in seen):
+            raise ValueError("Conflicting Visit and saved selections.")
         reviewed = audio_comp_review(original.copy_bytes(), limits, group, comp, candidate)
         current = reviewed if output is original else audio_comp_review(output.copy_bytes(), limits, group, comp, candidate)
         if group in seen or reviewed["requiresReview"] or any(k not in selection or selection[k] != v for k, v in reviewed.items()):
@@ -263,15 +323,16 @@ def project_history(folder, source, limits, request):
     project = inspect_native_ostfp_candidate(source, limits)
     history = project.history
     entries = history.entries if history else ()
-    manifest = json.loads(project.read_member("manifest.json").copy_bytes())
-    roles = [doc["role"] for doc in manifest["documents"] if doc["family"] == "OSTF-Package-Evidence"]
+    from ostf_sdk import inspect_ostfp_host_inventory
+    documents = inspect_ostfp_host_inventory(project)["documents"]
+    roles = [doc["role"] for doc in documents if doc["family"] == "OSTF-Package-Evidence"]
     action = request["operation"]
     if action == "list-history":
         report = {"entries": [{"id": entry.id, "version": entry.format_version, "bytes": entry.byte_length,
                                "migration": entry.id == history.source_history_id,
                                "restorable": entry.kind == "project" and entry.format_version in ("1.4.0", "2.0.0-draft.1", "2.0.0")}
                               for entry in entries], "evidenceRoles": roles}
-        generation = next((doc for doc in manifest["documents"] if doc["role"] == "generation"), None)
+        generation = next((doc for doc in documents if doc["role"] == "generation"), None)
         if generation:
             try:
                 verified = inspect_candidate_generation_input(source, limits, generation["id"], project.original.identify())
@@ -494,6 +555,14 @@ def main():
                                    for row in events.gates[:64]]})
         else:
             visit = package.inspect_audio_visit(request["plan"], request["visit"], 100000)
+        if candidate:
+            from ostf_sdk import SdkError
+            try:
+                intervals, end = package.validate_visit_audio_model(request["plan"], request["visit"], 100000, 10000)
+                info.update(checkedIntervals=intervals, visitEnd=end)
+            except SdkError as exc:
+                if exc.diagnostic.code != "SDK.UNSUPPORTED_FORMAT":
+                    info["visitError"] = str(exc)
         info.update({"groups": [{"group": row.group_id, "comp": row.comp_id, "source": row.source} for row in visit.groups],
                      "segments": len(visit.segments), "slices": len(visit.slices)})
         (folder / "report.json").write_text(json.dumps(info), encoding="utf-8")
@@ -515,6 +584,7 @@ def main():
         for issue in groups.diagnostics[:64 - len(messages)]:
             messages.append(f"{issue.code}  {issue.document_path}{issue.pointer}  {issue.subject_id}"[:800])
         choices = []
+        regions = []
         alternatives = {}
         chains = {}
         want_groups = request.get("includeGroups") and not groups.diagnostics
@@ -529,8 +599,25 @@ def main():
                 production = read_production_document(package, source, limits)
                 if want_groups:
                     choices = audio_comp_catalog(production)
+                    for choice in choices:
+                        choice["visitEdits"] = candidate and "audioModel" not in production
                 chains = production_device_chain_report(package, production)
-            except (SdkError, ValueError) as exc:
+                if candidate:
+                    issues = package.inspect_audio_visit_override_diagnostics(100000)
+                    messages.extend(f"{row.code}  {row.document_path}{row.pointer}"[:800] for row in issues[:32])
+                    for connection in production.get("sidechainConnections", [])[:32]:
+                        row = package.inspect_production_sidechain(connection["id"])
+                        messages.append(f"{row.id}  {row.source_channel_id} -> {row.target_device_id} / "
+                                        f"{row.target_port_id}  {row.tap_point}  {row.gain_db} dB"[:800])
+                    ids = [r["id"] for r in production.get("audioRegions", []) if r.get("playbackMode") == "native"
+                           and "\0" not in r["id"]][:64]
+                    if ids and not production.get("devices") and not any(
+                        key in production for key in ("audioTakeGroups", "audioModel", "automation", "sidechainConnections")
+                    ):
+                        placements = package.inspect_native_audio_region_placements(ids, 100000)
+                        regions = [{"id": r.region_id, "tick": r.start.source_tick, "start": r.source_start_frame,
+                                    "count": r.source_frame_count, "rate": r.sample_rate_hz} for r in placements]
+            except (SdkError, ValueError, KeyError, TypeError) as exc:
                 messages.append(str(exc))
         # An unreadable companion can block velocity edits while audio diagnostics are still usable.
         try:
@@ -543,7 +630,7 @@ def main():
             "scope": report.scope, "diagnostics": len(report.diagnostics),
             "deferred": len(report.deferred_renders), "messages": messages,
             "production": groups.production_present, "takeIssues": len(groups.diagnostics),
-            "groups": choices, "velocityScope": velocity, "renderAlternatives": alternatives, "deviceChains": chains,
+            "groups": choices, "regions": regions, "velocityScope": velocity, "renderAlternatives": alternatives, "deviceChains": chains,
             **score_checks(source, candidate, limits),
         }, ensure_ascii=False), encoding="utf-8")
         return

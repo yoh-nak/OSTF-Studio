@@ -150,7 +150,7 @@ void describeMusicalContext(SdkScoreInspection& result) {
     plans.finish(result, TRANS("Performance plans"));
 }
 
-juce::String describe(const ostf::OstfScoreOverview& score) {
+juce::String describe(const ostf::OstfScoreOverview& score, const ostf::ByteSequence& original) {
     juce::StringArray lines;
     auto version = "OSTF " + juce::String(score.version);
     if (score.version == "6.0.0") version += " (" + TRANS("candidate") + ")";
@@ -181,9 +181,13 @@ juce::String describe(const ostf::OstfScoreOverview& score) {
     if (const auto duration = score.timeline.durationTicks) {
         auto length = TRANS("Score duration") + "  " + juce::String(*duration) + " " + TRANS("Ticks");
         try {
-            length += "  /  " + juce::String(ostf::ostfElapsedScoreSeconds(score, 0, *duration), 3) + " s";
+            const auto seconds = ostf::ostfElapsedSourceSampleFrames(original, 0, *duration, 1);
+            length += "  /  " + juce::String(double(seconds.numerator) / double(seconds.denominator), 3) + " s";
         } catch (const ostf::ByteError&) {
-            // The declared tick length is still useful when the tempo map cannot resolve elapsed time.
+            // Preserve the overview for older scores and fractions outside the exact clock's range.
+            try {
+                length += "  /  " + juce::String(ostf::ostfElapsedScoreSeconds(score, 0, *duration), 3) + " s";
+            } catch (const ostf::ByteError&) {}
         }
         lines.add(length);
     }
@@ -203,7 +207,7 @@ juce::String describe(const ostf::OstfScoreOverview& score) {
 SdkScoreInspection inspectScore(const ostf::ByteSequence& bytes) {
     SdkScoreInspection result;
     result.score = std::make_shared<const ostf::OstfScoreOverview>(ostf::inspectOstfScoreOverview(bytes));
-    result.description = describe(*result.score);
+    result.description = describe(*result.score, bytes);
     describeMusicalContext(result);
     result.scoreBytes = bytes.copyBytes();
     // Project the additional fields on the same worker that reads the score.
@@ -287,6 +291,23 @@ SdkScoreInspection inspectSdkPackage(juce::InputStream& input) {
     const auto verified = ostf::prepareOstfpReadOnlyScore(archive, limits.manifestBytes, limits.memberBytes);
     auto inspection = inspectScore(verified.score);
     const auto manifest = ostf::decodeOstfpManifestJson(archive.readMember("manifest.json", limits.manifestBytes));
+    if (verified.family == ostf::OstfpVersionFamily::candidate60) {
+        try {
+            const auto check = ostf::preflightOstfpExternalAssets(archive, {}, limits.manifestBytes, limits.memberBytes, 0);
+            juce::StringArray lines;
+            for (const auto& finding : check.findings) {
+                if (lines.size() >= 64) break;
+                lines.add(juce::String(finding.code) + "  " + shortLabel(finding.targetId) + "  " + juce::String(finding.pointer));
+            }
+            for (const auto& id : check.unresolvedOptionalAssetIds) {
+                if (lines.size() >= 64) break;
+                lines.add(TRANS("Optional") + "  " + shortLabel(id));
+            }
+            if (!lines.isEmpty()) inspection.details.push_back({TRANS("External assets"), lines.joinIntoString("\n")});
+        } catch (const ostf::ByteError& error) {
+            inspection.details.push_back({TRANS("External assets"), juce::String(error.what())});
+        }
+    }
     inspection.scoreUsesPackageAssets = std::any_of(manifest.bindings.begin(), manifest.bindings.end(),
         [&](const auto& binding) { return binding.documentPath == manifest.score.path; });
     if (verified.family == ostf::OstfpVersionFamily::candidate60 &&
@@ -673,6 +694,20 @@ static juce::String formatScoreChecks(const juce::var& data) {
     auto text = formatSdkFindings(TRANS("MIDI take and clip choice diagnostics"), data["midiTakes"]);
     if (data.hasProperty("migration"))
         text += "\n" + formatSdkFindings(TRANS("Candidate migration blockers"), data["migration"]);
+    const auto& map = data["tempoMeter"];
+    if (map.hasProperty("error")) text += "\n" + TRANS("Tempo and meter") + "   " + map["error"].toString();
+    else if (map.hasProperty("ppq")) {
+        text += "\n" + TRANS("Source ticks") + "   PPQ " + map["ppq"].toString();
+        const auto append = [&](const juce::String& label, const char* count, const char* key) {
+            text += "\n" + label + "   " + map[count].toString();
+            if (const auto* rows = map[key].getArray()) {
+                for (const auto& row : *rows) text += "\n    " + row.toString();
+                if (int(map[count]) > rows->size()) text += "\n    …";
+            }
+        };
+        append(TRANS("Tempo"), "tempos", "bpm");
+        append(TRANS("Meter"), "meters", "signatures");
+    }
     return text;
 }
 
@@ -725,15 +760,17 @@ juce::Result inspectSdkAudioVisit(const SdkScoreInspection& inspected, const juc
 }
 
 juce::Result inspectSdkAudioModel(const SdkScoreInspection& inspected, const juce::File& python, juce::String& report,
-                                 juce::Array<juce::var>* groups) {
+                                 juce::Array<juce::var>* groups, juce::Array<juce::var>* regions) {
     report.clear();
     if (groups) groups->clear();
+    if (regions) regions->clear();
     auto request = std::make_unique<juce::DynamicObject>();
     request->setProperty("operation", "inspect-audio-model");
     request->setProperty("includeGroups", groups != nullptr);
     juce::var data;
     if (auto status = readSdkReport(inspected, python, std::move(request), data); status.failed()) return status;
     if (groups && data["groups"].isArray()) *groups = *data["groups"].getArray();
+    if (regions && data["regions"].isArray()) *regions = *data["regions"].getArray();
     if (!data["scope"].isString() || !data["messages"].isArray() || !data["diagnostics"].isInt()
         || !data["deferred"].isInt() || !data["takeIssues"].isInt() || !data["production"].isBool())
         return juce::Result::fail("SDK.INVALID_STRUCTURE");

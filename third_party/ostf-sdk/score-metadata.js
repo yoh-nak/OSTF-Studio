@@ -242,7 +242,8 @@ function inspectCoreVersion(original, root, version) {
         throw new SdkError("SDK.INVALID_STRUCTURE", "Expected Core format and version fields.");
     }
     if (root.format !== "OSTF" || root.version !== version) {
-        throw new SdkError("SDK.UNSUPPORTED_FORMAT", `Expected OSTF Core ${version}.`);
+        const pointer = root.format !== "OSTF" ? "/format" : "/version";
+        throw new SdkError("SDK.UNSUPPORTED_FORMAT", `Expected OSTF Core ${version}.`, pointer);
     }
     if (Object.keys(root).some((key) => !rootFields.has(key))) {
         throw new SdkError("SDK.INVALID_STRUCTURE", "Core contains an undeclared root field.");

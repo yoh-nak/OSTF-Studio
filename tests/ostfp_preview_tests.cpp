@@ -1476,11 +1476,52 @@ static int checkSdkTakeAndClip(const juce::File& fixtures, const juce::File& pyt
     return 0;
 }
 
+static int checkSdkAudioEdits(const juce::File& fixtures, const juce::File& python) {
+    using namespace ostfstudio;
+    for (const bool region : {false, true}) {
+        const auto file = fixtures.getChildFile(region ? "native-regions.ostfp" : "visit-selection.ostfp");
+        juce::FileInputStream input(file);
+        const auto original = inspectSdkPackage(input);
+        juce::String report;
+        juce::Array<juce::var> groups, regions;
+        const auto status = inspectSdkAudioModel(original, python, report, &groups, &regions);
+        if (status.failed() || !report.contains("PPQ 960")
+            || (region ? regions.size() != 2 : groups.size() != 1 || !bool(groups[0]["visitEdits"]))) {
+            std::cerr << status.getErrorMessage() << report;
+            return 101;
+        }
+        const auto choice = juce::JSON::parse(region ? R"({"mode":"move","tick":240})"
+            : R"({"plan":"fade-plan","visit":"fade-repeat","mode":"override","value":null})");
+        juce::var review;
+        if (inspectSdkAudioComp(original, python, region ? "room-region" : "room-group", choice, review).failed()) return 102;
+        juce::TemporaryFile copy(juce::String(".ostfp"));
+        const auto dest = copy.getFile();
+        const auto saved = saveSdkEditedCopy(dest, file, original, sdkScoreTitle(original), {}, true, python, {}, {review});
+        if (saved.failed()) { std::cerr << saved.getErrorMessage(); return 103; }
+        juce::FileInputStream stream(dest);
+        const auto reopened = inspectSdkPackage(stream);
+        if (original.scoreBytes != reopened.scoreBytes || juce::SHA256(dest).toHexString() != review["resultDigest"].toString())
+            return 104;
+        if (region) {
+            if (inspectSdkAudioModel(reopened, python, report, &groups, &regions).failed()
+                || !std::any_of(regions.begin(), regions.end(), [](const auto& r) {
+                    return r["id"].toString() == "room-region" && int(r["tick"]) == 240 && int(r["start"]) == 2;
+                })) return 105;
+        } else {
+            juce::var visit;
+            if (inspectSdkAudioVisit(reopened, python, "fade-plan", "fade-repeat", visit).failed()
+                || visit["groups"][0]["source"].toString() != "visit" || !visit["groups"][0]["comp"].isVoid()) return 106;
+        }
+    }
+    return 0;
+}
+
 static int checkSdkWriter(const juce::File& root, const juce::File& python) {
     using namespace ostfstudio;
     const auto fixtures = root.getChildFile("tests/fixtures/sdk");
     if (const int error = checkSdkTakeAndClip(fixtures, python)) return error;
     if (const int error = checkSdkSavedAudioComp(fixtures, python)) return error;
+    if (const int error = checkSdkAudioEdits(fixtures, python)) return error;
     const auto baseline = fixtures.getChildFile("03-musical-expression.ostfp");
     juce::FileInputStream original(baseline);
     const auto protectedPackage = inspectSdkPackage(original);

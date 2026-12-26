@@ -41,6 +41,8 @@ To set up an external instrument for a saved visit, open its MIDI setup in **Aud
 
 Open a 5.4 score or a 6.0 candidate and choose **Musical context** to inspect harmony, vocal assignments and ordered visits. In a package, **Audio model and comps…** shows diagnostics and which comp a visit will use. In OSTFP 1.4 and candidate OSTFP 2.0, you can select or clear the default comp and save a separate project copy. These package operations use Python 3.11 or later. [Read the guide](docs/manual/en.md#saved-audio-comp)
 
+The development build uses OSTF SDK 1.1.28. In **Audio model and comps…**, choose a plan and Visit, then use the comp menu to select a different comp, silence or the saved selection for that Visit. On supported device-free OSTFP 2.0 projects, **Edit audio region…** moves a native WAV region in source ticks or changes its source frame range. Review the edit and choose **Save project copy**. The original project and WAV stay unchanged. The score checks also show exact BPM ratios and grouped meters.
+
 To edit the whole song in the arrangement, open a compatible Core 5.4 or candidate 6 score and choose **Score copy format → Editable arrangement (Core 5.2)**. The copy keeps the tracks, lyrics, MIDI events and take groups together. To work on just one alternate take, select its clip in the SDK timeline. [Edit a score, extract a clip or check a take](docs/manual/en.md#editable-sdk-clip)
 
 In the development build, collaborators can exchange one WAV, score or companion document from a self-contained OSTFP 1.4 project. Share its inventory, request the desired bytes and recover the selected file from verified replies. [Exchange a project member](docs/manual/en.md#sdk-file-exchange)

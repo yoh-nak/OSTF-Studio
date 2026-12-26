@@ -3851,10 +3851,10 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                             button->setEnabled(false);
                             safe->songReader_.addJob([safe, owner, button, inspected, runtime, edits] {
                                 juce::String report;
-                                juce::Array<juce::var> groups;
-                                const auto status = inspected->package ? ostfstudio::inspectSdkAudioModel(*inspected, runtime, report, &groups)
+                                juce::Array<juce::var> groups, regions;
+                                const auto status = inspected->package ? ostfstudio::inspectSdkAudioModel(*inspected, runtime, report, &groups, &regions)
                                                                       : ostfstudio::inspectSdkMidiTakes(*inspected, runtime, report);
-                                juce::MessageManager::callAsync([safe, owner, button, status, report, groups, inspected, runtime, edits] {
+                                juce::MessageManager::callAsync([safe, owner, button, status, report, groups, regions, inspected, runtime, edits] {
                                     if (!owner || !safe) return;
                                     if (button) button->setEnabled(true);
                                     if (!inspected->package) {
@@ -3885,7 +3885,7 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                                                             .getChildFile("visit-setup.mid").getNonexistentSibling();
                                             safe->chooseExtraction(file, TRANS("Save setup MIDI..."), TRANS("Saved MIDI setup"),
                                                 [messages](const juce::File& dest) { return ostfstudio::saveSdkEntryMidi(messages, dest); }, &detail);
-                                        }, safe->hostAudio_ == nullptr});
+                                        }, safe->hostAudio_ == nullptr}, regions);
                                 });
                             });
                         });

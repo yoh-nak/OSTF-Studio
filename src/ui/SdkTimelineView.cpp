@@ -734,6 +734,10 @@ void showVisitDetail(juce::Component& parent, const juce::String& caption, const
                 + " / " + (row["source"].toString() == "visit" ? TRANS("Visit override") : TRANS("Saved selection")));
         if (lines.isEmpty()) lines.add(TRANS("No audio take groups intersect this visit."));
         lines.add(TRANS("Segments") + "  " + info["segments"].toString() + "    " + TRANS("Audio slices") + "  " + info["slices"].toString());
+        if (info.hasProperty("checkedIntervals"))
+            lines.add(TRANS("Checked intervals") + "  " + info["checkedIntervals"].toString()
+                      + "    " + TRANS("Visit end tick") + "  " + info["visitEnd"].toString());
+        if (info.hasProperty("visitError")) lines.add(info["visitError"].toString());
         if (info.hasProperty("visitTick")) {
             lines.add(TRANS("Visit tick / source tick") + "  " + info["visitTick"].toString() + " / " + info["sourceTick"].toString());
             lines.add(TRANS("Tracks") + "  " + info["trackCount"].toString());
@@ -776,11 +780,26 @@ void reviewSavedComp(AudioWindow dialog, AudioWindow owner, std::shared_ptr<SdkC
     const bool retire = hasRenders && bool(review["canRetire"]);
     const bool blocked = status.failed() || bool(review["requiresReview"]) || (hasRenders && !retire);
     const auto name = [](const juce::var& v) { return v.isVoid() ? TRANS("No active comp") : v.toString(); };
-    auto* confirm = new juce::AlertWindow(TRANS("Review saved comp"), {}, juce::MessageBoxIconType::NoIcon, dialog.getComponent());
+    auto* confirm = new juce::AlertWindow(TRANS("Review audio edit"), {}, juce::MessageBoxIconType::NoIcon, dialog.getComponent());
     juce::StringArray lines;
     if (status.failed()) lines.add(status.getErrorMessage());
     else {
-        lines.add(review["group"].toString() + "   " + name(review["previous"]) + "  ->  " + name(review["comp"]));
+        const auto& choice = review["comp"];
+        auto next = name(choice);
+        auto previous = name(review["previous"]);
+        if (choice["mode"].toString() == "move") {
+            lines.add(TRANS("Source ticks"));
+            next = choice["tick"].toString();
+        } else if (choice["mode"].toString() == "crop") {
+            lines.add(TRANS("Start frame / frame count"));
+            previous = review["previous"][0].toString() + " / " + review["previous"][1].toString();
+            next = choice["start"].toString() + " / " + choice["count"].toString();
+        } else if (choice.isObject()) {
+            lines.add(choice["plan"].toString() + " / " + choice["visit"].toString());
+            next = choice["mode"].toString() == "inherit" ? TRANS("Saved selection")
+                : choice["value"].isVoid() ? TRANS("Silence") : choice["value"].toString();
+        }
+        lines.add(review["group"].toString() + "   " + previous + "  ->  " + next);
         if (bool(review["requiresReview"])) lines.add(TRANS("Additional package dependencies require review before this selection can be saved."));
     }
     if (hasRenders) {
@@ -795,27 +814,32 @@ void reviewSavedComp(AudioWindow dialog, AudioWindow owner, std::shared_ptr<SdkC
     confirm->addButton(blocked ? TRANS("Close") : TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
     confirm->enterModalState(true, juce::ModalCallbackFunction::create([dialog, owner, edits, review, retire](int ok) mutable {
         if (!dialog || !owner || ok != 1) return;
-        for (int i = edits->audioComps.size(); --i >= 0;)
-            if (edits->audioComps.getReference(i)["group"] == review["group"]) edits->audioComps.remove(i);
-        if (review["previous"] != review["comp"]) {
+        const auto& choice = review["comp"];
+        for (int i = edits->audioComps.size(); --i >= 0;) {
+            const auto& pending = edits->audioComps.getReference(i);
+            if (pending["group"] == review["group"] && pending["comp"]["plan"] == choice["plan"]
+                && pending["comp"]["visit"] == choice["visit"]) edits->audioComps.remove(i);
+        }
+        if (choice.isObject() ? review["digest"] != review["resultDigest"] : review["previous"] != choice) {
             review.getDynamicObject()->setProperty("retire", retire);
             edits->audioComps.add(review);
         }
         owner->setMessage(owner->getProperties()["scoreOverview"].toString() + "\n"
-            + TRANS("Pending comp selections for Save project copy") + "  " + juce::String(edits->audioComps.size()));
+            + TRANS("Pending audio edits for Save project copy") + "  " + juce::String(edits->audioComps.size()));
         dialog->exitModalState(0);
     }), true);
 }
 }
 
 void showSdkAudioReport(juce::AlertWindow& overview, const juce::String& report, const SdkScoreInspection& inspected,
-                        juce::Array<juce::var> groups, std::shared_ptr<SdkCopyEdits> edits, SdkAudioInspector inspect, SdkEntryOutput output) {
+                        juce::Array<juce::var> groups, std::shared_ptr<SdkCopyEdits> edits, SdkAudioInspector inspect, SdkEntryOutput output,
+                        juce::Array<juce::var> regions) {
     AudioWindow owner(&overview);
     AudioWindow dialog(new juce::AlertWindow(TRANS("Audio model"), {}, juce::MessageBoxIconType::NoIcon, &overview));
     dialog->addTextBlock(report);
+    std::vector<std::pair<juce::String, juce::String>> visits;
     if (inspected.score) {
         juce::StringArray labels;
-        std::vector<std::pair<juce::String, juce::String>> visits;
         for (const auto& plan : inspected.score->performancePlans)
             for (const auto& visit : plan.visits) {
                 if (plan.id.find('\0') != std::string::npos || visit.id.find('\0') != std::string::npos) continue;
@@ -828,7 +852,7 @@ void showSdkAudioReport(juce::AlertWindow& overview, const juce::String& report,
             dialog->addTextEditor("visitTick", {}, TRANS("Visit tick (blank for whole visit)"));
             const auto label = TRANS("Inspect saved playback");
             dialog->addButton(label, 2);
-            dialog->getButton(label)->onClick = [dialog, visits = std::move(visits), inspect, output, label] {
+            dialog->getButton(label)->onClick = [dialog, visits, inspect, output, label] {
                 const auto index = dialog->getComboBoxComponent("visit")->getSelectedItemIndex();
                 if (!juce::isPositiveAndBelow(index, int(visits.size()))) return;
                 const auto [plan, visit] = visits[size_t(index)];
@@ -842,26 +866,97 @@ void showSdkAudioReport(juce::AlertWindow& overview, const juce::String& report,
             };
         }
     }
+    if (!regions.isEmpty()) {
+        const auto label = TRANS("Edit audio region...");
+        dialog->addButton(label, 3);
+        dialog->getButton(label)->onClick = [dialog, owner, edits, inspect, label, regions] {
+            juce::PopupMenu menu;
+            for (int i = 0; i < regions.size(); ++i)
+                menu.addItem(i + 1, regions[i]["id"].toString() + "   " + regions[i]["rate"].toString() + " Hz");
+            menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(dialog->getButton(label)),
+                [dialog, owner, edits, inspect, regions, label](int index) {
+                    if (!dialog || !owner || !juce::isPositiveAndBelow(index - 1, regions.size())) return;
+                    const auto row = regions[index - 1];
+                    const auto id = row["id"].toString();
+                    AudioWindow form(new juce::AlertWindow(id, TRANS("A new edit replaces the pending edit for this region."),
+                                                           juce::MessageBoxIconType::NoIcon, dialog.getComponent()));
+                    form->addTextEditor("tick", row["tick"].toString(), TRANS("Move to source tick"));
+                    form->addTextEditor("start", row["start"].toString(), TRANS("Crop from source frame"));
+                    form->addTextEditor("count", row["count"].toString(), TRANS("Frame count"));
+                    form->addButton(TRANS("Review move"), 1);
+                    form->addButton(TRANS("Review crop"), 2);
+                    form->addButton(TRANS("Cancel"), 0, juce::KeyPress(juce::KeyPress::escapeKey));
+                    form->enterModalState(true, juce::ModalCallbackFunction::create(
+                        [form, dialog, owner, edits, inspect, id, label](int action) {
+                            if (!form || !dialog || !owner || action == 0) return;
+                            auto choice = std::make_unique<juce::DynamicObject>();
+                            choice->setProperty("mode", action == 1 ? "move" : "crop");
+                            for (const auto* field : {"tick", "start", "count"}) {
+                                if ((action == 1) != (juce::String(field) == "tick")) continue;
+                                const auto value = form->getTextEditorContents(field).trim();
+                                if (value.isEmpty() || value.length() > 16 || !value.containsOnly("0123456789")
+                                    || value.getLargeIntValue() > 9007199254740991LL) {
+                                    dialog->setMessage(TRANS("Enter a non-negative integer within the SDK range."));
+                                    return;
+                                }
+                                choice->setProperty(field, value.getLargeIntValue());
+                            }
+                            dialog->getButton(label)->setEnabled(false);
+                            inspect(SdkAudioQuery::savedComp, id, juce::var(choice.release()),
+                                [dialog, owner, edits, label](juce::Result status, juce::var review) {
+                                    if (!dialog || !owner) return;
+                                    dialog->getButton(label)->setEnabled(true);
+                                    reviewSavedComp(dialog, owner, edits, status, review);
+                                });
+                        }), true);
+                });
+        };
+    }
     if (!groups.isEmpty()) {
         const auto editButton = TRANS("Select comp for project copy...");
         dialog->addButton(editButton, 1);
-        dialog->getButton(editButton)->onClick = [dialog, owner, groups = std::move(groups), edits, inspect, editButton] {
+        dialog->getButton(editButton)->onClick = [dialog, owner, groups = std::move(groups), edits, inspect, editButton, visits = std::move(visits)] {
             juce::PopupMenu menu;
             struct Choice { juce::String group; juce::var comp; };
             std::vector<Choice> choices;
             for (const auto& group : groups) {
                 const auto id = group["group"].toString();
                 auto selected = group["active"];
-                for (const auto& pending : edits->audioComps)
-                    if (pending["group"].toString() == id) selected = pending["comp"];
+                bool savedPending = false, visitPending = false;
+                for (const auto& pending : edits->audioComps) {
+                    if (pending["group"].toString() != id) continue;
+                    if (pending["comp"].isObject()) visitPending = true;
+                    else { savedPending = true; selected = pending["comp"]; }
+                }
                 juce::PopupMenu options;
                 const auto add = [&](juce::var comp) {
                     choices.push_back({id, comp});
                     options.addItem(int(choices.size()), comp.isVoid() ? TRANS("No active comp") : comp.toString(),
-                                    true, selected == comp);
+                                    !visitPending, selected == comp);
                 };
                 add({});
                 if (const auto* available = group["choices"].getArray()) for (const auto& comp : *available) add(comp);
+                if (bool(group["visitEdits"]) && !visits.empty() && !savedPending) {
+                    const auto index = dialog->getComboBoxComponent("visit")->getSelectedItemIndex();
+                    if (juce::isPositiveAndBelow(index, int(visits.size()))) {
+                        const auto& target = visits[size_t(index)];
+                        juce::PopupMenu overrides;
+                        const auto addVisit = [&](juce::String label, juce::var value, bool inherit) {
+                            auto choice = std::make_unique<juce::DynamicObject>();
+                            choice->setProperty("plan", target.first);
+                            choice->setProperty("visit", target.second);
+                            choice->setProperty("mode", inherit ? "inherit" : "override");
+                            choice->setProperty("value", value);
+                            choices.push_back({id, juce::var(choice.release())});
+                            overrides.addItem(int(choices.size()), label);
+                        };
+                        addVisit(TRANS("Saved selection"), {}, true);
+                        addVisit(TRANS("Silence"), {}, false);
+                        if (const auto* available = group["choices"].getArray())
+                            for (const auto& comp : *available) addVisit(comp.toString(), comp, false);
+                        options.addSubMenu(TRANS("Visit override") + " / " + target.second, overrides);
+                    }
+                }
                 menu.addSubMenu(id, options);
             }
             menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(dialog->getButton(editButton)),

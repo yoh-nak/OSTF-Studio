@@ -32,7 +32,7 @@ juce::Result saveSdkCompanionCopy(const juce::File& destination, const juce::Fil
 juce::String sdkEffectiveScale(const ostf::OstfScoreOverview&, std::uint64_t tick);
 juce::Result inspectSdkMidiTakes(const SdkScoreInspection&, const juce::File& python, juce::String& report);
 juce::Result inspectSdkAudioModel(const SdkScoreInspection&, const juce::File& python, juce::String& report,
-                                 juce::Array<juce::var>* groups = nullptr);
+                                 juce::Array<juce::var>* groups = nullptr, juce::Array<juce::var>* regions = nullptr);
 juce::Result inspectSdkAudioComp(const SdkScoreInspection&, const juce::File& python,
                                 const juce::String& group, const juce::var& comp, juce::var& review);
 juce::Result inspectSdkAudioVisit(const SdkScoreInspection&, const juce::File& python,

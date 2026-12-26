@@ -65,11 +65,13 @@ public:
 namespace detail {
 template<class Interface, class Method>
 inline Steinberg::tresult readProposal(Steinberg::FUnknown& component, const Steinberg::TUID& iid,
-                                      Method method, std::string_view selection, std::string& proposal) {
+                                      Method method, std::string_view selection, std::string& proposal,
+                                      bool declineOnlyFromSize = false) {
     using namespace Steinberg;
     if (selection.empty() || selection.size() > 65536) return kInvalidArgument;
     void* raw = nullptr;
     const auto queried = component.queryInterface(iid, &raw);
+    if (queried == kResultFalse && declineOnlyFromSize) return kInternalError;
     if (queried != kResultOk) return queried;
     if (!raw) return kInternalError;
     const auto release = [](Interface* value) { value->release(); };
@@ -82,6 +84,7 @@ inline Steinberg::tresult readProposal(Steinberg::FUnknown& component, const Ste
     std::string bytes(size, '\0');
     uint32 written = 0;
     const auto copied = ((*tool).*method)(selection.data(), inputSize, bytes.data(), size, &written);
+    if (copied == kResultFalse && declineOnlyFromSize) return kInternalError;
     if (copied != kResultOk) return copied;
     if (written != size) return kInternalError;
     proposal = std::move(bytes);
@@ -92,7 +95,7 @@ inline Steinberg::tresult readProposal(Steinberg::FUnknown& component, const Ste
 inline Steinberg::tresult readToolProposal(Steinberg::FUnknown& component, std::string_view request,
                                           std::string& proposal) {
     return detail::readProposal<IToolProposal>(component, tool_proposal_iid,
-        &IToolProposal::getProposal, request, proposal);
+        &IToolProposal::getProposal, request, proposal, true);
 }
 
 inline Steinberg::tresult readVelocityProposal(Steinberg::FUnknown& component, std::string_view selection,

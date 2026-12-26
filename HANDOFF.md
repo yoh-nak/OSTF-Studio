@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — OSTF SDK 1.1.28
+
+Branch `codex/sdk-1-1-28` started at `dfbdc10`. The tag `sdk-v1.1.28` resolves to `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. See `third_party/ostf-sdk/README.md` for the scope, generator commands and pinned sources. Studio keeps the existing readers and copy workflow. No format or installer version change.
+
+Use `tests/fixtures/sdk/visit-selection.ostfp` to select fade-plan / fade-repeat in Audio model and comps, then select the room-group Visit override, silence or saved selection. Use `native-regions.ostfp` to move room-region to tick 240 or crop from frame 3 for 3 frames. Confirm and save a separate project copy. Reopen to check the result. Unsupported media, active evidence and device dependencies can prevent staging. Existing live playback, recording, Undo and Core 5.2 editing remain host responsibilities.
+
+Windows x64 used the existing Visual Studio 2022 Release tree `build-win-plugins`. Build `OSTFStudio` and `ostf_studio_ostfp_tests`, then run CTest for core, 5.2, OSTFP, languages, SDK overview, timeline, candidate opening and split contract. This tree lacks automatic Python discovery. Run the test executable with `--sdk-writer <absolute-repo> <absolute-python>`, then run tests/sdk_{lite,arrangement_copy,exchange,project_history,midi_entry}.py with the executable and sdk_copy_tools.py with Studio and the StudioEffects/Release directory. The Windows checks passed locally, including existing VST3 copy proposals and comparison of 27 upstream files and three generated artifacts. The local tree also contained unrelated uncommitted UI and singer work. CI, a clean clone, macOS, packaging, interactive testing of the new dialogs and hardware playback remain unverified.
+
 ## 2026-11-30 — File-based project member exchange
 
 Branch `codex/sdk-musical-context` pins official SDK `develop` at `e8bdac6a23dacd24a3d69f3239cb1fd234d1f3d7`. The new Python binding supplies `make_full_project_inventory` and `read_blob_range`. The reader, tools header, licenses and reproducible Python bundle are tracked by the pin manifest. The reviewed package profile is fixed OSTFP 1.4 / Core 5.4, with the Efficient Exchange 1.0 wire example in `reference/ostf-5.4.0/examples/08-efficient-exchange.json`. This change adds no score or container fields.

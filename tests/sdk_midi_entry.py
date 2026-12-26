@@ -10,8 +10,55 @@ from zipfile import ZipFile
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "third_party/ostf-sdk/writer-sdk.zip"))
 sys.path.insert(0, str(root / "src/ui"))
-from ostf_sdk import OstfpLimits, inspect_native_ostfp_candidate, inspect_ostfp
-from sdk_writer import visit_entry_midi
+from ostf_sdk import OstfpLimits, SdkError, inspect_native_ostfp_candidate, inspect_ostfp
+from sdk_writer import apply_audio_comps, audio_comp_review, score_checks, visit_entry_midi
+
+
+def check_audio_edits(limits):
+    def open_fixture(name):
+        return inspect_native_ostfp_candidate((root / "tests/fixtures/sdk" / name).read_bytes(), limits)
+
+    def edit(package, target, **choice):
+        review = audio_comp_review(package.original.copy_bytes(), limits, target, choice, True)
+        result = apply_audio_comps(package.original, limits, [review], True)
+        after = inspect_native_ostfp_candidate(result.copy_bytes(), limits)
+        for path in package.member_paths:
+            if path not in ("manifest.json", "mix/production.json"):
+                assert package.read_member(path).copy_bytes() == after.read_member(path).copy_bytes()
+        try:
+            apply_audio_comps(result, limits, [review], True)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Accepted a stale review")
+        return after
+
+    original = open_fixture("visit-selection.ostfp")
+    target = dict(plan="fade-plan", visit="fade-repeat")
+    alt = edit(original, "room-group", **target, mode="override", value="alternate-comp")
+    silent = edit(alt, "room-group", **target, mode="override", value=None)
+    restored = edit(silent, "room-group", **target, mode="inherit")
+    for package, expected, source in ((alt, "alternate-comp", "visit"), (silent, None, "visit"),
+                                      (restored, "room-comp", "saved")):
+        row, = package.inspect_audio_visit("fade-plan", "fade-repeat", 512).groups
+        assert (row.comp_id, row.source) == (expected, source)
+        assert package.inspect_audio_visit("fade-plan", "fade-cut", 512) == original.inspect_audio_visit("fade-plan", "fade-cut", 512)
+    core = json.loads(original.score.original.copy_bytes())
+    core["timeline"]["tempoChanges"][0]["bpm"] = 90.125
+    core["timeline"]["meterChanges"][0].update(numerator=5, denominator=8, beatGroups=[2, 3])
+    clock = score_checks(json.dumps(core).encode(), True)["tempoMeter"]
+    assert clock["bpm"][0] == "0   721/8 BPM" and clock["signatures"][0] == "0   5/8   2+3"
+    regions = open_fixture("native-regions.ostfp")
+    cropped = edit(regions, "room-region", mode="crop", start=3, count=3)
+    moved = edit(cropped, "room-region", mode="move", tick=240)
+    placement = moved.inspect_native_audio_region_placement("room-region", 512)
+    assert (placement.start.source_tick, placement.source_start_frame, placement.source_frame_count) == (240, 3, 3)
+    try:
+        edit(regions, "room-region", mode="crop", start=7, count=2)
+    except SdkError:
+        pass
+    else:
+        raise AssertionError("Accepted an out-of-bounds WAV crop")
 
 
 def make_package(source, destination, mode):
@@ -57,6 +104,7 @@ def make_package(source, destination, mode):
 
 def main():
     limits = OstfpLimits(max_archive_bytes=4 << 20, max_members=64, max_expanded_bytes=8 << 20)
+    check_audio_edits(limits)
     with TemporaryDirectory() as directory:
         for suffix, inspect in (("", inspect_ostfp), (".candidate", inspect_native_ostfp_candidate)):
             source = root / f"tests/fixtures/sdk/audio-comps{suffix}.ostfp"

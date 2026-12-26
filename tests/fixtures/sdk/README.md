@@ -1,5 +1,7 @@
 # SDK reader fixtures
 
+The synthetic PCM fixtures `visit-selection.ostfp` and `native-regions.ostfp` use the [SDK 1.1.28 WAV binding cases](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/79bc4952583accfb0d1d65a9db8c9f11f8637ecc/tools/check_production_wave_binding.py). They use the alternate-room repeat (128 frames) and default two-region case (8 frames) with the SDK WAV bindings. Studio removed example notes, lyrics and harmony, named the two finite sections for the native overview, and refreshed the score and Production hashes. The writer and MIDI entry regressions check timing, Visit isolation, unchanged members, stale reviews and source bounds.
+
 `05-dsp-fallback.ostfp` is the unmodified CC0 example from the same locked 5.4.0 baseline archive as `04-portable-dsp.ostfp` (file SHA-256 `55a5ddf6280ff6d279cce3689e089e969f752ead8d17f6609aab3e41a21c42a1`). The Studio regression checks the retained audio asset, its relationship to the DSP graph, the basis for that declaration and its saved region count.
 
 `lite-collapse-cases.json` is the official SDK conversion vector, byte-pinned in the SDK manifest. The native bridge regression uses its Lite song, expanded Core score, wrapper identity and examples that would lose musical data. [Pinned source paths and hashes](../../../third_party/ostf-sdk/upstream.json)
