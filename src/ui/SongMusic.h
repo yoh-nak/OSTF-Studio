@@ -35,6 +35,13 @@ inline int camelotCode(const juce::var& key, int shift = 0) {
     const int pc = ((tonic + shift % 12 + (minor ? 3 : 0)) % 12 + 12) % 12;
     return (7 + 7 * pc) % 12 + 1 + (minor ? 0 : 12);
 }
+// Adjacent positions on the fifths wheel replace one diatonic pitch class.
+// At the antipode two pitch classes still coincide across the tritone.
+inline int commonKeyTones(int before,int after) {
+    if (before<1 || before>24 || after<1 || after>24) return -1;
+    const int d=std::abs(before%12-after%12);
+    return 7-std::min({d,12-d,5});
+}
 inline juce::String shiftedLabel(juce::String label, int shift) {
     if (shift % 12 == 0 || label.isEmpty()) return label;
     auto shiftHead = [shift](juce::String text) {

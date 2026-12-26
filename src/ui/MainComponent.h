@@ -24,7 +24,7 @@ namespace Steinberg::Vst { class IComponent; }
 #include "ui/GlobalLaneEditor.h"
 #include "ui/PianoInspector.h"
 #include "ui/VocalLane.h"
-#include "ui/PromptGuide.h"
+#include "ui/LaneMemo.h"
 #include "ui/SongLoadingOverlay.h"
 #include "ui/PerformanceEditor.h"
 #include "ui/DrumSteps.h"
@@ -706,8 +706,6 @@ private:
     void aiConnectionMenu(juce::Component* anchor=nullptr);
     void displayAiState(const juce::String&, juce::uint32);
     juce::String aiModel_;
-    PromptGuide promptGuide_;
-    void updatePromptGuide();
     int studioModeIndex_ = 0;
     juce::ComboBox modelPicker_;
     juce::TextButton fetchModels_{TRANS("Refresh models")};
@@ -806,14 +804,20 @@ private:
     bool showTakeLanes_ = true;
     ostfstudio::LaneMemos laneMemos_;
     using MemoKey = ostfstudio::LaneMemos::TakeKey;
-    struct TakeMemoPane {
-        LaneMemoEditor editor{TRANS("Take notes"), TRANS("Write a listening note for this take...")};
-        juce::ComboBox heading;
-        juce::Label singleHeading;
+    struct TakeStrip {
+        juce::Label title;
+        juce::TextButton adopt;
+        LevelMeter meter;
+        std::optional<ostfstudio::ScoreCompChoice> target;
+        bool metering=false;
     };
-    std::map<MemoKey, std::unique_ptr<TakeMemoPane>> takeMemoPanes_;
-    std::map<std::pair<juce::String, int>, juce::String> memoGroups_;
-    void layoutTakeMemos(int width);
+    std::map<ChildKey,std::unique_ptr<TakeStrip>> takeStrips_;
+    LaneMemoEditor takeNotes_{TRANS("Take notes"), TRANS("Write a listening note for this take...")};
+    std::optional<MemoKey> editedTake_;
+    void layoutTakeStrips(int width);
+    void refreshTakeTargets();
+    void clearTakeMeters();
+    void saveTakeNote();
     bool canEditLaneMemos() const;
     int takeLaneHeight(size_t track) const { return childHeight(track,0); }
     std::optional<ostfstudio::ScoreCompChoice> listeningTake_;

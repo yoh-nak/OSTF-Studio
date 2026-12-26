@@ -1,3 +1,4 @@
+#include "ui/SongMusic.h"
 #include "ui/PluginPicker.h"
 #include "plugins/tools/TrackTool.h"
 #include "plugins/tools/SectionPlan.h"
@@ -281,13 +282,16 @@ int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance> instrument
     order=studio.displayedTrackOrder();
     if (!before(4,6) || !before(6,5) || !before(1,0) || studio.trackControls_[2]->outputTrack != 0) return 199;
     if (!studio.trackOrderHandle(4).isEmpty()) return 204;
-    studio.setSize(1600, 1400);
+    // Keep both drag endpoints on screen with the full-height output analyzers.
+    studio.setSize(1600, 1900);
     studio.trackEditorOpen_ = false;
     studio.resized();
     auto drag = [&](size_t source, size_t target, bool after) {
         const auto from = studio.trackOrderHandle(source).getCentre().toFloat();
         auto row = studio.trackGroupBounds(target);
         const juce::Point<float> to(from.x, float(after ? row.getBottom() - 2 : row.getY() + 2));
+        if (!studio.rowOverlay_.getBounds().contains(from.toInt()) || !studio.rowOverlay_.getBounds().contains(to.toInt()))
+            return false;
         const auto now = juce::Time::getCurrentTime();
         auto event = [&](juce::Point<float> p) {
             return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), p,
@@ -296,9 +300,9 @@ int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance> instrument
         studio.mouseDown(event(from));
         studio.mouseDrag(event(to));
         studio.mouseUp(event(to));
+        return true;
     };
-    drag(5, 6, false);
-    drag(1, 3, true);
+    if (!drag(5, 6, false) || !drag(1, 3, true)) return 228;
     order = studio.displayedTrackOrder();
     if (!before(5,6) || !before(3,1) || studio.trackControls_[2]->outputTrack != 0) return 205;
     const int lyricsHeight = studio.timelineRowHeight() * 2;
@@ -627,13 +631,6 @@ private:
             }
             studio.preferredHeaderWidth_=originalWidth;
             studio.verticalScroll_.setCurrentRangeStart(originalScroll,juce::sendNotificationSync); studio.resized();
-        }
-        const auto guideImage = juce::SystemStats::getEnvironmentVariable("OSTF_PROMPT_LCD_PNG", {});
-        if (guideImage.isNotEmpty()) {
-            juce::FileOutputStream out{juce::File(guideImage)};
-            if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
-                || !juce::PNGImageFormat().writeImageToStream(studio.promptGuide_.createComponentSnapshot(
-                    studio.promptGuide_.getLocalBounds()), out)) return 30;
         }
         const auto headerImage = juce::SystemStats::getEnvironmentVariable("OSTF_LYRIC_HEADER_PNG",{});
         if (headerImage.isNotEmpty()) {
@@ -1559,10 +1556,10 @@ private:
             if (studio.globalToolDropHighlight_) return 166;
         } else studio.addTool(studio.globalToolOwner,*scale);
         if (studio.laneTools_[0].toolSlots.size()!=1 || !studio.laneTools_[0].toolSlots.front()->editor) return 127;
-        studio.laneTools_[0].tools.onClick();
+        studio.inspectGlobalRack(0);
         if (studio.inspectedTrack_ || studio.displayedLane_!=0 || !studio.inspectorView_.getViewedComponent()
             || studio.inspectorView_.getViewedComponent()->getComponentID()!="global-tool-rack") return 567;
-        studio.laneTools_[2].tools.onClick();
+        studio.inspectGlobalRack(2);
         if (studio.displayedLane_!=2 || !studio.laneTools_[2].toolSlots.empty()) return 568;
         studio.restoreTools(studio.globalToolOwner-2,studio.saveTools(studio.globalToolOwner));
         studio.laneTools_[2].toolSlots.front()->enabled=false;
@@ -2521,7 +2518,7 @@ int checkLiveSession(const juce::File& fixture) {
         main.resized();
         const auto degree=main.globalRows_[MainComponent::degreeRack];
         if (degree.getHeight()<=main.timelineRowHeight() || main.globalRackAt(degree.getCentre())!=MainComponent::degreeRack
-            || main.promptGuide_.isVisible() || !capture("OSTF_TIMELINE_PNG")) return 69;
+            || main.rowOverlay_.findChildWithID("lane-tools-scale")!=nullptr || !capture("OSTF_TIMELINE_PNG")) return 69;
         auto& resize=main.globalSizes_[MainComponent::degreeRack];
         resize.mouseDown(pointer(resize,2));
         resize.mouseDrag(pointer(resize,40));
@@ -2536,6 +2533,17 @@ int checkLiveSession(const juce::File& fixture) {
         resize.assignHeight(degree.getHeight());
         main.selectTrack(track);
         if (!hadTheory) main.theoryButton_.onClick();
+        const auto hadOutputs=main.showOutputTracks_;
+        main.showOutputTracks_=true;
+        main.resized();
+        main.verticalScroll_.setCurrentRangeStart(main.verticalScroll_.getMaximumRangeLimit(),juce::sendNotificationSync);
+        if (!capture("OSTF_OUTPUT_PNG")) return 86;
+        for (size_t n=0;n<main.visibleOutputCount();++n) {
+            auto& strip=main.outputControls_[main.mixer_.routing().outputAt(n)];
+            if (!strip.meter.hasAnalyzerSpace() || strip.meter.getBounds().intersects(strip.volume.getBounds())) return 87;
+        }
+        main.showOutputTracks_=hadOutputs;
+        main.resized();
         main.verticalScroll_.setCurrentRangeStart(oldScroll,juce::sendNotificationSync);
         auto* stack = main.inspectorView_.getViewedComponent();
         if (!stack || !main.inspectorView_.isVisible() || main.inspectedTrack_ != track
@@ -2678,15 +2686,14 @@ int checkLiveSession(const juce::File& fixture) {
         main.resized();
         main.selectChildClip({TRANS("Takes"),alternative.label,{},alternative.ticks,MainComponent::ChildKey{takeOwner,0},alternative});
         if (!main.showingChild_ || !main.clipEdit_.isVisible() || !main.details_->take) return 83;
-        main.selectTrack(takeOwner);
         const MainComponent::MemoKey memoKey{alternative.track, alternative.group, alternative.comp};
-        const auto memo = main.takeMemoPanes_.find(memoKey);
-        if (memo == main.takeMemoPanes_.end() || !memo->second->editor.isVisible()) return 67;
-        memo->second->editor.setText("Keep this voicing", false);
+        if (main.editedTake_!=memoKey || !main.takeNotes_.isVisible()) return 67;
+        main.takeNotes_.setText("Keep this voicing", false);
+        main.selectTrack(takeOwner);
         main.laneMemos_.song="Chorus arrangement"; // Legacy project note, no longer a timeline editor.
         main.showTakeLanes_ = false;
         main.resized();
-        if (main.takeLanes_[size_t(demoTrack)].rows || memo->second->editor.isVisible()) return 68;
+        if (main.takeLanes_[size_t(demoTrack)].rows || main.takeNotes_.isVisible()) return 68;
         auto originalMix = main.sessionMix();
         juce::MemoryOutputStream written;
         if (ostfstudio::writeOstfpPreview(*main.project_, originalMix, written).failed()) return 69;
@@ -2703,7 +2710,34 @@ int checkLiveSession(const juce::File& fixture) {
         }
         main.showTakeLanes_ = true;
         main.resized();
-        main.changeScoreTake(size_t(demoTrack), alternative.ticks, &alternative);
+        main.locateTransport(alternative.ticks.getStart());
+        main.refreshTakeTargets();
+        auto& strip=*main.takeStrips_.at({takeOwner,1});
+        if (!strip.target || strip.target->group!=alternative.group || strip.target->comp!=alternative.comp
+            || !strip.adopt.isEnabled() || strip.meter.getHeight()<20) return 84;
+        // Exercise a second section occupying the same take row, including the exact boundary.
+        auto later=alternative;
+        later.group+="-next";
+        later.ticks={alternative.ticks.getEnd(),alternative.ticks.getEnd()+alternative.ticks.getLength()};
+        auto& layout=main.takeLanes_[takeOwner].choices;
+        layout.insert(layout.begin(),{later,1});
+        const auto previousTick=main.cursorTick_;
+        main.cursorTick_=later.ticks.getStart();
+        main.refreshTakeTargets();
+        if (!strip.target || strip.target->group!=later.group) return 88;
+        main.cursorTick_=previousTick;
+        main.refreshTakeTargets();
+        layout.erase(layout.begin());
+        if (!strip.target || strip.target->group!=alternative.group) return 89;
+        const auto beforeChoices=main.project_->compChoices;
+        strip.adopt.onClick();
+        for (const auto& prior:beforeChoices) {
+            if (prior.group==alternative.group) continue;
+            const auto& choices=main.project_->compChoices;
+            if (std::none_of(choices.begin(),choices.end(),[&](const auto& c){
+                return c.track==prior.track && c.group==prior.group && c.comp==prior.comp && c.active==prior.active;
+            })) return 85;
+        }
         if (main.sessionMix().memos.takes.at(memoKey) != "Keep this voicing") return 71;
         const auto& lanes = main.takeLanes_.at(size_t(demoTrack));
         if (!main.project_->compChoices.at(1).active || lanes.rows != 2 || !lanes.choices.front().choice.active
@@ -2991,11 +3025,10 @@ int checkTrackView(const juce::File& fixture) {
     if (!actions.contains(TRANS("About OSTF Studio"))) return 121;
     auto* examples = findControl<juce::TextEditor>(main, TRANS("Example prompts"));
     auto* connection = main.findChildWithID("chatgpt-connection");
-    if (!examples || !examples->isReadOnly() || !connection || !connection->isVisible()) return 122;
+    if (examples || !connection || !connection->isVisible()) return 122;
     const juce::StringArray modeNames{"AI Arrangement Studio", "AI Lyric Studio", "AI Vocal Studio"};
     const auto modes = model.getMenuForIndex(4, {});
     if (modes.getNumItems() != modeNames.size()) return 122;
-    juce::StringArray displayedExamples;
     int previousMode = 0;
     for (juce::PopupMenu::MenuItemIterator it(modes); it.next();) {
         const auto& mode = it.getItem();
@@ -3005,16 +3038,6 @@ int checkTrackView(const juce::File& fixture) {
         const auto selectedMenu = model.getMenuForIndex(4, {});
         for (juce::PopupMenu::MenuItemIterator selected(selectedMenu); selected.next();)
             if (selected.getItem().isTicked != (selected.getItem().itemID == mode.itemID)) return 122;
-        const auto example = examples->getText();
-        if (example.isEmpty() || displayedExamples.contains(example)) return 122;
-        displayedExamples.add(example);
-        auto* next = findControl<juce::TextButton>(main, TRANS("Next example"));
-        auto* previous = findControl<juce::TextButton>(main, TRANS("Previous example"));
-        if (!next || !previous) return 162;
-        next->onClick();
-        if (examples->getText().isEmpty() || examples->getText() == example) return 162;
-        previous->onClick();
-        if (examples->getText() != example) return 162;
     }
     if (!previousMode) return 122;
     model.menuItemSelected(previousMode, 3);
@@ -3542,7 +3565,7 @@ int checkTrackView(const juce::File& fixture) {
     auto reachable = [&](TrackRowSize& row) {
         return main.getComponentAt(main.getLocalPoint(&row, juce::Point<int>{10, 2})) == &row;
     };
-    if (master->height() != TrackRowSize::minimum || bass->height() != 100) return 70;
+    if (master->height() != 100 || bass->height() != 100) return 70;
     auto* tempo = dynamic_cast<TempoEditor*>(main.findChildWithID("tempo-editor"));
     auto* barRuler = guitar->getParentComponent()->findChildWithID("arrangement-ruler");
     auto* topRuler = dynamic_cast<ArrangementRuler*>(barRuler);
@@ -3553,7 +3576,9 @@ int checkTrackView(const juce::File& fixture) {
         main.mouseDown(gesture(&main, header, header));
     }
     if (!tempo->isVisible() || tracks->isVisible() || audioEditor->isVisible()) return 76;
-    auto* promptPane = findControl<PromptGuide>(main, TRANS("Prompt guide"));
+    using ostfstudio::commonKeyTones;
+    if (commonKeyTones(20,8)!=7 || commonKeyTones(20,21)!=6 || commonKeyTones(20,14)!=2
+        || commonKeyTones(12,1)!=6 || commonKeyTones(0,2)!=-1) return 141;
     auto* picker = findControl<juce::ComboBox>(main, TRANS("Analysis model"));
     auto* refresh = findControl<juce::TextButton>(main, TRANS("Refresh models"));
     auto* deck = dynamic_cast<TransportPanel*>(main.findChildWithID("transport"));
@@ -3561,8 +3586,7 @@ int checkTrackView(const juce::File& fixture) {
         || !picker || !refresh || picker->getParentComponent() != &main || refresh->getParentComponent() != &main
         || connection->getY() < menus->getBottom() || connection->getBottom() > deck->getY()
         || connection->getX() < main.getWidth() / 2) return 140;
-    if (!promptPane || !promptPane->isVisible() || promptPane->getParentComponent()!=&main
-        || promptPane->getRight()>rulerArea.getX() || findControl<juce::TextEditor>(main,TRANS("Project notes"))) return 141;
+    if (findControl<juce::Component>(main,TRANS("Prompt guide")) || findControl<juce::TextEditor>(main,TRANS("Project notes"))) return 141;
     const auto columns = tempo->timelineColumns();
     if (tempo->getX() + columns.getStart() != rulerArea.getX() + topRuler->headerWidth
         || tempo->getX() + columns.getEnd() != rulerArea.getRight()) return 82;
@@ -3627,7 +3651,6 @@ int checkTrackView(const juce::File& fixture) {
     scroll->setCurrentRangeStart(scroll->getMaximumRangeLimit(), juce::sendNotificationSync);
     auto* lastReturn = findControl<TrackRowSize>(main, "Return 1 track height");
     auto* ruler = master->getParentComponent()->findChildWithID("arrangement-ruler");
-    if (promptPane && promptPane->isVisible()) return 141;
     if (!lastReturn || !reachable(*lastReturn) || reachable(*guitar) || !ruler || ruler->getY() != 0) return 9;
     // A short viewport can fit fewer than four output strips beneath the pinned ruler.
     if (master->getY() < ruler->getBottom())

@@ -1,5 +1,12 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Output strips, key distance and section-specific takes
+
+- Branch `codex/track-inspector`. Output rows default to 100 px with mute, volume, FX and the shared analyzer. Global headers open tools without wrench buttons. The inspector no longer shows the prompt guide.
+- Take strips follow the selected clip group, otherwise the playhead. The target includes track, group, comp and tick range. Only the sounding row displays its parent signal during playback or headphone audition. Take notes now live in the clip inspector. Major and natural minor changes show shared pitch classes using existing Camelot codes.
+- Reviewed the pinned SDK 1.1.28 scope and developer guide at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. This uses existing Studio comp selection, playback analysis and note storage. No SDK boundary or format change.
+- Windows x64 Release `OSTFStudio-MixLanes.exe` built in build-win-plugins. All 17 targeted CTests passed after increasing the GM drag test viewport and checking both endpoints (previous check 205). Reviewed output and take snapshots. Regression coverage in `track_view_smoke.cpp` includes adjacent groups, note round-trip, output analyzer layout and key distances. macOS, CI, packaging and physical audio devices unverified.
+
 ## 2026-12-26 — Clip inspectors, individual lane heights and audio input peaks
 
 On `codex/track-inspector` after 785ac05, select a global, lyric or take

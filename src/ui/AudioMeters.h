@@ -54,7 +54,7 @@ struct MasterReadout {
 };
 struct MixerVuLevels {
     std::array<StereoPeak, 16> vu{}, rms{};
-    std::array<StereoPeak,mixerOutputCapacity> outputVu{};
+    std::array<StereoPeak,mixerOutputCapacity> outputVu{}, outputRms{};
     StereoPeak cueVu{};
 };
 struct MeterFrame : MixerVuLevels {

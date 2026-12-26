@@ -1842,3 +1842,8 @@ countries: jp
 "Save exchange file" = "受け渡し用のファイルを保存"
 "This member exceeds the 64 MiB transfer limit." = "この素材は受け渡しの上限（64 MiB）を超えています。"
 "Saved" = "保存しました"
+
+"Common tones" = "共通音"
+"Close keys" = "近い"
+"Moderate change" = "中程度"
+"Large change" = "大きい"

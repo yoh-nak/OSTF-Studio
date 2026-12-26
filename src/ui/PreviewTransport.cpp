@@ -1214,6 +1214,7 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
         captureSpectrum(maxTracks + i, stems_[i], audible, gain, gain);
         for (int c = 0; c < 2; ++c) {
             liveVu_.outputVu[i][c] = outputVu_[i][c].process(stems_[i].getReadPointer(c), audible, gain);
+            liveVu_.outputRms[i][c]=outputVu_[i][c].rms();
             if (gain == 0.f) continue;
             outputMeters_[i].publish(c, stems_[i].getMagnitude(c, 0, audible) * gain);
             stems_[0].addFrom(c, 0, stems_[i], c, 0, audible, gain);
@@ -1245,6 +1246,8 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
         liveVu_.cueVu[c] = cueVu_[c].process(cueBus_.getReadPointer(c), audible, 1.f);
     scopeFrame_.vu = {masterVu_[0].process(left, audible, masterGain),
                       masterVu_[1].process(right, audible, masterGain)};
+    liveVu_.outputVu[0]=scopeFrame_.vu;
+    liveVu_.outputRms[0]={masterVu_[0].rms(),masterVu_[1].rms()};
     { const juce::SpinLock::ScopedTryLockType guard(masterPublishLock_);
       if (guard.isLocked()) { publishedMaster_ = scopeFrame_; publishedVu_ = liveVu_; } }
     for (int c = 0; c < 2; ++c) {
