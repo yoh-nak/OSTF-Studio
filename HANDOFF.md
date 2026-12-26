@@ -1,5 +1,32 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Global timeline lanes and inspector rename
+
+On `codex/track-inspector` after c328f0f, double-click a source name in the
+inspector. Return or focus loss commits the existing rename transaction.
+Escape cancels. The global timeline uses the arrangement heading style and
+shows playhead values. Open the Theory Guide for per-chord degrees and a
+second strip spanning recognized progressions. Global header clicks open
+the lane rack, while clip clicks keep the existing global editing commands.
+The prompt guide moved below the rack. Song notes are preserved in session
+data without the old editor. Take notes remain editable.
+
+Reviewed SDK 1.1.28 scope and developer guide at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc
+and Studio's Scale Editor and TrackTool interfaces. Placement uses an optional
+Studio lane key per globalTools entry. Legacy slots load on Scale. Discovery
+and runtime support remain OstfGlobal and globalScope. Per-lane placement
+does not expand the plug-in's operations or change portable OSTF.
+Use OSTFStudio on a fresh build. Local Windows MSBuild used
+TargetName=OSTFStudio-Timeline with the existing Release dependencies.
+All 17 Windows x64 Release checks passed against OSTFStudio-Timeline.exe
+using a copy of CTestTestfile.cmake pointed at that executable. Run the
+ostf_studio_ tests cc_demo, track_view, theory_guide, track_tools, core_tests,
+ostfp_tests, languages, transport, pitch_demo, guitar_takes, live_session,
+vocal_piano, piano_edits, gm_plugin, instruments, stock_effects and plugin_focus.
+Set OSTF_TIMELINE_PNG during cc_demo to reproduce the inspected screenshot.
+The send test now scrolls the bounded viewport to verify each of eight sends.
+Manual device, third-party tool, macOS, CI and installer checks are pending.
+
 ## 2026-12-26 — Inspector editing and bundled VST3 recovery
 
 Branch `codex/track-inspector` extends 98ae4b1. The name button reuses the

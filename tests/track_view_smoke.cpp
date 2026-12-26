@@ -1525,7 +1525,7 @@ private:
         }
         const size_t audio=0;
         studio.addTool(studio.globalToolOwner,*velocity);
-        if (!studio.globalTools_.toolSlots.empty()) return 126;
+        if (!studio.laneTools_[0].toolSlots.empty()) return 126;
         auto& browser=studio.ensurePluginBrowser();
         // The arrangement and the lower editor share a vertically scrollable workspace.
         // Reveal the drop target even on a compact native display.
@@ -1552,9 +1552,16 @@ private:
             studio.itemDropped(drag);
             if (studio.globalToolDropHighlight_) return 166;
         } else studio.addTool(studio.globalToolOwner,*scale);
-        if (studio.globalTools_.toolSlots.size()!=1 || !studio.globalTools_.toolSlots.front()->editor) return 127;
+        if (studio.laneTools_[0].toolSlots.size()!=1 || !studio.laneTools_[0].toolSlots.front()->editor) return 127;
+        studio.laneTools_[0].tools.onClick();
+        if (studio.inspectedTrack_ || studio.displayedLane_!=0 || !studio.inspectorView_.getViewedComponent()
+            || studio.inspectorView_.getViewedComponent()->getComponentID()!="global-tool-rack") return 567;
+        studio.laneTools_[2].tools.onClick();
+        if (studio.displayedLane_!=2 || !studio.laneTools_[2].toolSlots.empty()) return 568;
+        studio.restoreTools(studio.globalToolOwner-2,studio.saveTools(studio.globalToolOwner));
+        studio.laneTools_[2].toolSlots.front()->enabled=false;
         studio.selectTrack(audio);
-        if (!studio.trackControls_[audio]->tools.isVisible() || !studio.globalTools_.tools.isVisible()) return 133;
+        if (!studio.trackControls_[audio]->tools.isVisible() || studio.displayedLane_) return 133;
         studio.addTool(audio,*splitter);
         if (!studio.trackControls_[audio]->toolSlots.empty()) return 129;
         studio.addTool(audio,*scale);
@@ -1564,7 +1571,10 @@ private:
         if (ostfstudio::writeOstfpPreview(*studio.project_,scopedMix,scopedPackage).failed()) return 131;
         juce::MemoryInputStream scopedInput(scopedPackage.getData(),scopedPackage.getDataSize(),false);
         if (ostfstudio::readOstfpPreview(scopedInput,recovered).failed() || !recovered->savedMix
-            || recovered->savedMix->globalTools.size()!=1
+            || recovered->savedMix->globalTools.size()!=2
+            || recovered->savedMix->globalTools[0]["lane"].toString()!="scale"
+            || recovered->savedMix->globalTools[1]["lane"].toString()!="chord"
+            || !bool(recovered->savedMix->globalTools[0]["enabled"]) || bool(recovered->savedMix->globalTools[1]["enabled"])
             || recovered->savedMix->trackTools.at(studio.project_->trackIds[int(audio)]).size()!=1) return 132;
         auto voiced=juce::JSON::parse(juce::String::fromUTF8(BinaryData::NewProject_ostf,BinaryData::NewProject_ostfSize));
         const auto chord=juce::JSON::parse(R"({"id":"c1","start":0,"duration":3840,"label":"C","root":{"step":"C","alter":0},"intervals":[0,4,7],"voicing":{"pitches":[60,64,67]}})");
@@ -2491,6 +2501,16 @@ int checkLiveSession(const juce::File& fixture) {
         const auto first = main.controllerEditor_.points.front();
         if (first.tick != 0 || juce::roundToInt(first.value * 127) != 66) return 16;
         if (!capture("OSTF_CC_DEMO_PNG")) return 17;
+        const auto oldScroll=main.verticalScroll_.getCurrentRangeStart();
+        main.verticalScroll_.setCurrentRangeStart(0,juce::sendNotificationSync);
+        const bool hadTheory=main.theoryVisible_;
+        if (!hadTheory) main.theoryButton_.onClick();
+        main.resized();
+        const auto degree=main.globalRows_[MainComponent::degreeRack];
+        if (degree.getHeight()<=main.timelineRowHeight() || main.globalRackAt(degree.getCentre())!=MainComponent::degreeRack
+            || main.promptGuide_.isVisible() || !capture("OSTF_TIMELINE_PNG")) return 69;
+        if (!hadTheory) main.theoryButton_.onClick();
+        main.verticalScroll_.setCurrentRangeStart(oldScroll,juce::sendNotificationSync);
         auto* stack = main.inspectorView_.getViewedComponent();
         if (!stack || !main.inspectorView_.isVisible() || main.inspectedTrack_ != track
             || main.inspectorView_.getRight() > main.rowOverlay_.getX()
@@ -2585,7 +2605,7 @@ int checkLiveSession(const juce::File& fixture) {
         if (!capture("OSTF_PICKER_PNG",&picker)) return 44;
         search->onReturnKey();
         if (chosen!="Spring Echo 129") return 45;
-        if (!main.inspectorRename_.isVisible() || main.inspectorRename_.isEnabled()!=main.canEditTracks()) return 62;
+        if (!main.inspectorTitle_.isVisible() || main.findChildWithID("inspector-rename")) return 62;
 
         // Exercise the same drag path with two saved FX references, without needing a vendor binary.
         for (size_t i=0; i<main.project_->sourceTrackCount(); ++i) {
@@ -2626,7 +2646,7 @@ int checkLiveSession(const juce::File& fixture) {
         const auto memo = main.takeMemoPanes_.find(memoKey);
         if (memo == main.takeMemoPanes_.end() || !memo->second->editor.isVisible()) return 67;
         memo->second->editor.setText("Keep this voicing", false);
-        main.promptGuide_.memo.setText("Chorus arrangement", false);
+        main.laneMemos_.song="Chorus arrangement"; // Legacy project note, no longer a timeline editor.
         main.showTakeLanes_ = false;
         main.resized();
         if (main.takeLanes_[size_t(demoTrack)].rows || memo->second->editor.isVisible()) return 68;
@@ -3014,11 +3034,14 @@ int checkTrackView(const juce::File& fixture) {
     inlineName->setText("Keep original", false);
     inlineName->onEscapeKey();
     if (inlineName->isVisible() || tracks->getText() != originalName) return 128;
-    auto* renameButton=dynamic_cast<juce::Button*>(main.findChildWithID("inspector-rename"));
-    if (!renameButton || !renameButton->isVisible() || !renameButton->isEnabled()) return 263;
-    renameButton->onClick();
-    if (!inlineName->isVisible() || inlineName->getRight()>renameButton->getX()
-        || !inlineName->getBounds().contains(inlineName->getX(),renameButton->getBounds().getCentreY())) return 264;
+    auto* title=main.findChildWithID("inspector-name");
+    if (!title || !title->isVisible() || main.findChildWithID("inspector-rename")) return 263;
+    title->mouseDoubleClick(pointer(*title,2));
+    if (!inlineName->isVisible() || !title->getBounds().contains(inlineName->getBounds())) return 264;
+    inlineName->setText("Focus commit",false);
+    inlineName->onFocusLost();
+    if (tracks->getText()!="Focus commit" || inlineName->isVisible()) return 266;
+    title->mouseDoubleClick(pointer(*title,2));
     inlineName->setText("Inspector keys", false);
     inlineName->onReturnKey();
     if (tracks->getText()!="Inspector keys" || inlineName->isVisible()) return 265;
@@ -3501,11 +3524,8 @@ int checkTrackView(const juce::File& fixture) {
         || !picker || !refresh || picker->getParentComponent() != &main || refresh->getParentComponent() != &main
         || connection->getY() < menus->getBottom() || connection->getBottom() > deck->getY()
         || connection->getX() < main.getWidth() / 2) return 140;
-    const juce::Font heading(juce::FontOptions(15.f, juce::Font::bold));
-    const auto reserved = juce::GlyphArrangement::getStringWidth(heading, TRANS("Degree"));
-    if (!promptPane || !promptPane->isVisible() || promptPane->getWidth() < 100
-        || promptPane->getRight() + reserved + 5 > topRuler->headerWidth
-        || promptPane->getParentComponent() != topRuler->getParentComponent()) return 141;
+    if (!promptPane || !promptPane->isVisible() || promptPane->getParentComponent()!=&main
+        || promptPane->getRight()>rulerArea.getX() || findControl<juce::TextEditor>(main,TRANS("Project notes"))) return 141;
     const auto columns = tempo->timelineColumns();
     if (tempo->getX() + columns.getStart() != rulerArea.getX() + topRuler->headerWidth
         || tempo->getX() + columns.getEnd() != rulerArea.getRight()) return 82;
@@ -3570,7 +3590,7 @@ int checkTrackView(const juce::File& fixture) {
     scroll->setCurrentRangeStart(scroll->getMaximumRangeLimit(), juce::sendNotificationSync);
     auto* lastReturn = findControl<TrackRowSize>(main, "Return 1 track height");
     auto* ruler = master->getParentComponent()->findChildWithID("arrangement-ruler");
-    if (promptPane->isVisible()) return 141;
+    if (promptPane && promptPane->isVisible()) return 141;
     if (!lastReturn || !reachable(*lastReturn) || reachable(*guitar) || !ruler || ruler->getY() != 0) return 9;
     // A short viewport can fit fewer than four output strips beneath the pinned ruler.
     if (master->getY() < ruler->getBottom())

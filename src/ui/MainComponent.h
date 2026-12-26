@@ -375,8 +375,10 @@ private:
     DeviceSettingsWindow& ensureDeviceSettings();
     enum class InspectorSection { mix, effects, tools };
     juce::Viewport inspectorView_;
-    juce::Label inspectorTitle_;
-    juce::TextButton inspectorRename_{TRANS("Edit")};
+    struct InspectorTitle : juce::Label {
+        std::function<void()> rename;
+        void mouseDoubleClick(const juce::MouseEvent&) override { if (rename) rename(); }
+    } inspectorTitle_;
     juce::TextButton inspectorMute_{"M"}, inspectorSolo_{"S"}, inspectorArm_{"R"};
     ViewButton inspectorCue_{ViewButton::Icon::headphones};
     juce::TextButton inspectorPolarity_{juce::String::charToString(0xd8)};
@@ -478,8 +480,34 @@ private:
         std::vector<std::unique_ptr<ToolSlot>> toolSlots;
     };
     static constexpr size_t globalToolOwner=std::numeric_limits<size_t>::max();
-    ToolChain globalTools_;
-    ToolChain& toolChain(size_t i) {return i==globalToolOwner?globalTools_:*trackControls_.at(i);}
+    struct GlobalRack {
+        const char* key;
+        const char* label;
+        ostfstudio::TimelineLane kind;
+    };
+    // Stable Studio rack keys. Old untagged scale audition tools use the first rack.
+    static constexpr GlobalRack globalRacks[] {
+        {"scale","SCALE",ostfstudio::TimelineLane::scale},
+        {"section","SECTION",ostfstudio::TimelineLane::section},
+        {"chord","CHORD",ostfstudio::TimelineLane::chord},
+        {"key","KEY",ostfstudio::TimelineLane::key},
+        {"meter","METER",ostfstudio::TimelineLane::meter},
+        {"tempo","BPM",ostfstudio::TimelineLane::tempo},
+        {"lyrics","Display lyrics",ostfstudio::TimelineLane::displayLyrics},
+        {"pronunciation","Pronunciation",ostfstudio::TimelineLane::pronunciation},
+        {"degree","Degree",ostfstudio::TimelineLane::none},
+        {"function","Function",ostfstudio::TimelineLane::none}
+    };
+    static constexpr size_t degreeRack = std::size(globalRacks)-2, functionRack = degreeRack+1;
+    static bool globalOwner(size_t i) { return globalToolOwner-i < std::size(globalRacks); }
+    std::array<ToolChain,std::size(globalRacks)> laneTools_;
+    std::array<juce::Rectangle<int>,std::size(globalRacks)> globalRows_{};
+    std::optional<size_t> inspectedLane_, displayedLane_, dropLane_;
+    int theoryRowsHeight() const { return 2*timelineRowHeight()+19; }
+    std::optional<size_t> globalRackAt(juce::Point<int>) const;
+    void inspectGlobalRack(size_t);
+    void drawGlobalHeader(juce::Graphics&,juce::Rectangle<int>,const juce::String&,const juce::String&,juce::Colour) const;
+    ToolChain& toolChain(size_t i) { return globalOwner(i) ? laneTools_[globalToolOwner-i] : *trackControls_.at(i); }
     struct TrackControls : ToolChain {
         LevelMeter meter, recordingMeter;
         ViewButton cue{ViewButton::Icon::headphones};

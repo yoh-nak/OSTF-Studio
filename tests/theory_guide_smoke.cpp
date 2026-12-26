@@ -301,6 +301,7 @@ int checkTheoryGuide(const juce::File& demo) {
         juce::RectangleList<int> occupied;
         for (int i=0;i<8;++i) {
             auto* cell=rack.getChildComponent(i);
+            sendView->setViewPosition(0,cell->getY());
             if (!sendView->getViewArea().contains(cell->getBounds()) || occupied.intersectsRectangle(cell->getBounds())) return 172;
             occupied.add(cell->getBounds());
             juce::Slider* control=nullptr;

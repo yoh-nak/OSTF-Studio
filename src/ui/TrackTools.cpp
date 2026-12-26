@@ -100,7 +100,7 @@ void MainComponent::reviewSdkNoteSplit(std::size_t track, const juce::PluginDesc
 
 void MainComponent::withSdkTool(std::size_t track, const juce::PluginDescription* requested,
                                 const std::function<void(Steinberg::Vst::IComponent&)>& use) {
-    if (!canEditTracks() || recordTrack_ || (track != globalToolOwner && track >= trackControls_.size())) return;
+    if (!canEditTracks() || recordTrack_ || (!globalOwner(track) && track >= trackControls_.size())) return;
     auto report = [this](const juce::String& message) { statusLabel_.setText(message, juce::dontSendNotification); };
     ToolSlot* assigned = nullptr;
     for (auto& slot : toolChain(track).toolSlots) {
@@ -189,10 +189,11 @@ void MainComponent::showScaleProposal(Steinberg::Vst::IComponent& component, juc
 }
 juce::var MainComponent::saveTools(std::size_t track) const {
     juce::Array<juce::var> entries;
-    for (const auto& slot : (track==globalToolOwner?globalTools_.toolSlots:trackControls_[track]->toolSlots)) {
+    for (const auto& slot : (globalOwner(track)?laneTools_[globalToolOwner-track].toolSlots:trackControls_[track]->toolSlots)) {
         juce::MemoryBlock state;
         if (slot->plugin) slot->plugin->getStateInformation(state);
         auto* entry=new juce::DynamicObject;
+        if (globalOwner(track)) entry->setProperty("lane",globalRacks[globalToolOwner-track].key);
         entry->setProperty("class",slot->key);
         entry->setProperty("name",slot->name);
         entry->setProperty("state",state.isEmpty() ? slot->state : state.toBase64Encoding());
@@ -209,10 +210,10 @@ void MainComponent::restoreTools(std::size_t track,const juce::var& data) {
         slot->enabled=bool(entry.getProperty("enabled",true));
         strip.toolSlots.push_back(std::move(slot));
     }
-    strip.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(strip.toolSlots.size())));
+    strip.tools.setButtonText((globalOwner(track)?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(strip.toolSlots.size())));
 }
 juce::String MainComponent::toolOwnerId(std::size_t track) const {
-    if (track==globalToolOwner || !project_) return {};
+    if (globalOwner(track) || !project_) return {};
     if (project_->chordVoicingTrack==track) return "studio-chord-voicing";
     return project_->trackIds[int(track)];
 }
@@ -226,8 +227,8 @@ void MainComponent::openTool(std::size_t track,ToolSlot& slot) {
     statusLabel_.setText(TRANS("Missing VST3") + " / " + slot.name,juce::dontSendNotification);
 }
 void MainComponent::addTool(std::size_t track,const juce::PluginDescription& type,ToolSlot* existing) {
-    if (!project_ || (track!=globalToolOwner && track>=trackControls_.size()) || recordTrack_) return;
-    const bool global=track==globalToolOwner;
+    if (!project_ || (!globalOwner(track) && track>=trackControls_.size()) || recordTrack_) return;
+    const bool global=globalOwner(track);
     const bool audio=!global && project_->trackKinds[track]==ostfstudio::TrackKind::audio;
     const auto owner=toolOwnerId(track);
     juce::String error;
@@ -342,7 +343,7 @@ void MainComponent::addTool(std::size_t track,const juce::PluginDescription& typ
     stockEffectChanges_.observe(*plugin);
     slot.plugin=std::move(plugin);
     if (fresh) {row.toolSlots.push_back(std::move(fresh)); markSessionEdited();}
-    row.tools.setButtonText((track==globalToolOwner?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
+    row.tools.setButtonText((globalOwner(track)?TRANS("Global Tools"):juce::String("Tools"))+" "+juce::String(int(row.toolSlots.size())));
     openToolWindow(track,slot);
 }
 juce::Result MainComponent::prepareVelocityProposal(const juce::String& owner, Steinberg::FUnknown& component,
