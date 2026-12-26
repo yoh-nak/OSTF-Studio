@@ -1327,6 +1327,8 @@ countries: jp
 "Stop audition" = "試聴を停止"
 "Choose a local instrument to audition this cell" = "セルの試聴にはこのトラックの音源を選んでください"
 "Select an audio output" = "オーディオ出力を選んでください"
+"Locate clip" = "先頭に移動"
+"Take" = "テイク"
 "Takes" = "テイク"
 "Add empty take" = "空のテイクを追加"
 "Edit take" = "編集するテイク"

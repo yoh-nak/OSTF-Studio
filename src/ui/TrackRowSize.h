@@ -9,13 +9,14 @@ public:
         setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
         setTooltip(TRANS("Drag to resize track. Double-click to fold or restore."));
     }
+    void useTimelineRange() { lowerLimit_=18; restore_=84; }
     int height() const { return height_; }
     bool compact() const { return height_ < 40; }
     bool expanded() const { return height_ >= 70; }
     void copySize(const TrackRowSize& other) { height_ = other.height_; restore_ = other.restore_; }
     void resetSize() { height_ = normal; restore_ = normal; }
     bool assignHeight(int requested) {
-        const int next = juce::jlimit(minimum, maximum, requested);
+        const int next = juce::jlimit(lowerLimit_, maximum, requested);
         if (next == height_) return false;
         if (!compact() && next < 40) restore_ = height_;
         height_ = next;
@@ -38,5 +39,6 @@ private:
     void setHeight(int requested) {
         if (assignHeight(requested) && changed) changed();
     }
+    int lowerLimit_ = minimum;
     int height_ = normal, restore_ = normal, start_ = normal, screenY_ = 0;
 };

@@ -302,6 +302,12 @@ int checkSharedPartEditing(std::unique_ptr<juce::AudioPluginInstance> instrument
     order = studio.displayedTrackOrder();
     if (!before(5,6) || !before(3,1) || studio.trackControls_[2]->outputTrack != 0) return 205;
     const int lyricsHeight = studio.timelineRowHeight() * 2;
+    auto& lyricGrip=*studio.childSizes_.at({4,-int(ostfstudio::TimelineLane::displayLyrics)});
+    lyricGrip.mouseDown(pointer(lyricGrip,2));
+    lyricGrip.mouseDrag(pointer(lyricGrip,24));
+    if (studio.partLyricHeight(4)!=lyricsHeight+22 || studio.partLyricHeight(5)!=lyricsHeight) return 227;
+    // The grip has moved down 22 pixels. Restore the original screen position.
+    lyricGrip.mouseDrag(pointer(lyricGrip,-20));
     for (const auto part : {4, 5, 6})
         if (studio.trackGroupBounds(part).getY() + lyricsHeight != studio.trackRows_[part].getY()) return 226;
     if (studio.trackGroupBounds(5).getBottom() >= studio.trackGroupBounds(6).getY()
@@ -2373,6 +2379,13 @@ int checkLiveSession(const juce::File& fixture) {
         if (!strip.recordingMeter.isVisible() || strip.meter.isVisible() || strip.recordingMeter.getWidth() < 140) return 53;
         main.trackDisplayMode_.setSelectedId(2,juce::dontSendNotification); main.resized();
         if (strip.recordingMeter.isVisible() || !strip.meter.isVisible() || strip.meter.getWidth() < 140) return 54;
+        if (!strip.size.compact()) {
+            if (!strip.inputBar || strip.inputBar->levels.getBounds().isEmpty()
+                || strip.plugin.getComponentAt(strip.plugin.getLocalBounds().getCentre())!=&strip.plugin || !strip.plugin.onClick) return 84;
+            strip.inputBar->levels.update({.75f,.25f},1.);
+            if (strip.inputBar->levels.peak()[0]!=.75f || strip.inputBar->levels.peak()[1]!=.25f) return 85;
+            if (!capture("OSTF_INPUT_HEADER_PNG",&strip.plugin)) return 86;
+        }
         const auto trackId = main.project_->trackIds[int(track)];
         const auto originalGain = main.audioInputs_[trackId].gainDb;
         main.mixer_.inputGainChanged(track, 6.5);
@@ -2509,6 +2522,19 @@ int checkLiveSession(const juce::File& fixture) {
         const auto degree=main.globalRows_[MainComponent::degreeRack];
         if (degree.getHeight()<=main.timelineRowHeight() || main.globalRackAt(degree.getCentre())!=MainComponent::degreeRack
             || main.promptGuide_.isVisible() || !capture("OSTF_TIMELINE_PNG")) return 69;
+        auto& resize=main.globalSizes_[MainComponent::degreeRack];
+        resize.mouseDown(pointer(resize,2));
+        resize.mouseDrag(pointer(resize,40));
+        const auto expanded=main.globalRows_[MainComponent::degreeRack];
+        if (expanded.getHeight()!=degree.getHeight()+38 || main.globalRows_[MainComponent::functionRack].getY()!=expanded.getBottom()) return 80;
+        const auto point=juce::Point<float>(float(expanded.getX()+main.trackHeaderWidth+12),float(expanded.getCentreY()));
+        main.mouseDown(pointer(main,2).withNewPosition(point));
+        if (!capture("OSTF_EXPANDED_PNG")) return 81;
+        if (!main.details_ || main.details_->ticks.isEmpty()) return 87;
+        if (main.displayedLane_!=MainComponent::degreeRack) return 88;
+        if (!main.clipCard_.isVisible() || !main.inspectorView_.getViewedComponent()->findChildWithID("inspector-tools")) return 89;
+        resize.assignHeight(degree.getHeight());
+        main.selectTrack(track);
         if (!hadTheory) main.theoryButton_.onClick();
         main.verticalScroll_.setCurrentRangeStart(oldScroll,juce::sendNotificationSync);
         auto* stack = main.inspectorView_.getViewedComponent();
@@ -2642,6 +2668,17 @@ int checkLiveSession(const juce::File& fixture) {
             || !main.trackControls_[size_t(demoTrack)]->clipDisplay.isVisible()) return 34;
         if (!capture("OSTF_OPENING_TAKES_PNG")) return 10;
         const auto alternative = main.project_->compChoices.at(1);
+        const auto takeOwner=size_t(demoTrack);
+        const auto beforeHeight=main.takeLaneHeight(takeOwner);
+        auto& grip=*main.childSizes_.at({takeOwner,0});
+        grip.mouseDown(pointer(grip,2));
+        grip.mouseDrag(pointer(grip,12));
+        if (main.takeLaneHeight(takeOwner)!=beforeHeight+10 || main.childHeight(takeOwner,1)!=beforeHeight) return 82;
+        grip.assignHeight(beforeHeight);
+        main.resized();
+        main.selectChildClip({TRANS("Takes"),alternative.label,{},alternative.ticks,MainComponent::ChildKey{takeOwner,0},alternative});
+        if (!main.showingChild_ || !main.clipEdit_.isVisible() || !main.details_->take) return 83;
+        main.selectTrack(takeOwner);
         const MainComponent::MemoKey memoKey{alternative.track, alternative.group, alternative.comp};
         const auto memo = main.takeMemoPanes_.find(memoKey);
         if (memo == main.takeMemoPanes_.end() || !memo->second->editor.isVisible()) return 67;

@@ -503,13 +503,58 @@ private:
     std::array<ToolChain,std::size(globalRacks)> laneTools_;
     std::array<juce::Rectangle<int>,std::size(globalRacks)> globalRows_{};
     std::optional<size_t> inspectedLane_, displayedLane_, dropLane_;
-    int theoryRowsHeight() const { return 2*timelineRowHeight()+19; }
+    std::array<TrackRowSize,std::size(globalRacks)> globalSizes_;
+    static size_t rackIndex(ostfstudio::TimelineLane);
+    int theoryRowsHeight() const { return globalSizes_[degreeRack].height()+globalSizes_[functionRack].height(); }
+    // Negative keys denote lyric rows. Non-negative keys are take alternatives.
+    using ChildKey=std::pair<size_t,int>;
+    std::map<ChildKey,std::unique_ptr<TrackRowSize>> childSizes_;
+    std::set<ChildKey> customSizes_;
+    int childHeight(size_t,int) const;
+    int takeOffset(size_t,int) const;
+    void placeChildGrip(size_t,int,juce::Rectangle<int>);
+    struct ClipDetails {
+        juce::String title, value, description;
+        juce::Range<juce::int64> ticks;
+        std::optional<ChildKey> child;
+        std::optional<ostfstudio::ScoreCompChoice> take;
+    };
+    std::optional<ClipDetails> details_;
+    bool showingChild_=false;
+    juce::Component clipCard_;
+    juce::Label clipValue_, clipRange_, clipDescription_;
+    juce::TextButton clipLocate_,clipEdit_,clipAdopt_,rackHeading_;
+    void selectGlobalClip(size_t,juce::int64);
+    void selectChildClip(ClipDetails);
+    void layoutClipCard();
+    std::optional<ChildKey> childAt(juce::Point<int>) const;
     std::optional<size_t> globalRackAt(juce::Point<int>) const;
     void inspectGlobalRack(size_t);
     void drawGlobalHeader(juce::Graphics&,juce::Rectangle<int>,const juce::String&,const juce::String&,juce::Colour) const;
     ToolChain& toolChain(size_t i) { return globalOwner(i) ? laneTools_[globalToolOwner-i] : *trackControls_.at(i); }
     struct TrackControls : ToolChain {
         LevelMeter meter, recordingMeter;
+        struct InputBar final : juce::Component {
+            LevelMeter levels;
+            InputBar() {
+                setInterceptsMouseClicks(false,false);
+                addAndMakeVisible(levels);
+            }
+            void resized() override {
+                auto area=getLocalBounds().reduced(3,2);
+                if (getWidth()>=65) area.removeFromLeft(23);
+                levels.setBounds(area);
+            }
+            void paint(juce::Graphics& g) override {
+                g.setColour(juce::Colour(0xff152126));
+                g.fillRoundedRectangle(getLocalBounds().toFloat(),3.f);
+                if (getWidth()<65) return;
+                g.setFont(juce::FontOptions(11.f,juce::Font::bold));
+                g.setColour(juce::Colour(0xff9be6d9));
+                g.drawText("IN",0,0,25,getHeight(),juce::Justification::centred);
+            }
+        };
+        std::unique_ptr<InputBar> inputBar;
         ViewButton cue{ViewButton::Icon::headphones};
         juce::TextButton polarity{juce::String::charToString(0xd8)};
         MidiActivityLamp inputLamp;
@@ -770,7 +815,7 @@ private:
     std::map<std::pair<juce::String, int>, juce::String> memoGroups_;
     void layoutTakeMemos(int width);
     bool canEditLaneMemos() const;
-    int takeLaneHeight(size_t track) const { return trackControls_[track]->size.height(); }
+    int takeLaneHeight(size_t track) const { return childHeight(track,0); }
     std::optional<ostfstudio::ScoreCompChoice> listeningTake_;
     std::unique_ptr<ostfstudio::OstfpPreview> listeningScore_;
     void listenToTake(const ostfstudio::ScoreCompChoice&);

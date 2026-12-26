@@ -1,5 +1,29 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Clip inspectors, individual lane heights and audio input peaks
+
+On `codex/track-inspector` after 785ac05, select a global, lyric or take
+clip to inspect its range and available actions. The tools panel is the
+same docked rack used by musical tracks. Child clips share their parent
+track's tools. Drag the bottom edge of a lane to override its height for
+the view. Double-click to fold or restore. Degree clips show the recognized
+progression and a highlighted segment within that progression. Audio track
+headers show the routed stereo input peaks in the WAV chooser's hit area.
+The meter shares the existing input-gain path and leaves output analysis intact.
+
+Reviewed SDK 1.1.28 scope and developer guide at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc.
+The changes use the existing Studio theory, tool owner, clip and monitor
+interfaces. No SDK, portable score or project format changes. Per-lane
+heights are transient. Build OSTFStudio on a fresh checkout. The local
+Windows Release build uses MSBuild TargetName=OSTFStudio-ClipLanes.
+Rebuilt OSTFStudioAssets and verified Japanese clip navigation text in
+the executable. All 17 Windows x64 Release CTests listed in the next
+entry passed on this build. Set OSTF_EXPANDED_PNG for cc_demo and
+OSTF_INPUT_HEADER_PNG for pitch_demo to reproduce the inspected images.
+The latter uses synthetic left and right levels and checks WAV hit testing.
+Manual audio hardware and external tool verification, macOS, CI and
+installer validation are outstanding.
+
 ## 2026-12-26 — Global timeline lanes and inspector rename
 
 On `codex/track-inspector` after c328f0f, double-click a source name in the
