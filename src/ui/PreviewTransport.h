@@ -189,7 +189,7 @@ private:
     juce::AudioDeviceManager* devices_ = nullptr;
     struct ChannelGains {
         std::atomic<float> level {0.0f}, cue {0.0f}, pan {0.0f};
-        std::atomic<bool> audible{true};
+        std::atomic<bool> audible{true}, invertPolarity{false};
         std::atomic<int> bus {0};
         std::array<std::atomic<float>, ostfstudio::maxMixerReturns> sends {};
     };

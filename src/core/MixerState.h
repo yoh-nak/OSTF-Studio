@@ -25,6 +25,7 @@ struct ChannelMix {
     std::array<float, maxMixerReturns> returnSends {};
     bool cue = false;
     float pan = 0.0f;
+    bool invertPolarity = false;
 };
 
 struct MixerRouting {

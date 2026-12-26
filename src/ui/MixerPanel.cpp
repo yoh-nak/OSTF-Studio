@@ -145,19 +145,17 @@ void MixerPanel::Strip::resized() {
         }
         output.setBounds(area.removeFromTop(32).reduced(5,2));
         area.removeFromTop(5);
-        if (overlay.isVisible()) overlay.setBounds(area.removeFromBottom(22).reduced(2,0));
-        const int columns=2;
-        auto column=area.removeFromLeft(area.getWidth()-80);
-        pan.setBounds(column.removeFromTop(57).withSizeKeepingCentre(66,44).translated(0,5));
+        auto column = area.removeFromLeft(area.getWidth()-74);
+        column.removeFromTop(14);
+        pan.setBounds(column.removeFromTop(24));
+        column.removeFromTop(5);
         sendViewport.setBounds(column);
-        const int rows=std::max(1,(int(sends.size())+columns-1)/columns);
-        const int cellHeight=std::clamp(column.getHeight()/rows,45,70);
-        column.removeFromRight(sendViewport.getScrollBarThickness());
-        sendRack.setSize(column.getWidth(),rows*cellHeight);
-        for (int i=0;i<int(sends.size());++i) {
-            const int x=i%columns*column.getWidth()/columns;
-            sends[size_t(i)]->setBounds(x,i/columns*cellHeight,(i%columns+1)*column.getWidth()/columns-x,cellHeight);
-        }
+        constexpr int rowHeight = 41;
+        const int height = int(sends.size()) * rowHeight;
+        const int width = column.getWidth() - (height > column.getHeight() ? sendViewport.getScrollBarThickness() : 0);
+        sendRack.setSize(width,height);
+        for (int i=0; i<int(sends.size()); ++i)
+            sends[size_t(i)]->setBounds(0,i*rowHeight,width,rowHeight-2);
         volume.setBounds(area.reduced(4,1));
         return;
     }
@@ -678,10 +676,9 @@ void MixerPanel::updateReturnOptions() {
     }
 }
 
-std::unique_ptr<juce::Component> MixerPanel::channelModule(size_t index, std::function<bool()> valid,
-                                                          std::function<void()> overlayAction) {
+std::unique_ptr<juce::Component> MixerPanel::channelModule(size_t index, std::function<bool()> valid) {
     struct Module final : Strip, private juce::Timer {
-        Module(MixerPanel& owner, size_t track, std::function<bool()> guard, std::function<void()> action)
+        Module(MixerPanel& owner, size_t track, std::function<bool()> guard)
             : Strip(owner.strips_[track]->name.getText(), "", true), mixer(owner), index(track), valid(std::move(guard)) {
             compactModule=true;
             colour=mixer.strips_[index]->colour;
@@ -707,13 +704,19 @@ std::unique_ptr<juce::Component> MixerPanel::channelModule(size_t index, std::fu
                     if (valid() && mixer.inputGainChanged) mixer.inputGainChanged(index, inputGain.getValue());
                 };
             }
-            if (action) { addAndMakeVisible(overlay); overlay.onClick=std::move(action); }
+            pan.setComponentID("inspector-pan");
+            horizontal(pan);
             volume.onValueChange=[this]{ if (valid()) mixer.setVolumeDb(index,volume.getValue()); };
             pan.onValueChange=[this]{ if (valid()) mixer.setPan(index,float(pan.getValue()/100.)); };
             output.onChange=[this]{ if (valid()) mixer.setOutputBus(index,output.getSelectedId()-2); };
             sizeModule();
             timerCallback();
             startTimerHz(10);
+        }
+        static void horizontal(juce::Slider& slider) {
+            slider.getProperties().remove("consoleHardware");
+            slider.setSliderStyle(juce::Slider::LinearHorizontal);
+            slider.setTextBoxStyle(juce::Slider::TextBoxRight,false,42,18);
         }
         void timerCallback() override {
             if (!valid()) { setEnabled(false); stopTimer(); return; }
@@ -745,6 +748,8 @@ std::unique_ptr<juce::Component> MixerPanel::channelModule(size_t index, std::fu
                 auto& send=sends[r];
                 if (!send) {
                     send=std::make_unique<Send>();
+                    horizontal(send->knob);
+                    send->knob.setComponentID("inspector-send-" + juce::String(int(r+1)));
                     sendRack.addAndMakeVisible(*send);
                     send->knob.onValueChange=[this,r]{ if (valid()) mixer.setSendLevel(index,r,float(sends[r]->knob.getValue()/100.)); };
                 }
@@ -756,13 +761,13 @@ std::unique_ptr<juce::Component> MixerPanel::channelModule(size_t index, std::fu
             if (layout) { sizeModule(); resized(); }
         }
         void sizeModule() {
-            setSize(246, 250 + (input.isVisible() ? 30 : 0) + (inputGain.isVisible() ? 24 : 0));
+            setSize(246, std::max(200, 92 + 41 * int(sends.size())) + (input.isVisible() ? 30 : 0) + (inputGain.isVisible() ? 24 : 0));
         }
         MixerPanel& mixer;
         size_t index;
         std::function<bool()> valid;
     };
-    return std::make_unique<Module>(*this,index,std::move(valid),std::move(overlayAction));
+    return std::make_unique<Module>(*this,index,std::move(valid));
 }
 
 void MixerPanel::setVolumeDb(std::size_t index, double db) {
@@ -798,6 +803,11 @@ void MixerPanel::setSendLevel(std::size_t index, std::size_t target, float level
 void MixerPanel::setCue(std::size_t index, bool enabled) {
     channels_.at(index).cue = enabled;
     strips_.at(index)->cue.setToggleState(enabled, juce::dontSendNotification);
+    if (channelChanged) channelChanged(index);
+}
+
+void MixerPanel::setInverted(std::size_t index, bool inverted) {
+    channels_.at(index).invertPolarity = inverted;
     if (channelChanged) channelChanged(index);
 }
 

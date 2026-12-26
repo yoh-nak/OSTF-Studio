@@ -972,6 +972,7 @@ void PreviewTransport::setChannelMix(std::size_t track, const ostfstudio::Channe
     if (track >= gains_.size()) return;
     auto& channel = gains_[track];
     channel.audible = audible;
+    channel.invertPolarity = mix.invertPolarity;
     channel.level = audible ? ostfstudio::gainFromDb(mix.volumeDb) : 0.0f;
     channel.cue = mix.cue ? ostfstudio::gainFromDb(cueDb) : 0.0f;
     channel.pan = mix.pan;
@@ -1040,6 +1041,8 @@ void PreviewTransport::mixRenderedTrack(size_t track, juce::AudioBuffer<float>& 
     const auto& slot=instruments_[track];
     processEffects(inserts_[outputCount+track],block,count,&insertPatches_[track]);
     const auto& mix = gains_[track];
+    // Invert both channels after inserts, before cue, sends and main output.
+    if (mix.invertPolarity.load()) block.applyGain(0, count, -1.f);
     const auto cueGain = mix.cue.load();
     const auto basePan = mix.pan.load();
     const bool automated = !slot.panEnvelope.points.empty();

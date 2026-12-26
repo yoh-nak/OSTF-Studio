@@ -428,7 +428,7 @@ private:
             const auto& strip=*studio.trackControls_[lead];
             if (strip.volume.isShowing() || strip.pan.isShowing() || !strip.meter.hasAnalyzerSpace()
                 || strip.meter.getWidth() < studio.trackHeaderWidth - 25) return 37;
-            for (const auto* action : {&strip.tools, &strip.effects.button, &strip.mix, &strip.overlay})
+            for (const auto* action : {&strip.tools, &strip.effects.button, &strip.mix})
                 if (action->getParentComponent() == &studio.rowOverlay_) return 37;
         }
         studio.preferredHeaderWidth_=previousWidth;
@@ -2510,12 +2510,40 @@ int checkLiveSession(const juce::File& fixture) {
         main.updatePresetLabel(track);
         main.resized();
         if (!strip.meter.isVisible() || strip.midiOut.isVisible()) return 53;
+        auto* clip = stack->findChildWithID("clip-display");
+        if (!clip || !strip.instrumentBrowser.isVisible() || !main.inspectorPolarity_.isEnabled()) return 54;
+        auto* velocity = dynamic_cast<juce::Button*>(clip->findChildWithID("clip-display-Velocity"));
+        auto* off = dynamic_cast<juce::Button*>(clip->findChildWithID("clip-display-Off"));
+        if (!velocity || !off) return 55;
+        const auto previousOverlay = main.midiOverlays_;
+        velocity->onClick();
+        if (!velocity->getToggleState() || off->getToggleState() || main.displayedMidiOverlay(track)!="Velocity") return 56;
+        off->onClick();
+        if (velocity->getToggleState() || !off->getToggleState()) return 57;
+        main.midiOverlays_=previousOverlay;
+        main.saveMidiRoutes();
+        main.refreshClipDisplay(track);
+        const auto before = main.mixer_.channel(track);
+        main.inspectorMute_.onClick();
+        main.inspectorSolo_.onClick();
+        main.inspectorCue_.onClick();
+        main.inspectorPolarity_.onClick();
+        if (strip.mute.getToggleState()==before.muted || strip.solo.getToggleState()==before.soloed
+            || strip.cue.getToggleState()==before.cue || main.mixer_.channel(track).invertPolarity==before.invertPolarity) return 58;
+        main.mixer_.setMuted(track,before.muted);
+        main.mixer_.setSoloed(track,before.soloed);
+        main.mixer_.setCue(track,before.cue);
+        main.mixer_.setInverted(track,before.invertPolarity);
+        if (main.inspectorMute_.getToggleState()!=before.muted || main.inspectorSolo_.getToggleState()!=before.soloed
+            || main.inspectorCue_.getToggleState()!=before.cue || main.inspectorPolarity_.getToggleState()!=before.invertPolarity) return 59;
         auto* panel = stack->findChildWithID("inspector-mixer");
         auto* fx = stack->findChildWithID("inspector-fx");
         auto* tools = stack->findChildWithID("inspector-tools");
         if (!panel || !fx || !tools || instrument->getBottom()>panel->getY() || !panel->isVisible() || !fx->isVisible() || !tools->isVisible()
             || panel->getBottom() > fx->getY() || fx->getBottom() > tools->getY()
             || tools->getBottom() > stack->getHeight()) return 40;
+        auto* pan = dynamic_cast<juce::Slider*>(panel->findChildWithID("inspector-pan"));
+        if (!pan || pan->getSliderStyle()!=juce::Slider::LinearHorizontal) return 60;
         juce::PluginDescription type;
         type.manufacturerName = "Example Audio";
         type.name = "Spring Echo";
@@ -2587,7 +2615,7 @@ int checkLiveSession(const juce::File& fixture) {
         const auto bottom = main.trackRows_.at(size_t(demoTrack)).getBottom() + TrackRowSize::grip + 2 * main.takeLaneHeight(size_t(demoTrack));
         if (bottom > main.rowOverlay_.getBottom() || bottom - 2 * main.takeLaneHeight(size_t(demoTrack)) < main.rowOverlay_.getY()) return 13;
         if (main.takeLaneHeight(size_t(demoTrack)) != main.trackRows_[size_t(demoTrack)].getHeight()+TrackRowSize::grip
-            || !main.trackControls_[size_t(demoTrack)]->overlay.isVisible()) return 34;
+            || !main.trackControls_[size_t(demoTrack)]->clipDisplay.isVisible()) return 34;
         if (!capture("OSTF_OPENING_TAKES_PNG")) return 10;
         const auto alternative = main.project_->compChoices.at(1);
         const MainComponent::MemoKey memoKey{alternative.track, alternative.group, alternative.comp};
@@ -3169,6 +3197,11 @@ int checkTrackView(const juce::File& fixture) {
     vendor->setSelectedId(1,juce::sendNotificationSync);
     search->setText({},false); search->onTextChange();
     if (!selectKind("plugin-type-effects") || visibleKinds()!=juce::StringArray{fx.createIdentifierString()}) return 515;
+    search->setText("no-match-9b218b8a",false);
+    vendor->setSelectedId(2,juce::dontSendNotification);
+    pane->showInstruments();
+    if (visibleKinds().size()!=2 || search->getText().isNotEmpty() || vendor->getSelectedId()!=1
+        || visibleKinds().contains(fx.createIdentifierString())) return 519;
     if (!selectKind("plugin-type-instruments") || visibleKinds().size()!=2 || visibleKinds().contains(tool.createIdentifierString())) return 516;
     if (!selectKind("plugin-type-all") || visibleKinds().size()!=5) return 517;
     const auto* imported = audioEditor->sourceClip();

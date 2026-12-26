@@ -376,6 +376,10 @@ private:
     enum class InspectorSection { mix, effects, tools };
     juce::Viewport inspectorView_;
     juce::Label inspectorTitle_;
+    juce::TextButton inspectorMute_{"M"}, inspectorSolo_{"S"}, inspectorArm_{"R"};
+    ViewButton inspectorCue_{ViewButton::Icon::headphones};
+    juce::TextButton inspectorPolarity_{juce::String::charToString(0xd8)};
+    void syncInspectorSwitches();
     std::optional<size_t> inspectedTrack_;
     bool inspectorVisible() const;
     void layoutTrackInspector(juce::Rectangle<int>);
@@ -480,7 +484,11 @@ private:
         ViewButton cue{ViewButton::Icon::headphones};
         MidiActivityLamp inputLamp;
         MidiVelocityMeter velocity;
-        juce::Component instrumentPanel;
+        juce::Component instrumentPanel, clipDisplay;
+        juce::Label clipTitle;
+        juce::StringArray clipOptions;
+        std::vector<std::unique_ptr<juce::TextButton>> clipButtons;
+        juce::TextButton instrumentBrowser{TRANS("Plug-in Browser")};
         juce::Label midiOut;
         juce::TextButton choose{TRANS("Choose instrument")}, editInstrument{TRANS("Open plug-in editor")};
         juce::TextButton arm{"R"};
@@ -490,7 +498,6 @@ private:
         juce::Slider volume, pan;
         StripButton plugin {StripButton::instrument,TRANS("Instrument")};
         juce::TextButton routingMenu {juce::String::charToString(0x25be)};
-        StripButton overlay {StripButton::overlay,TRANS("Overlay")};
         StripButton mix {StripButton::mix,TRANS("Mix")};
         EffectChain effects;
         juce::Label preset;
@@ -737,7 +744,7 @@ private:
     std::optional<ostfstudio::ScoreCompChoice> listeningTake_;
     std::unique_ptr<ostfstudio::OstfpPreview> listeningScore_;
     void listenToTake(const ostfstudio::ScoreCompChoice&);
-    void showTrackOverlay(size_t track);
+    void refreshClipDisplay(size_t track);
     std::map<juce::String, juce::String> midiOverlays_;
     std::map<juce::String, int> midiRecordModes_;
     std::set<juce::String> sourcePitchAuditions_;

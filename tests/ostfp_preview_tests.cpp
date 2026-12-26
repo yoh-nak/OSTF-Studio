@@ -1937,6 +1937,7 @@ int main(int argc, char** argv) {
     mix.tracks[0].pan = 0.5f;
     mix.tracks[0].outputBus = 1;
     mix.tracks[0].returnSends[1] = 0.42f;
+    mix.tracks[0].invertPolarity = true;
     mix.midiRoutes[1] = {10, 0};
     if (ostfstudio::writeOstfPreview(*project, ostf).failed()
         || ostfstudio::writeOstfpPreview(*project, mix, ostfp).failed()) return 1;
@@ -1952,6 +1953,7 @@ int main(int argc, char** argv) {
     if (saved.sidechainTracks.empty() || saved.sidechainTracks != mix.sidechainTracks) return 1;
     if (saved.routing.busCount != 4 || saved.routing.busDb[3] != -4.5 || saved.tracks[2].outputBus != 3
         || saved.outputEffects[ostfstudio::busOutput(3)] != mix.outputEffects[ostfstudio::busOutput(3)]) return 1;
+    if (!saved.tracks[0].invertPolarity || saved.tracks[1].invertPolarity) return 1;
     if (saved.tracks[0].volumeDb != -9.0 || saved.tracks[0].pan != 0.5f || saved.tracks[0].outputBus != 1
         || std::abs(saved.tracks[0].returnSends[1] - 0.42f) > 0.001f || saved.routing.masterDb != -6.0
         || saved.routing.returnCount != 2 || saved.routing.returnDb[1] != -8.0

@@ -1,5 +1,32 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Inspector switches, clip overlays and instrument browsing
+
+On `codex/track-inspector`, select a MIDI track and use Plug-in Browser
+in the instrument section. Double-click an instrument to assign it to the
+currently selected track. The clip buttons select one overlay mode, including
+All and Off. M/S/arm/cue mirror the track strip. Pan and sends use horizontal
+sliders only in the inspector. Ø reverses both channels after inserts and
+before cue, sends and output. External MIDI has no local polarity control.
+
+Reviewed SDK 1.1.28 at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc.
+The existing Studio mixer host data stores optional invertPolarity (absent
+means false). No portable score, SDK or plugin discovery contract changes.
+The default executable was running during the final link. MSBuild used
+TargetName=OSTFStudio-Controls with previously built dependencies. A local
+copy of CTestTestfile.cmake pointed to the resulting Windows x64 Release
+`build-win-plugins/OSTFStudio_artefacts/Release/OSTFStudio-Controls.exe`.
+Use the normal OSTFStudio target on a fresh build. Keep piano_edits in
+the regression set. Undoing CC edits exposed stale curve indices when
+the inspector updated before the automation lanes were rebuilt.
+All 17 Windows Release CTests passed with the ostf_studio_ prefix
+(core_tests, ostfp_tests, languages, transport, cc_demo, pitch_demo,
+guitar_takes, live_session, track_view, vocal_piano, piano_edits,
+theory_guide, gm_plugin, instruments, stock_effects, plugin_focus,
+track_tools). Inspected the CC demo screenshot.
+Physical devices, third-party instrument interaction, macOS, CI and packaging
+remain unverified for this change.
+
 ## 2026-12-26 — Instrument inspector and MIDI velocity
 
 On `codex/track-inspector`, select a MIDI part and use Edit in the inspector

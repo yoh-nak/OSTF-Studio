@@ -1059,6 +1059,7 @@ juce::var productionMix(const juce::var& score, const SessionMix& mix, const Pan
         if (isVoicing) voicingMix = channel;
         else channels.add(std::move(channel));
         auto local = object({{"trackId", id}, {"midiChannel", midi.channel}, {"cue", settings.cue}});
+        if (settings.invertPolarity) local.getDynamicObject()->setProperty("invertPolarity", true);
         if (isVoicing && index < mix.instruments.size() && mix.instruments[index].isObject())
             local.getDynamicObject()->setProperty("instrument", mix.instruments[index]);
         if (midi.destination && *midi.destination < sourceCount)
@@ -1323,6 +1324,10 @@ SessionMix readMix(const juce::var& score, const juce::var& production, PanAutom
             mix.captureChannels[route["trackId"].toString()] = int(channels);
         }
         mix.tracks[index].cue = static_cast<bool>(route["cue"]);
+        if (route.hasProperty("invertPolarity")) {
+            require(route["invertPolarity"].isBool(), "Invalid Studio polarity setting.");
+            mix.tracks[index].invertPolarity = bool(route["invertPolarity"]);
+        }
         mix.midiRoutes[index].channel = static_cast<int>(midiChannel);
         if (!route["destinationTrackId"].isVoid()) {
             const auto target = trackIndex(route["destinationTrackId"]);

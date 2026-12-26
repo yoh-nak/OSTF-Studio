@@ -61,8 +61,7 @@ public:
     void setSpectrum(const std::array<float,31>& bands);
     void setChannelAnalyzer(MeterSelector::Mode);
     MasterAnalyzer& masterAnalyzer() { return masterAnalyzer_; }
-    std::unique_ptr<juce::Component> channelModule(size_t index, std::function<bool()> valid,
-                                                    std::function<void()> overlay);
+    std::unique_ptr<juce::Component> channelModule(size_t index, std::function<bool()> valid);
     std::function<void(MeterSelector::Mode)> analyzerChanged;
     std::uint64_t visibleSpectrumSlots() const;
     void setChannelBands(size_t slot, const std::array<float,31>& bands);
@@ -83,6 +82,7 @@ public:
     std::size_t returnCount() const { return routing_.returnCount; }
     const ostfstudio::MixerRouting& routing() const { return routing_; }
     void setCue(std::size_t index, bool enabled);
+    void setInverted(std::size_t index, bool inverted);
     void setActiveOutputCount(int count);
     void setMuted(std::size_t index, bool muted);
     void setSoloed(std::size_t index, bool soloed);
@@ -142,7 +142,6 @@ private:
         MeterSelector::Mode analyzerMode=MeterSelector::Mode::spectrum;
         ostfstudio::console::SpectralHistory history;
         MasterAnalyzer* masterDisplay=nullptr;
-        juce::TextButton overlay{TRANS("Overlay")};
         void mouseDown(const juce::MouseEvent& event) override {
             if (event.mods.isPopupMenu() && contextMenu) contextMenu();
         }

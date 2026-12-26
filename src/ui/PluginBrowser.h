@@ -12,6 +12,8 @@ public:
     bool hasScanCache() const { return cache_.existsAsFile(); }
     void scan();
     void showSamples(bool);
+    void showInstruments();
+    std::function<void(const juce::PluginDescription&)> onInstrument;
     std::function<void(bool)> onTabChanged;
     std::function<void(const juce::PluginDescription&)> onToolMenu;
     static bool supportsSample(const juce::File& file) { return file.hasFileExtension("wav;aif;aiff;flac;mp3;mid;midi;ostf;ostfp"); }

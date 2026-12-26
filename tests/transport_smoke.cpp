@@ -190,6 +190,20 @@ bool checkPerformanceAudio() {
         if (std::abs(audio.getSample(0,0)-.2f)>.005f || std::abs(audio.getSample(1,95)-.2f)>.005f) {
             std::cerr << "Monitor levels " << audio.getSample(0,0) << ", " << audio.getSample(1,95) << '\n'; return false;
         }
+        ostfstudio::ChannelMix inverted;
+        inverted.invertPolarity = true;
+        juce::AudioBuffer<float> original;
+        original.makeCopyOf(audio);
+        // Replay the same pan envelope so the only change is polarity.
+        inputMonitor.seekToTick(0);
+        inputMonitor.setChannelMix(0,inverted,true,0);
+        inputMonitor.renderBlock(audio.getArrayOfWritePointers(),2,96,input.getArrayOfReadPointers(),2);
+        for (int channel=0; channel<2; ++channel)
+            for (int sample=0; sample<96; ++sample)
+                if (std::abs(audio.getSample(channel,sample)+original.getSample(channel,sample))>1.e-6f) {
+                    std::cerr << "Polarity mismatch at channel " << channel << " sample " << sample << '\n';
+                    return false;
+                }
         inputMonitor.stop();
     }
     {

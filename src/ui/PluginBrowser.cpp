@@ -45,7 +45,11 @@ public:
     Item(juce::String label, juce::String id = {}, Kind category = Kind::all)
         : label_(std::move(label)), id_(std::move(id)), category_(category) {}
     bool mightContainSubItems() override { return id_.isEmpty(); }
-    std::function<void()> openMenu;
+    std::function<void()> openMenu, assign;
+    void itemDoubleClicked(const juce::MouseEvent& event) override {
+        if (assign) assign();
+        else juce::TreeViewItem::itemDoubleClicked(event);
+    }
     void itemClicked(const juce::MouseEvent& e) override {
         if (e.mods.isPopupMenu() && openMenu) openMenu();
         else juce::TreeViewItem::itemClicked(e);
@@ -173,6 +177,14 @@ PluginBrowser::~PluginBrowser() {
     tree_.setRootItem(nullptr);
     if (scanProcess_ && scanProcess_->isRunning()) scanProcess_->kill();
     if (scanStatus_ != juce::File{}) scanStatus_.deleteFile();
+}
+
+void PluginBrowser::showInstruments() {
+    showSamples(false);
+    typeButtons_[size_t(Kind::instrument)].setToggleState(true,juce::dontSendNotification);
+    manufacturer_.setSelectedId(1,juce::dontSendNotification);
+    search_.setText({},false);
+    refreshTree();
 }
 
 void PluginBrowser::showSamples(bool show) {
@@ -453,6 +465,8 @@ void PluginBrowser::refreshTree() {
             auto item = std::make_unique<Item>(plugin.name, plugin.createIdentifierString(), browserCategory(plugin));
             if (plugin.pluginFormatName == "VST3")
                 item->openMenu = [this, plugin] { if (onToolMenu) onToolMenu(plugin); };
+            if (browserCategory(plugin) == Kind::instrument)
+                item->assign = [this, plugin] { if (onInstrument) onInstrument(plugin); };
             group->addSubItem(item.release());
         }
         next->addSubItem(group.release());

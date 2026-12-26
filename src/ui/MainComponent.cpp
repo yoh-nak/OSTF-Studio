@@ -299,8 +299,14 @@ class InspectorStack final : public juce::Component {
 public:
     void setInstrument(juce::Component& panel) {
         addAndMakeVisible(panel);
-        panel.setBounds(0, 0, 246, 77);
+        panel.setBounds(0, 0, 246, 104);
         instrumentHeight_ = panel.getHeight() + 4;
+        layout();
+    }
+
+    void setClipDisplay(juce::Component& panel) {
+        clip_ = &panel;
+        addAndMakeVisible(panel);
         layout();
     }
 
@@ -321,6 +327,10 @@ private:
         if (layingOut_) return;
         const juce::ScopedValueSetter<bool> guard(layingOut_, true);
         int y = instrumentHeight_;
+        if (clip_) {
+            clip_->setTopLeftPosition(0,y);
+            y = clip_->getBottom()+4;
+        }
         for (size_t i = 0; i < sections_.size(); ++i) {
             if (!sections_[i]) continue;
             headers_[i]->setBounds(0, y, 246, 24);
@@ -329,6 +339,7 @@ private:
         }
         setSize(246, y);
     }
+    juce::Component* clip_ = nullptr;
     int instrumentHeight_ = 0;
     bool layingOut_ = false;
     std::array<juce::Component*, 3> headers_{};
@@ -1092,6 +1103,29 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         vocalLane_.repaint(); repaint();
     };
     addChildComponent(inspectorTitle_);
+    const auto bindSwitch = [this](juce::Button& button,const juce::String& id,auto apply) {
+        button.setComponentID("inspector-"+id);
+        button.onClick = [this, apply] {
+            if (inspectedTrack_ && inspectedTrack_ == selectedTrack_ && *inspectedTrack_ < mixer_.trackCount())
+                apply(*inspectedTrack_,mixer_.channel(*inspectedTrack_));
+            syncInspectorSwitches();
+        };
+        addChildComponent(button);
+    };
+    bindSwitch(inspectorMute_, "mute", [this](size_t i,const auto& mix){ mixer_.setMuted(i,!mix.muted); });
+    bindSwitch(inspectorSolo_, "solo", [this](size_t i,const auto& mix){ mixer_.setSoloed(i,!mix.soloed); });
+    bindSwitch(inspectorCue_, "cue", [this](size_t i,const auto& mix){ mixer_.setCue(i,!mix.cue); });
+    bindSwitch(inspectorArm_, "arm", [this](size_t i,const auto&){ setRecordArm(i,!isArmed(project_->trackIds[int(i)])); });
+    bindSwitch(inspectorPolarity_, "polarity", [this](size_t i,const auto& mix){
+        if (!externalMidi(i)) mixer_.setInverted(i,!mix.invertPolarity);
+    });
+    inspectorMute_.setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xffffce42));
+    inspectorMute_.setColour(juce::TextButton::textColourOnId,juce::Colour(0xff211f15));
+    inspectorSolo_.setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xff277bdf));
+    inspectorArm_.setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xffdd343e));
+    inspectorPolarity_.setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xff216e68));
+    inspectorPolarity_.setTitle(TRANS("Invert polarity"));
+    inspectorPolarity_.setTooltip(TRANS("Invert polarity"));
     inspectorTitle_.setFont(juce::FontOptions(15.f, juce::Font::bold));
     inspectorTitle_.setColour(juce::Label::textColourId, juce::Colour(accent));
     addChildComponent(inspectorView_);
@@ -1472,6 +1506,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
         if (liveMatrix_.isVisible()) liveMatrix_.setTrackMute(index,mix.muted);
         controls.cue.setToggleState(mix.cue, juce::dontSendNotification);
         controls.solo.setToggleState(mix.soloed, juce::dontSendNotification);
+        if (inspectedTrack_==index) syncInspectorSwitches();
         controls.volume.setValue(mix.volumeDb, juce::dontSendNotification);
         controls.pan.setValue(mix.pan * 100.0f, juce::dontSendNotification);
         updateTransportMix();
@@ -2130,6 +2165,12 @@ void MainComponent::chooseHardwareOutput(bool cue, juce::Component* anchor) {
 PluginBrowser& MainComponent::ensurePluginBrowser() {
     if (!pluginBrowser_) {
         pluginBrowser_ = std::make_unique<PluginBrowser>();
+        pluginBrowser_->onInstrument = [this](const juce::PluginDescription& type) {
+            if (!project_ || !selectedTrack_ || recordTrack_ || *selectedTrack_>=trackControls_.size()) return;
+            const auto i = *selectedTrack_;
+            if (project_->trackKinds[i]!=ostfstudio::TrackKind::audio && !externalMidi(i))
+                loadTrackPlugin(i,type);
+        };
         pluginBrowser_->onToolMenu = [this](const auto& type) { showSdkToolMenu(type); };
         pluginBrowser_->onTabChanged = [this](bool samples) {
             pluginBrowserButton_.setToggleState(!samples, juce::dontSendNotification);
@@ -2178,6 +2219,26 @@ void MainComponent::addInspectorSection(InspectorSection section, std::unique_pt
     stack.install(static_cast<size_t>(section), heading, std::move(panel));
 }
 
+void MainComponent::syncInspectorSwitches() {
+    if (!project_ || !inspectedTrack_ || *inspectedTrack_ >= mixer_.trackCount()
+        || *inspectedTrack_ >= trackControls_.size()) return;
+    const auto i = *inspectedTrack_;
+    const auto& mix = mixer_.channel(i);
+    auto& strip = *trackControls_[i];
+    const auto mirror = [](juce::Button& target,juce::Button& source,bool on) {
+        target.setToggleState(on,juce::dontSendNotification);
+        target.setTooltip(source.getTooltip());
+        target.setTitle(TRANS("Track inspector") + " / " + source.getTitle());
+    };
+    mirror(inspectorMute_,strip.mute,mix.muted);
+    mirror(inspectorSolo_,strip.solo,mix.soloed);
+    mirror(inspectorCue_,strip.cue,mix.cue);
+    mirror(inspectorArm_,strip.arm,isArmed(project_->trackIds[int(i)]));
+    inspectorArm_.setEnabled(!recordTrack_ && i<project_->sourceTrackCount());
+    inspectorPolarity_.setToggleState(mix.invertPolarity,juce::dontSendNotification);
+    inspectorPolarity_.setEnabled(!externalMidi(i));
+}
+
 void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
     const auto next = inspectorVisible() ? selectedTrack_ : std::optional<size_t>{};
     const bool changed = next != inspectedTrack_;
@@ -2185,13 +2246,16 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
         if (inspectedTrack_) {
             auto& old = *trackControls_[*inspectedTrack_];
             old.instrumentPanel.setVisible(false);
-            for (auto* b : {&old.mix, &old.effects.button, &old.tools, &old.overlay}) b->setVisible(false);
+            old.clipDisplay.setVisible(false);
+            for (auto* b : {&old.mix, &old.effects.button, &old.tools}) b->setVisible(false);
         }
         inspectorView_.setViewedComponent(nullptr);
         inspectedTrack_ = next;
     }
     inspectorView_.setVisible(next.has_value());
     inspectorTitle_.setVisible(next.has_value());
+    const std::array<juce::Button*,5> switches{&inspectorMute_,&inspectorSolo_,&inspectorArm_,&inspectorCue_,&inspectorPolarity_};
+    for (auto* button : switches) button->setVisible(next.has_value());
     if (!next) return;
     const auto index = *next;
     auto& strip = *trackControls_[index];
@@ -2199,15 +2263,18 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
     inspectorTitle_.setBounds(area.removeFromTop(31));
     inspectorTitle_.setText(juce::String(int(index+1)) + "   " + juce::String::fromUTF8(project_->trackLanes[index].label),
                             juce::dontSendNotification);
-    strip.overlay.setBounds(area.removeFromTop(27).reduced(1,2));
+    auto row = area.removeFromTop(30);
+    for (auto* button : switches) button->setBounds(row.removeFromLeft(49).reduced(1,2));
+    syncInspectorSwitches();
+    refreshClipDisplay(index);
     inspectorView_.setBounds(area);
     const bool instrument = project_->trackKinds[index] != ostfstudio::TrackKind::audio;
     if (instrument) refreshInstrumentControls(index);
     if (!changed) return;
-    addAndMakeVisible(strip.overlay);
     auto* stack = new InspectorStack();
     inspectorView_.setViewedComponent(stack);
     if (instrument) stack->setInstrument(strip.instrumentPanel);
+    stack->setClipDisplay(strip.clipDisplay);
     showTrackMix(index);
     showEffects(false,index);
     showToolMenu(index);
@@ -5298,6 +5365,7 @@ void MainComponent::refreshMidiRoutes() {
         strip.arm.setToggleState(armed, juce::dontSendNotification);
         strip.arm.setTooltip(armed ? TRANS("Record armed. Press Record to start.") : TRANS("Arm this track for recording"));
     }
+    syncInspectorSwitches();
     const juce::SpinLock::ScopedLockType lock(surfaceLock_);
     inputMonitors_ = std::move(monitors);
     const int arm = project_->trackIds.indexOf(armedId_);
@@ -5400,6 +5468,7 @@ void MainComponent::showTrackInput(std::size_t i, juce::Component* anchor) {
             }
             if (item >= 10000 && item < 10000+overlays.size()) {
                 safe->midiOverlays_[id] = overlays[item-10000];
+                if (safe->inspectedTrack_) safe->refreshClipDisplay(*safe->inspectedTrack_);
                 safe->saveMidiRoutes(); safe->repaint(); return;
             }
             if (item >= 1000 && item <= 1002) {
@@ -5585,11 +5654,12 @@ void MainComponent::rebuildTrackControls() {
         controls->tools.getProperties().set("inspectorLabel", TRANS("Tools"));
         controls->mix.getProperties().set("inspectorLabel", TRANS("Mixer"));
         controls->effects.button.getProperties().set("inspectorLabel", "FX");
-        controls->overlay.getProperties().set("inspectorLabel", TRANS("Choose parameters shown over clips"));
-        controls->overlay.setComponentID("track-overlay-"+juce::String(int(i)));
-        controls->overlay.setTooltip(TRANS("Choose parameters shown over clips"));
-        controls->overlay.onClick = [this,i] { showTrackOverlay(i); };
-
+        controls->clipDisplay.setComponentID("clip-display");
+        controls->clipTitle.setText(TRANS("Clip display"),juce::dontSendNotification);
+        controls->clipTitle.setColour(juce::Label::textColourId,juce::Colour(accent));
+        controls->clipTitle.setFont(juce::FontOptions(12.f,juce::Font::bold));
+        controls->clipTitle.setBounds(0,0,246,19);
+        controls->clipDisplay.addAndMakeVisible(controls->clipTitle);
         controls->meter.updateVu({});
         controls->mix.setTooltip(TRANS("Track volume, pan, sends and routing"));
         controls->preset.setFont(juce::FontOptions(10.0f));
@@ -5623,6 +5693,14 @@ void MainComponent::rebuildTrackControls() {
             controls->choose.setBounds(0,50,112,26);
             controls->editInstrument.setBounds(114,50,58,26);
             controls->routingMenu.setBounds(174,50,72,26);
+            panel.addAndMakeVisible(controls->instrumentBrowser);
+            controls->instrumentBrowser.setBounds(0,78,246,25);
+            controls->instrumentBrowser.setComponentID("instrument-browser");
+            controls->instrumentBrowser.setTooltip(TRANS("Double-click an instrument to load it on the selected track."));
+            controls->instrumentBrowser.onClick = [this] {
+                if (!pluginBrowserButton_.getToggleState()) togglePluginBrowser();
+                ensurePluginBrowser().showInstruments();
+            };
         }
         trackControls_.push_back(std::move(controls));
     }
@@ -5755,6 +5833,7 @@ void MainComponent::refreshInstrumentControls(size_t index) {
     const bool ready = !host.loading && !strip.loading && !external;
     strip.editInstrument.setEnabled(ready && host.instance != nullptr);
     strip.choose.setEnabled(ready && !recordTrack_);
+    strip.instrumentBrowser.setEnabled(!external && !recordTrack_);
     const auto channel = "Ch " + juce::String(strip.midiChannel);
     const bool shared = destination != index || hasSharedParts(index);
     const auto caption = external ? "MIDI OUT  /  " + channel
@@ -6510,7 +6589,7 @@ void MainComponent::showTrackMix(std::size_t index) {
     addInspectorSection(InspectorSection::mix, mixer_.channelModule(index,
         [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_, index] {
             return safe && safe->projectGeneration_ == generation && safe->inspectedTrack_ == index;
-        }, {}));
+        }));
 }
 
 void MainComponent::setupOutputTracks() {
@@ -9159,29 +9238,56 @@ juce::String MainComponent::takeOrderKey(const juce::String& group) const {
 juce::String MainComponent::displayedMidiOverlay(size_t track) const {
     const auto choice = midiOverlays_.find(project_->trackIds[int(track)]);
     if (choice != midiOverlays_.end()) return choice->second;
-    if (track < automationLanes_.size() && !automationLanes_[track].empty())
+    // A score edit can replace the curves before the next lane layout.
+    if (track < automationLanes_.size() && !automationLanes_[track].empty()
+        && track < project_->performanceCurves.size()
+        && automationLanes_[track].front() < project_->performanceCurves[track].size())
         return project_->performanceCurves[track][automationLanes_[track].front()].label;
     return {};
 }
 
-void MainComponent::showTrackOverlay(size_t track) {
+void MainComponent::refreshClipDisplay(size_t track) {
     if (!project_ || track >= trackControls_.size()) return;
     const auto id = project_->trackIds[int(track)];
     juce::StringArray options{"Off", "All", "Volume", "Pan"};
     if (project_->trackKinds[track] != ostfstudio::TrackKind::audio) {
         options.addArray(juce::StringArray{"Velocity","MIDI CC","CC 7 (Volume)","CC 10 (Pan)","Aftertouch","Pitch bend"});
-        for (const auto& curve : project_->performanceCurves[track])
-            if (curve.enabled && curve.control.type.isNotEmpty()) options.addIfNotAlreadyThere(curve.label);
+        if (track < project_->performanceCurves.size())
+            for (const auto& curve : project_->performanceCurves[track])
+                if (curve.enabled && curve.control.type.isNotEmpty()) options.addIfNotAlreadyThere(curve.label);
     }
-    juce::PopupMenu menu;
+    auto& strip = *trackControls_[track];
+    if (strip.clipOptions != options) {
+        strip.clipOptions = options;
+        strip.clipButtons.clear();
+        int y = 19;
+        for (int i=0; i<options.size();) {
+            const int columns = i<4 ? 4 : i<10 ? 2 : 1;
+            for (int col=0; col<columns && i<options.size(); ++col,++i) {
+                const auto key = options[i];
+                auto button = std::make_unique<juce::TextButton>(juce::translate(key));
+                button->setComponentID("clip-display-"+key);
+                button->setTooltip(juce::translate(key));
+                button->setColour(juce::TextButton::buttonOnColourId,juce::Colour(0xff216e68));
+                button->setBounds(col*246/columns,y,246/columns-1,23);
+                button->onClick = [this,track,id,key] {
+                    if (!project_ || inspectedTrack_!=track || project_->trackIds[int(track)]!=id) return;
+                    midiOverlays_[id]=key;
+                    saveMidiRoutes();
+                    refreshClipDisplay(track);
+                    repaint();
+                };
+                strip.clipDisplay.addAndMakeVisible(*button);
+                strip.clipButtons.push_back(std::move(button));
+            }
+            y+=25;
+        }
+        strip.clipDisplay.setSize(246,y);
+    }
     auto selected = displayedMidiOverlay(track);
-    for (int i=0;i<options.size();++i)
-        menu.addItem(i+1,juce::translate(options[i]),true,options[i]==(selected.isEmpty()?"Off":selected));
-    menu.showMenuAsync(juce::PopupMenu::Options{}.withTargetComponent(trackControls_[track]->overlay.isShowing() ? static_cast<juce::Component*>(&trackControls_[track]->overlay) : &trackControls_[track]->mix),
-        [safe=juce::Component::SafePointer<MainComponent>(this),generation=projectGeneration_,id,options](int item) {
-            if (!safe || generation!=safe->projectGeneration_ || !juce::isPositiveAndBelow(item-1,options.size())) return;
-            safe->midiOverlays_[id]=options[item-1]; safe->saveMidiRoutes(); safe->repaint();
-        });
+    if (selected.isEmpty()) selected = "Off";
+    for (int i=0; i<options.size(); ++i)
+        strip.clipButtons[size_t(i)]->setToggleState(options[i]==selected,juce::dontSendNotification);
 }
 
 void MainComponent::openRecordedController(size_t track, juce::String label) {
@@ -9665,6 +9771,16 @@ void MainComponent::resized() {
     footer.removeFromRight(8);
     statusLabel_.setBounds(footer);
     auto editor = getWorkspace();
+    // Refresh curve indices before the inspector reads the default clip overlay.
+    if (project_ && workspaceMode_ == WorkspaceMode::arrangement) {
+        automationLanes_.assign(trackControls_.size(), {});
+        for (size_t i = 0; i < std::min(automationLanes_.size(), project_->performanceCurves.size()); ++i) {
+            const auto& curves = project_->performanceCurves[i];
+            for (size_t j = 0; j < curves.size(); ++j)
+                if (curves[j].enabled && curves[j].control.type.isNotEmpty() && curves[j].control.type != "programChange" && !curves[j].points.empty())
+                    automationLanes_[i].push_back(j);
+        }
+    }
     layoutTrackInspector(editor);
     trackHeaderWidth = std::min(preferredHeaderWidth_, std::max(320, editor.getWidth() - 145));
     trackNameWidth = std::clamp(trackHeaderWidth - 295, 76, 205);
@@ -9741,13 +9857,6 @@ void MainComponent::resized() {
         const int globalHeight = timelineRowHeight() + (theoryVisible_ ? (2 * timelineRowHeight()) : 0) + static_cast<int>(view.globalLanes.size())
             * groupDefaults_[static_cast<std::size_t>(HeightGroup::lanes)];
         int contentHeight = globalHeight + (outputs ? arrangementHeadingHeight : 0);
-        automationLanes_.assign(trackControls_.size(), {});
-        for (size_t i = 0; i < std::min(automationLanes_.size(), project_->performanceCurves.size()); ++i) {
-            const auto& curves = project_->performanceCurves[i];
-            for (size_t j = 0; j < curves.size(); ++j)
-                if (curves[j].enabled && curves[j].control.type.isNotEmpty() && curves[j].control.type != "programChange" && !curves[j].points.empty())
-                    automationLanes_[i].push_back(j);
-        }
         takeLanes_.assign(trackControls_.size(), {});
         std::map<std::pair<int,juce::String>,std::vector<ostfstudio::ScoreCompChoice>> groups;
         if (showTakeLanes_) for (const auto& comp:project_->compChoices) {
@@ -10282,7 +10391,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             }
             for (const auto& curve:curves) {
                 const auto type=curve.control.type;
-                if (!curve.enabled || type.isEmpty() || type=="programChange") continue;
+                if (!curve.enabled || type.isEmpty()) continue;
                 const bool cc=type=="controlChange", bend=type=="pitchBend";
                 const bool pressure=type=="polyPressure" || type=="channelPressure";
                 if (!all && mode!=curve.label && !(cc && mode=="MIDI CC") && !(pressure && mode=="Aftertouch")

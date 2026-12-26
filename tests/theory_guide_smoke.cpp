@@ -291,7 +291,7 @@ int checkTheoryGuide(const juce::File& demo) {
         if (project->savedMix) mixer.restore(*project->savedMix);
         while (mixer.returnCount() < ostfstudio::maxMixerReturns) mixer.addReturn();
         mixer.setSize(2260, 680);
-        auto module=mixer.channelModule(keys,[]{return true;},[]{});
+        auto module=mixer.channelModule(keys,[]{return true;});
         module->setLookAndFeel(&main.getLookAndFeel());
         juce::Viewport* sendView=nullptr;
         for (auto* c:module->getChildren()) if (auto* vp=dynamic_cast<juce::Viewport*>(c)) sendView=vp;
@@ -305,7 +305,8 @@ int checkTheoryGuide(const juce::File& demo) {
             occupied.add(cell->getBounds());
             juce::Slider* control=nullptr;
             for (auto* child:cell->getChildren()) if (auto* knob=dynamic_cast<juce::Slider*>(child)) control=knob;
-            if (!control || control->getHeight()<32) return 173;
+            if (!control || control->getSliderStyle()!=juce::Slider::LinearHorizontal
+                || control->getWidth()<145 || control->getHeight()<24) return 173;
             control->setValue(8.*(i+1),juce::sendNotificationSync);
             if (std::abs(mixer.channel(keys).returnSends[size_t(i)]-.08*(i+1))>.0001) return 174;
         }
