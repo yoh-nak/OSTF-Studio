@@ -1,5 +1,24 @@
 # OSTF Studio development handoff
 
+## 2026-12-26 — Selected track inspector
+
+Branch `codex/track-inspector` builds on `codex/sdk-1-1-28`. Studio UI only.
+Reviewed SDK 1.1.28 scope and guide at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc.
+Tool discovery, host transactions, metering DSP and file contracts are unchanged.
+Select a track in Paper Lantern Replies and switch Mixer, FX and Tools on the left.
+View → Track inspector overrides the automatic 920 px visibility threshold.
+Global tools and output FX still use callouts. Clear the drum grid binding before
+replacing the project because inspector changes can resize it before editor refresh.
+
+Windows x64 Release built locally in build-win-plugins. The running app locked
+the default binary, so MSBuild linked OSTFStudio-Inspector.exe in the same Release
+directory. A local CTest definition copy targeted that binary. For a fresh build
+use the normal OSTFStudio target and run Release CTest with the ostf_studio_ prefix
+for languages, transport, cc_demo, pitch_demo, guitar_takes, live_session, track_view,
+vocal_piano, track_tools, piano_edits, stock_effects and plugin_focus. All 12 passed
+after the narrow layout and drum binding fixes. Reviewed two demo snapshots.
+Manual listening, hardware I/O, macOS, CI and packaging remain unverified.
+
 ## 2026-12-26 — Single-note SDK pitch export
 
 Studio `codex/sdk-1-1-28` uses SDK 1.1.28 (79bc49525) and `codex/studio-singer-128` (7c2a65a90). Right-click a single pitch note for offline source WAV export. The SDK needs a measured voiced contour and limited mono PCM16 input. Keep general analysis and AudioPitchWarp unchanged. Windows x64 Release built locally. CTest passed sdk_pin, audio_pitch_render, sdk_pitch_copy, studio_languages, studio_transport, studio_pitch_demo and studio_vocal_piano (ostf_ prefix). Build SDK examples/pitch_pcm.cpp as C++17 with sdk/portable-dsp/include, then run `python sdk/portable-dsp/examples/check_studio_pitch.py --probe <ostf_pitch_probe> --reference <pitch_pcm>` from the SDK checkout. Median pitch matched within 1e-8 Hz and PCM matched exactly at 16, 44.1 and 48 kHz. GUI interaction, listening, macOS, CI and packaging remain unverified.

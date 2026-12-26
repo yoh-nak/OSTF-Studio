@@ -423,9 +423,10 @@ private:
             studio.preferredHeaderWidth_=width;
             studio.resized();
             const auto& strip=*studio.trackControls_[lead];
-            if (!strip.mix.isVisible() || strip.volume.isShowing() || strip.pan.isShowing()
-                || strip.meter.getWidth()<140 || strip.meter.getHeight()<22
-                || strip.meter.getBounds().intersects(strip.input.getBounds())) return 37;
+            if (strip.volume.isShowing() || strip.pan.isShowing() || !strip.meter.hasAnalyzerSpace()
+                || strip.meter.getWidth() < studio.trackHeaderWidth - 25) return 37;
+            for (const auto* action : {&strip.tools, &strip.effects.button, &strip.mix, &strip.overlay})
+                if (action->getParentComponent() == &studio.rowOverlay_) return 37;
         }
         studio.preferredHeaderWidth_=previousWidth;
         studio.resized();
@@ -1548,6 +1549,7 @@ private:
             if (studio.globalToolDropHighlight_) return 166;
         } else studio.addTool(studio.globalToolOwner,*scale);
         if (studio.globalTools_.toolSlots.size()!=1 || !studio.globalTools_.toolSlots.front()->editor) return 127;
+        studio.selectTrack(audio);
         if (!studio.trackControls_[audio]->tools.isVisible() || !studio.globalTools_.tools.isVisible()) return 133;
         studio.addTool(audio,*splitter);
         if (!studio.trackControls_[audio]->toolSlots.empty()) return 129;
@@ -1567,6 +1569,7 @@ private:
         juce::MemoryInputStream voicedInput(voicedJson.toRawUTF8(),voicedJson.getNumBytesAsUTF8(),false);
         if (!studio.openPreview(voicedInput,{},true) || !studio.project_->chordVoicingTrack) return 152;
         const auto voicing=*studio.project_->chordVoicingTrack;
+        studio.selectTrack(voicing);
         if (!studio.trackControls_[voicing]->tools.isVisible()) return 153;
         studio.addTool(voicing,*motif);
         if (!studio.trackControls_[voicing]->toolSlots.empty()) return 154;
@@ -2353,11 +2356,14 @@ int checkLiveSession(const juce::File& fixture) {
         const auto savedMode = main.trackDisplayMode_.getSelectedId();
         main.trackDisplayMode_.setSelectedId(1,juce::dontSendNotification); main.resized();
         auto& strip = *main.trackControls_[track];
-        if (!strip.recordingMeter.isVisible() || strip.meter.isVisible() || !strip.inputGain.isVisible()) return 53;
+        if (!strip.recordingMeter.isVisible() || strip.meter.isVisible() || strip.recordingMeter.getWidth() < 140) return 53;
         main.trackDisplayMode_.setSelectedId(2,juce::dontSendNotification); main.resized();
-        if (!strip.recordingMeter.isVisible() || !strip.meter.isVisible() || !strip.inputGain.isVisible()
-            || !strip.input.isVisible() || strip.input.getWidth() < 24 || strip.recordingMeter.getWidth() < 12
-            || strip.meter.getBounds().intersects(strip.recordingMeter.getBounds())) return 54;
+        if (strip.recordingMeter.isVisible() || !strip.meter.isVisible() || strip.meter.getWidth() < 140) return 54;
+        const auto trackId = main.project_->trackIds[int(track)];
+        const auto originalGain = main.audioInputs_[trackId].gainDb;
+        main.mixer_.inputGainChanged(track, 6.5);
+        if (main.audioInputs_[trackId].gainDb != 6.5) return 54;
+        main.mixer_.inputGainChanged(track, originalGain);
         if (!capture("OSTF_AUDIO_PITCH_DEMO_PNG")) return 23;
         main.trackDisplayMode_.setSelectedId(savedMode,juce::dontSendNotification); main.resized();
         auto& editor = main.audioEditor_;
@@ -2481,9 +2487,13 @@ int checkLiveSession(const juce::File& fixture) {
         const auto first = main.controllerEditor_.points.front();
         if (first.tick != 0 || juce::roundToInt(first.value * 127) != 66) return 16;
         if (!capture("OSTF_CC_DEMO_PNG")) return 17;
-        main.showTrackMix(track);
-        auto* box=dynamic_cast<juce::CallOutBox*>(juce::Component::getCurrentlyModalComponent());
-        auto* panel=box ? box->getChildComponent(0) : nullptr;
+        main.trackControls_[track]->effects.button.onClick();
+        if (!main.inspectorView_.isVisible() || main.inspectedTrack_ != track
+            || main.inspectorPage_ != MainComponent::InspectorPage::effects
+            || main.inspectorView_.getRight() > main.rowOverlay_.getX()
+            || juce::Component::getCurrentlyModalComponent()) return 40;
+        main.trackControls_[track]->mix.onClick();
+        auto* panel=main.inspectorView_.getViewedComponent();
         if (!panel || panel->getHeight()>285 || !findControl<juce::TextButton>(*panel,
                 juce::String::fromUTF8(main.project_->trackLanes[track].label) + " module input")) return 40;
         const auto children=panel->getChildren();
@@ -2491,7 +2501,6 @@ int checkLiveSession(const juce::File& fixture) {
                 auto* slider=dynamic_cast<const juce::Slider*>(item);
                 return slider && slider->getSliderStyle()==juce::Slider::LinearVertical;
             }) || !capture("OSTF_MIX_MODULE_PNG",panel)) return 41;
-        box->exitModalState(0); box->setVisible(false);
         main.editPerformancePoint(first.id, 0, 42.0 / 127);
         if (juce::roundToInt(main.controllerEditor_.points.front().value * 127) != 42) return 18;
         return 0;
@@ -2553,8 +2562,7 @@ int checkLiveSession(const juce::File& fixture) {
             const auto first=slots.size();
             main.restoreTools(track,juce::JSON::parse(R"([{"class":"test-a","name":"First"},{"class":"test-b","name":"Second"}])"));
             main.showToolMenu(track);
-            auto* box=dynamic_cast<juce::CallOutBox*>(juce::Component::getCurrentlyModalComponent());
-            auto* panel=box ? box->getChildComponent(0) : nullptr;
+            auto* panel=main.inspectorView_.getViewedComponent();
             if (!panel) return 35;
             auto* from=panel->findChildWithID("chain-handle-"+juce::String(int(first+1)));
             auto* to=panel->findChildWithID("chain-handle-"+juce::String(int(first+2)));
@@ -2573,7 +2581,6 @@ int checkLiveSession(const juce::File& fixture) {
             bypass->onClick();
             const auto saved=main.saveTools(track);
             if (saved[int(first)]["class"]!="test-b" || bool(saved[int(first)]["enabled"])) return 39;
-            box->exitModalState(0); box->setVisible(false);
             slots.resize(first);
         }
     }
@@ -2940,7 +2947,7 @@ int checkTrackView(const juce::File& fixture) {
     if (!melody || melody->height() != 100) return 92;
     auto* arm = findControl<juce::TextButton>(main, tracks->getText() + " record arm");
     auto* input = findControl<juce::TextButton>(main, tracks->getText() + " MIDI input");
-    if (!arm || !arm->isVisible() || !input || !input->isVisible()) return 105;
+    if (!arm || !arm->isVisible() || input) return 105;
     auto* mixerArm = findControl<juce::TextButton>(main, tracks->getText() + " mixer record arm");
     if (!mixerArm) return 106;
     arm->onClick();
@@ -2986,21 +2993,12 @@ int checkTrackView(const juce::File& fixture) {
     const auto audioTrack = tracks->getSelectedId();
     auto* mixGain = findControl<juce::Slider>(main, tracks->getText() + " mixer input gain");
     auto* trackGain = findControl<juce::Slider>(main, tracks->getText() + " input gain");
-    if (!mixGain || !trackGain) {
-        std::cerr << "Missing gain controls for " << tracks->getText() << " (mixer " << (mixGain != nullptr)
-                  << ", track " << (trackGain != nullptr) << ")\n";
-        return 264;
-    }
+    if (!mixGain || trackGain) return 264;
     mixGain->setValue(6.5,juce::sendNotificationSync);
-    if (std::abs(trackGain->getValue() - 6.5) > 0.000001) {
-        std::cerr << "Track gain after mixer change: " << trackGain->getValue() << '\n';
-        return 264;
-    }
-    trackGain->setValue(0,juce::sendNotificationSync);
-    if (std::abs(mixGain->getValue()) > 0.000001) {
-        std::cerr << "Mixer gain after track change: " << mixGain->getValue() << '\n';
-        return 264;
-    }
+    tracks->setSelectedId(1, juce::sendNotificationSync);
+    tracks->setSelectedId(audioTrack, juce::sendNotificationSync);
+    if (mixGain->getValue() != 6.5) return 264;
+    mixGain->setValue(0,juce::sendNotificationSync);
     tracks->setSelectedId(1, juce::sendNotificationSync);
     if (audioEditor->isVisible()) return 52;
     tracks->setSelectedId(audioTrack, juce::sendNotificationSync);

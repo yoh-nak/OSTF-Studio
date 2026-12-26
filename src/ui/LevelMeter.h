@@ -87,6 +87,7 @@ public:
         clipUntil_.fill(0.0);
         repaint();
     }
+    bool hasAnalyzerSpace() const { return !vertical_ && getWidth() >= 170 && getHeight() >= 26; }
     void paint(juce::Graphics& g) override {
         auto bars = getLocalBounds().toFloat();
         if (!vertical_ && sourceLabel_.isNotEmpty() && bars.getHeight()>=24) {
@@ -94,8 +95,10 @@ public:
             g.fillRoundedRectangle(bars,3.f);
             bars.reduce(4.f,2.f);
         }
-        if ((showVu_ || sourceLabel_.isNotEmpty()) && !vertical_ && bars.getWidth() >= 220 && bars.getHeight() >= 24) {
-            auto needles = bars.removeFromRight(std::min(bars.getWidth()*.42f, bars.getHeight()*4.f));
+        if ((showVu_ || sourceLabel_.isNotEmpty()) && hasAnalyzerSpace()) {
+            const bool frequency = mode_ != ostfstudio::console::ChannelAnalyzer::vu;
+            auto needles = bars.removeFromRight(frequency ? bars.getWidth() * .60f
+                                                        : std::min(bars.getWidth() * .46f, bars.getHeight() * 4.f));
             if (!drawSharedDestination(g,needles)) {
                 if (mode_==ostfstudio::console::ChannelAnalyzer::spectrogram) history_.draw(g,needles);
                 else if (mode_==ostfstudio::console::ChannelAnalyzer::spectrum) ostfstudio::console::drawSpectrumPlot(g,needles,bands_);
@@ -103,15 +106,16 @@ public:
             }
             bars.removeFromRight(5);
         }
-        if (!vertical_ && sourceLabel_.isNotEmpty() && bars.getWidth() >= 210 && bars.getHeight() >= 29) {
+        if (!vertical_ && sourceLabel_.isNotEmpty() && bars.getWidth() >= 106 && bars.getHeight() >= 29) {
             auto readout = bars.removeFromTop(12);
             auto level = [](float x) {
                 return x > .001f ? juce::String(juce::Decibels::gainToDecibels(x),1) : juce::String("-") + juce::String::charToString(0x221e);
             };
             g.setColour(juce::Colour(0xffd6e7e8));
             g.setFont(juce::FontOptions(10.5f));
-            g.drawText(sourceLabel_ + "   PK " + level(std::max(peak_[0],peak_[1])) + "   RMS "
-                + level(std::max(rms_[0],rms_[1])) + " dBFS",readout,juce::Justification::centredLeft);
+            const auto prefix = readout.getWidth() >= 175 ? sourceLabel_ + "   " : juce::String{};
+            g.drawFittedText(prefix + "PK " + level(std::max(peak_[0],peak_[1])) + "   RMS "
+                + level(std::max(rms_[0],rms_[1])), readout.toNearestInt(), juce::Justification::centredLeft, 1);
         }
         const bool scale = vertical_ && bars.getWidth() >= 34 && bars.getHeight() >= 65;
         auto legend = scale ? bars.removeFromLeft(20.0f) : juce::Rectangle<float>{};

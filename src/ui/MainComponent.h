@@ -368,6 +368,14 @@ private:
     void restoreEffects(bool output, std::size_t index, const juce::StringArray& ids);
     PluginBrowser& ensurePluginBrowser();
     DeviceSettingsWindow& ensureDeviceSettings();
+    enum class InspectorPage { mix, effects, tools };
+    InspectorPage inspectorPage_ = InspectorPage::mix;
+    juce::Viewport inspectorView_;
+    juce::Label inspectorTitle_;
+    std::optional<size_t> inspectedTrack_;
+    bool inspectorVisible() const;
+    void layoutTrackInspector(juce::Rectangle<int>);
+    void setInspectorPage(InspectorPage, std::unique_ptr<juce::Component>);
     void showTrackMix(std::size_t index);
     void updatePresetLabel(std::size_t index);
     void refreshEditor();
@@ -466,16 +474,15 @@ private:
     struct TrackControls : ToolChain {
         LevelMeter meter, recordingMeter;
         ViewButton cue{ViewButton::Icon::headphones};
-        juce::Slider inputGain;
         MidiActivityLamp inputLamp;
-        juce::TextButton arm{"R"}, input{"IN"};
+        juce::TextButton arm{"R"};
         TrackRowSize size;
         juce::TextButton mute {"M"};
         juce::TextButton solo {"S"};
         juce::Slider volume, pan;
         StripButton plugin {StripButton::instrument,TRANS("Instrument")};
         juce::TextButton routingMenu {juce::String::charToString(0x25be)};
-        juce::TextButton overlay {TRANS("Overlay")};
+        StripButton overlay {StripButton::overlay,TRANS("Overlay")};
         StripButton mix {StripButton::mix,TRANS("Mix")};
         EffectChain effects;
         juce::Label preset;

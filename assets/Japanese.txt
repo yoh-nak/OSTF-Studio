@@ -41,6 +41,7 @@ countries: jp
 "Format 0 - single track" = "フォーマット 0（1トラックに統合）"
 "Format 1 - separate tracks" = "フォーマット 1（パート別トラック）"
 "Piano Roll" = "ピアノロール"
+"Track inspector" = "トラックインスペクター"
 "Mixer" = "ミキサー"
 "Plug-in Browser" = "プラグインブラウザー"
 "Output Tracks" = "出力トラック"
