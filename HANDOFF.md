@@ -1,4 +1,8 @@
 # OSTF Studio development handoff
+## Public Alpha 4 SDK pin correction
+
+At 3497daea60be9156f007c550a4695c6b82fb2ea4, checks 52081561101 and Windows job in run 52081568267 stopped at the generated scale plan hash before compilation. No release was published. Reproduced both digests from 6cd49f4faa445822ec61a1b247a1bd70b5685dbe using Node 24.19.0. Git blob inputs reproduce the committed JS exactly. CRLF inputs reproduce the old pin. Only the generated digest changed. Rebuild both platforms from the corrected SHA with the same Alpha 4 number.
+
 ## Public Alpha 4 integration
 
 Branch codex/public-alpha-4 combines bd9b403 and ae6476f with 0a280b8 (same generator patch as 111995f) and ae2b3c2. Compared with v1.0.0-public-alpha.3. SDK 1.1.29 scope and guide at 6cd49f4faa445822ec61a1b247a1bd70b5685dbe reviewed. No SDK or format changes in conflict resolution. The installer inventory has 62 VST3s and the illustrated catalogue also covers four Studio tools.

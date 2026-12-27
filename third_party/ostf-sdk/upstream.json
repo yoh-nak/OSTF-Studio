@@ -367,7 +367,7 @@
     },
     {
       "path": "third_party/ostf-sdk/theory/scale-plan.js",
-      "sha256": "96cba177e24083d54566e37594bc57c1a289949708974d674bef243f8a983e55",
+      "sha256": "dbec38c923f7c2cc46087eab5432895ad7174cb853ee61de1e42d4d48ca24a85",
       "sources": [
         "sdk/theory/scales.mjs",
         "sdk/theory/chart.mjs",

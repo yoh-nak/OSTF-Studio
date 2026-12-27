@@ -168,3 +168,7 @@ The pitch renderer and mono_pitch.hpp example now share the SDK 1.1.29 pin. Chec
 The private src/clip_stretch.cpp module comes from sdk/python/src/ostf_sdk/clip_stretch.cpp. Build it against the five header and license files specified by examples/sdk/conversion-host/build_clip_stretch.py. The 1.1.29 dependency hashes match third_party/signalsmith. The upstream header reports 1.3.2 through its version array. Keep the backend and its Python adapter pinned together.
 
 The MIT theory headers, license and generated scale script live in theory/. Capture the UTF-8 stdout of `node sdk/theory/embed.mjs` at the pinned revision as theory/scale-plan.js with LF endings. The Python bundle includes ostf_theory.py and its license. Check the generated archive with `python tools/bundle_sdk_python.py <release-checkout> --check`.
+
+### Reproducing the scale plan
+
+Extract sdk/theory/{scales,chart,plan,embed}.mjs from the pinned Git blobs with LF endings. Run node embed.mjs and capture stdout as bytes. The generated script mixes line endings if the input modules have CRLF. Compare the output byte for byte with theory/scale-plan.js and run python tools/check_ostf_sdk.py after a fresh checkout.
