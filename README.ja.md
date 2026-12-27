@@ -4,6 +4,8 @@
 
 コード、歌詞、テイクを一つのタイムラインで編集・演奏するデスクトップDAWです。単体でも、普段のDAWのVST3音源としても使えます。 [OSTFで広がる曲作りを画像で見る](docs/manual/README.md#ostf-in-practice)
 
+**ChatGPTで作曲して、Studioで演奏。** 4小節を作るプロンプト、OSTF・MIDIの作例、Studioへの取り込み手順を画像で紹介します。[ChatGPTで曲を作り、Studioで開く](docs/manual/chatgpt-files.ja.md)
+
 [![ダウンロード](docs/images/navigation/download-ja.svg)](#downloads) [![操作マニュアル](docs/images/navigation/manual-ja.svg)](docs/manual/README.md) [![プラグイン図鑑](docs/images/navigation/plugins-ja.svg)](docs/plugins/README.md) [![Buy Me a CoffeeでOSTF Studioの開発を応援する](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
 
 OSTF Studioは無料です。Buy Me a Coffeeからのご支援は、音源の開発や動作検証、マニュアルの整備に役立ちます。

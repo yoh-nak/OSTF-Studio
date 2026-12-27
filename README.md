@@ -4,6 +4,8 @@
 
 Arrange chords, lyrics and takes on one musical timeline. Play the song in standalone Studio or load the workstation as a VST3 instrument in your usual DAW. [Explore what a shared OSTF score makes possible.](docs/manual/en.md#ostf-in-practice)
 
+**Compose in ChatGPT, then open the score in Studio.** Try a four-bar prompt, download the matching OSTF and MIDI examples, and follow the illustrated import steps. [ChatGPT file guide](docs/manual/chatgpt-files.en.md)
+
 [![Download](docs/images/navigation/download-en.svg)](#downloads) [![User manual](docs/images/navigation/manual-en.svg)](docs/manual/en.md) [![Plug-in guide](docs/images/navigation/plugins-en.svg)](docs/plugins/en.md) [![Support OSTF Studio on Buy Me a Coffee](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
 
 Studio is free to download. A coffee helps fund the next round of instrument development, testing and documentation.

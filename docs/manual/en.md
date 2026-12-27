@@ -6,6 +6,8 @@ Public Alpha 3 includes the standalone application and 58 VST3s for Windows x64 
 
 [Freeze and unfreeze tracks](#track-freeze)
 
+Start from a description in ChatGPT, then bring the result into Studio as OSTF or MIDI. [Illustrated file guide, prompts and examples](chatgpt-files.en.md)
+
 <a name="ostf-in-practice"></a>
 
 ## Making music with a shared OSTF score
