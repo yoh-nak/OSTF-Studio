@@ -20,6 +20,8 @@
 
 ## 公開アルファ4をダウンロード
 
+2026年12月27日公開。[SHA-256と検証結果](HANDOFF.md) · [過去の配布版](https://github.com/yoh-nak/OSTF-Studio/releases)
+
 Windows x64版とAppleシリコン搭載Mac版を用意しています。
 
 [![Windows x64 Setup](docs/images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.4/OSTF_Studio_1.0.0-public-alpha.4_Windows_x64_Setup.exe) [![macOS Apple silicon](docs/images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.4/OSTF_Studio_1.0.0-public-alpha.4_macOS_arm64.dmg)

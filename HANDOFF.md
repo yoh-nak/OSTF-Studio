@@ -1,5 +1,19 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — Public Alpha 4 published
+
+[Public Alpha 4](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.4) is a pre-release with Latest disabled. Reproduce the binaries from tag v1.0.0-public-alpha.4 at d14e19e12ddc5be4c4db2961a29345ff1221621e. All local and origin branch tips at integration were ancestors of this revision. The verification commit on main only updates documentation.
+
+[Build 72](https://github.com/yoh-nak/OSTF-Studio/actions/runs/52102935046) passed. Windows x64 compiled, passed 129/129 CTests and verified Setup installation and repair on attempt 1. Two macOS runner allocation cancellations preceded attempt 3, which compiled Apple silicon, passed 128/128 CTests and verified DMG installation and offline source configuration. Development checks 52102934986 passed. Windows Release locally passed the SDK pin, clip stretch and duration UI checks after the CMake change. No physical device, third-party DAW or manual GUI validation in this publication. Authenticode, Developer ID and notarization remain unverified.
+
+Downloaded all three public assets without authentication. Sizes and SHA-256 matched GitHub.
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Windows x64 Setup | 285670209 | `9f3a13296c9a53e2170fd1962676b6a54e4c37ec5c1b2465d0927198e94ba780` |
+| macOS arm64 DMG | 466576193 | `0c09ece6784184ed71a32a5b364086aa694e1d16f324b34611a794ae24fc8bbd` |
+| Corresponding source | 215203064 | `9199a4c3f40d6378514d25b1f5a122e7aa5162a0bb2cbca45a375bf01f3094f4` |
+
 ## Public Alpha 4 source archive check
 
 Run 52096358469 on 81ffa2032be9b7ea5f2c0c8289d37f6c30557d1a passed Windows build, tests and installer validation. After macOS capacity cancellation, attempt 2 passed Apple silicon build, tests and DMG installation. The offline Makefiles configure looked for generated/SdkStretchData.cpp instead of generated/Release/SdkStretchData.cpp. Use CMAKE_BUILD_TYPE for single-config generators. NMake offline generation passed locally with cached JUCE, jsoncons and Windows WebView2, including the explicit Release dependency on _stretch_v1.dll. No SDK or format change.

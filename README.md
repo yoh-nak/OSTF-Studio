@@ -20,6 +20,8 @@ A coffee helps fund GM instrument development and playback testing on Windows an
 
 ## Download Public Alpha 4
 
+Published December 27, 2026. [Checksums and verification](HANDOFF.md) · [Earlier releases](https://github.com/yoh-nak/OSTF-Studio/releases)
+
 Windows x64 and Apple silicon Mac installers.
 
 [![Windows x64 Setup](docs/images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.4/OSTF_Studio_1.0.0-public-alpha.4_Windows_x64_Setup.exe) [![macOS Apple silicon](docs/images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.4/OSTF_Studio_1.0.0-public-alpha.4_macOS_arm64.dmg)

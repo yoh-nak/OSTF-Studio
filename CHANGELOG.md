@@ -2,6 +2,8 @@
 
 ## 1.0.0-public-alpha.4
 
+[Published December 27, 2026](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.4) · [Build 72](https://github.com/yoh-nak/OSTF-Studio/actions/runs/52102935046)
+
 The combined installers now include 62 VST3s. Asterism combines Lead and Pad, and five experimental Visual processors join the bundle. New Project Generator and three learning guides run inside Studio. Track freeze, chord voicing edits and SDK 1.1.29 conversion previews are described in the [release notes](docs/releases/v1.0.0-public-alpha.4.md).
 
 ## 1.0.0-public-alpha.3
