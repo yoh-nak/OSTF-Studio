@@ -551,6 +551,20 @@ private:
     static constexpr size_t degreeRack = std::size(globalRacks)-2, functionRack = degreeRack+1;
     static bool globalOwner(size_t i) { return globalToolOwner-i < std::size(globalRacks); }
     std::array<ToolChain,std::size(globalRacks)> laneTools_;
+    struct LaneAudio {
+        EffectChain effects;
+        std::unique_ptr<juce::AudioPluginInstance> instrument;
+        std::unique_ptr<juce::DocumentWindow> editor;
+        bool loading = false;
+    };
+    std::array<LaneAudio,std::size(globalRacks)> laneAudio_;
+    juce::Component laneInstrumentPanel_;
+    juce::Label laneInstrumentLabel_;
+    juce::TextButton laneChoose_{TRANS("Choose instrument")}, laneEdit_{TRANS("Edit")},
+                     laneClear_{TRANS("Clear assignment")}, laneBrowser_{TRANS("Plug-in Browser")};
+    void showLaneAudio(size_t);
+    void loadLaneInstrument(size_t, const juce::PluginDescription&);
+    void editLaneInstrument(size_t);
     std::array<juce::Rectangle<int>,std::size(globalRacks)> globalRows_{};
     std::optional<size_t> inspectedOutput_, displayedOutput_;
     juce::Slider outputFader_;

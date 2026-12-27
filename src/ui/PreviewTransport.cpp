@@ -323,6 +323,11 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
                                        setup.instrument->getTotalNumOutputChannels()});
     for (const auto& chain : inserts) for (auto* effect : chain) if (effect) outputChannels = std::max(outputChannels, 2);
     pluginAudio_.setSize(0, 0);
+    for (const auto& lane : inserts.globalPreviews) {
+        outputChannels = std::max(outputChannels, 2);
+        if (auto* synth = lane.instrument)
+            outputChannels = std::max({outputChannels, synth->getTotalNumInputChannels(), synth->getTotalNumOutputChannels()});
+    }
     if (outputChannels > 0) {
         pluginAudio_.setSize(std::max(2, outputChannels), blockSize);
         keyScratch_.setSize(2,blockSize);
@@ -361,6 +366,17 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
             instruments_[track].instance = setup.instrument;
         }
         inserts_ = inserts;
+        const auto preparePreview = [&](juce::AudioProcessor* processor) {
+            if (!processor) return;
+            processor->setPlayHead(this);
+            processor->setRateAndBufferSizeDetails(sampleRate_, blockSize);
+            processor->prepareToPlay(sampleRate_, blockSize);
+        };
+        for (const auto& lane : inserts_.globalPreviews) {
+            for (auto* tool : lane.tools) preparePreview(tool);
+            preparePreview(lane.instrument);
+            for (auto* fx : lane.effects) preparePreview(fx);
+        }
         for (size_t i = 0; i < instruments_.size(); ++i) if (instruments_[i].external) inserts_[outputCount + i] = {};
         for (const auto& chain : inserts_) for (auto* effect : chain) if (effect) {
             if (auto* key = effect->getBus(true,1)) {
@@ -935,6 +951,18 @@ std::vector<ostfstudio::PitchedNote> PreviewTransport::stop(Cursor* stoppedAt, j
             instance->setPlayHead(nullptr);
         }
     }
+    const auto releasePreview = [](juce::AudioProcessor* processor) {
+        if (!processor) return;
+        processor->reset();
+        processor->releaseResources();
+        processor->setPlayHead(nullptr);
+    };
+    for (const auto& lane : inserts_.globalPreviews) {
+        for (auto* tool : lane.tools) releasePreview(tool);
+        releasePreview(lane.instrument);
+        for (auto* fx : lane.effects) releasePreview(fx);
+    }
+    inserts_.globalPreviews.clear();
     for (auto& chain : inserts_) for (auto*& slot : chain) if (auto* effect = std::exchange(slot, nullptr)) {
         effect->reset();
         effect->releaseResources();
@@ -1260,6 +1288,37 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
             outputMeters_[i].publish(c, stems_[i].getMagnitude(c, 0, audible) * gain);
             stems_[0].addFrom(c, 0, stems_[i], c, 0, audible, gain);
         }
+    }
+    // Global tool auditions have no score track, MIDI port or channel strip.
+    for (const auto& lane : inserts_.globalPreviews) {
+        auto* synth = lane.instrument;
+        const int width = synth ? std::max(synth->getTotalNumInputChannels(), synth->getTotalNumOutputChannels()) : 2;
+        juce::AudioBuffer<float> block(pluginAudio_.getArrayOfWritePointers(), std::max(2, width), count);
+        block.clear();
+        pluginMidi_.clear();
+        for (auto* tool : lane.tools) {
+            juce::AudioBuffer<float> scratch(toolAudio_.getArrayOfWritePointers(), 2, count);
+            scratch.clear();
+            toolMidi_.clear();
+            tool->processBlock(scratch, toolMidi_);
+            if (!synth) {
+                for (int ch = 0; ch < 2; ++ch) block.addFrom(ch, 0, scratch, ch, 0, count);
+                continue;
+            }
+            for (const auto event : toolMidi_) {
+                auto note = event.getMessage();
+                if (!note.isNoteOnOrOff()) continue;
+                note.setChannel(1);
+                pluginMidi_.addEvent(note, event.samplePosition);
+            }
+        }
+        if (synth) {
+            juce::AudioBuffer<float> bus(block.getArrayOfWritePointers(), width, count);
+            synth->processBlock(bus, pluginMidi_);
+            if (synth->getMainBusNumOutputChannels() == 1) block.copyFrom(1, 0, block, 0, 0, count);
+        }
+        processEffects(lane.effects, block, count);
+        for (int ch = 0; ch < 2; ++ch) stems_[0].addFrom(ch, 0, block, ch, 0, count);
     }
     processEffects(inserts_[0], stems_[0], count);
     const float masterGain = outputGains_[0].load();

@@ -13,10 +13,18 @@ public:
     explicit PerformanceProbe(bool insert = false) { setPlayConfigDetails(insert ? 2 : 0, 2, 960, 96); }
     juce::MidiBuffer received;
     int blocksProcessed = 0;
+    int previewKey = -1;
+    float gain = 0;
     void processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) override {
         ++blocksProcessed;
         received.addEvents(midi, 0, -1, 0);
         midi.clear();
+        if (previewKey >= 0) {
+            midi.addEvent(juce::MidiMessage::noteOn(7, previewKey, .7f), 12);
+            midi.addEvent(juce::MidiMessage::controllerEvent(7, 1, 123), 13);
+            midi.addEvent(juce::MidiMessage::noteOff(7, previewKey), 45);
+        }
+        if (gain > 0) { audio.applyGain(gain); return; }
         for (int ch = 0; ch < audio.getNumChannels(); ++ch)
             juce::FloatVectorOperations::fill(audio.getWritePointer(ch), .5f, audio.getNumSamples());
     }
@@ -71,6 +79,34 @@ bool checkPerformanceAudio() {
             samples.clear();
             monitor->renderBlock(samples.getArrayOfWritePointers(),2,96);
             if((samples.getMagnitude(0,96)>.01f)!=audition)return false;
+        }
+    }
+    {
+        PerformanceProbe tool, second, synth, fx(true);
+        tool.previewKey = 64;
+        second.previewKey = 72;
+        fx.gain = .25f;
+        auto monitor = std::make_unique<PreviewTransport>();
+        PreviewTransport::Inserts devices {};
+        devices.globalPreviews.push_back({{&tool}, &synth, {&fx}});
+        devices.globalPreviews.push_back({{&second}, nullptr, {}});
+        auto bypass = std::make_shared<std::atomic<bool>>(false);
+        devices.bypass.emplace(&fx, bypass);
+        if (monitor->preparePlayback(song, {}, devices, 960, 96, 0, 1, true).failed()) return false;
+        monitor->setOutputMix({});
+        juce::AudioBuffer<float> samples(2, 96);
+        for (bool off : {false, true}) {
+            bypass->store(off);
+            samples.clear();
+            synth.received.clear();
+            monitor->renderBlock(samples.getArrayOfWritePointers(), 2, 96);
+            if (std::abs(samples.getSample(0, 30) - (off ? 1.f : .625f)) > .001f ||
+                synth.received.getNumEvents() != 2 || fx.blocksProcessed != 1) return false;
+            for (auto event : synth.received) {
+                auto msg = event.getMessage();
+                if (msg.getChannel() != 1 || msg.getNoteNumber() != 64 ||
+                    event.samplePosition != (msg.isNoteOn() ? 12 : 45)) return false;
+            }
         }
     }
     PerformanceProbe fx1(true), fx2(true), probe;

@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — Global lane audition
+
+- Branch `codex/track-inspector` after `01a66d0`. Select a global header or clip, pick an instrument and add FX. Audition in the Scale Editor tool. Test with another lane, change the selected MIDI track, reorder or bypass FX, then clear the instrument to hear the tool directly through the lane's FX.
+- Reviewed SDK 1.1.28 at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`, the 5.4.0 production 0.7 channel schema and Scale Editor's trackAudition implementation. Studio uses the existing scaleAudition capability. No writer changes. Devices are transient. SDK main chat added a local candidate hostExtensions example in `examples/sdk/global-lane-audition.py`. Review released SDK compatibility and recovery of missing plug-ins before adding persistence.
+- Local Windows x64 Release build in `build-win-plugins` with TargetName=OSTFStudio-GlobalAudio. All 13 targeted CTests passed, including transport and cc_demo for the two-lane render and inspector checks. Bundled tools browser passed. Native tools stalled once after the suite, then passed standalone in 6 seconds. The stalled process was terminated. Cause unknown. Hardware playback, third-party editor interaction, macOS, CI and packaging unverified.
+
 ## 2026-12-26 — Scroll notes with inspector modules
 
 - Branch `codex/track-inspector` after `9097f5f`. The inspector owns the note data. InspectorStack positions its preview directly after the final module, without reducing the viewport. SongBasicsPanel shows Project memo beside Details. The clip memo toggle and View menu command retain their existing behavior.

@@ -302,9 +302,9 @@ public:
         layout();
     }
 
-    void setInstrument(juce::Component& panel) {
+    void setInstrument(juce::Component& panel, int height = 104) {
         addAndMakeVisible(panel);
-        panel.setBounds(0, 0, 246, 104);
+        panel.setBounds(0, 0, 246, height);
         instrumentHeight_ = panel.getHeight() + 4;
         layout();
     }
@@ -2376,6 +2376,7 @@ PluginBrowser& MainComponent::ensurePluginBrowser() {
     if (!pluginBrowser_) {
         pluginBrowser_ = std::make_unique<PluginBrowser>();
         pluginBrowser_->onInstrument = [this](const juce::PluginDescription& type) {
+            if (displayedLane_) return loadLaneInstrument(*displayedLane_, type);
             if (!project_ || !selectedTrack_ || recordTrack_ || *selectedTrack_>=trackControls_.size()) return;
             const auto i = *selectedTrack_;
             if (project_->trackKinds[i]!=ostfstudio::TrackKind::audio && !externalMidi(i))
@@ -2567,6 +2568,10 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
         layoutClipCard();
         if (changed) {
             inspectorView_.setViewedComponent(new InspectorStack(inspectorNotes_));
+            if (lane) {
+                showLaneAudio(*lane);
+                showEffects(false, globalToolOwner-*lane);
+            }
             showToolMenu(lane ? globalToolOwner-*lane : *next);
             inspectorView_.setViewPosition(0,0);
         }
@@ -2966,8 +2971,8 @@ void MainComponent::itemDragMove(const SourceDetails& details) {
     const bool inMixer = plugin && mixer_.isVisible() && mixer_.getBounds().contains(details.localPosition);
     const auto p = mixer_.getLocalPoint(this,details.localPosition);
     const bool tool = plugin && advertisesTrackTool(*plugin);
-    const bool global = tool && !inMixer && globalToolDropAt(details.localPosition)
-        && juce::StringArray::fromTokens(plugin->category,"|",{}).contains("OstfGlobal");
+    const bool global = plugin && !inMixer && globalToolDropAt(details.localPosition)
+        && (!tool || juce::StringArray::fromTokens(plugin->category,"|",{}).contains("OstfGlobal"));
     const bool projectTool = plugin && ostfstudio::projectgenerator::isProjectGenerator(*plugin);
     const bool projectTarget = projectTool && !inMixer && rowOverlay_.getBounds().contains(details.localPosition);
     const auto targetLane = global ? globalRackAt(details.localPosition) : std::nullopt;
@@ -3069,8 +3074,13 @@ void MainComponent::itemDropped(const SourceDetails& details) {
         }
     }
     if ((id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) && globalToolDropAt(details.localPosition)) {
-        if (const auto plugin=pluginBrowser_->find(id.substring(10)); plugin && advertisesTrackTool(*plugin))
-            if (const auto lane=globalRackAt(details.localPosition)) addTool(globalToolOwner-*lane,*plugin);
+        if (const auto lane = globalRackAt(details.localPosition); lane && !recordTrack_) {
+            if (const auto plugin = pluginBrowser_->find(id.substring(10))) {
+                if (advertisesTrackTool(*plugin)) addTool(globalToolOwner-*lane, *plugin);
+                else if (plugin->isInstrument) loadLaneInstrument(*lane, *plugin);
+                else appendEffect(false, globalToolOwner-*lane, *plugin);
+            }
+        }
         return;
     }
     if ((id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) && project_ && project_->chordVoicingTrack) {
@@ -3739,13 +3749,6 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
     tracks.reserve(trackControls_.size());
     std::vector<juce::String> unavailable;
     std::map<size_t,std::vector<std::pair<juce::AudioProcessor*,int>>> previews;
-    if (!trackControls_.empty()) {
-        const size_t owner=selectedTrack_ && *selectedTrack_<trackControls_.size()?*selectedTrack_:0;
-        const size_t dest=trackControls_[owner]->outputTrack.value_or(owner);
-        for (const auto& chain:laneTools_) for (const auto& slot:chain.toolSlots)
-            if (slot->preview && slot->processor() && slot->editor && slot->editor->isVisible())
-                previews[dest].emplace_back(slot->processor(),trackControls_[owner]->midiChannel);
-    }
     for (size_t i=0;i<trackControls_.size();++i) {
         const auto& source=*trackControls_[i];
         const auto dest=midiOutputs_.contains(project_->trackIds[int(i)]) ? i : source.outputTrack.value_or(i);
@@ -3808,6 +3811,16 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
                 inserts.keyTracks[fx.effect.get()]=tracks[size_t(key)].outputTrack.value_or(size_t(key));
         }
     };
+    for (size_t i = 0; i < laneTools_.size(); ++i) {
+        PreviewTransport::GlobalPreview preview;
+        for (const auto& slot : laneTools_[i].toolSlots)
+            if (slot->enabled && slot->preview && slot->processor() && slot->editor && slot->editor->isVisible())
+                preview.tools.push_back(slot->processor());
+        if (preview.tools.empty()) continue;
+        preview.instrument = laneAudio_[i].instrument.get();
+        copyEffects(laneAudio_[i].effects, preview.effects);
+        inserts.globalPreviews.push_back(std::move(preview));
+    }
     for (std::size_t i = 0; i < outputControls_.size(); ++i) copyEffects(outputControls_[i].effects, inserts[i]);
     for (std::size_t i = 0; i < std::min(trackControls_.size(), PreviewTransport::maxTracks); ++i)
         if ((!monitorOnly || tracks[i].instrument || tracks[i].monitorInput>=0 || (inputTrack && i == monitorDest)) && !tracks[i].external && !tracks[i].frozen) copyEffects(trackControls_[i]->effects, inserts[PreviewTransport::outputCount + i]);
@@ -5131,6 +5144,15 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     if (timelineInput_) timelineInput_->setVisible(false);
     pendingReview_.clear();
     for (auto& chain:laneTools_) chain.toolSlots.clear();
+    for (auto& lane : laneAudio_) {
+        lane.editor.reset();
+        lane.instrument.reset();
+        lane.loading = false;
+        lane.effects.slots.clear();
+        lane.effects.loading = 0;
+        lane.effects.button.setEnabled(true);
+        lane.effects.button.setButtonText("FX 0");
+    }
     for (auto& chain:laneTools_) chain.tools.setButtonText(TRANS("Tools"));
     chordReview_.setVisible(false);
     selectedTrack_.reset();
@@ -5561,6 +5583,8 @@ void MainComponent::editSongInformation() {
 }
 
 bool MainComponent::canEditTracks() const {
+    for (const auto& lane : laneAudio_)
+        if (lane.loading || lane.effects.loading) return false;
     if (!project_) return false;
     for (const auto& track : trackControls_)
         if (track->loading || track->effects.loading) return false;
@@ -6673,15 +6697,97 @@ void MainComponent::refreshInstrumentControls(size_t index) {
     }
 }
 
+void MainComponent::showLaneAudio(size_t lane) {
+    auto& audio = laneAudio_[lane];
+    auto& panel = laneInstrumentPanel_;
+    if (panel.getNumChildComponents() == 0) {
+        panel.setComponentID("inspector-instrument");
+        panel.addAndMakeVisible(laneInstrumentLabel_);
+        panel.addAndMakeVisible(laneChoose_);
+        panel.addAndMakeVisible(laneEdit_);
+        panel.addAndMakeVisible(laneClear_);
+        panel.addAndMakeVisible(laneBrowser_);
+        laneInstrumentLabel_.setBounds(0, 0, 246, 20);
+        laneInstrumentLabel_.setColour(juce::Label::textColourId, juce::Colour(accent));
+        laneChoose_.setBounds(0, 21, 116, 26);
+        laneEdit_.setBounds(118, 21, 52, 26);
+        laneClear_.setBounds(172, 21, 74, 26);
+        laneBrowser_.setBounds(0, 49, 246, 26);
+        laneBrowser_.setComponentID("instrument-browser");
+        laneBrowser_.onClick = [this] {
+            if (!pluginBrowserButton_.getToggleState()) togglePluginBrowser();
+            ensurePluginBrowser().showInstruments();
+        };
+    }
+    laneInstrumentLabel_.setText(TRANS("Audition") + "  /  " +
+        (audio.loading ? TRANS("Loading...") : audio.instrument ? audio.instrument->getName() : "OSTF Tools"),
+        juce::dontSendNotification);
+    laneInstrumentLabel_.setTooltip(laneInstrumentLabel_.getText());
+    laneEdit_.setEnabled(audio.instrument && !audio.loading);
+    laneClear_.setEnabled(audio.instrument && !audio.loading);
+    laneChoose_.setEnabled(!audio.loading);
+    laneChoose_.onClick = [this, lane] { chooseInstrument(globalToolOwner-lane); };
+    laneEdit_.onClick = [this, lane] { editLaneInstrument(lane); };
+    laneClear_.onClick = [this, lane] {
+        if (recordTrack_ || laneAudio_[lane].loading) return;
+        stopTransport();
+        laneAudio_[lane].editor.reset();
+        laneAudio_[lane].instrument.reset();
+        showLaneAudio(lane);
+    };
+    static_cast<InspectorStack&>(*inspectorView_.getViewedComponent()).setInstrument(panel, 76);
+}
+
+void MainComponent::loadLaneInstrument(size_t lane, const juce::PluginDescription& type) {
+    if (!project_ || recordTrack_ || laneAudio_[lane].loading || !type.isInstrument || advertisesTrackTool(type)) return;
+    laneAudio_[lane].loading = true;
+    refreshTrackActions();
+    if (displayedLane_ == lane) showLaneAudio(lane);
+    pluginFormats_.createPluginInstanceAsync(type, 44100.0, 512,
+        [safe = juce::Component::SafePointer<MainComponent>(this), lane, generation = projectGeneration_]
+        (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String& error) {
+            if (!safe || safe->projectGeneration_ != generation) return;
+            auto& audio = safe->laneAudio_[lane];
+            audio.loading = false;
+            safe->refreshTrackActions();
+            if (instance) instance->disableNonMainBuses();
+            if (!instance || !PreviewTransport::supportsInstrument(*instance)) {
+                safe->statusLabel_.setText(error.isEmpty() ? TRANS("Instrument") + TRANS(" (unavailable)") : error,
+                                           juce::dontSendNotification);
+            } else {
+                safe->stopTransport();
+                audio.editor.reset();
+                audio.instrument = std::move(instance);
+                if (safe->displayedLane_ == lane) safe->editLaneInstrument(lane);
+            }
+            if (safe->displayedLane_ == lane) safe->showLaneAudio(lane);
+        });
+}
+
+void MainComponent::editLaneInstrument(size_t lane) {
+    auto& audio = laneAudio_[lane];
+    if (!audio.instrument) return;
+    if (!audio.editor) {
+        std::unique_ptr<juce::AudioProcessorEditor> editor(audio.instrument->createEditorAndMakeActive());
+        if (!editor) editor = std::make_unique<juce::GenericAudioProcessorEditor>(*audio.instrument);
+        auto window = std::make_unique<PluginWindow>(juce::translate(globalRacks[lane].label) + " / " + audio.instrument->getName());
+        window->attachEditor(std::move(editor));
+        window->centreWithSize(window->getWidth(), window->getHeight());
+        audio.editor = std::move(window);
+    }
+    showStudioWindow(*audio.editor, *this);
+}
+
 void MainComponent::chooseInstrument(size_t index) {
-    if (!project_ || recordTrack_ || index >= trackControls_.size() || externalMidi(index)) return;
+    if (!project_ || recordTrack_ || (!globalOwner(index) && (index >= trackControls_.size() || externalMidi(index)))) return;
     juce::Array<juce::PluginDescription> instruments;
     for (const auto& type : ensurePluginBrowser().types())
         if (type.isInstrument && !advertisesTrackTool(type)) instruments.add(type);
     PluginPicker::show(*this, TRANS("Choose instrument"), std::move(instruments),
         [self=juce::Component::SafePointer<MainComponent>(this),index,generation=projectGeneration_](const auto& type) {
-            if (self && self->projectGeneration_ == generation && !self->recordTrack_ && !self->externalMidi(index))
-                self->loadTrackPlugin(index,type);
+            if (!self || self->projectGeneration_ != generation || self->recordTrack_) return;
+            if (globalOwner(index)) self->loadLaneInstrument(globalToolOwner-index, type);
+            else if (!self->externalMidi(index)) self->loadTrackPlugin(index,type);
         });
 }
 
@@ -7480,6 +7586,7 @@ void MainComponent::setupOutputTracks() {
 }
 
 MainComponent::EffectChain& MainComponent::effectChain(bool output, std::size_t index) {
+    if (!output && globalOwner(index)) return laneAudio_[globalToolOwner-index].effects;
     return output ? outputControls_[index].effects : trackControls_[index]->effects;
 }
 
@@ -7587,8 +7694,11 @@ void MainComponent::showToolMenu(std::size_t track) {
                 m.cellPlayers_.erase(key);
                 if (m.sequenceMixAudition_ && m.sequenceMixAudition_->owner==key) m.stopTransport();
             }
+            if (slot->enabled && slot->preview) {
+                if (m.transportActive_ || m.monitorActive_) m.stopTransport();
+                if (slot->native) slot->editor.reset();
+            }
             if (slot->enabled && slot->plugin) {
-                if (slot->preview && (m.transportActive_ || m.monitorActive_)) m.stopTransport();
                 juce::MemoryBlock state;
                 slot->plugin->getStateInformation(state);
                 if (!state.isEmpty()) slot->state=state.toBase64Encoding();
@@ -7647,14 +7757,16 @@ void MainComponent::showEffects(bool output, std::size_t index) {
         repaint();
     }
     auto& chain = effectChain(output, index);
-    if (!output && inspectedTrack_!=index) return;
+    const bool global = !output && globalOwner(index);
+    if (global ? displayedLane_ != globalToolOwner-index : (!output && inspectedTrack_!=index)) return;
     if (!output) {
         if (auto* rack = inspectorView_.getViewedComponent()->findChildWithID("inspector-fx")) {
             inspectorView_.setViewPosition(0, rack->getY()-25);
             return;
         }
     }
-    const auto name = output ? mixer_.outputName(index) : juce::String::fromUTF8(project_->trackLanes[index].label);
+    const auto name = global ? juce::translate(globalRacks[globalToolOwner-index].label)
+        : output ? mixer_.outputName(index) : juce::String::fromUTF8(project_->trackLanes[index].label);
     const auto current = [safe = juce::Component::SafePointer<MainComponent>(this), generation = projectGeneration_]()
         -> MainComponent* {
         return safe && safe->projectGeneration_ == generation ? safe.getComponent() : nullptr;
@@ -7686,7 +7798,7 @@ void MainComponent::showEffects(bool output, std::size_t index) {
             if (chain.loading || from < 0 || to < 0 || static_cast<std::size_t>(std::max(from, to)) >= chain.slots.size()
                 || from == to) return;
             self->stopTransport();
-            self->markSessionEdited();
+            if (!globalOwner(index)) self->markSessionEdited();
             auto first = chain.slots.begin();
             if (from < to) std::rotate(first + from, first + from + 1, first + to + 1);
             else std::rotate(first + to, first + from, first + from + 1);
@@ -7706,7 +7818,7 @@ void MainComponent::showEffects(bool output, std::size_t index) {
                 auto& chain = self->effectChain(output, index);
                 if (chain.loading || size_t(position) >= chain.slots.size()) return;
                 chain.slots[size_t(position)].power.toggle();
-                self->markSessionEdited();
+                if (!globalOwner(index)) self->markSessionEdited();
                 self->queueMixerPluginRefresh();
             }
         },
@@ -7720,7 +7832,7 @@ void MainComponent::showEffects(bool output, std::size_t index) {
             slot->editor.reset();
             slot->effect.reset();
             chain.slots.erase(slot);
-            self->markSessionEdited();
+            if (!globalOwner(index)) self->markSessionEdited();
             self->updateEffectButton(chain);
         },
         [current, output, index](juce::Component& target) {
@@ -7765,12 +7877,12 @@ void MainComponent::showEffects(bool output, std::size_t index) {
                 }
             });
         });
-    if (!output) {
+    if (!output && !global) {
         panel->dock();
         addInspectorSection(InspectorSection::effects, std::move(panel));
         return;
     }
-    if (displayedOutput_==index) {
+    if (global || displayedOutput_==index) {
         panel->dock();
         panel->setComponentID("inspector-fx");
         auto& stack=static_cast<InspectorStack&>(*inspectorView_.getViewedComponent());
@@ -8168,7 +8280,7 @@ void MainComponent::refreshScaleEditors() {
     for (const auto& output : outputControls_) update(output.effects);
 }
 void MainComponent::openEffectEditor(bool output, std::size_t index, std::size_t position) {
-    if (!output && rejectFrozenPluginEdit(index)) return;
+    if (!output && !globalOwner(index) && rejectFrozenPluginEdit(index)) return;
     auto& slot = effectChain(output, index).slots[position];
     if (project_) connectScaleEditor(*slot.effect);
     if (!slot.editor) {
@@ -8240,9 +8352,9 @@ void MainComponent::loadEffect(bool output, std::size_t index, std::size_t posit
                         if (auto it = slot.initialParameters.find(hosted->getParameterID()); it != slot.initialParameters.end())
                             parameter->setValueNotifyingHost(float(it->second));
                 slot.effect = std::move(effect);
-                if (slot.id != effectId(description) || openEditor) safe->markSessionEdited();
+                if (!globalOwner(index) && (slot.id != effectId(description) || openEditor)) safe->markSessionEdited();
                 slot.id = effectId(description);
-                for (const auto& fx : ostfstudio::stockEffects)
+                if (!globalOwner(index)) for (const auto& fx : ostfstudio::stockEffects)
                     if (slot.id == fx.chainId()) { safe->stockEffectChanges_.observe(*slot.effect); break; }
                 if (openEditor) {
                     std::rotate(chain.slots.begin(), chain.slots.begin() + position, chain.slots.begin() + position + 1);

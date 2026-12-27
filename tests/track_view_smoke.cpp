@@ -2769,6 +2769,15 @@ int checkLiveSession(const juce::File& fixture) {
         if (!main.details_ || main.details_->ticks.isEmpty()) return 87;
         if (main.displayedLane_!=MainComponent::degreeRack) return 88;
         if (!main.clipCard_.isVisible() || !main.inspectorView_.getViewedComponent()->findChildWithID("inspector-tools")) return 89;
+        auto* globalStack = main.inspectorView_.getViewedComponent();
+        auto* laneFx = globalStack->findChildWithID("inspector-fx");
+        if (!laneFx || !globalStack->findChildWithID("inspector-instrument") ||
+            !main.laneInstrumentPanel_.findChildWithID("instrument-browser") ||
+            main.laneEdit_.isEnabled() || main.laneClear_.isEnabled() ||
+            laneFx->getY() < main.laneInstrumentPanel_.getBottom() ||
+            laneFx->getBottom() > globalStack->findChildWithID("inspector-tools")->getY() ||
+            &main.effectChain(false, MainComponent::globalToolOwner-MainComponent::degreeRack) !=
+                &main.laneAudio_[MainComponent::degreeRack].effects) return 208;
         main.inspectorNotes_.setMarkdown("Degree observations");
         if (main.laneMemos_.objects[{"global",{},"degree"}]!="Degree observations") return 207;
         resize.assignHeight(degree.getHeight());

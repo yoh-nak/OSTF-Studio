@@ -21,7 +21,13 @@ public:
     static constexpr std::size_t outputCount = std::tuple_size_v<decltype(ostfstudio::MeterFrame::outputs)>;
     static_assert(maxTracks >= ostfstudio::OstfpPreview::maxTracks + 1);
     using Chain = std::array<juce::AudioPluginInstance*, ostfstudio::SessionMix::maxEffects>;
+    struct GlobalPreview {
+        std::vector<juce::AudioProcessor*> tools;
+        juce::AudioProcessor* instrument = nullptr;
+        Chain effects {};
+    };
     struct Inserts : std::array<Chain, outputCount + maxTracks> {
+        std::vector<GlobalPreview> globalPreviews;
         std::map<juce::AudioProcessor*, std::shared_ptr<std::atomic<bool>>> bypass;
         bool bypassed(juce::AudioProcessor* device) const {
             const auto it = bypass.find(device);
