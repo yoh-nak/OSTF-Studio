@@ -81,12 +81,13 @@ public:
     pianoHarmony::Theme theme = pianoHarmony::Theme::studioBlue;
     static constexpr int controlsHeight = 174;
     void updateActions(bool hasGrid, int selected) {
-        quantize.setEnabled(hasGrid && selected > 0);
+        const bool timing = !grid_.lockedLength();
+        quantize.setEnabled(timing && hasGrid && selected > 0);
         shape.setEnabled(selected > 0);
         fixed.setEnabled(selected > 0);
-        triplets.setEnabled(selected > 0);
-        legato.setEnabled(!grid_.percussion && selected > 1);
-        strum.setEnabled(!grid_.percussion && selected > 1);
+        triplets.setEnabled(timing && selected > 0);
+        legato.setEnabled(timing && !grid_.percussion && selected > 1);
+        strum.setEnabled(timing && !grid_.percussion && selected > 1);
     }
     void paint(juce::Graphics& g) override {
         if (!showLegend) return;

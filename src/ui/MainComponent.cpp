@@ -5178,7 +5178,9 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     trackPicker_.clear(juce::dontSendNotification);
     for (std::size_t i = 0; i < project_->sourceTrackCount(); ++i)
         trackPicker_.addItem(juce::String::fromUTF8(project_->trackLanes[i].label), static_cast<int>(i + 1));
-    trackPicker_.setEnabled(project_->sourceTrackCount() != 0);
+    if (project_->chordVoicingTrack)
+        trackPicker_.addItem(TRANS("Chord"), int(*project_->chordVoicingTrack + 1));
+    trackPicker_.setEnabled(!project_->trackLanes.empty());
     mixer_.resetTrackVisibility();
     mixer_.setTracks(*project_);
     rebuildTrackControls();
@@ -6033,7 +6035,9 @@ void MainComponent::editTracks(ostfstudio::TrackKind kind, std::optional<std::si
     trackPicker_.clear(juce::dontSendNotification);
     for (std::size_t i = 0; i < project_->sourceTrackCount(); ++i)
         trackPicker_.addItem(juce::String::fromUTF8(project_->trackLanes[i].label), static_cast<int>(i + 1));
-    trackPicker_.setEnabled(project_->sourceTrackCount() != 0);
+    if (project_->chordVoicingTrack)
+        trackPicker_.addItem(TRANS("Chord"), int(*project_->chordVoicingTrack + 1));
+    trackPicker_.setEnabled(!project_->trackLanes.empty());
     mixer_.setTracks(*project_);
     rebuildTrackControls();
     for (std::size_t i = 0; i < previous.size(); ++i) {
@@ -9424,6 +9428,12 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
         if (chordReviewBlocksSwitch() || (*lane == TimelineLane::tempo && recordTrack_)) return;
         clipLane_.selected.reset();
         selectedGlobal_ = lane;
+        // Tools also reference selectedGlobal_ for chord context without changing
+        // the edited part. Only an explicit lane or picker action switches rolls.
+        if (*lane == TimelineLane::chord && project_->chordVoicingTrack && !recordTrack_) {
+            selectedTrack_ = project_->chordVoicingTrack;
+            trackPicker_.setSelectedId(int(*selectedTrack_ + 1), juce::dontSendNotification);
+        }
         selectedGlobalTick_ = header
             ? std::max<juce::int64>(0, cursorTick_) : arrangementTickAt(event.x);
         if (rack && !recordTrack_) {
@@ -9934,6 +9944,10 @@ void MainComponent::selectTrack(std::size_t index, bool keepMixer) {
     if (recordTrack_ && *recordTrack_ != index) return;
     if (!project_ || index >= project_->trackLanes.size()) return;
     if (index == project_->chordVoicingTrack) {
+        selectedTrack_ = index;
+        clipLane_.selected.reset();
+        selectedAudioId_.clear();
+        trackPicker_.setSelectedId(int(index + 1), juce::dontSendNotification);
         selectedGlobal_ = TimelineLane::chord;
         selectedGlobalTick_ = std::max<juce::int64>(0, cursorTick_);
         trackEditorOpen_ = true;
@@ -9962,6 +9976,7 @@ void MainComponent::refreshPianoNotes() {
     pianoTrack_ = selectedTrack_;
     auto& grid = pianoGrid_;
     grid.notes.clear();
+    grid.chordSpans.clear();
     vocalLane_.phrases.clear();
     grid.kitPitches.clear();
     pianoMaxEnds_.clear();
@@ -10019,8 +10034,15 @@ void MainComponent::refreshPianoNotes() {
                 mapped.insert(n.pitch);
         grid.kitPitches.assign(mapped.begin(), mapped.end());
     }
-    grid.editable = track < project_->sourceTrackCount() && project_->trackKinds[track] != ostfstudio::TrackKind::audio;
-    grid.setTooltip(grid.editable ? TRANS("Double-click to add a note. Drag its body to move or either edge to resize.")
+    if (track == project_->chordVoicingTrack) {
+        for (const auto& lane : project_->globalLanes) if (lane.kind == TimelineLane::chord)
+            for (const auto& region : lane.regions) if (region.exactBars) {
+                const auto tick = [&](double bar) { return juce::int64(std::llround((bar - 1.) * project_->ticksPerBar)); };
+                grid.chordSpans.emplace_back(tick(region.exactBars->start), tick(region.exactBars->end));
+            }
+    }
+    grid.editable = grid.lockedLength() || (track < project_->sourceTrackCount() && project_->trackKinds[track] != ostfstudio::TrackKind::audio);
+    grid.setTooltip(grid.lockedLength() ? TRANS("Chord Voicings") : grid.editable ? TRANS("Double-click to add a note. Drag its body to move or either edge to resize.")
                                   : TRANS("Read only"));
     grid.endTick = project_->playbackEndTick();
     grid.quarter = project_->ppq;
@@ -10067,7 +10089,7 @@ void MainComponent::refreshTrackTheory(std::size_t track) {
     }
     if (theory_ && track < theoryTracks_.size() && project_->trackKinds[track] == ostfstudio::TrackKind::pitched) {
         theoryTracks_[track] = theory_->analyse(track, project_->pitchedNotes[track], scaleReference_, &clipFits_[track],
-                                                track == project_->chordVoicingTrack ? nullptr : &regionFits_[track]);
+                                                &regionFits_[track]);
         std::vector<ostfstudio::PitchedNote> alternativeNotes;
         std::set<juce::String> included;
         for (const auto& choice:project_->compChoices) {
@@ -10353,6 +10375,74 @@ void MainComponent::finishNoteEdit(bool playing) {
 void MainComponent::applyNoteGesture(const std::vector<ostfstudio::NoteEdit>& edits) {
     if (!project_ || !selectedTrack_ || edits.empty()) return;
     if (recordTrack_) { statusLabel_.setText(TRANS("Finish recording before editing notes."), juce::dontSendNotification); return; }
+    if (project_->chordVoicingTrack == selectedTrack_) {
+        // The MIDI grid edits a projection. Resolve the whole gesture against the
+        // original ordered voices before removing anything (unisons are legal).
+        using Edit = ostfstudio::NoteEdit;
+        using Note = ostfstudio::PitchedNote;
+        const auto chords = juce::JSON::parse(project_->sourceScore.toString())["harmony"]["chords"];
+        if (!chords.isArray()) return;
+        std::map<juce::String, std::vector<Note>> voices;
+        for (const auto& n : project_->pitchedNotes[*selectedTrack_]) voices[n.clipId].push_back(n);
+        std::set<juce::String> touched;
+        bool structural = false;
+        for (auto edit : edits) {
+            auto& n = edit.note;
+            const bool erase = edit.action == Edit::erase;
+            juce::String target;
+            if (!erase) {
+                if (!pianoGrid_.alignVoice(n)) return;
+                for (const auto& chord : *chords.getArray())
+                    if (juce::int64(chord["start"]) == n.startTick) { target = chord["id"].toString(); break; }
+                if (target.isEmpty()) return;
+                touched.insert(target);
+            }
+            if (erase || edit.action == Edit::change) {
+                auto& source = voices[n.clipId];
+                const auto it = std::find_if(source.begin(), source.end(), [&](const Note& v) { return v.id == n.id; });
+                if (it == source.end()) return;
+                touched.insert(n.clipId);
+                if (!erase && target == n.clipId) {
+                    it->pitch = n.pitch;
+                    it->velocity = n.velocity;
+                    continue;
+                }
+                source.erase(it);
+            }
+            structural = true;
+            if (!erase) {
+                n.id.clear();
+                voices[target].push_back(n);
+            }
+        }
+        juce::Array<juce::var> remove, insert;
+        for (const auto& chord : *chords.getArray()) {
+            const auto id = chord["id"].toString();
+            if (!touched.contains(id)) continue;
+            auto updated = chord.clone();
+            auto voicing = updated["voicing"];
+            juce::Array<juce::var> pitches, velocities;
+            bool hasVelocity = voicing["velocities"].isArray();
+            for (const auto& n : voices[id]) {
+                pitches.add(n.pitch);
+                velocities.add(n.velocity ? juce::var(*n.velocity) : juce::var{});
+                hasVelocity |= n.velocity.has_value();
+            }
+            if (pitches.isEmpty()) updated.getDynamicObject()->removeProperty("voicing");
+            else {
+                if (!voicing.isObject()) voicing = new juce::DynamicObject();
+                voicing.getDynamicObject()->setProperty("pitches", pitches);
+                if (hasVelocity) voicing.getDynamicObject()->setProperty("velocities", velocities);
+                updated.getDynamicObject()->setProperty("voicing", voicing);
+            }
+            remove.add(chord);
+            insert.add(updated);
+        }
+        if (structural) pianoGrid_.selection.clear();
+        inspectedNote_.reset();
+        applyGlobalChange(TimelineLane::chord, std::move(remove), std::move(insert));
+        return;
+    }
     const bool playing = transportActive_;
     const bool session=workspaceMode_==WorkspaceMode::live;
     if(session) for(const auto& edit:edits) {
@@ -10937,13 +11027,14 @@ void MainComponent::refreshEditor() {
     mixerButton_.setToggleState(showMixer, juce::dontSendNotification);
     const bool editing = arranging && project_ && trackEditorOpen_ && !showMixer && !noNoteEditor();
     const bool tempo = editing && selectedGlobal_ == TimelineLane::tempo;
-    const bool musical = editing && selectedGlobal_ && GlobalLaneEditor::supports(*selectedGlobal_);
+    const bool musical = editing && selectedGlobal_ && GlobalLaneEditor::supports(*selectedGlobal_)
+        && !(*selectedGlobal_ == TimelineLane::chord && selectedTrack_ && selectedTrack_ == project_->chordVoicingTrack);
     globalEditor_.setVisible(musical);
     if (musical) globalEditor_.bind(juce::JSON::parse(project_->sourceScore.toString()),*selectedGlobal_,
         selectedGlobalTick_, *project_, !recordTrack_);
     tempoEditor_.setVisible(tempo);
     if (tempo) tempoEditor_.bind(project_.get());
-    deck_.record.setEnabled(project_ && (armedId_.isNotEmpty() || (selectedTrack_ && selectedGlobal_ != TimelineLane::tempo)));
+    deck_.record.setEnabled(project_ && (armedId_.isNotEmpty() || (selectedTrack_ && *selectedTrack_ < project_->sourceTrackCount() && selectedGlobal_ != TimelineLane::tempo)));
     const bool audio = editing && !tempo && !musical && selectedTrack_ && project_->trackKinds[*selectedTrack_] == ostfstudio::TrackKind::audio;
     audioEditor_.setVisible(audio);
     if (audio) {
@@ -11019,7 +11110,7 @@ void MainComponent::refreshEditor() {
     refreshClipLane();
     clipLane_.setVisible(arranging && (pianoGrid_.isVisible() || audioEditor_.isVisible()));
     if (!pianoGrid_.isVisible()) pianoVelocity_.setVisible(false);
-    pianoSnap_.setVisible(piano && pianoGrid_.editable);
+    pianoSnap_.setVisible(piano && pianoGrid_.editable && !pianoGrid_.lockedLength());
     pianoColours_.setVisible(piano && pitchedSelection());
     pianoButton_.setToggleState(scoreNotes || editing || (live && !liveShowsMixer_), juce::dontSendNotification);
     outputButton_.setToggleState(arranging && showOutputTracks_, juce::dontSendNotification);
@@ -11040,7 +11131,16 @@ void MainComponent::refreshEditor() {
     trackPicker_.setVisible(!noNoteEditor() && arranging && project_ && lowerPaneOpen() && !showMixer && !tempo && !musical);
     trackPicker_.setEnabled(!recordTrack_ && project_ && !project_->trackLanes.empty());
     performanceLane_.setVisible(piano && selectedTrack_ && !steps);
-    const auto previous = performanceLaneNames_[performanceLane_.getSelectedId() - 1];
+    auto previous = performanceLaneNames_[performanceLane_.getSelectedId() - 1];
+    // A voicing only has velocity. Keep the performed part's controller choice
+    // across repeated refreshes while editing chord notes.
+    auto& state = performanceLane_.getProperties();
+    if (project_ && selectedTrack_ && selectedTrack_ == project_->chordVoicingTrack) {
+        if (!state.contains("beforeChord")) state.set("beforeChord", previous);
+    } else if (state.contains("beforeChord")) {
+        if (project_) previous = state["beforeChord"].toString();
+        state.remove("beforeChord");
+    }
     performanceLaneNames_ = juce::StringArray{"Velocity"};
     if (vocalTrack) performanceLaneNames_.addArray({"Scoop depth", "Vibrato depth", "Fall depth", "Accent strength"});
     if (project_ && selectedTrack_ && *selectedTrack_ < project_->performanceCurves.size())
@@ -12550,7 +12650,8 @@ void MainComponent::drawPianoRoll(juce::Graphics& g, juce::Rectangle<int> area) 
     }
     g.setColour(juce::Colour(accent));
     g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
-    auto name = selectedTrack_ ? TRANS("PIANO ROLL  /  ") + juce::String::fromUTF8(project_->trackLanes[*selectedTrack_].label)
+    auto name = selectedTrack_ ? TRANS("PIANO ROLL  /  ") + (selectedTrack_ == project_->chordVoicingTrack
+                                      ? TRANS("Chord") : juce::String::fromUTF8(project_->trackLanes[*selectedTrack_].label))
                                      : TRANS("PIANO ROLL");
     if (!pianoGrid_.selection.isEmpty()) name += "    " + TRANS("Selected") + " " + juce::String(pianoGrid_.selection.size());
     if (reading.isNotEmpty()) name += "     " + reading;
@@ -12616,9 +12717,21 @@ void MainComponent::drawPianoRoll(juce::Graphics& g, juce::Rectangle<int> area) 
             const auto cell = layout.chords.withLeft(std::max(area.getX(), x(r.exactBars->start)))
                 .withRight(std::min(area.getRight(), x(r.exactBars->end)));
             g.setColour(juce::Colour(blueTheme() ? 0xff385b7a : 0xff504361)); g.fillRect(cell.withTrimmedRight(1));
+            auto caption = cell.reduced(2,0);
+            // This ruler follows just the open part, including during pitch drags.
+            // The global timeline independently aggregates performed parts in globalFit().
+            if (chordFitVisible_ && *selectedTrack_ < regionFits_.size()) {
+                const auto& scores = (draggedNote_ ? previewRegionFits_ : regionFits_[*selectedTrack_]).chords;
+                const auto index = size_t(&r - chordLane.regions.data());
+                if (index < scores.size()) {
+                    ostfstudio::TheoryGuide::ClipFit local;
+                    local.chord = scores[index];
+                    caption = drawFitBadges(g, caption, local, TimelineLane::chord);
+                }
+            }
             g.setColour(juce::Colours::white);
-            if (cell.getWidth() > 12) g.drawText(ostfstudio::shiftedLabel(juce::String::fromUTF8(r.label), auditionShift_),
-                cell.reduced(2,0), juce::Justification::centredLeft, false);
+            if (caption.getWidth() > 8) g.drawText(ostfstudio::shiftedLabel(juce::String::fromUTF8(r.label), auditionShift_),
+                caption, juce::Justification::centredLeft, false);
         }
     }
     const auto dirty = area.getIntersection(g.getClipBounds());

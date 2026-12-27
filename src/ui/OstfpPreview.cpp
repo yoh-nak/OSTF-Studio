@@ -212,7 +212,7 @@ juce::var withProductionRows(const juce::var& core, const std::shared_ptr<const 
     }
     return view;
 }
-std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoicingRow = false,
+std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, std::optional<bool> retainVoicingRow = std::nullopt,
                                           std::shared_ptr<const ImportedProduction> imported = {}) {
     const auto score = withProductionRows(core, imported);
     require(score["format"] == "OSTF", "Expected an OSTF score");
@@ -351,7 +351,8 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
                 }
                 constexpr const char* pitchClasses[] {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
                 values.add(juce::String(pitchClasses[pitch % 12]) + juce::String(pitch / 12 - 1));
-                voicingNotes.push_back({start, end, static_cast<int>(pitch), velocity});
+                voicingNotes.push_back({start, end, static_cast<int>(pitch), velocity, true,
+                                        entries[i]["id"].toString() + "/" + juce::String(voice), false, entries[i]["id"].toString()});
             }
             if (!values.isEmpty())
                 voicings.push_back({chordRegions[static_cast<std::size_t>(i)].bars, out->keepLabel(values.joinIntoString("  ")),
@@ -760,7 +761,7 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
         auto words = writtenRegions([&](const auto& doc) { return doc == out->displayDocument; });
         if (!words.empty()) addLane(out->globalLanes, "Display lyrics", std::move(words), TimelineLane::displayLyrics);
     }
-    if (!voicingNotes.empty() || retainVoicingRow) {
+    if (!voicingNotes.empty() || retainVoicingRow.value_or(chords.size() > 0)) {
         out->chordVoicingTrack = out->trackLanes.size();
         addLane(out->trackLanes, "Chord Voicing", std::move(voicings), TimelineLane::voicing);
         out->pitchedNotes.push_back(std::move(voicingNotes));
@@ -2065,7 +2066,7 @@ juce::Result OstfpPreview::editTracks(TrackKind kind, std::optional<std::size_t>
             score.getDynamicObject()->setProperty("tracks", tracks);
         }
         reviseDocument(score, before, revision);
-        auto next = projectScore(score, false, importedProduction);
+        auto next = projectScore(score, std::nullopt, importedProduction);
         next->sourceScore =
             editedScoreBytes(before, score, {"tracks", "document", "extensions", "lyrics", "soundSlots", "drumKits", "presentation", StudioMidiTakes::extension});
         require(next->sourceScore.getSize() <= maxBytes, "OSTF score is too large.");
@@ -4036,7 +4037,7 @@ juce::Result readOstfpPreview(juce::InputStream& input, std::unique_ptr<OstfpPre
                     imported->viewTracks.getArray()->add(object({{"id",id},{"name",label},{"clips",juce::Array<juce::var>{}}}));
                     ch.getDynamicObject()->setProperty("kind","track"); ch.getDynamicObject()->setProperty("trackId",id);
                 }
-                next = projectScore(score, false, imported);
+                next = projectScore(score, std::nullopt, imported);
             }
             const auto viewScore = withProductionRows(score, imported);
             next->savedMix = readMix(viewScore, playback, next->panAutomation, imported ? &imported->deviceIdsBySlot : nullptr);

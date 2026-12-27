@@ -538,7 +538,8 @@ private:
             || studio.selectedTrack_ != size_t(lead) || !studio.vocalLane_.isVisible()) return 3;
         if (!project.chordVoicingTrack || studio.displayedTrackOrder().front() != size_t(lead)
             || !studio.trackRows_[*project.chordVoicingTrack].isEmpty()
-            || studio.trackPicker_.getNumItems() != int(project.sourceTrackCount())
+            || studio.trackPicker_.getNumItems() != int(project.sourceTrackCount()+1)
+            || studio.trackPicker_.getItemText(int(project.sourceTrackCount())) != TRANS("Chord")
             || studio.trackRows_[lead].getBottom() >= studio.trackGroupBounds(backing).getY()) return 16;
         for (const auto track : {lead,backing}) {
             for (const auto& lane : project.partLyricLanes.at(track)) {
@@ -1690,8 +1691,8 @@ private:
         studio.selectTrack(voicing);
         const auto chordLane = studio.rackIndex(ostfstudio::TimelineLane::chord);
         auto* stack = studio.inspectorView_.getViewedComponent();
-        if (studio.displayedLane_ != chordLane || !studio.globalEditor_.isVisible() ||
-            studio.pianoGrid_.isVisible() || !stack || !stack->findChildWithID("inspector-instrument") ||
+        if (studio.displayedLane_ != chordLane || studio.globalEditor_.isVisible() ||
+            !studio.pianoGrid_.isVisible() || !stack || !stack->findChildWithID("inspector-instrument") ||
             !stack->findChildWithID("inspector-fx") || !stack->findChildWithID("inspector-tools")) return 153;
         for (auto lane : {studio.degreeRack, studio.functionRack}) {
             studio.addTool(studio.globalToolOwner-lane,*scale);
@@ -2387,6 +2388,8 @@ int checkSamplePlacement(const juce::File& file) {
             const auto now=juce::Time::getCurrentTime();
             view.mouseDown(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),pos,
                 juce::ModifierKeys::leftButtonModifier,1,0,0,0,0,&view,&view,now,pos,now,1,false));
+            if (lane == ostfstudio::TimelineLane::chord && view.project_->chordVoicingTrack)
+                return view.pianoGrid_.isVisible() && !view.globalEditor_.isVisible() && view.pianoGrid_.lockedLength();
             return view.globalEditor_.isVisible() && !view.pianoGrid_.isVisible()
                 && !view.audioEditor_.isVisible() && view.selectedGlobal_==lane;
         };
@@ -2795,10 +2798,12 @@ int checkLiveSession(const juce::File& fixture) {
             || main.rowOverlay_.findChildWithID("lane-tools-scale")!=nullptr || !capture("OSTF_TIMELINE_PNG")) return 69;
         const auto chordRow = main.globalRows_[main.rackIndex(ostfstudio::TimelineLane::chord)];
         main.mouseDown(pointer(main,2).withNewPosition(juce::Point<int>(chordRow.getX()+main.trackHeaderWidth+12,chordRow.getCentreY())));
-        if (!main.globalEditor_.isVisible() || main.pianoGrid_.isVisible() || main.performanceLane_.isVisible() ||
+        if (main.globalEditor_.isVisible() || !main.pianoGrid_.isVisible() || !main.performanceLane_.isVisible() ||
+            !main.pianoGrid_.editable || !main.pianoRuler_.isVisible() || !main.pianoVelocity_.isVisible() ||
+            !main.pianoGrid_.lockedLength() || main.selectedTrack_ != main.project_->chordVoicingTrack ||
             !capture("OSTF_CHORD_ROLL_PNG")) return 208;
         {
-            auto& roll = main.globalEditor_;
+            auto& roll = main.pianoGrid_;
             auto& height = main.globalSizes_[main.rackIndex(ostfstudio::TimelineLane::chord)];
             const int originalHeight = height.height();
             height.assignHeight(88);
@@ -2812,19 +2817,19 @@ int checkLiveSession(const juce::File& fixture) {
             const auto before = firstChord();
             const auto fit = [&] { return main.globalFit(ostfstudio::TimelineLane::chord,0).percent(); };
             const int aggregate = fit();
-            auto gesture = [&](int y,int dy) {
-                auto snapshot = roll.createComponentSnapshot(roll.getLocalBounds());
-                const juce::Point<float> start(340.f,float(y));
+            auto gesture = [&](juce::Component& control, juce::Point<float> start, float dx, float dy) {
                 const auto now = juce::Time::getCurrentTime();
-                auto event = [&](float delta) {
-                    return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),start.translated(0,delta),
-                        juce::ModifierKeys::leftButtonModifier,1,0,0,0,0,&roll,&roll,now,start,now,1,delta!=0);
+                auto event = [&](bool drag) {
+                    return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),drag ? start.translated(dx,dy) : start,
+                        juce::ModifierKeys::leftButtonModifier,1,0,0,0,0,&control,&control,now,start,now,1,drag);
                 };
-                roll.mouseDown(event(0));
-                roll.mouseDrag(event(float(dy)));
-                roll.mouseUp(event(float(dy)));
+                control.mouseDown(event(false));
+                control.mouseDrag(event(true));
+                control.mouseUp(event(true));
             };
-            gesture(roll.getHeight()-46,-10);
+            auto& vel = main.pianoVelocity_;
+            if (roll.notes.size()<4 || roll.notes[0].id.isEmpty()) return 225;
+            gesture(vel, {roll.box(roll.notes[0]).getX(), vel.getHeight()-1.f-62.f*(vel.getHeight()-3)/127.f},0,-10);
             const auto edited = firstChord();
             if (int(edited["voicing"]["velocities"][0]) <= int(before["voicing"]["velocities"][0]) ||
                 edited["voicing"]["velocities"][1] != before["voicing"]["velocities"][1] ||
@@ -2840,16 +2845,22 @@ int checkLiveSession(const juce::File& fixture) {
             main.undoPianoEdit(false);
             if (juce::JSON::toString(firstChord()) != juce::JSON::toString(before)) return 224;
             // Move the highest Dm7 voice up one semitone. Only its own score changes.
-            const auto view = roll.createComponentSnapshot(roll.getLocalBounds());
-            int top = 0;
-            while (top < view.getHeight() && view.getPixelAt(370,top) != juce::Colour(0xff78e3ca)) ++top;
-            int bottom = top;
-            while (bottom < view.getHeight() && view.getPixelAt(370,bottom) == juce::Colour(0xff78e3ca)) ++bottom;
-            if (bottom-top < 2 || !main.project_->chordVoicingTrack) return 225;
-            gesture((top+bottom)/2, -(bottom-top+1));
+            const auto box = roll.box(roll.notes[3]);
+            gesture(roll, box.getCentre(), 0, -float(roll.getHeight()) / roll.rowCount());
             if (int(firstChord()["voicing"]["pitches"][3]) != 70 || fit()!=aggregate ||
-                main.theoryTracks_.at(*main.project_->chordVoicingTrack).at(0).chord.percent()!=75) return 226;
+                main.theoryTracks_.at(*main.project_->chordVoicingTrack).at(0).chord.percent()!=75 ||
+                main.regionFits_.at(*main.project_->chordVoicingTrack).chords.at(0).percent()!=75) return 226;
             main.undoPianoEdit(false);
+            gesture(roll, {box.getRight()-1.f,box.getCentreY()},-12,0);
+            if (roll.notes[3].startTick != 0 || roll.notes[3].endTick != juce::int64(before["duration"])) return 227;
+            auto extra = roll.notes[3];
+            extra.pitch = 73;
+            extra.startTick = 10;
+            extra.endTick = 11;
+            roll.commit({{ostfstudio::NoteEdit::insert,extra}});
+            if (firstChord()["voicing"]["pitches"].size()!=5 || roll.notes[4].endTick != juce::int64(before["duration"])) return 228;
+            roll.commit({{ostfstudio::NoteEdit::erase,roll.notes[4]}});
+            if (juce::JSON::toString(firstChord()) != juce::JSON::toString(before)) return 229;
         }
         auto& resize=main.globalSizes_[MainComponent::degreeRack];
         resize.mouseDown(pointer(resize,2));
@@ -2966,6 +2977,8 @@ int checkLiveSession(const juce::File& fixture) {
                 auto* slider=dynamic_cast<const juce::Slider*>(item);
                 return slider && slider->getSliderStyle()==juce::Slider::LinearVertical;
             }) || !capture("OSTF_MIX_MODULE_PNG",panel)) return 41;
+        if (main.performanceLane_.getText()!=label || !main.controllerEditor_.isVisible() ||
+            main.controllerEditor_.points.empty() || main.pianoGrid_.lockedLength()) return 230;
         main.editPerformancePoint(first.id, 0, 42.0 / 127);
         if (juce::roundToInt(main.controllerEditor_.points.front().value * 127) != 42) return 18;
         juce::Array<juce::PluginDescription> catalog;

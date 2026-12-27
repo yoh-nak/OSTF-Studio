@@ -27,7 +27,19 @@ public:
     std::vector<Note> notes;
     juce::StringArray selection;
     juce::Range<juce::int64> editSection;
-    bool acceptsOnset(juce::int64 t) const { return editSection.isEmpty() || editSection.contains(t); }
+    // Chord voices follow the owning event, including while previewing a drag.
+    std::vector<juce::Range<juce::int64>> chordSpans;
+    bool lockedLength() const { return !chordSpans.empty(); }
+    bool alignVoice(Note& n) const {
+        if (!lockedLength()) return true;
+        const auto it = std::lower_bound(chordSpans.begin(), chordSpans.end(), n.startTick,
+            [](auto span, auto tick) { return span.getEnd() <= tick; });
+        if (it == chordSpans.end() || !it->contains(n.startTick)) return false;
+        n.startTick = it->getStart();
+        n.endTick = it->getEnd();
+        return true;
+    }
+    bool acceptsOnset(juce::int64 t) const { return t >= 0 && (editSection.isEmpty() || editSection.contains(t)); }
     double grid = 1;
     juce::int64 endTick = 1, quarter = 1;
     int low = 52, high = 70;
@@ -296,7 +308,7 @@ public:
             if (!e.mods.isShiftDown()) selection.clear();
             originalSelection = selection;
             if (pencil && !e.mods.isShiftDown()) {
-                gesture = e.mods.isAltDown() && grid > 1 ? repeat : draw;
+                gesture = !lockedLength() && e.mods.isAltDown() && grid > 1 ? repeat : draw;
                 const auto note = newNoteAt(e);
                 if (gesture == repeat) {
                     for (const auto& existing : notes) if (existing.pitch == note.pitch) occupiedOnsets.insert(existing.startTick);
@@ -337,6 +349,7 @@ public:
         if (gesture == repeat) {
             updateRepeats(current.x);
         } else if (gesture == draw) {
+            if (lockedLength()) return;
             auto& note = pending.front().note;
             const auto step = e.mods.isShiftDown() ? juce::int64(1) : grid;
             const auto end = snapTick(tickAtX(e.x), step);
@@ -473,9 +486,11 @@ private:
     std::set<juce::int64> occupiedOnsets;
     Note newNoteAt(const juce::MouseEvent& e) const {
         const auto line = lineAtX(e.x);
-        const auto start = boundary(line);
+        const auto start = lockedLength() ? juce::int64(tickAtX(e.x)) : boundary(line);
         const auto end = grid > 1 ? boundary(line + 1) : start + std::max<juce::int64>(1, quarter / 4);
-        return {start, std::min(endTick, end), pitchAt(e.y), 96, true, {}};
+        Note n{start, std::min(endTick, end), pitchAt(e.y), 96, true, {}};
+        if (!alignVoice(n)) n.startTick = -1;
+        return n;
     }
     juce::int64 snapAnchor = 0;
     int pitchAt(int y) const {
@@ -490,7 +505,7 @@ private:
     }
     Gesture part(const Note& n, const juce::MouseEvent& e) const {
         if (e.mods.isCommandDown()) return velocity;
-        if (e.mods.isAltDown()) return move;
+        if (lockedLength() || e.mods.isAltDown()) return move;
         const auto r = box(n);
         const auto handle = std::min(5.f, r.getWidth() * .22f);
         if (e.position.x <= r.getX() + handle) return trimStart;
@@ -507,7 +522,7 @@ private:
             if (!editSection.isEmpty() && (gesture==move || gesture==trimStart))
                 dt=std::clamp(dt, editSection.getStart()-n.startTick, editSection.getEnd()-1-n.startTick);
             if (gesture == move) {
-                dt = std::clamp(dt, -n.startTick, endTick - n.endTick);
+                dt = std::clamp(dt, -n.startTick, endTick - (lockedLength() ? n.startTick + 1 : n.endTick));
                 dp = percussion ? std::clamp(dp, pitchRow(n.pitch) - rowCount() + 1, pitchRow(n.pitch))
                                 : std::clamp(dp, -n.pitch, 127 - n.pitch);
             } else if (gesture == trimStart) dt = std::clamp(dt, -n.startTick, n.endTick - n.startTick - 1);
@@ -517,6 +532,7 @@ private:
             auto n = original;
             if (gesture == move || gesture == trimStart) n.startTick += dt;
             if (gesture == move || gesture == trimEnd) n.endTick += dt;
+            if (!alignVoice(n)) { pending.clear(); return; }
             if (gesture == move && dp)
                 n.pitch = percussion ? rowPitch(pitchRow(n.pitch) - dp) : n.pitch + dp;
             if (gesture == velocity && dv != 0) n.velocity = std::clamp(n.velocity.value_or(96) + dv, 1, 127);

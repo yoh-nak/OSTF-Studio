@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — Shared MIDI piano roll for chord voicings
+
+- Branch `codex/track-inspector` after `49f6dd4`. Explicit chord lane and picker selections open the arrangement piano roll. A tool referencing a chord keeps its original edited part. Returning to a performed track restores the controller lane. The previous separate voicing painter and hit targets were removed.
+- Reviewed official SDK scope and developer guide at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc and the pinned OSTF 3.5.0 voicing schema. Studio maps ordered pitches and optional velocities to full-span grid notes with transient IDs. Edits use changeGlobalEvents and existing score history. No new format fields or playback tracks.
+- Regression fixture `examples/demo-songs/blue-hour-waltz-shared-gm.ostfp`. Run ostf_studio_cc_demo with OSTF_CHORD_ROLL_PNG for a screenshot. The first Dm7 starts at 100% locally and 97% across performed parts. Raising the top voice one semitone yields 75% locally with unchanged aggregate. Also check velocity drag, save and reopen, undo, edge drag, add and remove, then return to CC 11. Run ostf_studio_track_tools for take selection with a chord reference.
+
+- Windows x64 Release in build-win-plugins with TargetName=OSTFStudio-ChordRoll passed all 13 targeted CTests, including the controller restoration and tool selection regressions. Inspected the rendered roll screenshot. macOS, CI, packaging and hardware playback remain unverified.
+
 ## 2026-12-27 — Syllable headers and audition level
 
 - Branch `codex/track-inspector` after `7953245`. The pronunciation and written headers use their own sorted half-open cells when painting and invalidating on cursor changes. Paper Lantern Replies is the vocal fixture. Use OSTF_LYRIC_HEADER_PNG for a transition within one written lyric.
