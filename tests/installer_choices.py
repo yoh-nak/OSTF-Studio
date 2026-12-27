@@ -14,6 +14,14 @@ from plugin_choices import GROUPS, catalog, daw_demo_plugins, windows_files
 
 
 class InstallerChoices(unittest.TestCase):
+    def test_macos_single_choice_overrides_all_defaults(self):
+        plugins = wizard_fixture()
+        for selected in ("Fx01", "Tx01", "newprojectgenerator"):
+            changes = macos_selection(plugins, selected)
+            self.assertEqual({c["choiceIdentifier"] for c in changes},
+                             {"Fx01", "Tx01", "Tx02", "newprojectgenerator", "application"})
+            self.assertEqual([c["choiceIdentifier"] for c in changes if c["attributeSetting"]], [selected])
+
     def test_windows_generator_can_be_omitted(self):
         setup = (Path(__file__).resolve().parents[1] / "packaging/windows/OSTFStudio.iss").read_text(encoding="utf-8")
         component = next(line for line in setup.splitlines() if line.startswith(r'Name: "studio\newprojectgenerator"'))
@@ -170,9 +178,21 @@ def windows_wizard(iscc):
                     raise RuntimeError(result.read_text())
 
 
+def macos_selection(plugins, selected):
+    # Disable the default generator before clearing the application checkbox.
+    codes = [p["code"] for p in plugins] + ["newprojectgenerator", "application"]
+    return [{"choiceIdentifier": code, "choiceAttribute": "selected", "attributeSetting": int(code == selected)}
+            for code in codes]
+
+
 def macos_dependency_install():
     # Exercise Apple's selection engine with tiny payloads before the native build.
     plugins = wizard_fixture()[:2]
+    for selected in ("Fx01", "Tx01", "newprojectgenerator"):
+        install_single_choice(plugins, selected)
+
+
+def install_single_choice(plugins, selected):
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         target = work / "installed"
@@ -191,23 +211,20 @@ def macos_dependency_install():
         xml.write(definition, encoding="utf-8", xml_declaration=True)
         package = work / "choices.pkg"
         subprocess.run(["productbuild", "--distribution", definition, "--package-path", work, package], check=True)
-        for selected in ("Fx01", "Tx01"):
-            changes = [{"choiceIdentifier": code, "choiceAttribute": "selected", "attributeSetting": int(code == selected)}
-                       for code in ("Fx01", "Tx01", "application")]
-            selection = work / "changes.plist"
-            selection.write_bytes(plistlib.dumps(changes))
-            subprocess.run(["sudo", "installer", "-pkg", package, "-target", "/", "-applyChoiceChangesXML", selection], check=True)
-            expected = {"Fx01"} if selected == "Fx01" else {"Fx01", "Tx01", "application"}
-            present = {p.name for p in target.iterdir()}
-            if present != expected:
-                raise RuntimeError(f"{selected}: expected {expected}, installed {present}")
+        changes = macos_selection(plugins, selected)
+        selection = work / "changes.plist"
+        selection.write_bytes(plistlib.dumps(changes))
+        subprocess.run(["sudo", "installer", "-pkg", package, "-target", "/", "-applyChoiceChangesXML", selection], check=True)
+        expected = {selected} if selected == "Fx01" else {selected, "application"}
+        present = {p.name for p in target.iterdir()}
+        if present != expected:
+            raise RuntimeError(f"{selected}: expected {expected}, installed {present}")
 
 
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--mac-selection":
-        changes = [{"choiceIdentifier": p["code"], "choiceAttribute": "selected",
-                    "attributeSetting": int(p["name"] == "OSTF Scale Editor")} for p in catalog()]
-        changes.append({"choiceIdentifier": "application", "choiceAttribute": "selected", "attributeSetting": 0})
+        plugins = catalog()
+        changes = macos_selection(plugins, next(p["code"] for p in plugins if p["name"] == "OSTF Scale Editor"))
         Path(sys.argv[2]).write_bytes(plistlib.dumps(changes))
     elif len(sys.argv) == 3 and sys.argv[1] == "--windows-wizard":
         windows_wizard(sys.argv[2])

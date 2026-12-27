@@ -1,4 +1,8 @@
 # OSTF Studio development handoff
+## Public Alpha 4 installer validation
+
+Run 52082873965 on a38d60fedc6cb34447e08a4da7013cc6c12f757c failed macOS dependency validation before compilation. The independent FX test left New Project Generator selected by default, pulling in Studio. Explicitly set all leaf choices and use separate temporary payloads to test independent FX, a dependent tool and the generator. Keep product defaults unchanged. Repeat both builds on the new revision.
+
 ## Public Alpha 4 display version
 
 At 253da2bed11f8bf505acf812839b18c600ab2a3c, checks 52082132951 passed. Cancelled product run 52082152571 before publication after reproducing PowerShell splitting the unquoted CMake option at the first period. The generated StudioVersion.cpp returned "1". Quote the entire option and verify the generated package metadata on both runners before compilation. Continue with the same release tag.
