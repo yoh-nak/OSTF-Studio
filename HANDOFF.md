@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — SDK conversion transactions and vocal selection hints
+
+On `codex/track-inspector` after 67717a6, reviewed the 1.1.29 scope, guide, package extraction and vocal projections at `6cd49f4faa445822ec61a1b247a1bd70b5685dbe`. Some instrumental tracks require explicit trackIds. Built-in vocal exports now show track and voice IDs from the source or the SDK digest-checked score projection. Corrupt packages provide no hints. No changes to playback or default writers.
+
+Windows Release rebuilt and embedded assets verified. `python tests/sdk_conversion.py --all-routes` completed 78 available conversion routes with the base interpreter and 87 with build/sdk129-vocal/Scripts/python.exe. Each saved a new file after preview and acceptance. Final CTest subset passed 8/8 including the SDK pin, conversion, OSTFP, overview, timeline, DSP fallback, opening a candidate and theory guide. Manual dialog interaction, third-party editors, macOS, CI and installers remain unverified. Use build/Start-SDK-129-Vocal.cmd locally for the optional conversion dependencies.
+
 ## 2026-12-27 — SDK 1.1.29 vocal conversion routes
 
 On `codex/track-inspector` after e9d0a4e, checked SCOPE.json, developer guide, conversion_worker.py and examples/sdk/conversion-host/cases.json at `6cd49f4faa445822ec61a1b247a1bd70b5685dbe`. Preserve duplicate target identifiers with distinct menu labels. Core 6 VSQX 4 and USTX 0.6 now expose optional track exports alongside voices-v1. SVP 100 also shows the available track IDs. No change to live synthesis.

@@ -565,6 +565,8 @@ Choose **Convert → SDK file conversion...** to preview a saved file. Check the
 
 Available routes depend on the input. They include MIDI, MusicXML/MXL, DAWproject, SVP, VSQX, USTX, ChordPro and score extraction. Select lead or chorus for supported vocal exports. Check the listed options for each route. For example, enter `{"missingVelocity":92}` to supply missing velocities for DAWproject. The `ostf.theory/1` route saves a JSON analysis of Core 6 or OSTFP 2.
 
+For built-in vocal exports, check the displayed melodic track and voice IDs. To nominate a melody without lyrics, enter `{"trackIds":["guitar"]}` with a track ID from the score. To restrict export to an existing voice, use an ID from `availableVoiceIds`, for example `{"voiceIds":["v.lead"]}`. The SDK checks the selection at preview time.
+
 For Core 6.0, the optional LibreSVIP 2.9.3 routes export SVP 100, VSQX 4 and USTX 0.6 by track. Choose a **LibreSVIP** entry and enter, for example, `{"trackIds":["upper","lower"]}` using IDs from `melodicTrackIds`. Review the pronunciation and excluded-track warnings. Set `OSTF_SDK_CONVERSION_PYTHON` to an absolute Python executable path for conversion-only dependencies. Standard voice export remains available.
 
 For Core 6.0 and OSTFP 2.0, **SDK scale plan** saves a read-only JSON report of chord choices, alternatives, conflicts and voice leading. To enable it, set `OSTF_SDK_NODE` to the absolute path of a trusted Node.js executable (tested with Node 24). Try `{"strategy":"smooth"}` to favor shared pitches. Clip Choices are unsupported.

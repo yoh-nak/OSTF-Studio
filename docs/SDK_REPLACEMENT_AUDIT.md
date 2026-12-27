@@ -15,6 +15,12 @@ The 1.1.29 worker advertises separate Core 6 track and voice routes with the sam
 
 The route-menu regression checks SDK capabilities against the host's choices for each input type. The local environment exposed all 87 worker routes with optional codecs and 78 available routes without them. This covers discovery. Separate round trips use the upstream examples/sdk/conversion-host/cases.json selections and singing/voices.ostf. LibreSVIP reopened 1, 2 and 3 tracks respectively for SVP, VSQX and USTX. External vendor editors remain unverified.
 
+### Conversion transaction coverage
+
+Run `python tests/sdk_conversion.py --all-routes` to check that every available conversion_worker route completes preview, acceptance and exclusive publication for at least one input. The assertions distinguish built-in and LibreSVIP exports. The tests extract the original score from copper-mile (OSTFP 1.1), 06-plugin-applied-transaction (1.2), 03-musical-expression (1.4) and a score-only 2.0 package. They exercise each version both directly and inside its package. Explicit track selection covers instrumental melodies. An altered package member fails its digest check and provides no vocal IDs. PCM copies are checked against the original samples.
+
+The local Windows test completed 87/87 routes with the optional codecs and 78/78 available routes in the base environment. These numbers exclude the separate rendered-audio worker and theory reports. This is worker transaction coverage. It does not establish external product compatibility or cover all combinations of options and input content.
+
 ### Whole-song scale report
 
 The SDK planScales API accepts Core 6.0 without Clip Choices. The editable Studio ScaleDocument accepts 5.0–5.2. Feeding it directly into the new planner would require an edition change. The file-copy dialog instead accepts a saved Core 6.0 score or the active score in OSTFP 2.0. The host limits score bytes to 16 MiB and report output to 16 MiB. The SDK limits charts to 4096 chords.

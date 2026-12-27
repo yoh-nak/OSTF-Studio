@@ -240,6 +240,43 @@ def scale_plan(node, data, options):
     return report
 
 
+def describe_vocal_inputs(sdk, src, data, routes):
+    """Offer selection hints only. The SDK validates the user's actual request."""
+    vocal = [r for r in routes if r["extension"] in ("svp", "vsqx", "ustx")]
+    if not vocal:
+        return
+    if src.startswith("ostfp@"):
+        extract = next((r for r in routes if r.get("profile") == "extract-score-v1"), None)
+        if not extract:
+            return
+        # Use the same digest-checked active score as the conversion worker.
+        # Bound this extra work independently of the large media routes.
+        try:
+            _, data = sdk.prepare(dict(source=src, target=extract["target"]), data)
+        except Exception:
+            # Optional inspection must not prevent other routes or their diagnostics.
+            return
+    score = json.loads(data)
+    tracks = score.get("tracks")
+    if not isinstance(tracks, list):
+        return
+    def valid_id(row):
+        return (isinstance(row, dict) and isinstance(row.get("id"), str)
+                and 0 < len(row["id"]) <= 512 and row["id"].isprintable())
+
+    ids = [t["id"] for t in tracks if valid_id(t) and t.get("trackType") == "melodic"]
+    lyrics = score.get("lyrics")
+    voices = lyrics.get("voices") if isinstance(lyrics, dict) else None
+    voice_ids = [v["id"] for v in voices if valid_id(v)] if isinstance(voices, list) else []
+    for route in vocal:
+        route["melodicTrackIds"] = ids[:128]
+        route["melodicTrackCount"] = len(ids)
+        if route.get("profile") == "voices-v1":
+            route["selection"] = ["trackIds", "voiceIds"]
+            route["availableVoiceIds"] = voice_ids[:128]
+            route["voiceCount"] = len(voice_ids)
+
+
 def main(path):
     if sys.version_info < (3, 11):
         raise ValueError("Python 3.11+ required")
@@ -266,15 +303,8 @@ def main(path):
             track_exports.append(route)
         else:
             routes.append(route)
-    if any(r.get("codecInstalled") for r in track_exports):
-        tracks = json.loads(data).get("tracks")
-        if isinstance(tracks, list):
-            ids = [t["id"] for t in tracks if isinstance(t, dict) and isinstance(t.get("id"), str)
-                   and t.get("trackType") == "melodic"]
-            for route in track_exports:
-                route["melodicTrackIds"] = ids[:128]
-                route["melodicTrackCount"] = len(ids)
     routes.extend(track_exports)
+    describe_vocal_inputs(sdk, src, data, routes)
     if src in ("wav@1", "aiff@1", "flac@1") and len(data) <= 16 << 20:
         routes.extend(audio_routes(src, data))
     if src in ("ostf@6.0.0", "ostfp@2.0.0") and len(data) <= 64 << 20:

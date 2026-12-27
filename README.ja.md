@@ -406,6 +406,8 @@ OSTF Studio 本体と同梱プラグインの独自コードは GPL-3.0-only で
 
 入力に応じて MIDI、MusicXML/MXL、DAWproject、SVP、VSQX、USTX、ChordPro、スコアの抽出などが選べます。歌声の出力では主旋律やコーラスを選べます。変換先に表示される条件を確認してください。例えば DAWproject でベロシティを補う場合は JSON 欄に `{"missingVelocity":92}` を指定します。Core 6 / OSTFP 2 の `ostf.theory/1` は解析結果を JSON に保存します。
 
+内蔵の歌声変換では、旋律トラックと歌声の ID を確認できます。歌詞のない旋律を選ぶには、表示されたトラック ID を使って JSON 欄に `{"trackIds":["guitar"]}` のように入力します。特定の歌声だけを書き出すには、`availableVoiceIds` に表示された ID を使って `{"voiceIds":["v.lead"]}` のように指定します。SDK がプレビュー時に指定内容を検証します。
+
 Core 6.0 では、LibreSVIP 2.9.3 を使ってトラック単位で SVP 100、VSQX 4、USTX 0.6 に書き出せます。「LibreSVIP /」で始まる変換先を選び、表示される `melodicTrackIds` を使って JSON 欄に `{"trackIds":["upper","lower"]}` のように入力します。発音情報の欠落や除外されるトラックを確認して保存してください。変換専用の Python は環境変数 `OSTF_SDK_CONVERSION_PYTHON` に実行ファイルの絶対パスを指定できます。従来の歌声パート変換も引き続き選べます。
 
 Core 6.0 と OSTFP 2.0 の「SDK scale plan」は、曲全体のスケール候補、代替案、音の衝突、次のコードへの声部進行を JSON に保存します。利用するには環境変数 `OSTF_SDK_NODE` に信頼できる Node.js 実行ファイルの絶対パスを指定します（Node 24 で検証）。共通音を重視するには `{"strategy":"smooth"}` を指定します。Clip Choices を含む曲は対象外です。

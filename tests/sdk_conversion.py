@@ -73,6 +73,7 @@ def check(root):
     host = load(root)
     check_route_menu(host, root)
     original = FIX/"voices.ostf"
+    saved_routes = set()
 
     def run(src, target, name, *, parts="", options=None, decision="save"):
         dest = root/name
@@ -103,6 +104,7 @@ def check(root):
             assert not dest.exists()
         else:
             assert dest.stat().st_size and json.loads((root/"saved").read_bytes()) == str(dest)
+            saved_routes.add((host.source_id(src,before), target))
         return dest
 
     for kind, version in (("svp","113"),("vsqx","4"),("ustx","0.6")):
@@ -173,6 +175,26 @@ def check(root):
         assert not (root/"invalid.json").exists()
     run(package,"chordpro@1","song.cho")
     run(package,"ustx@0.6","pkg.ustx")
+    menu = json.loads((root/"routes").read_bytes())
+    vocal = next(r for r in menu if r["target"] == "ustx@0.6")
+    assert vocal["melodicTrackIds"] == ["lead", "upper", "lower"]
+    assert "v.lead" in vocal["availableVoiceIds"] and "trackIds" in vocal["selection"]
+    # A damaged package must not provide unverified track or voice IDs.
+    from zipfile import ZipFile
+    damaged = root/"changed.ostfp"
+    with ZipFile(package) as source, ZipFile(damaged, "w") as out:
+        active = json.loads(source.read("manifest.json"))["score"]["path"]
+        for member in source.namelist():
+            out.writestr(member, source.read(member) + (b" " if member == active else b""))
+    try:
+        run(damaged,"svp@113","invalid-package.svp")
+        raise AssertionError("accepted a damaged package")
+    except ValueError as exc:
+        assert "DIGEST" in str(exc), exc
+    assert not (root/"invalid-package.svp").exists()
+    assert all("melodicTrackIds" not in r for r in json.loads((root/"routes").read_bytes()))
+    run(package,"svp@113","pkg-lead.svp",options={"voiceIds":["v.lead"]})
+    assert json.loads((root/"review").read_bytes())["report"]["notes"] == 8
     daw = run(original,"dawproject@1.0","song.dawproject",options={"missingVelocity":92})
     run(daw,"ostf@6.0.0","daw.ostf")
     edit = run(FIX/"conversion-arrangement.json","dawproject@1.0","edit.dawproject")
@@ -226,6 +248,53 @@ def check(root):
             print("Checking",entry["target"])
             run(wav,entry["target"],"stereo-copy."+entry["extension"])
         run(wav,"render / wav@1","cancel.wav",decision="cancel")
+    if "--all-routes" in sys.argv:
+        # Exercise actual preview, acceptance and publication for each worker route.
+        # Use the original edition of each fixture. No score version substitution.
+        for edition, project, track in (
+            ("5.1.0", BASE/"examples/demo-songs/copper-mile.ostfp", None),
+            ("5.2.0", FIX.parent/"ostf52/06-plugin-applied-transaction.ostfp", "guitar"),
+            ("5.4.0", FIX/"03-musical-expression.ostfp", "lite.melody"),
+            ("6.0.0", package, None),
+        ):
+            score_copy = run(project,"ostf@"+edition,edition+".ostf")
+            if edition == "5.4.0":
+                repacked = run(score_copy,"ostfp@1.4.0","repacked.ostfp")
+                assert run(repacked,"ostf@5.4.0","reopened.ostf").read_bytes() == score_copy.read_bytes()
+            for source in (project, score_copy):
+                stem = edition+source.suffix
+                for target in ("svp@113","vsqx@4","ustx@0.6","smf@0","smf@1","chordpro@1"):
+                    kind = target.split("@")[0]
+                    options = {"trackIds":[track]} if track and kind in ("svp","vsqx","ustx") else {}
+                    run(source,target,stem+"-"+target+"."+host.EXT[kind],options=options)
+        run(original,"chordpro@1","direct.cho")
+        run(package,"dawproject@1.0","package.dawproject",options={"missingVelocity":92})
+        notes0 = run(original,"smf@0","format0.mid")
+        run(notes0,"ostf@6.0.0","format0.ostf")
+        events0 = run(notes0,"midi-events@1","format0.json")
+        run(events0,"smf@0","format0-copy.mid")
+        notation = run(score,"ostfp@2.0.0","notation.ostfp")
+        run(notation,"musicxml@4.0","notation.musicxml")
+        run(notation,"mxl@4.0","notation.mxl")
+        if any(r["target"] == "score-pdf@1" and r.get("codecInstalled") for r in caps):
+            printable = run(FIX/"meadow.ostf","ostfp@2.0.0","printable.ostfp")
+            run(printable,"score-pdf@1","printable.pdf")
+        if any(r.get("profile") == "pcm-v1" and r["codecInstalled"] for r in caps):
+            import soundfile
+            for fmt in ("flac","wav","aiff"):
+                pcm = root/("input."+fmt)
+                soundfile.write(pcm,[0.0,0.25,-0.5],48000,subtype="PCM_16")
+                for other in ("flac","wav","aiff"):
+                    if other != fmt:
+                        converted = run(pcm,other+"@1",fmt+"-copy."+other)
+                        samples, rate = soundfile.read(converted)
+                        assert rate == 48000 and samples.tolist() == [0.0,0.25,-0.5]
+        expected = {(r["source"], ("LibreSVIP / " if r["source"]=="ostf@6.0.0" and
+                     r["target"] in ("svp@100","vsqx@4","ustx@0.6") and "profile" not in r else "") + r["target"])
+                    for r in caps if r.get("codecInstalled",True)}
+        assert len(expected) == sum(bool(r.get("codecInstalled",True)) for r in caps)
+        assert not expected - saved_routes, expected - saved_routes
+        print("Converted and saved:",len(expected),"of",len(caps))
     # Also exercise the real process and the two file-based handoffs.
     for name in ("routes","review","saved"):
         (root/name).unlink()
