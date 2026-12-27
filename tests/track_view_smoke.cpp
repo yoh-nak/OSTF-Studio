@@ -551,6 +551,23 @@ private:
                 }
             }
         }
+        // Syllables can change several times within one written lyric cell.
+        juce::int64 syllableTick = -1;
+        const auto& lyricLanes = project.partLyricLanes.at(size_t(lead));
+        for (const auto& lane : lyricLanes) {
+            if (lane.kind != ostfstudio::TimelineLane::pronunciation) continue;
+            for (const auto& cell : lane.regions) {
+                const auto onset = std::llround((cell.exactBars->start-1)*project.ticksPerBar);
+                if (onset <= 0 || project.displayLyricAt(lead,onset) != project.displayLyricAt(lead,onset-1)
+                    || !*project.displayLyricAt(lead,onset)) continue;
+                if (studio.lyricCellAt(lane,onset) != &cell || studio.lyricCellAt(lane,onset-1) == &cell) return 231;
+                const auto end = std::llround((cell.exactBars->end-1)*project.ticksPerBar);
+                if (studio.lyricCellAt(lane,end) == &cell) return 232;
+                syllableTick = onset;
+                break;
+            }
+        }
+        if (syllableTick < 0) return 233;
         if (!studio.mixer_.channel(*project.chordVoicingTrack).muted
             || studio.trackControls_[*project.chordVoicingTrack]->size.height() != 100) return 26;
         const auto& backingStrip = *studio.trackControls_[backing];
@@ -705,12 +722,16 @@ private:
             studio.verticalScroll_.setCurrentRangeStart(previousScroll + studio.trackGroupBounds(lead).getY()
                 - studio.rowOverlay_.getY() - studio.timelineRowHeight(),juce::sendNotificationSync);
             studio.resized();
+            const auto oldPosition = studio.cursorTick_;
+            studio.displayTransportPosition(syllableTick-1);
+            studio.displayTransportPosition(syllableTick);
             studio.trackControls_[lead]->velocity.strike(project.pitchedNotes[lead].front().velocity.value_or(80));
             auto crop = studio.trackGroupBounds(lead).withWidth(studio.trackHeaderWidth + 380);
             crop = crop.getIntersection(studio.rowOverlay_.getBounds());
             juce::FileOutputStream stream{juce::File(headerImage)};
             if (crop.isEmpty() || !stream.openedOk() || !stream.setPosition(0) || stream.truncate().failed()
                 || !juce::PNGImageFormat().writeImageToStream(studio.createComponentSnapshot(crop),stream)) return 25;
+            studio.displayTransportPosition(oldPosition);
             studio.verticalScroll_.setCurrentRangeStart(previousScroll,juce::sendNotificationSync);
             studio.resized();
         }
@@ -1632,6 +1653,13 @@ private:
         studio.inspectGlobalRack(0);
         if (studio.inspectedTrack_ || studio.displayedLane_!=0 || !studio.inspectorView_.getViewedComponent()
             || studio.inspectorView_.getViewedComponent()->getComponentID()!="global-tool-rack") return 567;
+        studio.laneVolume_.setValue(-12.,juce::sendNotificationSync);
+        studio.inspectGlobalRack(2);
+        if (std::abs(studio.laneVolume_.getValue()) > .01 ||
+            std::abs(studio.laneAudio_[0].gain->load()-juce::Decibels::decibelsToGain(-12.f)) > .001f) return 581;
+        studio.laneVolume_.setValue(-60.,juce::sendNotificationSync);
+        studio.inspectGlobalRack(0);
+        if (studio.laneAudio_[2].gain->load()!=0.f || std::abs(studio.laneVolume_.getValue()+12.)>.01) return 582;
         studio.inspectGlobalRack(2);
         if (studio.displayedLane_!=2 || !studio.laneTools_[2].toolSlots.empty()) return 568;
         studio.restoreTools(studio.globalToolOwner-2,studio.saveTools(studio.globalToolOwner));

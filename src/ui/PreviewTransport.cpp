@@ -373,7 +373,8 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
             processor->setRateAndBufferSizeDetails(sampleRate_, blockSize);
             processor->prepareToPlay(sampleRate_, blockSize);
         };
-        for (const auto& lane : inserts_.globalPreviews) {
+        for (auto& lane : inserts_.globalPreviews) {
+            if (lane.gain) lane.previousGain = lane.gain->load();
             for (auto* tool : lane.tools) preparePreview(tool);
             preparePreview(lane.instrument);
             for (auto* fx : lane.effects) preparePreview(fx);
@@ -1293,7 +1294,7 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
         }
     }
     // Global tool auditions have no score track, MIDI port or channel strip.
-    for (const auto& lane : inserts_.globalPreviews) {
+    for (auto& lane : inserts_.globalPreviews) {
         auto* synth = lane.instrument;
         const int width = synth ? std::max(synth->getTotalNumInputChannels(), synth->getTotalNumOutputChannels()) : 2;
         juce::AudioBuffer<float> block(pluginAudio_.getArrayOfWritePointers(), std::max(2, width), count);
@@ -1321,7 +1322,10 @@ void PreviewTransport::renderInstruments(float* const* output, int channels, int
             if (synth->getMainBusNumOutputChannels() == 1) block.copyFrom(1, 0, block, 0, 0, count);
         }
         processEffects(lane.effects, block, count);
-        for (int ch = 0; ch < 2; ++ch) stems_[0].addFrom(ch, 0, block, ch, 0, count);
+        const float gain = lane.gain ? lane.gain->load() : 1.f;
+        for (int ch = 0; ch < 2; ++ch)
+            stems_[0].addFromWithRamp(ch, 0, block.getReadPointer(ch), count, lane.previousGain, gain);
+        lane.previousGain = gain;
     }
     processEffects(inserts_[0], stems_[0], count);
     const float masterGain = outputGains_[0].load();

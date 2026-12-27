@@ -555,6 +555,7 @@ private:
     static bool globalOwner(size_t i) { return globalToolOwner-i < std::size(globalRacks); }
     std::array<ToolChain,std::size(globalRacks)> laneTools_;
     struct LaneAudio {
+        std::shared_ptr<std::atomic<float>> gain = std::make_shared<std::atomic<float>>(1.f);
         EffectChain effects;
         std::unique_ptr<juce::AudioPluginInstance> instrument;
         std::unique_ptr<juce::DocumentWindow> editor;
@@ -562,10 +563,12 @@ private:
     };
     std::array<LaneAudio,std::size(globalRacks)> laneAudio_;
     juce::Component laneInstrumentPanel_;
-    juce::Label laneInstrumentLabel_;
+    juce::Label laneInstrumentLabel_, laneVolumeLabel_;
+    juce::Slider laneVolume_;
     juce::TextButton laneChoose_{TRANS("Choose instrument")}, laneEdit_{TRANS("Edit")},
                      laneClear_{TRANS("Clear assignment")}, laneBrowser_{TRANS("Plug-in Browser")};
     void showLaneAudio(size_t);
+    const ostfstudio::ArrangementRegion* lyricCellAt(const ostfstudio::ArrangementLane&, juce::int64) const;
     void loadLaneInstrument(size_t, const juce::PluginDescription&);
     void editLaneInstrument(size_t);
     std::array<juce::Rectangle<int>,std::size(globalRacks)> globalRows_{};

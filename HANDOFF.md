@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — Syllable headers and audition level
+
+- Branch `codex/track-inspector` after `7953245`. The pronunciation and written headers use their own sorted half-open cells when painting and invalidating on cursor changes. Paper Lantern Replies is the vocal fixture. Use OSTF_LYRIC_HEADER_PNG for a transition within one written lyric.
+- Authored global lanes have independent post-FX audition volume with a one-block ramp. The left endpoint mutes, double-click restores unity. This is a transient monitor-only control. Reviewed SDK scope and developer guide at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc. Existing Studio projection and host audio mix only. No format or SDK changes.
+- Windows x64 Release target OSTFStudio-LyricMonitor in build-win-plugins. All 13 targeted CTests and --vocal-track-smoke with Paper Lantern Replies passed. Inspected the lyric header and chord volume screenshots. macOS, CI, hardware playback and packaging unverified.
+
 ## 2026-12-27 — Chord voicing edits and independent fit
 
 - Branch `codex/track-inspector` after `29c637d`. Expand Chords for horizontal pitch lines. Drag an existing pitch vertically or drag its individual velocity handle. Command/Ctrl-drag adjusts velocity on the note. Chord timing remains fixed. Unspecified velocity displays as 96. The local badge only scores pitches in the current voicing. The timeline badge excludes them.

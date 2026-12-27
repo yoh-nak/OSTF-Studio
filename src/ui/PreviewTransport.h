@@ -25,6 +25,8 @@ public:
         std::vector<juce::AudioProcessor*> tools;
         juce::AudioProcessor* instrument = nullptr;
         Chain effects {};
+        std::shared_ptr<std::atomic<float>> gain;
+        float previousGain = 1.f;
     };
     struct Inserts : std::array<Chain, outputCount + maxTracks> {
         std::vector<GlobalPreview> globalPreviews;

@@ -748,6 +748,9 @@ std::unique_ptr<OstfpPreview> projectScore(const juce::var& core, bool retainVoi
             if (found == out->vocalNotes.end() || found->second.pronunciation.isEmpty()) continue;
             readings.push_back(region(note.startTick, note.endTick, found->second.pronunciation));
         }
+        std::stable_sort(readings.begin(), readings.end(), [](const auto& a, const auto& b) {
+            return a.exactBars->start < b.exactBars->start;
+        });
         auto& lanes = out->partLyricLanes[track];
         addLane(lanes, "Display lyrics", std::move(words), TimelineLane::displayLyrics);
         addLane(lanes, "Pronunciation", std::move(readings), TimelineLane::pronunciation);

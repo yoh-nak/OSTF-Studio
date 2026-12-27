@@ -88,7 +88,8 @@ bool checkPerformanceAudio() {
         fx.gain = .25f;
         auto monitor = std::make_unique<PreviewTransport>();
         PreviewTransport::Inserts devices {};
-        devices.globalPreviews.push_back({{&tool}, &synth, {&fx}});
+        auto level = std::make_shared<std::atomic<float>>(.5f);
+        devices.globalPreviews.push_back({{&tool}, &synth, {&fx}, level});
         devices.globalPreviews.push_back({{&second}, nullptr, {}});
         auto bypass = std::make_shared<std::atomic<bool>>(false);
         devices.bypass.emplace(&fx, bypass);
@@ -97,10 +98,13 @@ bool checkPerformanceAudio() {
         juce::AudioBuffer<float> samples(2, 96);
         for (bool off : {false, true}) {
             bypass->store(off);
+            if (off) level->store(0.f);
             samples.clear();
             synth.received.clear();
             monitor->renderBlock(samples.getArrayOfWritePointers(), 2, 96);
-            if (std::abs(samples.getSample(0, 30) - (off ? 1.f : .625f)) > .001f ||
+            // The second lane stays at .5 while the first fades to silence after bypass.
+            if (std::abs(samples.getSample(0, 30) - (off ? .5f + .25f * 66.f/96.f : .5625f)) > .001f ||
+                std::abs(samples.getSample(1, 95) - (off ? .5f + .25f/96.f : .5625f)) > .001f ||
                 synth.received.getNumEvents() != 2 || fx.blocksProcessed != 1) return false;
             for (auto event : synth.received) {
                 auto msg = event.getMessage();

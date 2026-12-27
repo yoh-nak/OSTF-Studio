@@ -3807,6 +3807,7 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
                 preview.tools.push_back(slot->processor());
         if (preview.tools.empty()) continue;
         preview.instrument = laneAudio_[i].instrument.get();
+        preview.gain = laneAudio_[i].gain;
         copyEffects(laneAudio_[i].effects, preview.effects);
         inserts.globalPreviews.push_back(std::move(preview));
     }
@@ -4144,6 +4145,16 @@ void MainComponent::locateTransport(juce::int64 tick, const juce::ScrollBar* anc
     displayTransportPosition(tick, -1, anchoredView);
 }
 
+const ostfstudio::ArrangementRegion* MainComponent::lyricCellAt(const ostfstudio::ArrangementLane& lane, juce::int64 tick) const {
+    if (!project_ || project_->ticksPerBar <= 0 || tick < 0) return nullptr;
+    const double at = 1. + double(tick) / project_->ticksPerBar;
+    const auto next = std::upper_bound(lane.regions.begin(), lane.regions.end(), at,
+        [](double bar, const auto& cell) { return bar < cell.exactBars->start; });
+    if (next == lane.regions.begin()) return nullptr;
+    const auto& cell = *std::prev(next);
+    return at < cell.exactBars->end ? &cell : nullptr;
+}
+
 void MainComponent::displayTransportPosition(juce::int64 tick, double seconds, const juce::ScrollBar* anchoredView) {
     controllerEditor_.cursor = tick;
     if (controllerEditor_.isVisible()) controllerEditor_.repaint();
@@ -4152,11 +4163,15 @@ void MainComponent::displayTransportPosition(juce::int64 tick, double seconds, c
     if (project_ && tick != cursorTick_ && rowOverlay_.isVisible()) {
         for (const auto& row:globalRows_)
             if (!row.isEmpty()) repaint(row.withWidth(trackHeaderWidth).getIntersection(rowOverlay_.getBounds()));
-    }
-    if (project_ && tick != cursorTick_) {
         for (const auto& [track, lanes] : project_->partLyricLanes) {
-            if (track < trackRows_.size() && project_->displayLyricAt(track, tick) != project_->displayLyricAt(track, cursorTick_))
-                repaint(trackGroupBounds(track).withWidth(trackHeaderWidth).withHeight(partLyricHeight(track)));
+            if (track >= trackRows_.size() || trackRows_[track].isEmpty()) continue;
+            auto rows = trackGroupBounds(track).withWidth(trackHeaderWidth);
+            for (const auto& lane : lanes) {
+                if (!(timelineLaneMask_ & laneBit(lane.kind))) continue;
+                const auto row = rows.removeFromTop(childHeight(track,-int(lane.kind)));
+                if (lyricCellAt(lane,tick) != lyricCellAt(lane,cursorTick_))
+                    repaint(row.getIntersection(rowOverlay_.getBounds()));
+            }
         }
     }
     const bool wrapped = tick < cursorTick_;
@@ -5136,6 +5151,7 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
     for (auto& lane : laneAudio_) {
         lane.editor.reset();
         lane.instrument.reset();
+        lane.gain->store(1.f);
         lane.loading = false;
         lane.effects.slots.clear();
         lane.effects.loading = 0;
@@ -6707,11 +6723,28 @@ void MainComponent::showLaneAudio(size_t lane) {
         laneClear_.setBounds(172, 21, 74, 26);
         laneBrowser_.setBounds(0, 49, 246, 26);
         laneBrowser_.setComponentID("instrument-browser");
+        panel.addAndMakeVisible(laneVolumeLabel_);
+        panel.addAndMakeVisible(laneVolume_);
+        laneVolumeLabel_.setText(TRANS("Volume"), juce::dontSendNotification);
+        laneVolumeLabel_.setBounds(0,78,55,25);
+        laneVolume_.setBounds(55,78,191,25);
+        laneVolume_.setComponentID("audition-volume");
+        laneVolume_.setTitle(TRANS("Audition") + " / " + TRANS("Volume"));
+        laneVolume_.setSliderStyle(juce::Slider::LinearHorizontal);
+        laneVolume_.setTextBoxStyle(juce::Slider::TextBoxRight,false,62,20);
+        laneVolume_.setRange(-60.,6.,0.1);
+        laneVolume_.setTextValueSuffix(" dB");
+        laneVolume_.setDoubleClickReturnValue(true,0.);
+        laneVolume_.onValueChange = [this] {
+            if (displayedLane_ && acceptsLanePlugins(*displayedLane_))
+                laneAudio_[*displayedLane_].gain->store(juce::Decibels::decibelsToGain(float(laneVolume_.getValue()), -60.f));
+        };
         laneBrowser_.onClick = [this] {
             if (!pluginBrowserButton_.getToggleState()) togglePluginBrowser();
             ensurePluginBrowser().showInstruments();
         };
     }
+    laneVolume_.setValue(juce::Decibels::gainToDecibels(audio.gain->load(), -60.f), juce::dontSendNotification);
     laneInstrumentLabel_.setText(TRANS("Audition") + "  /  " +
         (audio.loading ? TRANS("Loading...") : audio.instrument ? audio.instrument->getName() : "OSTF Tools"),
         juce::dontSendNotification);
@@ -6728,7 +6761,7 @@ void MainComponent::showLaneAudio(size_t lane) {
         laneAudio_[lane].instrument.reset();
         showLaneAudio(lane);
     };
-    static_cast<InspectorStack&>(*inspectorView_.getViewedComponent()).setInstrument(panel, 76);
+    static_cast<InspectorStack&>(*inspectorView_.getViewedComponent()).setInstrument(panel, 104);
 }
 
 void MainComponent::loadLaneInstrument(size_t lane, const juce::PluginDescription& type) {
@@ -12158,12 +12191,8 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     rowHeight=lyricRow.getHeight()-4;
                     const auto colour=juce::Colour(lane.kind==TimelineLane::displayLyrics?0xff2c6058:0xff314d72);
                     drawLane(lane,lyricRow.getY(),colour);
-                    juce::String current;
-                    const auto at=1.+double(cursorTick_)/project_->ticksPerBar;
-                    for (const auto& cell:lane.regions) if (cell.exactBars && cell.exactBars->start<=at && at<cell.exactBars->end) {
-                        current=juce::String::fromUTF8(cell.label);
-                        break;
-                    }
+                    const auto* active = lyricCellAt(lane,cursorTick_);
+                    const auto current = active ? juce::String::fromUTF8(active->label) : juce::String{};
                     drawGlobalHeader(g,lyricRow.withWidth(trackHeaderWidth),juce::translate(lane.label),current,colour);
                     if (details_ && details_->child==ChildKey{i,key}) {
                         g.setColour(juce::Colour(accent));
