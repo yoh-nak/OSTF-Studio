@@ -2769,6 +2769,60 @@ int checkLiveSession(const juce::File& fixture) {
         main.mouseDown(pointer(main,2).withNewPosition(juce::Point<int>(chordRow.getX()+main.trackHeaderWidth+12,chordRow.getCentreY())));
         if (!main.globalEditor_.isVisible() || main.pianoGrid_.isVisible() || main.performanceLane_.isVisible() ||
             !capture("OSTF_CHORD_ROLL_PNG")) return 208;
+        {
+            auto& roll = main.globalEditor_;
+            auto& height = main.globalSizes_[main.rackIndex(ostfstudio::TimelineLane::chord)];
+            const int originalHeight = height.height();
+            height.assignHeight(88);
+            main.resized();
+            if (!capture("OSTF_VOICING_PREVIEW_PNG")) return 210;
+            height.assignHeight(originalHeight);
+            main.resized();
+            const auto firstChord = [&] {
+                return juce::JSON::parse(main.project_->sourceScore.toString())["harmony"]["chords"][0].clone();
+            };
+            const auto before = firstChord();
+            const auto fit = [&] { return main.globalFit(ostfstudio::TimelineLane::chord,0).percent(); };
+            const int aggregate = fit();
+            auto gesture = [&](int y,int dy) {
+                auto snapshot = roll.createComponentSnapshot(roll.getLocalBounds());
+                const juce::Point<float> start(340.f,float(y));
+                const auto now = juce::Time::getCurrentTime();
+                auto event = [&](float delta) {
+                    return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),start.translated(0,delta),
+                        juce::ModifierKeys::leftButtonModifier,1,0,0,0,0,&roll,&roll,now,start,now,1,delta!=0);
+                };
+                roll.mouseDown(event(0));
+                roll.mouseDrag(event(float(dy)));
+                roll.mouseUp(event(float(dy)));
+            };
+            gesture(roll.getHeight()-46,-10);
+            const auto edited = firstChord();
+            if (int(edited["voicing"]["velocities"][0]) <= int(before["voicing"]["velocities"][0]) ||
+                edited["voicing"]["velocities"][1] != before["voicing"]["velocities"][1] ||
+                edited["start"] != before["start"] || edited["duration"] != before["duration"] ||
+                fit()!=aggregate) return 211;
+            juce::MemoryOutputStream package;
+            if (ostfstudio::writeOstfpPreview(*main.project_,main.sessionMix(),package).failed()) return 212;
+            juce::MemoryInputStream saved(package.getData(),package.getDataSize(),false);
+            std::unique_ptr<ostfstudio::OstfpPreview> reopened;
+            if (ostfstudio::readOstfpPreview(saved,reopened).failed() ||
+                juce::JSON::parse(reopened->sourceScore.toString())["harmony"]["chords"][0]["voicing"]["velocities"][0] !=
+                    edited["voicing"]["velocities"][0]) return 213;
+            main.undoPianoEdit(false);
+            if (juce::JSON::toString(firstChord()) != juce::JSON::toString(before)) return 224;
+            // Move the highest Dm7 voice up one semitone. Only its own score changes.
+            const auto view = roll.createComponentSnapshot(roll.getLocalBounds());
+            int top = 0;
+            while (top < view.getHeight() && view.getPixelAt(370,top) != juce::Colour(0xff78e3ca)) ++top;
+            int bottom = top;
+            while (bottom < view.getHeight() && view.getPixelAt(370,bottom) == juce::Colour(0xff78e3ca)) ++bottom;
+            if (bottom-top < 2 || !main.project_->chordVoicingTrack) return 225;
+            gesture((top+bottom)/2, -(bottom-top+1));
+            if (int(firstChord()["voicing"]["pitches"][3]) != 70 || fit()!=aggregate ||
+                main.theoryTracks_.at(*main.project_->chordVoicingTrack).at(0).chord.percent()!=75) return 226;
+            main.undoPianoEdit(false);
+        }
         auto& resize=main.globalSizes_[MainComponent::degreeRack];
         resize.mouseDown(pointer(resize,2));
         resize.mouseDrag(pointer(resize,40));

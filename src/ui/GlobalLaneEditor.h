@@ -1,5 +1,7 @@
 #pragma once
 #include "ui/GlobalTimelineEdit.h"
+#include "ui/TheoryGuide.h"
+#include "ui/FitColour.h"
 #include "ui/OstfpPreview.h"
 #include "ui/SongBasicsPanel.h"
 
@@ -88,14 +90,18 @@ public:
         rowNames.clear();
         for (int i=0;i<chords.getNumItems();++i) rowNames.add(chords.getItemText(i));
         int currentRow=chords.getSelectedItemIndex();
+        canEditVoices = writable && lane == Lane::chord;
+        drag.reset();
+        hits.clear();
         voicings.clear();
         if (lane == Lane::chord) {
             const auto entries = score["harmony"]["chords"];
             if (auto* list = entries.getArray()) for (const auto& item : *list) {
                 auto interval = span(item);
-                if (section.isObject()) interval = interval.getIntersectionWith(span(section));
+                if (section.isObject() && !interval.intersects(span(section))) continue;
                 if (interval.isEmpty()) continue;
-                VoiceColumn column {interval, item["label"].toString(), {}, interval.contains(tick)};
+                VoiceColumn column {interval, item["label"].toString(), {}, interval.contains(tick), item,
+                                    TheoryGuide::chordToneMask(item)};
                 const auto pitches = item["voicing"]["pitches"];
                 if (auto* values = pitches.getArray()) for (const auto& pitch : *values)
                     if (juce::isPositiveAndBelow(int(pitch), 128)) column.keys.push_back(int(pitch));
@@ -206,21 +212,71 @@ public:
         value.setBounds(row.removeFromLeft(std::min(270,steps.isVisible()?row.getWidth()/2:row.getWidth())).reduced(2));
         if(steps.isVisible()) steps.setBounds(row.removeFromLeft(std::min(240,row.getWidth())).reduced(2));
         message.setBounds(area.removeFromBottom(24));
+        hits.clear();
         roll = {};
         if (lane == Lane::chord) {
             progression.setBounds(area.removeFromLeft(std::min(270,area.getWidth()/4)).reduced(2));
             roll = area.reduced(3,2);
         } else progression.setBounds(area.reduced(2));
     }
+    void mouseDown(const juce::MouseEvent& e) override {
+        if (!canEditVoices || !e.mods.isLeftButtonDown()) return;
+        for (auto hit : hits) if (hit.box.contains(e.getPosition())) {
+            const auto& col = voicings[hit.column];
+            if (!col.selected && navigate) {
+                const auto at = col.span.getStart();
+                navigate(at);
+            }
+            if (hit.column >= voicings.size() || !voicings[hit.column].selected) return;
+            hit.velocity |= e.mods.isCommandDown();
+            const auto& current = voicings[hit.column];
+            hit.start = hit.velocity ? current.velocity(hit.voice) : current.keys[hit.voice];
+            hit.value = hit.start;
+            drag = hit;
+            repaint();
+            return;
+        }
+    }
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (!drag) return;
+        auto& d = *drag;
+        const int delta = juce::roundToInt(float(e.getDistanceFromDragStartY()) / d.pixels);
+        d.value = std::clamp(d.start-delta, d.velocity ? 1 : 0, 127);
+        repaint();
+    }
+    void mouseUp(const juce::MouseEvent&) override {
+        if (!drag) return;
+        const auto d = *drag;
+        drag.reset();
+        repaint();
+        if (!canEditVoices || !commit || d.value == d.start) return;
+        const auto& col = voicings[d.column];
+        auto copy = col.event.clone();
+        auto voicing = copy["voicing"];
+        if (d.velocity) {
+            auto values = voicing["velocities"];
+            juce::Array<juce::var> updated;
+            for (int i=0; i<int(col.keys.size()); ++i)
+                updated.add(i == int(d.voice) ? juce::var(d.value) : values.isArray() && i<values.size() ? values[i] : juce::var{});
+            voicing.getDynamicObject()->setProperty("velocities", updated);
+        } else {
+            voicing["pitches"].getArray()->set(int(d.voice), d.value);
+        }
+        commit({col.event}, {copy});
+    }
     void paint(juce::Graphics& g) override {
+        hits.clear();
         if (roll.isEmpty() || lane != Lane::chord) return;
         auto area = roll;
         g.setColour(juce::Colour(0xff17232e));
         g.fillRect(area);
         g.setColour(juce::Colour(0xff73dfcc));
-        g.drawText(TRANS("Chord Voicings") + "   /   " + TRANS("Read-only score overview"),
+        auto titleText = TRANS("Chord Voicings") + "   /   " + TRANS("Chord fit");
+        if (drag) titleText += "    " + (drag->velocity ? TRANS("Velocity") + " " + juce::String(drag->value)
+                                                        : juce::MidiMessage::getMidiNoteName(drag->value,true,true,3));
+        g.drawText(titleText,
                    area.removeFromTop(22).reduced(5,0), juce::Justification::centredLeft);
-        if (area.getHeight() < 24 || voicings.empty()) return;
+        if (area.getHeight() < 48 || voicings.empty()) return;
         const int selected = std::max(0, chords.getSelectedItemIndex());
         const int count = std::min(int(voicings.size()), std::max(1, area.getWidth()/110));
         const int first = juce::jlimit(0, int(voicings.size())-count, selected-count/2);
@@ -235,6 +291,12 @@ public:
         if (high < 0) { low = 48; high = 71; }
         low = std::max(0,low-2);
         high = std::min(127,high+2);
+        auto velocityRow = area.removeFromBottom(std::min(86,area.getHeight()/3));
+        auto velocityTitle = velocityRow.removeFromLeft(46);
+        g.setFont(10.f);
+        g.drawFittedText(TRANS("Velocity"),velocityTitle,juce::Justification::centred,2);
+        g.setColour(juce::Colour(0xff111c24));
+        g.fillRect(velocityRow);
         auto keyboard = area.removeFromLeft(46);
         auto header = area.removeFromTop(20);
         const float step = float(area.getHeight()) / float(high-low+1);
@@ -260,12 +322,56 @@ public:
             g.setColour(juce::Colour(col.selected ? 0xff33665f : 0xff53476a));
             g.fillRect(left,header.getY(),width,header.getHeight());
             g.setColour(juce::Colours::white);
-            if (width>8) g.drawText(col.label, left+4,header.getY(),width-8,header.getHeight(),juce::Justification::centredLeft);
+            auto caption = header.withX(left).withWidth(width).reduced(3,1);
+            ostfstudio::TheoryGuide::Fit fit;
+            for (size_t v=0; v<col.keys.size(); ++v) {
+                const bool editing = drag && drag->column == size_t(i) && drag->voice == v;
+                const int pitch = editing && !drag->velocity ? drag->value : col.keys[v];
+                if (col.mask) fit.add(ostfstudio::TheoryGuide::contains(col.mask,pitch), col.span.getLength());
+            }
+            if (width >= 72 && fit.percent() >= 0) {
+                auto badge = caption.removeFromRight(40);
+                g.setColour(ostfstudio::fitColour(fit.percent()));
+                g.fillRoundedRectangle(badge.toFloat(),3.f);
+                g.setColour(juce::Colour(0xff102131));
+                g.drawText(juce::String(fit.percent())+"%",badge,juce::Justification::centred);
+            }
+            g.setColour(juce::Colours::white);
+            if (width>8) g.drawText(col.label,caption,juce::Justification::centredLeft);
             g.setColour(juce::Colour(0xff435765));
             g.drawVerticalLine(left,float(area.getY()),float(area.getBottom()));
             g.setColour(juce::Colour(col.selected ? 0xff78e3ca : 0xffb6aada));
             if (col.keys.empty()) g.drawText("-",left,area.getY(),width,area.getHeight(),juce::Justification::centred);
-            for (int key : col.keys) g.fillRect(float(left+1),y(key),float(std::max(1,width-2)),std::max(1.f,step-1.f));
+            for (size_t v=0; v<col.keys.size(); ++v) {
+                const bool editing = drag && drag->column == size_t(i) && drag->voice == v;
+                const int pitch = editing && !drag->velocity ? drag->value : col.keys[v];
+                const int vel = editing && drag->velocity ? drag->value : col.velocity(v);
+                const auto colour = editing ? juce::Colour(0xffffd079) :
+                    col.mask && !ostfstudio::TheoryGuide::contains(col.mask,pitch) ? juce::Colour(0xfffa9499) :
+                    juce::Colour(col.selected ? 0xff78e3ca : 0xffb6aada);
+                const auto name = juce::MidiMessage::getMidiNoteName(pitch,true,true,3);
+                juce::Rectangle<float> note(float(left)+.5f,y(pitch),float(std::max(1,width-1)),std::max(1.f,step-1.f));
+                note = note.getIntersection(area.toFloat());
+                g.setColour(colour);
+                g.fillRoundedRectangle(note, std::min(2.f,step*.25f));
+                if (note.getHeight() >= 11 && width>36) {
+                    g.setColour(juce::Colour(0xff102131));
+                    g.drawText(name,note.reduced(4,0),juce::Justification::centredLeft);
+                }
+                const auto n = int(col.keys.size());
+                const int a = left+width*int(v)/n, b = left+width*int(v+1)/n;
+                auto laneBox = velocityRow.withX(a).withWidth(b-a);
+                auto bar = laneBox;
+                g.setColour(colour);
+                if (bar.getHeight()>32 && bar.getWidth()>18)
+                    g.drawText(juce::String(vel),bar.removeFromTop(14),juce::Justification::centred);
+                const int h = std::max(1,bar.getHeight()-5);
+                const int tip = bar.getBottom()-2-juce::roundToInt(float(vel)*h/127.f);
+                g.fillRect(bar.getCentreX()-1,tip,2,bar.getBottom()-tip);
+                g.fillEllipse(float(bar.getCentreX()-3),float(tip-3),6.f,6.f);
+                hits.push_back({note.toNearestInt(),size_t(i),v,false,step});
+                hits.push_back({laneBox,size_t(i),v,true,float(h)/127.f});
+            }
         }
     }
 private:
@@ -347,7 +453,24 @@ private:
         juce::String label;
         std::vector<int> keys;
         bool selected;
+        juce::var event;
+        int mask;
+        int velocity(size_t index) const {
+            const auto values = event["voicing"]["velocities"];
+            return values.isArray() && int(index)<values.size() && (values[int(index)].isInt() || values[int(index)].isInt64())
+                ? int(values[int(index)]) : 96;
+        }
     };
+    struct Hit {
+        juce::Rectangle<int> box;
+        size_t column, voice;
+        bool velocity;
+        float pixels;
+        int start=0, value=0;
+    };
+    bool canEditVoices = false;
+    std::vector<Hit> hits;
+    std::optional<Hit> drag;
     std::vector<VoiceColumn> voicings;
     juce::Rectangle<int> roll;
     std::vector<Tick> rowTicks;

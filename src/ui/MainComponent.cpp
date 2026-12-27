@@ -11763,6 +11763,13 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             g.setColour(juce::Colour(muted));
             g.drawText(TRANS("No scale assigned"), row.reduced(5, 0), juce::Justification::centredLeft);
         }
+        const auto* voices = project_ && lane.kind == TimelineLane::chord && project_->chordVoicingTrack
+            ? &project_->pitchedNotes[*project_->chordVoicingTrack] : nullptr;
+        int lowVoice = 128, highVoice = -1;
+        if (voices) for (const auto& note : *voices) {
+            lowVoice = std::min(lowVoice, note.pitch);
+            highVoice = std::max(highVoice, note.pitch);
+        }
         for (const auto& region : lane.regions) {
             const auto span = region.exactBars.value_or(ostfstudio::TimelineExtent{
                 static_cast<double>(region.bars.firstBar), static_cast<double>(region.bars.endBar)});
@@ -11878,7 +11885,19 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                 caption=caption.withHeight(22);
                 g.setFont(juce::FontOptions(12.f));
                 g.setColour(juce::Colour(0xffd1e9ee));
-                if (lane.kind==TimelineLane::tempo || lane.kind==TimelineLane::meter || lane.kind==TimelineLane::section) {
+                if (lane.kind == TimelineLane::chord) {
+                    // Use one pitch range for the lane so a shared tone stays on the same row.
+                    if (voices && !body.isEmpty()) {
+                        const auto first = std::lower_bound(voices->begin(), voices->end(), startTick,
+                            [](const auto& note, auto at) { return note.startTick < at; });
+                        g.setColour(juce::Colour(0xffb3ebdc));
+                        for (auto it = first; it != voices->end() && it->startTick == startTick; ++it) {
+                            const int py = highVoice == lowVoice ? body.getCentreY()
+                                : body.getY() + (highVoice-it->pitch)*(body.getHeight()-2)/(highVoice-lowVoice);
+                            g.fillRect(body.getX(), py, body.getWidth(), 2);
+                        }
+                    }
+                } else if (lane.kind==TimelineLane::tempo || lane.kind==TimelineLane::meter || lane.kind==TimelineLane::section) {
                     const auto begin=std::max(startTick,std::llround((visible.start-1)*project_->ticksPerBar));
                     const auto limit=std::min(endTick,std::llround((visible.end-1)*project_->ticksPerBar));
                     const auto bar=project_->measureNumber(begin);
@@ -11913,8 +11932,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                         const auto index=theory_->firstCell(double(startTick));
                         if (index<theory_->cells.size()) {
                             const auto& cell=theory_->cells[index];
-                            if (lane.kind==TimelineLane::chord) mask=theory_->chordMask(cell);
-                            else if (lane.kind==TimelineLane::scale && !cell.scales.empty()) mask=theory_->scales[size_t(cell.scales.front())].mask;
+                            if (lane.kind==TimelineLane::scale && !cell.scales.empty()) mask=theory_->scales[size_t(cell.scales.front())].mask;
                         }
                     }
                     if (mask && body.getWidth()>=48) {

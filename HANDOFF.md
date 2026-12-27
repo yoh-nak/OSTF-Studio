@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — Chord voicing edits and independent fit
+
+- Branch `codex/track-inspector` after `29c637d`. Expand Chords for horizontal pitch lines. Drag an existing pitch vertically or drag its individual velocity handle. Command/Ctrl-drag adjusts velocity on the note. Chord timing remains fixed. Unspecified velocity displays as 96. The local badge only scores pitches in the current voicing. The timeline badge excludes them.
+- Reviewed SDK 1.1.28 at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`, the pinned voicing schema and the Blue Hour Waltz demo. Use the existing pitches and positional velocities including nulls, Studio changeGlobalEvents, score validation and history. No format change. cc_demo exercises velocity editing, package reload, undo and pitch changes with separate fit checks. Set OSTF_VOICING_PREVIEW_PNG for the expanded lane.
+- Windows x64 Release target OSTFStudio-VoicingEdit in build-win-plugins. All 13 targeted CTests passed. Verified the expanded Dm7 snapshot with 97% aggregate and 100% voicing fit. macOS, CI, packaging and individual tool interpretation of velocities unverified.
+
 ## 2026-12-27 — Chord lane and derived theory views
 
 - Branch `codex/track-inspector` after `852aef1`. Chord selection opens a read-only roll of authored voicing pitches next to the progression. The projected analysis index remains for older sessions but has no arrangement row or mixer strip. Legacy voicing tool slots load on Chords. Degree and function have clip information and notes only. The audition route runs only in monitor mode.
