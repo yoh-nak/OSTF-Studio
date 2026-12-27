@@ -1,5 +1,15 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — OSTF SDK 1.1.29
+
+Branch `codex/track-inspector`, based on `bcfcbec`. Reviewed the SDK scope, developer guide and examples at `sdk-v1.1.29` (`6cd49f4faa445822ec61a1b247a1bd70b5685dbe`). The pin check compared 63 files and verified four generated hashes. Bundle and TypeScript generator checks passed. See docs/SDK_REPLACEMENT_AUDIT.md for limits and opt-in dependencies.
+
+Convert → SDK file conversion opens a separate file transaction. The SDK supplies capabilities and loss reports. The host requests acceptance, checks for stale data and publishes a new file exclusively. Tests cover successful conversions and refusals, including missing tempo. Native theory review, function labels, scope splitting and compatible scale additions now use SDK code. Preserve the interactive adviser and the existing voice renderer when proposals or playback differ.
+
+Windows x64 Release in build-win-plugins built Studio and Scale Editor VST3. Of 52 selected CTest cases, 50 passed initially. Updated the stale OSTFP preview assertion to distinguish three source tracks and a global voicing lane. Fixed a command collision between local resource verification and DSP that also crashed the previous executable. Both failed tests passed on rerun. The final targeted UI run passed 8/8. Scale checks passed 7/7 after retaining the current plug-in for equal catalog priority and checking actual input and gradient theme values. The original Scale Editor reproduced both initial failures. Run `python tests/sdk_conversion.py` with and without optional codecs. The local codec environment passed all seven stereo targets at 48 kHz. The upstream pitch probes matched three PCM cases. The SDK singer check matched 44.1, 48 and 96 kHz plus two Studio VST3 master voices.
+
+The local, untracked build/Start-SDK-129.cmd uses the official examples/sdk/offline-singing/clap/launch_studio.py from the tagged source and sets OSTF_SDK_PYTHON to build/sdk129-python/Scripts/python.exe. Saved writer settings take priority. Use --check to verify the launcher. For a fresh checkout supply a matching SDK tree and Python environment. Manual file chooser interaction, external vendor applications, physical audio devices, macOS, CI and installers remain unverified.
+
 ## 2026-12-27 — Clip memo placement
 
 - Branch `codex/track-inspector` after `ad23a06`. Global, MIDI and audio clips reserve the visible left edge for their existing notebook action. Fit badges keep the right edge. Reviewed SDK scope and developer guide at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc. Studio drawing and hit testing only, no SDK or file changes.

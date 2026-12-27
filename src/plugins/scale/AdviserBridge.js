@@ -45,6 +45,20 @@ function proposeHarmonyScales(json) {
         }
         add(start,end);
     }
+    // Keep the editor's original ranking when it disagrees with the SDK.
+    // SDK IDs avoid collisions with saved IDs. Compare all other fields.
+    if (typeof ostfTheory !== "undefined") {
+        try {
+            const proposed = ostfTheory.proposeScales(c);
+            const same = proposed.length === additions.length && proposed.every((item,i) => {
+                const old = additions[i];
+                return item.start === old.start && item.duration === old.duration &&
+                    item.tonic.step === old.tonic.step && item.tonic.alter === old.tonic.alter &&
+                    JSON.stringify(item.intervals) === JSON.stringify(old.intervals);
+            });
+            if (same) return JSON.stringify(proposed);
+        } catch (_) { /* Existing Studio contexts can exceed the SDK preview limits. */ }
+    }
     return JSON.stringify(additions);
 }
 function openScore(bytes) {

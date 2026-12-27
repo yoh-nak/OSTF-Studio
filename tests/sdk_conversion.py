@@ -1,0 +1,147 @@
+"""Studio host handoff against the shipped 1.1.29 SDK ZIP, without a checkout."""
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+BASE = Path(__file__).resolve().parents[1]
+SDK = BASE / "third_party/ostf-sdk/writer-sdk.zip"
+FIX = BASE / "tests/fixtures/sdk"
+SCRIPT = BASE / "src/ui/sdk_conversion.py"
+
+
+def load(root):
+    shutil.copyfile(SDK, root/"sdk.zip")
+    shutil.copyfile(SCRIPT, root/"convert.py")
+    spec = importlib.util.spec_from_file_location("studio_host", root/"convert.py")
+    host = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(host)
+    sys.path[0] = str(SDK)
+    return host
+
+
+def check(root):
+    host = load(root)
+    original = FIX/"voices.ostf"
+
+    def run(src, target, name, *, parts="", options=None, decision="save"):
+        dest = root/name
+        before = src.read_bytes()
+        def reply(step):
+            if step == "selection":
+                routes = json.loads((root/"routes").read_bytes())
+                index = next(i for i,r in enumerate(routes) if r["target"] == target)
+                return dict(index=index, options=options or {}, parts=parts)
+            assert step == "decision"
+            meta = json.loads((root/"review").read_bytes())
+            assert meta["target"] == target.removeprefix("render / ") and (target=="ostf.theory/1" or meta["status"] == "lossy") and "warnings" in meta
+            if decision == "cancel":
+                return None
+            if decision == "stale":
+                src.write_bytes(before + b" ")
+            return dict(destination=str(dest))
+        host.wait = reply
+        host.main(src)
+        assert src.read_bytes() == before
+        if decision == "cancel":
+            assert not dest.exists()
+        else:
+            assert dest.stat().st_size and json.loads((root/"saved").read_bytes()) == str(dest)
+        return dest
+
+    for kind, version in (("svp","113"),("vsqx","4"),("ustx","0.6")):
+        voice = run(original,kind+"@"+version,"out."+kind)
+        score = run(voice,"ostf@6.0.0",kind+".ostf")
+        assert json.loads(score.read_bytes())["tracks"]
+    lead = run(original,"svp@113","lead.svp",parts="lead",options={"primaryTrackId":"lead"})
+    backing = run(original,"svp@113","back.svp",parts="chorus",options={"primaryTrackId":"lead"})
+    assert lead.read_bytes()!=backing.read_bytes()
+    package = run(original,"ostfp@2.0.0","out.ostfp")
+    assert run(package,"ostf@6.0.0","extract.ostf").read_bytes()==original.read_bytes()
+    analysis = run(package,"ostf.theory/1","report.json",options={"evidence":"notes"})
+    assert len(json.loads(analysis.read_bytes())["windows"])==8
+    run(original,"ostf.theory/1","chart.json",options={"evidence":"chart"})
+    run(package,"chordpro@1","song.cho")
+    run(package,"ustx@0.6","pkg.ustx")
+    daw = run(original,"dawproject@1.0","song.dawproject",options={"missingVelocity":92})
+    run(daw,"ostf@6.0.0","daw.ostf")
+    edit = run(FIX/"conversion-arrangement.json","dawproject@1.0","edit.dawproject")
+    run(edit,"arrangement@1","model.json")
+    bundle = run(edit,"arrangement-zip@1","model.zip")
+    run(bundle,"dawproject@1.0","bundle.dawproject")
+    midi = run(FIX/"conversion-events.json","smf@1","events.mid")
+    run(midi,"midi-events@1","events.json")
+    score_midi = run(original,"smf@1","notes.mid")
+    run(score_midi,"ostf@6.0.0","notes.ostf")
+    run(original,"smf@0","cancel.mid",decision="cancel")
+    copy = root/"copied.ostf"
+    shutil.copyfile(original,copy)
+    try:
+        run(copy,"smf@1","stale.mid",decision="stale")
+        raise AssertionError("accepted changed input")
+    except ValueError as exc:
+        assert "PREVIEW_CHANGED" in str(exc), exc
+    assert not (root/"stale.mid").exists()
+    existing = midi.read_bytes()
+    try:
+        run(original,"smf@1","events.mid")
+        raise AssertionError("overwrote existing file")
+    except FileExistsError:
+        assert midi.read_bytes()==existing
+    try:
+        run(FIX/"musicxml/repeat-order.musicxml","ostf@6.0.0","missing-tempo.ostf")
+        raise AssertionError("accepted missing tempo")
+    except ValueError as exc:
+        assert "UNSUPPORTED_FORMAT" in str(exc), exc
+    assert not (root/"missing-tempo.ostf").exists()
+    score = run(FIX/"musicxml/melody-export.musicxml","ostf@6.0.0","notation.ostf")
+    run(score,"musicxml@4.0","copy.musicxml")
+    mxl = run(score,"mxl@4.0","copy.mxl")
+    run(mxl,"ostf@6.0.0","mxl.ostf")
+    from ostf_sdk import conversion_worker, render_worker
+    caps = conversion_worker.capabilities(large=True)["routes"]
+    if any(r["target"] == "score-pdf@1" and r.get("codecInstalled") for r in caps):
+        assert run(FIX/"meadow.ostf","score-pdf@1","copy.pdf").read_bytes().startswith(b"%PDF-")
+    if any(r.get("profile") == "pcm-v1" and r["codecInstalled"] for r in caps) and render_worker.backend():
+        import wave
+        wav = root/"stereo.wav"
+        with wave.open(str(wav),"wb") as audio:
+            audio.setparams((2,2,48000,0,"NONE",""))
+            audio.writeframes(bytes(8192)+bytes([36,13,22,19])+bytes(280000))
+        flac = run(wav,"flac@1","out.flac")
+        run(flac,"aiff@1","out.aiff")
+        offered = host.audio_routes("wav@1",wav.read_bytes())
+        assert offered
+        for entry in offered:
+            print("Checking",entry["target"])
+            run(wav,entry["target"],"stereo-copy."+entry["extension"])
+        run(wav,"render / wav@1","cancel.wav",decision="cancel")
+    # Also exercise the real process and the two file-based handoffs.
+    for name in ("routes","review","saved"):
+        (root/name).unlink()
+    with subprocess.Popen([sys.executable,"-I","-B","-X","utf8",root/"convert.py",original]) as child:
+        try:
+            def read(name):
+                deadline = time.monotonic()+25
+                while not (root/name).exists():
+                    assert time.monotonic()<deadline and child.poll() is None, name
+                    time.sleep(.05)
+                return json.loads((root/name).read_bytes())
+            i = next(i for i,r in enumerate(read("routes")) if r["target"]=="smf@1")
+            host.publish("selection",dict(index=i,options={}))
+            assert read("review")["status"]=="lossy"
+            host.publish("decision",dict(destination=str(root/"accepted.mid")))
+            assert child.wait(25)==0
+            assert (root/"accepted.mid").read_bytes()==score_midi.read_bytes()
+        finally:
+            if child.poll() is None:
+                child.kill()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        check(Path(tmp))

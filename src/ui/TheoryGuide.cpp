@@ -1,3 +1,4 @@
+#include "../../third_party/ostf-sdk/theory/functions.hpp"
 #include "ui/TheoryGuide.h"
 #include <algorithm>
 #include <map>
@@ -128,133 +129,42 @@ void TheoryGuide::buildFunctions() {
             functions.back().end = c.end;
             continue;
         }
-        auto& f = functions.emplace_back(Function{c.start, c.end, c.chord, c.key, {}, {}});
-        if (c.key < 0) continue;
-        const auto& k = keys[c.key];
-        const auto& h = chords[c.chord];
-        if (k.root < 0 || h.root < 0 || (k.mode != "major" && k.mode != "minor")) continue;
-        const bool minor = k.mode == "minor";
-        const auto degree = (h.root + 12 - k.root) % 12;
-        const auto has = [&](int interval) { return contains(h.intervals & ~h.extensions, h.root + interval); };
-        const bool maj = has(4) && !has(3) && has(7), min = has(3) && !has(4) && has(7);
-        if (degree == 0 && (minor ? min : maj)) { f.degree = minor ? "i" : "I"; f.function = "Tonic"; }
-        else if (degree == 2 && ((!minor && min) || (minor && has(3) && has(6) && !has(7)))) {
-            f.degree = minor ? "ii" + juce::String::charToString(has(10) ? 0x00f8 : 0x00b0) : juce::String("ii");
-            f.function = "Subdominant";
-        } else if (degree == 5 && (minor ? min : maj)) { f.degree = minor ? "iv" : "IV"; f.function = "Subdominant"; }
-        else if (degree == 7 && maj) { f.degree = "V"; f.function = "Dominant"; }
-        else if (!minor && min && (degree == 4 || degree == 9)) {
-            f.degree = degree == 4 ? "iii" : "vi";
-            f.function = "Tonic substitute";
-        }
-        else if (minor && maj && (degree == 3 || degree == 8 || degree == 10)) {
-            f.degree = degree == 3 ? "III" : degree == 8 ? "VI" : "VII";
-            f.function = "Diatonic";
-        }
+        functions.push_back({c.start, c.end, c.chord, c.key, {}, {}});
     }
-    // An actual adjacent target supplies the evidence for an applied dominant.
-    for (std::size_t i = 1; i < functions.size(); ++i) {
-        auto& from = functions[i - 1];
-        const auto& to = functions[i];
-        const auto& h = chords[from.chord];
-        if (from.key == to.key && from.end == to.start && (to.degree == "I" || to.degree == "i")
-            && h.root >= 0 && (h.root - chords[to.chord].root + 12) % 12 == 1
-            && contains(h.intervals, h.root + 4) && contains(h.intervals, h.root + 10)
-            && !contains(h.intervals, h.root + 11)) {
-            from.degree = "subV";
-            from.function = "Dominant substitute";
+    using namespace ostf::theory;
+    std::vector<Segment> segments;
+    for (const auto& f : functions) {
+        const auto& h = chords[f.chord];
+        ostf::theory::Key binding{-1, Mode::unknown, f.key};
+        if (f.key >= 0) {
+            const auto& key = keys[f.key];
+            binding.root = key.root;
+            if (key.root >= 0 && h.root >= 0)
+                binding.mode = key.mode == "major" ? Mode::major : key.mode == "minor" ? Mode::minor : Mode::unknown;
         }
-        if (from.key != to.key || from.end != to.start || h.root < 0 || to.degree.isEmpty()
-            || to.degree == "I" || to.degree == "i" || to.degree.contains("/") || from.degree == "V"
-            || (h.root - chords[to.chord].root + 12) % 12 != 7) continue;
-        const auto has = [&](int n) { return contains(h.intervals, h.root + n); };
-        if (has(4) && has(7) && has(10) && !has(11)) {
-            from.degree = "V/" + to.degree;
-            from.function = "Secondary dominant";
-        }
+        segments.push_back({{f.start, f.end}, {h.root, unsigned(h.intervals), unsigned(h.extensions),
+                                                unsigned(h.mask & ~h.intervals)}, binding});
     }
-    auto addProgression = [&](Tick start, Tick end, const juce::String& name) {
-        // A resolution can immediately begin the next cadence. Give that beat to the new phrase.
-        if (!progressions.empty() && progressions.back().end > start) {
-            if (progressions.back().start >= start) progressions.pop_back();
-            else progressions.back().end = start;
-        }
-        progressions.push_back({start, end, name});
-    };
-    for (std::size_t i = 1; i < functions.size(); ++i) {
-        const auto& v = functions[i-1]; const auto& tonic = functions[i];
-        if (v.function == "Secondary dominant" && v.end == tonic.start && v.key == tonic.key) {
-            juce::String label = "V/" + tonic.degree;
-            Tick start = v.start;
-            if (i >= 2) {
-                const auto& pre = functions[i-2];
-                const auto& h = chords[pre.chord];
-                const int targetRoot = chords[tonic.chord].root;
-                const int structural = h.intervals & ~h.extensions;
-                if (pre.key == v.key && pre.end == v.start && h.root >= 0 && (h.root + 12 - targetRoot) % 12 == 2
-                    && contains(structural, h.root + 3) && !contains(structural, h.root + 4)
-                    && (contains(structural, h.root + 6) || contains(structural, h.root + 7))) {
-                    start = pre.start;
-                    label = "(ii-V)/" + tonic.degree;
-                }
-            }
-            addProgression(start, tonic.end, label);
-            continue;
-        }
-        if (v.end != tonic.start || v.key != tonic.key) continue;
-        if ((v.degree.equalsIgnoreCase("IV") && tonic.degree.equalsIgnoreCase("I"))
-            || (v.degree == "V" && tonic.degree.equalsIgnoreCase("VI"))) {
-            addProgression(v.start, tonic.end, v.degree + "-" + tonic.degree);
-            continue;
-        }
-        if ((v.degree != "V" && v.degree != "subV") || (tonic.degree != "I" && tonic.degree != "i") || v.end != tonic.start || v.key != tonic.key) continue;
-        if (i >= 2) {
-            const auto& ii = functions[i-2];
-            if ((ii.degree.startsWith("ii") || ii.degree.equalsIgnoreCase("IV")) && ii.end == v.start && ii.key == v.key) {
-                auto start = ii.start;
-                auto label = ii.degree + "-" + v.degree + "-" + tonic.degree;
-                if (i >= 4 && ii.degree == "ii") {
-                    const auto& opening = functions[i-4];
-                    const auto& sixth = functions[i-3];
-                    if ((opening.degree == "I" || opening.degree == "iii") && sixth.degree == "vi"
-                        && opening.key == ii.key && sixth.key == ii.key
-                        && opening.end == sixth.start && sixth.end == ii.start) {
-                        start = opening.start;
-                        label = opening.degree + "-vi-" + label;
-                    }
-                }
-                addProgression(start, tonic.end, label);
-                continue;
-            }
-        }
-        addProgression(v.start, tonic.end, v.degree + "-" + tonic.degree);
+    const auto analysis = ostf::theory::functions(segments);
+    for (size_t i = 0; i < functions.size(); ++i) {
+        functions[i].degree = juce::String::fromUTF8(analysis.rows[i].degree.c_str());
+        functions[i].function = juce::String::fromUTF8(analysis.rows[i].name.c_str());
     }
+    for (const auto& phrase : analysis.phrases)
+        progressions.push_back({phrase.span.start, phrase.span.end, juce::String::fromUTF8(phrase.label.c_str())});
 }
 
 const char* TheoryGuide::interval(int pitch, int root) {
-    static constexpr const char* names[] {"1", "b2", "2", "b3", "3", "4", "#4/b5", "5", "b6", "6", "b7", "7"};
-    return root < 0 ? "" : names[(pitch - root + 12) % 12];
+    return ostf::theory::interval(pitch, root);
 }
 
 TheoryGuide::Tone TheoryGuide::tone(int pitch, const Chord* chord, int scaleMask) {
-    if (chord && contains(chord->mask, pitch)) {
-        const auto degree = (pitch - chord->root + 12) % 12;
-        if (degree == 0) return Tone::root;
-        if (contains(chord->extensions, pitch)) return Tone::tension;
-        if (degree == 7) return Tone::fifth;
-        // A #9 can coexist with the major third. It is a chord colour, not a minor third.
-        if ((degree == 3 && !contains(chord->intervals, chord->root + 4)) || degree == 4
-            || degree == 10 || degree == 11) return Tone::guide;
-        return Tone::chord;
-    }
-    if (contains(scaleMask, pitch)) {
-        if (!chord || !chord->intervals) return Tone::scale;
-        // A sustained minor ninth above a structural chord tone is an avoid candidate.
-        // Explicit extensions and suspended chord members were handled above.
-        const int structural = chord->intervals & ~chord->extensions;
-        return contains(structural, pitch + 11) ? Tone::avoid : Tone::tension;
-    }
-    return (chord && chord->mask) || scaleMask ? Tone::outside : Tone::unknown;
+    ostf::theory::Chord harmony{};
+    if (chord) harmony = {chord->root, unsigned(chord->intervals), unsigned(chord->extensions),
+                          unsigned(chord->mask & ~chord->intervals)};
+    constexpr Tone tones[]{Tone::unknown, Tone::root, Tone::guide, Tone::fifth, Tone::chord,
+                           Tone::tension, Tone::avoid, Tone::scale, Tone::outside};
+    return tones[size_t(ostf::theory::role(pitch, harmony, unsigned(scaleMask)))];
 }
 
 int TheoryGuide::scaleForNote(const TrackCell& cell, const PitchedNote& note) const {

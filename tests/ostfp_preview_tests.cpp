@@ -2198,7 +2198,9 @@ int main(int argc, char** argv) {
         if (project->editTracks(ostfstudio::TrackKind::pitched, {}, withPart, {}, ostfstudio::MixerTrackGroup::pitched, 17).wasOk())
             return 93;
     }
-    if (view.bars.endBar != 17 || view.globalLanes.size() != 6 || view.trackLanes.size() != 3
+    if (view.bars.endBar != 17 || view.globalLanes.size() != 6 || project->sourceTrackCount() != 3
+        || view.trackLanes.size() != 4 || project->chordVoicingTrack != 3
+        || view.trackLanes[3].kind != ostfstudio::TimelineLane::voicing || !project->isGlobalNoteTrack(3)
         || project->partLyricLanes.at(0).size() != 2) return 1;
     if (std::string_view(view.globalLanes[0].regions[0].label) != "Intro"
         || view.globalLanes[1].regions.size() != 16
@@ -2212,9 +2214,9 @@ int main(int argc, char** argv) {
 
     const auto& notes = project->pitchedNotes;
     using enum ostfstudio::MixerTrackGroup;
-    if (project->mixerGroups != std::vector {pitched, pitched, other}) return 1;
+    if (project->mixerGroups != std::vector {pitched, pitched, other, voicing}) return 1;
     if (project->ppq != 960 || project->previewBpm != 122.0 || project->ticksPerBar != 3840
-        || notes.size() != 3 || notes[0].size() != 2
+        || notes.size() != 4 || notes[0].size() != 2
         || notes[0][0].startTick != 38400 || notes[0][0].endTick != 39360 || notes[0][0].pitch != 69
         || notes[0][1].startTick != 39360 || notes[0][1].pitch != 72
         || notes[1].size() != 1 || notes[1][0].startTick != 0 || notes[1][0].pitch != 45

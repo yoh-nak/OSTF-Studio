@@ -44,3 +44,27 @@ for (const workspace of [false, true]) {
     assert.ok(choices.some(c => c.melOutside.includes(1)) && next.some(c => c.melOutside.includes(6)));
 }
 console.log('Native adviser and WebView agree on shared vocal tracks and enabled take outputs.');
+
+// The native tool can use SDK scale IDs only for musically equivalent additions.
+{
+    const context = vm.createContext({});
+    for (const script of ['third_party/ostf-sdk/theory/scale-plan.js',
+                          'src/plugins/scale/Adviser.js', 'src/plugins/scale/AdviserBridge.js'])
+        vm.runInContext(fs.readFileSync(path.join(root, script), 'utf8'), context);
+    const input = { ppq:480, startTick:0, endTick:960, scales:[],
+        chords:[{id:'scale.sdk.0', start:0, duration:960, label:'C',
+                 root:{step:'C',alter:0}, intervals:[0,4,7]}] };
+    const propose = () => JSON.parse(context.proposeHarmonyScales(JSON.stringify(input)));
+    const [candidate] = propose();
+    assert.equal(candidate.id, 'scale.sdk.0.1');
+    assert.deepEqual(candidate.intervals, [0,2,4,5,7,9,11]);
+    input.scales = [{...candidate, start:240, duration:480}];
+    assert.deepEqual(propose().map(r => [r.start,r.duration]), [[0,240],[720,240]]);
+    input.chords[0].id = 'chord';
+    context.ostfTheory = undefined;
+    const original = propose();
+    context.ostfTheory = {proposeScales: () => [{...candidate, duration:240, intervals:[]}, original[1]]};
+    assert.deepEqual(propose(), original);
+    context.ostfTheory = {proposeScales: () => { throw RangeError(); }};
+    assert.deepEqual(propose(), original);
+}

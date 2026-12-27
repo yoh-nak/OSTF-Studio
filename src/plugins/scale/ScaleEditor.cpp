@@ -23,6 +23,9 @@ namespace draft = ostf::tools::vst3_draft;
 
 juce::var evaluateHarmony(const juce::var& input, juce::Result& status) {
     juce::JavascriptEngine js;
+    // Only use the SDK add-only policy for this interchange. The editor keeps
+    // its live style choices, held notes and interactive audition state.
+    (void) js.execute(juce::String::fromUTF8(ScaleAssets::scaleplan_js, ScaleAssets::scaleplan_jsSize));
     status = js.execute(juce::String::fromUTF8(ScaleAssets::Adviser_js, ScaleAssets::Adviser_jsSize));
     if (status.failed()) return {};
     status = js.execute(juce::String::fromUTF8(ScaleAssets::AdviserBridge_js, ScaleAssets::AdviserBridge_jsSize));

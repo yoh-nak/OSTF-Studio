@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/yoh-nak/Open-Song-Timeline-Format",
-  "revision": "79bc4952583accfb0d1d65a9db8c9f11f8637ecc",
+  "revision": "6cd49f4faa445822ec61a1b247a1bd70b5685dbe",
   "files": [
     {
       "upstream": "examples/sdk/visit-note-window/repeat.ostf",
@@ -271,17 +271,64 @@
       "upstream": "sdk/portable-dsp/include/portable_dsp/offline_pitch.hpp",
       "path": "third_party/ostf-sdk/pitch/portable_dsp/offline_pitch.hpp",
       "sha256": "0d4d23c55507ee97798ab13b9a2712f959f6eb9d486847acdc7af5eb78d82dda"
+    },
+    {
+      "upstream": "sdk/portable-dsp/examples/mono_pitch.hpp",
+      "path": "third_party/ostf-sdk/pitch/mono_pitch.hpp",
+      "sha256": "a8e8d22f10a00c8b650b6c3e5d0b8ae356e1a5c005d6b28e6d142a579a74a219"
+    },
+    {
+      "upstream": "sdk/theory/review.hpp",
+      "path": "third_party/ostf-sdk/theory/review.hpp",
+      "sha256": "cfd8d49ba3d416dee56fd2ed6c70066bba2a1cae64421c68e8c287852afcaf81"
+    },
+    {
+      "upstream": "sdk/theory/functions.hpp",
+      "path": "third_party/ostf-sdk/theory/functions.hpp",
+      "sha256": "4c3ae8c1e8e8400064c88f0e4743125b29c53117e191d9f9b54197b0d5e8dc08"
+    },
+    {
+      "upstream": "sdk/theory/LICENSE",
+      "path": "third_party/ostf-sdk/theory/LICENSE",
+      "sha256": "ceeda1e161a3a9987ab0628d2d4980eaaabb36db4f707a6ec9c4f411cbe70968"
+    },
+    {
+      "upstream": "examples/sdk/singing/voices.ostf",
+      "path": "tests/fixtures/sdk/voices.ostf",
+      "sha256": "c0d725db0b39daa9ecc5fba2f9c079b0395c4be93bed5ffedcebff9c9ab842be"
+    },
+    {
+      "upstream": "examples/sdk/conversion-host/midi.json",
+      "path": "tests/fixtures/sdk/conversion-events.json",
+      "sha256": "08aa670a438269f755a3d89d1e33f3d0fbc650ce1e1c7e8c9e772193306d9db4"
+    },
+    {
+      "upstream": "examples/sdk/conversion-host/arrangement.json",
+      "path": "tests/fixtures/sdk/conversion-arrangement.json",
+      "sha256": "ea026926c01b47ff4dd93f794a7b60a7432fb484a1303a3a501e97236d66bff3"
+    },
+    {
+      "upstream": "examples/sdk/musicxml-playback/melody-export.musicxml",
+      "path": "tests/fixtures/sdk/musicxml/melody-export.musicxml",
+      "sha256": "a36c6ea0c88e4403d1cc2ca864baa2f8d2286923653622bdce9640185a4b06ad"
+    },
+    {
+      "upstream": "examples/sdk/score-pdf/meadow.ostf",
+      "path": "tests/fixtures/sdk/meadow.ostf",
+      "sha256": "6625ace2073e79ae9102b9dd5b2ce95f6cd5b3aa3789e29313a89f7d94300162"
     }
   ],
   "generated": [
     {
       "path": "third_party/ostf-sdk/writer-sdk.zip",
-      "sha256": "7690b5697d8e885c35661b7b7314ed8b325a31e90773b0b941398523ac7e5812",
+      "sha256": "dda3aed60be8a54b9ef3b83ccf2faec068ace97763335c3db804ad96e6dfccf7",
       "sources": [
         "sdk/python/src/ostf_sdk",
         "LICENSE-CODE",
         "sdk/cpp/UNICODE-LICENSE",
-        "examples/sdk/preview-audio-note-alignment.py"
+        "examples/sdk/preview-audio-note-alignment.py",
+        "sdk/theory/ostf_theory.py",
+        "sdk/theory/LICENSE"
       ]
     },
     {
@@ -307,12 +354,16 @@
         "sdk/typescript/src/core-references.ts",
         "sdk/typescript/src/validation.ts"
       ]
+    },
+    {
+      "path": "third_party/ostf-sdk/theory/scale-plan.js",
+      "sha256": "96cba177e24083d54566e37594bc57c1a289949708974d674bef243f8a983e55",
+      "sources": [
+        "sdk/theory/scales.mjs",
+        "sdk/theory/chart.mjs",
+        "sdk/theory/plan.mjs",
+        "sdk/theory/embed.mjs"
+      ]
     }
-  ],
-  "pitchExample": {
-    "revision": "7c2a65a9063e44b7ebb319c70ed62f9edc058871",
-    "upstream": "sdk/portable-dsp/examples/mono_pitch.hpp",
-    "path": "third_party/ostf-sdk/pitch/mono_pitch.hpp",
-    "sha256": "a8e8d22f10a00c8b650b6c3e5d0b8ae356e1a5c005d6b28e6d142a579a74a219"
-  }
+  ]
 }

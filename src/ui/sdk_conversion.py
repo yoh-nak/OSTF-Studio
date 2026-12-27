@@ -1,0 +1,320 @@
+"""One Studio file-copy transaction. The SDK owns parsing and conversion."""
+from hashlib import sha256
+from io import BytesIO
+import json
+import os
+import tempfile
+from pathlib import Path
+import struct
+import sys
+import time
+import uuid
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "sdk.zip"))
+
+EXT = {"ostf": "ostf", "ostfp": "ostfp", "smf": "mid", "chordpro": "cho",
+       "musicxml": "musicxml", "mxl": "mxl", "score-pdf": "pdf", "svp": "svp",
+       "vsqx": "vsqx", "ustx": "ustx", "dawproject": "dawproject", "arrangement": "json",
+       "arrangement-zip": "zip", "midi-events": "json", "wav": "wav", "aiff": "aiff", "flac": "flac"}
+
+
+def publish(name, data):
+    tmp = ROOT / (name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(ROOT / name)
+
+
+def wait(name):
+    until = time.monotonic() + 600
+    while time.monotonic() < until:
+        if (ROOT / "cancel").exists():
+            return None
+        if (ROOT / name).exists():
+            return json.loads((ROOT / name).read_bytes())
+        time.sleep(.1)
+    raise ValueError("SDK.TIMEOUT")
+
+
+def snapshot(path, maximum):
+    with path.open("rb") as f:
+        data = f.read(maximum + 1)
+    if not data or len(data) > maximum:
+        raise ValueError("SDK.INPUT_SIZE")
+    return data
+
+
+def source_id(path, data):
+    suffix = path.suffix.lower()
+    if suffix == ".ostf":
+        return "ostf@" + json.loads(data)["version"]
+    if suffix == ".ostfp":
+        with ZipFile(BytesIO(data)) as z:
+            info = z.getinfo("manifest.json")
+            if info.file_size > 1 << 20:
+                raise ValueError("SDK.MANIFEST_SIZE")
+            return "ostfp@" + json.loads(z.read(info))["packageVersion"]
+    if suffix in (".mid", ".midi") and data[:4] == b"MThd":
+        return "smf@" + str(int.from_bytes(data[8:10], "big"))
+    if suffix == ".json":
+        model = json.loads(data)
+        return "midi-events@1" if "format" in model and "ppq" in model else "arrangement@1"
+    return {".dawproject": "dawproject@1.0", ".musicxml": "musicxml@4.0", ".xml": "musicxml@4.0",
+            ".mxl": "mxl@4.0", ".svp": "svp@113", ".ustx": "ustx@0.6", ".vsqx": "vsqx@4",
+            ".zip": "arrangement-zip@1", ".wav": "wav@1", ".flac": "flac@1",
+            ".aif": "aiff@1", ".aiff": "aiff@1"}.get(suffix)
+
+
+def frame(request, source=b""):
+    head = json.dumps(request).encode()
+    return struct.pack(">II", len(head), len(source)) + head + source
+
+
+def unpack(stream):
+    stream.seek(0)
+    status, n, size = struct.unpack(">III", stream.read(12))
+    meta = json.loads(stream.read(n))
+    data = stream.read(size)
+    if meta.get("v") != 1 or len(data) != size or stream.read(1):
+        raise ValueError("SDK.RESPONSE")
+    if status not in (0, 1, 6):
+        raise ValueError(json.dumps(meta, ensure_ascii=False))
+    return meta, data
+
+
+def audio_routes(src, data):
+    """Only decoded stereo at native rate. Do not silently remix or resample."""
+    from ostf_sdk import render_worker
+    try:
+        import soundfile as sf
+    except (ImportError, OSError):
+        return []
+    if sf.__version__ != "0.13.1" or not render_worker.backend():
+        return []
+    with sf.SoundFile(BytesIO(data)) as audio:
+        if audio.format != src.split("@")[0].upper() or audio.channels != 2 or audio.subtype not in (
+                "PCM_16", "PCM_24", "PCM_32", "FLOAT") or not 0 < audio.frames <= 4_000_000:
+            return []
+        rate, count = audio.samplerate, audio.frames
+    extensions = {**EXT, "vorbis":"ogg", "opus":"opus", "mp3":"mp3", "aac-m4a":"m4a"}
+    routes = []
+    for r in render_worker.capabilities()["routes"]:
+        if rate not in r["rates"] or not r["values"]:
+            continue
+        kind = r["target"].split("@")[0]
+        quality = 24 if r["unit"] == "bits" else 192
+        routes.append(dict(source=src, target="render / " + r["target"], profile="rendered-audio-v1",
+                           encoder=r["target"], extension=extensions[kind], rate=rate, frames=count,
+                           options=["quality"], unit=r["unit"], values=r["values"],
+                           defaultQuality=quality if quality in r["values"] else r["values"][-1]))
+    return routes
+
+
+def render(path, data, route, options):
+    from ostf_sdk import render_worker as sdk
+    import soundfile as sf
+    if set(options) - {"quality"}:
+        raise ValueError("SDK.OPTIONS")
+    req = dict(v=1, op="preview", rate=route["rate"], frames=route["frames"], target=route["encoder"],
+               quality=options.get("quality", route["defaultQuality"]), revision=sha256(data).hexdigest())
+    sdk.validate(req)
+    output = BytesIO()
+    candidate = bytearray()
+    decision = None
+
+    def response():
+        meta, chunk = unpack(output)
+        output.seek(0)
+        output.truncate()
+        return meta, chunk
+
+    def blocks(source):
+        with sf.SoundFile(BytesIO(source)) as audio:
+            for at in range(0, req["frames"], sdk.MAX_BLOCK):
+                if response()[0]["nextFrame"] != at:
+                    raise ValueError("SDK.SEQUENCE")
+                block = audio.read(sdk.MAX_BLOCK, dtype="float32", always_2d=True)
+                yield frame(dict(v=1, op="block", at=at), block.astype("<f4", copy=False).tobytes())
+
+    def requests():
+        nonlocal decision
+        yield frame(req)
+        yield from blocks(data)
+        preview, _ = response()
+        if preview["status"] != "lossy" or not 0 < preview["outputBytes"] <= 64 << 20:
+            raise ValueError("SDK.RENDER_LIMIT")
+        while True:
+            yield frame(dict(v=1, op="read", offset=len(candidate)))
+            part, chunk = response()
+            if part["offset"] != len(candidate):
+                raise ValueError("SDK.OFFSET")
+            if part.get("complete"):
+                break
+            if not chunk or len(candidate) + len(chunk) > preview["outputBytes"]:
+                raise ValueError("SDK.OUTPUT")
+            candidate.extend(chunk)
+        if sha256(candidate).hexdigest() != preview["outputSha256"]:
+            raise ValueError("SDK.OUTPUT")
+        publish("review", preview)
+        decision = wait("decision")
+        if decision is None:
+            yield frame(dict(v=1, op="cancel"))
+            return
+        current = snapshot(path, 16 << 20)
+        if current != data:
+            raise ValueError("SDK.PREVIEW_CHANGED")
+        yield frame(dict(req, op="acceptLoss"))
+        yield from blocks(current)
+
+    class Stream:
+        sequence = requests()
+        pending = BytesIO()
+        problem = None
+
+        def read(self, size):
+            if size and self.pending.tell() == len(self.pending.getbuffer()):
+                try:
+                    self.pending = BytesIO(next(self.sequence))
+                except Exception as exc:
+                    self.problem = exc
+                    raise
+            return self.pending.read(size)
+
+    stream = Stream()
+    sdk.serve(stream, output)
+    if stream.problem:
+        raise stream.problem
+    status, _ = response()
+    if status["status"] == "cancelled":
+        return
+    if not decision or status["status"] != "ok" or sha256(candidate).hexdigest() != status["outputSha256"]:
+        raise ValueError("SDK.UNCONFIRMED")
+    save(Path(decision["destination"]), route["extension"], candidate)
+
+
+def main(path):
+    if sys.version_info < (3, 11):
+        raise ValueError("Python 3.11+ required")
+    from ostf_sdk import conversion_worker as sdk
+    stream = BytesIO()
+    sdk.serve(BytesIO(frame(dict(v=1, op="capabilities"))), stream, large=True)
+    caps, _ = unpack(stream)
+    data = snapshot(path, caps["maxBytes"])
+    src = source_id(path, data)
+    routes = []
+    for item in caps["routes"]:
+        target = item["target"].split("@")[0]
+        if item["source"] != src or target not in EXT or item["maxInputBytes"] < len(data):
+            continue
+        if target in ("ustx", "vsqx") and item.get("profile") != "voices-v1":
+            continue
+        routes.append(dict(item, extension=EXT[target]))
+    if src in ("wav@1", "aiff@1", "flac@1") and len(data) <= 16 << 20:
+        routes.extend(audio_routes(src, data))
+    if src in ("ostf@6.0.0", "ostfp@2.0.0") and len(data) <= 64 << 20:
+        routes.append(dict(source=src, target="ostf.theory/1", extension="json",
+                           options=["startTick", "endTick", "windowTicks", "trackId", "evidence", "limit"],
+                           evidence=["notes", "chart"], maxWindows=4096))
+    if not routes:
+        raise ValueError("SDK.UNSUPPORTED_FORMAT_OR_SIZE / " + str(src))
+    publish("routes", routes)
+    selection = wait("selection")
+    if selection is None:
+        return
+    route = routes[selection["index"]]
+    options = selection["options"]
+    if not isinstance(options, dict):
+        raise ValueError("SDK.OPTIONS")
+    if route.get("profile") == "rendered-audio-v1":
+        return render(path, data, route, options)
+    if route["target"] == "ostf.theory/1":
+        from ostf_theory import analyze
+        report = analyze(dict(options, version="ostf.theory/1", op="project"), project=data)
+        publish("review", dict(source=src, target=route["target"], warnings=[],
+                               windows=len(report["windows"]), scales=report["scales"],
+                               firstWindow=report["windows"][:1], sha256=report["sha256"]))
+        choice = wait("decision")
+        if choice is None:
+            return
+        if snapshot(path, 64 << 20) != data:
+            raise ValueError("SDK.PREVIEW_CHANGED")
+        save(Path(choice["destination"]), "json", json.dumps(report, ensure_ascii=False).encode())
+        return
+    req = dict(v=1, op="preview", source=src, target=route["target"], options=options)
+    if "trackIds" in options:
+        req["trackIds"] = options.pop("trackIds")
+    if route.get("profile") == "voices-v1":
+        options["profile"] = "voices-v1"
+        if selection.get("parts"):
+            options["parts"] = selection["parts"]
+    if route.get("profile") == "package-score-v1":
+        options.setdefault("projectId", "project-" + uuid.uuid4().hex)
+
+    # The SDK reads the decision only after emitting its complete preview.
+    # Hold the candidate in this same worker until the user explicitly accepts.
+    response = BytesIO()
+
+    class Input:
+        incoming = BytesIO(frame(req, data))
+        destination = None
+        candidate = None
+
+        def read(self, n):
+            if n and self.incoming.tell() == len(self.incoming.getbuffer()):
+                meta, self.candidate = unpack(response)
+                if meta["status"] != "lossy":
+                    raise ValueError("SDK.PREVIEW")
+                response.seek(0)
+                response.truncate()
+                publish("review", meta)
+                choice = wait("decision")
+                if choice:
+                    self.destination = Path(choice["destination"])
+                    if self.destination.suffix.lower() != "." + route["extension"]:
+                        raise ValueError("SDK.EXTENSION")
+                    current = snapshot(path, route["maxInputBytes"])
+                    self.incoming = BytesIO(frame(dict(req, op="acceptLoss"), current))
+                else:
+                    self.incoming = BytesIO(frame(dict(v=1, op="cancel")))
+            return self.incoming.read(n)
+
+    reader = Input()
+    sdk.serve(reader, response, large=True)
+    meta, final = unpack(response)
+    if meta["status"] == "cancelled":
+        return
+    if meta["status"] != "ok" or not final or final != reader.candidate or (ROOT / "cancel").exists():
+        raise ValueError("SDK.UNCONFIRMED")
+    save(reader.destination, route["extension"], final)
+
+
+def save(destination, extension, data):
+    if destination.suffix.lower() != "." + extension:
+        raise ValueError("SDK.EXTENSION")
+    if (ROOT / "cancel").exists():
+        return
+    # Only publish a fully written file. Never replace an existing destination.
+    with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as out:
+        tmp = Path(out.name)
+        try:
+            out.write(data)
+            out.close()
+            if (ROOT / "cancel").exists():
+                return
+            if os.name == "nt":
+                os.rename(tmp, destination)
+            else:
+                os.link(tmp, destination)
+        finally:
+            out.close()
+            tmp.unlink(missing_ok=True)
+    publish("saved", str(destination))
+
+
+if __name__ == "__main__":
+    try:
+        main(Path(sys.argv[1]))
+    except Exception as exc:
+        publish("error", str(exc)[:4096] or type(exc).__name__)
+        sys.exit(1)

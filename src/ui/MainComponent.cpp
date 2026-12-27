@@ -139,6 +139,7 @@ constexpr int historyLimits[]{16, 32, 64, 128}, historyMemoryOptions[]{8, 16, 32
 constexpr int historyCountMenu = 600, historyMemoryMenu = 610, meterRateMenu = 620;
 constexpr int chooseSdkPython = 635;
 constexpr int generationProviders = 636;
+constexpr int sdkFileConversion = 637;
 juce::File configuredSdkPython(juce::PropertiesFile& settings) {
     const auto configured = settings.getValue("sdkWriterPython", juce::SystemStats::getEnvironmentVariable("OSTF_SDK_PYTHON", {}));
     if (configured.isNotEmpty()) return juce::File::isAbsolutePath(configured) ? juce::File(configured) : juce::File{};
@@ -1840,6 +1841,7 @@ juce::PopupMenu MainComponent::getMenuForIndex(int index, const juce::String&) {
         case 4: {
             menu.addItem(importDawProject, TRANS("Import DAWproject..."), !recordTrack_);
             menu.addItem(importMedia, TRANS("Import and transcription"));
+            menu.addItem(sdkFileConversion, TRANS("SDK file conversion..."));
             menu.addSeparator();
             menu.addItem(exportDawProject, TRANS("Export DAWproject..."), project_ && !recordTrack_);
             menu.addItem(exportMixAudio, TRANS("Export mix as audio..."), canEditTracks() && !recordTrack_ && !rendering_);
@@ -2092,10 +2094,15 @@ void MainComponent::menuItemSelected(int item, int) {
     }
     switch (item) {
         case openFile: inspectOSTF(); break;
+        case sdkFileConversion:
         case generationProviders: {
             const auto safe = juce::Component::SafePointer<MainComponent>(this);
-            const auto open = [safe](juce::File python) {
+            const auto open = [safe, item](juce::File python) {
                 if (!safe) return;
+                if (item == sdkFileConversion) {
+                    ostfstudio::showSdkConversion(*safe.getComponent(), python);
+                    return;
+                }
                 auto target = safe->sdkClipDestination();
                 ostfstudio::showSdkProviders(*safe.getComponent(), python,
                     [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); }, std::move(target));
@@ -4544,10 +4551,11 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                     }
                     dialog->addButton(TRANS("Review Lite copy..."), 6);
                 }
+                constexpr int checkScoreResource = 19;
                 if (plainScore && !inspected->resourceIds.isEmpty()) {
                     dialog->addComboBox("resource", inspected->resourceIds, TRANS("Score resource"));
                     dialog->getComboBoxComponent("resource")->setSelectedItemIndex(0, juce::dontSendNotification);
-                    dialog->addButton(TRANS("Check local file..."), 9);
+                    dialog->addButton(TRANS("Check local file..."), checkScoreResource);
                 }
                 if (inspected->package || ostfstudio::canCreateSdkProject(*inspected))
                     dialog->addButton(inspected->package ? TRANS("Save project copy...") : TRANS("Create project from score..."), 4);
@@ -4654,8 +4662,10 @@ void MainComponent::loadSong(std::function<std::unique_ptr<juce::InputStream>()>
                         };
                         withPython(format != CopyFormat::original || newSubtitle != inspected->subtitle || edits->hasScoreEdits() || (package && (!inspected->package || !edits->audioComps.isEmpty()
                             || newTitle != ostfstudio::sdkScoreTitle(*inspected))), save);
-                    } else if (choice == 9) {
-                        const auto index = window->getComboBoxComponent("resource")->getSelectedItemIndex();
+                    } else if (choice == checkScoreResource) {
+                        const auto* selector = window->getComboBoxComponent("resource");
+                        if (!selector) return;
+                        const auto index = selector->getSelectedItemIndex();
                         if (!juce::isPositiveAndBelow(index, inspected->resourceIds.size())) return;
                         const auto id = inspected->resourceIds[index];
                         safe->chooser_ = std::make_unique<juce::FileChooser>(TRANS("Check local file..."), juce::File{}, "*");

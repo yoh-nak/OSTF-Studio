@@ -1,6 +1,15 @@
 # Existing Studio operations and the OSTF SDK
 
-## SDK 1.1.28 review
+## SDK 1.1.29 review
+
+Studio pins `6cd49f4faa445822ec61a1b247a1bd70b5685dbe`. [Release scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.1.29/sdk/SCOPE.json) · [Developer guide](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.1.29/sdk/DEVELOPER_GUIDE.ja.md)
+
+* The file-copy dialog uses conversion_worker with the large media capability profile. Tests cover score extraction, DAWproject arrangements and archives, MIDI events and notes, SVP 113, USTX 0.6, VSQX 4, ChordPro, MusicXML/MXL and cancellation, changed input and exclusive output. MusicXML requires opening tempo. The optional single-part PDF profile uses ReportLab 4.4.9 or 4.4.10. These preview routes do not change default project writers.
+* PCM exchange uses SoundFile 0.13.1. Additional render_worker copies use PyAV 16.0.1 with SoundFile. Studio only offers these for stereo WAV/AIFF/FLAC up to 16 MiB and four million frames at a supported native rate of 44.1 or 48 kHz. Opus requires 48 kHz. Installed encoders determine the list. This does not replace the live mixer or change export defaults.
+* The ostf.theory/1 report analyzes Core 6 or OSTFP 2 with notes or chart evidence. Native SDK review and functions handle ranking, chord regions, tone roles and progressions. Over-budget region splitting keeps the existing algorithm. Scale proposals use SDK collision-free IDs for equivalent gap additions. Test with tests/scale_take_context.js and the Studio theory guide smoke check.
+* Keep Studio timeline scopes, disabled-clip filtering, instrument presets, interactive scale choices and live Singer voice state. The singing DSP examples do not establish equivalent output for these user settings. The Studio SDK playback and pitch probes cover the existing paths. Codec availability, vendor application compatibility, GUI behavior and cross-platform verification are separate checks.
+
+## SDK 1.1.28 review (historical)
 
 Studio pins the published revision `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. The release includes new stable scoped operations and retains the nine SDK 1.0 stable operations. The edits to the 6.0 Tools profile document optional preview operations. The published score and package schemas retain their meanings. [Release](https://github.com/yoh-nak/Open-Song-Timeline-Format/releases/tag/sdk-v1.1.28) · [Scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.1.28/sdk/SCOPE.json)
 

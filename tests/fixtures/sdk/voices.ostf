@@ -1,0 +1,680 @@
+{
+  "format": "OSTF",
+  "version": "6.0.0",
+  "ppq": 960,
+  "song": {
+    "title": "Three voices",
+    "key": {
+      "state": "tonal",
+      "tonic": {
+        "step": "D",
+        "alter": 0
+      },
+      "mode": "minor",
+      "label": "Dm"
+    },
+    "primaryMelodyTrackId": "lead",
+    "melodyTrackIds": [
+      "lead"
+    ],
+    "primaryLyricDocumentId": "lite.lyrics"
+  },
+  "timeline": {
+    "sections": [
+      {
+        "id": "lite.section.1",
+        "name": "Intro",
+        "start": 0,
+        "duration": 3840
+      },
+      {
+        "id": "lite.section.2",
+        "name": "Chorus",
+        "start": 3840,
+        "duration": 3840
+      }
+    ],
+    "tempoChanges": [
+      {
+        "at": 0,
+        "bpm": 96
+      }
+    ],
+    "meterChanges": [
+      {
+        "at": 0,
+        "numerator": 4,
+        "denominator": 4
+      }
+    ],
+    "duration": 7680,
+    "barOrigin": 0
+  },
+  "harmony": {
+    "chords": [
+      {
+        "id": "lite.chord.1.1",
+        "start": 0,
+        "duration": 3840,
+        "label": "Dm"
+      },
+      {
+        "id": "lite.chord.2.1",
+        "start": 3840,
+        "duration": 3840,
+        "label": "Dm"
+      }
+    ],
+    "scales": [
+      {
+        "id": "chorus.dorian",
+        "start": 3840,
+        "duration": 3840,
+        "tonic": {
+          "step": "D",
+          "alter": 0
+        },
+        "intervals": [
+          0,
+          2,
+          3,
+          5,
+          7,
+          9,
+          10
+        ],
+        "label": "D Dorian"
+      }
+    ]
+  },
+  "tracks": [
+    {
+      "id": "lead",
+      "name": "lead",
+      "trackType": "melodic",
+      "clips": [
+        {
+          "id": "clip.lead",
+          "start": 0,
+          "duration": 7680,
+          "notes": [
+            {
+              "id": "lead0",
+              "pitch": 62,
+              "start": 0,
+              "duration": 960
+            },
+            {
+              "id": "lead1",
+              "pitch": 65,
+              "start": 960,
+              "duration": 960
+            },
+            {
+              "id": "lead2",
+              "pitch": 69,
+              "start": 1920,
+              "duration": 960
+            },
+            {
+              "id": "lead3",
+              "pitch": 67,
+              "start": 2880,
+              "duration": 960
+            },
+            {
+              "id": "lead4",
+              "pitch": 65,
+              "start": 3840,
+              "duration": 960
+            },
+            {
+              "id": "lead5",
+              "pitch": 64,
+              "start": 4800,
+              "duration": 960
+            },
+            {
+              "id": "lead6",
+              "pitch": 62,
+              "start": 5760,
+              "duration": 960
+            },
+            {
+              "id": "lead7",
+              "pitch": 62,
+              "start": 6720,
+              "duration": 960
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upper",
+      "name": "upper",
+      "trackType": "melodic",
+      "clips": [
+        {
+          "id": "clip.upper",
+          "start": 0,
+          "duration": 7680,
+          "notes": [
+            {
+              "id": "upper0",
+              "pitch": 65,
+              "start": 0,
+              "duration": 960
+            },
+            {
+              "id": "upper1",
+              "pitch": 69,
+              "start": 960,
+              "duration": 960
+            },
+            {
+              "id": "upper2",
+              "pitch": 72,
+              "start": 1920,
+              "duration": 960
+            },
+            {
+              "id": "upper3",
+              "pitch": 70,
+              "start": 2880,
+              "duration": 960
+            },
+            {
+              "id": "upper4",
+              "pitch": 69,
+              "start": 3840,
+              "duration": 960
+            },
+            {
+              "id": "upper5",
+              "pitch": 67,
+              "start": 4800,
+              "duration": 960
+            },
+            {
+              "id": "upper6",
+              "pitch": 65,
+              "start": 5760,
+              "duration": 960
+            },
+            {
+              "id": "upper7",
+              "pitch": 65,
+              "start": 6720,
+              "duration": 960
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lower",
+      "name": "lower",
+      "trackType": "melodic",
+      "clips": [
+        {
+          "id": "clip.lower",
+          "start": 0,
+          "duration": 7680,
+          "notes": [
+            {
+              "id": "lower0",
+              "pitch": 50,
+              "start": 0,
+              "duration": 960
+            },
+            {
+              "id": "lower1",
+              "pitch": 53,
+              "start": 960,
+              "duration": 960
+            },
+            {
+              "id": "lower2",
+              "pitch": 57,
+              "start": 1920,
+              "duration": 960
+            },
+            {
+              "id": "lower3",
+              "pitch": 55,
+              "start": 2880,
+              "duration": 960
+            },
+            {
+              "id": "lower4",
+              "pitch": 53,
+              "start": 3840,
+              "duration": 960
+            },
+            {
+              "id": "lower5",
+              "pitch": 52,
+              "start": 4800,
+              "duration": 960
+            },
+            {
+              "id": "lower6",
+              "pitch": 50,
+              "start": 5760,
+              "duration": 960
+            },
+            {
+              "id": "lower7",
+              "pitch": 50,
+              "start": 6720,
+              "duration": 960
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "soundSlots": [],
+  "lyrics": {
+    "documents": [
+      {
+        "id": "lite.lyrics"
+      }
+    ],
+    "phrases": [
+      {
+        "id": "lite.lyric.phrase",
+        "documentId": "lite.lyrics",
+        "text": "あお mi so 啦 la mi あ"
+      }
+    ],
+    "units": [
+      {
+        "id": "u0",
+        "text": "あ",
+        "phraseId": "lite.lyric.phrase",
+        "pronunciation": "あ",
+        "phonetics": [
+          {
+            "alphabet": "ipa",
+            "language": "ja",
+            "symbols": [
+              "a"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u1",
+        "text": "お",
+        "phraseId": "lite.lyric.phrase",
+        "pronunciation": "お",
+        "phonetics": [
+          {
+            "alphabet": "ipa",
+            "language": "ja",
+            "symbols": [
+              "o"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u2",
+        "text": "mi",
+        "phraseId": "lite.lyric.phrase",
+        "pronunciation": "mi",
+        "phonetics": [
+          {
+            "alphabet": "ipa",
+            "language": "en",
+            "symbols": [
+              "m",
+              "i"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u3",
+        "text": "so",
+        "phraseId": "lite.lyric.phrase",
+        "pronunciation": "so",
+        "phonetics": [
+          {
+            "alphabet": "ipa",
+            "language": "en",
+            "symbols": [
+              "s",
+              "o"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u4",
+        "text": "啦",
+        "phraseId": "lite.lyric.phrase",
+        "pronunciation": "啦",
+        "phonetics": [
+          {
+            "alphabet": "ipa",
+            "language": "zh",
+            "symbols": [
+              "l",
+              "a"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u5",
+        "text": "la",
+        "phraseId": "lite.lyric.phrase",
+        "pronunciation": "la",
+        "phonetics": [
+          {
+            "alphabet": "ipa",
+            "language": "es",
+            "symbols": [
+              "l",
+              "a"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u6",
+        "text": "mi",
+        "phraseId": "lite.lyric.phrase",
+        "pronunciation": "mi",
+        "phonetics": [
+          {
+            "alphabet": "ipa",
+            "language": "es",
+            "symbols": [
+              "m",
+              "i"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "u7",
+        "text": "あ",
+        "phraseId": "lite.lyric.phrase",
+        "pronunciation": "あ",
+        "phonetics": [
+          {
+            "alphabet": "ipa",
+            "language": "ja",
+            "symbols": [
+              "a"
+            ]
+          }
+        ]
+      }
+    ],
+    "alignments": [
+      {
+        "id": "a.lead0",
+        "voiceId": "v.lead",
+        "noteIds": [
+          "lead0"
+        ],
+        "unitIds": [
+          "u0"
+        ]
+      },
+      {
+        "id": "a.lead1",
+        "voiceId": "v.lead",
+        "noteIds": [
+          "lead1"
+        ],
+        "unitIds": [
+          "u1"
+        ]
+      },
+      {
+        "id": "a.lead2",
+        "voiceId": "v.lead",
+        "noteIds": [
+          "lead2"
+        ],
+        "unitIds": [
+          "u2"
+        ]
+      },
+      {
+        "id": "a.lead3",
+        "voiceId": "v.lead",
+        "noteIds": [
+          "lead3"
+        ],
+        "unitIds": [
+          "u3"
+        ]
+      },
+      {
+        "id": "a.lead4",
+        "voiceId": "v.lead",
+        "noteIds": [
+          "lead4"
+        ],
+        "unitIds": [
+          "u4"
+        ]
+      },
+      {
+        "id": "a.lead5",
+        "voiceId": "v.lead",
+        "noteIds": [
+          "lead5"
+        ],
+        "unitIds": [
+          "u5"
+        ]
+      },
+      {
+        "id": "a.lead6",
+        "voiceId": "v.lead",
+        "noteIds": [
+          "lead6"
+        ],
+        "unitIds": [
+          "u6"
+        ]
+      },
+      {
+        "id": "a.lead7",
+        "voiceId": "v.lead",
+        "noteIds": [
+          "lead7"
+        ],
+        "unitIds": [
+          "u7"
+        ]
+      },
+      {
+        "id": "a.upper0",
+        "voiceId": "v.upper",
+        "noteIds": [
+          "upper0"
+        ],
+        "unitIds": [
+          "u0"
+        ]
+      },
+      {
+        "id": "a.upper1",
+        "voiceId": "v.upper",
+        "noteIds": [
+          "upper1"
+        ],
+        "unitIds": [
+          "u1"
+        ]
+      },
+      {
+        "id": "a.upper2",
+        "voiceId": "v.upper",
+        "noteIds": [
+          "upper2"
+        ],
+        "unitIds": [
+          "u2"
+        ]
+      },
+      {
+        "id": "a.upper3",
+        "voiceId": "v.upper",
+        "noteIds": [
+          "upper3"
+        ],
+        "unitIds": [
+          "u3"
+        ]
+      },
+      {
+        "id": "a.upper4",
+        "voiceId": "v.upper",
+        "noteIds": [
+          "upper4"
+        ],
+        "unitIds": [
+          "u4"
+        ]
+      },
+      {
+        "id": "a.upper5",
+        "voiceId": "v.upper",
+        "noteIds": [
+          "upper5"
+        ],
+        "unitIds": [
+          "u5"
+        ]
+      },
+      {
+        "id": "a.upper6",
+        "voiceId": "v.upper",
+        "noteIds": [
+          "upper6"
+        ],
+        "unitIds": [
+          "u6"
+        ]
+      },
+      {
+        "id": "a.upper7",
+        "voiceId": "v.upper",
+        "noteIds": [
+          "upper7"
+        ],
+        "unitIds": [
+          "u7"
+        ]
+      },
+      {
+        "id": "a.lower0",
+        "voiceId": "v.lower",
+        "noteIds": [
+          "lower0"
+        ],
+        "unitIds": [
+          "u0"
+        ]
+      },
+      {
+        "id": "a.lower1",
+        "voiceId": "v.lower",
+        "noteIds": [
+          "lower1"
+        ],
+        "unitIds": [
+          "u1"
+        ]
+      },
+      {
+        "id": "a.lower2",
+        "voiceId": "v.lower",
+        "noteIds": [
+          "lower2"
+        ],
+        "unitIds": [
+          "u2"
+        ]
+      },
+      {
+        "id": "a.lower3",
+        "voiceId": "v.lower",
+        "noteIds": [
+          "lower3"
+        ],
+        "unitIds": [
+          "u3"
+        ]
+      },
+      {
+        "id": "a.lower4",
+        "voiceId": "v.lower",
+        "noteIds": [
+          "lower4"
+        ],
+        "unitIds": [
+          "u4"
+        ]
+      },
+      {
+        "id": "a.lower5",
+        "voiceId": "v.lower",
+        "noteIds": [
+          "lower5"
+        ],
+        "unitIds": [
+          "u5"
+        ]
+      },
+      {
+        "id": "a.lower6",
+        "voiceId": "v.lower",
+        "noteIds": [
+          "lower6"
+        ],
+        "unitIds": [
+          "u6"
+        ]
+      },
+      {
+        "id": "a.lower7",
+        "voiceId": "v.lower",
+        "noteIds": [
+          "lower7"
+        ],
+        "unitIds": [
+          "u7"
+        ]
+      }
+    ],
+    "voices": [
+      {
+        "id": "v.lead",
+        "trackId": "lead",
+        "documentId": "lite.lyrics"
+      },
+      {
+        "id": "v.upper",
+        "trackId": "upper",
+        "documentId": "lite.lyrics"
+      },
+      {
+        "id": "v.lower",
+        "trackId": "lower",
+        "documentId": "lite.lyrics"
+      }
+    ]
+  },
+  "resources": []
+}

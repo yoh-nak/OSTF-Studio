@@ -20,6 +20,8 @@ def main():
     files = {name[len(prefix):]: name for name in members if name.endswith(".py")}
     files.update({"LICENSE": "LICENSE-CODE", "UNICODE-LICENSE": "sdk/cpp/UNICODE-LICENSE"})
     files["ostf_audio_note_alignment.py"] = "examples/sdk/preview-audio-note-alignment.py"
+    files["ostf_theory.py"] = "sdk/theory/ostf_theory.py"
+    files["THEORY-LICENSE"] = "sdk/theory/LICENSE"
     output = BytesIO()
     with ZipFile(output, "w") as archive:
         for name, origin in sorted(files.items()):

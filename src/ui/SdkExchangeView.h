@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace ostfstudio {
+void showSdkConversion(juce::Component&, const juce::File& python);
 void showSdkClipPlacement(juce::Component&, std::shared_ptr<const SdkScoreInspection>, const SdkClipDestination&,
     std::function<void(juce::String)> feedback, const juce::String& onlyTrack = {}, const juce::String& onlyClip = {});
 void showSdkProviders(juce::Component& owner, juce::File python, std::function<void(std::function<void()>)> schedule,

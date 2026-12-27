@@ -204,8 +204,11 @@ if (OSTF_STUDIO_BUILD_GUI)
     juce_add_binary_data(OSTFToolSdkData HEADER_NAME ToolSdkData.h NAMESPACE ToolSdkData
         SOURCES "${ostf_sdk_dir}/tool-proposals.js" "${ostf_sdk_dir}/score-metadata.js")
     juce_add_binary_data(OSTFWriterSdkData HEADER_NAME WriterSdkData.h NAMESPACE WriterSdkData
-        SOURCES "${ostf_sdk_dir}/writer-sdk.zip" src/ui/sdk_writer.py)
-    add_library(ostf_sdk_reader STATIC src/ui/SdkScoreOverview.cpp src/ui/SdkClipCopy.cpp src/ui/SdkTimelineView.cpp src/ui/SdkEntryMidi.cpp src/ui/SdkExchangeView.cpp src/ui/SdkProviderView.cpp
+        SOURCES "${ostf_sdk_dir}/writer-sdk.zip" src/ui/sdk_writer.py src/ui/sdk_conversion.py)
+    if(MSVC)
+        set_property(SOURCE src/ui/TheoryGuide.cpp APPEND PROPERTY COMPILE_OPTIONS /utf-8)
+    endif()
+    add_library(ostf_sdk_reader STATIC src/ui/SdkConversion.cpp src/ui/SdkScoreOverview.cpp src/ui/SdkClipCopy.cpp src/ui/SdkTimelineView.cpp src/ui/SdkEntryMidi.cpp src/ui/SdkExchangeView.cpp src/ui/SdkProviderView.cpp
         src/ui/SdkPerformanceTools.cpp src/ui/SdkPcmEvidence.cpp src/ui/SdkToolProposals.cpp "${JUCE_MODULES_DIR}/juce_javascript/juce_javascript.cpp"
         ${ostf_sdk_dir}/src/ostfp_deflate_zlib.cpp ${ostf_sdk_dir}/src/ostfp_manifest_json.cpp
         ${ostf_sdk_dir}/src/ostfp_manifest_members.cpp ${ostf_sdk_dir}/src/ostfp_member_identity.cpp
@@ -359,6 +362,7 @@ if (OSTF_STUDIO_BUILD_GUI)
     target_link_libraries(ostf_pitch_probe PRIVATE juce::juce_audio_formats)
     add_test(NAME ostf_audio_pitch_render COMMAND ostf_pitch_probe --self-test)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME ostf_sdk_conversion COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_conversion.py")
         add_test(NAME ostf_sdk_pitch_copy COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_pitch.py" "$<TARGET_FILE:ostf_pitch_probe>")
     endif()
 

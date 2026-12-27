@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "format": 1,
+  "ppq": 960,
+  "tracks": [
+    [
+      {"tick":0,"status":255,"meta":81,"data":"07a120"},
+      {"tick":0,"status":255,"meta":88,"data":"04021808"},
+      {"tick":3840,"status":255,"meta":81,"data":"0a2c2b"},
+      {"tick":3840,"status":255,"meta":88,"data":"03021808"},
+      {"tick":4000,"status":255,"meta":47,"data":""}
+    ],
+    [
+      {"tick":0,"status":194,"data":"02"},
+      {"tick":0,"status":178,"data":"4000"},
+      {"tick":240,"status":255,"meta":5,"data":"e38182"},
+      {"tick":240,"status":146,"data":"3c5f"},
+      {"tick":480,"status":226,"data":"0040"},
+      {"tick":720,"status":130,"data":"3c21"},
+      {"tick":4000,"status":255,"meta":47,"data":""}
+    ]
+  ]
+}

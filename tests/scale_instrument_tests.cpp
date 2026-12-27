@@ -537,8 +537,11 @@ int main(int argc,char** argv) {
                 const auto openPicker=juce::String(R"JS((()=>{
                     const b=document.getElementById('studioInstrumentPicker');
                     if(!b || !b.textContent.includes(INSTRUMENT_NAME)) return false;
-                    if(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase()!==STUDIO_BG) return false;
                     const palette=getComputedStyle(document.documentElement);
+                    // Native lists use the input shade, separate from the page background.
+                    const token=name=>palette.getPropertyValue(name).trim().toLowerCase();
+                    if(token('--tool-input')!==STUDIO_INPUT || !token('--bg')
+                       || token('--bg')!==token('--tool-background')) return false;
                     const rgb=key=>{
                         const hex=palette.getPropertyValue(key).trim().slice(1);
                         return 'rgb('+hex.match(/../g).map(v=>parseInt(v,16)).join(', ')+')';
@@ -547,7 +550,8 @@ int main(int argc,char** argv) {
                         for(const id of ['genreStyle']){
                             const select=document.getElementById(id), field=getComputedStyle(select);
                             if(field.colorScheme!=='dark' || field.color!==rgb('--control-text')
-                               || field.backgroundColor!==rgb('--raised')) return false;
+                               || !field.backgroundImage.includes(rgb('--tool-top'))
+                               || !field.backgroundImage.includes(rgb('--tool-bottom'))) return false;
                             for(const option of select.options){
                                 const item=getComputedStyle(option);
                                 if(item.color!==rgb('--control-text')
@@ -570,7 +574,7 @@ int main(int argc,char** argv) {
                     })) return false;
                     b.click();return true;
                 })())JS").replace("INSTRUMENT_NAME",juce::JSON::toString(juce::var(instrument->name)))
-                    .replace("STUDIO_BG",juce::JSON::toString(juce::var("#"+editor->getLookAndFeel()
+                    .replace("STUDIO_INPUT",juce::JSON::toString(juce::var("#"+editor->getLookAndFeel()
                         .findColour(juce::ListBox::backgroundColourId).toDisplayString(false).toLowerCase())));
                 browser->evaluateJavascript(openPicker,[&](auto evaluation){
                     pending=false;

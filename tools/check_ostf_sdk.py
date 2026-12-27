@@ -10,7 +10,7 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--upstream", type=Path, help="checkout containing the pinned official commit")
-    parser.add_argument("--pitch-upstream", type=Path, help="SDK checkout containing the separate pitch example commit")
+    parser.add_argument("--pitch-upstream", type=Path, help="optional separate SDK checkout for the released pitch example")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     pin = json.loads((root / "third_party/ostf-sdk/upstream.json").read_bytes())
@@ -19,17 +19,16 @@ def main():
         path = root / generated["path"]
         if hashlib.sha256(path.read_bytes()).hexdigest() != generated["sha256"]:
             raise SystemExit(f"Generated SDK code differs from the pin: {path}")
-    for entry in [*pin["files"], pin["pitchExample"]]:
+    for entry in pin["files"]:
         path = root / entry["path"]
         if hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
             raise SystemExit(f"SDK content differs from the pin: {path}")
-        checkout = args.pitch_upstream if entry is pin["pitchExample"] else args.upstream
+        checkout = args.pitch_upstream if args.pitch_upstream and entry["upstream"].endswith("/mono_pitch.hpp") else args.upstream
         if checkout:
             source = entry.get("revision", revision)
             blob = subprocess.check_output(["git", "-C", checkout, "show", source + ":" + entry["upstream"]])
             if hashlib.sha256(blob).hexdigest() != entry["sha256"]:
                 raise SystemExit(f"Upstream content differs: {entry['upstream']} at {source}")
-    print("Verified pitch example at", pin["pitchExample"]["revision"])
     print(f"Verified {len(pin['files'])} upstream files and {len(pin.get('generated', []))} generated SDK files at {revision}.")
     if args.upstream:
         head = subprocess.check_output(["git", "-C", args.upstream, "rev-parse", "HEAD"], text=True).strip()

@@ -17,7 +17,9 @@ inline std::vector<InstrumentChoice> availableInstruments(const std::optional<ju
         library.recreateFromXml(*xml);
     const auto home = studioBundleDirectory(juce::File::getSpecialLocation(juce::File::currentExecutableFile));
     auto scanned=library.getTypes();
-    if (current) scanned.add(*current);
+    // At equal catalog priority, keep the instance already in the rack. A
+    // cached installation of the same class can be a different plug-in build.
+    if (current) scanned.insert(0,*current);
     std::vector<InstrumentChoice> result;
     juce::StringArray knownPaths;
     for (const auto& d:scanned) knownPaths.add(d.fileOrIdentifier);

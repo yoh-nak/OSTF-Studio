@@ -1,3 +1,4 @@
+#include "../../third_party/ostf-sdk/theory/review.hpp"
 #include "ui/ChordReview.h"
 #include "ui/GlobalTimelineEdit.h"
 #include "ui/MainComponent.h"
@@ -13,6 +14,7 @@ static ReviewRange chordRange(const juce::var& event) {
 
 ChordAnalysis::ChordAnalysis(const OstfpPreview& song, std::optional<size_t> track)
     : project(song), score(juce::JSON::parse(song.sourceScore.toString())), editedTrack(track) {
+    std::vector<ostf::theory::Note> notes;
     const auto tracks = score["tracks"];
     for (size_t i = 0; i < song.sourceTrackCount(); ++i) {
         if (song.trackKinds[i] != TrackKind::pitched)
@@ -25,13 +27,10 @@ ChordAnalysis::ChordAnalysis(const OstfpPreview& song, std::optional<size_t> tra
                     disabledClips.insert(clip["id"].toString());
         for (const auto& n : song.pitchedNotes[i])
             if (n.enabled && !n.fixedTrigger && n.pitch >= 0 && n.pitch <= 127 &&
-                n.startTick < n.endTick && !disabledClips.contains(n.clipId))
-                notes.push_back({n.startTick, n.endTick, n.endTick, n.pitch, i});
+                n.endTick > 0 && n.startTick < n.endTick && !disabledClips.contains(n.clipId))
+                notes.push_back({{std::max<Tick>(0,n.startTick), n.endTick}, n.pitch, int(i)});
     }
-    std::sort(notes.begin(), notes.end(), [](const Note& a, const Note& b) { return a.start < b.start; });
-    // The prefix maximum preserves sustained notes when seeking to a later chord.
-    for (size_t i = 1; i < notes.size(); ++i)
-        notes[i].latestEnd = std::max(notes[i].end, notes[i - 1].latestEnd);
+    index = std::make_shared<ostf::theory::Index>(std::move(notes));
 }
 
 juce::StringArray ChordAnalysis::rank(ReviewRange range) const {
@@ -44,67 +43,15 @@ void ChordAnalysis::updateCandidates(ChordDecision& row) const {
     const auto range = row.range;
     row.candidates.clear();
     row.trackFit.fill(-1);
-    std::array<double, 12> weights{}, partWeights{};
-    int bass = 128;
-    double total = 0;
-    const auto first = std::upper_bound(notes.begin(), notes.end(), range.getStart(),
-                                        [](Tick tick, const Note& n) { return tick < n.latestEnd; });
-    for (auto it = first; it != notes.end() && it->start < range.getEnd(); ++it) {
-        const auto& note = *it;
-        const auto duration = range.getIntersectionWith({note.start, note.end}).getLength();
-        if (duration <= 0)
-            continue;
-        weights[note.pitch % 12] += duration;
-        if (editedTrack == note.track) partWeights[note.pitch % 12] += duration;
-        bass = std::min(bass, note.pitch);
-        total += duration;
+    if (range.isEmpty() || range.getStart() < 0) return;
+    const auto result = index->review({range.getStart(),range.getEnd()}, editedTrack ? int(*editedTrack) : -1);
+    if (result.best.empty()) return;
+    row.trackFit[0] = result.fit(TheoryGuide::chordToneMask(globalEventAt(score, TimelineLane::chord, range.getStart())));
+    for (const auto& match : result.best) {
+        row.candidates.add(juce::String(match.label));
+        row.trackFit[row.candidates.size()] = match.part_percent;
     }
-    if (total == 0)
-        return;
-    struct Quality {
-        const char* name;
-        std::vector<int> intervals;
-    };
-    static const Quality qualities[] = {{"", {0, 4, 7}},         {"m", {0, 3, 7}},      {"7", {0, 4, 7, 10}},
-                                        {"maj7", {0, 4, 7, 11}}, {"m7", {0, 3, 7, 10}}, {"dim", {0, 3, 6}},
-                                        {"m7b5", {0, 3, 6, 10}}, {"aug", {0, 4, 8}},    {"sus4", {0, 5, 7}},
-                                        {"sus2", {0, 2, 7}}};
-    static const char* names[] = {"C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
-    struct Match {
-        double fit;
-        juce::String name;
-        int mask;
-    };
-    std::vector<Match> matches;
-    for (int root = 0; root < 12; ++root)
-        for (const auto& quality : qualities) {
-            double covered = 0;
-            int absent = 0;
-            int mask = 0;
-            for (auto interval : quality.intervals) {
-                mask |= 1 << ((root + interval) % 12);
-                const auto weight = weights[(root + interval) % 12];
-                covered += weight;
-                if (weight == 0)
-                    ++absent;
-            }
-            const double fit =
-                covered / total - .13 * absent + .08 * weights[root] / total + (bass % 12 == root ? .04 : 0);
-            matches.push_back({fit, juce::String(names[root]) + quality.name, mask});
-        }
-    std::stable_sort(matches.begin(), matches.end(), [](const auto& a, const auto& b) { return a.fit > b.fit; });
-    auto fit = [&](int mask) {
-        TheoryGuide::Fit result;
-        if (mask) for (int pitch = 0; pitch < 12; ++pitch)
-            result.add(TheoryGuide::contains(mask, pitch), static_cast<Tick>(partWeights[pitch]));
-        return result.percent();
-    };
-    row.trackFit[0] = fit(TheoryGuide::chordToneMask(globalEventAt(score, TimelineLane::chord, range.getStart())));
-    for (int i = 0; i < 3; ++i) {
-        row.candidates.add(matches[i].name);
-        row.trackFit[i + 1] = fit(matches[i].mask);
-    }
-    row.trackFit[4] = fit(TheoryGuide::chordToneMask(row.sourceChord));
+    row.trackFit[4] = result.fit(TheoryGuide::chordToneMask(row.sourceChord));
 }
 
 std::vector<ReviewRange> changedNoteRanges(const std::vector<PitchedNote>& oldNotes,
@@ -177,43 +124,42 @@ ChordDecisions ChordAnalysis::review(const std::vector<ReviewRange>& affected,
     if (affected.empty())
         return result;
     const auto chords = score["harmony"]["chords"];
-    std::set<Tick> edges{0, limit};
+    if (limit <= 0) return result;
+    std::vector<ostf::theory::Span> windows, saved, incoming;
+    const auto append = [limit](auto& list, ReviewRange range) {
+        range = range.getIntersectionWith({0,limit});
+        if (!range.isEmpty()) list.push_back({range.getStart(),range.getEnd()});
+    };
     if (auto* list = chords.getArray())
-        for (const auto& chord : *list) {
-            const auto range = chordRange(chord);
-            edges.insert(range.getStart());
-            edges.insert(range.getEnd());
+        for (const auto& chord : *list) append(saved,chordRange(chord));
+    for (const auto& chord : imported) append(incoming,chordRange(chord));
+    for (auto range : affected) append(windows,range);
+    const auto bar = std::max<Tick>(1,project.ticksPerBar);
+    std::vector<ostf::theory::Span> regions;
+    try {
+        regions = ostf::theory::regions(limit, bar, windows, saved, incoming, crop);
+    } catch (const std::length_error&) {
+        // Preserve Studio's existing review for charts over the SDK's 65536-edge budget.
+        std::set<Tick> edges{0,limit};
+        for (const auto& list : {saved,incoming}) for (auto r : list) {
+            edges.insert(r.start);
+            edges.insert(r.end);
         }
-    for (const auto& chord : imported) {
-        const auto range = chordRange(chord);
-        edges.insert(range.getStart());
-        edges.insert(range.getEnd());
+        for (auto r : windows) {
+            if (crop) { edges.insert(r.start); edges.insert(r.end); }
+            for (Tick t = r.start/bar*bar; t <= std::min<Tick>(limit,r.end+bar); t += bar)
+                if (!globalEventAt(score,TimelineLane::chord,t).isObject()) edges.insert(t);
+        }
+        for (auto i = edges.begin(), j = std::next(i); j != edges.end(); ++i, ++j)
+            if (std::any_of(affected.begin(), affected.end(), [&](auto r) { return r.intersects(ReviewRange(*i,*j)); }))
+                regions.push_back({*i,*j});
     }
-    for (auto range : affected) {
-        range = range.getIntersectionWith({0, limit});
-        if (range.isEmpty())
-            continue;
-        if (crop) {
-            edges.insert(range.getStart());
-            edges.insert(range.getEnd());
-        }
-        const auto bar = std::max<Tick>(1, project.ticksPerBar);
-        for (Tick tick = (range.getStart() / bar) * bar; tick <= std::min(limit, range.getEnd() + bar); tick += bar) {
-            auto chord = globalEventAt(score, TimelineLane::chord, tick);
-            if (!chord.isObject())
-                edges.insert(tick);
-        }
-    }
-    for (auto i = edges.begin(), j = std::next(i); j != edges.end(); ++i, ++j) {
-        const ReviewRange interval(*i, *j);
-        if (*i < 0 || *j > limit)
-            continue;
-        if (std::none_of(affected.begin(), affected.end(), [&](auto r) { return r.intersects(interval); }))
-            continue;
-        const auto old = globalEventAt(score, TimelineLane::chord, *i);
+    for (auto span : regions) {
+        const ReviewRange interval(span.start,span.end);
+        const auto old = globalEventAt(score, TimelineLane::chord, span.start);
         ChordDecision item{interval, old["label"].toString()};
         for (const auto& source : imported)
-            if (chordRange(source).contains(*i)) {
+            if (chordRange(source).contains(span.start)) {
                 item.sourceChord = source;
                 break;
             }

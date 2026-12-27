@@ -2,6 +2,7 @@
 #include "ui/OstfpPreview.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
+namespace ostf::theory { class Index; }
 namespace ostfstudio {
 using ReviewRange = juce::Range<juce::int64>;
 struct ChordDecision {
@@ -29,15 +30,10 @@ class ChordAnalysis {
                           const juce::Array<juce::var>& imported = {}, bool crop = false, juce::int64 end = 0) const;
 
   private:
-    struct Note {
-        juce::int64 start, end, latestEnd;
-        int pitch;
-        size_t track;
-    };
     const OstfpPreview& project;
     const juce::var score;
     const std::optional<size_t> editedTrack;
-    std::vector<Note> notes;
+    std::shared_ptr<const ostf::theory::Index> index;
 };
 std::vector<ReviewRange> changedNoteRanges(const std::vector<PitchedNote>& oldNotes,
                                            const std::vector<NoteEdit>& edits);
