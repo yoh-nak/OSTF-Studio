@@ -681,8 +681,13 @@ public:
                         safe->chooser_.reset();
                         if (!result.isDirectory()) return;
                         const auto path = result.getFullPathName();
-                        safe->paths_.custom.addIfNotAlreadyThere(path, JUCE_WINDOWS != 0);
-                        safe->refresh(safe->paths_.custom.indexOf(path, JUCE_WINDOWS != 0));
+#if JUCE_WINDOWS
+                        constexpr bool ignoreCase = true;
+#else
+                        constexpr bool ignoreCase = false;
+#endif
+                        safe->paths_.custom.addIfNotAlreadyThere(path, ignoreCase);
+                        safe->refresh(safe->paths_.custom.indexOf(path, ignoreCase));
                     });
                 });
         };

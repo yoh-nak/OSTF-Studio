@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Public Alpha 4 plug-in browser
+
+Run 52085594629 at 7cd76b3efec81ce9e504f9dac63ae66400def7bf stopped on Apple Clang in PluginBrowser.cpp. Use the platform preprocessor guard for case-insensitive Windows folder lookup. No SDK change. Windows Release rebuilt. Track view timed out once at 120 seconds, passed unchanged in 36.55 seconds on retry. Piano edits passed twice.
+
 ## Public Alpha 4 Apple Clang fix
 
 Run 52083873887 at 1da81b35181d589a610ec22aff23fb75823cc165 passed macOS dependency tests and stopped at SdkPcmEvidence.cpp:97. Disambiguate the UI file reset with juce::File{}. No SDK binding or data change. Windows Release rebuilt and PCM evidence plus SDK pin passed. Earlier local Windows regression selection passed 22/22. New SHA requires both native builds.
