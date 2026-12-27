@@ -2107,6 +2107,14 @@ void MainComponent::menuItemSelected(int item, int) {
                 ostfstudio::showSdkProviders(*safe.getComponent(), python,
                     [safe](std::function<void()> job) { if (safe) safe->songReader_.addJob(std::move(job)); }, std::move(target));
             };
+            if (item == sdkFileConversion) {
+                // Optional codecs belong to the conversion worker only.
+                const auto overridePath = juce::SystemStats::getEnvironmentVariable("OSTF_SDK_CONVERSION_PYTHON", {});
+                if (juce::File::isAbsolutePath(overridePath) && juce::File(overridePath).existsAsFile()) {
+                    open(juce::File(overridePath));
+                    break;
+                }
+            }
             const auto python = configuredSdkPython(*viewPreferences_.getUserSettings());
             if (python.existsAsFile()) open(python);
             else selectSdkPython(chooser_, [safe, open](juce::File selected) {

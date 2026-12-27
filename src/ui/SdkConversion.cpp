@@ -94,7 +94,7 @@ class ConversionPanel final : public juce::Component, private juce::Timer {
             routes = juce::JSON::parse(file("routes"));
             if (!routes.isArray() || !routes.size()) { finish("SDK.ROUTES"); return; }
             for (auto& item : *routes.getArray())
-                target.addItem(item["target"].toString(),target.getNumItems()+1);
+                target.addItem(item.getProperty("displayName", item["target"]).toString(),target.getNumItems()+1);
             target.setSelectedId(1,juce::dontSendNotification);
             target.setEnabled(true);
             state = State::selecting;

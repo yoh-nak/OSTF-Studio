@@ -1,5 +1,13 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — SDK 1.1.29 vocal conversion routes
+
+On `codex/track-inspector` after e9d0a4e, checked SCOPE.json, developer guide, conversion_worker.py and examples/sdk/conversion-host/cases.json at `6cd49f4faa445822ec61a1b247a1bd70b5685dbe`. Preserve duplicate target identifiers with distinct menu labels. Core 6 VSQX 4 and USTX 0.6 now expose optional track exports alongside voices-v1. SVP 100 also shows the available track IDs. No change to live synthesis.
+
+Windows x64 Release built. 10 targeted CTest checks passed. tests/sdk_conversion.py verified menu coverage with and without optional codecs (87 and 78 available routes). The additional environment used LibreSVIP 2.9.3, SoundFile 0.13.1, PyAV 16.0.1, NumPy 2.3.5 and ReportLab 4.4.10. Reopened all three vocal outputs and checked pitches and warning reports. A separate worker run with the executable's embedded assets saved a two-track, 16-note VSQX. Manual GUI testing, vendor editors, CI, installers and macOS remain unverified.
+
+The optional local launcher build/Start-SDK-129-Vocal.cmd sets OSTF_SDK_CONVERSION_PYTHON to build/sdk129-vocal/Scripts/python.exe. The previous launcher and saved settings remain intact. On another machine set the variable to a trusted absolute Python path with the optional dependencies and run tests/sdk_conversion.py with that interpreter.
+
 ## 2026-12-27 — SDK 1.1.29 whole-song scale analysis
 
 On `codex/track-inspector` after fb5b8ea, reviewed the pinned scope, developer guide and sdk/theory/check_plan.mjs at `6cd49f4faa445822ec61a1b247a1bd70b5685dbe`. Convert → SDK file conversion → SDK scale plan exports a read-only Core 6.0 or OSTFP 2.0 analysis. Studio reuses its pinned JS via a dedicated Node process. Set OSTF_SDK_NODE to an absolute trusted executable path. The local build/Start-SDK-129.cmd sets this variable. Keep interactive 5.x editing and Studio clip filtering unchanged. The SDK cannot analyze Clip Choices in this path.

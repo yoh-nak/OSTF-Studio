@@ -250,13 +250,31 @@ def main(path):
     data = snapshot(path, caps["maxBytes"])
     src = source_id(path, data)
     routes = []
+    track_exports = []
     for item in caps["routes"]:
         target = item["target"].split("@")[0]
         if item["source"] != src or target not in EXT or item["maxInputBytes"] < len(data):
             continue
-        if target in ("ustx", "vsqx") and item.get("profile") != "voices-v1":
-            continue
-        routes.append(dict(item, extension=EXT[target]))
+        route = dict(item, extension=EXT[target])
+        # Core 6 offers both voices-v1 and a separate track-based codec for
+        # VSQX and USTX. Keep SDK target IDs intact for preview and acceptance.
+        if src == "ostf@6.0.0" and item["target"] in ("svp@100", "vsqx@4", "ustx@0.6") and "profile" not in item:
+            if not item.get("codecInstalled") and target != "svp":
+                continue
+            route.update(displayName=f"LibreSVIP / {item['target']}", codec=caps["codec"],
+                         maxTracks=caps["maxTracks"], meter=caps["meter"], constantTempo=caps["constantTempo"])
+            track_exports.append(route)
+        else:
+            routes.append(route)
+    if any(r.get("codecInstalled") for r in track_exports):
+        tracks = json.loads(data).get("tracks")
+        if isinstance(tracks, list):
+            ids = [t["id"] for t in tracks if isinstance(t, dict) and isinstance(t.get("id"), str)
+                   and t.get("trackType") == "melodic"]
+            for route in track_exports:
+                route["melodicTrackIds"] = ids[:128]
+                route["melodicTrackCount"] = len(ids)
+    routes.extend(track_exports)
     if src in ("wav@1", "aiff@1", "flac@1") and len(data) <= 16 << 20:
         routes.extend(audio_routes(src, data))
     if src in ("ostf@6.0.0", "ostfp@2.0.0") and len(data) <= 64 << 20:

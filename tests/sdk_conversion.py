@@ -26,8 +26,52 @@ def load(root):
     return host
 
 
+def check_route_menu(host, root):
+    """Exercise discovery only. SDK parsing and conversion are tested separately."""
+    from ostf_sdk import conversion_worker, render_worker
+    from zipfile import ZipFile
+    caps = conversion_worker.capabilities(large=True)
+    routes = caps["routes"]
+    audio = {"wav", "aiff", "flac"}
+    def stop(step):
+        assert step == "selection"
+        return None
+    host.wait = stop
+    count = 0
+    for source in sorted({r["source"] for r in routes}):
+        kind, version = source.split("@")
+        path = root/("discover."+host.EXT[kind])
+        if kind == "ostfp":
+            with ZipFile(path, "w") as package:
+                package.writestr("manifest.json", json.dumps({"packageVersion":version}))
+        elif kind == "ostf":
+            path.write_text(json.dumps({"version":version}), encoding="utf8")
+        elif kind == "smf":
+            path.write_bytes(b"MThd"+(6).to_bytes(4,"big")+int(version).to_bytes(2,"big"))
+        elif kind == "midi-events":
+            path.write_bytes(b'{"format":1,"ppq":480}')
+        elif kind in audio and render_worker.backend() and any(
+                r.get("codecInstalled") for r in routes if r["source"] == source):
+            import soundfile
+            soundfile.write(path,[0.0,0.0],48000,subtype="PCM_16")
+        else:
+            path.write_bytes(b"{}")
+        assert host.source_id(path,path.read_bytes()) == source
+        host.main(path)
+        menu = json.loads((root/"routes").read_bytes())
+        labels = [r.get("displayName",r["target"]) for r in menu]
+        assert len(labels) == len(set(labels)), (source,labels)
+        for r in routes:
+            if r["source"] != source or not r.get("codecInstalled",True):
+                continue
+            assert any(all(entry.get(key) == value for key,value in r.items()) for entry in menu), r
+            count += 1
+    print("Available SDK routes in Studio:", count, "of", len(routes))
+
+
 def check(root):
     host = load(root)
+    check_route_menu(host, root)
     original = FIX/"voices.ostf"
 
     def run(src, target, name, *, parts="", options=None, decision="save"):
@@ -36,11 +80,17 @@ def check(root):
         def reply(step):
             if step == "selection":
                 routes = json.loads((root/"routes").read_bytes())
-                index = next(i for i,r in enumerate(routes) if r["target"] == target)
+                labels = [r.get("displayName", r["target"]) for r in routes]
+                assert len(labels) == len(set(labels))
+                index = labels.index(target)
+                if target.startswith("LibreSVIP / "):
+                    assert routes[index]["melodicTrackIds"] == ["lead", "upper", "lower"]
                 return dict(index=index, options=options or {}, parts=parts)
             assert step == "decision"
             meta = json.loads((root/"review").read_bytes())
-            assert meta["target"] == target.removeprefix("render / ") and (target in ("ostf.theory/1", "SDK scale plan") or meta["status"] == "lossy") and "warnings" in meta
+            assert meta["target"] == target.removeprefix("render / ").removeprefix("LibreSVIP / ")
+            assert target in ("ostf.theory/1", "SDK scale plan") or meta["status"] == "lossy"
+            assert "warnings" in meta
             if decision == "cancel":
                 return None
             if decision == "stale":
@@ -59,6 +109,32 @@ def check(root):
         voice = run(original,kind+"@"+version,"out."+kind)
         score = run(voice,"ostf@6.0.0",kind+".ostf")
         assert json.loads(score.read_bytes())["tracks"]
+    # Pinned SDK examples/sdk/conversion-host/cases.json selections.
+    run(original,"svp@113","default.svp",decision="cancel")
+    routes = json.loads((root/"routes").read_bytes())
+    for kind, ids, pitches in (("svp@100", ["lead"], [62]),
+                               ("vsqx@4", ["upper", "lower"], [65,50]),
+                               ("ustx@0.6", ["lead", "upper", "lower"], [62,65,50])):
+        label = "LibreSVIP / " + kind
+        codec = next((r for r in routes if r.get("displayName") == label), None)
+        if not codec or not codec.get("codecInstalled"):
+            assert kind == "svp@100" or codec is None
+            continue
+        ext = kind.split("@")[0]
+        print("Checking", label)
+        exported = run(original,label,"tracks."+ext,options={"trackIds":ids})
+        review = json.loads((root/"review").read_bytes())
+        assert review["report"]["tracks"] == len(ids) and review["report"]["notes"] == 8*len(ids)
+        assert any(w["code"] == "PRONUNCIATION_LOSS" for w in review["warnings"])
+        from libresvip.extension.manager import get_svs_plugin_by_value
+        reopened = get_svs_plugin_by_value(ext).load(exported, {})
+        assert [t.note_list[0].key_number for t in reopened.track_list] == pitches
+        try:
+            run(original,label,"missing."+ext,options={"trackIds":["absent"]})
+            raise AssertionError("accepted unknown track")
+        except ValueError as exc:
+            assert "TRACK_ID" in str(exc), exc
+        assert not (root/("missing."+ext)).exists()
     lead = run(original,"svp@113","lead.svp",parts="lead",options={"primaryTrackId":"lead"})
     backing = run(original,"svp@113","back.svp",parts="chorus",options={"primaryTrackId":"lead"})
     assert lead.read_bytes()!=backing.read_bytes()

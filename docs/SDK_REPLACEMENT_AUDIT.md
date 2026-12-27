@@ -9,6 +9,12 @@ Studio pins `6cd49f4faa445822ec61a1b247a1bd70b5685dbe`. [Release scope](https://
 * The ostf.theory/1 report analyzes Core 6 or OSTFP 2 with notes or chart evidence. Native SDK review and functions handle ranking, chord regions, tone roles and progressions. Over-budget region splitting keeps the existing algorithm. Scale proposals use SDK collision-free IDs for equivalent gap additions. Test with tests/scale_take_context.js and the Studio theory guide smoke check.
 * Keep Studio timeline scopes, disabled-clip filtering, instrument presets, interactive scale choices and live Singer voice state. The singing DSP examples do not establish equivalent output for these user settings. The Studio SDK playback and pitch probes cover the existing paths. Codec availability, vendor application compatibility, GUI behavior and cross-platform verification are separate checks.
 
+### Track-based vocal export
+
+The 1.1.29 worker advertises separate Core 6 track and voice routes with the same VSQX and USTX identifiers. The host now preserves both when LibreSVIP 2.9.3 is available. The track route also supports SVP 100. The SDK requires constant tempo, 4/4 meter and compatible timing on a 480 PPQ grid. The host displays the first 128 melodic IDs and the total count. The SDK validates the selection and reports omissions, including lost pronunciation.
+
+The route-menu regression checks SDK capabilities against the host's choices for each input type. The local environment exposed all 87 worker routes with optional codecs and 78 available routes without them. This covers discovery. Separate round trips use the upstream examples/sdk/conversion-host/cases.json selections and singing/voices.ostf. LibreSVIP reopened 1, 2 and 3 tracks respectively for SVP, VSQX and USTX. External vendor editors remain unverified.
+
 ### Whole-song scale report
 
 The SDK planScales API accepts Core 6.0 without Clip Choices. The editable Studio ScaleDocument accepts 5.0–5.2. Feeding it directly into the new planner would require an edition change. The file-copy dialog instead accepts a saved Core 6.0 score or the active score in OSTFP 2.0. The host limits score bytes to 16 MiB and report output to 16 MiB. The SDK limits charts to 4096 chords.
