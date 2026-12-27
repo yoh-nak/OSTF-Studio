@@ -4,7 +4,7 @@
 
 [Studio user manual](../manual/en.md)
 
-[See the development build · DAW / OSTF Tools / plug-ins](../manual/development-preview.en.md)
+[See Public Alpha 4 · DAW / OSTF Tools / plug-ins](../manual/development-preview.en.md)
 
 Public Alpha 4 includes 62 VST3s. The 66 entries also cover New Project Generator and three learning guides. Asterism combines the Lead and Pad banks.
 
@@ -20,7 +20,7 @@ To rehearse a part with your own drum sound, use [Practice Drummer](ostf-tools.e
 
 [New Project Generator](ostf-tools.en.md#new-project-generator) · [Scale Guide](ostf-tools.en.md#scale-guide) · [CAGED Guitar Chord Scale Guide](ostf-tools.en.md#caged-guitar-chord-scale-guide) · [Chord Voicing Guide](ostf-tools.en.md#chord-voicing-guide) · [OSTF Scale Editor](ostf-tools.en.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.en.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.en.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.en.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.en.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.en.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.en.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.en.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.en.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.en.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.en.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.en.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.en.md#ostf-transpose)
 
-[Explore the development build’s learning tools](ostf-tools.en.md#learning-tools).
+[Explore the learning tools in Public Alpha 4](ostf-tools.en.md#learning-tools).
 
 ## [Instruments (12)](instruments.en.md)
 

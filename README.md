@@ -16,6 +16,8 @@ A coffee helps fund GM instrument development and playback testing on Windows an
 
 ![OSTF Studio Live Session](docs/images/development-preview/ostf-studio-live-session.png)
 
+Try a demo song · [Blue Hour Waltz — Edit a chord voicing](docs/manual/en.md#chord-roll)
+
 <a id="downloads"></a>
 
 ## Download Public Alpha 4

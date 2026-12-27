@@ -14,6 +14,8 @@
 
 ![OSTF Studio Live Session](../images/development-preview/ostf-studio-live-session.png)
 
+Prueba una canción de ejemplo · [Blue Hour Waltz — Editar las voces de un acorde](../manual/es.md#chord-roll)
+
 <a id="downloads"></a>
 
 ## Descargar la alfa pública 4

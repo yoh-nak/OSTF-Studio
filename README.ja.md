@@ -16,6 +16,8 @@
 
 ![OSTF Studioのライブセッションとピアノロール](docs/images/development-preview/ostf-studio-live-session.png)
 
+デモ曲で試す · [Blue Hour Waltz — コードの構成音を編集する](docs/manual/README.md#chord-roll)
+
 <a id="downloads"></a>
 
 ## 公開アルファ4をダウンロード

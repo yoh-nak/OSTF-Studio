@@ -1,18 +1,24 @@
-# OSTF Studio 開発版の画面ガイド
+# OSTF Studio 公開アルファ4の画面ガイド
 
 [![English](../images/navigation/lang-en.svg)](development-preview.en.md) [![日本語](../images/navigation/lang-ja.svg)](development-preview.ja.md)
 
 [ユーザーマニュアル](README.md) · [全プラグイン](../plugins/README.md)
 
-Windows x64の開発版で、アレンジ、録音、OSTF Tools、音源、リバーブの操作を紹介します。公開アルファの操作と配布機材は、ユーザーマニュアルとプラグイン一覧で確認できます。
+Windows x64版の画面で操作を紹介します。画像の英語表記と同じボタンを探しながら、デモ曲で試せます。
 
 ## DAW
 
-ライブセッションではセクションとトラックが交差するセルからテイクを選び、下のピアノロールで音符や歌詞を編集できます。トラックのスパナはOSTF Tools、FXはエフェクト、フェーダーはミキサーを開きます。MIDIノートオンのベロシティーはトラック上部の **VEL** で確認できます。
+**Paper Lantern Replies** をライブセッションで開きます。左の **Am9** が現在のコード、右の **Fmaj9** が次のコードです。セクションとトラックが交わるセルでテイクを選び、下のピアノロールで音符を確認できます。
 
 ![ライブセッションとピアノロール](../images/development-preview/ostf-studio-live-session.png)
 
-![歌唱トラックのコントロールとレベル表示](../images/development-preview/track-tools.png)
+[コードの構成音を編集する](README.md#chord-roll) · [Blue Hour Waltz](../../examples/demo-songs/blue-hour-waltz-shared-gm.ostfp)
+
+![Dm7の構成音を色分けしたピアノロールと左側の適合率](../images/chord-voicing.png)
+
+**Paper Lantern Replies** の **Lead Vocal** では、上段の **Display lyrics** に表示用の歌詞、下段の **Pronunciation** に音符ごとの読みが並びます。
+
+![Display lyrics / Pronunciation](../images/lyric-header.png)
 
 ![発音歌詞と歌唱表現を設定するピアノロール](../images/development-preview/vocal-piano-edit.png)
 

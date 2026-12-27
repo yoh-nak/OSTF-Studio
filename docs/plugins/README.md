@@ -4,7 +4,7 @@
 
 [Studio操作マニュアル](../manual/README.md)
 
-[画面で見る開発版 · DAW / OSTF Tools / プラグイン](../manual/development-preview.ja.md)
+[画面で見る公開アルファ4 · DAW / OSTF Tools / プラグイン](../manual/development-preview.ja.md)
 
 公開アルファ4のVST3は62本です。図鑑はNew Project Generatorと3つの学習ガイドを含む66項目です。LeadとPadの音色はAsterismに統合しました。
 
@@ -20,7 +20,7 @@
 
 [New Project Generator](ostf-tools.md#new-project-generator) · [Scale Guide](ostf-tools.md#scale-guide) · [CAGED Guitar Chord Scale Guide](ostf-tools.md#caged-guitar-chord-scale-guide) · [Chord Voicing Guide](ostf-tools.md#chord-voicing-guide) · [OSTF Scale Editor](ostf-tools.md#ostf-scale-editor) · [OSTF Velocity Shaper](ostf-tools.md#ostf-velocity-shaper) · [OSTF Guitar Voicer](ostf-tools.md#ostf-guitar-voicer) · [OSTF Motif Expander](ostf-tools.md#ostf-motif-expander) · [OSTF Note Split](ostf-tools.md#ostf-note-split) · [OSTF Chord Trigger](ostf-tools.md#ostf-chord-trigger) · [OSTF Rhythm Generator](ostf-tools.md#ostf-rhythm-generator) · [OSTF Quantize](ostf-tools.md#ostf-quantize) · [OSTF Arpeggiator](ostf-tools.md#ostf-arpeggiator) · [OSTF Velocity Range](ostf-tools.md#ostf-velocity-range) · [OSTF Legato](ostf-tools.md#ostf-legato) · [OSTF Practice Drummer](ostf-tools.md#ostf-practice-drummer) · [OSTF Transpose](ostf-tools.md#ostf-transpose)
 
-[開発版の学習用ツールを見比べる](ostf-tools.md#learning-tools)。
+[公開アルファ4の学習用ツールを見比べる](ostf-tools.md#learning-tools)。
 
 ## [インストゥルメント (12)](instruments.md)
 

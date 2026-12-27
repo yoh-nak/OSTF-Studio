@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — Public Alpha 4 illustrated guides
+
+Documentation branch `docs/alpha4-ui-refresh` from db0b8dc. Windows x64 Release in build-win-plugins. No application, SDK (1.1.29) or format changes. Run `python tests/illustrated_guides.py` (66 entries per language, 58 guides). Live Session, guitar takes, CC, pitch, generator and browser checks passed. Track View timed out once and passed on retry. No new macOS, hardware or installer checks.
+
+For the chord example set OSTF_VOICING_PREVIEW_PNG to an absolute PNG path and run ostf_studio_cc_demo. Use OSTF_LYRIC_HEADER_PNG with --vocal-track-smoke on paper-lantern-replies.ostf. Run each song separately to avoid overwriting shared image paths. With OSTF_VOCAL_EDIT_PNG set, ostf_studio_vocal_piano writes the image then fails check 196 (timeline input after the capture changes layout). Clear the variable for the normal test, which passed. The capture-only failure remains open.
+
 ## 2026-12-27 — Public Alpha 4 published
 
 [Public Alpha 4](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.4) is a pre-release with Latest disabled. Reproduce the binaries from tag v1.0.0-public-alpha.4 at d14e19e12ddc5be4c4db2961a29345ff1221621e. All local and origin branch tips at integration were ancestors of this revision. The verification commit on main only updates documentation.

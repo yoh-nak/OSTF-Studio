@@ -1,18 +1,24 @@
-# OSTF Studio development build
+# OSTF Studio Public Alpha 4 in pictures
 
 [![English](../images/navigation/lang-en.svg)](development-preview.en.md) [![日本語](../images/navigation/lang-ja.svg)](development-preview.ja.md)
 
 [User manual](en.md) · [All plug-ins](../plugins/en.md)
 
-This Windows x64 development preview covers arrangement, recording, OSTF Tools, instruments and reverb. Use the user manual and plug-in catalogue for the published alpha.
+Follow along with the demo songs. The screenshots show the English controls on Windows x64.
 
 ## DAW
 
-The live session lines up takes by section and track. Use the piano roll below it to edit notes and lyrics. The track wrench opens OSTF Tools, FX opens inserts, and the faders open the mixer. **VEL** shows the intensity of MIDI note-ons in the track header.
+Open **Paper Lantern Replies** in Live Session. Read the current chord (**Am9**) and the next one (**Fmaj9**) above the grid. Choose a take where a section meets a track, then inspect its notes in the piano roll below.
 
 ![The live session and piano roll](../images/development-preview/ostf-studio-live-session.png)
 
-![Vocal track controls and metering](../images/development-preview/track-tools.png)
+[Edit a chord voicing](en.md#chord-roll) · [Blue Hour Waltz](../../examples/demo-songs/blue-hour-waltz-shared-gm.ostfp)
+
+![Dm7 voices by colour in the piano roll and fit across tracks on the left](../images/chord-voicing.png)
+
+On **Lead Vocal** in **Paper Lantern Replies**, compare the words in **Display lyrics** with the syllables assigned to individual notes in **Pronunciation**.
+
+![Display lyrics / Pronunciation](../images/lyric-header.png)
 
 ![Piano roll with pronunciation and vocal expression controls](../images/development-preview/vocal-piano-edit.png)
 

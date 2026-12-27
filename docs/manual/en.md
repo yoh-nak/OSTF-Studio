@@ -4,13 +4,13 @@
 
 [Illustrated plug-in guide](../plugins/en.md) · [Project home](../../README.md)
 
-[See the development build · DAW / OSTF Tools / plug-ins](development-preview.en.md)
+[See Public Alpha 4 · DAW / OSTF Tools / plug-ins](development-preview.en.md)
 
 Public Alpha 4 includes the standalone application and 62 VST3s for Windows x64 and Apple silicon. The screenshots show Studio running on Windows.
 
 Create or revise a score in ChatGPT, then generate MIDI or printable notation from the saved OSTF. [Illustrated guide](chatgpt-files.en.md) · [Prompt guide](chatgpt-prompts.en.md) · [Lead sheets and score PDFs](chatgpt-files.en.md#score-pdf) · [Multitrack MIDI import](chatgpt-files.en.md#multitrack-midi)
 
-[Freeze and unfreeze tracks](#track-freeze)
+[Freeze and unfreeze tracks](#track-freeze) · [Edit a chord voicing](#chord-roll)
 
 <a name="ostf-in-practice"></a>
 
@@ -304,7 +304,7 @@ The piano roll's **Take** menu opens above its button when space permits. Openin
 
 Sections, chords, explicit scale events and audio or MIDI clips show a notebook icon when there is room on the timeline. A filled icon indicates that the object has notes. Narrow clips also offer **Clip notes** in the context menu. Save as OSTFP to keep these notes with the project. The song memo uses Production Session notes, and the attached memos use Studio's Production host extension.
 
-Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. In the development build, **Project notes** at the top left shows a scrollable Markdown preview. Select the notebook icon to open a resizable window with the editor on the left and live preview on the right. Use `- [ ]` for an open task and `- [x]` for a completed task. Click a checkbox in either preview to update the source text. The dark field beside a take shows its listening notes. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
+Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. **Project notes** at the top left shows a scrollable Markdown preview. Select the notebook icon to open a resizable window with the editor on the left and live preview on the right. Use `- [ ]` for an open task and `- [x]` for a completed task. Click a checkbox in either preview to update the source text. The dark field beside a take shows its listening notes. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
 
 Open the mixer button on the top row of a track and use **IN** to select the recording source. On MIDI tracks, **VEL** shows the note-on velocity (1–127). On audio tracks, adjust the recording gain in the top row. Mixing view places input level next to gain and track output below. Recording view gives the full lower meter to the input.
 
@@ -328,10 +328,14 @@ The project-wide note uses the standard OSTFP Production Session `notes` field. 
 
 ## Edit a vocal line against another part
 
-1. Open **Paper Lantern Replies** in the Public Alpha 3 and select a **Lead Vocal** clip. Use **First lyric** to jump to the vocal entrance.
+1. Open **Paper Lantern Replies** in Public Alpha 4 and select a **Lead Vocal** clip. Use **First lyric** to jump to the vocal entrance.
 2. Turn on **Overlay vocal parts**. The other voices appear as outlines in their track colours. Note edits act on the selected voice. Select a **Backing Vocal Harmony** clip to edit the harmony instead.
 3. Select a note and choose **Enter pronunciation**. Type its reading and press **Enter** or **Tab** to save and advance. **Shift+Tab** saves and goes back. The arrow buttons do the same. **Esc** discards the current uncommitted reading. Existing written lyrics stay in the score.
 4. Click a note's position in the **Vocal expression** row to set its delivery and strength. **Fall** lowers the pitch at the end of the note. **Accent** boosts the attack. Play the part with **OSTF Formant Singer** to hear the result. Choose **Fall depth** or **Accent strength** in the lower parameter lane to adjust individual notes by dragging points.
+
+On **Lead Vocal** in **Paper Lantern Replies**, compare the words in **Display lyrics** with the syllables assigned to individual notes in **Pronunciation**.
+
+![Display lyrics / Pronunciation](../images/lyric-header.png)
 
 ![Entering a lead vocal reading with the backing vocal overlaid in the piano roll](../images/vocal-piano-edit.png)
 
@@ -357,7 +361,7 @@ Use the selector inside the master strip to change its display independently of 
 
 ## Edit recorded MIDI expression
 
-Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in the Public Alpha 3. The first eight bars are a piano introduction in 3/4. **Acoustic Piano Comp** plays 24 expression changes on MIDI channel 2. The steps over the MIDI clips show where CC11 changes. The dots below the piano roll represent the same events.
+Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in Public Alpha 4. The first eight bars are a piano introduction in 3/4. **Acoustic Piano Comp** plays 24 expression changes on MIDI channel 2. The steps over the MIDI clips show where CC11 changes. The dots below the piano roll represent the same events.
 
 ![Recorded CC11 over the piano clips and in the piano-roll editor](../images/cc-expression.png)
 
@@ -377,7 +381,7 @@ In the plug-in browser, select **OSTF Studio** as manufacturer. Choose **Inst** 
 
 ## Add or remove Windows plug-ins individually
 
-Install at least one shared VST3 using the Public Alpha 3 installer. Open **Control Panel → Programs and Features → OSTF Studio VST3 Plug-ins → Change** or search Start for **Manage OSTF Studio plug-ins**. Check the devices to keep or install. Clear the devices to remove, then finish the wizard. Open the same manager to reinstall any of them. Close a DAW that has a device loaded before removing it.
+Install at least one shared VST3 using the Public Alpha 4 installer. Open **Control Panel → Programs and Features → OSTF Studio VST3 Plug-ins → Change** or search Start for **Manage OSTF Studio plug-ins**. Check the devices to keep or install. Clear the devices to remove, then finish the wizard. Open the same manager to reinstall any of them. Close a DAW that has a device loaded before removing it.
 
 When upgrading an older installation, run the new Setup once with the devices you want to manage. Setup adds those devices, and the management window remembers them individually. A newly added Studio-dependent tool also requires the Studio application. Use the full Setup for that combination. Portable copies are independent. On macOS each device is a separate bundle in /Library/Audio/Plug-Ins/VST3. Move the desired bundle to the Trash in Finder or use **Customize** in the package installer to add it again.
 
@@ -387,7 +391,7 @@ When upgrading an older installation, run the new Setup once with the devices yo
 
 If you work in Ableton Live, Cubase or another VST3 host, load **OSTF Studio** as an instrument on a track in that DAW. You can edit the score inside Studio and record or mix the rest of the production in your host.
 
-1. **Install the workstation instrument.** In the Windows Public Alpha 2 installer, all components start selected. Choose **Studio VST3 for another DAW** for the workstation and the instruments and effects used in the demo. The individual workstation checkbox is **OSTF Studio (VST3)**.
+1. **Install the workstation instrument.** In the Windows Public Alpha 4 installer, all components start selected. Choose **Studio VST3 for another DAW** for the workstation and the instruments and effects used in the demo. The individual workstation checkbox is **OSTF Studio (VST3)**.
 2. **Create an instrument track.** Rescan VST3s in your host and search for **OSTF Studio** in its instrument browser. In Ableton Live, drag it from the browser to a MIDI track. In Cubase, open **Add Track → Instrument** and select it as the instrument. [Ableton VST3 setup](https://help.ableton.com/hc/en-us/articles/209071729-Using-VST-plug-ins-on-Windows) · [Cubase instrument tracks](https://www.steinberg.help/r/cubase-pro/16.0/en/cubase_nuendo/topics/tracks_about/tracks_about_add_track_instrument_settings_r.html)
 3. **Open the song inside the plug-in.** Choose **File → Demo songs → Paper Lantern Replies**, or open your own `.ostfp` project or `.ostf` score.
 4. **Start your DAW at the beginning.** Enable **Follow DAW transport** at the top left of the plug-in. Studio sends a stereo mix to the host track. The lead vocal enters at bar 5. To audition with Studio’s own transport, turn follow off.
@@ -408,7 +412,7 @@ Use **Remove boundary / join clips** beside the scissors, right-click a boundary
 
 In Public Alpha 2, load **OSTF Scale Editor** on an instrument track **inside OSTF Studio**. In another DAW, load **OSTF Studio (VST3)** first and open the project there. Choose a chord in the left pane, audition candidates, then choose **Set scale**. The check mark and scale name show the assignment for the selected target. **Harmony** updates Studio’s global scale lane. A pitched track receives its own scale direction. Save the project in Studio or in the DAW containing it.
 
-In the Public Alpha 3, open **wrench → OSTF Scale Editor** on a MIDI track to audition through its assigned instrument. For shared harmony you can also open it from the wrench in the top-left project panel.
+In Public Alpha 4, open **wrench → OSTF Scale Editor** on a MIDI track to audition through its assigned instrument. For shared harmony you can also open it from the wrench in the top-left project panel.
 
 For a quick suggestion, right-click the **Scale** lane at the bar you want and choose **Suggest scales for this bar…**. Review the tonic, intervals and tick range for each placement, then choose **Apply**. A chord crossing the bar line contributes only the portion inside the bar. Existing scales are kept. Use **Undo** to remove all additions from that review in one step. If Studio cannot find the device, scan the installed Scale Editor VST3 in the plug-in browser.
 
@@ -430,11 +434,11 @@ Choose the section in the header, then click **Play section**, or use **Play son
 
 Open the Studio application, choose your audio output under **Settings**, then choose a project under **File → Demo songs** and press Play. To add devices, scan VST3s in the plug-in browser and drag an instrument or effect to the corresponding mixer slot.
 
-In Public Alpha 3, select **Plug-ins → OSTF Tools** to show devices marked with a blue wrench. In a narrow browser the button reads **Tools**. You can also choose a manufacturer or enter a search term, then drag the tool onto a compatible MIDI track.
+In Public Alpha 4, select **Plug-ins → OSTF Tools** to show devices marked with a blue wrench. In a narrow browser the button reads **Tools**. You can also choose a manufacturer or enter a search term, then drag the tool onto a compatible MIDI track.
 
 <a name="fx-rack"></a>
 
-### Reorder and bypass effects (Public Alpha 3)
+### Reorder and bypass effects (Public Alpha 4)
 
 Open **FX** on a track to see its signal path from top to bottom. Drag a slot by the left grip to move it. Bypassing a slot lights its amber indicator and changes the button label. A processor with a sidechain input has a key selector on its rack unit.
 
@@ -442,13 +446,13 @@ Open **FX** on a track to see its signal path from top to bottom. Drag a slot by
 
 <a name="track-tools"></a>
 
-### Try a phrase in a different take (Public Alpha 3)
+### Try a phrase in a different take (Public Alpha 4)
 
-In a track header, the keyboard opens the instrument slot, the wrench opens OSTF Tools, **FX** opens the effect chain and the faders open mix settings. Drop Scale Editor on the scale or chord lane, then open it from the wrench in the top-left project panel. The voicing and audio track wrenches list tools compatible with those tracks.
+Select a track. In the inspector on the left, use **Add OSTF tool** to add a tool or **Add effect** to insert an effect. Drop Scale Editor on the scale or chord lane, then open it from the wrench in the top-left project panel. The voicing and audio track wrenches list tools compatible with those tracks.
 
 The wrench opens a rack for that track, or for the project when opened from the global timeline. **Add OSTF tool** lists compatible devices. Use **Edit** to open a tool, **Bypass** to suspend it, or drag the left handle to reorder. The saved project restores the slot order.
 
-![The Lead Vocal track with its instrument, tool wrench, FX button showing two effects, and mix settings](../images/track-tools.png)
+![Copper Mile · Overdrive Lead · Add OSTF tool](../images/copper-mile-session.png)
 
 1. Open the take you want on a pitched MIDI track with an instrument assigned. Select a phrase in its piano roll.
 2. Open **OSTF Motif Expander** from that track’s wrench and capture the selection. Generate a variation and listen to both versions. For an AI variation, the tool window’s title bar gives access to Studio’s shared AI connection.
@@ -462,7 +466,7 @@ For a harmony part, select root notes and use **Chord Trigger**. For a beat, pla
 
 <a name="velocity"></a>
 
-### Balance a phrase’s dynamics (Public Alpha 3)
+### Balance a phrase’s dynamics (Public Alpha 4)
 
 To lift quiet notes or tame loud accents, select the phrase in the take you are editing. Open **OSTF Velocity Range** from the track wrench and read the selection. For example, with a floor of 60 and a ceiling of 100, a velocity of 45 rises to 60, 112 falls to 100, and 80 stays at 80.
 
@@ -486,11 +490,21 @@ Use **M** to mute a mixer strip and **S** to solo it. To play a track from a key
 
 On an audio clip, double-click the upper waveform to add a warp marker and drag sideways to change its timing. Select a detected note below the waveform, then drag vertically or use the semitone buttons. **Reset pitch** restores that note. Pitch edits apply to the selected clip. **Link aligned stems** shares timing edits with matching clips.
 
+<a name="chord-roll"></a>
+
+### Edit a chord voicing
+
+Open **File → Demo songs → Blue Hour Waltz**. In Arrangement, click the first **Dm7** in the **Chord** lane. Drag the highest note up one semitone in the piano roll. The chord keeps its start and duration. Drag a velocity handle at the bottom to change the loudness of one note.
+
+In this example the voicing’s fit drops from **100%** to **75%**. **Fit across tracks** on the left stays at **97%** because it measures the performed parts. Use Undo to restore the original voicing.
+
+![Dm7 voices by colour in the piano roll and fit across tracks on the left](../images/chord-voicing.png)
+
 <a name="timeline-edit"></a>
 
 ### Enter a chord or scale
 
-Click the region you want in the **Chord** lane. The lower editor opens on that chord. Choose its root, quality and optional bass note. Click the **Scale** lane at the same position to edit the scale instead. Choose a tonic and preset, then apply it. When a saved scale spans several chords, use **This chord only** to change one chord while preserving the rest.
+Select a region in the **Chord** lane and click **Edit value...** on the left. Choose its root, quality and optional bass note. Click the **Scale** lane at the same position to edit the scale instead. Choose a tonic and preset, then apply it. When a saved scale spans several chords, use **This chord only** to change one chord while preserving the rest.
 
 ![Chord lane editor showing the selected Am9 chord, its root, quality and bass selectors](../images/chord-lane.png)
 
@@ -518,7 +532,7 @@ In the drum step editor, drag across the bar ruler to mark the range. Drag the l
 
 ### Compare takes in Live Session
 
-**Try the Public Alpha 3.** Open **File → Demo songs → Copper Mile**. In **Riff Intro**, the **Overdrive Lead** track has two lanes. Click a lane and open **Adopt take** to switch between **Original riff** and **Octave accents**. The latter lifts selected notes an octave and uses shorter releases. The adopted take appears first. Both lanes follow the parent track height, pitch scale and overlay selection. Click the headphones in a take to loop that passage with the arrangement. Click the other take to switch at the current position, or click the lit headphones to stop. Right-click an alternative and choose **Move to top of alternatives** to keep it close. The guitar belongs to the arrangement. The Lead Vocal sings the Japanese lyrics from the verse.
+**Compare guitar takes.** Open **File → Demo songs → Copper Mile**. In **Riff Intro**, the **Overdrive Lead** track has two lanes. Click a lane and open **Adopt take** to switch between **Original riff** and **Octave accents**. The latter lifts selected notes an octave and uses shorter releases. The adopted take appears first. Both lanes follow the parent track height, pitch scale and overlay selection. Click the headphones in a take to loop that passage with the arrangement. Click the other take to switch at the current position, or click the lit headphones to stop. Right-click an alternative and choose **Move to top of alternatives** to keep it close. The guitar belongs to the arrangement. The Lead Vocal sings the Japanese lyrics from the verse.
 
 In Live Session, find **Riff Intro × Overdrive Lead**. **T1/2** means the first of two performances. Hover for the name, use **Audition take** to pick the alternative and press the cell’s play button to listen. **Adopt take** commits the choice to the arrangement. The opening Warm Electric Piano part in **Paper Lantern Replies** offers the same comparison with chords.
 
@@ -548,7 +562,7 @@ Open **Score** and click **Piano Roll** in the top toolbar. Picking a part in th
 | --- | --- |
 | The session in your usual DAW | Save the **host DAW project**. It stores Studio’s song and device state with the plug-in instance. |
 | A Studio production to reopen or move | Save an **OSTFP project** from Studio. The destination computer also needs the VST3s and any external sound libraries used by the project. |
-| The musical score to exchange with another tool | Save an **OSTF score** in Studio. In Public Alpha 2 this includes the scales you assigned in Scale Editor. |
+| The musical score to exchange with another tool | Save an **OSTF score** in Studio. This includes the scales you assigned in Scale Editor. |
 
 ## If you hear silence
 
@@ -558,7 +572,7 @@ Open **Score** and click **Piano Roll** in the top toolbar. Picking a part in th
 
 <a name="track-freeze"></a>
 
-## Freeze and unfreeze tracks (development build)
+## Freeze and unfreeze tracks
 
 1. Stop playback. Right-click a track header in Arrangement or Mixer and choose **Freeze track**.
 2. When rendering finishes, the Arrangement track name starts with **[Frozen]**. Choose **Unfreeze track** from the same menu to resume processing the original instrument and inserts.
@@ -572,11 +586,11 @@ During normal Arrangement playback, Studio reuses temporary audio from the instr
 
 Notes, takes and audio clips stay in the project. Freeze lasts for the open session and clears when the song is reopened or source material or plug-in routing changes. Editing the source during frozen playback also stops playback. Recording, take audition, Live Session and export use the original processing path.
 
-![Two audio tracks marked Frozen in the development Arrangement view](../images/track-freeze-development.png)
+![Two audio tracks marked Frozen in the Arrangement view](../images/track-freeze-development.png)
 
 <a name="audio-export"></a>
 
-## Export audio and bounce a track (Public Alpha 2)
+## Export audio and bounce a track
 
 Choose **Convert → Export mix as audio** to render the arrangement from its beginning. Choose a format, sample rate and bit depth or encoding rate. **Effect tail after song end** keeps up to 30 seconds of reverb and delay. The stereo file includes track inserts, buses, returns and the master. Record an external MIDI instrument to an audio track before exporting its sound.
 
@@ -592,7 +606,7 @@ Open **Mixer** to see the track instruments, inserts, sends, output routing and 
 
 ![Studio mixer with the track faders, sends and output meters](../images/mixer.png)
 
-**Public Alpha 3.** The arrangement shows a knob and number for each configured return. Match the number to the mixer return strip to see its name and the send percentage. Each mixer track has separate full-width input and output selectors. MIDI Capture sits below the routes on MIDI tracks.
+**Public Alpha 4.** The arrangement shows a knob and number for each configured return. Match the number to the mixer return strip to see its name and the send percentage. Each mixer track has separate full-width input and output selectors. MIDI Capture sits below the routes on MIDI tracks.
 
 ![Full-width input and output selectors, with MIDI Capture below](../images/mixer-routing.png)
 
@@ -680,7 +694,7 @@ In the mixer, **Track strips** lets you choose which sources to display. The vie
 
 ## Scale Guide
 
-In the development build, drag **Scale Guide** from **Plug-ins → OSTF Tools** onto a pitched MIDI track, or add it from the track's wrench menu. Search by name or alias and filter by genre or category. Choose a root and display note names or degrees. Adjust the keyboard range, or choose guitar and bass tunings for 3–12 strings and set the visible fret range. The similarity panel compares common and differing notes.
+Drag **Scale Guide** from **Plug-ins → OSTF Tools** onto a pitched MIDI track, or add it from the track's wrench menu. Search by name or alias and filter by genre or category. Choose a root and display note names or degrees. Adjust the keyboard range, or choose guitar and bass tunings for 3–12 strings and set the visible fret range. The similarity panel compares common and differing notes.
 
 With an active local instrument on the track, click a note or choose **Play scale** or **Compare A/B**. Set the audition BPM or turn off click audition as needed. The separate preview uses the track's instrument settings and leaves the project score and playback position intact. Study settings are saved with the tool slot in an OSTFP project.
 

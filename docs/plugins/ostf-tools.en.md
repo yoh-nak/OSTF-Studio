@@ -12,7 +12,7 @@ Open a tool from the wrench for its scope.
 
 **Public Alpha 4** · [Source and manual](../manual/en.md#generate-a-new-project)
 
-Enable the optional **New Project Generator** component in a development setup. Drag the tool from the OSTF Tools browser onto the arrangement or Global Tools.
+Enable the optional **New Project Generator** component in the Public Alpha 4 installer. Drag the tool from the OSTF Tools browser onto the arrangement or Global Tools.
 
 1. Search **196 song forms across 28 genres**, including City Pop, K-Pop, Neo Soul and Gospel. Set the tempo and meter, then edit sections and the tracks to create.
 2. Audition three local chord drafts and edit individual sections. The searchable prompt guide starts with the song’s genre. Compare and recall local, edited and AI-generated chord drafts.

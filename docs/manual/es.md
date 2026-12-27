@@ -4,7 +4,7 @@
 
 [Inicio](../languages/es.md)
 
-1. Descarga Studio desde la [página del proyecto](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3). Abre la aplicación y selecciona tus dispositivos de sonido y MIDI en **Settings**.
+1. Descarga Studio desde la [página del proyecto](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.4). Abre la aplicación y selecciona tus dispositivos de sonido y MIDI en **Settings**.
 2. Elige **File → Demo songs → Paper Lantern Replies** y pulsa **Play**. La vista **Live Session** muestra tomas por sección. Pulsa **Piano Roll** para ver las notas.
 3. Abre un archivo `.ostf` con **File → Open project…**. Guarda como OSTF para compartir la partitura y como OSTFP para conservar la configuración de producción de Studio.
 4. Usa el navegador de plug-ins para buscar instrumentos o efectos y arrastrarlos a una pista compatible. Filtra por **OSTF Tools** para localizar las herramientas de composición.
@@ -13,9 +13,17 @@
 
 [Crear OSTF y partituras PDF con ChatGPT](chatgpt-files.es.md) · [Catálogo ilustrado de plug-ins](../plugins/es.md) · [Manual completo (inglés)](en.md)
 
+<a name="chord-roll"></a>
+
+## Editar las voces de un acorde
+
+Abre **File → Demo songs → Blue Hour Waltz**. En Arrangement, haz clic en el primer **Dm7** de la fila **Chord**. Sube la nota más aguda un semitono en el piano roll. El inicio y la duración del acorde se mantienen. Arrastra el control de velocidad bajo la nota para ajustar su intensidad. Para cambiar el símbolo del acorde, elige **Edit value...** en el panel izquierdo.
+
+![Voces de Dm7 por colores en el piano roll](../images/chord-voicing.png)
+
 <a name="track-freeze"></a>
 
-## Congelar y descongelar pistas (versión en desarrollo)
+## Congelar y descongelar pistas
 
 Detén la reproducción. Haz clic derecho en la cabecera de la pista en Arrangement o Mixer y selecciona **Freeze track**. El nombre de la pista aparece con **[Frozen]** en Arrangement. Elige **Unfreeze track** para volver al instrumento y los efectos originales. Para hacerlo en bloque, usa **Track → Freeze all tracks** o **Track → Unfreeze all tracks**.
 

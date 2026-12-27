@@ -14,6 +14,8 @@
 
 ![OSTF Studio Live Session](../images/development-preview/ostf-studio-live-session.png)
 
+试用示例歌曲 · [Blue Hour Waltz — 编辑和弦声部](../manual/zh-CN.md#chord-roll)
+
 <a id="downloads"></a>
 
 ## 下载公开 Alpha 4
