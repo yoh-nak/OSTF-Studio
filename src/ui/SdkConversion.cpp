@@ -1,6 +1,7 @@
 #include "ui/SdkExchangeView.h"
 #include "ui/AnalysisService.h"
 #include "WriterSdkData.h"
+#include "ScaleAssets.h"
 #include <filesystem>
 
 namespace ostfstudio {
@@ -103,7 +104,8 @@ class ConversionPanel final : public juce::Component, private juce::Timer {
             report.setText(TRANS("Check all warnings and omitted data before saving a copy.") + String("\n\n")
                            + file("review").loadFileAsString(),false);
             report.setCaretPosition(0);
-            action.setButtonText(TRANS("Accept losses and save a copy..."));
+            action.setButtonText(bool(route()["report"]) ? TRANS("Save report...")
+                                                          : TRANS("Accept losses and save a copy..."));
             action.setEnabled(true);
         } else if (state == State::saving && file("saved").existsAsFile()) {
             finish(TRANS("Saved") + String("\n") + file("saved").loadFileAsString());
@@ -142,6 +144,9 @@ public:
             std::filesystem::perms::owner_all, std::filesystem::perm_options::replace,ec);
         if (ec) { finish("SDK.WORKSPACE"); return; }
 #endif
+        // Failure to stage the optional planner must not disable other conversions.
+        if (juce::SystemStats::getEnvironmentVariable("OSTF_SDK_NODE", {}).isNotEmpty())
+            file("scale-plan.cjs").replaceWithData(ScaleAssets::scaleplan_js, ScaleAssets::scaleplan_jsSize);
         using namespace WriterSdkData;
         if (!file("sdk.zip").replaceWithData(writersdk_zip,writersdk_zipSize)
             || !file("convert.py").replaceWithData(sdk_conversion_py,sdk_conversion_pySize)

@@ -219,7 +219,7 @@ if (OSTF_STUDIO_BUILD_GUI)
         "${JUCE_MODULES_DIR}" "${JUCE_MODULES_DIR}/juce_core/zip/zlib")
     target_compile_definitions(ostf_sdk_reader PRIVATE ZLIB_CONST=1 JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
         JUCE_USE_CURL=0 "$<$<CONFIG:Debug>:DEBUG=1;_DEBUG=1>")
-    target_link_libraries(ostf_sdk_reader PRIVATE jsoncons OSTFToolSdkData OSTFWriterSdkData juce::juce_recommended_config_flags)
+    target_link_libraries(ostf_sdk_reader PRIVATE jsoncons OSTFToolSdkData OSTFWriterSdkData OSTFScaleAdviser juce::juce_recommended_config_flags)
     if(WIN32)
         target_sources(ostf_sdk_reader PRIVATE ${ostf_sdk_dir}/src/byte_identity_win.cpp)
         target_link_libraries(ostf_sdk_reader PRIVATE bcrypt)

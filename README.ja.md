@@ -406,6 +406,8 @@ OSTF Studio 本体と同梱プラグインの独自コードは GPL-3.0-only で
 
 入力に応じて MIDI、MusicXML/MXL、DAWproject、SVP、VSQX、USTX、ChordPro、スコアの抽出などが選べます。歌声の出力では主旋律やコーラスを選べます。変換先に表示される条件を確認してください。例えば DAWproject でベロシティを補う場合は JSON 欄に `{"missingVelocity":92}` を指定します。Core 6 / OSTFP 2 の `ostf.theory/1` は解析結果を JSON に保存します。
 
+Core 6.0 と OSTFP 2.0 の「SDK scale plan」は、曲全体のスケール候補、代替案、音の衝突、次のコードへの声部進行を JSON に保存します。利用するには環境変数 `OSTF_SDK_NODE` に信頼できる Node.js 実行ファイルの絶対パスを指定します（Node 24 で検証）。共通音を重視するには `{"strategy":"smooth"}` を指定します。Clip Choices を含む曲は対象外です。
+
 PDF は ReportLab、PCM 変換は SoundFile、ステレオ音声の追加エンコードは SoundFile と PyAV が必要です。対応版と制限は[結合記録](docs/SDK_REPLACEMENT_AUDIT.md)にあります。
 
 ## OSTF SDK 1.1.29 · 歌声合成

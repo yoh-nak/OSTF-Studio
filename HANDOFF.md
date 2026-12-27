@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — SDK 1.1.29 whole-song scale analysis
+
+On `codex/track-inspector` after fb5b8ea, reviewed the pinned scope, developer guide and sdk/theory/check_plan.mjs at `6cd49f4faa445822ec61a1b247a1bd70b5685dbe`. Convert → SDK file conversion → SDK scale plan exports a read-only Core 6.0 or OSTFP 2.0 analysis. Studio reuses its pinned JS via a dedicated Node process. Set OSTF_SDK_NODE to an absolute trusted executable path. The local build/Start-SDK-129.cmd sets this variable. Keep interactive 5.x editing and Studio clip filtering unchanged. The SDK cannot analyze Clip Choices in this path.
+
+Windows x64 Release built and 12 selected CTest checks passed with Node 24.24.0. Pin verification passed. tests/sdk_conversion.py exercised matching score and package reports, catalog assignment, disabled route, cancellation, stale input and invalid options with both Python environments. A separate worker process produced a JSON copy matching its preview. Manual GUI selection, macOS, CI and installers remain unverified.
+
 ## 2026-12-27 — OSTF SDK 1.1.29
 
 Branch `codex/track-inspector`, based on `bcfcbec`. Reviewed the SDK scope, developer guide and examples at `sdk-v1.1.29` (`6cd49f4faa445822ec61a1b247a1bd70b5685dbe`). The pin check compared 63 files and verified four generated hashes. Bundle and TypeScript generator checks passed. See docs/SDK_REPLACEMENT_AUDIT.md for limits and opt-in dependencies.

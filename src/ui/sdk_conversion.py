@@ -6,6 +6,7 @@ import os
 import tempfile
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import time
 import uuid
@@ -193,6 +194,52 @@ def render(path, data, route, options):
     save(Path(decision["destination"]), route["extension"], candidate)
 
 
+# Only this fixed program is evaluated. All score bytes and options are data.
+PLAN = r"""
+const fs = require("node:fs");
+require("./scale-plan.cjs");
+const {score, options} = JSON.parse(fs.readFileSync(0, "utf8"));
+const {catalog, ...policy} = options;
+const api = globalThis.ostfTheory;
+const rows = api.planScales(score, policy);
+if (!rows.length) throw Error("No chords");
+const selections = catalog === undefined ? undefined : api.selectAssignments(score, catalog, policy);
+const chords = rows.map(({id, startTick, endTick, choice, reference, saved, action, issues, ranked, proposal}) => {
+    const selected = choice && reference && ranked.some(c => c.scale.id === choice.id);
+    return {id, startTick, endTick, saved, action, issues, proposal,
+            scale: choice && {id:choice.id, root:choice.root, pcs:choice.pcs},
+            alternatives:ranked.slice(0,3).map(r => r.scale.id),
+            comparison:selected ? api.inspectSelection(rows, id, choice.id) : null};
+});
+const output = JSON.stringify({chords, selections});
+if (Buffer.byteLength(output) > 16*1024*1024) throw Error("Report too large");
+process.stdout.write(output);
+"""
+
+
+def scale_plan(node, data, options):
+    from ostf_sdk import open_project, OstfpLimits
+    project = open_project(data, OstfpLimits(64 << 20, 4096, 128 << 20))
+    core = getattr(project, "score", project)
+    raw = core.original.copy_bytes()
+    if core.version != "6.0.0" or len(raw) > 16 << 20:
+        raise ValueError("Expected Core 6.0.0 up to 16 MiB")
+    score = json.loads(raw)
+    if "clipChoices" in score:
+        raise ValueError("Scale planning does not support Clip Choices")
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("NODE_")}
+    result = subprocess.run([node, "--input-type=commonjs", "-e", PLAN], cwd=ROOT, env=env,
+                            input=json.dumps(dict(score=score, options=options), allow_nan=False).encode(),
+                            capture_output=True, timeout=45, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if result.returncode:
+        reason = next((line for line in result.stderr.decode(errors="replace").splitlines()
+                       if line.startswith(("RangeError:", "TypeError:", "Error:"))), "SDK.SCALE_PLAN")
+        raise ValueError(reason[:512])
+    report = json.loads(result.stdout)
+    report.update(scoreSha256=sha256(raw).hexdigest(), options=options)
+    return report
+
+
 def main(path):
     if sys.version_info < (3, 11):
         raise ValueError("Python 3.11+ required")
@@ -213,9 +260,16 @@ def main(path):
     if src in ("wav@1", "aiff@1", "flac@1") and len(data) <= 16 << 20:
         routes.extend(audio_routes(src, data))
     if src in ("ostf@6.0.0", "ostfp@2.0.0") and len(data) <= 64 << 20:
-        routes.append(dict(source=src, target="ostf.theory/1", extension="json",
+        routes.append(dict(source=src, target="ostf.theory/1", extension="json", report=True,
                            options=["startTick", "endTick", "windowTicks", "trackId", "evidence", "limit"],
                            evidence=["notes", "chart"], maxWindows=4096))
+        node = Path(os.environ.get("OSTF_SDK_NODE", ""))
+        if node.is_absolute() and node.is_file() and (ROOT / "scale-plan.cjs").is_file():
+            routes.append(dict(source=src, target="SDK scale plan", extension="json", report=True,
+                               options=["target", "strategy", "approach", "mode", "adherence", "lockExisting",
+                                        "allowExpressive", "styleWeights", "catalog"],
+                               strategy=["balanced", "smooth", "tension"], approach=["chord", "key", "performance"],
+                               maxChords=4096, maxScoreMiB=16, clipChoices=False))
     if not routes:
         raise ValueError("SDK.UNSUPPORTED_FORMAT_OR_SIZE / " + str(src))
     publish("routes", routes)
@@ -228,12 +282,18 @@ def main(path):
         raise ValueError("SDK.OPTIONS")
     if route.get("profile") == "rendered-audio-v1":
         return render(path, data, route, options)
-    if route["target"] == "ostf.theory/1":
-        from ostf_theory import analyze
-        report = analyze(dict(options, version="ostf.theory/1", op="project"), project=data)
-        publish("review", dict(source=src, target=route["target"], warnings=[],
-                               windows=len(report["windows"]), scales=report["scales"],
-                               firstWindow=report["windows"][:1], sha256=report["sha256"]))
+    if route.get("report"):
+        if route["target"] == "SDK scale plan":
+            report = scale_plan(node, data, options)
+            rows = report["chords"]
+            summary = dict(chords=len(rows), firstChord=rows[0], scoreSha256=report["scoreSha256"],
+                           withIssues=sum(bool(r["issues"]) for r in rows))
+        else:
+            from ostf_theory import analyze
+            report = analyze(dict(options, version="ostf.theory/1", op="project"), project=data)
+            summary = dict(windows=len(report["windows"]), scales=report["scales"],
+                           firstWindow=report["windows"][:1], sha256=report["sha256"])
+        publish("review", dict(source=src, target=route["target"], warnings=[], **summary))
         choice = wait("decision")
         if choice is None:
             return

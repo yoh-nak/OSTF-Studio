@@ -1,6 +1,7 @@
 """Studio host handoff against the shipped 1.1.29 SDK ZIP, without a checkout."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,6 +18,7 @@ SCRIPT = BASE / "src/ui/sdk_conversion.py"
 def load(root):
     shutil.copyfile(SDK, root/"sdk.zip")
     shutil.copyfile(SCRIPT, root/"convert.py")
+    shutil.copyfile(BASE/"third_party/ostf-sdk/theory/scale-plan.js", root/"scale-plan.cjs")
     spec = importlib.util.spec_from_file_location("studio_host", root/"convert.py")
     host = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(host)
@@ -38,7 +40,7 @@ def check(root):
                 return dict(index=index, options=options or {}, parts=parts)
             assert step == "decision"
             meta = json.loads((root/"review").read_bytes())
-            assert meta["target"] == target.removeprefix("render / ") and (target=="ostf.theory/1" or meta["status"] == "lossy") and "warnings" in meta
+            assert meta["target"] == target.removeprefix("render / ") and (target in ("ostf.theory/1", "SDK scale plan") or meta["status"] == "lossy") and "warnings" in meta
             if decision == "cancel":
                 return None
             if decision == "stale":
@@ -65,6 +67,34 @@ def check(root):
     analysis = run(package,"ostf.theory/1","report.json",options={"evidence":"notes"})
     assert len(json.loads(analysis.read_bytes())["windows"])==8
     run(original,"ostf.theory/1","chart.json",options={"evidence":"chart"})
+    node = os.environ.pop("OSTF_SDK_NODE", None) or shutil.which("node")
+    run(original, "ostf.theory/1", "without-node.json")
+    assert all(r["target"] != "SDK scale plan" for r in json.loads((root/"routes").read_bytes()))
+    if node:
+        os.environ["OSTF_SDK_NODE"] = str(Path(node).resolve(strict=True))
+        policy = {"strategy":"smooth", "catalog":[[0,2,3,5,7,9,10], [0,2,3,5,7,8,10]]}
+        direct = run(original,"SDK scale plan","plan.json",options=policy)
+        packaged = run(package,"SDK scale plan","package-plan.json",options=policy)
+        assert direct.read_bytes() == packaged.read_bytes()
+        plan = json.loads(direct.read_bytes())
+        assert len(plan["chords"]) == len(plan["selections"]) == 2
+        assert plan["chords"][0]["comparison"]["adjacent"]
+        assert plan["chords"][1]["id"] == "lite.chord.2.1"
+        run(original,"SDK scale plan","cancel.json",decision="cancel")
+        changed = root/"changed.ostf"
+        shutil.copyfile(original,changed)
+        try:
+            run(changed,"SDK scale plan","stale.json",decision="stale")
+            raise AssertionError("accepted stale plan")
+        except ValueError as exc:
+            assert "PREVIEW_CHANGED" in str(exc), exc
+        assert not (root/"stale.json").exists()
+        try:
+            run(original,"SDK scale plan","invalid.json",options={"strategy":"invalid"})
+            raise AssertionError("accepted invalid strategy")
+        except ValueError as exc:
+            assert "Invalid scale plan options" in str(exc), exc
+        assert not (root/"invalid.json").exists()
     run(package,"chordpro@1","song.cho")
     run(package,"ustx@0.6","pkg.ustx")
     daw = run(original,"dawproject@1.0","song.dawproject",options={"missingVelocity":92})

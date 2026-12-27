@@ -9,6 +9,12 @@ Studio pins `6cd49f4faa445822ec61a1b247a1bd70b5685dbe`. [Release scope](https://
 * The ostf.theory/1 report analyzes Core 6 or OSTFP 2 with notes or chart evidence. Native SDK review and functions handle ranking, chord regions, tone roles and progressions. Over-budget region splitting keeps the existing algorithm. Scale proposals use SDK collision-free IDs for equivalent gap additions. Test with tests/scale_take_context.js and the Studio theory guide smoke check.
 * Keep Studio timeline scopes, disabled-clip filtering, instrument presets, interactive scale choices and live Singer voice state. The singing DSP examples do not establish equivalent output for these user settings. The Studio SDK playback and pitch probes cover the existing paths. Codec availability, vendor application compatibility, GUI behavior and cross-platform verification are separate checks.
 
+### Whole-song scale report
+
+The SDK planScales API accepts Core 6.0 without Clip Choices. The editable Studio ScaleDocument accepts 5.0–5.2. Feeding it directly into the new planner would require an edition change. The file-copy dialog instead accepts a saved Core 6.0 score or the active score in OSTFP 2.0. The host limits score bytes to 16 MiB and report output to 16 MiB. The SDK limits charts to 4096 chords.
+
+Set OSTF_SDK_NODE to an absolute Node.js executable. The worker uses planScales and inspectSelection. A supplied catalog of ascending interval lists additionally invokes selectAssignments. For example, `{"strategy":"smooth","catalog":[[0,2,3,5,7,9,10],[0,2,3,5,7,8,10]]}` covers the D minor test fixture. Unsupported catalog entries or missing matches fail without publishing a partial report. Rows include issues, proposed ranges and comparison data. The report is host JSON and is never written back into a score.
+
 ## SDK 1.1.28 review (historical)
 
 Studio pins the published revision `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`. The release includes new stable scoped operations and retains the nine SDK 1.0 stable operations. The edits to the 6.0 Tools profile document optional preview operations. The published score and package schemas retain their meanings. [Release](https://github.com/yoh-nak/Open-Song-Timeline-Format/releases/tag/sdk-v1.1.28) · [Scope](https://github.com/yoh-nak/Open-Song-Timeline-Format/blob/sdk-v1.1.28/sdk/SCOPE.json)

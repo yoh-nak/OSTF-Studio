@@ -2963,3 +2963,4 @@ countries: jp
 "Default parts" = "既定のパート"
 "All parts" = "全パート"
 "Lead" = "主旋律"
+"Save report..." = "レポートを保存..."

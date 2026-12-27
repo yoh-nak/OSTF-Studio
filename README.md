@@ -565,6 +565,8 @@ Choose **Convert → SDK file conversion...** to preview a saved file. Check the
 
 Available routes depend on the input. They include MIDI, MusicXML/MXL, DAWproject, SVP, VSQX, USTX, ChordPro and score extraction. Select lead or chorus for supported vocal exports. Check the listed options for each route. For example, enter `{"missingVelocity":92}` to supply missing velocities for DAWproject. The `ostf.theory/1` route saves a JSON analysis of Core 6 or OSTFP 2.
 
+For Core 6.0 and OSTFP 2.0, **SDK scale plan** saves a read-only JSON report of chord choices, alternatives, conflicts and voice leading. To enable it, set `OSTF_SDK_NODE` to the absolute path of a trusted Node.js executable (tested with Node 24). Try `{"strategy":"smooth"}` to favor shared pitches. Clip Choices are unsupported.
+
 PDF, PCM and rendered stereo exports require optional Python packages. See the [integration audit](docs/SDK_REPLACEMENT_AUDIT.md) for versions and scope.
 
 ## OSTF SDK 1.1.29 · Offline singing
