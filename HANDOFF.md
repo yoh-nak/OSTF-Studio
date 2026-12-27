@@ -1,5 +1,10 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — Japanese global track heading
+
+- Branch `codex/track-inspector` after `631d0ce`. The Japanese arrangement group heading and demo variant now use グローバルトラック. Translation only, with no SDK boundary or format change. Reviewed SDK scope and developer guide at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc.
+- Windows x64 Release rebuilt OSTFStudioAssets and OSTFStudio-GlobalTracks. Verified both embedded strings and passed ostf_studio_languages and ostf_studio_cc_demo. Interactive Japanese UI, macOS, CI and packaging unverified.
+
 ## 2026-12-27 — Shared MIDI piano roll for chord voicings
 
 - Branch `codex/track-inspector` after `49f6dd4`. Explicit chord lane and picker selections open the arrangement piano roll. A tool referencing a chord keeps its original edited part. Returning to a performed track restores the controller lane. The previous separate voicing painter and hit targets were removed.
