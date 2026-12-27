@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-public-alpha.4
+
+The combined installers now include 62 VST3s. Asterism combines Lead and Pad, and five experimental Visual processors join the bundle. New Project Generator and three learning guides run inside Studio. Track freeze, chord voicing edits and SDK 1.1.29 conversion previews are described in the [release notes](docs/releases/v1.0.0-public-alpha.4.md).
+
 ## 1.0.0-public-alpha.3
 
 The bundle grows from 41 to 58 VST3s. Compare guitar takes during playback, edit vocal pronunciation against harmony parts, overlay CC data, audition audio note edits and switch between track and master analyzers. The public OSTF SDK handles newer-score inspection and scoped copy edits. Windows plug-in maintenance supports individual additions and removals. Each platform has one combined installer. [Release notes, compatibility and known limits](docs/releases/v1.0.0-public-alpha.3.md)

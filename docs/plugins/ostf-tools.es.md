@@ -6,11 +6,11 @@
 
 Abre cada herramienta desde la llave correspondiente a su ámbito.
 
-[New Project Generator](#new-project-generator) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+[New Project Generator](#new-project-generator) · [Scale Guide](#scale-guide) · [CAGED Guitar Chord Scale Guide](#caged-guitar-chord-scale-guide) · [Chord Voicing Guide](#chord-voicing-guide) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
 
 ## New Project Generator
 
-**Versión de desarrollo** · [Código fuente y manual](../../docs/manual/en.md#generate-a-new-project)
+**Versión de desarrollo** · [Código fuente y manual](https://github.com/yoh-nak/OSTF-Studio/blob/codex/new-project-generator-development/docs/manual/en.md#generate-a-new-project)
 
 Activa el componente opcional **New Project Generator** en la instalación de desarrollo y arrastra la herramienta desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
 
@@ -23,6 +23,30 @@ Activa el componente opcional **New Project Generator** en la instalación de de
 [![Propuestas de acordes y guía](../images/new-project-generator-music.png)](../images/new-project-generator-music.png)
 
 [![Borrador y pistas de escucha](../images/new-project-generator-song.png)](../images/new-project-generator-song.png)
+
+## Learning Tools
+
+**Versión de desarrollo**
+
+Asigna un instrumento a una pista MIDI melódica. Arrastra una guía desde **Plug-ins → OSTF Tools** a esa pista o ábrela con la llave de la pista. La escucha utiliza el instrumento de la pista y funciona de forma independiente de la partitura y del transporte del proyecto. Los ajustes se guardan en la ranura de la herramienta en OSTFP.
+
+### Scale Guide
+
+Consulta las notas y los grados de una escala en el piano, la guitarra o el bajo. En las escalas compatibles de siete notas puedes estudiar las tríadas y los acordes de séptima de cada grado. Compara do mayor con re dórico para escuchar cómo cambia el carácter de las mismas notas con otra tónica.
+
+[![Teclado, modos relacionados y acordes de séptima de cada grado en Scale Guide](../images/plugins/scale-guide.png)](../images/plugins/scale-guide.png)
+
+### CAGED Guitar Chord Scale Guide
+
+Sigue las formas C, A, G, E y D por el diapasón y consulta las escalas superpuestas en posiciones bajas y altas. En do mayor, compara la forma abierta C con la forma A vecina. La guía indica las notas que comparten cuerda y traste, y las que suenan a la misma altura en cuerdas diferentes.
+
+[![Diapasón y comparación de las formas C y A en la guía CAGED](../images/plugins/caged-guide.png)](../images/plugins/caged-guide.png)
+
+### Chord Voicing Guide
+
+Elige un acorde, un instrumento de estudio, un género, el número de intérpretes y una técnica para ver la distribución por manos y partes. En Cmaj7, selecciona **Drop 2** para ver la nota que baja una octava y escuchar las dos disposiciones. Para instrumentos transpositores, puedes ver la altura real y la escrita, y elegir la grafía enarmónica.
+
+[![Comparación Drop 2, teclado y distribución por manos en Chord Voicing Guide](../images/plugins/chord-voicing-guide.png)](../images/plugins/chord-voicing-guide.png)
 
 ## OSTF Scale Editor
 

@@ -6,11 +6,11 @@
 
 通过与工具作用范围对应的扳手按钮打开工具。
 
-[New Project Generator](#new-project-generator) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+[New Project Generator](#new-project-generator) · [Scale Guide](#scale-guide) · [CAGED Guitar Chord Scale Guide](#caged-guitar-chord-scale-guide) · [Chord Voicing Guide](#chord-voicing-guide) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
 
 ## New Project Generator
 
-**开发版** · [源代码和操作手册](../../docs/manual/en.md#generate-a-new-project)
+**开发版** · [源代码和操作手册](https://github.com/yoh-nak/OSTF-Studio/blob/codex/new-project-generator-development/docs/manual/en.md#generate-a-new-project)
 
 在开发版安装时启用可选的 **New Project Generator** 组件，然后从 OSTF Tools 浏览器把它拖到编曲区或全局工具区。
 
@@ -23,6 +23,30 @@
 [![和弦方案和提示词指南](../images/new-project-generator-music.png)](../images/new-project-generator-music.png)
 
 [![编曲草案与试听轨道](../images/new-project-generator-song.png)](../images/new-project-generator-song.png)
+
+## Learning Tools
+
+**开发版**
+
+给有音高的 MIDI 轨道分配一个乐器。从 **Plug-ins → OSTF Tools** 将指南拖到该轨道，也可以通过轨道的扳手菜单打开。试听使用轨道乐器，独立于乐谱和项目的播放位置。学习设置随 OSTFP 项目的工具槽保存。
+
+### Scale Guide
+
+在钢琴、吉他和贝斯视图中查看音阶音与音级。对于支持的七声音阶，可以学习各级的三和弦及七和弦。试着从 C 大调切换到 D 多利亚，比较相同音集在主音改变后的听感。
+
+[![Scale Guide 中的键盘、同音集调式和各级七和弦](../images/plugins/scale-guide.png)](../images/plugins/scale-guide.png)
+
+### CAGED Guitar Chord Scale Guide
+
+沿指板查看 C、A、G、E、D 五种指型，以及高低把位的音阶叠加。在 C 大调中试听开放 C 指型和相邻 A 指型，可看出哪些音留在相同的弦和品位，哪些音在不同弦上保持相同音高。
+
+[![CAGED 指板以及 C 和 A 指型对比](../images/plugins/caged-guide.png)](../images/plugins/caged-guide.png)
+
+### Chord Voicing Guide
+
+选择和弦、学习用乐器、风格、演奏者人数和技巧，查看各只手或各声部的分配。选择 Cmaj7 的 **Drop 2**，查看降低八度的音，并试听密集排列与开放排列。移调乐器同时显示实际音高和记谱音高，也可以切换等音拼写。
+
+[![Chord Voicing Guide 的 Drop 2 对比、键盘和双手分配](../images/plugins/chord-voicing-guide.png)](../images/plugins/chord-voicing-guide.png)
 
 ## OSTF Scale Editor
 

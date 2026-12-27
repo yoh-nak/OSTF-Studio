@@ -1,33 +1,29 @@
 # OSTF Studio
 
-🌐 [<img src="../images/flags/gb.svg" width="28" alt="English" title="English">](../../README.md) · [<img src="../images/flags/jp.svg" width="28" alt="日本語" title="日本語">](../../README.ja.md) · [<img src="../images/flags/es.svg" width="28" alt="Español" title="Español">](es.md) · [<img src="../images/flags/fr.svg" width="28" alt="Français" title="Français">](fr.md) · [<img src="../images/flags/de.svg" width="28" alt="Deutsch" title="Deutsch">](de.md) · [<img src="../images/flags/br.svg" width="28" alt="Português (Brasil)" title="Português (Brasil)">](pt-BR.md) · <img src="../images/flags/cn.svg" width="28" alt="简体中文" title="简体中文"> **简体中文** · [<img src="../images/flags/kr.svg" width="28" alt="한국어" title="한국어">](ko.md) · [<img src="../images/flags/tw.svg" width="28" alt="繁體中文" title="繁體中文">](zh-TW.md) · [<img src="../images/flags/it.svg" width="28" alt="Italiano" title="Italiano">](it.md) · [<img src="../images/flags/nl.svg" width="28" alt="Nederlands" title="Nederlands">](nl.md) · [<img src="../images/flags/ua.svg" width="28" alt="Українська" title="Українська">](uk.md) · [<img src="../images/flags/tr.svg" width="28" alt="Türkçe" title="Türkçe">](tr.md) · [<img src="../images/flags/id.svg" width="28" alt="Bahasa Indonesia" title="Bahasa Indonesia">](id.md)
+[![English](../images/navigation/lang-en.svg)](../../README.md) [![日本語](../images/navigation/lang-ja.svg)](../../README.ja.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
 
-在同一条时间线上编排和弦、歌词和不同的演奏版本（Take）。你可以独立运行 OSTF Studio，也可以把它作为 VST3 乐器载入常用的数字音频工作站（DAW）。
+[![Buy Me a Coffee](../images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
 
-[![支持 OSTF Studio](../images/support-development.svg)](https://buymeacoffee.com/yohsukenak) · [下载](#downloads)
+**OSTF（Open Song Timeline Format）** 是用于共享歌曲结构和演奏的开放格式。段落、和弦、歌词和声部可记录在同一时间线上。
 
-![现场演奏视图在音轨和演奏版本的上方显示当前和弦与下一个和弦。](../images/ostf-studio-live-session.png)
+**OSTF Studio** 是一款用于播放、编辑和编配 OSTF 乐谱的数字音频工作站，可独立运行，也可作为 VST3 乐器载入其他 DAW。你可以用 ChatGPT 创建 OSTF，再生成 MIDI、主旋律和弦谱或可打印的乐谱。
 
-<a name="downloads"></a>
+[![OSTF 官方规范](../images/navigation/ostf-zh.svg)](https://github.com/yoh-nak/Open-Song-Timeline-Format/tree/develop) [![下载](../images/navigation/download-zh.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.4) [![全部发行版本](../images/navigation/releases-zh.svg)](https://github.com/yoh-nak/OSTF-Studio/releases)
 
-## 下载公开 Alpha 3 版
+[![ChatGPT 使用指南](../images/navigation/chatgpt-guide-zh.svg)](../manual/chatgpt-files.zh-CN.md) [![Studio 入门](../images/navigation/manual-zh.svg)](../manual/zh-CN.md) [![插件图鉴](../images/navigation/plugins-zh.svg)](../plugins/zh-CN.md)
 
-Windows x64 用户请选择安装程序，使用 Apple 芯片的 Mac 用户请选择 DMG。两者都包含独立应用，并可单独选择插件。
+![OSTF Studio Live Session](../images/development-preview/ostf-studio-live-session.png)
 
-[![Windows x64 Setup](../images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_Windows_x64_Setup.exe) [![macOS Apple silicon](../images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.3/OSTF_Studio_1.0.0-public-alpha.3_macOS_arm64.dmg)
+<a id="downloads"></a>
 
-[发行说明和源代码](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3)
+## 下载公开 Alpha 4
 
-## 播放第一首示例曲
+提供 Windows x64 和 Apple 芯片 Mac 安装包。
 
-在 DAW 中新建乐器轨，载入 **OSTF Studio**。在插件窗口中打开 **File → Demo songs → Paper Lantern Replies**。开启 **Follow DAW transport**，然后在宿主 DAW 中开始播放。人声从第 5 小节进入。
+[![Windows x64 Setup](../images/navigation/win-setup.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.4/OSTF_Studio_1.0.0-public-alpha.4_Windows_x64_Setup.exe) [![macOS Apple silicon](../images/navigation/mac-arm.svg)](https://github.com/yoh-nak/OSTF-Studio/releases/download/v1.0.0-public-alpha.4/OSTF_Studio_1.0.0-public-alpha.4_macOS_arm64.dmg)
 
-## 版本与插件
+[![开发版截图（英语）](../images/navigation/studio-preview-zh.svg)](../manual/development-preview.en.md) [![开发记录（英语）](../images/navigation/dev-notes-zh.svg)](../development-notes.en.md) [![更新记录](../images/navigation/changelog-zh.svg)](../../CHANGELOG.md)
 
-公开 Alpha 3 版包含 58 个 VST3 插件，比 Alpha 2 多 17 个。在 Copper Mile 中，可以跟着乐队伴奏对比两遍吉他演奏，并记下听感。
+[![反馈](../images/navigation/feedback-zh.svg)](https://github.com/yoh-nak/OSTF-Studio/issues)
 
-[图文手册（英语）](../manual/en.md) · [全部 62 个插件的图鉴（英语）](../plugins/en.md) · [日本語マニュアル](../manual/README.md)
-
-## 支持开发
-
-OSTF Studio 可免费下载。如果它对你的创作或演奏有帮助，欢迎通过 Buy Me a Coffee 自愿捐助，支持后续开发。 [Buy Me a Coffee](https://buymeacoffee.com/yohsukenak)
+当前文档提供英语、日语、西班牙语和简体中文入口，正式发布后计划扩充语言。

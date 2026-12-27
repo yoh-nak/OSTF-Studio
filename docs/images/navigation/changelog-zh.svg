@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="44" viewBox="0 0 116 44" role="img" aria-label="更新记录">
+  <rect x=".5" y=".5" width="115" height="43" rx="8" fill="#263749" stroke="#68879a"/>
+  <g transform="translate(10 10)" stroke="#f3f8fe" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7a8 8 0 1 1-1 8M4 3v5h5m3 0v5l3 2"/></g>
+  <text x="42" y="28" fill="#f3f8fe" font-family="system-ui, sans-serif" font-size="16" font-weight="600">更新记录</text>
+</svg>

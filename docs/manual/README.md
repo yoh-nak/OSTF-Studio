@@ -1,12 +1,16 @@
 # OSTF Studio 操作マニュアル
 
-[English](en.md) · [プラグイン図鑑](../plugins/README.md) · [リポジトリのトップ](../../README.ja.md)
+[![English](../images/navigation/lang-en.svg)](en.md) [![日本語](../images/navigation/lang-ja.svg)](README.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
 
-公開アルファ3のWindows x64版とApple Silicon版には、単体アプリと58本のVST3が含まれます。スクリーンショットはWindowsで撮影したStudioの実画面です。
+[プラグイン図鑑](../plugins/README.md) · [リポジトリのトップ](../../README.ja.md)
+
+[画面で見る開発版 · DAW / OSTF Tools / プラグイン](development-preview.ja.md)
+
+公開アルファ4のWindows x64版とApple Silicon版には、単体アプリと62本のVST3が含まれます。スクリーンショットはWindowsで撮影したStudioの実画面です。
+
+ChatGPTでOSTFを作り、採用した版をMIDIや印刷用の楽譜にできます。 [画像ガイド](chatgpt-files.ja.md) · [プロンプトガイド](chatgpt-prompts.ja.md) · [リードシート・楽譜PDF](chatgpt-files.ja.md#score-pdf) · [複数トラックMIDIの取り込み](chatgpt-files.ja.md#multitrack-midi)
 
 [トラックのフリーズと解除](#track-freeze)
-
-ChatGPTに曲のイメージを伝えて、OSTFやMIDIとして取り込む手順を試せます。[画像付きの作曲・変換ガイドと作例](chatgpt-files.ja.md)
 
 <a name="ostf-in-practice"></a>
 

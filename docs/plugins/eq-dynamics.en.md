@@ -118,7 +118,7 @@ Makes room for a second track using a sidechain. Insert it on a guitar, send the
 
 ## Visual Mic
 
-**Development prototype. This plug-in is not included in the public Alpha 3 installers.**
+**Public Alpha 4 prototype. This plug-in is not included in the public Alpha 3 installers.**
 
 In the development build, place **Visual Mic** on a recorded voice or microphone input. Choose the microphone used to record it and the target you want to audition. The upper graphs show the approximate source and target reference curves and the correction EQ. The lower graphs show the three measured signals on the same dBFS scale.
 
@@ -131,7 +131,7 @@ The library contains a unity reference, SM57, SM58 and U 87 Ai cardioid. For U 8
 
 ## Visual Pickup
 
-**Development prototype. This plug-in is not included in the public Alpha 3 installers.**
+**Public Alpha 4 prototype. This plug-in is not included in the public Alpha 3 installers.**
 
 Insert the effect on a clean DI, choose **Electric guitar** or **Electric bass**, then select the pickup that best describes the recorded signal and the target pickup. Start with **Audition input**, then compare **Flatten** and **Convert**. The top graphs show the EQ used in each stage and the lower graphs show the live spectra. The outlines and response curves represent pickup types rather than measurements of commercial models.
 
@@ -143,7 +143,7 @@ The match depends on body style and pickup type. IR processing shapes the record
 
 ## Visual Noise Gate
 
-**Development prototype. The public Alpha 3 installers predate this plug-in.** Insert it on the line-input track for a guitar, bass, keyboard or other device. Keep the instrument volume and interface gain at their playing levels. Stop playing and choose **Learn idle noise (2 s)**. Review the measured noise level, then choose **Apply learned threshold** to enable the gate. If the input changed during measurement or was too low to measure, check the signal and learn again.
+**Public Alpha 4 prototype. The public Alpha 3 installers predate this plug-in.** Insert it on the line-input track for a guitar, bass, keyboard or other device. Keep the instrument volume and interface gain at their playing levels. Stop playing and choose **Learn idle noise (2 s)**. Review the measured noise level, then choose **Apply learned threshold** to enable the gate. If the input changed during measurement or was too low to measure, check the signal and learn again.
 
 The graph shows the input detector and open threshold, with output and gain reduction in the header. Once the gate opens, audio passes at unity gain. Four milliseconds of lookahead help preserve the first attack. The VST3 reports this delay to the host. Lower **Open threshold** if a soft note fails to open the gate. Increase **Hold** or **Release** to retain decays, and reduce **Reduction** for a gentler transition. Electrical noise that overlaps a note remains audible while the gate is open. For monitoring, allow for the four milliseconds of plug-in latency.
 
@@ -152,7 +152,7 @@ The graph shows the input detector and open threshold, with output and gain redu
 
 ## Visual Noise Cancel
 
-**Development prototype. The public Alpha 3 installers predate this plug-in.** Choose a mode for the source:
+**Public Alpha 4 prototype. The public Alpha 3 installers predate this plug-in.** Choose a mode for the source:
 
 - **Line** learns electrical hum or hiss. Keep the device at its playing level, stop playing, and choose **Learn idle noise (2 s)**.
 - **Mic** learns steady room noise such as an air conditioner. Keep the microphone position and gain set for recording, stay silent, and choose **Learn room noise (3 s)**. The Mic mask reduces attenuation in bands dominated by the voice.
@@ -168,7 +168,7 @@ For quiet intervals where reducing the whole signal is appropriate, use [Visual 
 
 ## Visual Rider
 
-**Development prototype. The public Alpha 3 installers predate this plug-in.** Insert it on a vocal or bass track and set **Target level** while listening to the mix. Visual Rider estimates phrase level and moves a linked gain fader up or down. The upper display compares input, output and target level, and the moving fader at right shows the applied gain in dB.
+**Public Alpha 4 prototype. The public Alpha 3 installers predate this plug-in.** Insert it on a vocal or bass track and set **Target level** while listening to the mix. Visual Rider estimates phrase level and moves a linked gain fader up or down. The upper display compares input, output and target level, and the moving fader at right shows the applied gain in dB.
 
 **Max boost** and **Max cut** limit the range. **Response** controls how gradually the fader follows changes. Set **Ignore below** above the noise floor so quiet gaps do not get boosted. Toggle **Ride enabled** for comparison. The rider adds no lookahead and has no peak limiter. Leave some headroom if the track has loud transients.
 

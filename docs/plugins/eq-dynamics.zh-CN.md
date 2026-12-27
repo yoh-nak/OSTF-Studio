@@ -104,7 +104,7 @@
 
 ## Visual Mic
 
-**开发版原型。可在开发构建中试用。**公开 Alpha 3 安装包未包含此插件。
+**公开 Alpha 4 原型。可在开发构建中试用。**公开 Alpha 3 安装包未包含此插件。
 
 选择输入麦克风和目标麦克风。心形指向的 U 87 Ai 在输入端和输出端均可独立设置 **Low cut**。**Proximity** 模拟定向麦克风的近讲低频提升。上方显示 EQ，下方显示实测频谱。用 **Audition input**、**Flatten** 和 **Convert** 对比三种信号。每一级的调整限制在约 8 dB。
 
@@ -114,7 +114,7 @@
 
 ## Visual Pickup
 
-**开发版原型。可在开发构建中试用。**公开 Alpha 3 安装包未包含此插件。
+**公开 Alpha 4 原型。可在开发构建中试用。**公开 Alpha 3 安装包未包含此插件。
 
 把效果器插在干净的 DI 信号上，选择 **Electric guitar** 或 **Electric bass**。设置输入和目标拾音器，用 **Audition input**、**Flatten** 和 **Convert** 试听。若要加入原声琴体共鸣，启用 **Acoustic body IR**，加载不超过 0.5 秒、1 MiB 的单声道或立体声 WAV，再调整混合比例。**Body EQ** 和 **Comp** 作用于处理后的信号。WAV 随 VST3 状态保存，曲线和示意图采用通用模型。
 
@@ -124,7 +124,7 @@
 
 ## Visual Noise Gate
 
-**开发版原型。** 公开 Alpha 3 安装包未包含此插件。
+**公开 Alpha 4 原型。** 公开 Alpha 3 安装包未包含此插件。
 
 保持线路输入的演奏音量，停奏后按 **Learn idle noise (2 s)**，再按 **Apply learned threshold**。用 **Hold** 和 **Release** 保留尾音。门限在静音段衰减信号，开启时让信号通过。
 
@@ -132,7 +132,7 @@
 
 ## Visual Noise Cancel
 
-**开发版原型。** 公开 Alpha 3 安装包未包含此插件。
+**公开 Alpha 4 原型。** 公开 Alpha 3 安装包未包含此插件。
 
 用 **Line** 处理线路嗡声，在停奏时测量两秒。用 **Mic** 处理空调等稳定的室内噪声，保持录音用的麦克风位置和增益，在开唱前测量三秒。两种模式分别保存噪声轮廓。按 **Apply profile** 后用 **Removed** 检查是否同时削弱了演奏。48 kHz 时延迟约 43 毫秒。
 
@@ -140,7 +140,7 @@
 
 ## Visual Rider
 
-**开发版原型。** 公开 Alpha 3 安装包未包含此插件。
+**公开 Alpha 4 原型。** 公开 Alpha 3 安装包未包含此插件。
 
 按混音需要设定 **Target level**。自动推子升降左右声道共用的增益，图形显示输入、输出和推子动作。用 **Max boost** 和 **Max cut** 限制调整范围。低于 **Ignore below** 时，推子回到等倍增益。效果器没有前瞻延迟。
 

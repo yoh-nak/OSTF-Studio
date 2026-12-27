@@ -1,16 +1,17 @@
-"""Match the bilingual illustrated catalogue to the devices in this build."""
+"""Check the illustrated catalogue, language navigation and relative links."""
 import re
 import struct
 import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
 from plugin_choices import catalog, display_name
 
 GALLERY = ROOT / "docs/plugins"
-GROUPS = ("ostf-tools", "instruments", "eq-dynamics", "space-and-tone", "analysis")
+GROUPS = ("instruments", "ostf-tools", "eq-dynamics", "space-and-tone", "analysis")
 
 
 def anchors(text):
@@ -24,12 +25,14 @@ def verify():
     release = catalog()
     generator = "New Project Generator"
     devices = {p["name"] if p["code"] == "Osd1" else display_name(p) for p in release}
+    learning_tools = {"Scale Guide": "scale-guide", "CAGED Guitar Chord Scale Guide": "caged-guide", "Chord Voicing Guide": "chord-voicing-guide"}
     workstation_categories = {
         "instruments": {display_name(p) for p in release if p["group"] == "instruments"} | {"OSTF Studio"},
-        "ostf-tools": {p["name"] for p in release if p.get("requiresStudio")} | {generator},
+        "ostf-tools": {p["name"] for p in release if p.get("requiresStudio")} | {generator, *learning_tools},
     }
     screenshot_slugs = {display_name(p): p["name"].removeprefix("OSTF ").lower().replace(" ", "-")
                         for p in release if p.get("displayName")}
+    screenshot_slugs.update(learning_tools)
     screenshot_slugs["GM Sound Module"] = "gm-sound-module-mixer"
     screenshot_slugs["OSTF Formant Singer"] = "ostf-formant-singer-monitor"
     # Language buttons always lead to the corresponding page, including pages with device details.
@@ -60,7 +63,12 @@ def verify():
         for group in GROUPS:
             page = GALLERY / (group + suffix)
             detail = page.read_text(encoding="utf-8")
-            sections = re.split(r"^## ([^\n]+)\n", detail, flags=re.MULTILINE)
+            headings = r"^## ([^\n]+)\n"
+            if group == "ostf-tools":
+                # Learning Tools groups three devices under a navigation heading.
+                names = "|".join(map(re.escape, learning_tools))
+                headings = rf"^(?:## (?!Learning Tools$)|### (?=(?:{names})$))([^\n]+)\n"
+            sections = re.split(headings, detail, flags=re.MULTILINE)
             count = re.search(rf"^## \[.*?\((\d+)\)\]\({re.escape(page.name)}\)$", overview, re.MULTILINE)
             assert count and int(count[1]) == len(sections[1::2]), (index, group, "device count")
             if group == "ostf-tools":
@@ -82,44 +90,78 @@ def verify():
                 image_slug = screenshot_slugs.get(name, slug)
                 image_path = "../images/new-project-generator.png" if name == generator else f"../images/plugins/{image_slug}.png"
                 assert f"]({image_path})" in body, (page, name)
-        assert seen == devices | {generator}, (index, seen ^ (devices | {generator}))
+        assert seen == devices | {generator, *learning_tools}, (index, seen ^ (devices | {generator, *learning_tools}))
         inventories.append((seen, preview))
     assert all(inventory == inventories[0] for inventory in inventories), "Plug-in guides disagree on devices or preview status"
 
-    homepages = [ROOT / "README.md", ROOT / "README.ja.md", *sorted((ROOT / "docs/languages").glob("*.md"))]
+    homepages = [ROOT / "README.md", ROOT / "README.ja.md", ROOT / "docs/languages/es.md", ROOT / "docs/languages/zh-CN.md"]
     funding = (ROOT / ".github/FUNDING.yml").read_text(encoding="utf-8")
     account = re.search(r"^buy_me_a_coffee: ([\w-]+)$", funding, re.MULTILINE)
     assert account, "Missing Buy Me a Coffee account"
-    assets = None
-    for home in homepages:
+    alpha = re.search(r"^set\(OSTF_STUDIO_ALPHA_NUMBER (\d+)\)", (ROOT / "CMakeLists.txt").read_text(), re.M)[1]
+    version = f"1.0.0-public-alpha.{alpha}"
+    releases = "https://github.com/yoh-nak/OSTF-Studio/releases"
+    release = f"{releases}/tag/v{version}"
+    base = f"{releases}/download/v{version}/OSTF_Studio_{version}_"
+    assets = {base + "Windows_x64_Setup.exe", base + "macOS_arm64.dmg"}
+    languages = ("en", "ja", "es", "zh")
+    expected_languages = dict(zip(languages, homepages))
+    for lang, home in expected_languages.items():
         body = home.read_text(encoding="utf-8")
-        assert f"](https://buymeacoffee.com/{account[1]})" in body, home
         links = {link for link in re.findall(r"\]\(([^)]+)\)", body) if "/releases/download/" in link}
-        if assets is None:
-            assets = links
-            alpha = re.search(r"^set\(OSTF_STUDIO_ALPHA_NUMBER (\d+)\)", (ROOT / "CMakeLists.txt").read_text(), re.M)[1]
-            version = f"1.0.0-public-alpha.{alpha}"
-            base = f"https://github.com/yoh-nak/OSTF-Studio/releases/download/v{version}/OSTF_Studio_{version}_"
-            assert assets == {base + "Windows_x64_Setup.exe", base + "macOS_arm64.dmg"}, assets
         assert links == assets, (home, "download links")
-        if home.parent.name == "languages":
-            entries, previews = inventories[0]
-            release_count = "58"
-            preview_count = "17"
-            inventory_line = next((line for line in body.splitlines()
-                                   if "VST3" in line and release_count in re.findall(r"\d+", line)), "")
-            assert preview_count in re.findall(r"\d+", inventory_line), (home, "development additions")
-            gallery_link = re.search(r"\[([^\]]+)\]\(\.\./plugins/en\.md\)", body)
-            assert gallery_link, (home, "translated gallery link")
-            assert str(len(devices)) in re.findall(r"\d+", gallery_link[1]), (home, "translated gallery count")
-        nav = next(line for line in body.splitlines() if line.startswith("🌐 "))
-        flags = re.findall(r'<img src="([^"]+)" width="28" alt="([^"]+)"', nav)
-        assert len({name for _, name in flags}) == len(homepages) == len(flags), (home, "language flags")
-        targets = {(home.parent / link).resolve() for link in re.findall(r"\]\(([^)]+)\)", nav)}
-        assert targets == set(homepages) - {home}, (home, "language navigation")
+        assert "Open-Song-Timeline-Format/tree/develop" in body, (home, "official OSTF specification")
+        top = body.split("<a id=\"downloads\"></a>", 1)[0]
+        for asset, destination in (
+            (f"/navigation/download-{lang}.svg", release),
+            (f"/navigation/releases-{lang}.svg", releases),
+            ("/images/support-development.svg", f"https://buymeacoffee.com/{account[1]}"),
+        ):
+            assert f"{asset})]({destination})" in top, (home, asset, destination)
+        nav = next(line for line in top.splitlines() if "/navigation/lang-en.svg" in line)
+        buttons = re.findall(r"\[!\[[^\]]+\]\([^)]*/navigation/lang-(\w+)\.svg\)\]\(([^)]+)\)", nav)
+        destinations = {key: (home.parent / link).resolve() for key, link in buttons}
+        assert len(buttons) == len(expected_languages) and destinations == expected_languages, (home, "language navigation")
+        assert not any(line.startswith("[") and not line.startswith("[![") for line in body.splitlines()), (
+            home, "overview links should be buttons")
+        for key in ("chatgpt-guide", "manual", "plugins", "studio-preview", "dev-notes", "changelog", "feedback"):
+            asset = f"/navigation/{key}-{lang}.svg"
+            assert f"{asset})](" in body, (home, asset)
+
+
+    for lang in languages:
+        svg = ElementTree.parse(ROOT / "docs/images/navigation" / f"chatgpt-guide-{lang}.svg").getroot()
+        assert svg.get("height") == "44" and svg.get("viewBox") == f'0 0 {svg.get("width")} 44', lang
+
+    manual = ROOT / "docs/manual"
+    documentation_topics = (
+        (manual, dict(zip(languages, ("en.md", "README.md", "es.md", "zh-CN.md")))),
+        (manual, dict(zip(languages, ("chatgpt-files.en.md", "chatgpt-files.ja.md",
+                                      "chatgpt-files.es.md", "chatgpt-files.zh-CN.md")))),
+        (manual, {lang: f"chatgpt-prompts.{lang}.md" for lang in ("en", "ja")}),
+        (manual, {lang: f"development-preview.{lang}.md" for lang in ("en", "ja")}),
+        (ROOT / "docs", {lang: f"development-notes.{lang}.md" for lang in ("en", "ja")}),
+    )
+    for folder, expected in documentation_topics:
+        prefix = "../images/navigation/" if folder == manual else "images/navigation/"
+        for name in expected.values():
+            page = folder / name
+            line = page.read_text(encoding="utf-8").splitlines()[2]
+            nav = re.findall(r"\[!\[[^\]]+\]\(" + re.escape(prefix) +
+                             r"lang-(\w+)\.svg\)\]\(([^)]+)\)", line)
+            assert nav == list(expected.items()), (page, "documentation language navigation")
+
+    # Placing generated music on existing tracks is release-specific. Both
+    # editions must declare the candidate they describe before packaging.
+    for lang in ("ja", "en"):
+        guide = (ROOT / "docs/manual" / f"chatgpt-files.{lang}.md").read_text(encoding="utf-8")
+        placement = re.search(r'<a id="apply-to-tracks"></a>\s*## [^\n]+\n(.*?)(?:\n## |\Z)',
+                              guide, re.DOTALL)
+        assert placement and f"]({release})" in placement[1], (
+            lang, "Review the ChatGPT track-placement guide for this release", version)
 
     pages = [*homepages, *GALLERY.glob("*.md"),
-             *(ROOT / "docs/manual").glob("*.md")]
+             *(ROOT / "docs/manual").glob("*.md"), *(ROOT / "docs").glob("development-notes.*.md")]
     for page in pages:
         text = page.read_text(encoding="utf-8")
         for link, img in re.findall(r'\]\(([^)\s]+)\)|<img\s+src="([^"]+)"', text):
@@ -135,7 +177,7 @@ def verify():
             header = stream.read(24)
         assert header[:8] == bytes.fromhex("89504e470d0a1a0a") and header[12:16] == b"IHDR", image
         assert all(struct.unpack(">II", header[16:24])), image
-    print(f"Verified {len(seen)} device entries per language ({len(devices)} in this build) "
+    print(f"Verified {len(seen)} device entries per language "
           f"and relative links in {len(pages)} guides.")
 
 

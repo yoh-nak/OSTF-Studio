@@ -28,6 +28,9 @@
 ## [OSTF Tools](ostf-tools.zh-CN.md)
 
 - <a name="new-project-generator"></a>[New Project Generator](ostf-tools.zh-CN.md#new-project-generator) · <a name="ostf-scale-editor"></a>[OSTF Scale Editor](ostf-tools.zh-CN.md#ostf-scale-editor)
+- <a name="scale-guide"></a>[Scale Guide](ostf-tools.zh-CN.md#scale-guide)
+- <a name="caged-guitar-chord-scale-guide"></a>[CAGED Guitar Chord Scale Guide](ostf-tools.zh-CN.md#caged-guitar-chord-scale-guide)
+- <a name="chord-voicing-guide"></a>[Chord Voicing Guide](ostf-tools.zh-CN.md#chord-voicing-guide)
 - <a name="ostf-velocity-shaper"></a>[OSTF Velocity Shaper](ostf-tools.zh-CN.md#ostf-velocity-shaper)
 - <a name="ostf-guitar-voicer"></a>[OSTF Guitar Voicer](ostf-tools.zh-CN.md#ostf-guitar-voicer)
 - <a name="ostf-motif-expander"></a>[OSTF Motif Expander](ostf-tools.zh-CN.md#ostf-motif-expander)

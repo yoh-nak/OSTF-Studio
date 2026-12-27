@@ -57,7 +57,7 @@ The four-bar example has 16 melody notes, four bass notes and a final note-off a
 
 ## 3. Listen in Studio or apply a part to an existing song
 
-These instructions cover [Public Alpha 3 (`v1.0.0-public-alpha.3`)](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.3). The screenshots show the Windows development build. Choose the route for opening a whole score or adding one performance to the song you already have open.
+These instructions cover [Public Alpha 4 (`v1.0.0-public-alpha.4`)](https://github.com/yoh-nak/OSTF-Studio/releases/tag/v1.0.0-public-alpha.4). The screenshots show the Windows development build. Choose the route for opening a whole score or adding one performance to the song you already have open.
 
 ### Open the OSTF score
 
@@ -85,12 +85,12 @@ Try the [three-part MIDI with Melody, Bass and Solo Guitar](../../examples/chatg
 | Goal | Action | Result |
 |---|---|---|
 | Add one part to the current song | Drop the `.mid` onto a compatible track in Arrangement. Under **Choose a source track**, select one part from the file. | Places that part on the destination. A single-part file skips the chooser. |
-| Distribute several parts within the current song | Read the file once in **Convert → Import and transcription**. Drag individual result rows. | Choose an existing or new track for each part. |
+| Distribute several parts within the current song | Read the file once in **File → Import and transcription**. Drag individual result rows. | Choose an existing or new track for each part. |
 | Open all parts as a separate song | In the import window choose **Open score here as a new unsaved song → Open score**. | Creates separate tracks for the imported parts and switches the current window to the new song. |
 
 **To distribute parts in the current song**
 
-1. Save the current song, stop recording and show **Arrangement**. Choose **Convert → Import and transcription**, leave **Local analysis** selected, and use **Import audio, MIDI, PDF or MusicXML** at the upper right to select the `.mid`.
+1. Save the current song, stop recording and show **Arrangement**. Choose **File → Import and transcription**, leave **Local analysis** selected, and use **Import audio, MIDI, PDF or MusicXML** at the upper right to select the `.mid`.
 
 ![Studio import window with the file picker at upper right, analysis method at left and the open button below](../images/chatgpt/midi-import-window.png)
 

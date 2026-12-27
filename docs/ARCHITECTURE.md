@@ -1,5 +1,9 @@
 # OSTF Studio — architecture proposal (not normative OSTF spec)
 
+## Public Alpha 4 implementation status
+
+Studio hosts the project generator and three learning guides separately from the 62 VST3 targets. The [catalogue](plugins/en.md) covers both groups. The SDK 1.1.29 worker handles supported file conversions outside playback. Studio owns preview, selection and save confirmation. See the [SDK audit](SDK_REPLACEMENT_AUDIT.md) for boundaries. Experimental Visual processors still need device and host validation. Full editing of every inspected format and automatic vendor editor control remain outside this release.
+
 Global audition is restricted to authored lanes and monitor-only processing. Degree and function clips keep their inspector detail card and memo, with legacy tool metadata retained inert. Chord selection uses the arrangement PianoNoteGrid, ruler, velocity lane, colour modes and inspector. The grid locks preview lengths to the containing chord. The adapter resolves each voice by chord ID and array index, clones affected chords and submits one changeGlobalEvents history entry per gesture. Unspecified velocities retain null slots. The roll uses TheoryGuide chord masks and full-span weighting for the voicing alone. The timeline uses globalFit over the performed parts and excludes the derived index. Expanded chord clips use the projected notes on a shared vertical pitch range. The internal chordVoicingTrack index remains a projection for analysis and compatibility with older Studio sessions. The roll picker lists it as Chord. Arrangement track order, mixer order and MIDI timeline generation exclude it. Legacy tool slots migrate to the chord rack. Performed tracks tagged voicing keep normal MIDI behavior.
 
 Global audition uses one LaneAudio per eligible global rack. PreviewTransport prepares visible scaleAudition processors with that lane's optional instrument and ordered inserts. Only note on/off events reach the instrument on channel 1. With no instrument the tool supplies stereo audio. Both paths use a per-lane atomic gain after the lane inserts, ramped over one block before Master. The gain resets to unity on project replacement and is independent of score tracks and external MIDI. These Studio devices live in memory until project replacement. The production session 0.7 channel kinds in the 5.4.0 baseline and SDK 1.1.29 at 6cd49f4faa445822ec61a1b247a1bd70b5685dbe provide no global lane device binding. No score, session or discovery fields changed.
@@ -53,7 +57,7 @@ For 5.4 and candidate 6 scores, take diagnostics run on the saved score bytes th
 
 ## Public Alpha 3 distribution
 
-The supported product builds share source for Windows x64 and macOS arm64. Each combined installer carries the standalone workstation and the 58 catalogue VST3s. Release compilation, automated tests, installation and physical-device checks are tracked separately. [Release verification](RELEASING.md)
+The supported product builds share source for Windows x64 and macOS arm64. Each combined installer carries the standalone workstation and the 58 catalogue VST3s. Release compilation, automated tests, installation and physical-device checks are tracked separately. [Release verification](RELEASING.md) The web ChatGPT guide documents editable OSTF as the composition source, whole-score opening, single-part placement in an existing song and conversion of a chosen performance to SMF. [Track placement](manual/chatgpt-files.en.md#apply-to-tracks)
 
 ## SDK integration
 

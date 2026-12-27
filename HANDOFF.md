@@ -2713,3 +2713,65 @@ The macOS scanner subprocess keeps the message loop available while the installe
 ## 2026-12-07 — Audio Unit offline clone preparation
 
 Studio now queues the Audio Unit clones for mix export, bounce and freeze through JUCE asynchronous instantiation, with generation and edit checks before starting the render. Existing VST3 rendering keeps its synchronous preparation. See [the multi-format design](docs/MULTI_PLUGIN_HOST_DESIGN.ja.md#audio-unit-offline-render-follow-up) for SDK review and remaining paths.
+
+## Public OSTF Tools screenshots
+
+The four catalogue editions share the refreshed OSTF Tools images. Native panels, all three New Project Generator steps and the plug-in browser were captured from the Windows x64 development UI with the shared control theme introduced in 5bbe00e. Scale Editor and the three learning guides were rendered from the current embedded pages with the same shared stylesheet and demonstration material. The catalogue indexes now include the three learning guides and count 17 OSTF Tools. The illustrated-guide check verified 66 development entries per language and relative links across 58 guides. The published installer inventory remains 58 VST3s. This work is outside the OSTF SDK boundary.
+
+## Public instrument and OSTF Tools catalogue categories
+
+The four illustrated catalogue editions use dedicated instruments and OSTF Tools pages, each with separate thumbnails and index links. The former combined pages provide links at the original device anchors. OSTF Studio is listed with the instruments because its VST3 loads in a host instrument slot. Existing device anchors and screenshots are retained. The catalogue check verifies classification against the installer inventory and the Studio requirement for the tools. This documentation change does not cross an OSTF SDK boundary.
+
+## Public track freeze manual
+
+The English, Japanese, Spanish and Simplified Chinese manuals document single-track and batch freeze/unfreeze. The shared screenshot shows the Windows Arrangement view with both audio tracks frozen in the Four Notes demo after the batch command. Development commit 6abc1b0 passed the Windows x64 build and five relevant tests. The catalogue and relative-link checker passed across the published guides. This update documents the development build and preserves the existing installer links.
+
+## Public GM Sound Module mixer and detail guide
+
+The four-language plug-in catalogue illustrates the 16-Part Mixer and Part Detail with native Windows editor captures from development commit db09db7. The development VST3 build and three related Windows tests passed. The guide retains the published Public Alpha 3 inventory and installer links. The illustrated-guide check covers 62 catalogue entries in each language and relative links across 50 guides.
+
+## Public Formant Singer input monitor guide
+
+All four editions of the plug-in catalogue show the redesigned development Singer editor. The image comes from the Windows editor test receiving Japanese text, a phoneme and expression events. The entry explains the current note and recent articulations, marks the updated screen as development, and preserves the Public Alpha 3 installer information. The 62-device catalogue and link checks passed. All four Singer sections now reference the dedicated ostf-formant-singer-monitor.png URL so GitHub can load the updated editor independently of the older image URL.
+
+## Public Visual Noise and Visual Rider guide
+
+The four-language gallery covers 62 development devices and now includes Visual Noise Gate, Visual Noise Cancel and Visual Rider. The Noise Cancel entry documents the separate Line and Mic learning modes. The Rider entry illustrates the input and output levels, target, gain history and moving fader. The three editor captures are from the Windows x64 development build. The gallery labels all three effects as development prototypes and retains Public Alpha 3 installer links and inventory. The illustration, four-language navigation and installer-choice checks passed.
+
+## Shared documentation language buttons
+
+The public manual, ChatGPT guides, development preview and development notes use the same locale SVG buttons as the top page and plug-in guide. Each button links to the corresponding edition of the current topic. Topics with two editions expose English and Japanese. Historical repository translations offer the maintained four-language overview row. Fixed the ChatGPT guide buttons by matching each SVG viewBox to its 44 px canvas. This is a documentation change outside the OSTF SDK boundary.
+
+## Repository overview buttons
+
+The seven documentation and feedback links on each of the four repository overview pages now use the existing 44 px SVG button style. Localized labels and link destinations are preserved. This documentation change has no SDK boundary. The guide check verifies button coverage and link targets.
+
+## Four-language plug-in guide
+
+The eight plug-in guide topics each have four directly linked language pages, using the same official OSTF SVG buttons as the repository overview. The Spanish and Simplified Chinese editions provide illustrated usage summaries for all 59 devices and localized pages for OSTF Studio, Asterism and Visual Reverb. Their README and manual entry links open the corresponding catalogue. This is a documentation change outside the OSTF SDK boundary. The guide test checks reciprocal navigation, device coverage, development availability labels and local links.
+
+## Public Visual Mic and Visual Pickup catalogue
+
+The bilingual GitHub gallery covers 59 development devices. Visual Mic documents its independent low-cut and proximity controls. Visual Pickup covers pickup matching, guitar and bass categories, and the WAV body IR, blend, EQ and compressor. The Windows editor captures come from the tested development commit 5e3e94a. Both entries identify the devices as development prototypes outside the Public Alpha 3 installers. This update carries the guide and images. The catalogue and installer-choice checks passed.
+
+## GitHub buttons and Visual Mic catalogue preview
+
+The four overview pages use the OSTF project's language artwork and the original Studio support button. Their download buttons open the currently published alpha release directly. The releases buttons open the full GitHub release history. The catalogue adds Visual Mic with the real Windows prototype capture from `308cd66` and identifies it as a development prototype. The released installers and their inventory retain the Alpha 3 version.
+
+## GitHub landing pages and ChatGPT score printing
+
+The root README pages describe the format and Studio, link to the official develop branch, and keep release and build detail in the development notes. The active overview languages are English, Japanese, Spanish and Simplified Chinese. The localized ChatGPT guides cover OSTF creation and score PDF export, with editable MusicXML as the intermediate format. The pre-existing illustrated Studio manuals remain available in English and Japanese. Older translation URLs still resolve.
+
+## Windows development preview
+
+The regular bilingual catalogue uses the current PM Synth, AN Synth, WT Synth, Visual Reverb and Core effect names and screenshots. Historical section anchors still lead to their current entries. The editor snapshot test captured AN Synth and WT Synth from the current instrument factory.
+
+The English and Japanese manuals link to the same 17 Windows x64 captures in `docs/images/development-preview`. The README and illustrated plug-in guide link to the preview. The published alpha inventory and its download links remain aligned with the release.
+
+Capture from a configured Studio build using the live-session, vocal-track and browser smoke commands. The reverb export and native instrument tests capture Asterism, the three PM Synth editors, Visual Reverb and the Core effects. The browser sample used Note Split and Scale Editor. The guide identifies the image as a sample of the installed devices. macOS and packaging are outside the screenshot validation.
+
+`python -B tests/illustrated_guides.py` checked 58 devices in both languages and links in 38 pages. The six installer-choice checks passed. Seven Windows instrument and reverb cases passed in the development worktree used for capture.
+
+## Web ChatGPT file guides
+
+The public guides start with composing in web ChatGPT, then convert the approved OSTF performance to MIDI. The bilingual prompt library contains 30 examples per language. The Motif Study pair changes only the notes on Solo Guitar, using Verse A bars 3–4 to write the interlude in bars 9–16. The public-alpha.3 source places a part from an external OSTF on a compatible arrangement track at the cursor (header) or the drop time (timeline), retaining source offsets. A multi-part file prompts for its source track. The illustrated guide distinguishes this from opening the whole score and from importing MIDI. Both new OSTFs passed the Windows development build’s startup smoke. Independent MIDI readback matched 30 Melody, 16 Bass and 29 Solo Guitar notes including onsets, ends, pitches, channels, velocities and the three program changes. The guide also covers direct MIDI drops, distributing import result rows and opening a new song. The published Windows Evening Walk screenshots were retained. The updated guitar drop walkthrough was checked against the release source; a fresh Explorer/Finder drag on each platform remains a release-candidate check. [Prompt catalogue](docs/manual/chatgpt-prompts.en.md) · [Release checks](docs/RELEASING.md)

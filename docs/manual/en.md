@@ -1,12 +1,16 @@
 # OSTF Studio user manual
 
-[日本語](README.md) · [Illustrated plug-in guide](../plugins/en.md) · [Project home](../../README.md)
+[![English](../images/navigation/lang-en.svg)](en.md) [![日本語](../images/navigation/lang-ja.svg)](README.md) [![Español](../images/navigation/lang-es.svg)](es.md) [![简体中文](../images/navigation/lang-zh.svg)](zh-CN.md)
 
-Public Alpha 3 includes the standalone application and 58 VST3s for Windows x64 and Apple silicon. The screenshots show Studio running on Windows.
+[Illustrated plug-in guide](../plugins/en.md) · [Project home](../../README.md)
+
+[See the development build · DAW / OSTF Tools / plug-ins](development-preview.en.md)
+
+Public Alpha 4 includes the standalone application and 62 VST3s for Windows x64 and Apple silicon. The screenshots show Studio running on Windows.
+
+Create or revise a score in ChatGPT, then generate MIDI or printable notation from the saved OSTF. [Illustrated guide](chatgpt-files.en.md) · [Prompt guide](chatgpt-prompts.en.md) · [Lead sheets and score PDFs](chatgpt-files.en.md#score-pdf) · [Multitrack MIDI import](chatgpt-files.en.md#multitrack-midi)
 
 [Freeze and unfreeze tracks](#track-freeze)
-
-Start from a description in ChatGPT, then bring the result into Studio as OSTF or MIDI. [Illustrated file guide, prompts and examples](chatgpt-files.en.md)
 
 <a name="ostf-in-practice"></a>
 

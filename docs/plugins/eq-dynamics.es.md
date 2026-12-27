@@ -104,7 +104,7 @@ Envía la voz a la entrada de cadena lateral y ajusta **Max cut (dB)** para abri
 
 ## Visual Mic
 
-**Prototipo de desarrollo. Disponible en la compilación de desarrollo.** Los instaladores de Alpha 3 pública no lo incluyen.
+**Prototipo de Alpha 4 pública. Disponible en la compilación de desarrollo.** Los instaladores de Alpha 3 pública no lo incluyen.
 
 Selecciona el micrófono de entrada y el de destino. **Low cut** está disponible de forma independiente para el U 87 Ai cardioide. **Proximity** aproxima el refuerzo de graves en micrófonos direccionales. Las gráficas superiores muestran la EQ, y las inferiores el espectro medido. Compara **Audition input**, **Flatten** y **Convert**. El ajuste se limita a unos 8 dB por etapa.
 
@@ -114,7 +114,7 @@ Selecciona el micrófono de entrada y el de destino. **Low cut** está disponibl
 
 ## Visual Pickup
 
-**Prototipo de desarrollo. Disponible en la compilación de desarrollo.** Los instaladores de Alpha 3 pública no lo incluyen.
+**Prototipo de Alpha 4 pública. Disponible en la compilación de desarrollo.** Los instaladores de Alpha 3 pública no lo incluyen.
 
 Inserta el efecto en una señal DI limpia y elige **Electric guitar** o **Electric bass**. Selecciona los tipos de pastilla de entrada y destino, y compara **Audition input**, **Flatten** y **Convert**. Para imitar la resonancia acústica, activa **Acoustic body IR**, carga un WAV mono o estéreo de hasta 0,5 s y 1 MiB, y ajusta la mezcla. **Body EQ** y **Comp** actúan sobre la señal procesada. El WAV se guarda en el estado VST3. Las curvas y figuras son modelos genéricos.
 
@@ -124,7 +124,7 @@ Usa un IR autorizado que corresponda al tipo de instrumento. Los analizadores si
 
 ## Visual Noise Gate
 
-**Prototipo de desarrollo.** Los instaladores de Alpha 3 pública no lo incluyen.
+**Prototipo de Alpha 4 pública.** Los instaladores de Alpha 3 pública no lo incluyen.
 
 Con la entrada de línea al nivel de interpretación, pulsa **Learn idle noise (2 s)** sin tocar y luego **Apply learned threshold**. Ajusta **Hold** y **Release** para conservar las colas. La puerta atenúa en los silencios y deja pasar la señal cuando se abre.
 
@@ -132,7 +132,7 @@ Con la entrada de línea al nivel de interpretación, pulsa **Learn idle noise (
 
 ## Visual Noise Cancel
 
-**Prototipo de desarrollo.** Los instaladores de Alpha 3 pública no lo incluyen.
+**Prototipo de Alpha 4 pública.** Los instaladores de Alpha 3 pública no lo incluyen.
 
 Usa **Line** para zumbido eléctrico: deja el instrumento en silencio y mide dos segundos. Usa **Mic** para aire acondicionado u otros sonidos constantes de la sala: conserva el ajuste del micrófono y mide tres segundos antes de cantar. Los perfiles se guardan por separado. Pulsa **Apply profile** y usa **Removed** para comprobar si también se ha reducido parte de la interpretación. A 48 kHz, la latencia es de unos 43 ms.
 
@@ -140,7 +140,7 @@ Usa **Line** para zumbido eléctrico: deja el instrumento en silencio y mide dos
 
 ## Visual Rider
 
-**Prototipo de desarrollo.** Los instaladores de Alpha 3 pública no lo incluyen.
+**Prototipo de Alpha 4 pública.** Los instaladores de Alpha 3 pública no lo incluyen.
 
 Pon **Target level** al nivel que busques en la mezcla. El fader automático sube o baja una sola ganancia estéreo y muestra sus movimientos junto a la entrada y la salida. **Max boost** y **Max cut** limitan el recorrido. **Ignore below** hace volver el fader a la ganancia unitaria durante los silencios. El efecto no añade latencia de anticipación.
 

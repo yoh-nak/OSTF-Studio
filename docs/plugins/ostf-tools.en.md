@@ -6,11 +6,11 @@
 
 Open a tool from the wrench for its scope.
 
-[New Project Generator](#new-project-generator) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
+[New Project Generator](#new-project-generator) · [Scale Guide](#scale-guide) · [CAGED Guitar Chord Scale Guide](#caged-guitar-chord-scale-guide) · [Chord Voicing Guide](#chord-voicing-guide) · [OSTF Scale Editor](#ostf-scale-editor) · [OSTF Velocity Shaper](#ostf-velocity-shaper) · [OSTF Guitar Voicer](#ostf-guitar-voicer) · [OSTF Motif Expander](#ostf-motif-expander) · [OSTF Note Split](#ostf-note-split) · [OSTF Chord Trigger](#ostf-chord-trigger) · [OSTF Rhythm Generator](#ostf-rhythm-generator) · [OSTF Quantize](#ostf-quantize) · [OSTF Arpeggiator](#ostf-arpeggiator) · [OSTF Velocity Range](#ostf-velocity-range) · [OSTF Legato](#ostf-legato) · [OSTF Practice Drummer](#ostf-practice-drummer) · [OSTF Transpose](#ostf-transpose)
 
 ## New Project Generator
 
-**Development build** · [Source and manual](../../docs/manual/en.md#generate-a-new-project)
+**Development build** · [Source and manual](https://github.com/yoh-nak/OSTF-Studio/blob/codex/new-project-generator-development/docs/manual/en.md#generate-a-new-project)
 
 Enable the optional **New Project Generator** component in a development setup. Drag the tool from the OSTF Tools browser onto the arrangement or Global Tools.
 
@@ -23,6 +23,30 @@ Enable the optional **New Project Generator** component in a development setup. 
 [![Chord drafts and prompt guide](../images/new-project-generator-music.png)](../images/new-project-generator-music.png)
 
 [![Song draft and audition tracks](../images/new-project-generator-song.png)](../images/new-project-generator-song.png)
+
+## Learning Tools
+
+**Development build**
+
+Assign an instrument to a pitched MIDI track. Drag a guide from **Plug-ins → OSTF Tools** onto that track, or open it from the track wrench. Audition uses the track instrument and runs independently of the score and project transport. Study settings are saved in the tool slot in the OSTFP project.
+
+### Scale Guide
+
+Study scale tones and degrees on piano, guitar and bass. For supported seven-note scales, explore the triads and seventh chords on each degree. Switch from C major to D Dorian to hear how the same pitch collection sounds with a different tonic.
+
+[![Scale Guide keyboard, related modes and scale-degree seventh chords](../images/plugins/scale-guide.png)](../images/plugins/scale-guide.png)
+
+### CAGED Guitar Chord Scale Guide
+
+Trace the C, A, G, E and D forms across the fretboard and inspect scale overlays in low and high positions. For C major, open **Connect forms along the neck** and compare the open C form with the neighboring A form. See which notes share a string and fret and which sound at the same pitch on different strings.
+
+[![CAGED guide fretboard with a comparison of the C and A forms](../images/plugins/caged-guide.png)](../images/plugins/caged-guide.png)
+
+### Chord Voicing Guide
+
+Choose a chord, study instrument, genre, performer count and technique, then inspect the hand and player assignments. Select a Cmaj7 **Drop 2** candidate to see the note that moves down an octave and hear the close and open voicings. Transposing instruments show concert and written notes, with an enharmonic spelling choice.
+
+[![Chord Voicing Guide with the Drop 2 comparison, keyboard and hand assignments](../images/plugins/chord-voicing-guide.png)](../images/plugins/chord-voicing-guide.png)
 
 ## OSTF Scale Editor
 
@@ -109,7 +133,7 @@ On Apply, the development host checks that the preview still belongs to the sele
 
 On a sustained guitar or keyboard note, listen to the attack of each subdivision through the track instrument.
 
-![A three-note selection with a bar-gradient split preview](../images/plugins/ostf-note-split.png)
+![A nine-note selection with the bar-gradient split preview](../images/plugins/ostf-note-split.png)
 
 ## OSTF Chord Trigger
 
