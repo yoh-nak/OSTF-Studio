@@ -668,8 +668,15 @@ void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> f
         });
         return;
     }
-    if (screenshot.endsWith(".offer.json")) {
-        awaitModalButton(TRANS("Check duration limit"), 100, [screenshot, finished](juce::AlertWindow* owner) {
+    if (screenshot == "--duration-offer" || screenshot.endsWith(".offer.json")) {
+        const auto offer = screenshot == "--duration-offer"
+            ? juce::SystemStats::getEnvironmentVariable("OSTF_TEST_DURATION_OFFER", {}) : screenshot;
+        if (!juce::File::isAbsolutePath(offer) || !juce::File(offer).existsAsFile()) {
+            std::cerr << "Missing duration Offer fixture: " << offer << '\n';
+            finished(38);
+            return;
+        }
+        awaitModalButton(TRANS("Check duration limit"), 100, [offer, finished](juce::AlertWindow* owner) {
             if (!owner) {
                 auto* current = juce::Component::getCurrentlyModalComponent();
                 std::cerr << "Expected duration action in score overview, modal: "
@@ -678,10 +685,10 @@ void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> f
                 return;
             }
             owner->getButton(TRANS("Check duration limit"))->onClick();
-            awaitModalButton(TRANS("Compare interval"), 100, [screenshot, finished](juce::AlertWindow* dialog) {
+            awaitModalButton(TRANS("Compare interval"), 100, [offer, finished](juce::AlertWindow* dialog) {
                 auto* file = dialog ? dynamic_cast<juce::FilenameComponent*>(dialog->getCustomComponent(0)) : nullptr;
                 if (!file) { finished(38); return; }
-                file->setCurrentFile(juce::File(screenshot), true, juce::sendNotificationSync);
+                file->setCurrentFile(juce::File(offer), true, juce::sendNotificationSync);
                 dialog->getTextEditor("start")->setText("480", false);
                 dialog->getTextEditor("end")->setText("1440", false);
                 dialog->getButton(TRANS("Compare interval"))->onClick();

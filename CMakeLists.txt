@@ -463,8 +463,7 @@ if (OSTF_STUDIO_BUILD_GUI)
             add_test(NAME ostf_studio_sdk_core_window_ui COMMAND OSTFStudio --sdk-timeline-smoke
                 "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/two-takes-one-chorus.ostf" --core-note-window)
             add_test(NAME ostf_studio_sdk_duration_ui COMMAND OSTFStudio --sdk-timeline-smoke
-                "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/two-tempos.ostf"
-                "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/720ms.offer.json")
+                "${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/two-tempos.ostf" --duration-offer)
             add_test(NAME ostf_studio_sdk_provider_ui COMMAND OSTFStudio --sdk-provider-smoke "${CMAKE_SOURCE_DIR}")
             add_test(NAME ostf_studio_sdk_external_asset_ui COMMAND OSTFStudio --sdk-timeline-smoke
                 "${CMAKE_SOURCE_DIR}/examples/score-interchange/external-reference.ostfp" --external-asset)
@@ -478,6 +477,9 @@ if (OSTF_STUDIO_BUILD_GUI)
                 "${CMAKE_SOURCE_DIR}/examples/score-interchange/rest-on-repeat.ostf" --visit-part-window)
             set_tests_properties(ostf_studio_sdk_lite_window_ui ostf_studio_sdk_core_window_ui ostf_studio_sdk_duration_ui ostf_studio_sdk_provider_ui ostf_studio_sdk_external_asset_ui ostf_studio_sdk_dsp_fallback_ui ostf_studio_sdk_session_parts_ui ostf_studio_sdk_visit_window_ui ostf_studio_sdk_visit_parts_ui PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE
                 ENVIRONMENT "OSTF_SDK_PYTHON=${Python3_EXECUTABLE}")
+            # Only the score is a launch document. The offer belongs to the comparison dialog.
+            set_property(TEST ostf_studio_sdk_duration_ui APPEND PROPERTY ENVIRONMENT
+                "OSTF_TEST_DURATION_OFFER=${CMAKE_CURRENT_SOURCE_DIR}/examples/score-interchange/720ms.offer.json")
         endif()
         add_test(NAME ostf_studio_open_sdk_candidate COMMAND OSTFStudio --startup-smoke
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/sdk/portable-dsp.candidate.ostfp")

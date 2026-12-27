@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Public Alpha 4 duration fixture
+
+Run 52093563539 at 9db97165dd79c5d7664ac3347171647388f0bbbb passed Windows compilation, 129 tests, packaging and installer checks. macOS compiled and passed 127/128. Duration check 37 had no modal window. Pass only two-tempos.ostf as a launch file and supply 720ms.offer.json through OSTF_TEST_DURATION_OFFER. Windows Release rebuilt and both duration regressions passed. No change to SDK or project data.
+
 ## Public Alpha 4 regression pass
 
 Run 52086636352 at c18a4dd60a73d7a9b6c5ba09ed15c13b5baee19a compiled on both platforms. Windows 128/129 passed before correcting the CP1252 log arrow. macOS 124/128 passed. Use ntpath.isreserved where available and retain the Python 3.11/3.12 fallback for migration resources. SDK 1.1.29 contract unchanged. Added a reserved filename refusal. Wait for the duration controls and the real singer timer, compare mixer gain with a rounding tolerance of 1e-9 dB. All five affected tests passed locally on Windows Release. Installer wizard and CP1252 singing render passed separately. Confirm macOS with the next run.
