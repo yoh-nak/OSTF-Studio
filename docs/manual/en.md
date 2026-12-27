@@ -28,7 +28,7 @@ If the last chord of the chorus changes, send the pianist and bassist a score th
 
 Consider an eight-bar guitar solo. In **Scale Editor**, select the guitar and the passage, audition a scale against its chords and save the assignment. A compatible generator can use that direction to choose notes for the solo. To try a variation today, give **Motif Expander** a short phrase, audition its proposal and keep it as another take. An improviser that plays chorus after chorus in real time is a future application of the same musical information.
 
-![The scale lane places each scale assignment on the same timeline as the chord changes](../images/scale-lane.png)
+![An unassigned scale interval selected on the same timeline as the chords](../images/scale-lane.png)
 
 ### Ask AI for two bars or start with an image for the whole song
 
@@ -304,13 +304,11 @@ The piano roll's **Take** menu opens above its button when space permits. Openin
 
 Sections, chords, explicit scale events and audio or MIDI clips show a notebook icon when there is room on the timeline. A filled icon indicates that the object has notes. Narrow clips also offer **Clip notes** in the context menu. Save as OSTFP to keep these notes with the project. The song memo uses Production Session notes, and the attached memos use Studio's Production host extension.
 
-Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. **Project notes** at the top left shows a scrollable Markdown preview. Select the notebook icon to open a resizable window with the editor on the left and live preview on the right. Use `- [ ]` for an open task and `- [x]` for a completed task. Click a checkbox in either preview to update the source text. The dark field beside a take shows its listening notes. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
+Choose **View → Show take lanes** to fold the alternate performances and reclaim their space. Turn it on again to compare them. Select **Project notes** next to **Details** in the song information bar to open a resizable window with the editor on the left and live preview on the right. Use `- [ ]` for an open task and `- [x]` for a completed task. Click a checkbox in the preview to update the source text. The dark field beside a take shows its listening notes. Its right-hand heading identifies the performance. When different sections share the same row, use that heading to choose the section. Save as **OSTFP** to keep the notes with the project.
 
-Open the mixer button on the top row of a track and use **IN** to select the recording source. On MIDI tracks, **VEL** shows the note-on velocity (1–127). On audio tracks, adjust the recording gain in the top row. Mixing view places input level next to gain and track output below. Recording view gives the full lower meter to the input.
+Select a track and choose the recording source under **IN** in the left inspector. On MIDI tracks, **VEL** shows note-on velocity (1–127). On audio tracks, switch to recording view to check the input level and mixing view to check the output.
 
-![Recording gain and input level above the track output meter](../images/recording-input-strip.png)
-
-![Compact Project Notes preview with checkable tasks](../images/project-notes.png)
+![Stereo IN meter on an audio track](../images/recording-input-strip.png)
 
 In the expanded window, use **Open** to read a Markdown or plain-text file into the current project's notes. **Save** writes to that file, and **Save As** creates a separate `.md` or `.txt` file in UTF-8. Use **Edit**, **Split** or **Preview** to change the layout. The preview supports checklists, headings, tables, links, and images stored alongside the opened file. Use **Find** to search and replace text, including with a regular expression. The **Lines**, **Wrap** and zoom icons adjust the editor display.
 
@@ -345,9 +343,9 @@ Choose **View: recording** to meter the audio input after trim, or **View: mixin
 
 In **Blue Hour Waltz (Shared GM)**, seven MIDI parts drive one instrument. On **Ride and Brushes**, **VEL** shows how hard each note is played on channel 10, and the arrow points to **Acoustic Piano Comp**, where the combined stereo output is metered. Start at bar 9 to hear the drums enter. The **Room** return shows the audio it receives from sends. To see the audio spectrum of each instrument separately, open [Blue Hour Waltz with individual instruments](../../examples/demo-songs/blue-hour-waltz.ostfp).
 
-Open the mixer button on a track for its output, pan, sends and fader. With eight returns the popup fits all eight send controls in two rows.
+Select a track to see its output, pan, sends and fader in the left inspector. Scroll vertically through the sends when there are more than fit on screen. Here the last four of eight returns are visible.
 
-![All eight return sends in the compact channel strip](../images/eight-sends.png)
+![Send levels for returns 5–8 and the scrollbar on the right](../images/eight-sends.png)
 
 <a name="master-analysis"></a>
 
@@ -365,7 +363,7 @@ Open **File → Demo songs → Blue Hour Waltz (Shared GM / CC Expression)** in 
 
 ![Recorded CC11 over the piano clips and in the piano-roll editor](../images/cc-expression.png)
 
-Click **Overlay** beside the track mixer button. Choose velocity, an individual recorded CC, all CCs, aftertouch, pitch bend, volume, pan or **All**. **CC 7** and **CC 10** show MIDI messages. **Volume** shows the channel fader setting and **Pan** shows its position and any authored pan envelope. Choose a recorded controller in the piano roll to edit its points. The separate **Record MIDI performance** menu controls what an armed track writes during recording. Choose **Expression only** to add a controller pass over existing notes. Track fader and mixer pan automation remain separate.
+Select a track and use **Clip display** in the left inspector. Choose velocity, an individual recorded CC, all CCs, aftertouch, pitch bend, volume, pan or **All**. **CC 7** and **CC 10** show MIDI messages. **Volume** shows the channel fader setting and **Pan** shows its position and any authored pan envelope. Choose a recorded controller in the piano roll to edit its points. The separate **Record MIDI performance** menu controls what an armed track writes during recording. Choose **Expression only** to add a controller pass over existing notes. Track fader and mixer pan automation remain separate.
 
 In the piano roll, select a phrase and press **Ctrl+D** (Windows) or **Cmd+D** (Mac) to repeat it after its last note. The copy keeps the original spacing and velocities. In Arrangement, **Shift-click a take** to adopt it directly. Undo restores the previous take.
 
@@ -394,7 +392,7 @@ If you work in Ableton Live, Cubase or another VST3 host, load **OSTF Studio** a
 1. **Install the workstation instrument.** In the Windows Public Alpha 4 installer, all components start selected. Choose **Studio VST3 for another DAW** for the workstation and the instruments and effects used in the demo. The individual workstation checkbox is **OSTF Studio (VST3)**.
 2. **Create an instrument track.** Rescan VST3s in your host and search for **OSTF Studio** in its instrument browser. In Ableton Live, drag it from the browser to a MIDI track. In Cubase, open **Add Track → Instrument** and select it as the instrument. [Ableton VST3 setup](https://help.ableton.com/hc/en-us/articles/209071729-Using-VST-plug-ins-on-Windows) · [Cubase instrument tracks](https://www.steinberg.help/r/cubase-pro/16.0/en/cubase_nuendo/topics/tracks_about/tracks_about_add_track_instrument_settings_r.html)
 3. **Open the song inside the plug-in.** Choose **File → Demo songs → Paper Lantern Replies**, or open your own `.ostfp` project or `.ostf` score.
-4. **Start your DAW at the beginning.** Enable **Follow DAW transport** at the top left of the plug-in. Studio sends a stereo mix to the host track. The lead vocal enters at bar 5. To audition with Studio’s own transport, turn follow off.
+4. **Start your DAW at the beginning.** Enable **Follow DAW transport** (**DAWの再生に追従** in the Japanese screenshot) at the top left of the plug-in. Studio sends a stereo mix to the host track. The lead vocal enters at bar 5. To audition with Studio’s own transport, turn follow off.
 
 ![Hosted workstation with the DAW transport follow switch above the Studio transport, arrangement and piano roll](../images/plugins/ostf-studio.png)
 
@@ -442,7 +440,7 @@ In Public Alpha 4, select **Plug-ins → OSTF Tools** to show devices marked wit
 
 Open **FX** on a track to see its signal path from top to bottom. Drag a slot by the left grip to move it. Bypassing a slot lights its amber indicator and changes the button label. A processor with a sidechain input has a key selector on its rack unit.
 
-![Two effects in the track rack with drag handles on the left and sidechain inputs on the right](../images/effect-chain-rack.png)
+![Master FX chain with Harmonizer before Compressor and the compressor’s Key selector](../images/effect-chain-rack.png)
 
 <a name="track-tools"></a>
 
@@ -506,9 +504,9 @@ In this example the voicing’s fit drops from **100%** to **75%**. **Fit across
 
 Select a region in the **Chord** lane and click **Edit value...** on the left. Choose its root, quality and optional bass note. Click the **Scale** lane at the same position to edit the scale instead. Choose a tonic and preset, then apply it. When a saved scale spans several chords, use **This chord only** to change one chord while preserving the rest.
 
-![Chord lane editor showing the selected Am9 chord, its root, quality and bass selectors](../images/chord-lane.png)
+![Inspector and voicing piano roll for the selected Am9 chord](../images/chord-lane.png)
 
-![Scale lane editor with tonic, preset and semitone intervals ready to apply](../images/scale-lane.png)
+![An unassigned scale interval selected on the same timeline as the chords](../images/scale-lane.png)
 
 ![Global timeline with separate Chord, Key and Scale rows, including an unassigned scale interval](../images/global-scale.png)
 
@@ -606,9 +604,9 @@ Open **Mixer** to see the track instruments, inserts, sends, output routing and 
 
 ![Studio mixer with the track faders, sends and output meters](../images/mixer.png)
 
-**Public Alpha 4.** The arrangement shows a knob and number for each configured return. Match the number to the mixer return strip to see its name and the send percentage. Each mixer track has separate full-width input and output selectors. MIDI Capture sits below the routes on MIDI tracks.
+Each mixer channel has an **IN** selector for the source and an **Out** selector for the destination. Here the track receives all enabled MIDI inputs on all channels and routes audio to the master.
 
-![Full-width input and output selectors, with MIDI Capture below](../images/mixer-routing.png)
+![Melody 2 input and output routing to Master](../images/mixer-routing.png)
 
 Open **Details** beside the song information strip to edit the song and its credits. Print preview lets you select which of the stored credits to display.
 
@@ -670,7 +668,7 @@ For a configured scan, Studio enumerates the user installation root, custom root
 
 ## Capture recently played MIDI
 
-In the development build, arm a MIDI track, play, then use **Capture MIDI** in the mixer toolbar or the track’s input menu. The toolbar button becomes active once the armed MIDI input has notes. With transport stopped, the clip starts at the edit cursor. During playback, the captured notes retain their performed arrangement positions. Each MIDI strip has its own **VEL** input meter.
+Arm a MIDI track, play, then use **Capture MIDI** in the mixer toolbar or the track’s input menu. The toolbar button becomes active once the armed MIDI input has notes. With transport stopped, the clip starts at the edit cursor. During playback, the captured notes retain their performed arrangement positions. Each MIDI strip has its own **VEL** input meter.
 
 ## Generate a new project
 

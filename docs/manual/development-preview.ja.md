@@ -24,11 +24,11 @@ Windows x64版の画面で操作を紹介します。画像の英語表記と同
 
 ## 録音とミックス
 
-入力先はミキサーのポップアップから選びます。オーディオトラックの録音ゲインと入力メーターを見ながらレベルを合わせ、下の出力メーターで再生結果を確認します。トラックと全体ミキサーのアナライザーはそれぞれ切り替えられます。
+トラックを選択し、左側のインスペクターの **IN** で録音元を選びます。録音前に入力メーターを確認し、再生時はミックス表示で出力を確認します。アレンジとミキサーでは個別にアナライザーを選べます。
 
-![録音ゲインと入力・出力のメーター](../images/development-preview/recording-input-strip.png)
+![オーディオ入力の左右のレベルを示す IN メーター](../images/development-preview/recording-input-strip.png)
 
-![トラックのミキサーポップアップ](../images/development-preview/track-mixer-module.png)
+![インスペクターの入力、出力、パン、センドとフェーダー](../images/development-preview/track-mixer-module.png)
 
 ## オーディオ音程とMIDI表現の編集
 

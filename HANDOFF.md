@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — Hosted Studio and remaining workstation screenshots
+
+From ad382e1 on docs/complete-screen-audit, rebuild OSTFStudioPlugin_VST3 in build-win-plugins (Windows x64 Release). Capture Paper Lantern Replies from the Studio plug-in editor with Follow DAW transport visible. The same image is used by the manuals and device catalogues. Check the left inspector, global lanes, toolbar and Project notes beside Details. Use examples/chatgpt/evening-walk.ostf and .mid for the two import views. The local capture helper used the Studio editor, openDocument and analyseScoreImport. It is outside the source tree.
+
+CTest external_host, track_view, track_tools, plugin_focus, piano_edits and theory_guide passed (ostf_studio_ prefix). Track View and Track Tools timed out during compilation and passed afterward. Project notes smoke passed. Check OSTF_DRUM_SMOKE_PNG, OSTF_GLOBAL_SCALE_PNG, OSTF_MIXER_ROUTE_PNG, OSTF_SENDS_8_PNG and OSTF_EFFECT_RACK_PNG when refreshing the manual. No SDK or format changes, third-party DAW, macOS, hardware or installer verification.
+
 ## 2026-12-27 — Public Alpha 4 illustrated guides
 
 Documentation branch `docs/alpha4-ui-refresh` from db0b8dc. Windows x64 Release in build-win-plugins. No application, SDK (1.1.29) or format changes. Run `python tests/illustrated_guides.py` (66 entries per language, 58 guides). Live Session, guitar takes, CC, pitch, generator and browser checks passed. Track View timed out once and passed on retry. No new macOS, hardware or installer checks.

@@ -24,11 +24,11 @@ On **Lead Vocal** in **Paper Lantern Replies**, compare the words in **Display l
 
 ## Recording and mixing
 
-Choose the input in the mixer popover. Set recording gain while watching the audio track’s input meter, then use the output meter below to check playback. The arrangement and mixer have separate analyzer selectors.
+Select a track and choose the recording source under **IN** in the left inspector. Watch the input meter before recording, then switch to mixing view to check playback levels. Arrangement and Mixer have separate analyzer selectors.
 
-![Recording gain and input and output meters](../images/development-preview/recording-input-strip.png)
+![Stereo IN meter on an audio track](../images/development-preview/recording-input-strip.png)
 
-![The track mixer popover](../images/development-preview/track-mixer-module.png)
+![Input, output, pan, send and fader in the inspector](../images/development-preview/track-mixer-module.png)
 
 ## Audio pitch and MIDI expression
 
