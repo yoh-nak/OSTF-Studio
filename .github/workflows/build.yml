@@ -154,7 +154,15 @@ jobs:
       - name: Prepare licensed FluidR3 GM bank
         run: python packaging/prepare_fluid_r3.py
       - name: Configure (JUCE pinned tag 9.0.5)
-        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=sccache -DFETCHCONTENT_SOURCE_DIR_JUCE="${{ github.workspace }}/build/_deps/juce-src" -DOSTF_DOWNLOAD_DIR="${{ github.workspace }}/build-tools/vendor-cache/downloads" ${{ matrix.configure_args }} -DCMAKE_BUILD_TYPE=Release -DOSTF_STUDIO_BUILD_GUI=ON -DOSTF_STUDIO_DISPLAY_VERSION=${{ steps.version.outputs.display }}
+        run: cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=sccache -DFETCHCONTENT_SOURCE_DIR_JUCE="${{ github.workspace }}/build/_deps/juce-src" -DOSTF_DOWNLOAD_DIR="${{ github.workspace }}/build-tools/vendor-cache/downloads" ${{ matrix.configure_args }} -DCMAKE_BUILD_TYPE=Release -DOSTF_STUDIO_BUILD_GUI=ON "-DOSTF_STUDIO_DISPLAY_VERSION=${{ steps.version.outputs.display }}"
+      - name: Verify configured application version
+        shell: bash
+        env:
+          EXPECTED_DISPLAY: ${{ steps.version.outputs.display }}
+        run: |
+          actual=$(sed -n '2p' build/studio-package-version.txt | tr -d '\r')
+          echo "Configured Studio version $actual"
+          test "$actual" = "$EXPECTED_DISPLAY"
       - name: Build
         shell: bash
         run: |

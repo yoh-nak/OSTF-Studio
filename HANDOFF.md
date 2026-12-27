@@ -1,4 +1,8 @@
 # OSTF Studio development handoff
+## Public Alpha 4 display version
+
+At 253da2bed11f8bf505acf812839b18c600ab2a3c, checks 52082132951 passed. Cancelled product run 52082152571 before publication after reproducing PowerShell splitting the unquoted CMake option at the first period. The generated StudioVersion.cpp returned "1". Quote the entire option and verify the generated package metadata on both runners before compilation. Continue with the same release tag.
+
 ## Public Alpha 4 SDK pin correction
 
 At 3497daea60be9156f007c550a4695c6b82fb2ea4, checks 52081561101 and Windows job in run 52081568267 stopped at the generated scale plan hash before compilation. No release was published. Reproduced both digests from 6cd49f4faa445822ec61a1b247a1bd70b5685dbe using Node 24.19.0. Git blob inputs reproduce the committed JS exactly. CRLF inputs reproduce the old pin. Only the generated digest changed. Rebuild both platforms from the corrected SHA with the same Alpha 4 number.
