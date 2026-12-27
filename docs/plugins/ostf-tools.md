@@ -10,7 +10,7 @@
 
 ## New Project Generator
 
-**開発版** · [ソースと操作マニュアル](https://github.com/yoh-nak/OSTF-Studio/blob/codex/new-project-generator-development/docs/manual/README.md#generate-a-new-project)
+**Public Alpha 4** · [ソースと操作マニュアル](../manual/README.md#generate-a-new-project)
 
 OSTF Toolsブラウザから **New Project Generator** をアレンジ画面またはグローバルツールへドラッグします。開発版のセットアップではオプションの **New Project Generator** を有効にします。
 
@@ -26,7 +26,7 @@ OSTF Toolsブラウザから **New Project Generator** をアレンジ画面ま�
 
 ## Learning Tools
 
-**開発版**
+**Public Alpha 4**
 
 有音程のMIDIトラックに音源を割り当てます。**プラグイン → OSTF Tools** から対象のツールをトラックへドラッグするか、トラックのスパナから開きます。音はそのトラックの音源で鳴り、試聴は譜面や本体の再生位置から独立しています。学習設定はOSTFPのツール枠に保存されます。
 

@@ -10,7 +10,7 @@ Abre cada herramienta desde la llave correspondiente a su ámbito.
 
 ## New Project Generator
 
-**Versión de desarrollo** · [Código fuente y manual](https://github.com/yoh-nak/OSTF-Studio/blob/codex/new-project-generator-development/docs/manual/en.md#generate-a-new-project)
+**Public Alpha 4** · [Código fuente y manual](../manual/en.md#generate-a-new-project)
 
 Activa el componente opcional **New Project Generator** en la instalación de desarrollo y arrastra la herramienta desde el explorador de OSTF Tools al arreglo o a las herramientas globales.
 
@@ -26,7 +26,7 @@ Activa el componente opcional **New Project Generator** en la instalación de de
 
 ## Learning Tools
 
-**Versión de desarrollo**
+**Public Alpha 4**
 
 Asigna un instrumento a una pista MIDI melódica. Arrastra una guía desde **Plug-ins → OSTF Tools** a esa pista o ábrela con la llave de la pista. La escucha utiliza el instrumento de la pista y funciona de forma independiente de la partitura y del transporte del proyecto. Los ajustes se guardan en la ranura de la herramienta en OSTFP.
 

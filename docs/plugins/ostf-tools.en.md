@@ -10,7 +10,7 @@ Open a tool from the wrench for its scope.
 
 ## New Project Generator
 
-**Development build** · [Source and manual](https://github.com/yoh-nak/OSTF-Studio/blob/codex/new-project-generator-development/docs/manual/en.md#generate-a-new-project)
+**Public Alpha 4** · [Source and manual](../manual/en.md#generate-a-new-project)
 
 Enable the optional **New Project Generator** component in a development setup. Drag the tool from the OSTF Tools browser onto the arrangement or Global Tools.
 
@@ -26,7 +26,7 @@ Enable the optional **New Project Generator** component in a development setup. 
 
 ## Learning Tools
 
-**Development build**
+**Public Alpha 4**
 
 Assign an instrument to a pitched MIDI track. Drag a guide from **Plug-ins → OSTF Tools** onto that track, or open it from the track wrench. Audition uses the track instrument and runs independently of the score and project transport. Study settings are saved in the tool slot in the OSTFP project.
 
