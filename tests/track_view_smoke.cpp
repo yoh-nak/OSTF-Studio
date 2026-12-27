@@ -2796,8 +2796,19 @@ int checkLiveSession(const juce::File& fixture) {
         }
         if (degree.getHeight()<=main.timelineRowHeight() || main.globalRackAt(degree.getCentre())!=MainComponent::degreeRack
             || main.rowOverlay_.findChildWithID("lane-tools-scale")!=nullptr || !capture("OSTF_TIMELINE_PNG")) return 69;
+        const auto scroll = main.arrangementScroll_.getCurrentRangeStart();
+        main.arrangementScroll_.setCurrentRangeStart(scroll + 0.5, juce::sendNotificationSync);
+        const auto scrolled = main.createComponentSnapshot(main.getLocalBounds());
+        const auto edge = main.rowOverlay_.getX() + main.trackHeaderWidth;
+        for (const auto* kind : {"section", "chord"}) {
+            const auto hit = std::find_if(main.objectMemoHits_.begin(), main.objectMemoHits_.end(),
+                [&](const auto& item) { return item.key[0] == kind; });
+            if (!scrolled.isValid() || hit == main.objectMemoHits_.end() ||
+                hit->bounds.getX() < edge || hit->bounds.getX() > edge + 4) return 231;
+        }
+        main.arrangementScroll_.setCurrentRangeStart(scroll, juce::sendNotificationSync);
         const auto chordRow = main.globalRows_[main.rackIndex(ostfstudio::TimelineLane::chord)];
-        main.mouseDown(pointer(main,2).withNewPosition(juce::Point<int>(chordRow.getX()+main.trackHeaderWidth+12,chordRow.getCentreY())));
+        main.mouseDown(pointer(main,2).withNewPosition(juce::Point<int>(chordRow.getX()+main.trackHeaderWidth+28,chordRow.getCentreY())));
         if (main.globalEditor_.isVisible() || !main.pianoGrid_.isVisible() || !main.performanceLane_.isVisible() ||
             !main.pianoGrid_.editable || !main.pianoRuler_.isVisible() || !main.pianoVelocity_.isVisible() ||
             !main.pianoGrid_.lockedLength() || main.selectedTrack_ != main.project_->chordVoicingTrack ||
@@ -3102,7 +3113,8 @@ int checkLiveSession(const juce::File& fixture) {
             [](const auto& hit) { return hit.key[0] == "chord"; });
         if (!global.isValid() || object == main.objectMemoHits_.end()) return 74;
         const auto objectKey = object->key;
-        main.openObjectMemo(objectKey, object->title);
+        main.mouseDown(pointer(main,2).withNewPosition(object->bounds.getCentre()));
+        if (main.activeObjectMemo_ != objectKey || !main.objectMemoEditor_) return 232;
         main.objectMemoEditor_->setMarkdown("**Try** a different voicing.");
         main.verticalScroll_.setCurrentRangeStart(previousScroll, juce::dontSendNotification);
         main.resized();

@@ -1,5 +1,10 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — Clip memo placement
+
+- Branch `codex/track-inspector` after `ad23a06`. Global, MIDI and audio clips reserve the visible left edge for their existing notebook action. Fit badges keep the right edge. Reviewed SDK scope and developer guide at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc. Studio drawing and hit testing only, no SDK or file changes.
+- Windows x64 Release OSTFStudio-MemoLeft passed six targeted CTests including cc_demo (scroll half a bar), guitar_takes, live_session, transport, track_view and vocal_piano. Inspected OSTF_TIMELINE_PNG. Narrow captions can truncate. macOS, packaging and CI unverified.
+
 ## 2026-12-27 — Japanese global track heading
 
 - Branch `codex/track-inspector` after `631d0ce`. The Japanese arrangement group heading and demo variant now use グローバルトラック. Translation only, with no SDK boundary or format change. Reviewed SDK scope and developer guide at 79bc4952583accfb0d1d65a9db8c9f11f8637ecc.

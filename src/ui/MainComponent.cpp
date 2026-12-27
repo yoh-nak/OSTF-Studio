@@ -11843,14 +11843,15 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
         }
     }
 
-    const auto memoPlacement = [](juce::Rectangle<int> free) {
-        return free.getWidth() >= 18 && free.getHeight() >= 14
-            ? free.removeFromRight(18).withHeight(std::min(18, free.getHeight())) : juce::Rectangle<int>{};
+    // Reserve the leading edge of the visible clip before laying out labels and fit badges.
+    const auto reserveMemo = [](juce::Rectangle<int>& bounds, juce::Rectangle<int>& caption) {
+        if (bounds.getWidth() < 32 || bounds.getHeight() < 14) return juce::Rectangle<int>{};
+        const auto icon = bounds.removeFromLeft(18).withHeight(std::min(18, bounds.getHeight()));
+        caption.setLeft(std::min(caption.getRight(), icon.getRight() + 2));
+        return icon;
     };
     const auto drawClipFits = [&](size_t track,const char* id,ostfstudio::TimelineExtent displaySpan,
-                                  juce::Rectangle<int> row,juce::Rectangle<int> bounds,juce::Rectangle<int> caption,
-                                  juce::Rectangle<int>* memo = nullptr) {
-        if (memo) *memo = memoPlacement(bounds);
+                                  juce::Rectangle<int> row,juce::Rectangle<int> bounds,juce::Rectangle<int> caption) {
         if (!id || !theory_ || track>=clipFits_.size() || !(chordFitVisible_ || scaleFitVisible_)
             || project_->trackKinds[track]==ostfstudio::TrackKind::drum) return caption;
         const auto& cells = theory_->cells;
@@ -11864,14 +11865,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
             const int left = positionX(1. + std::max(start, double(cells[i].start)) / barTicks, row);
             const int right = positionX(1. + std::min(end, double(cells[ctx.chordEnd - 1].end)) / barTicks, row);
             const auto part = bounds.getIntersection({left, bounds.getY(), right - left, bounds.getHeight()});
-            const bool last = cells[ctx.chordEnd - 1].end >= end || ctx.chordEnd >= fits.size();
-            auto badgeArea = part;
-            if (memo && last && part.getWidth() >= 38) badgeArea = part.withTrimmedLeft(18);
-            auto free = drawFitBadges(g, badgeArea, clipFit(track, id, ctx.chordBegin));
-            if (memo && last) {
-                *memo = memoPlacement(part.withRight(free.getRight()));
-                if (!memo->isEmpty()) free.setRight(memo->getX());
-            }
+            const auto free = drawFitBadges(g, part, clipFit(track, id, ctx.chordBegin));
             if (i == first) caption.setRight(std::max(caption.getX(), free.getRight()));
         }
         return caption;
@@ -11988,6 +11982,20 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     }
                 }
             }
+            auto content = bounds;
+            if (project_ && (!track || clipMemoVisible_)) {
+                const char* kind = track && region.clipId ? "clip"
+                    : lane.kind == TimelineLane::section ? "section"
+                    : lane.kind == TimelineLane::chord ? "chord" : lane.kind == TimelineLane::scale ? "scale" : nullptr;
+                const auto* memoId = track ? region.clipId : region.objectId;
+                if (kind && memoId) {
+                    const auto memo = reserveMemo(content, caption);
+                    if (!memo.isEmpty()) {
+                        drawObjectMemo(g, memo, {kind, track ? project_->trackIds[int(*track)] : juce::String{}, juce::String::fromUTF8(memoId)},
+                                       juce::String::fromUTF8(region.label));
+                    }
+                }
+            }
             if (theory_ && !track && ((lane.kind == TimelineLane::chord && chordFitVisible_)
                                   || (lane.kind == TimelineLane::scale && scaleFitVisible_))) {
                 ostfstudio::TheoryGuide::ClipFit fit;
@@ -11995,22 +12003,7 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                 caption = drawFitBadges(g, caption, fit, lane.kind);
             }
             const auto* id = region.clipId ? region.clipId : region.fitId;
-            juce::Rectangle<int> memo;
-            if (track) caption = drawClipFits(*track, id, displaySpan, row, bounds, caption, clipMemoVisible_ ? &memo : nullptr);
-            if (project_ && bounds.getWidth() >= 32) {
-                const char* kind = track && region.clipId ? "clip"
-                    : lane.kind == TimelineLane::section ? "section"
-                    : lane.kind == TimelineLane::chord ? "chord" : lane.kind == TimelineLane::scale ? "scale" : nullptr;
-                const auto* memoId = track ? region.clipId : region.objectId;
-                if (kind && memoId) {
-                    if (!track) memo = memoPlacement(caption);
-                    if (!memo.isEmpty()) {
-                        drawObjectMemo(g, memo, {kind, track ? project_->trackIds[int(*track)] : juce::String{}, juce::String::fromUTF8(memoId)},
-                                       juce::String::fromUTF8(region.label));
-                        if (memo.getX() < caption.getRight()) caption.setRight(std::max(caption.getX(), memo.getX()));
-                    }
-                }
-            }
+            if (track) caption = drawClipFits(*track, id, displaySpan, row, content, caption);
             if (!track && project_ && bounds.getHeight()>=40) {
                 const auto startTick=std::llround((span.start-1)*project_->ticksPerBar);
                 const auto endTick=std::llround((span.end-1)*project_->ticksPerBar);
@@ -12398,10 +12391,12 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                     g.fillRoundedRectangle(clip.toFloat(), 3);
                     auto body = clip.reduced(0, 2);
                     auto labelArea = missing ? body : body.removeFromTop(std::min(14, body.getHeight() / 3));
-                    auto memo = clipMemoVisible_ ? memoPlacement(clip) : juce::Rectangle<int>{};
+                    auto content = clip;
+                    const auto memo = clipMemoVisible_ && audio->regionId.isNotEmpty()
+                        ? reserveMemo(content, labelArea) : juce::Rectangle<int>{};
                     if (!missing) {
                         if (i<clipFits_.size() && clipFits_[i].contains(audio->regionId))
-                            labelArea=drawClipFits(i,audio->regionId.toRawUTF8(),{start,endBar},area.withY(y).withHeight(rowHeight),clip,labelArea,clipMemoVisible_ ? &memo : nullptr);
+                            labelArea=drawClipFits(i,audio->regionId.toRawUTF8(),{start,endBar},area.withY(y).withHeight(rowHeight),content,labelArea);
                         std::optional<ostfstudio::ClipTiming> preview;
                         if (adjusting && !audio->timing.loop && !resizingAudioStart_ && audio->durationTicks > 0
                                 && previewAudioLength_ > audio->durationTicks) {
@@ -12425,10 +12420,9 @@ void MainComponent::drawArrangement(juce::Graphics& g, juce::Rectangle<int> area
                         g.fillRect(clip.getRight() - 3, clip.getY() + 1, 3, std::max(1, clip.getHeight() - 2));
                     }
                     g.setColour(juce::Colours::white);
-                    if (clip.getWidth() >= 32 && !memo.isEmpty() && audio->regionId.isNotEmpty()) {
+                    if (!memo.isEmpty())
                         drawObjectMemo(g, memo, {"audio", project_->trackIds[int(i)], audio->regionId}, label);
-                        if (memo.getX() < labelArea.getRight()) labelArea.setRight(std::max(labelArea.getX(), memo.getX()));
-                    }
+                    g.setColour(juce::Colours::white);
                     if (clip.getWidth() >= 25)
                         g.drawText((audio->timing.loop ? juce::String::charToString(0x21bb) + " " : juce::String()) + label, labelArea.reduced(3, 0), juce::Justification::centredLeft);
                 }
