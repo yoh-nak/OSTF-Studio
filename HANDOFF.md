@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Public Alpha 4 source archive check
+
+Run 52096358469 on 81ffa2032be9b7ea5f2c0c8289d37f6c30557d1a passed Windows build, tests and installer validation. After macOS capacity cancellation, attempt 2 passed Apple silicon build, tests and DMG installation. The offline Makefiles configure looked for generated/SdkStretchData.cpp instead of generated/Release/SdkStretchData.cpp. Use CMAKE_BUILD_TYPE for single-config generators. NMake offline generation passed locally with cached JUCE, jsoncons and Windows WebView2, including the explicit Release dependency on _stretch_v1.dll. No SDK or format change.
+
 ## Public Alpha 4 duration fixture
 
 Run 52093563539 at 9db97165dd79c5d7664ac3347171647388f0bbbb passed Windows compilation, 129 tests, packaging and installer checks. macOS compiled and passed 127/128. Duration check 37 had no modal window. Pass only two-tempos.ostf as a launch file and supply 720ms.offer.json through OSTF_TEST_DURATION_OFFER. Windows Release rebuilt and both duration regressions passed. No change to SDK or project data.

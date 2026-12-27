@@ -227,7 +227,14 @@ if (OSTF_STUDIO_BUILD_GUI)
     if(MSVC)
         target_compile_options(ostf_sdk_stretch PRIVATE /utf-8)
     endif()
-    set(stretch_data "${CMAKE_CURRENT_BINARY_DIR}/generated/$<CONFIG>/SdkStretchData.cpp")
+    # Makefile generators need a concrete output path during offline configuration.
+    get_property(stretch_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    if(stretch_multi_config)
+        set(stretch_config "$<CONFIG>")
+    else()
+        set(stretch_config "${CMAKE_BUILD_TYPE}")
+    endif()
+    set(stretch_data "${CMAKE_CURRENT_BINARY_DIR}/generated/${stretch_config}/SdkStretchData.cpp")
     add_custom_command(OUTPUT "${stretch_data}"
         COMMAND "${CMAKE_COMMAND}" "-DINPUT=$<TARGET_FILE:ostf_sdk_stretch>" "-DOUTPUT=${stretch_data}"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedSdkStretch.cmake"
