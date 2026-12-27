@@ -9,6 +9,18 @@ Studio pins `6cd49f4faa445822ec61a1b247a1bd70b5685dbe`. [Release scope](https://
 * The ostf.theory/1 report analyzes Core 6 or OSTFP 2 with notes or chart evidence. Native SDK review and functions handle ranking, chord regions, tone roles and progressions. Over-budget region splitting keeps the existing algorithm. Scale proposals use SDK collision-free IDs for equivalent gap additions. Test with tests/scale_take_context.js and the Studio theory guide smoke check.
 * Keep Studio timeline scopes, disabled-clip filtering, instrument presets, interactive scale choices and live Singer voice state. The singing DSP examples do not establish equivalent output for these user settings. The Studio SDK playback and pitch probes cover the existing paths. Codec availability, vendor application compatibility, GUI behavior and cross-platform verification are separate checks.
 
+### DAWproject clip rendering
+
+The optional `renderClips` settings on arrangement JSON and arrangement ZIP exports need the package-local SDK module for pitch preservation and regional transposition. The SDK archive alone cannot load a shared library by a path inside the ZIP. Studio builds the pinned clip_stretch.cpp and stages the native module beside the matching Python adapter for this operation. No native code is loaded from the input arrangement.
+
+For the test clip at 120 BPM, this example extends a 0.5-second WAV to 1.5 beats and raises it by twelve semitones. Replace the placeholder with the actual digest of the complete original WAV. The clip index starts at zero. Range positions are normalized to the source span.
+
+```json
+{"renderClips":[{"clip":0,"sourceSha256":"<64 hex digits>","warp":{"cycleBeats":1.5,"preservePitch":true},"pitchRanges":[{"start":0,"end":1,"semitones":12}]}]}
+```
+
+The ostf_sdk_clip_stretch test checks both containers, validates the rendered WAV digest, verifies the original input stays intact, and checks the missing-module refusal. For a 440 Hz signal the 18,000-frame output at 24 kHz measured 294 Hz with rate change alone, 440 Hz with pitch preservation and 880 Hz with the added octave. This test checks timing and pitch. It does not measure perceived quality.
+
 ### Chord and scale fit
 
 The native SDK theory/timeline.hpp Fit operation supplies pitch-class membership weighted by overlap ticks and percentage rounding. Studio keeps the original wide calculation above 9,007,199,254,740,991 ticks. The theory guide smoke test compares all 128 MIDI pitches against all 4096 masks, checks rounding for all integer ratios through 512 ticks, and checks empty and oversized inputs. The complete Timeline analysis requires unique gate IDs and has different reference and fallback behavior. Studio retains its own scope resolution for interactive edits and shared clips.

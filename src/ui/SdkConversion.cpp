@@ -4,6 +4,11 @@
 #include "ScaleAssets.h"
 #include <filesystem>
 
+namespace SdkStretchData {
+extern const unsigned char module[];
+extern const std::size_t size;
+}
+
 namespace ostfstudio {
 namespace {
 class ConversionPanel final : public juce::Component, private juce::Timer {
@@ -147,6 +152,11 @@ public:
         // Failure to stage the optional planner must not disable other conversions.
         if (juce::SystemStats::getEnvironmentVariable("OSTF_SDK_NODE", {}).isNotEmpty())
             file("scale-plan.cjs").replaceWithData(ScaleAssets::scaleplan_js, ScaleAssets::scaleplan_jsSize);
+        if (input.hasFileExtension("json;zip")) {
+            const auto native = file("native");
+            if (native.createDirectory().wasOk())
+                native.getChildFile("_stretch_v1" OSTF_STRETCH_SUFFIX).replaceWithData(SdkStretchData::module, SdkStretchData::size);
+        }
         using namespace WriterSdkData;
         if (!file("sdk.zip").replaceWithData(writersdk_zip,writersdk_zipSize)
             || !file("convert.py").replaceWithData(sdk_conversion_py,sdk_conversion_pySize)

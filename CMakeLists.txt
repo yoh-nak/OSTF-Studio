@@ -219,6 +219,22 @@ if (OSTF_STUDIO_BUILD_GUI)
         "${JUCE_MODULES_DIR}" "${JUCE_MODULES_DIR}/juce_core/zip/zlib")
     target_compile_definitions(ostf_sdk_reader PRIVATE ZLIB_CONST=1 JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
         JUCE_USE_CURL=0 "$<$<CONFIG:Debug>:DEBUG=1;_DEBUG=1>")
+    add_library(ostf_sdk_stretch MODULE "${ostf_sdk_dir}/src/clip_stretch.cpp")
+    target_include_directories(ostf_sdk_stretch PRIVATE third_party/signalsmith)
+    target_compile_features(ostf_sdk_stretch PRIVATE cxx_std_20)
+    set_target_properties(ostf_sdk_stretch PROPERTIES PREFIX "" OUTPUT_NAME "_stretch_v1"
+        SUFFIX "${CMAKE_SHARED_LIBRARY_SUFFIX}" CXX_VISIBILITY_PRESET hidden)
+    if(MSVC)
+        target_compile_options(ostf_sdk_stretch PRIVATE /utf-8)
+    endif()
+    set(stretch_data "${CMAKE_CURRENT_BINARY_DIR}/generated/$<CONFIG>/SdkStretchData.cpp")
+    add_custom_command(OUTPUT "${stretch_data}"
+        COMMAND "${CMAKE_COMMAND}" "-DINPUT=$<TARGET_FILE:ostf_sdk_stretch>" "-DOUTPUT=${stretch_data}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedSdkStretch.cmake"
+        DEPENDS ostf_sdk_stretch cmake/EmbedSdkStretch.cmake VERBATIM)
+    target_sources(ostf_sdk_reader PRIVATE "${stretch_data}")
+    set_property(SOURCE src/ui/SdkConversion.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+                 OSTF_STRETCH_SUFFIX="${CMAKE_SHARED_LIBRARY_SUFFIX}")
     target_link_libraries(ostf_sdk_reader PRIVATE jsoncons OSTFToolSdkData OSTFWriterSdkData OSTFScaleAdviser juce::juce_recommended_config_flags)
     if(WIN32)
         target_sources(ostf_sdk_reader PRIVATE ${ostf_sdk_dir}/src/byte_identity_win.cpp)
@@ -362,6 +378,8 @@ if (OSTF_STUDIO_BUILD_GUI)
     target_link_libraries(ostf_pitch_probe PRIVATE juce::juce_audio_formats)
     add_test(NAME ostf_audio_pitch_render COMMAND ostf_pitch_probe --self-test)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME ostf_sdk_clip_stretch COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/sdk_clip_stretch.py" "$<TARGET_FILE:ostf_sdk_stretch>")
         add_test(NAME ostf_sdk_conversion COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_conversion.py")
         add_test(NAME ostf_sdk_pitch_copy COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/sdk_pitch.py" "$<TARGET_FILE:ostf_pitch_probe>")
     endif()

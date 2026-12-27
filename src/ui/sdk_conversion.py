@@ -280,6 +280,17 @@ def describe_vocal_inputs(sdk, src, data, routes):
 def main(path):
     if sys.version_info < (3, 11):
         raise ValueError("Python 3.11+ required")
+    # The SDK resolves its private native backend beside _clip_warp.py.
+    # Stage only this module from the trusted bundle, never from the input ZIP.
+    native = ROOT / "native"
+    if path.suffix.lower() in (".json", ".zip") and native.is_dir():
+        import ostf_sdk
+        try:
+            with ZipFile(ROOT / "sdk.zip") as bundle:
+                (native / "_clip_warp.py").write_bytes(bundle.read("ostf_sdk/_clip_warp.py"))
+            ostf_sdk.__path__.insert(0, str(native))
+        except OSError:
+            pass  # SDK capabilities still offer the original rate-only route.
     from ostf_sdk import conversion_worker as sdk
     stream = BytesIO()
     sdk.serve(BytesIO(frame(dict(v=1, op="capabilities"))), stream, large=True)

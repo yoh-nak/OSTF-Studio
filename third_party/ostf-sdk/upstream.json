@@ -321,6 +321,11 @@
       "upstream": "examples/sdk/score-pdf/meadow.ostf",
       "path": "tests/fixtures/sdk/meadow.ostf",
       "sha256": "6625ace2073e79ae9102b9dd5b2ce95f6cd5b3aa3789e29313a89f7d94300162"
+    },
+    {
+      "upstream": "sdk/python/src/ostf_sdk/clip_stretch.cpp",
+      "path": "third_party/ostf-sdk/src/clip_stretch.cpp",
+      "sha256": "543ab02f9423767ccbed2073cc3e53c3687cc57fee393e5176885cde741cde43"
     }
   ],
   "generated": [

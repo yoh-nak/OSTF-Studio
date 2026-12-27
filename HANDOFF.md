@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — SDK clip stretch worker
+
+Branch codex/track-inspector after da89511. Reviewed 1.1.29 scope, developer guide, conversion-host instructions, dependency hashes and test_optional_pitch_and_warp at 6cd49f4faa445822ec61a1b247a1bd70b5685dbe. The 87-route test did not cover optional renderClips warp settings. Studio now embeds the private SDK backend for conversion only. See docs/SDK_REPLACEMENT_AUDIT.md for an example.
+
+Windows Release built and embedded module bytes matched. Verified 65 pinned files and four generated hashes. All 12 selected CTest checks passed, including JSON and ZIP clip render exports, missing-backend refusal, pitch copy, conversion, DAWproject, DSP, OSTFP and theory. macOS loading, external DAW playback, manual GUI, CI and installers remain unverified.
+
 ## 2026-12-27 — Native SDK chord and scale fit
 
 Branch codex/track-inspector after 0daf515. Reviewed the 1.1.29 scope, guide and native theory example at 6cd49f4faa445822ec61a1b247a1bd70b5685dbe. Added the unchanged MIT sdk/theory/timeline.hpp header to the pin. TheoryGuide uses ostf::theory::Fit for weighted note membership and rounding. Retain Studio's range handling above max_tick, disabled-clip filtering, reference overrides, region aggregation and interactive scope selection. The global audition example uses a sample namespace and does not establish a released Studio binding.

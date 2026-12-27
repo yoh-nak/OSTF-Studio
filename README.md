@@ -569,6 +569,8 @@ Choose **Convert → SDK file conversion...** to preview a saved file. Check the
 
 Available routes depend on the input. They include MIDI, MusicXML/MXL, DAWproject, SVP, VSQX, USTX, ChordPro and score extraction. Select lead or chorus for supported vocal exports. Check the listed options for each route. For example, enter `{"missingVelocity":92}` to supply missing velocities for DAWproject. The `ostf.theory/1` route saves a JSON analysis of Core 6 or OSTFP 2.
 
+When exporting an SDK arrangement JSON or ZIP to DAWproject, the `renderClips` option supports `pitchRanges` and pitch-preserving warp. Check `preservePitch` in the displayed capabilities. The worker needs the SHA-256 of the complete source WAV. See the [tested example](docs/SDK_REPLACEMENT_AUDIT.md#dawproject-clip-rendering).
+
 For built-in vocal exports, check the displayed melodic track and voice IDs. To nominate a melody without lyrics, enter `{"trackIds":["guitar"]}` with a track ID from the score. To restrict export to an existing voice, use an ID from `availableVoiceIds`, for example `{"voiceIds":["v.lead"]}`. The SDK checks the selection at preview time.
 
 For Core 6.0, the optional LibreSVIP 2.9.3 routes export SVP 100, VSQX 4 and USTX 0.6 by track. Choose a **LibreSVIP** entry and enter, for example, `{"trackIds":["upper","lower"]}` using IDs from `melodicTrackIds`. Review the pronunciation and excluded-track warnings. Set `OSTF_SDK_CONVERSION_PYTHON` to an absolute Python executable path for conversion-only dependencies. Standard voice export remains available.
