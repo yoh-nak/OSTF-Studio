@@ -9,6 +9,12 @@ Studio pins `6cd49f4faa445822ec61a1b247a1bd70b5685dbe`. [Release scope](https://
 * The ostf.theory/1 report analyzes Core 6 or OSTFP 2 with notes or chart evidence. Native SDK review and functions handle ranking, chord regions, tone roles and progressions. Over-budget region splitting keeps the existing algorithm. Scale proposals use SDK collision-free IDs for equivalent gap additions. Test with tests/scale_take_context.js and the Studio theory guide smoke check.
 * Keep Studio timeline scopes, disabled-clip filtering, instrument presets, interactive scale choices and live Singer voice state. The singing DSP examples do not establish equivalent output for these user settings. The Studio SDK playback and pitch probes cover the existing paths. Codec availability, vendor application compatibility, GUI behavior and cross-platform verification are separate checks.
 
+### Chord and scale fit
+
+The native SDK theory/timeline.hpp Fit operation supplies pitch-class membership weighted by overlap ticks and percentage rounding. Studio keeps the original wide calculation above 9,007,199,254,740,991 ticks. The theory guide smoke test compares all 128 MIDI pitches against all 4096 masks, checks rounding for all integer ratios through 512 ticks, and checks empty and oversized inputs. The complete Timeline analysis requires unique gate IDs and has different reference and fallback behavior. Studio retains its own scope resolution for interactive edits and shared clips.
+
+The 1.1.29 global audition example uses a sample host namespace. It does not define a Studio device binding for released projects. Persisting those example IDs or replacing Studio live voice state with a different DSP model would change existing sessions or playback.
+
 ### Track-based vocal export
 
 The 1.1.29 worker advertises separate Core 6 track and voice routes with the same VSQX and USTX identifiers. The host now preserves both when LibreSVIP 2.9.3 is available. The track route also supports SVP 100. The SDK requires constant tempo, 4/4 meter and compatible timing on a 480 PPQ grid. The host displays the first 128 melodic IDs and the total count. The SDK validates the selection and reports omissions, including lost pronunciation.

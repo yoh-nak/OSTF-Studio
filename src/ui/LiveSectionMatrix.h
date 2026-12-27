@@ -75,10 +75,8 @@ public:
                     segment.end = double(std::min(cell.end, ticks.getEnd()) - ticks.getStart()) / double(ticks.getLength());
                     if (i < fits.size() && c < fits[i].size()) {
                         const auto& local = fits[i][c];
-                        segment.fit.chord.inside += local.localChord.inside;
-                        segment.fit.chord.total += local.localChord.total;
-                        segment.fit.scale.inside += local.scale.inside;
-                        segment.fit.scale.total += local.scale.total;
+                        segment.fit.chord.add(local.localChord);
+                        segment.fit.scale.add(local.scale);
                     }
                 }
             }

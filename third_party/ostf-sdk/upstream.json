@@ -288,6 +288,11 @@
       "sha256": "4c3ae8c1e8e8400064c88f0e4743125b29c53117e191d9f9b54197b0d5e8dc08"
     },
     {
+      "upstream": "sdk/theory/timeline.hpp",
+      "path": "third_party/ostf-sdk/theory/timeline.hpp",
+      "sha256": "741a65871701b90034241a9e68947e8e7d35f503d08bbd307b4ab1bc8dd7ed80"
+    },
+    {
       "upstream": "sdk/theory/LICENSE",
       "path": "third_party/ostf-sdk/theory/LICENSE",
       "sha256": "ceeda1e161a3a9987ab0628d2d4980eaaabb36db4f707a6ec9c4f411cbe70968"

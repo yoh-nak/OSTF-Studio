@@ -10132,8 +10132,7 @@ ostfstudio::TheoryGuide::Fit MainComponent::globalFit(TimelineLane lane, size_t 
         const auto& fit = draggedNote_ && selectedTrack_ == i ? previewRegionFits_ : regionFits_[i];
         const auto& spans = lane == TimelineLane::chord ? fit.chords : fit.scales;
         if (region < spans.size()) {
-            total.inside += spans[region].inside;
-            total.total += spans[region].total;
+            total.add(spans[region]);
         }
     }
     return total;
@@ -10301,9 +10300,9 @@ juce::String MainComponent::noteFitReading() const {
     for (auto i = theory_->firstCell(double(note->startTick)); i < fits.size() && theory_->cells[i].start < note->endTick; ++i) {
         const auto& cell = theory_->cells[i];
         const auto duration = std::min(note->endTick, cell.end) - std::max(note->startTick, cell.start);
-        if (const int mask = theory_->chordMask(cell)) chord.add(theory_->contains(mask, note->pitch), duration);
+        if (const int mask = theory_->chordMask(cell)) chord.add(theory_->noteWeight(mask, note->pitch, duration));
         const auto s = theory_->scaleForNote(fits[i], *note);
-        if (s >= 0 && theory_->scales[s].mask) scale.add(theory_->contains(theory_->scales[s].mask, note->pitch), duration);
+        if (s >= 0 && theory_->scales[s].mask) scale.add(theory_->noteWeight(theory_->scales[s].mask, note->pitch, duration));
     }
     auto percent = [](const auto& fit) { return fit.total == 0 ? juce::String::charToString(0x2014) : juce::String(fit.percent()) + "%"; };
     return TRANS("Selected note") + "   " + TRANS("Chord tone fit") + " " + percent(chord) + "   " + TRANS("Scale fit") + " " + percent(scale);

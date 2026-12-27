@@ -5,6 +5,18 @@ using namespace ostfstudio;
 
 namespace {
 int modelChecks() {
+    // Compare SDK rounding with Studio's previous result, including half ties.
+    for (int total = 1; total <= 512; ++total)
+        for (int inside = 0; inside <= total; ++inside)
+            if (TheoryGuide::Fit{double(inside),double(total)}.percent()
+                != juce::roundToInt(100.0 * inside / total)) return 101;
+    if (TheoryGuide::Fit{}.percent() != -1 || TheoryGuide::Fit{0x1p53,0x1p54}.percent() != 50) return 102;
+    for (int pitch = 0; pitch < 128; ++pitch)
+        for (int mask = 0; mask < 4096; ++mask) {
+            const auto fit = TheoryGuide::noteWeight(mask, pitch, 37);
+            if (fit.total != (mask ? 37 : 0) || fit.inside != (TheoryGuide::contains(mask, pitch) ? 37 : 0)) return 103;
+        }
+    if (TheoryGuide::noteWeight(1, 60, 1LL << 54).percent() != 100) return 104;
     // C major, mid-measure ii-V-I, F held over V-I. Scales and keys have independent boundaries.
     auto score = juce::JSON::parse(R"({
       "song":{"key":{"state":"tonal","tonic":{"step":"C"},"mode":"major"}},

@@ -1,9 +1,26 @@
-#include "../../third_party/ostf-sdk/theory/functions.hpp"
+#include "../../third_party/ostf-sdk/theory/timeline.hpp"
 #include "ui/TheoryGuide.h"
 #include <algorithm>
 #include <map>
 
 namespace ostfstudio {
+int TheoryGuide::Fit::percent() const {
+    // The global lane combines several tracks. Keep Studio's wider accumulator
+    // when their combined weight exceeds the SDK's exact tick range.
+    if (total > double(ostf::theory::max_tick))
+        return juce::roundToInt(100 * inside / total);
+    return ostf::theory::Fit{static_cast<Tick>(inside), static_cast<Tick>(total)}.percent();
+}
+
+TheoryGuide::Fit TheoryGuide::noteWeight(int mask, int pitch, Tick duration) {
+    if (!mask || duration <= 0) return {};
+    if (duration > ostf::theory::max_tick)
+        return {TheoryGuide::contains(mask, pitch) ? double(duration) : 0.0, double(duration)};
+    ostf::theory::Fit weight;
+    weight.add(unsigned(mask), pitch, duration);
+    return {double(weight.inside), double(weight.total)};
+}
+
 namespace {
 int pitchClass(const juce::var& value) {
     auto step = value["step"].toString();
@@ -228,10 +245,10 @@ std::vector<TheoryGuide::TrackCell> TheoryGuide::analyse(std::size_t track, cons
             auto* clip = intervals ? &(*intervals)[result[i].chordBegin] : nullptr;
             const auto length = std::min(n.endTick, c.end) - std::max(n.startTick, c.start);
             if (const int mask = chordMask(c)) {
-                const bool inside = contains(mask, n.pitch);
-                result[i].chord.add(inside, length);
-                if (regions) regions->chords[size_t(c.chord)].add(inside, length);
-                if (clip) clip->chord.add(inside, length);
+                const auto weight = noteWeight(mask, n.pitch, length);
+                result[i].chord.add(weight);
+                if (regions) regions->chords[size_t(c.chord)].add(weight);
+                if (clip) clip->chord.add(weight);
             }
             const auto scale = scaleForNote(result[i], n);
             if (regions) {
@@ -245,7 +262,7 @@ std::vector<TheoryGuide::TrackCell> TheoryGuide::analyse(std::size_t track, cons
                             || (target.type == "chord" && c.chord >= 0 && target.id == chords[size_t(c.chord)].id)
                             || (target.type == "section" && std::find(c.sections.begin(), c.sections.end(), target.id) != c.sections.end());
                     });
-                    if (applies) regions->scales[size_t(region)].add(contains(s.mask, n.pitch), length);
+                    if (applies) regions->scales[size_t(region)].add(noteWeight(s.mask, n.pitch, length));
                 };
                 if (timedScaleCount == 0 && songScale >= 0) addScaleFit(songScale, 0);
                 for (int index : c.scales) {
@@ -254,9 +271,9 @@ std::vector<TheoryGuide::TrackCell> TheoryGuide::analyse(std::size_t track, cons
                 }
             }
             if (scale >= 0 && scales[scale].mask) {
-                const bool inside = contains(scales[scale].mask, n.pitch);
-                result[i].scale.add(inside, length);
-                if (clip) clip->scale.add(inside, length);
+                const auto weight = noteWeight(scales[scale].mask, n.pitch, length);
+                result[i].scale.add(weight);
+                if (clip) clip->scale.add(weight);
             }
         }
     }
@@ -266,8 +283,7 @@ std::vector<TheoryGuide::TrackCell> TheoryGuide::analyse(std::size_t track, cons
         auto end = first + 1;
         Fit total = result[first].chord;
         while (end < cells.size() && cells[end].chord == cells[first].chord) {
-            total.inside += result[end].chord.inside;
-            total.total += result[end].chord.total;
+            total.add(result[end].chord);
             ++end;
         }
         for (auto i = first; i < end; ++i) {

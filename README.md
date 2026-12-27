@@ -559,6 +559,10 @@ Track headers show mute in yellow, solo in blue and record arm in red. The headp
 
 The Track menu offers initial and cursor-position MIDI patches. Select Program Change, CC 0 or CC 32 below the piano roll to edit changes over time. ChatGPT import analysis has Arrangement, Lyric and Vocal focus modes and a model-list refresh in the connected account menu.
 
+## Chord and scale fit
+
+The development build uses the SDK to weight chord and scale fit by the duration of each note inside the region. Studio retains the selected reference scale, clip filtering and timeline scope. Empty regions have no percentage.
+
 ## SDK file conversion
 
 Choose **Convert → SDK file conversion...** to preview a saved file. Check the warnings and omissions before accepting a new copy. The open song and existing files remain unchanged. Configure Python 3.11 or later under **Settings → SDK writer Python**.

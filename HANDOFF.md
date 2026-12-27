@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — Native SDK chord and scale fit
+
+Branch codex/track-inspector after 0daf515. Reviewed the 1.1.29 scope, guide and native theory example at 6cd49f4faa445822ec61a1b247a1bd70b5685dbe. Added the unchanged MIT sdk/theory/timeline.hpp header to the pin. TheoryGuide uses ostf::theory::Fit for weighted note membership and rounding. Retain Studio's range handling above max_tick, disabled-clip filtering, reference overrides, region aggregation and interactive scope selection. The global audition example uses a sample namespace and does not establish a released Studio binding.
+
+Windows Release rebuilt. Verified 64 upstream files and four generated hashes. All 11 targeted CTest cases passed, including theory guide, piano edits, track view, live session, transport and scale context. Theory guide checks 128 pitches times 4096 masks, all integer ratios for totals from 1 to 512, empty input and oversized totals. The executable path and local SDK launcher were checked. No new CI, installer, macOS or physical audio tests.
+
 ## 2026-12-27 — SDK conversion transactions and vocal selection hints
 
 On `codex/track-inspector` after 67717a6, reviewed the 1.1.29 scope, guide, package extraction and vocal projections at `6cd49f4faa445822ec61a1b247a1bd70b5685dbe`. Some instrumental tracks require explicit trackIds. Built-in vocal exports now show track and voice IDs from the source or the SDK digest-checked score projection. Corrupt packages provide no hints. No changes to playback or default writers.

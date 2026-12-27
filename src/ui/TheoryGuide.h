@@ -25,9 +25,10 @@ public:
     struct Progression { Tick start, end; juce::String label; };
     struct Fit {
         double inside = 0, total = 0;
-        void add(bool matches, Tick ticks) { total += double(ticks); if (matches) inside += double(ticks); }
-        int percent() const { return total == 0 ? -1 : juce::roundToInt(100 * inside / total); }
+        void add(Fit weight) { inside += weight.inside; total += weight.total; }
+        int percent() const;
     };
+    static Fit noteWeight(int mask, int pitch, Tick duration);
     struct ClipFit { Fit chord, scale; };
     struct RegionFits { std::vector<Fit> chords, scales; };
     using ChordFits = std::map<std::size_t, ClipFit>; // First analysis cell in each chord interval.
