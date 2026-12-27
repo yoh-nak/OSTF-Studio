@@ -286,6 +286,9 @@ juce::var MainComponent::saveTools(std::size_t track) const {
     return entries;
 }
 void MainComponent::restoreTools(std::size_t track,const juce::var& data) {
+    if (project_ && project_->chordVoicingTrack == track)
+        track = globalToolOwner - rackIndex(ostfstudio::TimelineLane::chord);
+    if (globalOwner(track) && !acceptsLanePlugins(globalToolOwner-track)) return;
     auto& strip=toolChain(track);
     if (const auto* entries=data.getArray()) for (const auto& entry:*entries) {
         auto slot=std::make_unique<ToolSlot>();
@@ -313,6 +316,9 @@ void MainComponent::openTool(std::size_t track,ToolSlot& slot) {
     statusLabel_.setText(TRANS("Tool is not installed") + " / " + slot.name,juce::dontSendNotification);
 }
 void MainComponent::addTool(std::size_t track,const juce::PluginDescription& type,ToolSlot* existing) {
+    if (project_ && project_->chordVoicingTrack == track)
+        track = globalToolOwner - rackIndex(ostfstudio::TimelineLane::chord);
+    if (globalOwner(track) && !acceptsLanePlugins(globalToolOwner-track)) return;
     if (!project_ || (!globalOwner(track) && track>=trackControls_.size()) || recordTrack_) return;
     const bool global=globalOwner(track);
     const bool audio=!global && project_->trackKinds[track]==ostfstudio::TrackKind::audio;

@@ -88,6 +88,21 @@ public:
         rowNames.clear();
         for (int i=0;i<chords.getNumItems();++i) rowNames.add(chords.getItemText(i));
         int currentRow=chords.getSelectedItemIndex();
+        voicings.clear();
+        if (lane == Lane::chord) {
+            const auto entries = score["harmony"]["chords"];
+            if (auto* list = entries.getArray()) for (const auto& item : *list) {
+                auto interval = span(item);
+                if (section.isObject()) interval = interval.getIntersectionWith(span(section));
+                if (interval.isEmpty()) continue;
+                VoiceColumn column {interval, item["label"].toString(), {}, interval.contains(tick)};
+                const auto pitches = item["voicing"]["pitches"];
+                if (auto* values = pitches.getArray()) for (const auto& pitch : *values)
+                    if (juce::isPositiveAndBelow(int(pitch), 128)) column.keys.push_back(int(pitch));
+                voicings.push_back(std::move(column));
+            }
+        }
+        repaint();
         if (lane==Lane::scale) {
             rowNames.clear(); rowTicks.clear(); currentRow=-1;
             const auto whole=section.isObject()?span(section):juce::Range<Tick>{0,songEnd};
@@ -191,7 +206,67 @@ public:
         value.setBounds(row.removeFromLeft(std::min(270,steps.isVisible()?row.getWidth()/2:row.getWidth())).reduced(2));
         if(steps.isVisible()) steps.setBounds(row.removeFromLeft(std::min(240,row.getWidth())).reduced(2));
         message.setBounds(area.removeFromBottom(24));
-        progression.setBounds(area.reduced(2));
+        roll = {};
+        if (lane == Lane::chord) {
+            progression.setBounds(area.removeFromLeft(std::min(270,area.getWidth()/4)).reduced(2));
+            roll = area.reduced(3,2);
+        } else progression.setBounds(area.reduced(2));
+    }
+    void paint(juce::Graphics& g) override {
+        if (roll.isEmpty() || lane != Lane::chord) return;
+        auto area = roll;
+        g.setColour(juce::Colour(0xff17232e));
+        g.fillRect(area);
+        g.setColour(juce::Colour(0xff73dfcc));
+        g.drawText(TRANS("Chord Voicings") + "   /   " + TRANS("Read-only score overview"),
+                   area.removeFromTop(22).reduced(5,0), juce::Justification::centredLeft);
+        if (area.getHeight() < 24 || voicings.empty()) return;
+        const int selected = std::max(0, chords.getSelectedItemIndex());
+        const int count = std::min(int(voicings.size()), std::max(1, area.getWidth()/110));
+        const int first = juce::jlimit(0, int(voicings.size())-count, selected-count/2);
+        const auto begin = voicings[size_t(first)].span.getStart();
+        const auto end = voicings[size_t(first+count-1)].span.getEnd();
+        if (end <= begin) return;
+        int low = 128, high = -1;
+        for (int i=first; i<first+count; ++i) for (int key : voicings[size_t(i)].keys) {
+            low = std::min(low,key);
+            high = std::max(high,key);
+        }
+        if (high < 0) { low = 48; high = 71; }
+        low = std::max(0,low-2);
+        high = std::min(127,high+2);
+        auto keyboard = area.removeFromLeft(46);
+        auto header = area.removeFromTop(20);
+        const float step = float(area.getHeight()) / float(high-low+1);
+        auto y = [&](int k) { return float(area.getY()) + step * float(high-k); };
+        auto x = [&](Tick t) { return area.getX()+juce::roundToInt(area.getWidth()*double(t-begin)/double(end-begin)); };
+        g.setFont(11.f);
+        for (int k=low; k<=high; ++k) {
+            const bool black = juce::MidiMessage::isMidiNoteBlack(k);
+            g.setColour(juce::Colour(black ? 0xff18212a : 0xff23323e));
+            g.fillRect(float(area.getX()), y(k), float(area.getWidth()), step);
+            g.setColour(juce::Colour(black ? 0xff10181f : 0xffc8d5d9));
+            g.fillRect(float(keyboard.getX()), y(k), black ? 32.f : 45.f, std::max(.5f,step-.5f));
+            if ((step >= 12 || k%12 == 0) && step >= 1) {
+                g.setColour(black ? juce::Colours::white : juce::Colours::black);
+                g.drawText(juce::MidiMessage::getMidiNoteName(k,true,true,3), keyboard.getX()+2,
+                           juce::roundToInt(y(k)+step*.5f)-6, 29,12,juce::Justification::centredLeft);
+            }
+        }
+        for (int i=first; i<first+count; ++i) {
+            const auto& col = voicings[size_t(i)];
+            const int left = x(col.span.getStart()), width = x(col.span.getEnd())-left;
+            if (width < 1) continue;
+            g.setColour(juce::Colour(col.selected ? 0xff33665f : 0xff53476a));
+            g.fillRect(left,header.getY(),width,header.getHeight());
+            g.setColour(juce::Colours::white);
+            if (width>8) g.drawText(col.label, left+4,header.getY(),width-8,header.getHeight(),juce::Justification::centredLeft);
+            g.setColour(juce::Colour(0xff435765));
+            g.drawVerticalLine(left,float(area.getY()),float(area.getBottom()));
+            g.setColour(juce::Colour(col.selected ? 0xff78e3ca : 0xffb6aada));
+            if (col.keys.empty()) g.drawText("-",left,area.getY(),width,area.getHeight(),juce::Justification::centred);
+            for (int key : col.keys) g.fillRect(float(left+1),y(key),float(std::max(1,width-2)),std::max(1.f,step-1.f));
+        }
     }
 private:
     int getNumRows() override { return rowNames.size(); }
@@ -267,6 +342,14 @@ private:
     juce::var original,draft;
     std::vector<Tick> sectionTicks,chordTicks;
     juce::Range<Tick> chordRange;
+    struct VoiceColumn {
+        juce::Range<Tick> span;
+        juce::String label;
+        std::vector<int> keys;
+        bool selected;
+    };
+    std::vector<VoiceColumn> voicings;
+    juce::Rectangle<int> roll;
     std::vector<Tick> rowTicks;
     juce::StringArray rowNames;
     juce::ComboBox chordRoot,chordQuality,chordBass;

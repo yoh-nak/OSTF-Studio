@@ -1,5 +1,11 @@
 # OSTF Studio development handoff
 
+## 2026-12-27 — Chord lane and derived theory views
+
+- Branch `codex/track-inspector` after `852aef1`. Chord selection opens a read-only roll of authored voicing pitches next to the progression. The projected analysis index remains for older sessions but has no arrangement row or mixer strip. Legacy voicing tool slots load on Chords. Degree and function have clip information and notes only. The audition route runs only in monitor mode.
+- Reviewed SDK 1.1.28 at `79bc4952583accfb0d1d65a9db8c9f11f8637ecc`, existing OstfpPreview projection and both OSTF and OSTFP examples. Paper Lantern Replies has 9 tracks and 55 voiced chords, Blue Hour Waltz has 7 tracks and 127 voiced chords. Neither project relies on a Studio voicing strip. No demo, schema, SDK or writer changes.
+- Windows x64 Release target OSTFStudio-ChordLane in build-win-plugins. All 13 targeted CTests passed. Verified both snapshots after rebuilding the theory clip card and test. Use OSTF_CHORD_ROLL_PNG and OSTF_EXPANDED_PNG with the cc_demo test for inspector snapshots. Hardware playback, third-party devices, CI, packaging and macOS unverified.
+
 ## 2026-12-27 — Global lane audition
 
 - Branch `codex/track-inspector` after `01a66d0`. Select a global header or clip, pick an instrument and add FX. Audition in the Scale Editor tool. Test with another lane, change the selected MIDI track, reorder or bypass FX, then clear the instrument to hear the tool directly through the lane's FX.

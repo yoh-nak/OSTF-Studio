@@ -476,7 +476,6 @@ ViewButton::Icon MixerPanel::trackIcon(const ostfstudio::OstfpPreview& project,s
 void MixerPanel::setTracks(const ostfstudio::OstfpPreview& project) {
     setCaptureAvailable({}, false);
     trackIds_ = project.trackIds;
-    if (project.chordVoicingTrack) trackIds_.add({});
     std::erase_if(hiddenTrackIds_, [&](const auto& id) { return !trackIds_.contains(id); });
     strips_.clear();
     buses_.clear();
@@ -487,7 +486,7 @@ void MixerPanel::setTracks(const ostfstudio::OstfpPreview& project) {
     const auto& tracks = project.trackLanes;
     channels_.assign(tracks.size(), {});
     if (project.chordVoicingTrack) channels_[*project.chordVoicingTrack].muted = true;
-    trackOrder_.resize(tracks.size());
+    trackOrder_.resize(project.sourceTrackCount());
     std::iota(trackOrder_.begin(), trackOrder_.end(), std::size_t{0});
     std::stable_sort(trackOrder_.begin(), trackOrder_.end(), [&](auto a, auto b) { return project.mixerGroups[a] < project.mixerGroups[b]; });
     caption_.setText(project.chordVoicings > 0

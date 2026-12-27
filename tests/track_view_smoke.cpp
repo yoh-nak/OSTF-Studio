@@ -536,9 +536,9 @@ private:
         if (lead >= 0) studio.selectTrack(size_t(lead));
         if (lead < 0 || backing < 0 || project.primaryMelodyTrack != size_t(lead)
             || studio.selectedTrack_ != size_t(lead) || !studio.vocalLane_.isVisible()) return 3;
-        if (!project.chordVoicingTrack || studio.displayedTrackOrder().front() != *project.chordVoicingTrack
-            || studio.displayedTrackOrder()[1] != size_t(lead)
-            || studio.trackRows_[*project.chordVoicingTrack].getBottom() >= studio.trackGroupBounds(lead).getY()
+        if (!project.chordVoicingTrack || studio.displayedTrackOrder().front() != size_t(lead)
+            || !studio.trackRows_[*project.chordVoicingTrack].isEmpty()
+            || studio.trackPicker_.getNumItems() != int(project.sourceTrackCount())
             || studio.trackRows_[lead].getBottom() >= studio.trackGroupBounds(backing).getY()) return 16;
         for (const auto track : {lead,backing}) {
             for (const auto& lane : project.partLyricLanes.at(track)) {
@@ -1660,16 +1660,23 @@ private:
         if (!studio.openPreview(voicedInput,{},true) || !studio.project_->chordVoicingTrack) return 152;
         const auto voicing=*studio.project_->chordVoicingTrack;
         studio.selectTrack(voicing);
-        if (!studio.trackControls_[voicing]->tools.isVisible()) return 153;
-        studio.addTool(voicing,*motif);
-        if (!studio.trackControls_[voicing]->toolSlots.empty()) return 154;
+        const auto chordLane = studio.rackIndex(ostfstudio::TimelineLane::chord);
+        auto* stack = studio.inspectorView_.getViewedComponent();
+        if (studio.displayedLane_ != chordLane || !studio.globalEditor_.isVisible() ||
+            studio.pianoGrid_.isVisible() || !stack || !stack->findChildWithID("inspector-instrument") ||
+            !stack->findChildWithID("inspector-fx") || !stack->findChildWithID("inspector-tools")) return 153;
+        for (auto lane : {studio.degreeRack, studio.functionRack}) {
+            studio.addTool(studio.globalToolOwner-lane,*scale);
+            if (!studio.laneTools_[lane].toolSlots.empty()) return 154;
+        }
         studio.addTool(voicing,*scale);
-        if (studio.trackControls_[voicing]->toolSlots.size()!=1) return 155;
+        if (!studio.trackControls_[voicing]->toolSlots.empty() || studio.laneTools_[chordLane].toolSlots.size()!=1) return 155;
         juce::MemoryOutputStream voicingPack;
         if (ostfstudio::writeOstfpPreview(*studio.project_,studio.sessionMix(),voicingPack).failed()) return 156;
         juce::MemoryInputStream vin(voicingPack.getData(),voicingPack.getDataSize(),false);
         if (ostfstudio::readOstfpPreview(vin,recovered).failed() || !recovered->savedMix ||
-            recovered->savedMix->trackTools.count("studio-chord-voicing")!=1) return 157;
+            recovered->savedMix->trackTools.count("studio-chord-voicing") ||
+            recovered->savedMix->globalTools.size()!=1 || recovered->savedMix->globalTools[0]["lane"]!="chord") return 157;
         studio.editTracks(ostfstudio::TrackKind::drum);
         const auto drum=studio.selectedTrack_.value();
         const auto generator=typeFor("OSTF Rhythm Generator");
@@ -2758,6 +2765,10 @@ int checkLiveSession(const juce::File& fixture) {
         }
         if (degree.getHeight()<=main.timelineRowHeight() || main.globalRackAt(degree.getCentre())!=MainComponent::degreeRack
             || main.rowOverlay_.findChildWithID("lane-tools-scale")!=nullptr || !capture("OSTF_TIMELINE_PNG")) return 69;
+        const auto chordRow = main.globalRows_[main.rackIndex(ostfstudio::TimelineLane::chord)];
+        main.mouseDown(pointer(main,2).withNewPosition(juce::Point<int>(chordRow.getX()+main.trackHeaderWidth+12,chordRow.getCentreY())));
+        if (!main.globalEditor_.isVisible() || main.pianoGrid_.isVisible() || main.performanceLane_.isVisible() ||
+            !capture("OSTF_CHORD_ROLL_PNG")) return 208;
         auto& resize=main.globalSizes_[MainComponent::degreeRack];
         resize.mouseDown(pointer(resize,2));
         resize.mouseDrag(pointer(resize,40));
@@ -2768,16 +2779,10 @@ int checkLiveSession(const juce::File& fixture) {
         if (main.pianoGrid_.isVisible() || !main.noNoteEditor() || !capture("OSTF_EXPANDED_PNG")) return 81;
         if (!main.details_ || main.details_->ticks.isEmpty()) return 87;
         if (main.displayedLane_!=MainComponent::degreeRack) return 88;
-        if (!main.clipCard_.isVisible() || !main.inspectorView_.getViewedComponent()->findChildWithID("inspector-tools")) return 89;
         auto* globalStack = main.inspectorView_.getViewedComponent();
-        auto* laneFx = globalStack->findChildWithID("inspector-fx");
-        if (!laneFx || !globalStack->findChildWithID("inspector-instrument") ||
-            !main.laneInstrumentPanel_.findChildWithID("instrument-browser") ||
-            main.laneEdit_.isEnabled() || main.laneClear_.isEnabled() ||
-            laneFx->getY() < main.laneInstrumentPanel_.getBottom() ||
-            laneFx->getBottom() > globalStack->findChildWithID("inspector-tools")->getY() ||
-            &main.effectChain(false, MainComponent::globalToolOwner-MainComponent::degreeRack) !=
-                &main.laneAudio_[MainComponent::degreeRack].effects) return 208;
+        if (main.clipCard_.getParentComponent()!=globalStack || !main.clipCard_.isVisible() || globalStack->findChildWithID("inspector-tools") ||
+            globalStack->findChildWithID("inspector-instrument") || globalStack->findChildWithID("inspector-fx") ||
+            main.globalToolDropAt(expanded.getCentre())) return 209;
         main.inspectorNotes_.setMarkdown("Degree observations");
         if (main.laneMemos_.objects[{"global",{},"degree"}]!="Degree observations") return 207;
         resize.assignHeight(degree.getHeight());

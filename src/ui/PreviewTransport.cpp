@@ -366,6 +366,7 @@ juce::Result PreviewTransport::preparePlayback(const ostfstudio::OstfpPreview& p
             instruments_[track].instance = setup.instrument;
         }
         inserts_ = inserts;
+        if (!monitorOnly) inserts_.globalPreviews.clear();
         const auto preparePreview = [&](juce::AudioProcessor* processor) {
             if (!processor) return;
             processor->setPlayHead(this);
@@ -413,6 +414,8 @@ juce::Result PreviewTransport::makeMidiTimelines(const ostfstudio::OstfpPreview&
         if (route.outputTrack && *route.outputTrack < sharedHosts.size())
             sharedHosts[*route.outputTrack] = true;
     for (std::size_t track = 0; track < std::min(project.pitchedNotes.size(), instruments_.size()); ++track) {
+        // Projected chord pitches are analysis data, never performed note events.
+        if (project.chordVoicingTrack == track) continue;
         const auto setup = track < tracks.size() ? tracks[track] : TrackSetup{};
         if (!setup.playSource) continue;
         const auto outputTrack = setup.outputTrack.value_or(track);

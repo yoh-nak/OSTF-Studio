@@ -549,6 +549,9 @@ private:
         {"function","Function",ostfstudio::TimelineLane::none}
     };
     static constexpr size_t degreeRack = std::size(globalRacks)-2, functionRack = degreeRack+1;
+    static bool acceptsLanePlugins(size_t lane) {
+        return lane < std::size(globalRacks) && globalRacks[lane].kind != ostfstudio::TimelineLane::none;
+    }
     static bool globalOwner(size_t i) { return globalToolOwner-i < std::size(globalRacks); }
     std::array<ToolChain,std::size(globalRacks)> laneTools_;
     struct LaneAudio {

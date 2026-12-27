@@ -108,6 +108,11 @@ bool checkPerformanceAudio() {
                     event.samplePosition != (msg.isNoteOn() ? 12 : 45)) return false;
             }
         }
+        if (monitor->preparePlayback(song, {}, devices, 960, 96).failed()) return false;
+        samples.clear();
+        monitor->renderBlock(samples.getArrayOfWritePointers(), 2, 96);
+        if (samples.getMagnitude(0,96) > .001f || tool.blocksProcessed != 2 ||
+            second.blocksProcessed != 2 || synth.blocksProcessed != 2 || fx.blocksProcessed != 1) return false;
     }
     PerformanceProbe fx1(true), fx2(true), probe;
     PreviewTransport::Inserts inserts{};

@@ -178,10 +178,10 @@ constexpr struct { const char* title; const char* resource; bool showOpeningTake
     {"First Light Vector (Trance)", "firstlightvector_ostfp"},
 };
 using ostfstudio::TimelineLane;
-constexpr TimelineLane selectableTimelineLanes[] {TimelineLane::section, TimelineLane::chord, TimelineLane::voicing,
+constexpr TimelineLane selectableTimelineLanes[] {TimelineLane::section, TimelineLane::chord,
     TimelineLane::key, TimelineLane::scale, TimelineLane::meter, TimelineLane::tempo,
     TimelineLane::displayLyrics, TimelineLane::pronunciation};
-constexpr const char* timelineMenuLabels[] {"Sections", "Chords", "Chord Voicings", "Keys", "Scales", "Meter", "Tempo",
+constexpr const char* timelineMenuLabels[] {"Sections", "Chords", "Keys", "Scales", "Meter", "Tempo",
     "Display lyrics", "Pronunciation"};
 static_assert(std::size(selectableTimelineLanes) == std::size(timelineMenuLabels));
 
@@ -1016,7 +1016,7 @@ MainComponent::MainComponent(ostfstudio::HostAudio* host) : hostAudio_(host) {
     }
     const std::pair<HeightGroup, const char*> scopes[] {
         {HeightGroup::all, "All tracks"}, {HeightGroup::global, "Global tracks"}, {HeightGroup::lanes, "Timeline lanes"},
-        {HeightGroup::voicing, "Voicing"}, {HeightGroup::melody, "Melody"}, {HeightGroup::vocal, "Vocal"},
+        {HeightGroup::melody, "Melody"}, {HeightGroup::vocal, "Vocal"},
         {HeightGroup::arrangement, "Arrangement tracks"}, {HeightGroup::pitched, "Pitched tracks"},
         {HeightGroup::drums, "Drum tracks"}, {HeightGroup::audio, "Audio tracks"},
         {HeightGroup::outputs, "Output tracks"}, {HeightGroup::master, "Master"},
@@ -2085,8 +2085,6 @@ void MainComponent::menuItemSelected(int item, int) {
                     verticalScroll_.setCurrentRangeStart(offset, juce::dontSendNotification);
                     resized();
                 }
-            } else if (lane == TimelineLane::voicing && project_->chordVoicingTrack.value_or(trackRows_.size()) < trackRows_.size()) {
-                revealRow(trackRows_[*project_->chordVoicingTrack]);
             }
         }
         repaint();
@@ -2567,12 +2565,17 @@ void MainComponent::layoutTrackInspector(juce::Rectangle<int> editor) {
         inspectorView_.setBounds(area);
         layoutClipCard();
         if (changed) {
-            inspectorView_.setViewedComponent(new InspectorStack(inspectorNotes_));
-            if (lane) {
-                showLaneAudio(*lane);
-                showEffects(false, globalToolOwner-*lane);
+            auto* stack = new InspectorStack(inspectorNotes_);
+            inspectorView_.setViewedComponent(stack);
+            if (lane && !acceptsLanePlugins(*lane)) {
+                stack->setClipDisplay(clipCard_);
+            } else {
+                if (lane) {
+                    showLaneAudio(*lane);
+                    showEffects(false, globalToolOwner-*lane);
+                }
+                showToolMenu(lane ? globalToolOwner-*lane : *next);
             }
-            showToolMenu(lane ? globalToolOwner-*lane : *next);
             inspectorView_.setViewPosition(0,0);
         }
         return;
@@ -2784,17 +2787,13 @@ template<class Heading, class Track>
 void visitArrangementRows(const ostfstudio::OstfpPreview& project, const std::vector<size_t>& order, Heading heading, Track draw) {
     bool special = false, arrangement = false;
     for (const auto track : order) {
-        if (project.chordVoicingTrack == track) {
-            heading("VOICING TRACK");
-        } else {
-            if (!special && (project.isMelodyOrLyricTrack(track) || !project.specialTrackNames.isEmpty())) {
-                heading("MELODY / LYRICS TRACKS");
-                special = true;
-            }
-            if (!arrangement && !project.isMelodyOrLyricTrack(track)) {
-                heading("ARRANGEMENT TRACKS");
-                arrangement = true;
-            }
+        if (!special && (project.isMelodyOrLyricTrack(track) || !project.specialTrackNames.isEmpty())) {
+            heading("MELODY / LYRICS TRACKS");
+            special = true;
+        }
+        if (!arrangement && !project.isMelodyOrLyricTrack(track)) {
+            heading("ARRANGEMENT TRACKS");
+            arrangement = true;
         }
         draw(track);
     }
@@ -2805,11 +2804,8 @@ void visitArrangementRows(const ostfstudio::OstfpPreview& project, const std::ve
 std::vector<std::size_t> MainComponent::displayedTrackOrder() const {
     std::vector<std::size_t> order;
     if (!project_) return order;
-    for (std::size_t i = 0; i < project_->trackLanes.size(); ++i)
-        if (project_->chordVoicingTrack != i || (timelineLaneMask_ & laneBit(TimelineLane::voicing)) != 0)
-            order.push_back(i);
+    for (std::size_t i = 0; i < project_->sourceTrackCount(); ++i) order.push_back(i);
     const auto rank = [this](size_t i) {
-        if (project_->chordVoicingTrack == i) return std::pair{0, 0};
         if (project_->primaryMelodyTrack == i) return std::pair{1, 0};
         if (!canReorderTrack(i)) return std::pair{2, 0};
         const auto position = arrangementOrder_.indexOf(project_->trackIds[int(i)]);
@@ -3082,18 +3078,6 @@ void MainComponent::itemDropped(const SourceDetails& details) {
             }
         }
         return;
-    }
-    if ((id.startsWith("ostf-vst3:") || id.startsWith("ostf-tool:")) && project_ && project_->chordVoicingTrack) {
-        const auto i=*project_->chordVoicingTrack;
-        if (i<trackControls_.size()) {
-            auto& button=trackControls_[i]->tools;
-            if (button.isShowing() && button.getLocalBounds().contains(button.getLocalPoint(this,details.localPosition))) {
-                if (const auto plugin = pluginBrowser_->find(id.substring(10)); plugin && advertisesTrackTool(*plugin)) {
-                    addTool(i, *plugin);
-                    return;
-                }
-            }
-        }
     }
     const auto p = mixer_.getLocalPoint(this,details.localPosition);
     const bool inMixer = mixer_.isVisible() && mixer_.getBounds().contains(details.localPosition);
@@ -3758,6 +3742,10 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
     }
     for (std::size_t i = 0; i < trackControls_.size(); ++i) {
         const auto& track = *trackControls_[i];
+        if (project_->chordVoicingTrack == i) {
+            tracks.emplace_back().playSource = false;
+            continue;
+        }
         const auto destination = track.outputTrack.value_or(i);
         tracks.push_back({track.outputTrack, track.playableInstrument ? track.instance.get() : nullptr, track.midiChannel});
         auto& route = tracks.back();
@@ -3811,7 +3799,8 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
                 inserts.keyTracks[fx.effect.get()]=tracks[size_t(key)].outputTrack.value_or(size_t(key));
         }
     };
-    for (size_t i = 0; i < laneTools_.size(); ++i) {
+    if (monitorOnly) for (size_t i = 0; i < laneTools_.size(); ++i) {
+        if (!acceptsLanePlugins(i)) continue;
         PreviewTransport::GlobalPreview preview;
         for (const auto& slot : laneTools_[i].toolSlots)
             if (slot->enabled && slot->preview && slot->processor() && slot->editor && slot->editor->isVisible())
@@ -3822,7 +3811,7 @@ void MainComponent::startTransport(bool recording, bool replaceConfirmed, bool m
         inserts.globalPreviews.push_back(std::move(preview));
     }
     for (std::size_t i = 0; i < outputControls_.size(); ++i) copyEffects(outputControls_[i].effects, inserts[i]);
-    for (std::size_t i = 0; i < std::min(trackControls_.size(), PreviewTransport::maxTracks); ++i)
+    for (std::size_t i = 0; i < std::min(project_->sourceTrackCount(), PreviewTransport::maxTracks); ++i)
         if ((!monitorOnly || tracks[i].instrument || tracks[i].monitorInput>=0 || (inputTrack && i == monitorDest)) && !tracks[i].external && !tracks[i].frozen) copyEffects(trackControls_[i]->effects, inserts[PreviewTransport::outputCount + i]);
     auto start = cursorTick_ >= project_->playbackEndTick() ? 0 : std::max<juce::int64>(0, cursorTick_);
     PreviewTransport::TakeOptions take;
@@ -5171,9 +5160,9 @@ void MainComponent::adoptProject(std::unique_ptr<ostfstudio::OstfpPreview> next,
         output.size.assignHeight(100);
     }
     trackPicker_.clear(juce::dontSendNotification);
-    for (std::size_t i = 0; i < project_->trackLanes.size(); ++i)
+    for (std::size_t i = 0; i < project_->sourceTrackCount(); ++i)
         trackPicker_.addItem(juce::String::fromUTF8(project_->trackLanes[i].label), static_cast<int>(i + 1));
-    trackPicker_.setEnabled(!project_->trackLanes.empty());
+    trackPicker_.setEnabled(project_->sourceTrackCount() != 0);
     mixer_.resetTrackVisibility();
     mixer_.setTracks(*project_);
     rebuildTrackControls();
@@ -5333,6 +5322,10 @@ ostfstudio::SessionMix MainComponent::sessionMix() {
     mix.cycleEnabled = cycleButton_.getToggleState();
     mix.captureChannels = captureChannels_;
     juce::Array<juce::var> globalSlots;
+    // Retain legacy theory metadata without instantiating any devices.
+    if (project_->savedMix) if (auto* entries = project_->savedMix->globalTools.getArray())
+        for (const auto& entry : *entries)
+            if (entry["lane"] == "degree" || entry["lane"] == "function") globalSlots.add(entry);
     for (size_t i=0;i<laneTools_.size();++i) {
         if (laneTools_[i].toolSlots.empty()) continue;
         const auto saved=saveTools(globalToolOwner-i);
@@ -6022,9 +6015,9 @@ void MainComponent::editTracks(ostfstudio::TrackKind kind, std::optional<std::si
     pluginDropHighlight_.reset();
     outputDropHighlight_.reset();
     trackPicker_.clear(juce::dontSendNotification);
-    for (std::size_t i = 0; i < project_->trackLanes.size(); ++i)
+    for (std::size_t i = 0; i < project_->sourceTrackCount(); ++i)
         trackPicker_.addItem(juce::String::fromUTF8(project_->trackLanes[i].label), static_cast<int>(i + 1));
-    trackPicker_.setEnabled(!project_->trackLanes.empty());
+    trackPicker_.setEnabled(project_->sourceTrackCount() != 0);
     mixer_.setTracks(*project_);
     rebuildTrackControls();
     for (std::size_t i = 0; i < previous.size(); ++i) {
@@ -6739,6 +6732,7 @@ void MainComponent::showLaneAudio(size_t lane) {
 }
 
 void MainComponent::loadLaneInstrument(size_t lane, const juce::PluginDescription& type) {
+    if (!acceptsLanePlugins(lane)) return;
     if (!project_ || recordTrack_ || laneAudio_[lane].loading || !type.isInstrument || advertisesTrackTool(type)) return;
     laneAudio_[lane].loading = true;
     refreshTrackActions();
@@ -7652,6 +7646,7 @@ void MainComponent::updateEffectButton(EffectChain& chain) {
 }
 
 void MainComponent::showToolMenu(std::size_t track) {
+    if (globalOwner(track) && !acceptsLanePlugins(globalToolOwner-track)) return;
     if (!project_ || (!globalOwner(track) && track>=trackControls_.size())) return;
     const auto generation=projectGeneration_;
     const auto id=toolOwnerId(track);
@@ -7751,6 +7746,7 @@ void MainComponent::showToolMenu(std::size_t track) {
 }
 
 void MainComponent::showEffects(bool output, std::size_t index) {
+    if (globalOwner(index) && !acceptsLanePlugins(globalToolOwner-index)) return;
     if (!output && selectedTrack_ == index && !inspectorVisible()) {
         inspectorView_.getProperties().set("display", true);
         resized();
@@ -8251,7 +8247,7 @@ void MainComponent::openToolWindow(std::size_t index,ToolSlot& slot) {
         slot.editor=std::move(window);
     }
     showStudioWindow(*slot.editor,*this);
-    if (slot.preview && !recordTrack_) {
+    if (slot.preview && !recordTrack_ && !(globalOwner(index) && transportActive_)) {
         const bool playing=transportActive_;
         if (playing || monitorActive_) stopTransport();
         if (playing) startTransport(false);
@@ -8295,6 +8291,7 @@ void MainComponent::openEffectEditor(bool output, std::size_t index, std::size_t
 }
 
 void MainComponent::appendEffect(bool output, std::size_t index, const juce::PluginDescription& description) {
+    if (globalOwner(index) && !acceptsLanePlugins(globalToolOwner-index)) return;
     auto& chain = effectChain(output, index);
     if (chain.loading || chain.slots.size() >= ostfstudio::SessionMix::maxEffects || description.isInstrument || advertisesTrackTool(description)) return;
     chain.slots.emplace_back();
@@ -8465,7 +8462,7 @@ std::optional<size_t> MainComponent::globalRackAt(juce::Point<int> p) const {
 
 bool MainComponent::globalToolDropAt(juce::Point<int> p) const {
     return rowOverlay_.isShowing() && !(mixer_.isVisible() && mixer_.getBounds().contains(p))
-        && globalRackAt(p).has_value();
+        && acceptsLanePlugins(globalRackAt(p).value_or(std::size(globalRacks)));
 }
 
 std::optional<TimelineLane> MainComponent::globalLaneAt(juce::Point<int> p) const {
@@ -9552,16 +9549,7 @@ void MainComponent::mouseDown(const juce::MouseEvent& event) {
                 clipInsertionTick_ = arrangementTickAt(event.x);
                 grabKeyboardFocus();
                 if (clipTool_ != ClipTool::select) {
-                    if (i == project_->chordVoicingTrack) {
-                        selectedGlobal_ = TimelineLane::chord;
-                        selectedGlobalTick_ = clipInsertionTick_;
-                        if (const auto edge=globalBoundaryAt(*selectedGlobal_,event.x); clipTool_==ClipTool::join && edge) {
-                            selectedGlobalTick_=*edge;
-                            boundarySelected_=true;
-                            repaint();
-                            chooseBoundaryValue();
-                        } else editGlobalBoundary(clipTool_==ClipTool::split);
-                    } else if (auto clip = clipAt(i, clipInsertionTick_))
+                    if (auto clip = clipAt(i, clipInsertionTick_))
                         clipCommand(clipTool_ == ClipTool::split ? ClipOp::split : ClipOp::join, clip, i, clipInsertionTick_);
                     return;
                 }
@@ -9912,6 +9900,15 @@ void MainComponent::selectTrack(std::size_t index, bool keepMixer) {
     }
     if (recordTrack_ && *recordTrack_ != index) return;
     if (!project_ || index >= project_->trackLanes.size()) return;
+    if (index == project_->chordVoicingTrack) {
+        selectedGlobal_ = TimelineLane::chord;
+        selectedGlobalTick_ = std::max<juce::int64>(0, cursorTick_);
+        trackEditorOpen_ = true;
+        mixerSelected_ = false;
+        inspectGlobalRack(rackIndex(*selectedGlobal_));
+        refreshEditor();
+        return;
+    }
     selectedGlobal_.reset();
     inspectedLane_.reset();
     inspectedOutput_.reset();
