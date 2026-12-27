@@ -1,4 +1,9 @@
 # OSTF Studio development handoff
+## Public Alpha 4 integration
+
+Branch codex/public-alpha-4 combines bd9b403 and ae6476f with 0a280b8 (same generator patch as 111995f) and ae2b3c2. Compared with v1.0.0-public-alpha.3. SDK 1.1.29 scope and guide at 6cd49f4faa445822ec61a1b247a1bd70b5685dbe reviewed. No SDK or format changes in conflict resolution. The installer inventory has 62 VST3s and the illustrated catalogue also covers four Studio tools.
+
+Windows Release compiled in build-win-plugins. Ninja core 7/7, installer choice 7/7, pinned SDK verification and illustrated guides passed. Cross-checked the Evening Walk and Motif Study guide routes against the import menu, track chooser, new-song controls and guitar timing. Interactive whole-song and track placement, audio hardware, external hosts and signing remain unverified. Track CI and publication separately in the build.yml run for v1.0.0-public-alpha.4. Re-run failed jobs on that SHA before starting a different candidate.
 
 ## 2026-12-27 — SDK clip stretch worker
 

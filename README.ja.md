@@ -4,6 +4,8 @@
 
 [![Buy Me a Coffee](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
 
+いただいたご支援は、GM音源の改良とWindows・macOSでの再生テストに役立てます。
+
 **OSTF（Open Song Timeline Format）** は、曲の構成と演奏を共有するためのオープンな規格です。セクション、コード、歌詞、パートを共通のタイムラインに記録できます。
 
 **OSTF Studio** はOSTFの曲を再生・編集・編曲するDAWです。単体でも、普段のDAWに挿すVST3音源としても使えます。ChatGPTでOSTFを作り、同じデータからMIDI、リードシート、印刷用の楽譜を生成できます。

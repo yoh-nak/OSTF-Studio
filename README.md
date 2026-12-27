@@ -4,6 +4,8 @@
 
 [![Buy Me a Coffee](docs/images/support-development.svg)](https://buymeacoffee.com/yohsukenak)
 
+A coffee helps fund GM instrument development and playback testing on Windows and macOS.
+
 **OSTF (Open Song Timeline Format)** is an open format for sharing the structure and performance of a song. It keeps sections, chords, lyrics and parts on a common timeline.
 
 **OSTF Studio** is a DAW for playing, editing and arranging OSTF scores. It runs on its own and as a VST3 instrument inside another DAW. You can create an OSTF score in ChatGPT and use that score to generate MIDI, a lead sheet or a printable score.
