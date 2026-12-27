@@ -1,5 +1,9 @@
 # OSTF Studio development handoff
 
+## Public Alpha 4 regression pass
+
+Run 52086636352 at c18a4dd60a73d7a9b6c5ba09ed15c13b5baee19a compiled on both platforms. Windows 128/129 passed before correcting the CP1252 log arrow. macOS 124/128 passed. Use ntpath.isreserved where available and retain the Python 3.11/3.12 fallback for migration resources. SDK 1.1.29 contract unchanged. Added a reserved filename refusal. Wait for the duration controls and the real singer timer, compare mixer gain with a rounding tolerance of 1e-9 dB. All five affected tests passed locally on Windows Release. Installer wizard and CP1252 singing render passed separately. Confirm macOS with the next run.
+
 ## Public Alpha 4 plug-in browser
 
 Run 52085594629 at 7cd76b3efec81ce9e504f9dac63ae66400def7bf stopped on Apple Clang in PluginBrowser.cpp. Use the platform preprocessor guard for case-insensitive Windows folder lookup. No SDK change. Windows Release rebuilt. Track view timed out once at 120 seconds, passed unchanged in 36.55 seconds on retry. Piano edits passed twice.

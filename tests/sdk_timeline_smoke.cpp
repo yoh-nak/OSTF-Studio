@@ -669,17 +669,25 @@ void checkSdkTimeline(const juce::String& screenshot, std::function<void(int)> f
         return;
     }
     if (screenshot.endsWith(".offer.json")) {
-        auto* open = overview ? overview->getButton(TRANS("Check duration limit")) : nullptr;
-        if (!open) { finished(37); return; }
-        open->onClick();
-        auto* dialog = dynamic_cast<juce::AlertWindow*>(juce::Component::getCurrentlyModalComponent());
-        auto* file = dialog ? dynamic_cast<juce::FilenameComponent*>(dialog->getCustomComponent(0)) : nullptr;
-        if (!file || !dialog->getButton(TRANS("Compare interval"))) { finished(38); return; }
-        file->setCurrentFile(juce::File(screenshot), true, juce::sendNotificationSync);
-        dialog->getTextEditor("start")->setText("480", false);
-        dialog->getTextEditor("end")->setText("1440", false);
-        dialog->getButton(TRANS("Compare interval"))->onClick();
-        checkDurationResult(dialog, 0, 450, std::move(finished));
+        awaitModalButton(TRANS("Check duration limit"), 100, [screenshot, finished](juce::AlertWindow* owner) {
+            if (!owner) {
+                auto* current = juce::Component::getCurrentlyModalComponent();
+                std::cerr << "Expected duration action in score overview, modal: "
+                          << (current ? current->getName() : juce::String("none")) << '\n';
+                finished(37);
+                return;
+            }
+            owner->getButton(TRANS("Check duration limit"))->onClick();
+            awaitModalButton(TRANS("Compare interval"), 100, [screenshot, finished](juce::AlertWindow* dialog) {
+                auto* file = dialog ? dynamic_cast<juce::FilenameComponent*>(dialog->getCustomComponent(0)) : nullptr;
+                if (!file) { finished(38); return; }
+                file->setCurrentFile(juce::File(screenshot), true, juce::sendNotificationSync);
+                dialog->getTextEditor("start")->setText("480", false);
+                dialog->getTextEditor("end")->setText("1440", false);
+                dialog->getButton(TRANS("Compare interval"))->onClick();
+                checkDurationResult(dialog, 0, 450, finished);
+            });
+        });
         return;
     }
     const bool perTrack = screenshot == "--visit-part-window";

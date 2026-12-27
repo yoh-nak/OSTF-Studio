@@ -937,7 +937,15 @@ def musicxml_playback_copy(folder, source, packaged, limits, repeat):
 
 
 def capture_migration_resources(data, directory, destination_name):
-    from pathlib import Path, PureWindowsPath
+    from pathlib import Path
+    try:
+        from ntpath import isreserved
+    except ImportError:  # Python 3.11 and 3.12
+        from pathlib import PureWindowsPath
+
+        def isreserved(name):
+            return PureWindowsPath(name).is_reserved()
+
     from ostf_sdk import SdkError
 
     resources = json.loads(data)["resources"]
@@ -955,7 +963,7 @@ def capture_migration_resources(data, directory, destination_name):
         uri = row.get("uri", "")
         parts = uri.split("/") if isinstance(uri, str) else []
         if (not row.get("sha256") or not parts or any(c in uri for c in ':\\%?#')
-                or any(p in ("", ".", "..") or p.endswith((".", " ")) or PureWindowsPath(p).is_reserved() for p in parts)):
+                or any(p in ("", ".", "..") or p.endswith((".", " ")) or isreserved(p) for p in parts)):
             raise SdkError("SDK.UNRESOLVED_RESOURCE", "Use pinned local relative resource URIs for this copy.")
         try:
             resolved = root.joinpath(*parts).resolve(strict=True)

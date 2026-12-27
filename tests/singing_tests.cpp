@@ -353,25 +353,29 @@ static bool testSingerMonitor(const juce::File& screenshot = {}) {
     messages.addEvent(juce::MidiMessage::noteOff(1, 59), 0);
     messages.addEvent(juce::MidiMessage::controllerEvent(1, 11, 103), 0);
     send(60, word, last);
-    auto* manager = juce::MessageManager::getInstance();
-    bool passed = false;
-    juce::Timer::callAfterDelay(110, [&] {
-        passed = lyric->getText() == word && phone->getText().endsWith("a")
-            && caption->getText().contains("C4") && caption->getText().contains("480 ms");
-        if (passed && screenshot != juce::File{}) {
-            juce::FileOutputStream out(screenshot);
-            passed = out.openedOk() && out.setPosition(0) && out.truncate().wasOk()
-                && juce::PNGImageFormat().writeImageToStream(editor->createComponentSnapshot(editor->getLocalBounds()), out);
-        }
-        messages.addEvent(juce::MidiMessage::allNotesOff(1), 0);
-        for (int block = 0; block < 20; ++block) singer->processBlock(audio, messages);
-        juce::Timer::callAfterDelay(90, [&] {
-            passed = passed && lyric->getText() == "Waiting for input";
-            manager->stopDispatchLoop();
-        });
-    });
-    manager->runDispatchLoop();
-    return passed;
+    // Pump the editor's real timer on the message thread without starting a native app loop.
+    const auto waitFor = [&](auto ready) {
+        const auto end = juce::Time::getMillisecondCounterHiRes() + 2000.0;
+        do {
+            juce::Thread::sleep(10);
+            juce::Timer::callPendingTimersSynchronously();
+            if (ready()) return true;
+        } while (juce::Time::getMillisecondCounterHiRes() < end);
+        std::cerr << "Singer monitor: " << lyric->getText() << " / " << phone->getText()
+                  << " / " << caption->getText() << '\n';
+        return false;
+    };
+    if (!waitFor([&] { return lyric->getText() == word && phone->getText().endsWith("a")
+        && caption->getText().contains("C4") && caption->getText().contains("480 ms"); })) return false;
+    if (screenshot != juce::File{}) {
+        juce::FileOutputStream out(screenshot);
+        if (!out.openedOk() || !out.setPosition(0) || out.truncate().failed()
+            || !juce::PNGImageFormat().writeImageToStream(editor->createComponentSnapshot(editor->getLocalBounds()), out))
+            return false;
+    }
+    messages.addEvent(juce::MidiMessage::allNotesOff(1), 0);
+    for (int block = 0; block < 20; ++block) singer->processBlock(audio, messages);
+    return waitFor([&] { return lyric->getText() == "Waiting for input"; });
 }
 
 int main(int argc, char** argv) {
@@ -1263,7 +1267,6 @@ int main(int argc, char** argv) {
             if (!writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples())) return 13;
         }
     }
-    // The monitor test stops JUCE's dispatch loop. Run it after the voice picker notifications.
     if (argc == 2 && !testSingerMonitor()) { std::cerr << "Singer monitor mismatch\n"; return 201; }
     return 0;
 }

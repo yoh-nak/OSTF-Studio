@@ -255,7 +255,7 @@ def exercise(name, index, alternate_reading):
     assert rms(exhaled[lo:mid]) > rms(inhaled[lo:mid]) and rms(exhaled[mid:hi]) < rms(inhaled[mid:hi])
     marker["intensity"] = 0
     assert original == render(edited, name+"-no-breath")
-    print(f"{name}: geminate {20*math.log10(rms(hiss)/32768):.1f} dBFS, pitch {before:.1f} → {after:.1f} Hz")
+    print(f"{name}: geminate {20*math.log10(rms(hiss)/32768):.1f} dBFS, pitch {before:.1f} -> {after:.1f} Hz")
 
 
 if __name__ == "__main__":

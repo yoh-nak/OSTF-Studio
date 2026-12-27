@@ -95,6 +95,11 @@ with TemporaryDirectory() as directory:
     source.write_text(json.dumps(relative), encoding="utf-8")
     assert json.loads(copy(source, migrated, "6.0.0"))["resources"] == relative["resources"]
     copy(source, other / "exchange.ostf", "6.0.0", refusal="SDK.UNRESOLVED_RESOURCE")
+    reserved = json.loads(json.dumps(relative))
+    reserved["resources"][0]["uri"] = "notes/CON.txt"
+    source.write_text(json.dumps(reserved), encoding="utf-8")
+    copy(source, migrated, "6.0.0", refusal="SDK.UNRESOLVED_RESOURCE")
+    source.write_text(json.dumps(relative), encoding="utf-8")
     alias = folder / "asset-alias.ostf"
     os.link(resource, alias)
     copy(source, alias, "6.0.0", refusal="different file")

@@ -4299,7 +4299,11 @@ int checkTrackView(const juce::File& fixture) {
     auto* title=main.findChildWithID("inspector-name");
     if (!title || !title->isVisible() || main.findChildWithID("inspector-rename")) return 263;
     title->mouseDoubleClick(pointer(*title,2));
-    if (!inlineName->isVisible() || !title->getBounds().contains(inlineName->getBounds())) return 264;
+    if (!inlineName->isVisible() || !title->getBounds().contains(inlineName->getBounds())) {
+        std::cerr << "Inspector rename visible " << inlineName->isVisible() << ", title " << title->getBounds().toString()
+                  << ", editor " << inlineName->getBounds().toString() << '\n';
+        return 264;
+    }
     inlineName->setText("Focus commit",false);
     inlineName->onFocusLost();
     if (tracks->getText()!="Focus commit" || inlineName->isVisible()) return 266;
@@ -4396,11 +4400,18 @@ int checkTrackView(const juce::File& fixture) {
     const auto audioTrack = tracks->getSelectedId();
     auto* mixGain = findControl<juce::Slider>(main, tracks->getText() + " mixer input gain");
     auto* trackGain = findControl<juce::Slider>(main, tracks->getText() + " input gain");
-    if (!mixGain || trackGain) return 264;
+    if (!mixGain || trackGain) {
+        std::cerr << "Mixer / header input gain present " << bool(mixGain) << " / " << bool(trackGain) << '\n';
+        return 264;
+    }
     mixGain->setValue(6.5,juce::sendNotificationSync);
     tracks->setSelectedId(1, juce::sendNotificationSync);
     tracks->setSelectedId(audioTrack, juce::sendNotificationSync);
-    if (mixGain->getValue() != 6.5) return 264;
+    // Snapping to tenths can round differently with fused multiply-add on arm64.
+    if (std::abs(mixGain->getValue() - 6.5) > 1.0e-9) {
+        std::cerr << "Restored mixer input gain " << mixGain->getValue() << " dB\n";
+        return 264;
+    }
     mixGain->setValue(0,juce::sendNotificationSync);
     tracks->setSelectedId(1, juce::sendNotificationSync);
     if (audioEditor->isVisible()) return 52;
