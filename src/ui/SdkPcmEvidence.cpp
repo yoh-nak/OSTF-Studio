@@ -94,7 +94,7 @@ private:
     void loadProfile(juce::File file) {
         clearResult();
         profile_ = file;
-        auditFile_ = {};
+        auditFile_ = juce::File{};
         choicesBox()->clear(juce::dontSendNotification);
         choices_ = juce::var{};
         files_.add(file);

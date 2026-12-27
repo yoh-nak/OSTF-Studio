@@ -1,4 +1,8 @@
 # OSTF Studio development handoff
+
+## Public Alpha 4 Apple Clang fix
+
+Run 52083873887 at 1da81b35181d589a610ec22aff23fb75823cc165 passed macOS dependency tests and stopped at SdkPcmEvidence.cpp:97. Disambiguate the UI file reset with juce::File{}. No SDK binding or data change. Windows Release rebuilt and PCM evidence plus SDK pin passed. Earlier local Windows regression selection passed 22/22. New SHA requires both native builds.
 ## Public Alpha 4 installer validation
 
 Run 52082873965 on a38d60fedc6cb34447e08a4da7013cc6c12f757c failed macOS dependency validation before compilation. The independent FX test left New Project Generator selected by default, pulling in Studio. Explicitly set all leaf choices and use separate temporary payloads to test independent FX, a dependent tool and the generator. Keep product defaults unchanged. Repeat both builds on the new revision.
